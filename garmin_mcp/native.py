@@ -2200,6 +2200,11 @@ async def watch_op(body: Mapping[str, Any], today: date) -> tuple[dict[str, Any]
     return result, 200
 
 
+def _moving(op_id: str) -> bool:
+    """An operation of a move or a swap: a session going from one day to another."""
+    return op_id.startswith(("move:", "swap:"))
+
+
 async def _carry_out(person: str, op_id: str, kind: str, sid: str, day: str, workout: Mapping[str, Any] | None,
                      made: Mapping[str, Any], today: date) -> tuple[dict[str, Any], Any, Any]:
     plan = await _plan(today)
@@ -2213,6 +2218,16 @@ async def _carry_out(person: str, op_id: str, kind: str, sid: str, day: str, wor
         if s is not None and kind == "replace":
             _drop_stored(person, stored, sid)
         return {"synced": False}, made["workout_id"], made["schedule_id"]
+    if s is None and sid.startswith("g"):
+        # Moved by the app before: Garmin gave the session a new schedule id on its new day, and the app
+        # may still name it by the old one (it hasn't read the plan since, or it's an Undo). The old id
+        # means the session it became, so moving it again takes that one off rather than leaving it.
+        # Only where that reading is the one meant: a remove on the day the session was moved to, or
+        # another move of it to a new day. A late retry of the first move's own remove (its old day) is not.
+        moved = await store.store_async(store.native_last_added, person, sid)
+        if moved and moved.get("schedule_id") and (
+                (kind == "remove" and moved.get("day") == day) or (kind == "add" and _moving(op_id) and moved.get("day") != day)):
+            s = plan.by_id(f"g{moved['schedule_id']}")
     if s is None and sid.startswith("g"):
         # Taken off the calendar by an earlier step of the same change (a move is a remove, then an add).
         gone = await store.store_async(store.native_last_removed, person, sid)
@@ -2263,9 +2278,18 @@ async def _carry_out(person: str, op_id: str, kind: str, sid: str, day: str, wor
             return {"synced": False}, wid, sched
         if not s.get("workout_id"):
             raise Refused("That session has no workout to send.")
-        if made.get("schedule_id"):
-            return {"synced": False}, s["workout_id"], made["schedule_id"]
-        return {"synced": False}, s["workout_id"], await _schedule(op_id, s["workout_id"], day, person)
+        if _moving(op_id) and not made.get("schedule_id") and s["source"] == "garmin" and s.get("schedule_id") \
+                and isinstance(s.get("date"), date) and s["date"].isoformat() == day:
+            # Moved to the day it's already on (an Undo that overtook its move): nothing to write, never a second copy.
+            return {"synced": False}, s["workout_id"], None
+        sched = made.get("schedule_id") or await _schedule(op_id, s["workout_id"], day, person)
+        if _moving(op_id) and s["source"] == "garmin" and s.get("schedule_id") and s.get("schedule_id") != sched \
+                and isinstance(s.get("date"), date) and s["date"].isoformat() != day and not s.get("done"):
+            # A move's add with the session still on its old day: its remove never reached Garmin (it failed,
+            # or is still waiting to be tried). Take the old one off now, so a move never leaves the session
+            # on both days; if Garmin won't, the new one comes back off and the move is refused whole.
+            await _old_off(person, stored, s, sched)
+        return {"synced": False}, s["workout_id"], sched
 
     # replace: a new version of the session on its day, then the old one off.
     if s is None:

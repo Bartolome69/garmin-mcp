@@ -35,7 +35,7 @@ const vm: PlanVM = planVM(plan);
 const MON = (n: number) => mondayOfWeek(plan, n);
 const model = planModel(plan, vm.today);
 const actions = (): PlanActions => ({
-  open: jest.fn(), move: jest.fn(), moveAnyway: jest.fn(), keep: jest.fn(), undo: jest.fn(), review: jest.fn(),
+  open: jest.fn(), move: jest.fn(), moveAnyway: jest.fn(), keep: jest.fn(),
   life: jest.fn(), newWorkout: jest.fn(), refresh: jest.fn(), change: jest.fn(),
 });
 const style = (el: { props: { style?: unknown } }) => (StyleSheet.flatten(el.props.style as object) ?? {}) as Record<string, any>;
@@ -50,7 +50,7 @@ function Pager({ start, slots, onShown, view = vm }: { start: string; slots?: We
   const [shown, setShown] = useState(start);
   return (
     <ThemeProvider>
-      <PlanView vm={view} tab="Week" onTab={jest.fn()} shown={shown} onShown={(m) => { setShown(m); onShown?.(m); }} slots={slots} pending={null} proposalText={null} brand fresh={null} width={390} actions={actions()} />
+      <PlanView vm={view} tab="Week" onTab={jest.fn()} shown={shown} onShown={(m) => { setShown(m); onShown?.(m); }} slots={slots} pending={null} brand fresh={null} width={390} actions={actions()} />
     </ThemeProvider>
   );
 }
@@ -292,7 +292,7 @@ describe('with the real provider, an older server', () => {
       const [shown, setShown] = useState(MON(19));
       return p.shown ? (
         <ThemeProvider>
-          <PlanView vm={p.shown} tab="Week" onTab={jest.fn()} shown={shown} onShown={setShown} slots={p.weekSlots} pending={null} proposalText={null} brand fresh={null} width={390} actions={actions()} />
+          <PlanView vm={p.shown} tab="Week" onTab={jest.fn()} shown={shown} onShown={setShown} slots={p.weekSlots} pending={null} brand fresh={null} width={390} actions={actions()} />
         </ThemeProvider>
       ) : <RNText>waiting</RNText>;
     }
@@ -327,7 +327,7 @@ describe('with the real provider, an older server', () => {
       const [shown, setShown] = useState(MON(19));
       return p.shown ? (
         <ThemeProvider>
-          <PlanView vm={p.shown} tab="Week" onTab={jest.fn()} shown={shown} onShown={setShown} slots={p.weekSlots} pending={null} proposalText={null} brand fresh={null} width={390} actions={actions()} />
+          <PlanView vm={p.shown} tab="Week" onTab={jest.fn()} shown={shown} onShown={setShown} slots={p.weekSlots} pending={null} brand fresh={null} width={390} actions={actions()} />
         </ThemeProvider>
       ) : <RNText>waiting</RNText>;
     }

@@ -1,6 +1,6 @@
 // Plan's data for the screen, the session detail and the Move sheet: one fetch,
 // cached on the device (offline first), the weeks outside its window fetched as the Week tab
-// swipes to them (useWeeks.ts), and the one move waiting for a confirm.
+// swipes to them (useWeeks.ts), and moving a session (a drop sends it at once; Undo is on the toast).
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { kv } from '../../db/kv';
@@ -9,9 +9,11 @@ import { onPlanChanged, planChanged } from '../../data/planChanged';
 import { useResource, type Cached, type Resource, type ResourceStore } from '../../data/resource';
 import { useFlags } from '../../flags/FlagsProvider';
 import { applyToPlan } from '../watch/apply';
+import { moveProposal } from '../watch/proposals';
+import { rolledBack, settledAt } from '../watch/queue';
 import { useWatch } from '../watch/WatchProvider';
-import type { PlanVM } from './model';
-import { drop, withProposal, type DropResult, type Proposal } from './moves';
+import { findSession, type PlanVM } from './model';
+import { drop, type DropResult, type Proposal } from './moves';
 import { planSource, weekSource } from './source';
 import { clearPlanCaches, removalFetchers, type RemovalFetchers, type RemovalResult, type RemoveSupport } from './removePlan';
 import { mergeWeeks, planKey, useWeekSlots, type WeekFetcher, type WeekSlots, type WeekStore } from './useWeeks';
@@ -20,20 +22,19 @@ import { mergeWeeks, planKey, useWeekSlots, type WeekFetcher, type WeekSlots, ty
 export type Pending = Extract<DropResult, { kind: 'warn' } | { kind: 'refused' }>;
 
 export type PlanState = Resource<PlanVM> & {
-  /** The plan as drawn: the server's, with confirmed changes and the proposed move applied, watch states from the queue. */
+  /** The plan as drawn: the server's, with confirmed changes applied, watch states from the queue. */
   shown: PlanVM | null;
-  proposal: Proposal | null;
-  /** The proposed move came through the back-to-back warning ("Move anyway"). */
-  warned: boolean;
   pending: Pending | null;
-  /** Drop session `id` on `to`: proposes it, or asks first when it clashes. */
+  /**
+   * Drop session `id` on `to`: moved at once (drawn on its new day and sent to the watch, Undo on the
+   * toast), or asked first when it clashes. Bart, Dec 15: the old "Review and send" step sat below the
+   * week, out of sight, so a dragged session looked stuck on its new day.
+   */
   move: (id: string, to: string) => DropResult;
-  /** "Move anyway" on the warning. */
+  /** "Move anyway" on the warning: moved, as a drop that passed. */
   confirmPending: () => void;
   /** "Keep it on Fri", or dismissing a refusal. */
   clearPending: () => void;
-  /** Undo the proposed move. */
-  clearProposal: () => void;
   /** The weeks outside the plan's window, fetched as the Week tab swipes to them (GET /plan/week). */
   weekSlots: WeekSlots;
   /** Remove this plan: whether this server can (GET /plan/remove, asked with the plan; a 404 is an older server) and doing it. */
@@ -119,42 +120,60 @@ export function PlanProvider({ children, fetcher, weekFetcher, removal = removal
     return result;
   }, [db]);
   const unsupported = useCallback(() => setSupport({ state: 'unsupported' }), []);
-  const [proposal, setProposal] = useState<Proposal | null>(null);
-  const [warned, setWarned] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
-  // The plan with confirmed changes: what a new drop is checked against.
+  // The plan with confirmed changes: what a new drop is checked against. A change goes from it once a
+  // fetch after it went through has it (so a moved session isn't drawn twice: the server's and ours).
   // The weeks asked for are part of it, so a session on any of them opens, moves and sends like one in the window.
   const merged = useMemo(() => (resource.data ? mergeWeeks(resource.data, weekSlots.held) : null), [resource.data, weekSlots.held]);
-  const base = useMemo(() => (merged ? applyToPlan(merged, watch.applied, watch.ops) : null),
-    [merged, watch.applied, watch.ops]);
+  const base = useMemo(() => (merged ? applyToPlan(merged, watch.applied, watch.ops, resource.fetchedAt) : null),
+    [merged, watch.applied, watch.ops, resource.fetchedAt]);
 
-  // Once the move is confirmed, the queue draws it; the local proposal goes.
+  // A move or swap that went through: Plan and Today ask the server again, which has the session under the id
+  // Garmin gave it on its new day. One that changed nothing (refused before any of it went) snaps back, and says why.
+  const planBatches = useRef(new Map<string, 'live' | 'settled' | 'back'>());
   useEffect(() => {
-    if (proposal && watch.applied.some((p) => p.id === `move:${proposal.id}:${proposal.to}`)) { setProposal(null); setWarned(false); }
-  }, [proposal, watch.applied]);
+    let fresh = false;
+    for (const p of watch.applied) {
+      if (!p.batch || planBatches.current.get(p.batch) === 'settled' || planBatches.current.get(p.batch) === 'back') continue;
+      if (rolledBack(watch.ops, p.batch)) {
+        planBatches.current.set(p.batch, 'back');
+        const why = watch.ops.find((o) => o.batch === p.batch && o.state === 'failed')?.error ?? 'Not sent.';
+        if (p.source === 'move') setPending({ kind: 'refused', message: `Couldn’t move it, so it stays on its day. ${why}` });
+      } else if (settledAt(watch.ops, p.batch) != null) {
+        planBatches.current.set(p.batch, 'settled');
+        fresh = true;
+      } else planBatches.current.set(p.batch, 'live');
+    }
+    if (fresh) planChanged();
+  }, [watch.applied, watch.ops]);
+
+  // The drop goes straight out: drawn on the new day now (Sending, then On your watch), Undo on the toast.
+  const send = useCallback((p: Proposal, warned: boolean) => {
+    const s = base ? findSession(base, p.id) : null;
+    if (!base || !s) return;
+    const staged = moveProposal(base, s, p.to, warned);
+    watch.stage(staged);
+    watch.confirm(staged.id);
+  }, [base, watch]);
 
   const move = useCallback((id: string, to: string): DropResult => {
     if (!base) return { kind: 'none' };
-    // One move at a time: a new drop replaces the one waiting.
     const result = drop(base, id, to);
-    if (result.kind === 'propose') { setPending(null); setProposal(result.proposal); setWarned(false); }
+    if (result.kind === 'propose') { setPending(null); send(result.proposal, false); }
     else if (result.kind === 'warn' || result.kind === 'refused') setPending(result);
     return result;
-  }, [base]);
+  }, [base, send]);
 
   const value = useMemo<PlanState>(() => ({
     ...resource,
-    shown: base ? withProposal(base, proposal) : null,
-    proposal,
-    warned,
+    shown: base,
     pending,
     move,
-    confirmPending: () => { if (pending?.kind === 'warn') { setProposal(pending.proposal); setWarned(true); } setPending(null); },
+    confirmPending: () => { if (pending?.kind === 'warn') send(pending.proposal, true); setPending(null); },
     clearPending: () => setPending(null),
-    clearProposal: () => { setProposal(null); setWarned(false); },
     weekSlots,
     removal: { support, remove, unsupported },
-  }), [resource, base, proposal, warned, pending, move, weekSlots, support, remove, unsupported]);
+  }), [resource, base, pending, move, send, weekSlots, support, remove, unsupported]);
 
   return <PlanContext.Provider value={value}>{children}</PlanContext.Provider>;
 }

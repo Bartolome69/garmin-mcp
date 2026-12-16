@@ -994,6 +994,10 @@ function previewView(d, from, panel = false) {
     ${ask.html}</div>
     <span class="footnote">${ask.coach ? "Ask the coach opens Coach with a question ready to send."
       : `Ask ${esc(ask.name)} opens ${esc(ask.name)} with this session filled in.`}</span>`);
+  // Dec 16: a way to take a session off without Garmin Connect (a duplicate, a day that's gone). Undo on the toast.
+  if (!d.rest && !d.done && !d.missed && d.schedule_id && d.date >= isoToday()) {
+    parts.push(`<button type="button" class="skip-link" data-act="skip" data-day="${d.date}" data-sid="${d.schedule_id}" data-back="${backHref(from)}">Skip this session</button>`);
+  }
   if (d.also) {
     parts.push(`<div class="also"><span class="meta">Also this day:</span>${d.also.map((a) => `<a class="pill" href="#/session/${d.date}?sid=${a.schedule_id}&from=${from || "today"}"><span class="c-${esc(a.colour)}">●</span>${esc(a.name)}</a>`).join("")}</div>`);
   }
@@ -1864,12 +1868,29 @@ function wireHint(root) {
 async function act(action, day, sid, button) {
   if (action === "move" || action === "easier") store.set(EDIT_HINT, "used");
   if (action === "move") return moveSheet(day, sid, button.dataset.name);
+  if (action === "skip") return skipSession(day, sid, button);
   button.disabled = true;
   try {
     const r = await api(`session/${day}/${action}`, { method: "POST", body: JSON.stringify({ schedule_id: sid ? Number(sid) : null }) });
     toast(r.message);
     refreshUnderPanel();
     route(true);
+  } catch (e) {
+    if (e instanceof SignedOut) return route();
+    toast(e.message);
+    button.disabled = false;
+  }
+}
+
+// Skip: off the Garmin calendar and the watch, the workout kept in the library. Back to where it was opened
+// from, the week without it, and Undo puts it back on its day (the same steps Not feeling 100%'s Undo runs).
+async function skipSession(day, sid, button) {
+  button.disabled = true;
+  try {
+    const r = await api(`session/${day}/skip`, { method: "POST", body: JSON.stringify({ schedule_id: sid ? Number(sid) : null }) });
+    toast(`${r.message} ${r.watch_said || ""}`.trim(), r.undo && r.undo.length ? { label: "Undo", run: () => notUndo(r.undo, []) } : null);
+    refreshUnderPanel();
+    location.hash = button.dataset.back || "#/plan";
   } catch (e) {
     if (e instanceof SignedOut) return route();
     toast(e.message);
@@ -2168,6 +2189,7 @@ function planRow(r, day, first, week) {
       ${planDetail({ ...r, watch: r.watch || !!(r.state !== "done" && watchFor(day.date, r.name)), watch_changed: r.state !== "done" && !!watchFor(day.date, r.name),
         watch_failed: r.state !== "done" && !!failedOn(day.date) && failedOn(day.date).name === r.name })}
       ${matchInline(r)}
+      ${r.twin ? `<span class="meta twin-line">Also on ${esc(r.twin)}. Open one to skip it.</span>` : ""}
       ${r.segments ? `<span class="mini-shape">${r.segments.map((g) => `<i class="bg-${esc(g.colour)}" style="flex-grow:${g.w};height:${Math.max(3, Math.round(g.h * 0.45))}px"></i>`).join("")}</span>` : ""}</span>
     <span class="grip">${planShare(r, day)}<span aria-hidden="true">${r.movable ? ICON.grip() : ""}</span></span></a>`;
 }
@@ -4893,7 +4915,7 @@ function buildSendView(step) {
     }, 900);
   } else if (step === "done") {
     body = `<div class="b-centre"><span class="b-done">${ICON.check(26).replace('stroke-width="3.4"', 'stroke-width="3"')}</span><div class="stack-8"><h1 class="b-h1">On your watch at its next sync</h1>
-      <span class="b-lead">${j.total} sessions over ${j.weeks} weeks. ${esc(j.first || "")}</span></div></div>`;
+      <span class="b-lead">${j.total} sessions over ${j.weeks} weeks. ${esc(j.first || "")}${j.replaced ? " This week's sessions stay as they were." : ""}</span></div></div>`;
     // The first run within the week is what Today shows next; a plan starting later opens on its first week.
     const first = j.first_date ? day(j.first_date) : null;
     const soon = first && !j.replaced && (first - day(isoToday())) / 864e5 <= 7;
@@ -4902,7 +4924,7 @@ function buildSendView(step) {
     foot = `<div class="b-foot"><div class="b-foot-in"><div class="pills"><button type="button" class="pill tall light" data-b="seePlan">${soon ? "See your first run" : "See the first week"}</button></div></div></div>`;
   } else {
     body = `<div class="b-centre"><div class="stack-8"><h1 class="b-h1">Garmin didn't take the plan</h1><span class="b-lead">Nothing changed on your watch, and your answers are saved.</span></div>
-      <div class="card amber b-amber">${WARN}<span class="stack-tight" style="gap:4px"><span style="font-size:14.5px;line-height:1.45">${j.sent ? `Garmin was busy and turned it away after ${j.sent} of ${j.total} sessions. Trying again sends the rest.` : "Garmin turned it away before any sessions went on. Try again in a moment."}</span>
+      <div class="card amber b-amber">${WARN}<span class="stack-tight" style="gap:4px"><span style="font-size:14.5px;line-height:1.45">${j.said === "ANOTHER PLAN IS ON THOSE WEEKS" ? "Another plan is already on those weeks, so nothing was sent. Change or remove that plan on Plan first." : j.sent ? `Garmin was busy and turned it away after ${j.sent} of ${j.total} sessions. Trying again sends the rest.` : "Garmin turned it away before any sessions went on. Try again in a moment."}</span>
       <span class="mono-label" style="font-size:11.5px">${esc(j.said || "GARMIN DIDN'T ANSWER")}</span></span></div></div>`;
     foot = `<div class="b-foot"><div class="b-foot-in"><div class="pills"><button type="button" class="pill tall" data-b="toPreview">Back to preview</button><button type="button" class="pill tall light" style="flex:1.2" data-b="retry">Try again</button></div></div></div>`;
   }

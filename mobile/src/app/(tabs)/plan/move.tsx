@@ -1,6 +1,7 @@
 // The Move sheet: the days of the session's week. Choosing one runs the same check
 // as dragging (the back-to-back warning, if any, shows on the week), then returns
-// to the week, where the move waits for the confirm. With mode=swap, the session
+// to the week, where it is already on its new day and on its way to the watch (Undo on
+// the toast). With mode=swap, the session
 // trades days with the one on the day chosen, through the new week and the confirm.
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { View } from 'react-native';
@@ -25,7 +26,7 @@ export default function MoveSheet() {
   return (
     <View testID="move-sheet" style={{ padding: 20, gap: 12 }}>
       <Text variant="t20" accessibilityRole="header">{`${swap ? 'Swap' : 'Move'} ${s.title}`}</Text>
-      <Text variant="t12" tone="muted">Any change to the watch is confirmed first.</Text>
+      <Text variant="t12" tone="muted">{swap ? 'Any change to the watch is confirmed first.' : 'Your watch follows. You can undo it.'}</Text>
       <View style={{ gap: 8 }}>
         {moveTargets(vm, id).map((t) => {
           const there = vm.weeks.flatMap((w) => w.days).find((d) => d.date === t.date)?.sessions.find((x) => canMove(x, vm.today));

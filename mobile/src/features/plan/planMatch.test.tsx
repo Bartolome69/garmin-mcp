@@ -24,7 +24,7 @@ const session = (over: Partial<PlanSession>): PlanSession => ({
 
 const base: PlanVM = planVM(planAt(26, 13));
 const actions = (): PlanActions => ({
-  open: jest.fn(), openRun: jest.fn(), move: jest.fn(), moveAnyway: jest.fn(), keep: jest.fn(), undo: jest.fn(), review: jest.fn(),
+  open: jest.fn(), openRun: jest.fn(), move: jest.fn(), moveAnyway: jest.fn(), keep: jest.fn(),
   life: jest.fn(), newWorkout: jest.fn(), refresh: jest.fn(), change: jest.fn(), changeMatch: jest.fn(),
 });
 
@@ -46,7 +46,7 @@ function moved(): { vm: PlanVM; own: PlanSession; move: PlanSession; day: string
 async function draw(vm: PlanVM, a: PlanActions) {
   return await render(
     <ThemeProvider>
-      <PlanView vm={vm} tab="Week" onTab={jest.fn()} shown={vm.currentWeek} onShown={jest.fn()} pending={null} proposalText={null} brand
+      <PlanView vm={vm} tab="Week" onTab={jest.fn()} shown={vm.currentWeek} onShown={jest.fn()} pending={null} brand
         fresh={null} width={390} actions={a} />
     </ThemeProvider>,
   );

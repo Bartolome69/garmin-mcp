@@ -14,7 +14,7 @@ import { useFlags } from '../../flags/FlagsProvider';
 import type { Watch } from '../plan/model';
 import { changesPlan, confirmProblem, type Proposal } from './model';
 import { proposalSource, type ProposalRequest } from './proposals';
-import { accepted, batchWords, confirmOps, failed, isDue, isSettled, latestFor, onWatch, resend as resendOp, watchFor, type WatchOp } from './queue';
+import { accepted, batchWords, confirmOps, failed, isDue, isSettled, latestFor, onWatch, resend as resendOp, waitsOnEarlier, watchFor, type WatchOp } from './queue';
 import { memoryStore, sqlStore, type WatchStore } from './store';
 import { FakeGarmin, SEND_TIMEOUT_MS, SendFailure, serverTransport, withTimeout, type Connection, type WatchTransport } from './transport';
 import { sampleData } from '../../data/sample';
@@ -129,8 +129,24 @@ export function WatchProvider({ children, transport: given, store: givenStore, c
     try {
       do {
         again.current = false;
-        for (const due of opsRef.current.filter((o) => isDue(o, clock()))) {
+        // One at a time, looked for afresh after each: an operation held behind an earlier one of its batch
+        // (a move's add behind its remove) goes in the same pass once that one went through.
+        const tried = new Set<string>();
+        for (;;) {
           if (gen !== generation.current) return;
+          const all = opsRef.current;
+          // Behind an operation that failed and won't try again by itself: this one won't go either. Said
+          // as not sent, so the batch reads as one failure (and a move that changed nothing snaps back).
+          const stuck = all.filter((o) => o.state === 'sending' && waitsOnEarlier(o, all)
+            && all.some((e) => e.batch === o.batch && e.state === 'failed' && e.nextAttemptAt == null));
+          if (stuck.length) {
+            const why = (o: WatchOp) => all.find((e) => e.batch === o.batch && e.state === 'failed')?.error ?? 'Not sent.';
+            await update(stuck.map((o) => ({ ...o, state: 'failed' as const, error: why(o), nextAttemptAt: null, updatedAt: clock() })), { quiet: true, gen });
+            continue;
+          }
+          const due = all.find((o) => !tried.has(o.id) && isDue(o, clock()) && !waitsOnEarlier(o, all));
+          if (!due) break;
+          tried.add(due.id);
           let op = due.state === 'failed' ? resendOp(due, clock()) : due;
           if (op !== due) await update([op], { quiet: true, gen });
           try {
@@ -183,13 +199,17 @@ export function WatchProvider({ children, transport: given, store: givenStore, c
       if (p.ops.some((o) => o.kind !== 'remove')) reporting.current.set(batch, placeOf.current.get(id) ?? sendPlace());
       placeOf.current.delete(id);
       update(confirmOps(p.ops, batch, clock())).then(() => { if (auto) pump(); });
-      if (changesPlan(p)) setApplied((a) => [...a, p]);
+      if (changesPlan(p)) setApplied((a) => [...a, { ...p, batch }]);
+      // A move is drawn on its new day at once, so its way back is offered at once too (Undo), not after Garmin answers.
+      if (p.source === 'move') { toasted.current.add(batch); setToast({ batch }); }
       drafts.current.delete(id);
       return batch;
     },
     resend: (opId) => {
       const op = opsRef.current.find((o) => o.id === opId);
-      if (op) update([resendOp(op, clock())]).then(() => { if (auto) pump(); });
+      // With the rest of its batch that didn't go: a move's add held behind its failed remove goes again with it.
+      const again = op ? opsRef.current.filter((o) => o.batch === op.batch && (o.id === opId || o.state === 'failed')) : [];
+      if (again.length) update(again.map((o) => resendOp(o, clock()))).then(() => { if (auto) pump(); });
     },
     pump,
     watchFor: (sessionId, base) => watchFor(ops, sessionId, base),

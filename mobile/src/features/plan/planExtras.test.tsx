@@ -43,7 +43,7 @@ describe('extraLine', () => {
 const plan = planAt(26, 13);
 const base: PlanVM = planVM(plan);
 const actions = (): PlanActions => ({
-  open: jest.fn(), openRun: jest.fn(), move: jest.fn(), moveAnyway: jest.fn(), keep: jest.fn(), undo: jest.fn(), review: jest.fn(),
+  open: jest.fn(), openRun: jest.fn(), move: jest.fn(), moveAnyway: jest.fn(), keep: jest.fn(),
   life: jest.fn(), newWorkout: jest.fn(), refresh: jest.fn(), change: jest.fn(),
 });
 
@@ -63,7 +63,7 @@ function withExtras(): { vm: PlanVM; run: ExtraRun; over: PlanSession } {
 async function draw(vm: PlanVM, a: PlanActions) {
   return await render(
     <ThemeProvider>
-      <PlanView vm={vm} tab="Week" onTab={jest.fn()} shown={vm.currentWeek} onShown={jest.fn()} pending={null} proposalText={null} brand
+      <PlanView vm={vm} tab="Week" onTab={jest.fn()} shown={vm.currentWeek} onShown={jest.fn()} pending={null} brand
         fresh={null} width={390} actions={a} />
     </ThemeProvider>,
   );
