@@ -4290,6 +4290,23 @@ async def _write_sessions(prepared: list[dict[str, Any]], created: list[dict[str
     }
 
 
+def _stops_short(milestones: Any, last: date_cls) -> str | None:
+    """A note for the model when the plan's goal falls 2 or more weeks after its last session, or None."""
+    try:
+        marks = [m for m in training_plan.check_milestones(milestones) if m.get("date")]
+    except training_plan.PlanError:
+        return None
+    goal = next((m for m in marks if m.get("tier") == "goal"), None) or max(marks, key=lambda m: m["date"], default=None)
+    if not goal:
+        return None
+    gap = (plan.monday_of(date_cls.fromisoformat(goal["date"])) - plan.monday_of(last)).days // 7
+    if gap < 2:
+        return None
+    return (f"The plan's last session is {gap} weeks before {goal['label']} ({goal['date']}), so the app shows the "
+            f"plan ending then, with {goal['label']} after it. Tell the user in a line, and offer to add the "
+            "missing weeks.")
+
+
 def _running_clash(existing: dict[str, list[dict[str, Any]]], sessions: Any,
                    first: Any = None, last: Any = None) -> str | None:
     """Why a new plan with runs can't go on days another running plan already has, or None.
@@ -4387,7 +4404,11 @@ async def create_plan(
         milestones: Up to 4 points on the way to the goal, drawn as a
             timeline: {"label": "Half check", "date": "2026-11-29", "target":
             "1:22"}, date and target optional, and "tier": goal, key, tune or
-            other. The goal race is usually last.
+            other. The goal race is usually last. A date that isn't a race (a
+            wedding, a holiday, a trip, a birthday) is tier "event", labelled
+            as the user says it ("Wedding"), with no target: the plan counts
+            down to it but never calls it a race or race day, and has no taper
+            unless the user wants one. Plan sessions up to it, not weeks short.
         existing: If told runs are already on those days, ask the user:
             "replace" unschedules them, "keep" leaves both.
     """
@@ -4505,6 +4526,9 @@ async def create_plan(
             report(created, len(prepared))
 
     weeks = (plan.monday_of(last) - plan.monday_of(first)).days // 7 + 1
+    # The plan's goal more than a week past its last session (Dec 17: an 8-week plan for a wedding 3 weeks
+    # later read as 8 weeks in the chat and 11 in the app). Said to the model, so the chat says so too.
+    stops_short = _stops_short(milestones, last)
     summary = {
         "label": code,
         "goal": goal.strip(),
@@ -4515,6 +4539,7 @@ async def create_plan(
         "sessions_created": len(created),
         "first_sessions": created[:7],
         **({"taken_off": cleared} if cleared else {}),
+        **({"stops_short": stops_short} if stops_short else {}),
         "next_step": (
             f"Every session is on the Garmin calendar. Call get_plan with label {code} to show the user "
             f"the new block as a card, and end with: \"{ON_WATCH}\""
@@ -4552,6 +4577,7 @@ async def create_plan(
                 "first_sessions": created[:7],
                 **({"taken_off": cleared} if cleared else {}),
             },
+            **({"stops_short": stops_short} if stops_short else {}),
             "next_step": (
                 "Every session is on the Garmin calendar. The user sees the new block as a card above: "
                 f"sum it up in a sentence or two, and end with: \"{ON_WATCH}\""
@@ -4857,8 +4883,10 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
         elif following and not following_meta and f"Plan {following['label']}:" in (text or ""):
             # Its races too: on the calendar they're the ones coming up
             # when the block running now is a lead-in to it (Oct 30).
+            end = training_plan.plan_end_from_description(text, following["label"])
             following_meta = drop_empty({
                 "goal": training_plan.goal_from_description(text, following["label"]),
+                "planned_end": end.isoformat() if end else None,
                 **training_plan.block_from_description(text),
                 "milestones": training_plan.milestones_from_description(text) or None,
             })
@@ -4897,7 +4925,10 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
         await _after_matching(matched, result, items, today)
         if context:
             key = "current_plan" if context.pop("running") else "upcoming_plan"
-            result[key] = drop_empty({**context, "goal": goal, **meta})
+            # planned_end: the last day the plan was written to run to, which the app's weeks end at
+            # when its goal is weeks later (plan_frame.season_of).
+            result[key] = drop_empty({**context, "goal": goal, **meta,
+                                      "planned_end": planned_end.isoformat() if planned_end else None})
             if following:
                 result["upcoming_plan"] = drop_empty({**following, **following_meta})
         # The plan's own phase line, already read from its workouts above (no new read): its phases

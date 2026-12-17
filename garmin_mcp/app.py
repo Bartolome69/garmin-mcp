@@ -1482,7 +1482,8 @@ def _block_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]],
     for r in list(plan.get("races") or []) + [dict(m, name=m.get("label")) for b in season["blocks"]
                                               for m in b.get("milestones") or []]:
         d = _day_of(r.get("date"))
-        if not d:
+        # A wedding or a holiday is not a race: no flag on its week (training_plan.is_event).
+        if not d or training_plan.is_event({"tier": r.get("tier"), "label": r.get("name") or r.get("label")}):
             continue
         tier = "A" if r.get("tier") == "goal" or (season["goal"] and r.get("date") == season["goal"].get("date")) else "B"
         key = (d - timedelta(days=d.weekday())).isoformat()
@@ -1532,29 +1533,46 @@ def _block_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]],
     if phases and covered <= len(bars):
         spans.append({"label": "", "weeks": len(bars) - covered + 1})
     goal, blocks, first = season["goal"], season["blocks"], season["first"]
+    event, after = season.get("event"), season.get("after")
+    event_day = _day_of((event or {}).get("date"))
+    if goal and _day_of(goal.get("date")):
+        ends = f"race {_short_date(_day_of(goal['date']))}"
+    elif event_day:
+        ends = f"{event.get('name') or 'goal date'} {_short_date(event_day)}"
+    else:
+        ends = f"ends {_short_date(season['last'])}"
+        if after:
+            ends += f" · {after.get('name') or 'goal'} {after['weeks']} weeks later"
     phase_lines = _phase_lines(phases, bars, weeks)
     stats = _block_stats(bars, weeks, season, today)
     name = blocks[0].get("name") or blocks[0].get("goal") or "plan"
     title_name = (f"Your plan to {goal['name']}" if goal and goal.get("name") and len(blocks) > 1
                   else f"Your {name[:1].lower() + name[1:]}" if not name[:2].isupper() else f"Your {name}")
+    to_day = ("to race day" if goal else f"to {_lower_first(event['name'])}" if event_day and event.get("name")
+              else "to the end")
     return drop_empty({
-        "title": f"{len(bars)} weeks to race day" if goal else f"{len(bars)}-week plan",
+        "title": f"{len(bars)} weeks to race day" if goal else f"{len(bars)} weeks to {event['name']}"
+                 if event_day and event.get("name") else f"{len(bars)}-week plan",
         "bars": bars, "phases": spans or None,
         "verdict": _block_verdict(bars),
         # Nov 13: a line on each phase and the plan's numbers so far, all from the plan and Garmin.
         "phase_lines": phase_lines or None, "stats": stats or None,
         "name": title_name,
-        "dates": f"{'Started' if first <= today else 'Starts'} {_short_date(first)} · "
-                 + (f"race {_short_date(_day_of(goal['date']))}" if goal and _day_of(goal.get("date"))
-                    else f"ends {_short_date(season['last'])}"),
+        "dates": f"{'Started' if first <= today else 'Starts'} {_short_date(first)} · {ends}",
         # Two blocks: each named, with its dates, under the chart.
         "blocks": [drop_empty({"name": _capital(str(b.get("name") or b.get("goal") or b.get("label") or "Block")),
                                "dates": f"{_short_date(_day_of(b['starts']))} to {_short_date(_day_of(b['ends']))}"
                                if _day_of(b.get("starts")) and _day_of(b.get("ends")) else None})
                    for b in blocks] if len(blocks) > 1 else None,
-        "ask": _ask_links("Use Daash to show my whole training plan to race day. I'd like to change it."),
-        "coach": _coach("I'd like to change my training plan. Can you talk me through it to race day first?"),
+        "ask": _ask_links(f"Use Daash to show my whole training plan {to_day}. I'd like to change it."),
+        "coach": _coach(f"I'd like to change my training plan. Can you talk me through it {to_day} first?"),
     })
+
+
+def _lower_first(name: str) -> str:
+    """"Wedding day" as it reads mid-sentence ("to wedding day"); a name in capitals stays so."""
+    name = str(name).strip()
+    return name if name[:2].isupper() or not name else name[:1].lower() + name[1:]
 
 
 def _sessions_of(weeks: Mapping[str, Mapping[str, Any]], bars: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -1615,11 +1633,15 @@ def _block_stats(bars: list[dict[str, Any]], weeks: Mapping[str, Mapping[str, An
     if ran or ahead:
         out.append({"l": "Longest run", "v": f"{max(ran):g} km" if ran else "–",
                     "sub": f"{max(ahead):g} km to come" if ahead else None})
-    goal = season.get("goal")
+    goal, event = season.get("goal"), season.get("event")
     race_day = _day_of((goal or {}).get("date"))
+    # A plan for a wedding counts down to it by its name, never "race day" (Dec 17).
+    label = "To race day"
+    if not race_day and _day_of((event or {}).get("date")):
+        race_day, label = _day_of(event["date"]), f"To {_lower_first(event.get('name') or 'the day')}"
     if race_day and race_day >= today:
         n = ((race_day - timedelta(days=race_day.weekday())) - (today - timedelta(days=today.weekday()))).days // 7
-        out.append({"l": "To race day", "v": f"{n} week{'s' if n != 1 else ''}" if n else "This week",
+        out.append({"l": label, "v": f"{n} week{'s' if n != 1 else ''}" if n else "This week",
                     "sub": _short_date(race_day)})
     return [drop_empty(x) for x in out]
 
