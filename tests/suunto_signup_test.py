@@ -158,9 +158,14 @@ def main() -> int:
           r.status_code == 200 and "Suunto sign-in is on" in r.text and cookie and "trail-mix-42" not in cookie
           and "max-age=31536000" in r.headers.get("set-cookie", "").lower(), r.headers.get("set-cookie", ""))
     page = c.get(f"/connect?flow={quote(flow)}").text
-    check("in that browser, the Connect page offers Continue with Suunto, inside the card, for this request",
-          f'href="/suunto/signup?flow={quote(flow, safe="")}"' in page and page.index("Continue with Suunto") < page.index("</main>"))
-    check("another browser still sees nothing", "Continue with Suunto" not in client().get(f"/connect?flow={quote(flow)}").text)
+    check("in that browser, the Connect page asks for the watch first, Suunto going to its own sign-up",
+          "Which watch do you use?" in page and f'href="/suunto/signup?flow={quote(flow, safe="")}"' in page
+          and page.index("/suunto/signup") < page.index("</main>"))
+    check("Garmin in the list: Garmin's sign-in alone, with the way back",
+          (lambda g: "Which watch" not in g and "/suunto/signup" not in g and "Choose another watch" in g)(
+              c.get(f"/connect?flow={quote(flow)}&watch=garmin").text))
+    other = client().get(f"/connect?flow={quote(flow)}").text
+    check("another browser still sees nothing", "Which watch do you use?" not in other and "/suunto/signup" not in other)
 
     print("signing up from Claude")
     STAND_IN.calls.clear()
@@ -256,7 +261,7 @@ def main() -> int:
           "open yet" in r.text and not store.provider_users("suunto", "someone-else") and STAND_IN.deauthorized,
           r.text[-300:])
     settings("open")
-    check("open: everyone sees it", "Continue with Suunto" in client().get(f"/connect?flow={quote(flow)}").text)
+    check("open: everyone sees it", "/suunto/signup?flow=" in client().get(f"/connect?flow={quote(flow)}").text)
     settings("invite", "trail-mix-42")
 
     print("what a Suunto account reads")

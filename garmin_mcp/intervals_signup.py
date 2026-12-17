@@ -27,6 +27,8 @@ login_route 'intervals', consent_answered.
 
 from __future__ import annotations
 
+from starlette.requests import Request
+
 from . import store
 from .provider_signup import ProviderSignup
 from .providers import intervals as intervals_mod
@@ -49,4 +51,30 @@ SIGNUP = ProviderSignup(
                      "needed."),
     page_html="Intervals.icu&rsquo;s own page",
     watch_step=lambda creds, user_token: intervals_mod.watch_step_at_signup(creds, user_token),
+    refuse_new=lambda creds, request, flow: refuse_new(creds, request, flow),
 ).register()
+
+
+def refuse_new(credentials: dict, request: Request, flow: str) -> tuple[str, str, str] | None:
+    """A Garmin or Suunto owner signing up through Intervals.icu: sent to that watch's own sign-in.
+
+    Daash reaches both directly, with more (Garmin's runs often reach Intervals.icu's API only as
+    placeholders), so a new Daash account isn't made this way for them. Existing accounts and
+    anyone with another watch connected too are let through."""
+    from urllib.parse import quote
+
+    from . import suunto_signup
+
+    watch = intervals_mod.direct_only(credentials)
+    if watch is None:
+        return None
+    f = quote(flow, safe="")
+    if watch == "Garmin":
+        return ("Your Intervals.icu account gets its runs from Garmin. Daash connects to Garmin directly, "
+                "with more of your data, so sign in with Garmin instead.", "Sign in with Garmin",
+                f"/connect?flow={f}&watch=garmin" if flow else "")
+    if suunto_signup.SIGNUP.invited(request) and flow:
+        return ("Your Intervals.icu account gets its runs from Suunto. Daash connects to Suunto directly, so "
+                "sign in with Suunto instead.", "Continue with Suunto", f"/suunto/signup?flow={f}")
+    return ("Your Intervals.icu account gets its runs from Suunto. Daash is opening a direct Suunto sign-in, "
+            "which works better than going through Intervals.icu. It isn't open to everyone yet.", "", "")

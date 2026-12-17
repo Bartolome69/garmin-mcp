@@ -149,7 +149,8 @@ def main() -> int:
     c = client()
     flow, _ = start(claude_id, CLAUDE)
     page = c.get(f"/connect?flow={quote(flow)}").text
-    check("off: the Connect page has no Intervals.icu button", "Continue with Intervals.icu" not in page)
+    check("off: the Connect page has no Intervals.icu button and no watch list",
+          "Continue with Intervals.icu" not in page and "Which watch do you use?" not in page)
     check("off: /intervals/signup is a 404", to_intervals(c, flow)[0] == 404)
 
     print("the invite")
@@ -162,11 +163,23 @@ def main() -> int:
     check("the right word: says so, sets a cookie that isn't the word",
           r.status_code == 200 and "Intervals.icu sign-in is on" in r.text and cookie and "cadence-77" not in cookie)
     page = c.get(f"/connect?flow={quote(flow)}").text
-    check("in that browser, the Connect page offers Continue with Intervals.icu for this request",
-          f'href="/intervals/signup?flow={quote(flow, safe="")}"' in page and "COROS" in page
-          and page.index("Continue with Intervals.icu") < page.index("</main>"))
+    check("in that browser, the Connect page asks for the watch: COROS to a guide, Garmin to Garmin, Suunto not on",
+          "Which watch do you use?" in page and f'href="/connect/watch/coros?flow={quote(flow, safe="")}"' in page
+          and "watch=garmin" in page and "/intervals/signup" not in page and "Coming soon" in page, page[-1500:])
+    guide = c.get(f"/connect/watch/coros?flow={quote(flow)}").text
+    check("the COROS guide: continue, or make an account, connect COROS, tick Upload planned workouts; not Strava",
+          f'href="/intervals/signup?flow={quote(flow, safe="")}"' in guide and "Connect your COROS" in guide
+          and "Upload planned workouts" in guide and "<strong>COROS</strong>" in guide and "not Strava" in guide,
+          guide[-1500:])
+    polar = c.get(f"/connect/watch/polar?flow={quote(flow)}").text
+    check("the Polar guide says workouts can't reach the watch, and asks for no tick",
+          "can&rsquo;t take workouts" in polar and "Upload planned workouts" not in polar)
+    check("no guide for Garmin or Suunto, or for a browser not invited",
+          c.get(f"/connect/watch/garmin?flow={quote(flow)}").status_code == 404
+          and c.get(f"/connect/watch/suunto?flow={quote(flow)}").status_code == 404
+          and client().get(f"/connect/watch/coros?flow={quote(flow)}").status_code == 404)
     check("another browser still sees nothing",
-          "Continue with Intervals.icu" not in client().get(f"/connect?flow={quote(flow)}").text)
+          "Which watch do you use?" not in client().get(f"/connect?flow={quote(flow)}").text)
     check("the Suunto invite word doesn't turn Intervals.icu on (separate cookies)",
           intervals_signup.INVITE_COOKIE != "daash_suunto")
     check("offer shown is counted per provider",
@@ -255,6 +268,47 @@ def main() -> int:
         check("from the Daash app, signed up before: straight back to the app",
               r.status_code == 303 and r.headers.get("location", "").startswith(app_redirect), str(r.status_code))
 
+    print("Garmin and Suunto owners are sent to their own sign-in")
+    handler_get, handler_post = base.Handler.do_GET, base.Handler.do_POST
+    record = {"id": "i55", "icu_garmin_health": True, "icu_garmin_training": True}
+
+    def athlete_record(self):
+        if urlparse(self.path).path == "/api/v1/athlete/0":
+            return self._send(200, record)
+        return handler_get(self)
+
+    def new_athlete(self):
+        if urlparse(self.path).path != "/api/oauth/token":
+            return handler_post(self)
+        self.rfile.read(int(self.headers["Content-Length"]))
+        return self._send(200, {"token_type": "Bearer", "access_token": "tok-1", "athlete": {"id": "i55"},
+                                "scope": "ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:READ"})
+    base.Handler.do_GET, base.Handler.do_POST = athlete_record, new_athlete
+    try:
+        STAND_IN.revoked.clear()
+        flow, _ = start(claude_id, CLAUDE)
+        _, state = to_intervals(c, flow)
+        r = back(c, state)
+        check("an Intervals.icu fed only by Garmin: no account, revoked, a button to Garmin's sign-in for this request",
+              "Daash connects to Garmin directly" in r.text and f"/connect?flow={quote(flow, safe='')}&amp;watch=garmin"
+              in r.text and not store.provider_users("intervals", "i55") and STAND_IN.revoked, r.text[-700:])
+        record.clear()
+        record.update({"id": "i55", "suunto_sync_activities": True})
+        _, state = to_intervals(c, flow)
+        r = back(c, state)
+        check("fed only by Suunto (Suunto sign-up not on here): told why, nothing made",
+              "Daash connects to Suunto directly" not in r.text and "direct Suunto sign-in" in r.text
+              and not store.provider_users("intervals", "i55"), r.text[-500:])
+        record.update({"coros_user_id": "c-9", "icu_garmin_health": True})
+        _, state = to_intervals(c, flow)
+        r = back(c, state)
+        check("with a COROS connected too: let in", store.provider_users("intervals", "i55") != []
+              and "name=email" in r.text, r.text[-400:])
+    finally:
+        base.Handler.do_GET, base.Handler.do_POST = handler_get, handler_post
+    check("settings unreadable (no SETTINGS:READ): let in, never shut out",
+          intervals.direct_only({"access_token": "tok-1", "scope": "ACTIVITY:READ"}) is None)
+
     print("only for invited browsers")
     flow, _ = start(claude_id, CLAUDE)
     _, state = to_intervals(c, flow)
@@ -278,7 +332,7 @@ def main() -> int:
     check("a new athlete from a browser no longer invited: nothing made, revoked at Intervals.icu",
           "open yet" in r.text and not store.provider_users("intervals", "i99") and STAND_IN.revoked, r.text[-300:])
     settings("open")
-    check("open: everyone sees it", "Continue with Intervals.icu" in client().get(f"/connect?flow={quote(flow)}").text)
+    check("open: everyone sees it", "/connect/watch/coros" in client().get(f"/connect?flow={quote(flow)}").text)
     settings("invite", "cadence-77")
 
     print("what an Intervals.icu account reads")
