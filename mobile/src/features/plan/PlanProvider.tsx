@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { kv } from '../../db/kv';
 import { useDb } from '../../db/DbContext';
 import { onPlanChanged, planChanged } from '../../data/planChanged';
+import { onNewRuns, sawRuns } from '../../data/runsSeen';
 import { useResource, type Cached, type Resource, type ResourceStore } from '../../data/resource';
 import { useFlags } from '../../flags/FlagsProvider';
 import { applyToPlan } from '../watch/apply';
@@ -76,6 +77,11 @@ export function PlanProvider({ children, fetcher, weekFetcher, removal = removal
   const weekSlots = useWeekSlots({ enabled: !!resource.data, fetcher: weekFetch, store: weekStore, key, resetOn: resource.fetchedAt, inWindow, planId });
   // A plan made elsewhere (onboarding from "Create a plan"): fetch it rather than keep the empty one.
   useEffect(() => onPlanChanged(() => { refresh(); }), [refresh]);
+  // A run Today has and Plan doesn't (Today refreshed after it synced): Plan reads again, fresh, so its session
+  // shows done without a pull here too (Dec 17).
+  useEffect(() => onNewRuns('plan', () => { refresh({ fresh: true }); }), [refresh]);
+  const planData = resource.data;
+  useEffect(() => { if (planData) sawRuns('plan', planData.currentWeek, planRunIds(planData)); }, [planData]);
   const watch = useWatch();
   // Easier / Harder went through: the server made a new version of the session (its new
   // targets, a new id, not stepped again), so Plan and Today ask for it rather than keep
@@ -182,4 +188,14 @@ export function usePlan(): PlanState {
   const p = useContext(PlanContext);
   if (!p) throw new Error('usePlan outside PlanProvider');
   return p;
+}
+
+/** This week's recorded runs, as Plan's week has them: done sessions and runs off the plan. */
+export function planRunIds(vm: PlanVM): string[] {
+  const week = vm.weeks.find((w) => w.start === vm.currentWeek);
+  if (!week) return [];
+  return week.days.flatMap((d) => [
+    ...d.sessions.filter((x) => x.done && x.runId).map((x) => String(x.runId)),
+    ...(d.extras ?? []).filter((x) => x.runId).map((x) => String(x.runId)),
+  ]);
 }

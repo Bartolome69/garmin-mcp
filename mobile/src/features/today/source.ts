@@ -10,6 +10,7 @@ import type { TodayVM } from './model';
  * (data/sample.ts) it is the sample runner's day, dated from the device. With a token it is the
  * server's answer or the error: never the sample.
  */
-export function todaySource(coach: boolean): () => Promise<TodayVM> {
-  return async () => (sampleData() ? sampleToday(localToday(), coach) : getJson<TodayVM>(`/app/api/v1/today${coach ? '?coach=1' : ''}`));
+export function todaySource(coach: boolean): (opts?: { fresh?: boolean }) => Promise<TodayVM> {
+  return async (opts) => (sampleData() ? sampleToday(localToday(), coach)
+    : getJson<TodayVM>(`/app/api/v1/today${coach ? '?coach=1' : ''}`, { fresh: opts?.fresh }));
 }
