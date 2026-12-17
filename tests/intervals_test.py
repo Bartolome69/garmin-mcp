@@ -15,9 +15,14 @@ What has to hold:
 - reads: activities come into get_activities beside Garmin's, the same run once
   (Garmin's copy), stubs never shown as runs, Strava ones as one "sync your
   watch to Intervals.icu directly" line; wellness reads through the provider;
-- limits: reads are remembered, a per-person daily budget stops calls short of
-  Intervals.icu's 100, a 429's Retry-After is honoured, and none of it costs the
-  person their Garmin list;
+- details: an Intervals.icu activity ("i" id) opens with its laps or intervals
+  as splits, credited to its own watch (Garmin's only for a Garmin device), and
+  an id that isn't theirs is a plain line, not Reconnect;
+- limits: reads are remembered; the budget is the app's (Intervals.icu counts
+  an OAuth app's calls together: at least 5,000 a day, 2,500 a rolling 15 min)
+  with a share per person; a 429's Retry-After pauses everyone; an answer
+  saying the day is nearly spent stops calls till midnight UTC; none of it
+  costs the person their Garmin list;
 - a revoked grant reads Reconnect needed; Disconnect revokes and deletes;
 - someone without Intervals.icu gets get_activities exactly as before.
 
@@ -63,6 +68,7 @@ class StandIn:
         self.revoked: list[str] = []
         self.token_forms: list[dict] = []
         self.last_query = ""
+        self.remaining = "2400,4900"
 
     def activities(self) -> list[dict]:
         d = RUN_DAY.isoformat()
@@ -114,13 +120,26 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(403, {"error": "error code: 1010"})
         if STAND_IN.mode == "429":
             return self._send(429, {"error": "Too many requests"}, {"Retry-After": "30"})
+        self._rate = {"X-RateLimit-Limit": "2500,5000", "X-RateLimit-Remaining": STAND_IN.remaining}
         if STAND_IN.mode == "revoked" or not self._authorised():
             return self._send(401, {"status": 401, "error": "Unauthorized"})
         q = parse_qs(u.query)
         if u.path == "/api/v1/athlete/0/activities":
             if "oldest" not in q:
                 return self._send(422, {"error": "oldest is required"})
-            return self._send(200, STAND_IN.activities())
+            return self._send(200, STAND_IN.activities(), self._rate)
+        if u.path.startswith("/api/v1/activity/"):
+            found = next((a for a in STAND_IN.activities() if a["id"] == u.path.rsplit("/", 1)[1]), None)
+            if found is None:
+                return self._send(404, {"error": "Activity not found"})
+            if q.get("intervals") == ["true"] and found["id"] == "i1002":
+                found = {**found, "icu_intervals": [
+                    {"type": "RECOVERY", "label": "Warmup", "distance": 2000.0, "moving_time": 720,
+                     "average_heartrate": 131, "max_heartrate": 140, "average_cadence": 84.0},
+                    {"type": "WORK", "distance": 1000.0, "moving_time": 250, "average_heartrate": 165,
+                     "max_heartrate": 172, "total_elevation_gain": 35, "average_cadence": 90.5},
+                    {"type": "RECOVERY", "distance": 400.0, "moving_time": 180, "average_heartrate": 140}]}
+            return self._send(200, found, self._rate)
         if u.path == "/api/v1/athlete/0/wellness":
             return self._send(200, [{"id": RUN_DAY.isoformat(), "sleepSecs": 26100, "sleepScore": 81, "sleepQuality": 2,
                                      "avgSleepingHR": 49, "hrv": 61.4, "restingHR": 46, "ctl": 51.2, "atl": 58.9}])
@@ -213,6 +232,17 @@ def activities(user_token: str, **kw) -> dict:
     t2 = session_mod.use_session(hosted.session_for(user_token))
     try:
         return anyio.run(lambda: server.get_activities(**kw))
+    finally:
+        session_mod.reset_session(t2)
+        official.reset(t1)
+
+
+def details(user_token: str, activity_id) -> dict:
+    """get_activity_details as this person."""
+    t1 = official.use(user_token)
+    t2 = session_mod.use_session(hosted.session_for(user_token))
+    try:
+        return anyio.run(lambda: server.get_activity_details(activity_id))
     finally:
         session_mod.reset_session(t2)
         official.reset(t1)
@@ -354,6 +384,42 @@ def flow_checks() -> None:
           w["sleep"]["duration"] == "7:15:00" and w["sleep"]["score"] == 81 and w["hrv_rmssd_ms"] == 61.4
           and w["resting_hr"] == 46 and w["provider"] == "intervals", str(w))
 
+    # -- one activity's details ------------------------------------------------------------------
+    STAND_IN.calls.clear()
+    run = details(bart_token, "i1002")
+    splits = run.get("splits") or []
+    check("an Intervals.icu activity opens with its intervals as splits",
+          run.get("source") == "Intervals.icu" and run["summary"]["device"] == "COROS PACE 3"
+          and run.get("splits_count") == 3 and splits[0].get("label") == "Warmup"
+          and splits[1] == {"split": 2, "intensity": "interval", "distance_km": 1.0, "duration": "4:10",
+                            "avg_hr": 165, "max_hr": 172, "elevation_gain_m": 35, "pace_per_km": "4:10",
+                            "avg_cadence_spm": 90}
+          and splits[2]["intensity"] == "recovery"
+          and STAND_IN.calls == [("GET", "/api/v1/activity/i1002")] and "intervals=true" in STAND_IN.last_query,
+          json.dumps(run)[:500])
+    check("asked again: from memory", (details(bart_token, "i1002"), len(STAND_IN.calls))[1] == 1, str(STAND_IN.calls))
+    t1 = official.use(bart_token)
+    try:
+        credit = anyio.run(lambda: server._credit("get_activity_details", run))
+        garmin_credit = anyio.run(lambda: server._credit("get_activity_details", intervals.details(STAND_IN.activities()[0])))
+    finally:
+        official.reset(t1)
+    check("credited to its own watch via Intervals.icu, never to Garmin",
+          credit == "COROS PACE 3 via Intervals.icu", credit)
+    check("a Garmin-recorded activity keeps Garmin's credit (Intervals.icu's terms)",
+          garmin_credit == "Garmin Forerunner 265", garmin_credit)
+    gone = details(bart_token, "i999")
+    check("an id that isn't theirs is a plain line, and the card stays Live",
+          "No Intervals.icu activity" in (gone.get("error") or "")
+          and client.get("/app/api/providers", headers=bart).json()["providers"][0]["state"] == "live", str(gone))
+    stub = details(bart_token, "i1003")
+    check("a stub's id isn't opened as a run", "error" in stub, str(stub))
+    check("a Garmin id still goes to Garmin", details(bart_token, 9001).get("source") != "Intervals.icu")
+    before = len(STAND_IN.calls)
+    details(other_token, "i1002")
+    check("someone without Intervals.icu: an 'i' id isn't sent to Intervals.icu",
+          len(STAND_IN.calls) == before, str(STAND_IN.calls[before:]))
+
     # -- limits ----------------------------------------------------------------------------------
     server.INTERVALS.forget(bart_token)
     STAND_IN.mode = "429"
@@ -370,18 +436,54 @@ def flow_checks() -> None:
     intervals.BUDGET.clear()
     STAND_IN.mode = "ok"
 
-    b = intervals.Budget(limit=2)
+    clock = [1_000_000.0]
+    b = intervals.Budget(app_daily=5, app_window=3, person_daily=2, now=lambda: clock[0])
     b.take("x"), b.take("x")
     try:
         b.take("x")
-        check("the daily budget stops calls", False)
+        check("one person's share of the day stops their calls", False)
     except intervals.RateLimited:
-        check("the daily budget stops calls", True)
-    check("one person's budget isn't another's", (b.take("y"), b.used("y"))[1] == 1)
-    check("the default budget stays under Intervals.icu's 100 a day", 0 < intervals.DAILY_BUDGET < 100)
+        check("one person's share of the day stops their calls", True)
+    b.take("y")
+    check("one person's share isn't another's, and the app counts both", b.used("y") == 1 and b.used() == 3)
+    try:
+        b.take("z")
+        check("the app's rolling 15 minutes stops everyone", False)
+    except intervals.RateLimited as exc:
+        check("the app's rolling 15 minutes stops everyone", 0 < (exc.retry_after or 0) <= intervals.WINDOW_SECONDS)
+    clock[0] += intervals.WINDOW_SECONDS + 1
+    b.take("z"), b.take("w")
+    try:
+        b.take("v")
+        check("the app's day stops everyone, till midnight UTC", False)
+    except intervals.RateLimited as exc:
+        check("the app's day stops everyone, till midnight UTC", 0 < (exc.retry_after or 0) <= 86400)
+    check("the defaults stay under Intervals.icu's floor (5,000 a day, 2,500 in 15 min)",
+          intervals.PERSON_DAILY < intervals.APP_DAILY < 5000 and intervals.APP_WINDOW < 2500)
+    b2 = intervals.Budget(now=lambda: clock[0])
+    b2.observe("2000,80")
+    try:
+        b2.take("x")
+        check("Intervals.icu saying the day is nearly spent stops calls", False)
+    except intervals.RateLimited:
+        check("Intervals.icu saying the day is nearly spent stops calls", True)
+    b3 = intervals.Budget(now=lambda: clock[0])
+    b3.observe("garbage"), b3.observe(None), b3.observe("2400,4900")
+    check("a missing or odd X-RateLimit-Remaining changes nothing", (b3.take("x"), b3.used("x"))[1] == 1)
+    STAND_IN.remaining = "30,4000"
+    server.INTERVALS.forget(bart_token)
+    STAND_IN.calls.clear()
+    activities(bart_token)
+    server.INTERVALS.forget(bart_token)
+    activities(bart_token)
+    check("a nearly spent 15 minutes, read off a real answer, pauses the next call",
+          len([c for c in STAND_IN.calls if c[1].endswith("/activities")]) == 1, str(STAND_IN.calls))
+    STAND_IN.remaining = "2400,4900"
+    intervals.BUDGET.clear()
 
     activities(bart_token)                 # fills the memory
-    intervals.BUDGET._used[bart_token] = (intervals.BUDGET._day(), intervals.DAILY_BUDGET)
+    while intervals.BUDGET.used(bart_token) < intervals.PERSON_DAILY:
+        intervals.BUDGET.take(bart_token)
     server.INTERVALS._memory = {k: (0.0, v) for k, (_, v) in server.INTERVALS._memory.items()}  # all stale
     got = activities(bart_token)
     check("budget spent: an older copy is better than nothing",

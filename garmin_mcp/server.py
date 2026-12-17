@@ -1707,6 +1707,11 @@ async def _credit(name: str, result: dict[str, Any]) -> str:
         device = result.get("device") if name == "get_activity_details" else None
         return f"Suunto {device}" if device and not str(device).lower().startswith("suunto") else (device or "Suunto")
     device = (result.get("summary") or {}).get("device") if name == "get_activity_details" else None
+    if name == "get_activity_details" and result.get("source") == "Intervals.icu":
+        # Intervals.icu's terms: Garmin-recorded data keeps Garmin's credit; anything else is its own watch's.
+        if device and "garmin" in str(device).lower():
+            return share.attribution(device)
+        return f"{device} via Intervals.icu" if device else "Intervals.icu"
     return share.attribution(device or await _last_device())
 
 
@@ -2766,6 +2771,27 @@ async def _suunto_workout(activity_id: str) -> dict[str, Any] | None:
             "note": "Suunto shares this workout's summary with Daash, not its laps, splits or heart-rate zones yet."}
 
 
+async def _intervals_activity(activity_id: str) -> dict[str, Any] | None:
+    """An Intervals.icu activity ("i" and digits, as get_activities lists one) for get_activity_details,
+    with its laps or detected intervals; None when the id isn't Intervals.icu's or it isn't connected."""
+    user_token = official.current()
+    if not user_token or not intervals_mod.ACTIVITY_ID.fullmatch(activity_id):
+        return None
+    conn = INTERVALS.connected(user_token)
+    if conn is None or not intervals_mod.granted(conn.credentials, "ACTIVITY"):
+        return None
+    try:
+        row = await anyio.to_thread.run_sync(lambda: INTERVALS.remembered(
+            ("activity", activity_id), intervals_mod.ACTIVITY_MEMORY, lambda c: c.activity(activity_id)))
+    except intervals_mod.IntervalsError as exc:
+        from . import provider_routes
+        provider_routes.provider_failed(user_token, "intervals", exc.kind, str(exc) if exc.kind == "auth_revoked" else None)
+        return {"error": str(exc) if exc.kind == "auth_revoked" else "Intervals.icu couldn't be read just now. Try again later."}
+    if row is None or intervals_mod.is_stub(row):
+        return {"error": f"No Intervals.icu activity {activity_id!r}: use an activity_id from get_activities."}
+    return intervals_mod.details(row)
+
+
 @_app_tool(RUN_VIEW, RUN_NOTE)
 @tool_errors
 async def get_activity_details(activity_id: int | str) -> dict[str, Any]:
@@ -2774,6 +2800,9 @@ async def get_activity_details(activity_id: int | str) -> dict[str, Any]:
     Args:
         activity_id: The activityId from get_activities.
     """
+    intervals_run = await _intervals_activity(str(activity_id).strip())
+    if intervals_run is not None:
+        return intervals_run
     suunto_run = await _suunto_workout(str(activity_id).strip())
     if suunto_run is not None:
         return suunto_run

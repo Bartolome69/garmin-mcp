@@ -15,10 +15,14 @@ https://intervals.icu/api/v1/docs and the OAuth guide on its forum):
 - Scopes are comma-separated: Daash asks for ACTIVITY:READ,WELLNESS:READ only.
   The person can untick one; what they granted is stored and honoured.
 - "0" in a path is the token's own athlete.
-- An app gets 100 calls per person per day unless Intervals.icu raises it, so
-  every read is remembered (IntervalsProvider.remembered) and a per-person
-  budget stops calls before the limit. A 429 carries Retry-After, which is
-  honoured. A Python-urllib User-Agent is refused by Intervals.icu's firewall,
+- An OAuth app's limit is shared by all its people: 100 calls a day for each
+  person, at least 5,000 a day, and an eighth of that (at least 2,500) in any
+  rolling 15 minutes (forum post "API access to Intervals.icu", Dec 2026). It
+  is not a cap per person, so a sign-up's backfill is fine. Every read is
+  remembered (IntervalsProvider.remembered) and Budget keeps the whole app
+  under the floor, with a share per person so one can't spend everyone's day.
+  Each answer's X-RateLimit-Remaining ("<15 min>,<day>") is read, and a 429's
+  Retry-After pauses every call, since the limit is the app's. A Python-urllib User-Agent is refused by Intervals.icu's firewall,
   so requests name Daash.
 - Activities that came to Intervals.icu from Strava come back as stubs (id,
   start, source and a `_note`), and Garmin-sourced ones are expected to go the
@@ -39,9 +43,11 @@ import hashlib
 import json
 import logging
 import os
+import re
 import secrets
 import threading
 import time
+from collections import deque
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Mapping
 from urllib.parse import urlencode
@@ -63,9 +69,17 @@ DEFAULT_REDIRECT = "https://daash.run/app/connect/intervals/callback"
 USER_AGENT = "Daash/1.0 (+https://daash.run)"
 TIMEOUT = 15.0
 
-# Intervals.icu's limit is 100 calls per person per day. Daash stops at 80 so a
-# day of heavy use, a restart that forgets the count, or a retry can't reach it.
-DAILY_BUDGET = 80
+# Intervals.icu's limits are the app's, shared by everyone (at least 5,000 a
+# day and 2,500 in a rolling 15 minutes). Daash stops short of both so a
+# restart that forgets the count can't reach them, and gives one person at most
+# PERSON_DAILY of the day so a stuck screen can't spend it for everyone.
+APP_DAILY = 4500
+APP_WINDOW = 2000
+WINDOW_SECONDS = 15 * 60
+PERSON_DAILY = 300
+# When Intervals.icu says this few calls are left, stop until it resets.
+DAILY_RESERVE = 100
+WINDOW_RESERVE = 50
 # How long a read is answered from memory. Activities change when a watch
 # syncs; wellness once a night. A call that would cross the budget is answered
 # from an older copy when there is one.
@@ -75,6 +89,11 @@ WELLNESS_MEMORY = 60 * 60
 # sign-in is forgotten.
 PENDING_SECONDS = 10 * 60
 MAX_PENDING = 200
+
+# Intervals.icu's own activity ids ("i" and digits); Garmin's are digits alone.
+ACTIVITY_ID = re.compile(r"i\d{1,15}")
+# A read is answered from memory this long: a finished activity rarely changes.
+ACTIVITY_MEMORY = 60 * 60
 
 # What a stub is called in a sentence, by where Intervals.icu got it.
 STUB_SOURCES = {"STRAVA": "Strava", "GARMIN_CONNECT": "Garmin Connect", "GARMIN": "Garmin Connect"}
@@ -97,7 +116,7 @@ class AuthRevoked(IntervalsError):
 
 
 class RateLimited(IntervalsError):
-    """Intervals.icu said 429, or Daash's own daily budget for this person is spent."""
+    """Intervals.icu said 429, or Daash's own budget (the app's or this person's share) is spent."""
 
     kind = "rate_limited"
 
@@ -140,48 +159,92 @@ def _headers(token: str | None = None) -> dict[str, str]:
     return h
 
 
-# -- budget and backoff, per person --------------------------------------------------------------
+# -- budget and backoff, for the whole app ---------------------------------------------------
 
 class Budget:
-    """Calls made to Intervals.icu per person per (UTC) day, and any 429 backoff.
+    """Calls Daash makes to Intervals.icu, counted for the whole app and per person.
 
-    Held in memory: Daash runs on one machine. A restart forgets the count,
-    which DAILY_BUDGET's margin under Intervals.icu's 100 allows for.
+    Intervals.icu counts an OAuth app's calls together (a day from midnight UTC,
+    and a rolling 15 minutes), so the counts here are the app's, with a share
+    per person on top. A 429, or an answer saying the app's calls are nearly
+    used up, pauses everyone. Held in memory: Daash runs on one machine, and a
+    restart that forgets the count is what the margins under the limits are for.
     """
 
-    def __init__(self, limit: int = DAILY_BUDGET, now: Callable[[], float] = time.time) -> None:
-        self.limit = limit
+    def __init__(self, app_daily: int = APP_DAILY, app_window: int = APP_WINDOW,
+                 person_daily: int = PERSON_DAILY, now: Callable[[], float] = time.time) -> None:
+        self.app_daily = app_daily
+        self.app_window = app_window
+        self.person_daily = person_daily
         self._now = now
         self._lock = threading.Lock()
-        self._used: dict[str, tuple[str, int]] = {}
-        self._until: dict[str, float] = {}
+        self._day_key = ""
+        self._app_used = 0
+        self._recent: deque[float] = deque()
+        self._used: dict[str, int] = {}
+        self._until = 0.0
 
     def _day(self) -> str:
         return time.strftime("%Y-%m-%d", time.gmtime(self._now()))
 
-    def used(self, who: str) -> int:
-        day, n = self._used.get(who, ("", 0))
-        return n if day == self._day() else 0
+    def _roll(self) -> None:
+        day = self._day()
+        if day != self._day_key:
+            self._day_key, self._app_used = day, 0
+            self._used.clear()
+        edge = self._now() - WINDOW_SECONDS
+        while self._recent and self._recent[0] <= edge:
+            self._recent.popleft()
+
+    def used(self, who: str | None = None) -> int:
+        """Calls today: one person's, or with no one named the whole app's."""
+        with self._lock:
+            self._roll()
+            return self._app_used if who is None else self._used.get(who, 0)
 
     def take(self, who: str) -> None:
-        """Count one call, or raise RateLimited when the day's budget or a backoff says wait."""
+        """Count one call, or raise RateLimited when a limit or a pause says wait."""
         with self._lock:
-            until = self._until.get(who, 0.0)
-            if until > self._now():
-                raise RateLimited("Intervals.icu asked Daash to wait.", until - self._now())
-            n = self.used(who)
-            if n >= self.limit:
-                raise RateLimited("Daash has read Intervals.icu as often as it may today.")
-            self._used[who] = (self._day(), n + 1)
+            now = self._now()
+            if self._until > now:
+                raise RateLimited("Intervals.icu asked Daash to wait.", self._until - now)
+            self._roll()
+            if self._app_used >= self.app_daily:
+                raise RateLimited("Daash has read Intervals.icu as often as it may today.", _to_midnight(now))
+            if len(self._recent) >= self.app_window:
+                raise RateLimited("Daash is reading Intervals.icu a lot just now.", self._recent[0] + WINDOW_SECONDS - now)
+            if self._used.get(who, 0) >= self.person_daily:
+                raise RateLimited("Daash has read your Intervals.icu as often as it may today.", _to_midnight(now))
+            self._app_used += 1
+            self._used[who] = self._used.get(who, 0) + 1
+            self._recent.append(now)
 
-    def back_off(self, who: str, seconds: float) -> None:
+    def back_off(self, seconds: float) -> None:
+        """Pause every call for `seconds` (a 429's Retry-After)."""
         with self._lock:
-            self._until[who] = self._now() + max(1.0, seconds)
+            self._until = max(self._until, self._now() + max(1.0, seconds))
+
+    def observe(self, remaining: str | None) -> None:
+        """Read X-RateLimit-Remaining ("<15 min>,<day>") and pause when either is nearly spent."""
+        try:
+            window_left, day_left = (int(float(x)) for x in str(remaining or "").split(",")[:2])
+        except ValueError:
+            return
+        if day_left <= DAILY_RESERVE:
+            self.back_off(_to_midnight(self._now()))
+        elif window_left <= WINDOW_RESERVE:
+            self.back_off(60.0)
 
     def clear(self) -> None:
         with self._lock:
+            self._day_key, self._app_used, self._until = "", 0, 0.0
+            self._recent.clear()
             self._used.clear()
-            self._until.clear()
+
+
+def _to_midnight(now: float) -> float:
+    """Seconds until Intervals.icu's day resets (midnight UTC)."""
+    return 86400 - now % 86400
 
 
 BUDGET = Budget()
@@ -190,7 +253,7 @@ BUDGET = Budget()
 # -- the client: one person's token ------------------------------------------------------------
 
 class IntervalsClient:
-    """Read-only calls for one person. `who` keys the budget (their Daash user token)."""
+    """Read-only calls for one person. `who` is their Daash user token, for their share of the budget."""
 
     def __init__(self, access_token: str, who: str, budget: Budget = BUDGET,
                  transport: httpx.BaseTransport | None = None) -> None:
@@ -199,7 +262,8 @@ class IntervalsClient:
         self._budget = budget
         self._transport = transport
 
-    def _get(self, path: str, params: Mapping[str, Any] | None = None) -> Any:
+    def _get(self, path: str, params: Mapping[str, Any] | None = None, missing_ok: bool = False) -> Any:
+        """GET path as JSON. With missing_ok, a 403 or 404 (an id that isn't theirs) answers None."""
         self._budget.take(self._who)
         try:
             with httpx.Client(timeout=TIMEOUT, transport=self._transport) as http:
@@ -207,11 +271,14 @@ class IntervalsClient:
                              headers=_headers(self._token))
         except httpx.HTTPError as exc:
             raise Unreachable("Intervals.icu didn't answer.") from exc
+        if missing_ok and r.status_code in (403, 404):
+            return None
         if r.status_code in (401, 403):
             raise AuthRevoked("Intervals.icu no longer accepts Daash's access. Reconnect to carry on.")
+        self._budget.observe(r.headers.get("X-RateLimit-Remaining"))
         if r.status_code == 429:
             wait = _retry_after(r.headers.get("Retry-After"))
-            self._budget.back_off(self._who, wait or 60.0)
+            self._budget.back_off(wait or 60.0)
             raise RateLimited("Intervals.icu asked Daash to wait.", wait)
         if r.status_code >= 400:
             raise IntervalsError(f"Intervals.icu answered {r.status_code}.")
@@ -225,6 +292,13 @@ class IntervalsClient:
         rows = self._get("/api/v1/athlete/0/activities",
                          {"oldest": oldest.isoformat(), "newest": newest.isoformat(), "limit": limit})
         return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+
+    def activity(self, activity_id: str) -> dict[str, Any] | None:
+        """One activity with its intervals (laps or detected reps), or None when it isn't theirs."""
+        if not ACTIVITY_ID.fullmatch(str(activity_id)):
+            return None
+        row = self._get(f"/api/v1/activity/{activity_id}", {"intervals": "true"}, missing_ok=True)
+        return row if isinstance(row, dict) else None
 
     def wellness(self, oldest: date, newest: date) -> list[dict[str, Any]]:
         """One record per day (id is the date): sleep, HRV, resting HR, readiness, load."""
@@ -527,3 +601,49 @@ def window(start: date | None, end: date | None, today: date, limit: int) -> tup
     if start:
         return start, end or today
     return today - timedelta(days=max(28, limit * 4)), today
+
+
+# Intervals.icu's interval kinds, as get_activity_details names a structured lap's.
+LAP_KINDS = {"WORK": "interval", "RECOVERY": "recovery"}
+RIDES = {"cycling", "virtual_ride", "gravel_cycling", "mountain_biking"}
+
+
+def summarise_lap(lap: Mapping[str, Any], index: int, ride: bool = False) -> dict[str, Any]:
+    """One of Intervals.icu's intervals in get_activity_details' split shape."""
+    distance = lap.get("distance")
+    secs = lap.get("moving_time") or lap.get("elapsed_time")
+    speed = lap.get("average_speed")
+    out = {
+        "split": index,
+        "label": lap.get("label") or None,
+        "intensity": LAP_KINDS.get(str(lap.get("type") or "")),
+        "distance_km": round(distance / 1000, 2) if isinstance(distance, (int, float)) and distance > 0 else None,
+        "duration": _hms(secs),
+        "avg_hr": _round(lap.get("average_heartrate")),
+        "max_hr": _round(lap.get("max_heartrate")),
+        "elevation_gain_m": _round(lap.get("total_elevation_gain")),
+    }
+    if ride:
+        out["avg_speed_kmh"] = _round(speed * 3.6, 1) if isinstance(speed, (int, float)) and speed > 0 else None
+        out["avg_cadence_rpm"] = _round(lap.get("average_cadence"))
+        out["avg_power_w"] = _round(lap.get("average_watts"))
+    else:
+        out["pace_per_km"] = _pace(distance, secs, 1000.0)
+        out["avg_cadence_spm"] = _round(lap.get("average_cadence"))
+    return {k: v for k, v in out.items() if v not in (None, "", {}, [])}
+
+
+def details(a: Mapping[str, Any]) -> dict[str, Any]:
+    """An Intervals.icu activity in get_activity_details' shape: its summary and its splits."""
+    summary = summarise_activity(a)
+    ride = summary.get("type") in RIDES
+    laps = [i for i in a.get("icu_intervals") or [] if isinstance(i, dict)]
+    splits = [summarise_lap(lap, n, ride) for n, lap in enumerate(laps, start=1)]
+    return {k: v for k, v in {
+        "activity_id": a.get("id"),
+        "summary": summary,
+        "splits_count": len(splits) or None,
+        "splits": splits or None,
+        "source": "Intervals.icu",
+        "note": None if splits else "Intervals.icu has no laps or intervals for this activity.",
+    }.items() if v not in (None, "", {}, [])}
