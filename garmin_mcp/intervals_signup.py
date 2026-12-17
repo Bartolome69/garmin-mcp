@@ -18,6 +18,9 @@ Who sees it (Fly settings):
   INTERVALS_SIGNUP          off (default) | invite | open
   INTERVALS_SIGNUP_INVITE   with invite: a word to share. Opening
                             /connect?intervals=<word> turns the button on in that browser.
+  INTERVALS_SIGNUP_TESTERS  emails or athlete ids, comma-separated, let through even when
+                            their Intervals.icu is fed by Garmin or Suunto alone (refuse_new),
+                            so Daash's own people can test with the watch they have.
 Intervals.icu's own settings (INTERVALS_CLIENT_ID, _SECRET) must be set.
 
 Events: intervals_sign_in_started, intervals_declined, intervals_approved,

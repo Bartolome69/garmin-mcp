@@ -281,7 +281,7 @@ def main() -> int:
         if urlparse(self.path).path != "/api/oauth/token":
             return handler_post(self)
         self.rfile.read(int(self.headers["Content-Length"]))
-        return self._send(200, {"token_type": "Bearer", "access_token": "tok-1", "athlete": {"id": "i55"},
+        return self._send(200, {"token_type": "Bearer", "access_token": "tok-1", "athlete": {"id": record["id"]},
                                 "scope": "ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:READ"})
     base.Handler.do_GET, base.Handler.do_POST = athlete_record, new_athlete
     try:
@@ -304,6 +304,21 @@ def main() -> int:
         r = back(c, state)
         check("with a COROS connected too: let in", store.provider_users("intervals", "i55") != []
               and "name=email" in r.text, r.text[-400:])
+        record.clear()
+        record.update({"id": "i77", "email": "Tester@Example.com", "icu_garmin_health": True})
+        os.environ["INTERVALS_SIGNUP_TESTERS"] = "someone@else.example, tester@example.com"
+        _, state = to_intervals(c, flow)
+        r = back(c, state)
+        check("Garmin-only, but the email is on INTERVALS_SIGNUP_TESTERS: let in, the email not kept",
+              store.provider_users("intervals", "i77") != [] and "name=email" in r.text
+              and "tester@example.com" not in json.dumps(store.provider_connection(
+                  store.provider_users("intervals", "i77")[0], "intervals").credentials).lower(), r.text[-400:])
+        record.update({"id": "i78", "email": "other@example.com"})
+        os.environ["INTERVALS_SIGNUP_TESTERS"] = "i78"
+        _, state = to_intervals(c, flow)
+        r = back(c, state)
+        check("or its athlete id is: let in", store.provider_users("intervals", "i78") != [], r.text[-300:])
+        os.environ.pop("INTERVALS_SIGNUP_TESTERS")
     finally:
         base.Handler.do_GET, base.Handler.do_POST = handler_get, handler_post
     check("settings unreadable (no SETTINGS:READ): let in, never shut out",
