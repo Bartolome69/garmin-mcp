@@ -126,9 +126,43 @@ as before.
     'intervals'. No athlete ids or names.
   - Tests: `tests/intervals_signup_test.py`.
 
+- **Workouts on the calendar** (`providers/intervals_calendar.py`, Dec 17), for
+  Intervals.icu-only accounts. The sign-up also asks for `CALENDAR:WRITE`
+  (`SIGNUP_SCOPES`); Connect from a Garmin account still asks to read only.
+  `create_workout`, `update_workout`, `delete_workout`, `list_workouts`,
+  `get_workout`, `schedule_workout` and `unschedule_workout` are listed for
+  these accounts and run unchanged: `IntervalsOnly.run` hands them an
+  `IntervalsCalendar`, which answers the Garmin calls they make.
+  - The library stays in Daash (`provider_items`, kind `workout`, a numeric
+    id, at most 500), so a send is one call and Intervals.icu's own library
+    is left alone.
+  - Scheduling upserts a `WORKOUT` event (`POST /events/bulk?upsert=true`,
+    `external_id` `daash-<workout>-<day>`), so sending the same workout on
+    the same day twice is one event. Its description is Intervals.icu workout
+    text made from Garmin's workout shape (`to_icu_text`): `15m`, `1.5km`,
+    `400mtr` (never `m`, which is minutes), `4:00-4:10/km Pace`,
+    `140-150bpm`, `240-260w`, `5x` repeats, `Press lap` with a planned time
+    for lap-button steps, warm-up and cool-down intensities. Notes with
+    numbers go under the steps, not on a step's line.
+  - `unschedule_workout` deletes the event; `get_scheduled_workouts` reads the
+    month's `WORKOUT` events (ones made elsewhere too, without a Daash
+    workout id). `update_workout` re-sends the days still ahead;
+    `delete_workout` deletes the workout's events too.
+  - The answer says "It's on your Intervals.icu calendar", and that it reaches
+    the watch only where Intervals.icu is set to send planned workouts
+    (Settings, Connections: COROS, Garmin, Wahoo). COROS takes about the
+    next week, into its "Intervals.icu Training Plan" calendar (forum).
+  - Zones and %FTP aren't readable (no SETTINGS scope): such a target answers
+    a sentence asking for bpm or watts. A grant without the calendar (signed
+    up before Dec 17), or a 403 on a write, answers "Sign in with
+    Intervals.icu again".
+  - Not yet: `create_plan`, `get_plan` and the plan card, strength workouts
+    with named exercises, whether "Press lap" carries through to COROS.
+  - Tests: `tests/intervals_calendar_test.py`.
+
 **Not built yet:** streams, wellness in `get_sleep_data` / `get_readiness` for
-a Garmin account with Intervals.icu added (Garmin's own is used), writes
-(workouts, calendar), webhooks, joining an Intervals.icu account to an existing
+a Garmin account with Intervals.icu added (Garmin's own is used), whole plans
+on the calendar, webhooks, joining an Intervals.icu account to an existing
 Garmin one, translations of the sign-up words.
 
 ## What the API and terms say (read 9 Dec 2026)
@@ -158,8 +192,8 @@ Garmin one, translations of the sign-up words.
 | Activity laps / intervals | yes | no |
 | Activity streams | not yet | no |
 | Wellness: sleep, HRV, resting HR | yes (Intervals.icu-only accounts' tools) | no |
-| Workouts, calendar | no | no |
-| On the watch | unconfirmed | unconfirmed |
+| Workouts, calendar | own month of planned workouts (Intervals.icu-only accounts) | single workouts (Intervals.icu-only accounts) |
+| On the watch | n/a | via Intervals.icu's own push to COROS, Garmin, Wahoo (forum; untested by Daash) |
 
 ## What's needed from Bart
 

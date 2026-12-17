@@ -8,7 +8,7 @@ What has to hold:
 - off by default: no "Continue with Intervals.icu" anywhere, /intervals/signup is a 404;
 - invite: /connect?intervals=<word> turns it on in that browser only; open shows it to everyone;
 - a sign-up from Claude: Intervals.icu's page (client id, Daash's one redirect,
-  read-only scopes, S256), back to the callback the Connect card uses, then an
+  read scopes plus CALENDAR:WRITE, S256), back to the callback the Connect card uses, then an
   account keyed on the athlete id (route and provider 'intervals', no Garmin
   session, no athlete name kept), the email asked on the Allow page, then
   Claude's token is the new account's;
@@ -175,8 +175,9 @@ def main() -> int:
     print("signing up from Claude")
     code, state = to_intervals(c, flow)
     q = LAST["page"]
-    check("Continue with Intervals.icu: its page, Daash's client id and one redirect, read-only scopes, S256",
-          code == 302 and q.get("client_id") == "daash-test" and q.get("scope") == "ACTIVITY:READ,WELLNESS:READ"
+    check("Continue with Intervals.icu: its page, Daash's client id and one redirect, read scopes and the calendar, S256",
+          code == 302 and q.get("client_id") == "daash-test"
+          and q.get("scope") == "ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE"
           and q.get("redirect_uri") == "https://daash.run/app/connect/intervals/callback"
           and q.get("code_challenge_method") == "S256" and len(state) > 20, str(q))
     r = c.get(f"/app/connect/intervals/callback?error=access_denied&state={quote(state)}")
@@ -297,11 +298,9 @@ def main() -> int:
     status = as_account(who, lambda: server.get_connection_status())
     check("get_connection_status: connected to Intervals.icu",
           status.get("logged_in") is True and status.get("via") == "Intervals.icu", str(status)[:300])
-    plan = as_account(who, lambda: server.get_plan())
-    check("a tool Intervals.icu can't answer (get_plan): the plain sentence, not a failed Garmin call",
-          plan.get("error") == intervals.NOT_ON_INTERVALS, str(plan)[:300])
     daily = as_account(who, lambda: server.get_daily_summary())
-    check("and get_daily_summary the same", daily.get("error") == intervals.NOT_ON_INTERVALS, str(daily)[:300])
+    check("a tool Intervals.icu can't answer (get_daily_summary): the plain sentence, not a failed Garmin call",
+          daily.get("error") == intervals.NOT_ON_INTERVALS, str(daily)[:300])
 
     async def listed() -> tuple[set, str]:
         tools = await server.mcp._mcp_server.list_tools() if hasattr(server.mcp, "_mcp_server") else await server.mcp.list_tools()

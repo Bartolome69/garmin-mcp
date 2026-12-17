@@ -3360,6 +3360,13 @@ def provider_items(user_token: str, provider: str, kind: str, since: int | str |
     return out
 
 
+def delete_provider_item(user_token: str, provider: str, kind: str, item_id: str) -> bool:
+    """Forget one kept item (a workout deleted from an Intervals.icu-only account's library)."""
+    with _connect() as conn:
+        return conn.execute("DELETE FROM provider_items WHERE user_token = ? AND provider = ? AND kind = ? "
+                            "AND item_id = ?", (user_token, provider, kind, str(item_id))).rowcount > 0
+
+
 def count_provider_call(provider: str, period: str) -> int:
     """Count one call to a provider in this period; the count including it. Older periods are dropped."""
     with _connect() as conn:

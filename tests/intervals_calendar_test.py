@@ -1,0 +1,261 @@
+"""Workouts on an Intervals.icu-only account's calendar (garmin_mcp/providers/intervals_calendar.py).
+
+Runs against the stand-in Intervals.icu of tests/intervals_test.py, with a
+calendar added (events: bulk upsert on external_id, list by day, delete).
+Made-up data, nothing reaches the internet.
+
+What has to hold:
+- Garmin's workout shape becomes Intervals.icu workout text: times as 15m/1m30s,
+  distances as km or mtr (never "m", which is minutes), paces fast-slow /km Pace,
+  bpm and watts ranges, "Nx" repeats, Press lap for lap-button steps, warm-up
+  and cool-down intensities, notes with numbers kept off the step lines;
+- create_workout with a date: kept in Daash with a numeric id, one WORKOUT event
+  on Intervals.icu with that text, type Run, the day, an external_id; the answer
+  says it's on the Intervals.icu calendar (not "Garmin Connect");
+- scheduling it again on the same day is the same event (upsert); list_workouts,
+  get_workout read it back; unschedule by date deletes the event and says which
+  workout to put back; update_workout re-sends the days it is on; delete_workout
+  removes the workout and its events;
+- a grant without CALENDAR:WRITE gets the sentence to sign in again, and nothing
+  is written; zones and %FTP get a sentence asking for bpm and watts;
+- the sign-up asks for CALENDAR:WRITE, Connect (from a Garmin account) still
+  asks to read only; the workout tools are listed for the account; Garmin
+  accounts are untouched.
+
+    .venv/bin/python tests/intervals_calendar_test.py
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from datetime import timedelta
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from tests import intervals_test as base  # noqa: E402  (the stand-in Intervals.icu, settings and helpers)
+
+import anyio  # noqa: E402
+
+from garmin_mcp import hosted, official, providers, server, store, workouts  # noqa: E402
+from garmin_mcp import session as session_mod  # noqa: E402
+from garmin_mcp.providers import intervals, intervals_calendar  # noqa: E402
+
+STAND_IN, check, failures = base.STAND_IN, base.check, base.failures
+EVENTS: dict[int, dict] = {}
+POSTED: list[list[dict]] = []
+NEXT = [5000]
+
+handler_get, handler_post, handler_delete = base.Handler.do_GET, base.Handler.do_POST, base.Handler.do_DELETE
+
+
+def _body(self) -> object:
+    return json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"null")
+
+
+def do_get(self):
+    u = urlparse(self.path)
+    if u.path != "/api/v1/athlete/0/events":
+        return handler_get(self)
+    STAND_IN.calls.append(("GET", u.path))
+    q = {k: v[0] for k, v in parse_qs(u.query).items()}
+    rows = [e for e in EVENTS.values() if q["oldest"] <= e["start_date_local"][:10] <= q["newest"]]
+    return self._send(200, rows, {"X-RateLimit-Remaining": STAND_IN.remaining})
+
+
+def do_post(self):
+    u = urlparse(self.path)
+    if u.path != "/api/v1/athlete/0/events/bulk":
+        return handler_post(self)
+    STAND_IN.calls.append(("POST", u.path))
+    if self.headers.get("Authorization") != "Bearer tok-1":
+        return self._send(401, {})
+    if STAND_IN.mode == "no-calendar":
+        return self._send(403, {"error": "Missing scope CALENDAR:WRITE"})
+    events = _body(self)
+    POSTED.append(events)
+    upsert = parse_qs(u.query).get("upsert") == ["true"]
+    out = []
+    for e in events:
+        found = next((x for x in EVENTS.values() if upsert and x.get("external_id") == e.get("external_id")), None)
+        if found is None:
+            NEXT[0] += 1
+            found = {"id": NEXT[0]}
+            EVENTS[NEXT[0]] = found
+        found.update(e)
+        out.append(dict(found))
+    return self._send(200, out, {"X-RateLimit-Remaining": STAND_IN.remaining})
+
+
+def do_delete(self):
+    u = urlparse(self.path)
+    if not u.path.startswith("/api/v1/athlete/0/events/"):
+        return handler_delete(self)
+    STAND_IN.calls.append(("DELETE", u.path))
+    gone = EVENTS.pop(int(u.path.rsplit("/", 1)[1]), None)
+    return self._send(200 if gone else 404, {} if gone else {"error": "Event not found"})
+
+
+base.Handler.do_GET, base.Handler.do_POST, base.Handler.do_DELETE = do_get, do_post, do_delete
+
+
+def as_account(user_token: str, fn):
+    user = store.get_user(user_token)
+    t1 = official.use(user_token)
+    t2 = session_mod.use_session(hosted.session_for(user_token))
+    t3 = providers.use(user.default_provider if user else None)
+    try:
+        return anyio.run(fn)
+    finally:
+        providers.reset(t3)
+        session_mod.reset_session(t2)
+        official.reset(t1)
+
+
+INTERVALS_RUN = [
+    {"type": "warmup", "duration_seconds": 900},
+    {"type": "repeat", "times": 5, "steps": [
+        {"type": "interval", "distance_meters": 1000, "pace": "4:05"},
+        {"type": "recovery", "until_lap": True}]},
+    {"type": "interval", "duration_seconds": 600, "hr": [140, 150]},
+    {"type": "cooldown", "distance_meters": 1500, "note": "easy jog"},
+]
+
+
+def text_checks() -> None:
+    print("Garmin's shape to Intervals.icu workout text")
+    model, _, _ = workouts.build_workout("5 x 1 km", "running", INTERVALS_RUN, "Easy pace 5:30-6:00 between.")
+    text = intervals_calendar.to_icu_text(model.to_dict())
+    lines = text.splitlines()
+    check("warm-up: a time and its intensity", lines[0] == "- Warm up 15m intensity=warmup", text)
+    check("a repeat: an Nx line, then its steps",
+          "5x" in lines and lines[lines.index("5x") + 1] == "- 1km 4:00-4:10/km Pace", text)
+    check("a lap-button recovery: Press lap, with a planned time",
+          "- Press lap Recovery 2m intensity=rest" in lines, text)
+    check("heart rate as a bpm range", "- 10m 140-150bpm" in lines, text)
+    check("a note without numbers stays on the step; distances under 1 km never say m",
+          "- Cool down easy jog 1.5km intensity=cooldown" in lines, text)
+    check("the description follows the steps as plain text", text.endswith("Easy pace 5:30-6:00 between."), text)
+    ride, _, _ = workouts.build_workout("Sweet spot", "cycling",
+                                        [{"type": "interval", "duration_seconds": 5400, "power": [240, 260]}])
+    check("a ride: watts and hours", intervals_calendar.to_icu_text(ride.to_dict()) == "- 1h30m 240-260w",
+          intervals_calendar.to_icu_text(ride.to_dict()))
+    swim, _, _ = workouts.build_workout("Swim", "swimming", [
+        {"type": "interval", "distance_meters": 400, "stroke": "freestyle", "pace": "1:45"}])
+    swum = intervals_calendar.to_icu_text(swim.to_dict())
+    check("a swim: metres as mtr, the stroke named, its pace (numbers) under the steps, never on the line",
+          swum.splitlines()[0] == "- Freestyle 400mtr" and "Step 1: 1:45 /100m" in swum, swum)
+    check("Intervals.icu types", intervals_calendar.icu_type(ride.to_dict()) == "Ride"
+          and intervals_calendar.icu_type(model.to_dict()) == "Run")
+
+
+def main() -> int:
+    text_checks()
+    garmin_token, _ = base.person("garmin-runner@example.com")
+    who = store.save_intervals_user("i42", {"access_token": "tok-1", "athlete_id": "i42",
+                                            "scope": "ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE"})
+    day = (base.TODAY + timedelta(days=3)).isoformat()
+
+    print("create and schedule")
+    intervals.BUDGET.clear()
+    STAND_IN.calls.clear()
+    made = as_account(who, lambda: server.create_workout("5 x 1 km", INTERVALS_RUN, date=day,
+                                                         description="Easy pace 5:30-6:00 between."))
+    wid = made.get("workout_id")
+    check("create_workout with a date: a numeric id, scheduled, no error",
+          isinstance(wid, int) and made.get("scheduled", {}).get("scheduled_for") == day and "error" not in made,
+          json.dumps(made)[:400])
+    event = next(iter(EVENTS.values()), {})
+    check("one WORKOUT event on Intervals.icu: the day, type Run, the name, the steps as text, an external_id",
+          len(EVENTS) == 1 and event.get("category") == "WORKOUT" and event.get("start_date_local") == f"{day}T00:00:00"
+          and event.get("type") == "Run" and event.get("name") == "5 x 1 km"
+          and event.get("description", "").startswith("- Warm up 15m") and event.get("external_id") == f"daash-{wid}-{day}"
+          and event.get("moving_time"), json.dumps(event)[:400])
+    check("one write to Intervals.icu for it (the library stays in Daash)",
+          [c for c in STAND_IN.calls if c[0] != "GET"] == [("POST", "/api/v1/athlete/0/events/bulk")], str(STAND_IN.calls))
+    note = made.get("note") or ""
+    check("it says Intervals.icu calendar, not Garmin Connect, and no plan card",
+          "Intervals.icu calendar" in note and "Garmin Connect" not in note and "get_plan" not in note, note)
+    again = as_account(who, lambda: server.schedule_workout(wid, day))
+    check("scheduled again on the same day: the same event (upsert), not a second",
+          len(EVENTS) == 1 and again.get("schedule_id") == event["id"], json.dumps(again)[:300])
+    listed = as_account(who, lambda: server.list_workouts())
+    check("list_workouts: it, from Daash", [w.get("workout_id") for w in listed.get("workouts", [])] == [wid]
+          and listed["workouts"][0].get("sport") == "running", json.dumps(listed)[:300])
+    read = as_account(who, lambda: server.get_workout(wid))
+    check("get_workout: its steps", read.get("name") == "5 x 1 km" and len(read.get("steps") or []) >= 3,
+          json.dumps(read)[:300])
+
+    print("change, move and delete")
+    POSTED.clear()
+    changed = as_account(who, lambda: server.update_workout(wid, name="5 x 1 km (hills)"))
+    check("update_workout: the day it's on gets the new version (same event)",
+          "error" not in changed and len(EVENTS) == 1 and next(iter(EVENTS.values()))["name"] == "5 x 1 km (hills)"
+          and len(POSTED) == 1, json.dumps(changed)[:300])
+    off = as_account(who, lambda: server.unschedule_workout(date=day))
+    check("unschedule by date: the event deleted, and the workout to put back named",
+          not EVENTS and off.get("workout_id") == wid and off.get("unscheduled") == event["id"], json.dumps(off)[:300])
+    other = (base.TODAY + timedelta(days=5)).isoformat()
+    as_account(who, lambda: server.schedule_workout(wid, other))
+    gone = as_account(who, lambda: server.delete_workout(wid, confirm="5 x 1 km (hills)"))
+    check("delete_workout: gone from Daash and its day gone from Intervals.icu",
+          gone.get("deleted") == wid and not EVENTS
+          and not store.provider_items(who, "intervals", intervals_calendar.KIND), json.dumps(gone)[:300])
+    nothing = as_account(who, lambda: server.unschedule_workout(date=other))
+    check("unscheduling an empty day: nothing to do", nothing.get("unscheduled") is None, json.dumps(nothing)[:200])
+
+    print("what it can't do")
+    zoned = as_account(who, lambda: server.create_workout("Easy", [{"type": "interval", "duration_seconds": 1800,
+                                                                     "hr": "z2"}]))
+    check("a zone target: asks for bpm instead", "bpm" in (zoned.get("error") or ""), json.dumps(zoned)[:300])
+    old = store.save_intervals_user("i77", {"access_token": "tok-1", "athlete_id": "i77",
+                                            "scope": "ACTIVITY:READ,WELLNESS:READ"})
+    STAND_IN.calls.clear()
+    refused = as_account(old, lambda: server.create_workout("Easy", [{"type": "interval", "duration_seconds": 1800}],
+                                                            date=day))
+    said = json.dumps(refused)
+    check("signed up before the calendar was asked: sign in again, and nothing written to Intervals.icu",
+          "Sign in with Intervals.icu again" in said and not [c for c in STAND_IN.calls if c[0] != "GET"], said[:400])
+    STAND_IN.mode = "no-calendar"
+    as_account(who, lambda: server.create_workout("Easy", [{"type": "interval", "duration_seconds": 1800}]))
+    later = as_account(who, lambda: server.list_workouts())["workouts"][0]["workout_id"]
+    refused = as_account(who, lambda: server.schedule_workout(later, day))
+    STAND_IN.mode = "ok"
+    check("Intervals.icu refusing the write (403): the same sentence, not 'reconnect'",
+          "Sign in with Intervals.icu again" in json.dumps(refused), json.dumps(refused)[:300])
+    plan = as_account(who, lambda: server.get_daily_summary())
+    check("a tool still without an Intervals.icu answer: the plain sentence",
+          plan.get("error") == intervals.NOT_ON_INTERVALS, json.dumps(plan)[:300])
+
+    print("scopes and tools")
+    check("sign-up asks to write the calendar; Connect from a Garmin account asks to read only",
+          "CALENDAR:WRITE" in intervals.SIGNUP_SCOPES and "CALENDAR:WRITE" not in intervals.SCOPES)
+
+    async def listed_tools() -> set:
+        tools = await server.mcp._mcp_server.list_tools() if hasattr(server.mcp, "_mcp_server") else await server.mcp.list_tools()
+        return {t.name for t in tools}
+    names = as_account(who, listed_tools)
+    check("the workout tools are listed for the account, the plan tools aren't",
+          server.INTERVALS_WORKOUT_TOOLS <= names and "create_plan" not in names and "get_plan" not in names,
+          str(sorted(names)))
+    garmin_names = as_account(garmin_token, listed_tools)
+    check("a Garmin account still has everything", {"create_plan", "get_plan", "create_workout"} <= garmin_names)
+    garmin_made = as_account(garmin_token, lambda: server.create_workout(
+        "Garmin run", [{"type": "interval", "duration_seconds": 1800}], date=day))
+    check("a Garmin account's workout goes to Garmin as before, nothing to Intervals.icu",
+          "Garmin Connect" in (garmin_made.get("note") or "") and not EVENTS, json.dumps(garmin_made)[:300])
+
+    base.HTTPD.shutdown()
+    print()
+    if failures:
+        print(f"{len(failures)} failed: {', '.join(failures)}")
+        return 1
+    print("all checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

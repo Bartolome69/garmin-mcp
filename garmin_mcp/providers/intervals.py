@@ -65,6 +65,10 @@ log = logging.getLogger(__name__)
 NAME = "intervals"
 LABEL = "Intervals.icu"
 SCOPES = ("ACTIVITY:READ", "WELLNESS:READ")
+# Dec 17: an Intervals.icu-only account also lets Daash put workouts on its calendar
+# (intervals_calendar.py), which Intervals.icu sends on to the watch. Connecting
+# Intervals.icu to a Garmin account asks only to read, as before.
+SIGNUP_SCOPES = SCOPES + ("CALENDAR:WRITE",)
 DEFAULT_REDIRECT = "https://daash.run/app/connect/intervals/callback"
 USER_AGENT = "Daash/1.0 (+https://daash.run)"
 TIMEOUT = 15.0
@@ -133,8 +137,9 @@ class Unreachable(IntervalsError):
 # Daash: neutral, and naming what does work, so the assistant can carry on.
 NOT_ON_INTERVALS = ("Daash can't do that on an Intervals.icu account yet. With Intervals.icu, Daash reads "
                     "your activities with their laps, and your sleep, HRV and resting heart rate "
-                    "(get_activities, get_activity_details, get_sleep_data, get_readiness); it can't read a "
-                    "training calendar or the day's steps and stress, and can't put workouts on a watch yet.")
+                    "(get_activities, get_activity_details, get_sleep_data, get_readiness), and puts single "
+                    "workouts on your Intervals.icu calendar (create_workout, schedule_workout); it can't build "
+                    "a whole plan there or read the day's steps and stress yet.")
 
 
 class NotOnIntervals(NotSupported):
@@ -284,15 +289,33 @@ class IntervalsClient:
 
     def _get(self, path: str, params: Mapping[str, Any] | None = None, missing_ok: bool = False) -> Any:
         """GET path as JSON. With missing_ok, a 403 or 404 (an id that isn't theirs) answers None."""
+        return self._request("GET", path, params, None, missing_ok)
+
+    def write(self, method: str, path: str, params: Mapping[str, Any] | None = None, body: Any = None,
+              missing_ok: bool = False) -> Any:
+        """POST, PUT or DELETE (the calendar, intervals_calendar.py). With missing_ok a 404 answers None.
+
+        A 403 here is a grant without the calendar, not a revoked token (reads still work)."""
+        return self._request(method, path, params, body, missing_ok, writing=True)
+
+    def _request(self, method: str, path: str, params: Mapping[str, Any] | None, body: Any,
+                 missing_ok: bool, writing: bool = False) -> Any:
         self._budget.take(self._who)
         try:
             with httpx.Client(timeout=TIMEOUT, transport=self._transport) as http:
-                r = http.get(base_url() + path, params={k: v for k, v in (params or {}).items() if v is not None},
-                             headers=_headers(self._token))
+                r = http.request(method, base_url() + path,
+                                 params={k: v for k, v in (params or {}).items() if v is not None},
+                                 headers=_headers(self._token), json=body)
         except httpx.HTTPError as exc:
             raise Unreachable("Intervals.icu didn't answer.") from exc
-        if missing_ok and r.status_code in (403, 404):
+        if writing and missing_ok and r.status_code == 404:
             return None
+        if not writing and missing_ok and r.status_code in (403, 404):
+            return None
+        if writing and r.status_code == 403:
+            from .intervals_calendar import CalendarNotGranted
+
+            raise CalendarNotGranted()
         if r.status_code in (401, 403):
             raise AuthRevoked("Intervals.icu no longer accepts Daash's access. Reconnect to carry on.")
         self._budget.observe(r.headers.get("X-RateLimit-Remaining"))
@@ -302,10 +325,19 @@ class IntervalsClient:
             raise RateLimited("Intervals.icu asked Daash to wait.", wait)
         if r.status_code >= 400:
             raise IntervalsError(f"Intervals.icu answered {r.status_code}.")
+        if writing and not r.content:
+            return {}
         try:
             return r.json()
         except ValueError as exc:
+            if writing:
+                return {}
             raise IntervalsError("Intervals.icu answered with something that isn't JSON.") from exc
+
+    def events(self, oldest: str, newest: str) -> list[dict[str, Any]]:
+        """Calendar entries (planned workouts, notes, races) between two days, inclusive."""
+        rows = self._get("/api/v1/athlete/0/events", {"oldest": oldest, "newest": newest})
+        return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
 
     def activities(self, oldest: date, newest: date, limit: int | None = None) -> list[dict[str, Any]]:
         """Activities started between two days (inclusive), newest first, as Intervals.icu sends them."""
@@ -445,7 +477,7 @@ class IntervalsConnector:
                 self._signups.pop(next(iter(self._signups)))
             self._signups[state] = (flow, verifier, now)
         return base_url() + "/oauth/authorize?" + urlencode({
-            "client_id": _client_id(), "redirect_uri": redirect_uri(), "scope": ",".join(SCOPES),
+            "client_id": _client_id(), "redirect_uri": redirect_uri(), "scope": ",".join(SIGNUP_SCOPES),
             "state": state, "code_challenge": challenge, "code_challenge_method": "S256"})
 
     def signup_flow(self, state: str | None) -> str | None:
@@ -744,8 +776,9 @@ def details(a: Mapping[str, Any]) -> dict[str, Any]:
 class IntervalsOnly(Provider):
     """The provider an Intervals.icu-only account's tools run against (users.default_provider 'intervals').
 
-    The tools' calls are Garmin's, so run() never hands them a client: a tool with
-    no Intervals.icu answer of its own hears plainly what does work (NotOnIntervals).
+    The tools' calls are Garmin's. run() hands them an IntervalsCalendar, which answers
+    the workout and calendar calls against Intervals.icu; any other call (a tool with no
+    Intervals.icu answer of its own) hears plainly what does work (NotOnIntervals).
     The tools that do answer (server._on_intervals) read through IntervalsProvider.
     """
 
@@ -753,8 +786,16 @@ class IntervalsOnly(Provider):
     label = LABEL
     capabilities = frozenset({Capability.ACTIVITIES, Capability.SLEEP, Capability.HRV})
 
+    def __init__(self, calendar: Callable[[], Any] | None = None) -> None:
+        """calendar() is the current person's IntervalsCalendar (intervals_calendar.py), when wired."""
+        self._calendar = calendar
+
     def run(self, fn: Callable[[Any], Any]) -> Any:
-        raise NotOnIntervals()
+        # Dec 17: the workout tools' calls go to the person's Intervals.icu calendar;
+        # any other Garmin call still answers NotOnIntervals (IntervalsCalendar.__getattr__).
+        if self._calendar is None:
+            raise NotOnIntervals()
+        return fn(self._calendar())
 
     def remembered(self, key: Any, ttl: float, fn: Callable[[Any], Any]) -> Any:
         return self.run(fn)
