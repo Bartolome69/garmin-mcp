@@ -1033,6 +1033,16 @@ async def _readiness_inputs(today: date, fresh: bool) -> dict[str, Any]:
         found = {"sleep": sleep, "hrv": hrv, "load": daily, "at": time.time()}
         _READINESS[key] = found
         return found
+    if (polar_user := server_mod._on_polar()):
+        # A Polar-only account: every input is Polar's, and Garmin isn't asked.
+        try:
+            sleep, hrv, daily, _ = await polar_readiness_inputs(polar_user, today)
+        except Exception:  # noqa: BLE001 - Polar busy or gone: readiness says it lacks data
+            log.warning("polar readiness inputs unavailable", exc_info=True)
+            return {"sleep": {}, "hrv": {}, "load": {}, "at": time.time()}
+        found = {"sleep": sleep, "hrv": hrv, "load": daily, "at": time.time()}
+        _READINESS[key] = found
+        return found
     (sleep_raw, hrv_raw, acts), _ = await server_mod._gather([
         ("sleep", lambda c: c.get_sleep_daily(sleep_from.isoformat(), today.isoformat())),
         ("hrv", server_mod._chunked(lambda c, a, b: c.get_hrv_data_range(a, b), hrv_from, today)),
@@ -1103,6 +1113,37 @@ async def intervals_readiness_inputs(user_token: str, today: date) -> tuple[
             kind = _run_type({"activityName": a.get("name") or ""}) if intervals_mod.is_run(a) else "other"
             minutes = float(a.get("moving_time") or a.get("elapsed_time") or 0) / 60
             daily[start.date()] += float(load_engine.session_load(Session(date=start.date(), type=kind, minutes=minutes)))
+    return sleep, hrv, daily, nights
+
+
+async def polar_readiness_inputs(user_token: str, today: date) -> tuple[
+        dict[date, float], dict[date, float], dict[date, float], dict[str, dict[str, Any]]]:
+    """Sleep minutes and HRV by night, load by day, and the nights, from Polar alone (a Polar-only
+    account). Two remembered reads: nights (sleep with Nightly Recharge, 28 nights) and exercises
+    (30 days). Each day of the load window counts, as 0 when nothing was recorded.
+    Raises providers.polar.PolarError when Polar can't be read."""
+    from .providers import polar as polar_mod
+
+    load_from = today - timedelta(days=29)
+    nights = await server_mod._polar_nights(user_token)
+    sleep: dict[date, float] = {}
+    hrv: dict[date, float] = {}
+    for d, n in nights.items():
+        day = date.fromisoformat(d)
+        if day > today:
+            continue
+        if isinstance(n.get("total_sleep_hours"), (int, float)) and n["total_sleep_hours"] > 0 and day >= load_from:
+            sleep[day] = n["total_sleep_hours"] * 60
+        if isinstance(n.get("average_hrv_ms"), (int, float)) and n["average_hrv_ms"] > 0:
+            hrv[day] = float(n["average_hrv_ms"])
+    daily = {load_from + timedelta(days=i): 0.0 for i in range((today - load_from).days + 1)}
+    for e in await server_mod._polar_exercises(user_token):
+        start = polar_mod.local_start(e)
+        if start is None or not (load_from <= start.date() <= today):
+            continue
+        kind = _run_type({"activityName": ""}) if polar_mod.is_run(e) else "other"
+        minutes = float(polar_mod.seconds(e.get("duration")) or 0) / 60
+        daily[start.date()] += float(load_engine.session_load(Session(date=start.date(), type=kind, minutes=minutes)))
     return sleep, hrv, daily, nights
 
 

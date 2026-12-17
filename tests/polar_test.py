@@ -64,6 +64,7 @@ class StandIn:
         self.already_registered = False
         self.sleep_shared = True
         self.throttle = False
+        self.user_id = 777
 
     def reset(self) -> None:
         self.__init__()
@@ -139,7 +140,7 @@ class Handler(BaseHTTPRequestHandler):
             if form.get("code") != "good-code":
                 return self._send(400, {"error": "invalid_grant"})
             return self._send(200, {"access_token": "ptok-1", "token_type": "bearer", "expires_in": 315360000,
-                                    "x_user_id": 777})
+                                    "x_user_id": STAND_IN.user_id})
         if u.path == "/v3/users":
             if not self._token_ok():
                 return self._send(401, {})
@@ -147,7 +148,7 @@ class Handler(BaseHTTPRequestHandler):
             if STAND_IN.already_registered:
                 return self._send(409, {"error": "already registered"})
             STAND_IN.already_registered = True
-            return self._send(200, {"polar-user-id": 777, "member-id": json.loads(raw)["member-id"],
+            return self._send(200, {"polar-user-id": STAND_IN.user_id, "member-id": json.loads(raw)["member-id"],
                                     "first-name": "Test", "last-name": "Runner"})
         return self._send(404, {})
 

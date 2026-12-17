@@ -2426,12 +2426,13 @@ def has_connect(user_token: str) -> bool:
 # --------------------------------------------------------------------------
 
 # Accounts signed up with a provider alone (users.route = default_provider = the provider).
-PROVIDER_ROUTES = ("suunto", "intervals")
+PROVIDER_ROUTES = ("suunto", "intervals", "polar")
 # Accounts with no Garmin Connect session behind them: Garmin's own page, or a provider alone.
 NO_CONNECT_ROUTES = ("official",) + PROVIDER_ROUTES
 # Shown where an address would be, until a provider sign-up gives one.
 NO_EMAIL_YET_SUUNTO = "Suunto account"
-NO_EMAIL_YET_PROVIDER = {"suunto": NO_EMAIL_YET_SUUNTO, "intervals": "Intervals.icu account"}
+NO_EMAIL_YET_PROVIDER = {"suunto": NO_EMAIL_YET_SUUNTO, "intervals": "Intervals.icu account",
+                         "polar": "Polar account"}
 
 
 def save_provider_user(provider: str, external_id: str, credentials: dict) -> str:
@@ -2469,8 +2470,14 @@ def save_intervals_user(athlete_id: str, credentials: dict) -> str:
     return save_provider_user("intervals", athlete_id, credentials)
 
 
+def save_polar_user(user_id: str, credentials: dict) -> str:
+    """A new Daash account from a Polar sign-in alone, keyed on Polar's user id."""
+    return save_provider_user("polar", user_id, credentials)
+
+
 def route_of(user_token: str) -> str | None:
-    """How this account signs in: None (a Garmin password), 'official' (Garmin's page), 'suunto' or 'intervals'."""
+    """How this account signs in: None (a Garmin password), 'official' (Garmin's page), or a provider alone
+    ('suunto', 'intervals', 'polar')."""
     with _connect() as conn:
         row = conn.execute("SELECT route FROM users WHERE user_token = ?", (user_token,)).fetchone()
     return row[0] if row else None

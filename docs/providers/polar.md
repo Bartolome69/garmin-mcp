@@ -23,11 +23,25 @@ workout on a Polar watch.
   person a 15 minutes, 5,000 + 100 per person a day). Daash stays under the
   floor (450 and 4,500, 200 per person a day) with its own `Budget`, and a 429
   pauses every call. Reads are remembered (exercises 15 min, nights 1 h).
-- Sign-up methods (`start_signup`, `signup_flow`, `finish_signup`) are there
-  for a Polar-only sign-up, wired in the next change.
+- **Polar-only sign-up** (`garmin_mcp/polar_signup.py`, on the shared
+  `provider_signup.py` path): a Daash account with no Garmin, keyed on Polar's
+  user id, route and provider `polar`. The Connect page's watch list sends
+  Polar owners to `/polar/signup` when it's on for their browser, otherwise to
+  the Intervals.icu guide. Its tools: get_activities, get_activity_details
+  (summary), get_sleep_data (with Nightly Recharge), get_readiness (Daash's own
+  call from Polar's sleep, HRV and load) and get_connection_status; anything
+  else answers `NOT_ON_POLAR`. Today, Plan and You answer from Polar. Polar
+  can't be disconnected on its own; deleting the account de-registers.
+  Test: `tests/polar_signup_test.py`.
 
-Not built here: Polar's data in a Garmin account's tools (nothing reads the
-link yet), webhooks (reads are live and cheap), exercise samples or laps.
+Gate (Fly settings): `POLAR_SIGNUP` off (default) | invite | open, and with
+invite `POLAR_SIGNUP_INVITE`, a word: `/connect?polar=<word>` turns it on in
+that browser (cookie `daash_polar`, a year).
+
+Not built: Polar's data in a Garmin account's tools (the link is stored,
+nothing reads it), webhooks (reads are live and cheap), exercise samples or
+laps, translations. Polar owners who come through Intervals.icu are let in
+there as before.
 
 ## Settings (Fly secrets)
 

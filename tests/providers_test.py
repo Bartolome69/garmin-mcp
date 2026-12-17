@@ -154,12 +154,13 @@ check("server.NOT_ON_OFFICIAL is still there, with the same words",
 
 print("\nthe registry")
 # Dec 15: Suunto is registered too, for Suunto-only accounts (suunto_signup.py); Dec 17: Intervals.icu,
-# for Intervals.icu-only accounts (intervals_signup.py). Garmin stays the default.
+# for Intervals.icu-only accounts (intervals_signup.py), and Polar, for Polar-only accounts (polar_signup.py).
+# Garmin stays the default.
 check("Garmin is registered, and is the default",
-      providers.names() == ["garmin", "intervals", "suunto"] and providers.DEFAULT == "garmin")
+      providers.names() == ["garmin", "intervals", "polar", "suunto"] and providers.DEFAULT == "garmin")
 check("outside a request the current provider is Garmin", providers.current() is server.GARMIN)
 check("Garmin says it can do everything Daash does", server.GARMIN.capabilities == frozenset(Capability))
-for name in (None, "", "polar", "nonsense"):
+for name in (None, "", "coros", "nonsense"):
     token = providers.use(name)
     try:
         check(f"a stored choice of {name!r} with nothing registered by that name is Garmin",
@@ -243,7 +244,7 @@ other = store.save_user("o***@example.com", "{}", email_hash="fp-provider-other"
 check("someone's provider is the default (NULL) until they choose", store.get_user(person).default_provider is None)
 check("the rest of get_user is as it was",
       store.get_user(person).email_hash == "fp-provider-1127" and store.get_user(person).email_masked == "p***@example.com")
-check("a choice is kept", store.set_default_provider(person, "polar") and store.get_user(person).default_provider == "polar")
+check("a choice is kept", store.set_default_provider(person, "coros") and store.get_user(person).default_provider == "coros")
 check("and while nothing by that name is registered, they still get Garmin",
       providers.get(store.get_user(person).default_provider) is server.GARMIN)
 

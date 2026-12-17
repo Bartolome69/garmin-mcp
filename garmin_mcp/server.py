@@ -280,9 +280,22 @@ _INTERVALS_INSTRUCTIONS = (
 INTERVALS_WORKOUT_TOOLS = {"create_workout", "update_workout", "delete_workout", "list_workouts", "get_workout",
                            "schedule_workout", "unschedule_workout"}
 INTERVALS_TOOLS = SUUNTO_TOOLS | INTERVALS_WORKOUT_TOOLS
+# Dec 17: a Polar-only account (signed up with Polar, no Garmin), read live through Polar AccessLink.
+_POLAR_INSTRUCTIONS = (
+    "The user's own Polar account, read directly from Polar after the watch syncs with Polar Flow. Reads: "
+    "exercises as summaries (get_activities; get_activity_details gives one exercise's summary, Polar shares "
+    "no laps or splits with Daash), sleep with stages, Nightly Recharge and overnight HRV (get_sleep_data), "
+    "and whether to go hard today (get_readiness: Daash's own Push, Hold or Back off from their sleep, HRV "
+    "and training load against their own range). Daash can't put workouts or plans on a Polar watch: Polar "
+    "doesn't let other apps do that, so for a session or a plan, write it out in the chat. Polar shares the "
+    "last 30 days of exercises and 28 nights. Credit Polar for the figures, never Garmin. Reply in the "
+    "language the user writes in."
+)
+POLAR_TOOLS = set(SUUNTO_TOOLS)
 # The instructions and tools for an account signed up with a provider alone, by provider.
 _PROVIDER_ONLY = {"suunto": (lambda: _SUUNTO_INSTRUCTIONS, SUUNTO_TOOLS),
-                  "intervals": (lambda: _INTERVALS_INSTRUCTIONS, INTERVALS_TOOLS)}
+                  "intervals": (lambda: _INTERVALS_INSTRUCTIONS, INTERVALS_TOOLS),
+                  "polar": (lambda: _POLAR_INSTRUCTIONS, POLAR_TOOLS)}
 # Set per request by the hosted server: whether the person asking has only
 # Garmin's official API behind them.
 _ALONE: ContextVar[bool] = ContextVar("daash_official_alone", default=False)
@@ -1667,6 +1680,10 @@ if suunto_mod.configured():
     provider_catalog.register_connector("suunto", suunto_mod.SuuntoConnector(SUUNTO))
 if polar_mod.configured():
     provider_catalog.register_connector("polar", polar_mod.PolarConnector())
+# Dec 17: registered for a Polar-only account (users.default_provider 'polar', made only by
+# polar_signup.py). Its tools read through POLAR (_on_polar); every other tool's Garmin call
+# reaches PolarOnly.run, which answers a plain sentence (NotOnPolar).
+providers.register(polar_mod.PolarOnly())
 
 
 def _on_suunto() -> str | None:
@@ -1679,6 +1696,13 @@ def _on_suunto() -> str | None:
 def _on_intervals() -> str | None:
     """The person's token when this request is an Intervals.icu-only account's, else None."""
     if providers.current_name() != intervals_mod.NAME:
+        return None
+    return official.current() or None
+
+
+def _on_polar() -> str | None:
+    """The person's token when this request is a Polar-only account's, else None."""
+    if providers.current_name() != polar_mod.NAME:
         return None
     return official.current() or None
 
@@ -1760,6 +1784,10 @@ async def _credit(name: str, result: dict[str, Any]) -> str:
     if _on_intervals() and name != "get_activity_details":
         # An Intervals.icu-only account: its own watch's figures, by way of Intervals.icu.
         return "Intervals.icu"
+    if _on_polar():
+        # A Polar-only account's figures are Polar's: never credited to Garmin.
+        device = (result.get("summary") or {}).get("device") if name == "get_activity_details" else None
+        return device if device and str(device).lower().startswith("polar") else (f"Polar {device}" if device else "Polar")
     if _on_suunto():
         # A Suunto-only account's figures are Suunto's: never credited to Garmin.
         device = result.get("device") if name == "get_activity_details" else None
@@ -2198,6 +2226,8 @@ async def _sleep_day(date: str | None = None) -> dict[str, Any]:
                                             "note": SUUNTO_NO_NIGHT}
     if (intervals_user := _on_intervals()):
         return await _intervals_night(intervals_user, day)
+    if (polar_user := _on_polar()):
+        return await _polar_night(polar_user, day)
     garmin_user = _official_only()
     if garmin_user:
         raw = await anyio.to_thread.run_sync(official_data.connect_sleep, garmin_user, day)
@@ -2260,6 +2290,83 @@ async def _intervals_night(user_token: str, day: str) -> dict[str, Any]:
         return _intervals_failed(user_token, exc)
     night = intervals_mod.night_shape(days[day]) if day in days else None
     return night or {"date": day, "provider": "intervals", "source": "Intervals.icu", "note": INTERVALS_NO_NIGHT}
+
+
+POLAR_NO_NIGHT = ("Polar has no sleep for the night ending on this day. Nights reach Polar when the watch is "
+                  "worn to bed and synced with Polar Flow; Polar shares the last 28 nights.")
+
+
+async def _polar_nights(user_token: str) -> dict[str, dict[str, Any]]:
+    """Polar's nights (sleep and Nightly Recharge) by date, YYYY-MM-DD, as get_sleep_data's shape."""
+    def read(c: polar_mod.PolarClient) -> dict[str, dict[str, Any]]:
+        return polar_mod.nights_by_date(c.nights(), c.recharges())
+
+    return await anyio.to_thread.run_sync(lambda: POLAR.remembered(("nights",), polar_mod.NIGHTS_MEMORY, read,
+                                                                  user_token=user_token))
+
+
+async def _polar_exercises(user_token: str) -> list[dict[str, Any]]:
+    """Polar's exercises from the last 30 days, as Polar sends them, newest first."""
+    rows = await anyio.to_thread.run_sync(lambda: POLAR.remembered(
+        ("exercises",), polar_mod.EXERCISES_MEMORY, lambda c: c.exercises(), user_token=user_token))
+    return sorted(rows, key=lambda e: polar_mod.local_start(e) or datetime.min.replace(tzinfo=timezone.utc),
+                  reverse=True)
+
+
+def _polar_failed(user_token: str, exc: Exception) -> dict[str, Any]:
+    """A Polar read that failed, in words, with the card marked when the grant is gone."""
+    from . import provider_routes
+
+    kind = getattr(exc, "kind", "error")
+    provider_routes.provider_failed(user_token, "polar", kind, str(exc) if kind == "auth_revoked" else None)
+    if kind == "auth_revoked":
+        return {"error": "Polar no longer accepts Daash's access. Sign in with Polar again to reconnect."}
+    return {"error": "Polar couldn't be read just now. Try again in a few minutes."}
+
+
+async def _polar_night(user_token: str, day: str) -> dict[str, Any]:
+    """get_sleep_data for a Polar-only account: the night ending on `day`."""
+    try:
+        nights = await _polar_nights(user_token)
+    except polar_mod.PolarError as exc:
+        return _polar_failed(user_token, exc)
+    return nights.get(day) or {"date": day, "provider": "polar", "source": "Polar", "note": POLAR_NO_NIGHT}
+
+
+async def _polar_activities(user_token: str, limit: int, start_date: str | None,
+                            end_date: str | None) -> dict[str, Any]:
+    """get_activities for a Polar-only account: Polar's exercises alone, newest first."""
+    start = parse_date(start_date) if start_date else None
+    end = (parse_date(end_date) if end_date else parse_date("today")) if start_date else None
+    try:
+        rows = await _polar_exercises(user_token)
+    except polar_mod.PolarError as exc:
+        return _polar_failed(user_token, exc)
+    d0 = date_cls.fromisoformat(start) if start else None
+    d1 = date_cls.fromisoformat(end) if end else None
+    rows = [polar_mod.summarise_exercise(e) for e in rows if polar_mod.in_window(e, d0, d1)]
+    shown = rows[:limit]
+    return drop_empty({
+        "count": len(shown), "window": {"from": start, "to": end} if start else None,
+        "truncated": len(rows) > len(shown) or None, "activities": shown, "source": "Polar",
+        "note": ("Summaries only: Polar shares no laps or splits with Daash. Polar shares the last 30 days."
+                 if shown else
+                 "No Polar exercises in this window. Exercises reach Polar after the watch syncs with Polar "
+                 "Flow, and Polar shares the last 30 days."),
+    })
+
+
+async def _polar_exercise(user_token: str, activity_id: str) -> dict[str, Any]:
+    """get_activity_details for a Polar-only account: one exercise's summary."""
+    try:
+        row = await anyio.to_thread.run_sync(lambda: POLAR.remembered(
+            ("exercise", activity_id), polar_mod.EXERCISE_MEMORY, lambda c: c.exercise(activity_id),
+            user_token=user_token))
+    except polar_mod.PolarError as exc:
+        return _polar_failed(user_token, exc)
+    if row is None:
+        return {"error": f"No Polar exercise {activity_id!r}: use an activity_id from get_activities."}
+    return polar_mod.details(row)
 
 
 def _intervals_failed(user_token: str, exc: Exception) -> dict[str, Any]:
@@ -2532,6 +2639,8 @@ async def get_activities(
         return await _suunto_activities(suunto_user, limit, start_date, end_date)
     if (intervals_user := _on_intervals()):
         return await _intervals_activities(intervals_user, limit, start_date, end_date)
+    if (polar_user := _on_polar()):
+        return await _polar_activities(polar_user, limit, start_date, end_date)
 
     garmin_user = _official_only()
     if garmin_user:
@@ -2927,6 +3036,8 @@ async def get_activity_details(activity_id: int | str) -> dict[str, Any]:
     Args:
         activity_id: The activityId from get_activities.
     """
+    if (polar_user := _on_polar()):
+        return await _polar_exercise(polar_user, str(activity_id).strip())
     intervals_run = await _intervals_activity(str(activity_id).strip())
     if intervals_run is not None:
         return intervals_run
@@ -5633,6 +5744,30 @@ async def _intervals_readiness(user_token: str, day: str) -> dict[str, Any]:
     })
 
 
+async def _polar_readiness(user_token: str, day: str) -> dict[str, Any]:
+    """Daash's own Push / Hold / Back off for a Polar-only account, from Polar's nights, overnight HRV and
+    exercises (the same engine as the app's readiness: native.polar_readiness_inputs)."""
+    from . import native
+    from .domain import readiness as readiness_domain
+
+    today = date_cls.fromisoformat(day)
+    try:
+        sleep, hrv, load, nights = await native.polar_readiness_inputs(user_token, today)
+    except polar_mod.PolarError as exc:
+        return _polar_failed(user_token, exc)
+    r = readiness_domain.decide(today=today, sleep=sleep, hrv=hrv, load=load)
+    return drop_empty({
+        "date": day, "provider": "polar", "source": "Polar",
+        "daash_readiness": {"call": r.decision, "word": r.word, "summary": r.summary,
+                            "signals": [{"signal": sig.key, "status": sig.status, "said": sig.words}
+                                        for sig in r.signals]},
+        "last_night": nights.get(day),
+        "note": ("Daash's own read, each signal against this person's own range: sleep against their usual, "
+                 "Polar's overnight HRV against their usual, and the last 7 days' training against the last 28. "
+                 "Polar's own Nightly Recharge, where shared, is in last_night." + ("" if r.decision else " " + POLAR_NO_NIGHT)),
+    })
+
+
 @mcp.tool()
 @tool_errors
 async def get_readiness(
@@ -5665,6 +5800,8 @@ async def _readiness_day(date: str | None = None, *, in_range: bool = False) -> 
         return await _suunto_readiness(suunto_user, day)
     if (intervals_user := _on_intervals()):
         return await _intervals_readiness(intervals_user, day)
+    if (polar_user := _on_polar()):
+        return await _polar_readiness(polar_user, day)
     client = _official_client()
     if client is not None and client.alone:
         # Garmin's readiness score isn't shared through the official API; its
@@ -6761,6 +6898,15 @@ async def get_connection_status() -> dict[str, Any]:
                 status["workouts_to_watch"] = (
                     f"Intervals.icu sends planned workouts on to: {', '.join(state['sends'])}." if state["sends"]
                     else intervals_mod.forwarding_step(state))
+        return {**drop_empty(status), "daash_app": app_info("get_connection_status"), "support_daash": support.about()}
+    if (polar_user := _on_polar()):
+        conn = POLAR.connected(polar_user)
+        status = {"logged_in": conn is not None, "via": "Polar",
+                  "since": time.strftime("%Y-%m-%d", time.gmtime(conn.created_at)) if conn else None,
+                  "what_to_expect": ("Connected to Polar. Daash reads exercises, sleep, Nightly Recharge and "
+                                     "overnight HRV after the watch syncs with Polar Flow (the last 30 days of "
+                                     "exercises and 28 nights). It can't put workouts on a Polar watch.") if conn else
+                                    "Polar no longer accepts Daash's access. Sign in with Polar again to reconnect."}
         return {**drop_empty(status), "daash_app": app_info("get_connection_status"), "support_daash": support.about()}
     if (suunto_user := _on_suunto()):
         conn = SUUNTO.connected(suunto_user)

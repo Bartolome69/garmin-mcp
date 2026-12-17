@@ -675,6 +675,10 @@ INTERVALS_ASK = ("Use Daash to look at my recent runs on Intervals.icu and last 
                  "going, and what should I run this week?")
 
 
+POLAR_ASK = ("Use Daash to look at my recent Polar runs and last night's sleep. How is my training going, "
+             "and what should I run this week?")
+
+
 async def _suunto_today(today: date, source: str = "Suunto", ask: str = SUUNTO_ASK) -> dict[str, Any]:
     """Today for a Suunto-only account (phase 2), or an Intervals.icu-only one (source, ask): no calendar
     to read or write, so the empty state, with Daash's own readiness from their sleep, HRV and load,
@@ -706,6 +710,8 @@ async def today_payload() -> dict[str, Any]:
         return await _suunto_today(today)
     if server_mod._on_intervals():
         return await _suunto_today(today, "Intervals.icu", INTERVALS_ASK)
+    if server_mod._on_polar():
+        return await _suunto_today(today, "Polar", POLAR_ASK)
     plan, readiness, full_name = await asyncio.gather(
         server_mod.get_plan(), server_mod.get_readiness(),
         server_mod._call(lambda c: getattr(c, "full_name", None)), return_exceptions=True)
@@ -1764,6 +1770,8 @@ async def plan_payload(week_of: str | None = None) -> dict[str, Any]:
         return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(SUUNTO_ASK)})
     if server_mod._on_intervals():
         return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(INTERVALS_ASK)})
+    if server_mod._on_polar():
+        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(POLAR_ASK)})
     plan = await server_mod.get_plan()
     # Nothing scheduled and nothing run lately, or just connected through the
     # official API and waiting for Garmin's first runs: no plan yet, not a failure.
@@ -2090,10 +2098,14 @@ async def you_payload() -> dict[str, Any]:
         "watch": {"name": device.get("lastUsedDeviceName") or "Your watch",
                   "synced": _synced(device.get("lastUsedDeviceUploadTime"), today),
                   "line": "Workouts go to your watch. Runs, sleep and readiness come back from Garmin."}
-        if not (server_mod._on_suunto() or server_mod._on_intervals()) else
+        if not (server_mod._on_suunto() or server_mod._on_intervals() or server_mod._on_polar()) else
         {"name": "Your Suunto watch",
          "line": "Runs and sleep come from Suunto after each sync. Workouts can't go to a Suunto watch yet."}
         if server_mod._on_suunto() else
+        {"name": "Your Polar watch",
+         "line": "Runs, sleep and Nightly Recharge come from Polar after each sync. Workouts can't go to a "
+                 "Polar watch."}
+        if server_mod._on_polar() else
         {"name": "Your watch, via Intervals.icu",
          "line": "Runs and sleep come from Intervals.icu after your watch syncs there. Workouts can't go to "
                  "your watch yet."},
@@ -2962,6 +2974,8 @@ async def _credited(body: Any, crew: bool = False) -> Any:
         body["credit"] = "Suunto"
     if isinstance(body, dict) and "error" not in body and "credit" not in body and server_mod._on_intervals():
         body["credit"] = "Intervals.icu"
+    if isinstance(body, dict) and "error" not in body and "credit" not in body and server_mod._on_polar():
+        body["credit"] = "Polar"
     if isinstance(body, dict) and "error" not in body and "credit" not in body:
         try:
             device = None if crew else await server_mod._last_device()
