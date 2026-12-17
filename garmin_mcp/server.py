@@ -60,7 +60,7 @@ from .session import GarminError, GarminNotFound, mask_email, session
 from .official_client import OfficialClient
 from . import providers
 from .providers.garmin import NOT_ON_OFFICIAL, GarminProvider
-from .providers import catalog as provider_catalog, intervals as intervals_mod, intervals_calendar, merge as provider_merge, suunto as suunto_mod
+from .providers import catalog as provider_catalog, intervals as intervals_mod, intervals_calendar, merge as provider_merge, polar as polar_mod, suunto as suunto_mod
 from .workouts import (
     SPORTS,
     WorkoutError,
@@ -1633,7 +1633,10 @@ INTERVALS = intervals_mod.IntervalsProvider(official.current, store.provider_con
 # Suunto (providers/suunto.py): read-only, alongside Garmin, the same way. Its
 # data arrives by webhook and is kept, so reads never call Suunto.
 SUUNTO = suunto_mod.SuuntoProvider(official.current, store)
-PROVIDER_READERS = {"intervals": INTERVALS, "suunto": SUUNTO}
+# Polar (providers/polar.py, Dec 17): read-only and live, through Polar AccessLink. Connect
+# (behind provider_polar_enabled) links it; nothing reads it for a Garmin account yet.
+POLAR = polar_mod.PolarProvider(official.current, store.provider_connection)
+PROVIDER_READERS = {"intervals": INTERVALS, "suunto": SUUNTO, "polar": POLAR}
 # Dec 15 (phase 2): registered, so a Suunto-only account (users.default_provider
 # 'suunto', made only by suunto_signup.py) reads through it. The tools Suunto can
 # answer (get_activities, get_sleep_data, get_readiness, get_activity_details for
@@ -1662,6 +1665,8 @@ if intervals_mod.configured():
     provider_catalog.register_connector("intervals", intervals_mod.IntervalsConnector())
 if suunto_mod.configured():
     provider_catalog.register_connector("suunto", suunto_mod.SuuntoConnector(SUUNTO))
+if polar_mod.configured():
+    provider_catalog.register_connector("polar", polar_mod.PolarConnector())
 
 
 def _on_suunto() -> str | None:
