@@ -56,8 +56,15 @@ def _body(self) -> object:
     return json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"null")
 
 
+ATHLETE = {"id": "i42", "coros_user_id": "c-1", "coros_upload_workouts": True}
+PUSH_ERRORS: list[str] = []
+
+
 def do_get(self):
     u = urlparse(self.path)
+    if u.path == "/api/v1/athlete/0":
+        STAND_IN.calls.append(("GET", u.path))
+        return self._send(200, ATHLETE, {"X-RateLimit-Remaining": STAND_IN.remaining})
     if u.path != "/api/v1/athlete/0/events":
         return handler_get(self)
     STAND_IN.calls.append(("GET", u.path))
@@ -86,7 +93,7 @@ def do_post(self):
             found = {"id": NEXT[0]}
             EVENTS[NEXT[0]] = found
         found.update(e)
-        out.append(dict(found))
+        out.append({**found, "push_errors": list(PUSH_ERRORS)})
     return self._send(200, out, {"X-RateLimit-Remaining": STAND_IN.remaining})
 
 
@@ -152,11 +159,29 @@ def text_checks() -> None:
           and intervals_calendar.icu_type(model.to_dict()) == "Run")
 
 
+def forwarding_checks() -> None:
+    print("does Intervals.icu send planned workouts on to the watch?")
+    f = intervals.forwarding
+    check("COROS connected and sending", f({"coros_user_id": "c", "coros_upload_workouts": True})
+          == {"sends": ["COROS"], "off": []})
+    off = f({"coros_user_id": "c", "coros_upload_workouts": False, "icu_garmin_training": False})
+    check("COROS connected, the tick off: named", off == {"sends": [], "off": ["COROS"]}, str(off))
+    step = intervals.forwarding_step(off)
+    check("the step names Settings, Connections, the COROS box and the switch",
+          "Settings" in step and "Connections" in step and "COROS box" in step and "Upload planned workouts" in step,
+          step)
+    check("nothing connected: says to connect the watch's app", "Connect your watch's app" in
+          intervals.forwarding_step(f({})))
+    check("sending, or unknown: no step", intervals.forwarding_step({"sends": ["Wahoo"], "off": []}) is None
+          and intervals.forwarding_step(None) is None)
+
+
 def main() -> int:
     text_checks()
+    forwarding_checks()
     garmin_token, _ = base.person("garmin-runner@example.com")
     who = store.save_intervals_user("i42", {"access_token": "tok-1", "athlete_id": "i42",
-                                            "scope": "ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE"})
+                                            "scope": "ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:READ"})
     day = (base.TODAY + timedelta(days=3)).isoformat()
 
     print("create and schedule")
@@ -177,8 +202,11 @@ def main() -> int:
     check("one write to Intervals.icu for it (the library stays in Daash)",
           [c for c in STAND_IN.calls if c[0] != "GET"] == [("POST", "/api/v1/athlete/0/events/bulk")], str(STAND_IN.calls))
     note = made.get("note") or ""
-    check("it says Intervals.icu calendar, not Garmin Connect, and no plan card",
-          "Intervals.icu calendar" in note and "Garmin Connect" not in note and "get_plan" not in note, note)
+    check("it says Intervals.icu calendar and their COROS watch, not Garmin Connect, and no plan card",
+          "Intervals.icu calendar" in note and "COROS watch" in note and "Garmin Connect" not in note
+          and "get_plan" not in note, note)
+    check("their settings were read once for it", STAND_IN.calls.count(("GET", "/api/v1/athlete/0")) == 1,
+          str(STAND_IN.calls))
     again = as_account(who, lambda: server.schedule_workout(wid, day))
     check("scheduled again on the same day: the same event (upsert), not a second",
           len(EVENTS) == 1 and again.get("schedule_id") == event["id"], json.dumps(again)[:300])
@@ -188,6 +216,32 @@ def main() -> int:
     read = as_account(who, lambda: server.get_workout(wid))
     check("get_workout: its steps", read.get("name") == "5 x 1 km" and len(read.get("steps") or []) >= 3,
           json.dumps(read)[:300])
+
+    ATHLETE["coros_upload_workouts"] = False
+    intervals._FORWARDING.clear()
+    blocked = as_account(who, lambda: server.schedule_workout(wid, day)).get("note") or ""
+    check("the COROS tick off: it won't reach the watch yet, and the one step",
+          "won't reach their watch yet" in blocked and "COROS box" in blocked, blocked)
+    status = as_account(who, lambda: server.get_connection_status())
+    check("get_connection_status names the same step", "COROS box" in (status.get("workouts_to_watch") or ""),
+          json.dumps(status)[:400])
+    ATHLETE["coros_upload_workouts"] = True
+    intervals._FORWARDING.clear()
+    PUSH_ERRORS.append("COROS upload failed: The date is out of range")
+    pushed = as_account(who, lambda: server.schedule_workout(wid, day)).get("note") or ""
+    PUSH_ERRORS.clear()
+    check("Intervals.icu's own error sending it on: said", "The date is out of range" in pushed, pushed)
+    status = as_account(who, lambda: server.get_connection_status())
+    check("get_connection_status: sending to COROS", "COROS" in (status.get("workouts_to_watch") or ""),
+          json.dumps(status)[:400])
+    check("at sign-up, the Allow page's step: none when COROS sends, the step when it doesn't",
+          intervals.watch_step_at_signup({"access_token": "tok-1", "scope": "SETTINGS:READ"}, who) is None
+          and (ATHLETE.update(coros_upload_workouts=False) or True)
+          and "COROS box" in (intervals.watch_step_at_signup({"access_token": "tok-1", "scope": "SETTINGS:READ"}, who)
+                              or "")
+          and intervals.watch_step_at_signup({"access_token": "tok-1", "scope": "ACTIVITY:READ"}, who) is None)
+    ATHLETE["coros_upload_workouts"] = True
+    intervals._FORWARDING.clear()
 
     print("change, move and delete")
     POSTED.clear()
@@ -232,7 +286,8 @@ def main() -> int:
 
     print("scopes and tools")
     check("sign-up asks to write the calendar; Connect from a Garmin account asks to read only",
-          "CALENDAR:WRITE" in intervals.SIGNUP_SCOPES and "CALENDAR:WRITE" not in intervals.SCOPES)
+          "CALENDAR:WRITE" in intervals.SIGNUP_SCOPES and "SETTINGS:READ" in intervals.SIGNUP_SCOPES
+          and "CALENDAR:WRITE" not in intervals.SCOPES and "SETTINGS:READ" not in intervals.SCOPES)
 
     async def listed_tools() -> set:
         tools = await server.mcp._mcp_server.list_tools() if hasattr(server.mcp, "_mcp_server") else await server.mcp.list_tools()

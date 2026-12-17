@@ -148,10 +148,22 @@ as before.
     month's `WORKOUT` events (ones made elsewhere too, without a Daash
     workout id). `update_workout` re-sends the days still ahead;
     `delete_workout` deletes the workout's events too.
-  - The answer says "It's on your Intervals.icu calendar", and that it reaches
-    the watch only where Intervals.icu is set to send planned workouts
-    (Settings, Connections: COROS, Garmin, Wahoo). COROS takes about the
-    next week, into its "Intervals.icu Training Plan" calendar (forum).
+  - Getting it to the watch: Intervals.icu sends planned workouts on only
+    where the person ticked "Upload planned workouts" in that watch's box
+    (Settings, Connections; off by default). The sign-up also asks for
+    `SETTINGS:READ`, so Daash reads the athlete record (`coros_user_id` /
+    `coros_upload_workouts`, `icu_garmin_training` / `icu_garmin_upload_workouts`,
+    Wahoo, Suunto, Zepp, Huawei; `intervals.forwarding`, kept 10 minutes):
+    - the Allow page shows "One step for your watch" with the exact box when
+      a connected watch isn't sending, or says to connect one;
+    - each send's answer says "Sent ... to your COROS watch", or that it won't
+      reach the watch yet and the one step; Intervals.icu's own `push_errors`
+      on the event, when it gives them, are said first;
+    - `get_connection_status` carries `workouts_to_watch`.
+    Without the scope (older grants) the answer falls back to the general
+    sentence. COROS takes about the next week, into its "Intervals.icu
+    Training Plan" calendar (forum); some forum users report COROS uploads
+    stalling with the tick on, which Daash can't fix.
   - Zones and %FTP aren't readable (no SETTINGS scope): such a target answers
     a sentence asking for bpm or watts. A grant without the calendar (signed
     up before Dec 17), or a 403 on a write, answers "Sign in with

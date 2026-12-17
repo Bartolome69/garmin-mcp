@@ -309,6 +309,12 @@ class IntervalsCalendar:
             self._delete_event(event_id)
         self._store.delete_provider_item(self._who, NAME, KIND, str(item["workoutId"]))
 
+    def forwarding(self) -> dict[str, Any] | None:
+        """Whether Intervals.icu sends planned workouts on to their watch (intervals.forwarding), or None."""
+        from .intervals import forwarding_for
+
+        return forwarding_for(self._client, self._scope, self._who, self._now)
+
     # -- the calendar, on Intervals.icu --
 
     def _writes(self) -> None:
@@ -329,9 +335,12 @@ class IntervalsCalendar:
         self._writes()
         rows = self._client.write("POST", "/api/v1/athlete/0/events/bulk", {"upsert": "true"}, events)
         out: dict[str, Any] = {e["start_date_local"][:10]: None for e in events}
+        self.push_errors = []
         for row in rows if isinstance(rows, list) else []:
             if isinstance(row, Mapping) and row.get("id") is not None:
                 out[str(row.get("start_date_local") or "")[:10]] = row["id"]
+                # Intervals.icu's own attempt to send it on to the watch, when it has made one.
+                self.push_errors += [str(e)[:200] for e in row.get("push_errors") or [] if e]
         return out
 
     def _delete_event(self, event_id: Any) -> bool:
@@ -350,7 +359,8 @@ class IntervalsCalendar:
         if event_id is not None:
             item.setdefault("scheduled", {})[day] = event_id
             self._keep(item)
-        return {"workoutScheduleId": event_id, "calendarDate": day, "workout": self._shaped(item)}
+        return {"workoutScheduleId": event_id, "calendarDate": day, "workout": self._shaped(item),
+                "pushErrors": list(getattr(self, "push_errors", []) or [])}
 
     def unschedule_workout(self, event_id: Any) -> None:
         if not self._delete_event(event_id):

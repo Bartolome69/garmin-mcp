@@ -68,7 +68,9 @@ SCOPES = ("ACTIVITY:READ", "WELLNESS:READ")
 # Dec 17: an Intervals.icu-only account also lets Daash put workouts on its calendar
 # (intervals_calendar.py), which Intervals.icu sends on to the watch. Connecting
 # Intervals.icu to a Garmin account asks only to read, as before.
-SIGNUP_SCOPES = SCOPES + ("CALENDAR:WRITE",)
+# SETTINGS:READ lets Daash see whether Intervals.icu sends planned workouts on to the
+# person's watch, and name the switch when it doesn't (forwarding()).
+SIGNUP_SCOPES = SCOPES + ("CALENDAR:WRITE", "SETTINGS:READ")
 DEFAULT_REDIRECT = "https://daash.run/app/connect/intervals/callback"
 USER_AGENT = "Daash/1.0 (+https://daash.run)"
 TIMEOUT = 15.0
@@ -334,6 +336,11 @@ class IntervalsClient:
                 return {}
             raise IntervalsError("Intervals.icu answered with something that isn't JSON.") from exc
 
+    def athlete(self) -> dict[str, Any]:
+        """The athlete's own record (needs SETTINGS:READ): which watch apps are connected and send workouts."""
+        row = self._get("/api/v1/athlete/0", missing_ok=True)
+        return row if isinstance(row, dict) else {}
+
     def events(self, oldest: str, newest: str) -> list[dict[str, Any]]:
         """Calendar entries (planned workouts, notes, races) between two days, inclusive."""
         rows = self._get("/api/v1/athlete/0/events", {"oldest": oldest, "newest": newest})
@@ -356,6 +363,77 @@ class IntervalsClient:
         """One record per day (id is the date): sleep, HRV, resting HR, readiness, load."""
         rows = self._get("/api/v1/athlete/0/wellness", {"oldest": oldest.isoformat(), "newest": newest.isoformat()})
         return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+
+
+# -- does Intervals.icu send planned workouts on to the watch? -----------------------------------
+
+# Watch apps Intervals.icu can send planned workouts to: (label, connected when, sends when),
+# from the athlete record. Each box sits under Intervals.icu's Settings, Connections, with an
+# "Upload planned workouts" tick that is off until the person ticks it.
+WATCH_APPS = (
+    ("COROS", ("coros_user_id",), "coros_upload_workouts"),
+    ("Garmin", ("icu_garmin_training",), "icu_garmin_upload_workouts"),
+    ("Wahoo", ("wahoo_user_id",), "wahoo_upload_workouts"),
+    ("Suunto", ("suunto_sync_activities", "suunto_upload_workouts"), "suunto_upload_workouts"),
+    ("Zepp", ("zepp_sync_activities", "zepp_upload_workouts"), "zepp_upload_workouts"),
+    ("Huawei", ("huawei_sync_activities", "huawei_upload_workouts"), "huawei_upload_workouts"),
+)
+SWITCH = "Upload planned workouts"
+
+
+def forwarding(athlete: Mapping[str, Any]) -> dict[str, Any]:
+    """{"sends": [labels], "off": [connected labels not sending]} from the athlete record."""
+    sends, off = [], []
+    for label, connected_by, sends_by in WATCH_APPS:
+        if not any(athlete.get(k) for k in connected_by):
+            continue
+        (sends if athlete.get(sends_by) else off).append(label)
+    return {"sends": sends, "off": off}
+
+
+def forwarding_step(state: Mapping[str, Any] | None) -> str | None:
+    """What to do so planned workouts reach the watch, in plain words; None when they will (or unknown)."""
+    if not state or state.get("sends"):
+        return None
+    if state.get("off"):
+        first = state["off"][0]
+        return (f"In Intervals.icu, open Settings, then Connections, and in the {first} box tick "
+                f"\"{SWITCH}\". Until then Daash's workouts stay on the Intervals.icu calendar.")
+    return ("Connect your watch's app in Intervals.icu (Settings, then Connections: COROS, Garmin, Wahoo or "
+            f"Suunto) and tick \"{SWITCH}\" there. Until then Daash's workouts stay on the Intervals.icu calendar.")
+
+
+FORWARDING_MEMORY = 600
+_FORWARDING: dict[str, tuple[float, dict[str, Any]]] = {}
+
+
+def forwarding_for(client: "IntervalsClient", scope: str, key: str, now: Callable[[], float] = time.time,
+                   fresh: bool = False) -> dict[str, Any] | None:
+    """forwarding() for this person, kept 10 minutes; None without SETTINGS:READ or when it can't be read."""
+    if not any(s.strip().startswith("SETTINGS:") for s in str(scope or "").split(",")):
+        return None
+    kept = _FORWARDING.get(key)
+    if kept and not fresh and now() - kept[0] < FORWARDING_MEMORY:
+        return kept[1]
+    try:
+        athlete = client.athlete()
+    except IntervalsError:
+        return None
+    if not athlete:
+        return None
+    state = forwarding(athlete)
+    _FORWARDING[key] = (now(), state)
+    return state
+
+
+def watch_step_at_signup(credentials: Mapping[str, Any], user_token: str) -> str | None:
+    """For the sign-up's Allow page: the step that gets planned workouts to the watch, when one is missing."""
+    token = credentials.get("access_token")
+    if not token:
+        return None
+    state = forwarding_for(IntervalsClient(token, user_token), str(credentials.get("scope") or ""), user_token,
+                           fresh=True)
+    return forwarding_step(state)
 
 
 def _retry_after(value: str | None) -> float | None:

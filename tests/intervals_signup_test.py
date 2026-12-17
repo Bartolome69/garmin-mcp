@@ -177,7 +177,7 @@ def main() -> int:
     q = LAST["page"]
     check("Continue with Intervals.icu: its page, Daash's client id and one redirect, read scopes and the calendar, S256",
           code == 302 and q.get("client_id") == "daash-test"
-          and q.get("scope") == "ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE"
+          and q.get("scope") == "ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:READ"
           and q.get("redirect_uri") == "https://daash.run/app/connect/intervals/callback"
           and q.get("code_challenge_method") == "S256" and len(state) > 20, str(q))
     r = c.get(f"/app/connect/intervals/callback?error=access_denied&state={quote(state)}")
@@ -222,7 +222,27 @@ def main() -> int:
     print("signing back in")
     flow, verifier = start(claude_id, CLAUDE)
     _, state = to_intervals(c, flow)
-    r = back(c, state)
+    handler_get, handler_post = base.Handler.do_GET, base.Handler.do_POST
+
+    def athlete_record(self):  # COROS connected, "Upload planned workouts" not ticked
+        if urlparse(self.path).path == "/api/v1/athlete/0":
+            return self._send(200, {"id": "i42", "coros_user_id": "c-1", "coros_upload_workouts": False})
+        return handler_get(self)
+
+    def with_settings(self):  # the grant includes SETTINGS:READ
+        if urlparse(self.path).path != "/api/oauth/token":
+            return handler_post(self)
+        self.rfile.read(int(self.headers["Content-Length"]))
+        return self._send(200, {"token_type": "Bearer", "access_token": "tok-1", "athlete": {"id": "i42"},
+                                "scope": "ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE,SETTINGS:READ"})
+    base.Handler.do_GET, base.Handler.do_POST = athlete_record, with_settings
+    try:
+        r = back(c, state)
+    finally:
+        base.Handler.do_GET, base.Handler.do_POST = handler_get, handler_post
+    check("the Allow page shows the one step for the watch when COROS isn't sending planned workouts",
+          "One step for your watch" in r.text and "COROS box" in r.text and "Upload planned workouts" in r.text,
+          r.text[-900:])
     check("the same Intervals.icu account again: the same Daash account",
           store.provider_users("intervals", "i42") == [who] and "name=email" not in r.text and consent_of(r.text))
     r = c.post("/intervals/consent", data={"consent": consent_of(r.text), "decision": "allow"})

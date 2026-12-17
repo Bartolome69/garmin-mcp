@@ -40,10 +40,13 @@ SIGNUP = ProviderSignup(
     param="intervals", start_path=START_PATH, consent_path=CONSENT_PATH, configured=intervals_mod.configured,
     save_user=store.save_intervals_user,
     reads_html="activities and laps, sleep and HRV from Intervals.icu",
-    allow_reads_html="activities, sleep and HRV from Intervals.icu",
-    cant_html="It can&rsquo;t put workouts on your watch yet.",
+    allow_reads_html=("activities, sleep and HRV from Intervals.icu, and put workouts you plan on your "
+                      "Intervals.icu calendar"),
+    cant_html=("Workouts you plan go on your Intervals.icu calendar, which sends them on to your watch when "
+               "that&rsquo;s turned on there."),
     offer_lead_html=("<strong>Watch syncs to Intervals.icu?</strong> COROS, Polar, Wahoo or another watch: sign "
                      "in with your Intervals.icu account instead, on Intervals.icu&rsquo;s own page. No Garmin "
                      "needed."),
     page_html="Intervals.icu&rsquo;s own page",
+    watch_step=lambda creds, user_token: intervals_mod.watch_step_at_signup(creds, user_token),
 ).register()
