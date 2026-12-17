@@ -57,7 +57,7 @@ try:  # mcp >= 2.2 ships httpx2; older installs have httpx
 except ImportError:  # pragma: no cover
     import httpx
 
-from .base import Capability, Provider
+from .base import Capability, NotSupported, Provider
 from .catalog import ConnectError
 
 log = logging.getLogger(__name__)
@@ -127,6 +127,26 @@ class RateLimited(IntervalsError):
 
 class Unreachable(IntervalsError):
     kind = "unreachable"
+
+
+# What an Intervals.icu-only account hears when a tool needs something only Garmin gives
+# Daash: neutral, and naming what does work, so the assistant can carry on.
+NOT_ON_INTERVALS = ("Daash can't do that on an Intervals.icu account yet. With Intervals.icu, Daash reads "
+                    "your activities with their laps, and your sleep, HRV and resting heart rate "
+                    "(get_activities, get_activity_details, get_sleep_data, get_readiness); it can't read a "
+                    "training calendar or the day's steps and stress, and can't put workouts on a watch yet.")
+
+
+class NotOnIntervals(NotSupported):
+    """A tool asked an Intervals.icu-only account for something Intervals.icu doesn't give Daash.
+
+    A NotSupported, so tool_errors answers with the sentence rather than a failed call.
+    """
+
+    def __init__(self) -> None:
+        Exception.__init__(self, NOT_ON_INTERVALS)
+        self.provider = NAME
+        self.capability = None
 
 
 # -- settings ----------------------------------------------------------------------------------
@@ -334,6 +354,8 @@ class IntervalsConnector:
         self._now = now
         self._lock = threading.Lock()
         self._pending: dict[str, tuple[str, str, float]] = {}
+        # Sign-ups with Intervals.icu alone: state -> (the app's waiting request, verifier, when).
+        self._signups: dict[str, tuple[str, str, float]] = {}
 
     # The generic POST /connect takes credentials from the app; OAuth never does.
     def verify(self, auth: str, credentials: dict[str, Any]) -> str | None:
@@ -373,8 +395,13 @@ class IntervalsConnector:
         if entry is None or self._now() - entry[2] > PENDING_SECONDS:
             raise ConnectError("That sign-in took too long or didn't start here. Tap Connect to try again.")
         user_token, verifier, _ = entry
+        creds = self._exchange(code, verifier, "Tap Connect to try again.")
+        return user_token, creds, creds.get("athlete_id")
+
+    def _exchange(self, code: str | None, verifier: str, again: str) -> dict[str, Any]:
+        """Swap Intervals.icu's code (with the PKCE verifier and the secret) for the credentials to store."""
         if not code:
-            raise ConnectError("Intervals.icu didn't send Daash a sign-in code. Tap Connect to try again.")
+            raise ConnectError(f"Intervals.icu didn't send Daash a sign-in code. {again}")
         try:
             with httpx.Client(timeout=TIMEOUT, transport=self._transport) as http:
                 r = http.post(base_url() + "/api/oauth/token", headers=_headers(), data={
@@ -383,21 +410,61 @@ class IntervalsConnector:
         except httpx.HTTPError as exc:
             raise Unreachable("Intervals.icu didn't answer.") from exc
         if r.status_code >= 400:
-            raise ConnectError("Intervals.icu didn't accept the sign-in. Tap Connect to try again.")
+            raise ConnectError(f"Intervals.icu didn't accept the sign-in. {again}")
         try:
             body = r.json()
         except ValueError:
-            raise ConnectError("Intervals.icu answered oddly. Tap Connect to try again.") from None
+            raise ConnectError(f"Intervals.icu answered oddly. {again}") from None
         token = body.get("access_token") if isinstance(body, dict) else None
         if not token:
-            raise ConnectError("Intervals.icu didn't give Daash access. Tap Connect to try again.")
+            raise ConnectError(f"Intervals.icu didn't give Daash access. {again}")
         granted = [s.strip() for s in str(body.get("scope") or "").replace(" ", ",").split(",") if s.strip()]
         if not any(s.startswith("ACTIVITY:") for s in granted) and not any(s.startswith("WELLNESS:") for s in granted):
-            raise ConnectError("Daash needs to read your activities or wellness. Tap Connect and leave them ticked.")
+            raise ConnectError("Daash needs to read your activities or wellness: leave them ticked on "
+                               f"Intervals.icu's page. {again}")
         athlete = body.get("athlete") if isinstance(body.get("athlete"), dict) else {}
         athlete_id = str(athlete.get("id")) if athlete.get("id") is not None else None
         # Only what reads need. The athlete's name isn't kept.
-        return user_token, {"access_token": token, "scope": ",".join(granted), "athlete_id": athlete_id}, athlete_id
+        return {"access_token": token, "scope": ",".join(granted), "athlete_id": athlete_id}
+
+    # -- signing up with Intervals.icu alone (intervals_signup.py) -------------------------------
+
+    def start_signup(self, flow: str) -> str:
+        """Intervals.icu's page for someone signing up (or back in) with Intervals.icu alone.
+
+        The same redirect as Connect; signup_flow() tells the callback this state is a sign-up."""
+        if not configured():
+            raise ConnectError("Signing in with Intervals.icu isn't ready yet.")
+        verifier, challenge = _pkce()
+        state = secrets.token_urlsafe(24)
+        with self._lock:
+            now = self._now()
+            for k in [k for k, (_, _, at) in self._signups.items() if now - at > PENDING_SECONDS]:
+                del self._signups[k]
+            while len(self._signups) >= MAX_PENDING:
+                self._signups.pop(next(iter(self._signups)))
+            self._signups[state] = (flow, verifier, now)
+        return base_url() + "/oauth/authorize?" + urlencode({
+            "client_id": _client_id(), "redirect_uri": redirect_uri(), "scope": ",".join(SCOPES),
+            "state": state, "code_challenge": challenge, "code_challenge_method": "S256"})
+
+    def signup_flow(self, state: str | None) -> str | None:
+        """The sign-in request a sign-up's state carries, or None when it isn't a (live) sign-up."""
+        with self._lock:
+            entry = self._signups.get(state or "")
+        return entry[0] if entry and self._now() - entry[2] <= PENDING_SECONDS else None
+
+    def finish_signup(self, state: str | None, code: str | None) -> tuple[str, dict[str, Any], str]:
+        """(the waiting sign-in request, credentials to store, athlete id) for a returning sign-up."""
+        with self._lock:
+            entry = self._signups.pop(state or "", None)
+        if entry is None or self._now() - entry[2] > PENDING_SECONDS:
+            raise ConnectError("That sign-in took too long. Start again from where you connected Daash.")
+        creds = self._exchange(code, entry[1], "Start again from where you connected Daash.")
+        if not creds.get("athlete_id"):
+            raise ConnectError("Intervals.icu didn't say which athlete signed in. "
+                               "Start again from where you connected Daash.")
+        return entry[0], creds, creds["athlete_id"]
 
     def revoke(self, credentials: dict[str, Any]) -> None:
         """Tell Intervals.icu to forget Daash's access (best effort)."""
@@ -596,6 +663,31 @@ def summarise_wellness(w: Mapping[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in out.items() if v not in (None, "", {}, [])}
 
 
+def night_shape(w: Mapping[str, Any]) -> dict[str, Any] | None:
+    """A day's wellness record as get_sleep_data's night, marked as Intervals.icu's; None with no sleep or HRV."""
+    secs = w.get("sleepSecs")
+    out = {
+        "date": w.get("id"),
+        "provider": NAME,
+        "source": "Intervals.icu",
+        "total_sleep": _hms(secs),
+        "total_sleep_hours": round(secs / 3600, 2) if isinstance(secs, (int, float)) and secs > 0 else None,
+        "sleep_score": _round(w.get("sleepScore")),
+        "sleep_quality_1_to_4": _round(w.get("sleepQuality")),
+        "average_hrv_ms": _round(w.get("hrv"), 1),
+        "hrv_sdnn_ms": _round(w.get("hrvSDNN"), 1),
+        "resting_heart_rate": _round(w.get("restingHR")),
+        "avg_sleeping_hr": _round(w.get("avgSleepingHR")),
+        "readiness_from_watch": _round(w.get("readiness")),
+    }
+    out = {k: v for k, v in out.items() if v not in (None, "", {}, [])}
+    return out if set(out) - {"date", "provider", "source"} else None
+
+
+def is_run(a: Mapping[str, Any]) -> bool:
+    return str(a.get("type") or "") in ("Run", "TrailRun", "VirtualRun")
+
+
 def window(start: date | None, end: date | None, today: date, limit: int) -> tuple[date, date]:
     """The days to ask Intervals.icu for: the asked range, or enough recent weeks for `limit` activities."""
     if start:
@@ -647,3 +739,25 @@ def details(a: Mapping[str, Any]) -> dict[str, Any]:
         "source": "Intervals.icu",
         "note": None if splits else "Intervals.icu has no laps or intervals for this activity.",
     }.items() if v not in (None, "", {}, [])}
+
+
+class IntervalsOnly(Provider):
+    """The provider an Intervals.icu-only account's tools run against (users.default_provider 'intervals').
+
+    The tools' calls are Garmin's, so run() never hands them a client: a tool with
+    no Intervals.icu answer of its own hears plainly what does work (NotOnIntervals).
+    The tools that do answer (server._on_intervals) read through IntervalsProvider.
+    """
+
+    name = NAME
+    label = LABEL
+    capabilities = frozenset({Capability.ACTIVITIES, Capability.SLEEP, Capability.HRV})
+
+    def run(self, fn: Callable[[Any], Any]) -> Any:
+        raise NotOnIntervals()
+
+    def remembered(self, key: Any, ttl: float, fn: Callable[[Any], Any]) -> Any:
+        return self.run(fn)
+
+    def forget(self, user_token: str | None = None) -> None:
+        pass

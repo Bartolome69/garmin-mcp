@@ -132,6 +132,7 @@ jobs:
           python tests/providers_test.py
           python tests/provider_connect_test.py
           python tests/intervals_test.py
+          python tests/intervals_signup_test.py
           python tests/suunto_test.py
           python tests/suunto_signup_test.py
           python tests/chat_pilot_test.py

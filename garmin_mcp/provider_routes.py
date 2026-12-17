@@ -251,12 +251,11 @@ async def oauth_callback(request: Request) -> Response:
     q = request.query_params
     state = q.get("state")
     signup = getattr(connector, "signup_flow", None)
-    if signup is not None and signup(state) is not None:
-        # Signing up (or back in) with Suunto alone (phase 2): there is no Daash account to
-        # go back to yet, so the sign-in pages take it from here (suunto_signup.py).
-        from . import suunto_signup
-
-        return await suunto_signup.callback(request, connector, state, q.get("code"), q.get("error"))
+    path = provider_signup.for_provider(l.name)
+    if signup is not None and path is not None and signup(state) is not None:
+        # Signing up (or back in) with a provider alone (Suunto phase 2, Intervals.icu): there is
+        # no Daash account to go back to yet, so the sign-in pages take it from here (provider_signup.py).
+        return await path.callback(request, connector, state, q.get("code"), q.get("error"))
     user_token = connector.claim(state)
     # The flag can have been turned off between leaving and coming back.
     if user_token is None or l not in visible_to(user_token):
@@ -312,5 +311,6 @@ async def _take_notification(name: str, connector: Any, body: bytes) -> None:
         log.exception("keeping a %s notification failed", name)
 
 
-# Signing up with Suunto alone (phase 2): its routes, and the callback above hands sign-ups to it.
-from . import suunto_signup  # noqa: E402,F401
+# Signing up with a provider alone: their routes, and the callback above hands sign-ups to them.
+from . import provider_signup  # noqa: E402
+from . import intervals_signup, suunto_signup  # noqa: E402,F401
