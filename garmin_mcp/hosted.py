@@ -43,7 +43,7 @@ from starlette.background import BackgroundTask
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
 from . import analytics, clock, backfill, crews, geo, hooks, i18n, oauth, official, official_data, preview, push, signup_guard, store, support_mail, telemetry, tracing, weekly, welcome
-from . import backupwatch, drain, gate as _gate_mod, memwatch, providers, stackwatch, uptime
+from . import backupwatch, garmin_cache, drain, gate as _gate_mod, memwatch, providers, stackwatch, uptime
 from . import heard as heard_mod
 from . import day_ranges, support, tools_v2
 from . import app as app_routes
@@ -3265,6 +3265,9 @@ def _check_run(owner: str, user_token: str, local: datetime, now: float, v2: boo
             return 0
         first_look = subs[0].get("last_run") is None
         store.mark_push(owner, run=str(latest.get("activityId")))
+    # A run Daash hasn't seen (Dec 17): today's stored activity list was read before it synced,
+    # so the plan below, Today and Plan would keep its session as "next" for up to 15 minutes.
+    garmin_cache.forget_recent(user_token)
     started = str(latest.get("startTimeGMT") or latest.get("startTimeLocal") or "")
     try:
         age = now - datetime.fromisoformat(started.replace(" ", "T")).replace(tzinfo=timezone.utc).timestamp()

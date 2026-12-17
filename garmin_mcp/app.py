@@ -2847,8 +2847,11 @@ def _safe(handler):
         if pulled:
             # Pulled down to refresh (Nov 13): the person asked for Garmin's
             # latest, so nothing remembered from earlier reads answers for it.
-            from . import session as session_mod
+            from . import garmin_cache, session as session_mod
             session_mod.session.forget()
+            # And the stored copy of today's activity list (Dec 17): a run synced in the last
+            # 15 minutes must show, and tick its session, on the pull.
+            garmin_cache.forget_recent(session_mod.current_session().owner)
         try:
             response = await handler(request)
         except Exception:  # noqa: BLE001 - one screen's failure is reported, never a bare 500

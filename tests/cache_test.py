@@ -9,6 +9,7 @@ import os
 import sqlite3
 import sys
 import tempfile
+import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -305,6 +306,23 @@ check("over the cap, the entries read longest ago go first, to 90% of it",
       dropped > 0 and after <= size // 2 * 0.9 + 1 and "k9" in kept and "k0" not in kept, f"{dropped} {after} {kept}")
 with cache._conn() as conn:
     check("under the cap nothing goes", cache._trim_to_cap(conn, cap=10**9) == 0)
+
+print("\na run just synced, or a pull")
+cache.clear()
+now = time.time()
+cache.put("r", "activities", "2026-12-15|2026-12-17", [{"activityId": 1}], cache.TODAY_S, now=now)
+cache.put("r", "activities", "2026-12-10|2026-12-16", [{"activityId": 1}], cache.YESTERDAY_S, now=now)
+cache.put("r", "activities", "2026-11-01|2026-11-30", [{"activityId": 0}], cache.OLDER_S, now=now)
+cache.put("r", "sleep", "2026-12-17", {"x": 1}, cache.TODAY_S, now=now)
+cache.put("r", "activity_splits", "1", {"x": 1}, None, now=now)
+cache.put("other", "activities", "2026-12-15|2026-12-17", [{"activityId": 9}], cache.TODAY_S, now=now)
+gone = cache.forget_recent("r")
+with cache._conn() as conn:
+    left = {(u, k, key) for u, k, key in conn.execute("SELECT user_id, kind, key FROM garmin_cache")}
+check("today's and yesterday's activity lists go; older lists, other kinds and other people stay",
+      gone == 2 and left == {("r", "activities", "2026-11-01|2026-11-30"), ("r", "sleep", "2026-12-17"),
+                             ("r", "activity_splits", "1"), ("other", "activities", "2026-12-15|2026-12-17")}, f"{gone} {left}")
+check("nobody to forget for is a no-op", cache.forget_recent(None) == 0)
 
 print("\nthe disk watch")
 from garmin_mcp import memwatch  # noqa: E402
