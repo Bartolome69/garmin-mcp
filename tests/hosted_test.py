@@ -110,6 +110,14 @@ THREE_WRONG_EMAIL = "threewrong@example.com"
 REFUSED_THEN_OK_EMAIL = "refusedthenok@example.com"
 # How many times each of those has tried to sign in.
 CALLS: dict[str, int] = {}
+# Dec 16: Garmin's web sign-in answering about the account itself, inside its JSON.
+PASSWORD_CHANGE_EMAIL = "changepw@example.com"
+ACCOUNT_LOCKED_ANSWER_EMAIL = "lockanswer@example.com"
+
+
+class _PortalBody:
+    def __init__(self, kind: str) -> None:
+        self.text = json.dumps({"responseStatus": {"type": kind}})
 # A password the sign-in events must never carry.
 TYPED_PASSWORD = "Typed-Pa55word-NeverSent"
 
@@ -189,6 +197,14 @@ def fake_build_client(*, prompt_mfa, email=None, password=None):
                 )
             if email == LOCKED_TITLE_EMAIL:
                 raise GarminConnectAuthenticationError("Widget authentication failed: 'Account Locked'")
+            if email in (PASSWORD_CHANGE_EMAIL, ACCOUNT_LOCKED_ANSWER_EMAIL):
+                # As the library meets it: the portal's answer, then its next request on a spent
+                # address (or, directly, its last method's error).
+                kind = "PASSWORD_CHANGE_REQUIRED" if email == PASSWORD_CHANGE_EMAIL else "ACCOUNT_LOCKED"
+                hosted._note_refusal("https://sso.garmin.com/portal/api/login", 200, _PortalBody(kind))
+                hosted._check_refused()
+                raise GarminConnectConnectionError(
+                    "All login strategies exhausted: GarminConnectConnectionError: portal login failed")
             if email in (WRONG_THEN_REFUSED_EMAIL, THREE_WRONG_EMAIL, REFUSED_THEN_OK_EMAIL):
                 CALLS[email] = n = CALLS.get(email, 0) + 1
                 wrong = {WRONG_THEN_REFUSED_EMAIL: 1, THREE_WRONG_EMAIL: 3, REFUSED_THEN_OK_EMAIL: 0}[email]
@@ -382,8 +398,9 @@ async def main() -> int:
         # Nov 30: 30 for everyone, and the eight grouped tools for the password route (a Garmin
         # Connect session) on top, which these accounts have; extended_test.py covers who is offered them.
         # Dec 5: and the three for what the coach knows and race targets.
-        check("all 40 tools are served, each titled: 33, and the seven for the password route",
-              len(hints) == 40 and garmin_server.PASSWORD_ONLY <= set(hints)
+        # Dec 18: and the cards' own tap-time link tool (hidden from the model).
+        check("all 41 tools are served, each titled: 34, and the seven for the password route",
+              len(hints) == 41 and "card_app_link" in hints and garmin_server.PASSWORD_ONLY <= set(hints)
               and all((a.title or "").strip() for a in hints.values()), str(len(hints)))
 
         # Preview features, per account. Alice is on the list (written the way
@@ -484,6 +501,12 @@ async def main() -> int:
                 store.delete_oauth_token("app-used-test")
                 # Nov 6: on for everyone unless switched off.
                 offer_b = await plan_for(bob)
+                # Dec 18: the card asks for a fresh link when tapped, so a card tapped late still signs in.
+                tap_args = {"route": "plan", "week": "2026-12-14", "focus": "2026-12-17", "tool": "get_plan"}
+                tapped_1 = await call(alice, "card_app_link", tap_args)
+                tapped_2 = await call(alice, "card_app_link", tap_args)
+                tapped_run = await call(bob, "card_app_link", {"route": "run/123", "tool": "get_activity_details"})
+                tapped_bad = await call(alice, "card_app_link", {"route": "../admin", "week": "soon"})
             finally:
                 os.environ.pop("GARMIN_MCP_BASE_URL", None)
                 os.environ.pop("GARMIN_MCP_APP_LINK", None)
@@ -491,6 +514,21 @@ async def main() -> int:
                 # Reads after these aren't sent with them, so nothing is held.
                 hosted._PLAN_CALLS.pop(alice, None)
                 hosted._PLAN_CALLS.pop(bob, None)
+            tap_1, tap_2 = str(tapped_1.get("url", "")), str(tapped_2.get("url", ""))
+            check("a tapped card gets a fresh link, on the week and run it shows, marked as the card's",
+                  tap_1.startswith("https://daash.test/app/#/plan?login=")
+                  and "&week=2026-12-14&focus=2026-12-17&source=card&tool=get_plan" in tap_1, tap_1)
+            tap_code = tap_1.partition("login=")[2].partition("&")[0]
+            check("each tap its own code, signing in the person whose card it is",
+                  tap_1 != tap_2 and store.take_handoff(tap_code) == alice
+                  and store.take_handoff(tap_2.partition("login=")[2].partition("&")[0]) == alice, f"{tap_1} {tap_2}")
+            check("a run card's tap opens that run, for its own person",
+                  str(tapped_run.get("url", "")).startswith("https://daash.test/app/#/run/123?login=")
+                  and store.take_handoff(str(tapped_run.get("url")).partition("login=")[2].partition("&")[0]) == bob,
+                  str(tapped_run))
+            check("a screen it doesn't know gets no link", "url" not in tapped_bad and tapped_bad.get("error"), str(tapped_bad))
+            check("and a tap isn't counted as a tool the model called",
+                  (alice, "card_app_link") not in hosted._TOOL_REPORTED, str(sorted(k for k in hosted._TOOL_REPORTED if k[0] == alice)))
             app_a = plan_a.get("app") or {}
             app_b = plan_b.get("app") or {}
             code = str(app_a.get("url", "")).partition("login=")[2].partition("&")[0]
@@ -1024,6 +1062,25 @@ async def main() -> int:
                   "turned this sign-in away" in body and f"{n - 1} other addresses" in body
                   and "paused" not in body and hosted._pause_left() == 0)
 
+            # Dec 16: Garmin asking for a password change, or saying the account is locked, is about
+            # the account: no other address, and the page says what to do instead of "try again".
+            for addr, reason, words in (
+                    (PASSWORD_CHANGE_EMAIL, "password_change_required", "Garmin is asking you to change your Garmin password."),
+                    (ACCOUNT_LOCKED_ANSWER_EMAIL, "account_locked", "Garmin has temporarily locked sign-ins to your account.")):
+                EGRESS.clear()
+                sent_before = len(SENT)
+                code, body = await anyio_run(signin, addr)
+                time.sleep(0.3)
+                failed = [e["properties"] for e in SENT[sent_before:] if e["event"] == "sign_in_failed"]
+                tried = [via for e, via in EGRESS if e == addr]
+                check(f"Garmin's {reason} answer is not retried from another address and pauses nobody",
+                      code == 400 and len(tried) == 1 and hosted._pause_left() == 0, f"status {code} {len(tried)}")
+                check(f"Garmin's {reason} answer gets its own page and reason",
+                      words in body and "turned this sign-in away" not in body
+                      and [f.get("reason") for f in failed] == [reason], str([f.get("reason") for f in failed]))
+            check("the password-change page links Garmin's reset as a button",
+                  "data-placement=password_change" in (await anyio_run(signin, PASSWORD_CHANGE_EMAIL))[1])
+
             # The person is waiting on the page: no new attempt once the time is up.
             budget = hosted.SIGNIN_BUDGET
             hosted.SIGNIN_BUDGET = 0
@@ -1447,7 +1504,8 @@ async def main() -> int:
               {"throttled", "bad_credentials", "rate_limited", "blocked_by_garmin", "paused"} <= reasons
               and reasons <= {"throttled", "blocked_by_garmin", "rate_limited",
                               "bad_credentials", "other", "mfa_rejected", "paused",
-                              "account_paused", "account_locked", "mfa_expired"},
+                              "account_paused", "account_locked", "mfa_expired",
+                              "password_change_required"},
               str(reasons))
         # A code step that has closed has no address left to name.
         named = [e for e in failed if e["properties"].get("reason") != "mfa_expired"]

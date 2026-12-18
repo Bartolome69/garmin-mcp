@@ -60,6 +60,9 @@
     border-radius: 12px; background: var(--red-tint); border: 1px solid var(--red-bd); min-height: 44px; }
   .goal-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
   .goal-k { font-size: 10.5px; letter-spacing: 0.1em; color: var(--red-text); }
+  /* A date that isn't a race (a wedding, a holiday): no red, no flag. */
+  .goal.event { background: transparent; border-color: var(--btn-border); }
+  .goal.event .goal-k { color: var(--muted); }
   .goal-name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .goal-date { font-size: 12.5px; color: var(--muted); }
   .count { text-align: right; color: var(--red-text); white-space: nowrap; }
@@ -83,6 +86,7 @@
   .mk.key { width: 10px; height: 10px; border: 2px solid var(--text); }
   .mk.tune { width: 8px; height: 8px; border: 2px solid var(--muted); }
   .mk.other { width: 6px; height: 6px; background: var(--faint); }
+  .mk.event { width: 9px; height: 9px; border-radius: 2px; background: var(--text); }
 
   /* ---- this week */
   .row-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
@@ -867,7 +871,7 @@
   // session's state): the card draws them, the server works them out, so
   // the model's written reply can't disagree with the card.
   var state = { sel: null, open: undefined, moreRaces: false, showDone: false, collapse: false }, raw = null, model = null;
-  var RANK = { goal: 3, key: 2, tune: 1, other: 0 };
+  var RANK = { goal: 3, event: 3, key: 2, tune: 1, other: 0 };
 
   function hm(min) { min = Math.round(min || 0); return Math.floor(min / 60) + "h " + String(min % 60).padStart(2, "0"); }
   // A total in the plan's measure: whole km (or miles), or hours and minutes.
@@ -993,10 +997,13 @@
       ]),
     ];
     var races = m.races, goal = races.filter(function (r) { return r.tier === "goal"; }).slice(-1)[0];
+    // A date that isn't a race (a wedding, a holiday) is what the plan is for, never a race (Dec 17).
+    var day = races.filter(function (r) { return r.tier === "event"; }).slice(-1)[0];
     if (goal) kids.push(goalButton(goal, m));
-    var others = races.filter(function (r) { return r !== goal; });
+    else if (day) kids.push(goalButton(day, m, true));
+    var others = races.filter(function (r) { return r !== goal && r.tier !== "event"; });
     if (others.length) kids.push(otherRaces(others, goal, m));
-    if (!goal && m.mode === "block") {
+    if (!goal && !day && m.mode === "block") {
       kids.push(el("div", { class: "nogoal" }, [
         el("span", { text: "No goal race on this plan. Add one and the plan counts down to it." }),
         el("button", { class: "act", onclick: function (e) { ask("I have a race coming up. Add it to my plan as the goal race.", e.currentTarget); } }, ["Add a race"]),
@@ -1012,18 +1019,27 @@
     var weeks = Math.round(days / 7);
     return { n: String(weeks), w: "weeks" };
   }
-  function goalButton(r, m) {
+  function goalButton(r, m, isDate) {
     var c = countdown(r.date), d = parse(r.date);
-    return el("button", { class: "goal", "aria-label": "Goal race " + r.name + ", " + short(r.date) + (r.week ? ", week " + r.week : ""),
+    return el("button", { class: "goal" + (isDate ? " event" : ""), "aria-label": (isDate ? "Goal date " : "Goal race ") + r.name + ", " + short(r.date) + (r.week ? ", week " + r.week : ""),
       onclick: function () { var i = weekIndex(r.week); if (i >= 0) selectWeek(i); } }, [
-      svg('<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/>', 16, "var(--red-text)", 2.2),
+      isDate
+        ? svg('<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/>', 16, "var(--text)", 2)
+        : svg('<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/>', 16, "var(--red-text)", 2.2),
       el("span", { class: "goal-mid" }, [
-        el("span", { class: "goal-k mono", text: "GOAL RACE" }),
+        el("span", { class: "goal-k mono", text: isDate ? "GOAL DATE" : "GOAL RACE" }),
         el("span", { class: "goal-name", text: r.name + (r.target ? " · " + r.target : "") }),
-        el("span", { class: "goal-date", text: DAYS[(d.getDay() + 6) % 7] + " " + short(r.date) + (r.week ? " · week " + r.week : "") }),
+        el("span", { class: "goal-date", text: DAYS[(d.getDay() + 6) % 7] + " " + short(r.date) + weekWords(r, m) }),
       ]),
       el("span", { class: "count" }, [el("b", { text: c.n }), el("span", { text: c.w })]),
     ]);
+  }
+  // "· week 8", or, for a goal past the plan's last week, how far past it: the plan stops short (Dec 17).
+  function weekWords(r, m) {
+    if (!r.week) return "";
+    var last = m.weeks.length ? m.weeks[m.weeks.length - 1].wk : null;
+    if (last != null && r.week > last + 1) return " · " + (r.week - last) + " weeks after the plan";
+    return " · week " + r.week;
   }
   function marker(tier) { return el("span", { class: "mk " + (tier === "goal" ? "goal-m" : tier || "other") }); }
   function otherRaces(others, goal, m) {
@@ -1565,7 +1581,38 @@
     ]));
     reportSize();
   }
+  // Dec 18: Open in Daash asks the server for its link when tapped (card_app_link, a tool
+  // only cards see): the link drawn with the card works once, for 15 minutes from when
+  // it was drawn, so a later tap or a second one landed on the app's sign-in. The drawn
+  // link stays the fallback, for a chat app that won't run the tool or is slow to.
+  function linkOf(r) {
+    var p = r && (r.structuredContent || r.structured_content);
+    if (!p && r && r.content && r.content[0] && r.content[0].text) { try { p = JSON.parse(r.content[0].text); } catch (e) { p = null; } }
+    return p && typeof p.url === "string" && /^https?:\/\//.test(p.url) ? p.url : null;
+  }
+  function freshLink(url) {
+    var m = /^[^#]*#\/([^?]*)(?:\?(.*))?$/.exec(url || "");
+    if (!m) return Promise.resolve(url);
+    var args = { route: m[1] || "plan" };
+    (m[2] || "").split("&").forEach(function (kv) {
+      var i = kv.indexOf("="), k = kv.slice(0, i), v = decodeURIComponent(kv.slice(i + 1));
+      if (i > 0 && (k === "week" || k === "focus" || k === "tool")) args[k] = v;
+    });
+    var call = null;
+    try {
+      call = window.openai && typeof window.openai.callTool === "function" ? window.openai.callTool("card_app_link", args)
+        : host ? request("tools/call", { name: "card_app_link", arguments: args }) : null;
+    } catch (e) { call = null; }
+    if (!call) return Promise.resolve(url);
+    var slow = new Promise(function (_, no) { setTimeout(function () { no(new Error("slow")); }, 4000); });
+    return Promise.race([Promise.resolve(call), slow]).then(function (r) { return linkOf(r) || url; }, function () { return url; });
+  }
   function openUrl(url, btn, what) {
+    if (what !== "open_in_daash") return openNow(url, btn, what);
+    freshLink(url).then(function (u) { openNow(u, btn, what); });
+  }
+
+  function openNow(url, btn, what) {
     var opened;
     if (window.openai && typeof window.openai.openExternal === "function") {
       opened = Promise.resolve().then(function () { return window.openai.openExternal({ href: url }); });
