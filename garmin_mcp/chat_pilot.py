@@ -2397,6 +2397,10 @@ class Turn:
             _track("coach_unverified_claim", {"count": len(self.guard.claims), "kind": first.kind, "verb": first.verb,
                                               "review": bool(self.review and self.review.applies),
                                               "proposed": bool(self.proposed_tools)})
+        if self.guard.leaked:
+            # Tool-call text written into the reply was cut (reply_guard.scrub_leak). A flag only, no text.
+            _track("coach_tool_text_cut", {"review": bool(self.review and self.review.applies),
+                                           "proposed": bool(self.proposed_tools)})
         status = "partial" if call.stop in CUT_STOPS else "done"
         if self.handoff is not None and not self.answer.strip():
             # The buttons are already there: one plain line above them, never an empty bubble.

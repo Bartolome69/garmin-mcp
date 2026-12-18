@@ -167,10 +167,12 @@ def prompt(found: list[dict[str, Any]]) -> str:
                 "after a race, a race or a done session moved). If you would ease something, say it as a suggestion only, "
                 "and propose no change.")
     rows = []
-    for c in found:
-        said = ", ".join(f"{k} {v}" for k, v in c["args"].items())
-        rows.append(f"- {c['text']}: {c['tool']} with {said}")
+    for n, c in enumerate(found, 1):
+        said = "; ".join(f"{k} = {v}" for k, v in c["args"].items())
+        rows.append(f"{n}. {c['text']} (to propose it, call the {c['tool']} tool with {said})")
     return ("Changes Daash checked against the plan's rules (no two hard days in a row, no hard day next to the long run, "
             "nothing hard in the two days after a race, races and done sessions never moved). Only if you would ease or swap "
-            "something, propose ONE of these with its tool, in this reply, and say it waits for their Confirm. Never propose "
-            "one that isn't listed, and propose none when the plan stands:\n" + "\n".join(rows))
+            "something, propose ONE of these by calling its tool in this turn, and say in words that it waits for their "
+            "Confirm on the card. Never propose one that isn't listed, and propose none when the plan stands. The part in "
+            "brackets is for the tool call only: never write a tool name, an id, a date code, brackets or JSON in your reply, "
+            "and never say you proposed a change unless you called the tool.\n" + "\n".join(rows))

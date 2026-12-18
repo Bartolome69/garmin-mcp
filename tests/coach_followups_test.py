@@ -274,7 +274,22 @@ def offer_checks() -> None:
     check("no plan, no change", coach_offers.check("move_session", {"date": "x", "to": "y"}, {"error": "x"}, today) is not None)
     check("an empty list tells the model to propose none", "propose no change" in coach_offers.prompt([]))
     check("a list tells it to propose ONE, only from the list", "ONE of these" in coach_offers.prompt(found)
-          and "move_session with date 2026-11-24, to 2026-11-26" in coach_offers.prompt(found))
+          and "call the move_session tool with date = 2026-11-24; to = 2026-11-26" in coach_offers.prompt(found)
+          and "never write a tool name" in coach_offers.prompt(found))
+
+
+def leak_checks() -> None:
+    """Dec 18 live eval: a reply wrote the tool call out as text. The reply guard cuts it."""
+    from garmin_mcp import reply_guard
+    leaked = '"<br>", "unschedule_workout", {"date":"2026-11-21","schedule_id":"770000005"}\n'
+    check("a line that is only a tool call is dropped", reply_guard.scrub_leak(leaked) == ("\n", True))
+    check("a tool name inside a sentence is cut, the sentence kept",
+          reply_guard.scrub_leak("Ease Saturday to an easy run (unschedule_workout).\n") == ("Ease Saturday to an easy run.\n", True))
+    for plain in ("Your easy run averaged 5:40/km, which is right. ", "A 10-20 km week with 3 runs.", "토요일은 쉬운 달리기로 바꿔요."):
+        check(f"plain text is left alone: {plain[:24]}", reply_guard.scrub_leak(plain) == (plain, False))
+    g = reply_guard.StreamGuard()
+    out = g.feed("Good run. " + leaked + "Rest tomorrow. ") + g.flush()
+    check("the stream guard cuts it and flags it", out == "Good run. \nRest tomorrow. " and g.leaked, out)
 
 
 # -- 4. the weekly block ----------------------------------------------------------------------------------
@@ -444,6 +459,7 @@ def review_prompt_checks() -> None:
 
 
 def main() -> int:
+    leak_checks()
     store.init_db()
     chip_checks()
     feel_checks()
