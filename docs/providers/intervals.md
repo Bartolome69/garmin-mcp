@@ -187,7 +187,10 @@ as before.
     grant is revoked and the page sends them to Garmin's sign-in or Suunto's
     sign-up (`intervals_signup.refuse_new`; `intervals_approved` with
     `steered`). Someone with another watch connected too, an existing account,
-    or unreadable settings is let in.
+    or unreadable settings is let in, and so is anyone on
+    `INTERVALS_SIGNUP_TESTERS` (a Fly secret: emails or athlete ids,
+    comma-separated, matched against the athlete record and never stored), so
+    Daash's own people can test with a Garmin-fed Intervals.icu.
   - English only, like the sign-ups.
 
 **Not built yet:** streams, wellness in `get_sleep_data` / `get_readiness` for
