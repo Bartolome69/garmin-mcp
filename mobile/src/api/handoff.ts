@@ -19,7 +19,7 @@ export function nativeRoute(webRoute: string): string {
   const parts = webRoute.replace(/^\/+/, '').split('/').filter(Boolean);
   const [head, rest] = [parts[0] ?? '', parts[1] ?? ''];
   if (head === 'run' && RUN_ID.test(rest)) return `/today/run/${rest}`;
-  // A session by date (session/2026-12-18) and Plan's week: Plan. The app's sessions go by id, not date.
+  // A session by date (session/<date>) and Plan's week: Plan. The app's sessions go by id, not date.
   if (head === 'plan' || head === 'session' || head === 'week' || head === 'build') return '/plan';
   if (head === 'coach') return '/coach';
   if (head === 'progress') return '/progress';
