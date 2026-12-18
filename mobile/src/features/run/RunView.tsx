@@ -3,8 +3,9 @@
 // the stats card with the rep plan, then for a structured session the "Planned and run" card (the
 // rep bars against the target band and the step table), the splits (closed), "What it shows" (the
 // comparison with last time and the rep notes); for an easy run its pace at heart rate against the
-// runner's recent easy runs. Then what the run counts for and, with the Coach on, the one primary:
-// "Ask the coach". Share is the small icon in the header (RunScreen). Every word and number is the
+// runner's recent easy runs. Then what the run counts for. With the Coach on, the coach's take sits right
+// under the header (Dec 18): the same take Today's Done today card shows, "How did that feel?" and the one
+// primary, "Ask the coach". Share is the small icon in the header (RunScreen). Every word and number is the
 // server's (model.ts); the status word and the comparison sentence are read from its numbers there.
 // A section whose data the server left out is not drawn, and a value the run lacks is "—".
 import { useEffect, useRef } from 'react';
@@ -31,7 +32,8 @@ import { Splits } from './Splits';
 import { StepTable } from './StepTable';
 import { distance, unitName } from '../../domain/units';
 import { useUnits } from '../../ui/useUnits';
-import { FeelInput } from '../coach/FeelInput';
+import { CoachTake } from '../today/CoachNoteCard';
+import { afterText } from '../today/coachNote';
 import type { FeelLevel, RunFeel } from '../coach/model';
 
 /** "How did that feel?" (Dec 18): with the Coach on, what the runner said about this run, and how to save it. */
@@ -96,6 +98,17 @@ function Detail({ d, coach, onAsk, feel }: { d: RunDetail; coach: boolean; onAsk
   return (
     <>
       <Header d={d} />
+      {coach ? (
+        // The coach's take (Dec 18), the same part as in Today's Done today card: the take, "How did that feel?"
+        // and the screen's one primary, "Ask the coach", at the top of the run rather than at the end of it.
+        <Card testID="run-coach">
+          <CoachTake text={afterText(d)} feel={feel ?? null} ask={(
+            <View testID="coach-ask">
+              <Button kind="primary" full label={d.race ? ASK_ABOUT_RACE : ASK_ABOUT_RUN} onPress={onAsk} />
+            </View>
+          )} />
+        </Card>
+      ) : null}
       {d.stats.length || d.credit ? (
         <Card testID="stats-card">
           {d.stats.length ? <StatRow stats={d.stats} plans={!plan} /> : null}
@@ -120,15 +133,6 @@ function Detail({ d, coach, onAsk, feel }: { d: RunDetail; coach: boolean; onAsk
       {d.splits?.length ? <Splits d={d} rows={d.splits} /> : null}
       <WhatItShows compare={d.compare} insights={d.insights} unit={d.pace_unit ?? '/km'} />
       {d.effect ? <EffectCard effect={d.effect} done={done} /> : null}
-      {coach && feel ? (
-        <Card testID="run-feel"><FeelInput testID="feel" feel={feel.value} onSave={feel.save} /></Card>
-      ) : null}
-      {coach ? (
-        // The screen's one primary, and only with the Coach on and the server's question for the run.
-        <View testID="coach-ask">
-          <Button kind="primary" full label={d.race ? ASK_ABOUT_RACE : ASK_ABOUT_RUN} onPress={onAsk} />
-        </View>
-      ) : null}
     </>
   );
 }

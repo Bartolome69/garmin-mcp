@@ -133,38 +133,6 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
       </Text>
     </View>
     <View
-      accessibilityHint="Opens the run"
-      accessibilityLabel="Done today, 07:15. Easy 6 km, 6.1 km at 5:31 /km. on target"
-      accessibilityRole="button"
-      accessibilityState={
-        {
-          "busy": undefined,
-          "checked": undefined,
-          "disabled": undefined,
-          "expanded": undefined,
-          "selected": undefined,
-        }
-      }
-      accessibilityValue={
-        {
-          "max": undefined,
-          "min": undefined,
-          "now": undefined,
-          "text": undefined,
-        }
-      }
-      accessible={true}
-      collapsable={false}
-      focusable={true}
-      onBlur={[Function]}
-      onClick={[Function]}
-      onFocus={[Function]}
-      onResponderGrant={[Function]}
-      onResponderMove={[Function]}
-      onResponderRelease={[Function]}
-      onResponderTerminate={[Function]}
-      onResponderTerminationRequest={[Function]}
-      onStartShouldSetResponder={[Function]}
       style={
         [
           {
@@ -175,32 +143,149 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             "gap": 12,
             "padding": 14,
           },
-          {
-            "alignItems": "center",
-            "flexDirection": "row",
-            "minHeight": 48,
-          },
           undefined,
         ]
       }
-      testID="done-today"
+      testID="done-unit"
     >
       <View
-        accessibilityElementsHidden={true}
-        accessible={false}
-        importantForAccessibility="no-hide-descendants"
+        accessibilityHint="Opens the run"
+        accessibilityLabel="Done today, 07:15. Easy 6 km, 6.1 km at 5:31 /km. on target"
+        accessibilityRole="button"
+        accessibilityState={
+          {
+            "busy": undefined,
+            "checked": undefined,
+            "disabled": undefined,
+            "expanded": undefined,
+            "selected": undefined,
+          }
+        }
+        accessibilityValue={
+          {
+            "max": undefined,
+            "min": undefined,
+            "now": undefined,
+            "text": undefined,
+          }
+        }
+        accessible={true}
+        collapsable={false}
+        focusable={true}
+        onBlur={[Function]}
+        onClick={[Function]}
+        onFocus={[Function]}
+        onResponderGrant={[Function]}
+        onResponderMove={[Function]}
+        onResponderRelease={[Function]}
+        onResponderTerminate={[Function]}
+        onResponderTerminationRequest={[Function]}
+        onStartShouldSetResponder={[Function]}
         style={
           {
             "alignItems": "center",
-            "backgroundColor": "#8CC08F",
-            "borderRadius": 14,
-            "height": 28,
-            "justifyContent": "center",
-            "width": 28,
+            "backgroundColor": "transparent",
+            "borderRadius": 8,
+            "flexDirection": "row",
+            "gap": 12,
+            "margin": -6,
+            "minHeight": 48,
+            "padding": 6,
           }
         }
-        testID="done-mark-on"
+        testID="done-today"
       >
+        <View
+          accessibilityElementsHidden={true}
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          style={
+            {
+              "alignItems": "center",
+              "backgroundColor": "#8CC08F",
+              "borderRadius": 14,
+              "height": 28,
+              "justifyContent": "center",
+              "width": 28,
+            }
+          }
+          testID="done-mark-on"
+        >
+          <View
+            accessible={false}
+            collapsable={false}
+            importantForAccessibility="no-hide-descendants"
+            style={
+              [
+                {
+                  "height": 18,
+                  "width": 18,
+                },
+                undefined,
+              ]
+            }
+          >
+            <Text
+              aria-hidden={true}
+              style={
+                {
+                  "color": "#161614",
+                  "fontFamily": "MaterialSymbols_400Regular",
+                  "fontSize": 18,
+                  "lineHeight": 18,
+                }
+              }
+            >
+              
+            </Text>
+          </View>
+        </View>
+        <View
+          style={
+            {
+              "flex": 1,
+              "gap": 2,
+              "minWidth": 0,
+            }
+          }
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#A6A59F",
+                "fontFamily": "GeistMono-Regular",
+                "fontSize": 12,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "letterSpacing": 0.72,
+                "lineHeight": 16,
+                "textTransform": "uppercase",
+              }
+            }
+          >
+            Done today · 07:15
+          </Text>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-SemiBold",
+                "fontSize": 15,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "lineHeight": 21,
+              }
+            }
+          >
+            Easy 6 km · 6.1 km at 5:31 /km
+          </Text>
+        </View>
         <View
           accessible={false}
           collapsable={false}
@@ -208,8 +293,8 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
           style={
             [
               {
-                "height": 18,
-                "width": 18,
+                "height": 16,
+                "width": 16,
               },
               undefined,
             ]
@@ -219,36 +304,43 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             aria-hidden={true}
             style={
               {
-                "color": "#161614",
+                "color": "#A6A59F",
                 "fontFamily": "MaterialSymbols_400Regular",
-                "fontSize": 18,
-                "lineHeight": 18,
+                "fontSize": 16,
+                "lineHeight": 16,
               }
             }
           >
-            
+            
           </Text>
         </View>
       </View>
       <View
         style={
           {
-            "flex": 1,
-            "gap": 2,
-            "minWidth": 0,
+            "backgroundColor": "#3A3936",
+            "height": 1,
+            "marginHorizontal": -14,
           }
         }
+      />
+      <View
+        style={
+          {
+            "gap": 12,
+          }
+        }
+        testID="today-coach"
       >
         <Text
+          accessibilityRole="header"
           maxFontSizeMultiplier={2}
           style={
             {
               "color": "#A6A59F",
+              "flexShrink": 1,
               "fontFamily": "GeistMono-Regular",
               "fontSize": 12,
-              "fontVariant": [
-                "tabular-nums",
-              ],
               "fontWeight": "normal",
               "letterSpacing": 0.72,
               "lineHeight": 16,
@@ -256,52 +348,7 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
             }
           }
         >
-          Done today · 07:15
-        </Text>
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#F4F3EE",
-              "fontFamily": "Geist-SemiBold",
-              "fontSize": 15,
-              "fontVariant": [
-                "tabular-nums",
-              ],
-              "fontWeight": "normal",
-              "lineHeight": 21,
-            }
-          }
-        >
-          Easy 6 km · 6.1 km at 5:31 /km
-        </Text>
-      </View>
-      <View
-        accessible={false}
-        collapsable={false}
-        importantForAccessibility="no-hide-descendants"
-        style={
-          [
-            {
-              "height": 16,
-              "width": 16,
-            },
-            undefined,
-          ]
-        }
-      >
-        <Text
-          aria-hidden={true}
-          style={
-            {
-              "color": "#A6A59F",
-              "fontFamily": "MaterialSymbols_400Regular",
-              "fontSize": 16,
-              "lineHeight": 16,
-            }
-          }
-        >
-          
+          Coach · how it went
         </Text>
       </View>
     </View>

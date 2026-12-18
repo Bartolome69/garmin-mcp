@@ -37,32 +37,57 @@ describe('coach note before the run', () => {
   });
 });
 
-describe('coach note after the run (from the server’s analysis)', () => {
-  it('an interval session: every rep on target, with the rep pace and band the server measured', () => {
+describe('the coach’s take after the run (from the server’s analysis)', () => {
+  /** The Done today card already says "8.0 km at 5:20 /km": the take never says them again. */
+  const repeatsCard = (t: string, d: RunDetail) => {
+    const km = d.stats.find((s) => s.l === (d.unit ?? 'km'))?.v;
+    const pace = d.stats.find((s) => s.l.startsWith('/') && /avg/.test(s.l))?.v;
+    return [km, pace].some((v) => v && t.includes(v));
+  };
+  it('a structured session: what the reps showed, then what the work is for', () => {
     const d = RUNS.sharpener_4x1km;
     const t = afterText(d)!;
-    expect(t).toBe('All 4 reps on target, averaging 3:50 /km against 3:45–3:55.');
+    expect(t).toBe('Heart rate on rep 4 was 165, 7 bpm above the average of the reps before it. Threshold work like this raises the pace you can hold for a long time.');
     expect(fromRun(t, d)).toBe(true);
     expect(coachNote('intervals', {}, d, true)).toEqual({ when: 'after', text: t });
   });
-  it('an easy run: distance, pace and heart rate against the easy range', () => {
+  it('against the last session of its kind, in the server’s words, when it added no caveat', () => {
+    const d = RUNS.sharpener_4x1km;
+    const t = afterText({ ...d, compare: { ...d.compare!, note: undefined } })!;
+    expect(t).toMatch(/^Quicker for a lower heart rate than on 25 Nov\. /);
+  });
+  it('an easy run: the server’s trend headline, never the distance and pace again', () => {
     const d = RUNS.easy_run;
     const t = afterText(d)!;
-    expect(t).toBe('8.0 km at 5:20 /km, heart rate 137 on average, inside your easy range.');
-    expect(fromRun(t, d)).toBe(true);
-    const high = { ...d, stats: d.stats.map((s) => (s.l === 'bpm avg' ? { ...s, v: '151' } : s)) };
-    expect(afterText(high)).toMatch(/a little above your easy range of 120–145/);
+    expect(t).toBe('Easy running is getting quicker. Runs like this build your aerobic base without adding fatigue.');
+    expect(repeatsCard(t, d)).toBe(false);
   });
-  it('a session that stopped short says how many reps were run', () => {
-    expect(afterText(RUNS.missed_session)).toMatch(/^You ran 3 of 4 reps\./);
+  it('an easy run with no trend: its heart rate against the easy range', () => {
+    const d = { ...RUNS.easy_run, easy_trend: undefined };
+    expect(afterText(d)).toBe('Heart rate stayed inside your easy range of 120–145. Runs like this build your aerobic base without adding fatigue.');
+    const high = { ...d, stats: d.stats.map((s) => (s.l === 'bpm avg' ? { ...s, v: '151' } : s)) };
+    expect(afterText(high)).toMatch(/^Heart rate averaged 151, a little above your easy range of 120–145\./);
+    const noRange = { ...d, stats: d.stats.map((s) => (s.l === 'bpm avg' ? { v: '126', l: 'bpm avg' } : s)) };
+    expect(afterText(noRange)).toBe('Heart rate averaged 126. Runs like this build your aerobic base without adding fatigue.');
+    for (const x of [d, high, noRange]) expect(repeatsCard(afterText(x)!, x)).toBe(false);
+  });
+  it('a session that stopped short says how many reps were run, and that the plan stands', () => {
+    expect(afterText(RUNS.missed_session)).toBe('You ran 3 of 4 reps. One session doesn’t change the plan.');
   });
   it('a rep off its target is said with the server’s own words for it', () => {
     const d = RUNS.sharpener_4x1km;
     const rows = d.planned_and_run!.map((r) => (r.label === 'Rep 4' ? { ...r, soft: true as const, miss: 'slow' as const, miss_text: '3 s/km slower than range' } : r));
     expect(afterText({ ...d, planned_and_run: rows })).toBe('3 of 4 reps on target; rep 4 was 3 s/km slower than range. One session doesn’t change the plan.');
   });
-  it('with no figures in the analysis it falls back to the purpose alone, never a number of its own', () => {
-    const bare = { ...RUNS.easy_run, stats: [], km: undefined, planned_and_run: undefined } as RunDetail;
+  it('a race: how it unfolded and the recovery note, the first sentence of each, in the server’s words (its headline is the verdict)', () => {
+    expect(afterText(RUNS.race_blowup)).toBe('The second half was 19 s/km slower than the first (4:10 /km, then 4:29). Keep the next few days easy: a day off, then short relaxed runs.');
+    expect(afterText(RUNS.race_battersea_half)).not.toContain(RUNS.race_battersea_half.verdict);
+  });
+  it('every number in every fixture’s take is the server’s', () => {
+    for (const d of Object.values(RUNS)) { const t = afterText(d); if (t) expect(fromRun(t, d)).toBe(true); }
+  });
+  it('with nothing more in the analysis it falls back to the purpose alone, never a number of its own', () => {
+    const bare = { ...RUNS.easy_run, stats: [], km: undefined, planned_and_run: undefined, easy_trend: undefined } as RunDetail;
     expect(afterText(bare)).toBeNull();
     expect(coachNote('easy', {}, bare, true)).toEqual({ when: 'after', text: 'Easy running builds your aerobic base without adding fatigue.' });
     // Done, not read back yet: the purpose line only.

@@ -205,6 +205,138 @@ exports[`snapshot: Run Detail easy_run on ios dark: run-easy_run-dark-ios 1`] = 
           undefined,
         ]
       }
+      testID="run-coach"
+    >
+      <View
+        style={
+          {
+            "gap": 12,
+          }
+        }
+        testID="today-coach"
+      >
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={2}
+          style={
+            {
+              "color": "#A6A59F",
+              "flexShrink": 1,
+              "fontFamily": "GeistMono-Regular",
+              "fontSize": 12,
+              "fontWeight": "normal",
+              "letterSpacing": 0.72,
+              "lineHeight": 16,
+              "textTransform": "uppercase",
+            }
+          }
+        >
+          Coach · how it went
+        </Text>
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            {
+              "color": "#F4F3EE",
+              "fontFamily": "Geist-Regular",
+              "fontSize": 15,
+              "fontWeight": "normal",
+              "lineHeight": 21,
+            }
+          }
+          testID="coach-note-text"
+        >
+          Easy running is getting quicker. Runs like this build your aerobic base without adding fatigue.
+        </Text>
+        <View
+          testID="coach-ask"
+        >
+          <View
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              [
+                {
+                  "alignItems": "center",
+                  "backgroundColor": "#DD2C25",
+                  "borderColor": "#DD2C25",
+                  "borderRadius": 999,
+                  "borderWidth": 1,
+                  "flexBasis": 0,
+                  "flexDirection": "row",
+                  "flexGrow": 1,
+                  "gap": 6,
+                  "justifyContent": "center",
+                  "minHeight": 44,
+                  "opacity": 1,
+                  "paddingHorizontal": 18,
+                },
+                undefined,
+              ]
+            }
+            testID="button-Ask the coach"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                {
+                  "color": "#FFFFFF",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 15,
+                  "fontWeight": "normal",
+                  "lineHeight": 21,
+                  "textAlign": "center",
+                }
+              }
+            >
+              Ask the coach
+            </Text>
+          </View>
+        </View>
+      </View>
+    </View>
+    <View
+      style={
+        [
+          {
+            "backgroundColor": "#222220",
+            "borderColor": "#3A3936",
+            "borderRadius": 12,
+            "borderWidth": 1,
+            "gap": 12,
+            "padding": 14,
+          },
+          undefined,
+        ]
+      }
       testID="stats-card"
     >
       <View
@@ -812,79 +944,6 @@ exports[`snapshot: Run Detail easy_run on ios dark: run-easy_run-dark-ios 1`] = 
         </Text>
       </View>
     </View>
-    <View
-      testID="coach-ask"
-    >
-      <View
-        accessibilityRole="button"
-        accessibilityState={
-          {
-            "busy": undefined,
-            "checked": undefined,
-            "disabled": undefined,
-            "expanded": undefined,
-            "selected": undefined,
-          }
-        }
-        accessibilityValue={
-          {
-            "max": undefined,
-            "min": undefined,
-            "now": undefined,
-            "text": undefined,
-          }
-        }
-        accessible={true}
-        collapsable={false}
-        focusable={true}
-        onBlur={[Function]}
-        onClick={[Function]}
-        onFocus={[Function]}
-        onResponderGrant={[Function]}
-        onResponderMove={[Function]}
-        onResponderRelease={[Function]}
-        onResponderTerminate={[Function]}
-        onResponderTerminationRequest={[Function]}
-        onStartShouldSetResponder={[Function]}
-        style={
-          [
-            {
-              "alignItems": "center",
-              "backgroundColor": "#DD2C25",
-              "borderColor": "#DD2C25",
-              "borderRadius": 999,
-              "borderWidth": 1,
-              "flexBasis": 0,
-              "flexDirection": "row",
-              "flexGrow": 1,
-              "gap": 6,
-              "justifyContent": "center",
-              "minHeight": 44,
-              "opacity": 1,
-              "paddingHorizontal": 18,
-            },
-            undefined,
-          ]
-        }
-        testID="button-Ask the coach"
-      >
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#FFFFFF",
-              "fontFamily": "Geist-SemiBold",
-              "fontSize": 15,
-              "fontWeight": "normal",
-              "lineHeight": 21,
-              "textAlign": "center",
-            }
-          }
-        >
-          Ask the coach
-        </Text>
-      </View>
-    </View>
   </View>
 </RCTScrollView>
 `;
@@ -1032,6 +1091,138 @@ exports[`snapshot: Run Detail missed_session on ios dark: run-missed_session-dar
         >
           Ran three of four reps, all on target. The last one drifted 5 bpm higher.
         </Text>
+      </View>
+    </View>
+    <View
+      style={
+        [
+          {
+            "backgroundColor": "#222220",
+            "borderColor": "#3A3936",
+            "borderRadius": 12,
+            "borderWidth": 1,
+            "gap": 12,
+            "padding": 14,
+          },
+          undefined,
+        ]
+      }
+      testID="run-coach"
+    >
+      <View
+        style={
+          {
+            "gap": 12,
+          }
+        }
+        testID="today-coach"
+      >
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={2}
+          style={
+            {
+              "color": "#A6A59F",
+              "flexShrink": 1,
+              "fontFamily": "GeistMono-Regular",
+              "fontSize": 12,
+              "fontWeight": "normal",
+              "letterSpacing": 0.72,
+              "lineHeight": 16,
+              "textTransform": "uppercase",
+            }
+          }
+        >
+          Coach · how it went
+        </Text>
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            {
+              "color": "#F4F3EE",
+              "fontFamily": "Geist-Regular",
+              "fontSize": 15,
+              "fontWeight": "normal",
+              "lineHeight": 21,
+            }
+          }
+          testID="coach-note-text"
+        >
+          You ran 3 of 4 reps. One session doesn’t change the plan.
+        </Text>
+        <View
+          testID="coach-ask"
+        >
+          <View
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              [
+                {
+                  "alignItems": "center",
+                  "backgroundColor": "#DD2C25",
+                  "borderColor": "#DD2C25",
+                  "borderRadius": 999,
+                  "borderWidth": 1,
+                  "flexBasis": 0,
+                  "flexDirection": "row",
+                  "flexGrow": 1,
+                  "gap": 6,
+                  "justifyContent": "center",
+                  "minHeight": 44,
+                  "opacity": 1,
+                  "paddingHorizontal": 18,
+                },
+                undefined,
+              ]
+            }
+            testID="button-Ask the coach"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                {
+                  "color": "#FFFFFF",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 15,
+                  "fontWeight": "normal",
+                  "lineHeight": 21,
+                  "textAlign": "center",
+                }
+              }
+            >
+              Ask the coach
+            </Text>
+          </View>
+        </View>
       </View>
     </View>
     <View
@@ -3738,79 +3929,6 @@ exports[`snapshot: Run Detail missed_session on ios dark: run-missed_session-dar
         </Text>
       </View>
     </View>
-    <View
-      testID="coach-ask"
-    >
-      <View
-        accessibilityRole="button"
-        accessibilityState={
-          {
-            "busy": undefined,
-            "checked": undefined,
-            "disabled": undefined,
-            "expanded": undefined,
-            "selected": undefined,
-          }
-        }
-        accessibilityValue={
-          {
-            "max": undefined,
-            "min": undefined,
-            "now": undefined,
-            "text": undefined,
-          }
-        }
-        accessible={true}
-        collapsable={false}
-        focusable={true}
-        onBlur={[Function]}
-        onClick={[Function]}
-        onFocus={[Function]}
-        onResponderGrant={[Function]}
-        onResponderMove={[Function]}
-        onResponderRelease={[Function]}
-        onResponderTerminate={[Function]}
-        onResponderTerminationRequest={[Function]}
-        onStartShouldSetResponder={[Function]}
-        style={
-          [
-            {
-              "alignItems": "center",
-              "backgroundColor": "#DD2C25",
-              "borderColor": "#DD2C25",
-              "borderRadius": 999,
-              "borderWidth": 1,
-              "flexBasis": 0,
-              "flexDirection": "row",
-              "flexGrow": 1,
-              "gap": 6,
-              "justifyContent": "center",
-              "minHeight": 44,
-              "opacity": 1,
-              "paddingHorizontal": 18,
-            },
-            undefined,
-          ]
-        }
-        testID="button-Ask the coach"
-      >
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#FFFFFF",
-              "fontFamily": "Geist-SemiBold",
-              "fontSize": 15,
-              "fontWeight": "normal",
-              "lineHeight": 21,
-              "textAlign": "center",
-            }
-          }
-        >
-          Ask the coach
-        </Text>
-      </View>
-    </View>
   </View>
 </RCTScrollView>
 `;
@@ -4004,6 +4122,138 @@ exports[`snapshot: Run Detail no_hr_run on ios dark: run-no_hr_run-dark-ios 1`] 
         >
           Hit all four reps on target.
         </Text>
+      </View>
+    </View>
+    <View
+      style={
+        [
+          {
+            "backgroundColor": "#222220",
+            "borderColor": "#3A3936",
+            "borderRadius": 12,
+            "borderWidth": 1,
+            "gap": 12,
+            "padding": 14,
+          },
+          undefined,
+        ]
+      }
+      testID="run-coach"
+    >
+      <View
+        style={
+          {
+            "gap": 12,
+          }
+        }
+        testID="today-coach"
+      >
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={2}
+          style={
+            {
+              "color": "#A6A59F",
+              "flexShrink": 1,
+              "fontFamily": "GeistMono-Regular",
+              "fontSize": 12,
+              "fontWeight": "normal",
+              "letterSpacing": 0.72,
+              "lineHeight": 16,
+              "textTransform": "uppercase",
+            }
+          }
+        >
+          Coach · how it went
+        </Text>
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            {
+              "color": "#F4F3EE",
+              "fontFamily": "Geist-Regular",
+              "fontSize": 15,
+              "fontWeight": "normal",
+              "lineHeight": 21,
+            }
+          }
+          testID="coach-note-text"
+        >
+          Rep paces within 4 s/km of each other (3:48 to 3:52). Threshold work like this raises the pace you can hold for a long time.
+        </Text>
+        <View
+          testID="coach-ask"
+        >
+          <View
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              [
+                {
+                  "alignItems": "center",
+                  "backgroundColor": "#DD2C25",
+                  "borderColor": "#DD2C25",
+                  "borderRadius": 999,
+                  "borderWidth": 1,
+                  "flexBasis": 0,
+                  "flexDirection": "row",
+                  "flexGrow": 1,
+                  "gap": 6,
+                  "justifyContent": "center",
+                  "minHeight": 44,
+                  "opacity": 1,
+                  "paddingHorizontal": 18,
+                },
+                undefined,
+              ]
+            }
+            testID="button-Ask the coach"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                {
+                  "color": "#FFFFFF",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 15,
+                  "fontWeight": "normal",
+                  "lineHeight": 21,
+                  "textAlign": "center",
+                }
+              }
+            >
+              Ask the coach
+            </Text>
+          </View>
+        </View>
       </View>
     </View>
     <View
@@ -7033,79 +7283,6 @@ exports[`snapshot: Run Detail no_hr_run on ios dark: run-no_hr_run-dark-ios 1`] 
         </Text>
       </View>
     </View>
-    <View
-      testID="coach-ask"
-    >
-      <View
-        accessibilityRole="button"
-        accessibilityState={
-          {
-            "busy": undefined,
-            "checked": undefined,
-            "disabled": undefined,
-            "expanded": undefined,
-            "selected": undefined,
-          }
-        }
-        accessibilityValue={
-          {
-            "max": undefined,
-            "min": undefined,
-            "now": undefined,
-            "text": undefined,
-          }
-        }
-        accessible={true}
-        collapsable={false}
-        focusable={true}
-        onBlur={[Function]}
-        onClick={[Function]}
-        onFocus={[Function]}
-        onResponderGrant={[Function]}
-        onResponderMove={[Function]}
-        onResponderRelease={[Function]}
-        onResponderTerminate={[Function]}
-        onResponderTerminationRequest={[Function]}
-        onStartShouldSetResponder={[Function]}
-        style={
-          [
-            {
-              "alignItems": "center",
-              "backgroundColor": "#DD2C25",
-              "borderColor": "#DD2C25",
-              "borderRadius": 999,
-              "borderWidth": 1,
-              "flexBasis": 0,
-              "flexDirection": "row",
-              "flexGrow": 1,
-              "gap": 6,
-              "justifyContent": "center",
-              "minHeight": 44,
-              "opacity": 1,
-              "paddingHorizontal": 18,
-            },
-            undefined,
-          ]
-        }
-        testID="button-Ask the coach"
-      >
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#FFFFFF",
-              "fontFamily": "Geist-SemiBold",
-              "fontSize": 15,
-              "fontWeight": "normal",
-              "lineHeight": 21,
-              "textAlign": "center",
-            }
-          }
-        >
-          Ask the coach
-        </Text>
-      </View>
-    </View>
   </View>
 </RCTScrollView>
 `;
@@ -7299,6 +7476,138 @@ exports[`snapshot: Run Detail sharpener_4x1km on ios dark: run-sharpener_4x1km-d
         >
           Hit all four reps on target. The last one drifted 7 bpm higher.
         </Text>
+      </View>
+    </View>
+    <View
+      style={
+        [
+          {
+            "backgroundColor": "#222220",
+            "borderColor": "#3A3936",
+            "borderRadius": 12,
+            "borderWidth": 1,
+            "gap": 12,
+            "padding": 14,
+          },
+          undefined,
+        ]
+      }
+      testID="run-coach"
+    >
+      <View
+        style={
+          {
+            "gap": 12,
+          }
+        }
+        testID="today-coach"
+      >
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={2}
+          style={
+            {
+              "color": "#A6A59F",
+              "flexShrink": 1,
+              "fontFamily": "GeistMono-Regular",
+              "fontSize": 12,
+              "fontWeight": "normal",
+              "letterSpacing": 0.72,
+              "lineHeight": 16,
+              "textTransform": "uppercase",
+            }
+          }
+        >
+          Coach · how it went
+        </Text>
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            {
+              "color": "#F4F3EE",
+              "fontFamily": "Geist-Regular",
+              "fontSize": 15,
+              "fontWeight": "normal",
+              "lineHeight": 21,
+            }
+          }
+          testID="coach-note-text"
+        >
+          Heart rate on rep 4 was 165, 7 bpm above the average of the reps before it. Threshold work like this raises the pace you can hold for a long time.
+        </Text>
+        <View
+          testID="coach-ask"
+        >
+          <View
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              [
+                {
+                  "alignItems": "center",
+                  "backgroundColor": "#DD2C25",
+                  "borderColor": "#DD2C25",
+                  "borderRadius": 999,
+                  "borderWidth": 1,
+                  "flexBasis": 0,
+                  "flexDirection": "row",
+                  "flexGrow": 1,
+                  "gap": 6,
+                  "justifyContent": "center",
+                  "minHeight": 44,
+                  "opacity": 1,
+                  "paddingHorizontal": 18,
+                },
+                undefined,
+              ]
+            }
+            testID="button-Ask the coach"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                {
+                  "color": "#FFFFFF",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 15,
+                  "fontWeight": "normal",
+                  "lineHeight": 21,
+                  "textAlign": "center",
+                }
+              }
+            >
+              Ask the coach
+            </Text>
+          </View>
+        </View>
       </View>
     </View>
     <View
@@ -10640,79 +10949,6 @@ exports[`snapshot: Run Detail sharpener_4x1km on ios dark: run-sharpener_4x1km-d
         </Text>
       </View>
     </View>
-    <View
-      testID="coach-ask"
-    >
-      <View
-        accessibilityRole="button"
-        accessibilityState={
-          {
-            "busy": undefined,
-            "checked": undefined,
-            "disabled": undefined,
-            "expanded": undefined,
-            "selected": undefined,
-          }
-        }
-        accessibilityValue={
-          {
-            "max": undefined,
-            "min": undefined,
-            "now": undefined,
-            "text": undefined,
-          }
-        }
-        accessible={true}
-        collapsable={false}
-        focusable={true}
-        onBlur={[Function]}
-        onClick={[Function]}
-        onFocus={[Function]}
-        onResponderGrant={[Function]}
-        onResponderMove={[Function]}
-        onResponderRelease={[Function]}
-        onResponderTerminate={[Function]}
-        onResponderTerminationRequest={[Function]}
-        onStartShouldSetResponder={[Function]}
-        style={
-          [
-            {
-              "alignItems": "center",
-              "backgroundColor": "#DD2C25",
-              "borderColor": "#DD2C25",
-              "borderRadius": 999,
-              "borderWidth": 1,
-              "flexBasis": 0,
-              "flexDirection": "row",
-              "flexGrow": 1,
-              "gap": 6,
-              "justifyContent": "center",
-              "minHeight": 44,
-              "opacity": 1,
-              "paddingHorizontal": 18,
-            },
-            undefined,
-          ]
-        }
-        testID="button-Ask the coach"
-      >
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#FFFFFF",
-              "fontFamily": "Geist-SemiBold",
-              "fontSize": 15,
-              "fontWeight": "normal",
-              "lineHeight": 21,
-              "textAlign": "center",
-            }
-          }
-        >
-          Ask the coach
-        </Text>
-      </View>
-    </View>
   </View>
 </RCTScrollView>
 `;
@@ -10906,6 +11142,138 @@ exports[`snapshot: Run Detail threshold_3x3km on ios dark: run-threshold_3x3km-d
         >
           Hit all three reps on target. Heart rate held steady across them.
         </Text>
+      </View>
+    </View>
+    <View
+      style={
+        [
+          {
+            "backgroundColor": "#222220",
+            "borderColor": "#3A3936",
+            "borderRadius": 12,
+            "borderWidth": 1,
+            "gap": 12,
+            "padding": 14,
+          },
+          undefined,
+        ]
+      }
+      testID="run-coach"
+    >
+      <View
+        style={
+          {
+            "gap": 12,
+          }
+        }
+        testID="today-coach"
+      >
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={2}
+          style={
+            {
+              "color": "#A6A59F",
+              "flexShrink": 1,
+              "fontFamily": "GeistMono-Regular",
+              "fontSize": 12,
+              "fontWeight": "normal",
+              "letterSpacing": 0.72,
+              "lineHeight": 16,
+              "textTransform": "uppercase",
+            }
+          }
+        >
+          Coach · how it went
+        </Text>
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            {
+              "color": "#F4F3EE",
+              "fontFamily": "Geist-Regular",
+              "fontSize": 15,
+              "fontWeight": "normal",
+              "lineHeight": 21,
+            }
+          }
+          testID="coach-note-text"
+        >
+          Rep paces within 1 s/km of each other (3:52 to 3:53). Threshold work like this raises the pace you can hold for a long time.
+        </Text>
+        <View
+          testID="coach-ask"
+        >
+          <View
+            accessibilityRole="button"
+            accessibilityState={
+              {
+                "busy": undefined,
+                "checked": undefined,
+                "disabled": undefined,
+                "expanded": undefined,
+                "selected": undefined,
+              }
+            }
+            accessibilityValue={
+              {
+                "max": undefined,
+                "min": undefined,
+                "now": undefined,
+                "text": undefined,
+              }
+            }
+            accessible={true}
+            collapsable={false}
+            focusable={true}
+            onBlur={[Function]}
+            onClick={[Function]}
+            onFocus={[Function]}
+            onResponderGrant={[Function]}
+            onResponderMove={[Function]}
+            onResponderRelease={[Function]}
+            onResponderTerminate={[Function]}
+            onResponderTerminationRequest={[Function]}
+            onStartShouldSetResponder={[Function]}
+            style={
+              [
+                {
+                  "alignItems": "center",
+                  "backgroundColor": "#DD2C25",
+                  "borderColor": "#DD2C25",
+                  "borderRadius": 999,
+                  "borderWidth": 1,
+                  "flexBasis": 0,
+                  "flexDirection": "row",
+                  "flexGrow": 1,
+                  "gap": 6,
+                  "justifyContent": "center",
+                  "minHeight": 44,
+                  "opacity": 1,
+                  "paddingHorizontal": 18,
+                },
+                undefined,
+              ]
+            }
+            testID="button-Ask the coach"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                {
+                  "color": "#FFFFFF",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 15,
+                  "fontWeight": "normal",
+                  "lineHeight": 21,
+                  "textAlign": "center",
+                }
+              }
+            >
+              Ask the coach
+            </Text>
+          </View>
+        </View>
       </View>
     </View>
     <View
@@ -13538,79 +13906,6 @@ exports[`snapshot: Run Detail threshold_3x3km on ios dark: run-threshold_3x3km-d
           }
         >
           The rest of the week stays as planned.
-        </Text>
-      </View>
-    </View>
-    <View
-      testID="coach-ask"
-    >
-      <View
-        accessibilityRole="button"
-        accessibilityState={
-          {
-            "busy": undefined,
-            "checked": undefined,
-            "disabled": undefined,
-            "expanded": undefined,
-            "selected": undefined,
-          }
-        }
-        accessibilityValue={
-          {
-            "max": undefined,
-            "min": undefined,
-            "now": undefined,
-            "text": undefined,
-          }
-        }
-        accessible={true}
-        collapsable={false}
-        focusable={true}
-        onBlur={[Function]}
-        onClick={[Function]}
-        onFocus={[Function]}
-        onResponderGrant={[Function]}
-        onResponderMove={[Function]}
-        onResponderRelease={[Function]}
-        onResponderTerminate={[Function]}
-        onResponderTerminationRequest={[Function]}
-        onStartShouldSetResponder={[Function]}
-        style={
-          [
-            {
-              "alignItems": "center",
-              "backgroundColor": "#DD2C25",
-              "borderColor": "#DD2C25",
-              "borderRadius": 999,
-              "borderWidth": 1,
-              "flexBasis": 0,
-              "flexDirection": "row",
-              "flexGrow": 1,
-              "gap": 6,
-              "justifyContent": "center",
-              "minHeight": 44,
-              "opacity": 1,
-              "paddingHorizontal": 18,
-            },
-            undefined,
-          ]
-        }
-        testID="button-Ask the coach"
-      >
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#FFFFFF",
-              "fontFamily": "Geist-SemiBold",
-              "fontSize": 15,
-              "fontWeight": "normal",
-              "lineHeight": 21,
-              "textAlign": "center",
-            }
-          }
-        >
-          Ask the coach
         </Text>
       </View>
     </View>
