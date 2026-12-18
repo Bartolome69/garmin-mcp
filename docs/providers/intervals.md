@@ -66,13 +66,28 @@ as before.
   got from Strava. Sync your watch to Intervals.icu directly to see them in
   Daash." Garmin ones aren't mentioned, since Garmin's own list has them.
   Daash never talks to Strava.
-- **Limits.** 100 calls per person per day by default. Reads are remembered
-  (activities 15 min, wellness 1 h), a per-person budget stops at 80 a day,
-  a 429's `Retry-After` is honoured, and when Intervals.icu says wait an older
-  copy is used. None of it costs the person their Garmin list. The budget is
-  in memory (one machine); a restart forgets the count, which the margin
-  allows for. Requests name Daash in the User-Agent: Intervals.icu's firewall
-  refuses Python-urllib's.
+- **Limits.** Intervals.icu counts an OAuth app's calls together, not per
+  person: 100 a day for each person it has, at least 5,000 a day, and an eighth
+  of the day (at least 2,500) in any rolling 15 minutes, plus 10 a second per IP
+  (forum "API access to Intervals.icu", checked 17 Dec 2026). `Budget` keeps
+  the whole app under the floor (4,500 a day, 2,000 per 15 min) and gives one
+  person at most 300 of the day, so a stuck screen can't spend everyone's.
+  Every answer's `X-RateLimit-Remaining` (`<15 min>,<day>`) is read: 100 or
+  fewer left today stops calls until midnight UTC, 50 or fewer in the window
+  pauses a minute. A 429's `Retry-After` pauses every call, since the limit is
+  the app's. Reads are remembered (activities 15 min, one activity 1 h,
+  wellness 1 h), and when Intervals.icu says wait an older copy is used. None
+  of it costs the person their Garmin list. The counts are in memory (one
+  machine); a restart forgets them, which the margins allow for. Requests name
+  Daash in the User-Agent: Intervals.icu's firewall refuses Python-urllib's.
+- **Activity details.** `get_activity_details` with an Intervals.icu id (`i`
+  and digits, as `get_activities` lists one) reads
+  `GET /api/v1/activity/{id}?intervals=true` and answers the summary with its
+  laps or detected intervals as `splits` (WORK reads as `interval`, RECOVERY
+  as `recovery`; pace for runs, speed, cadence and power for rides). It's
+  credited "COROS PACE 3 via Intervals.icu", or Garmin's credit when the
+  device is a Garmin. An id that isn't theirs (403/404) is a plain line, not
+  Reconnect. Garmin ids never go to Intervals.icu.
 - **Settings (Fly secrets):** `INTERVALS_CLIENT_ID`, `INTERVALS_CLIENT_SECRET`;
   optional `INTERVALS_REDIRECT_URI`, `INTERVALS_BASE_URL`. Without the id and
   secret, Connect stays off (`can_connect: false`).
@@ -80,7 +95,7 @@ as before.
   answers as the docs say (token swap with PKCE, stubs, 429, 401, revoke).
   In the deploy workflow beside `provider_connect_test.py`.
 
-**Not built yet:** activity details (laps, streams), wellness in
+**Not built yet:** streams, wellness in
 `get_sleep_data` / `get_readiness`, Intervals.icu as someone's only provider
 (every tool would need its mapping), writes (workouts, calendar), webhooks.
 
@@ -108,7 +123,8 @@ as before.
 | | Read | Write |
 |---|---|---|
 | Activities (summary) | yes | no |
-| Activity laps, streams | not yet | no |
+| Activity laps / intervals | yes | no |
+| Activity streams | not yet | no |
 | Wellness: sleep, HRV, resting HR | yes (provider), not in tools yet | no |
 | Workouts, calendar | no | no |
 | On the watch | unconfirmed | unconfirmed |
@@ -119,6 +135,8 @@ as before.
 2. **The flag.** Create `provider_intervals_enabled` in PostHog with
    evaluation runtime "all" (the 26 Nov lesson), released to your own ID.
    Daash's own accounts in `ANALYTICS_INTERNAL_IDS` see the card without it.
-3. **OAuth app.** Submitted; once approved, set `INTERVALS_CLIENT_ID` and
-   `INTERVALS_CLIENT_SECRET` as Fly secrets, not table rows.
+3. **OAuth app.** App 2268 "Daash", approved 9 Dec 2026. Set
+   `INTERVALS_CLIENT_ID` and `INTERVALS_CLIENT_SECRET` (from Manage App on
+   intervals.icu/settings/apps) as Fly secrets, not table rows, and check the
+   redirect URI there is `https://daash.run/app/connect/intervals/callback`.
 4. **A test account** connected to Intervals.icu, for checks against real data.
