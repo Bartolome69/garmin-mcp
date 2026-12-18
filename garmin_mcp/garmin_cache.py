@@ -121,6 +121,10 @@ _RANGE = {
 # activity ones after update_activity.
 AFTER_WRITE = {"calendar", "plan"}
 AFTER_ACTIVITY_EDIT = {"activity", "activities"}
+# Dec 17: what a newly synced run changes. Today's activity list was kept for
+# 15 minutes, so a run that synced just after a read stayed off Today (and its
+# session stayed "next") until the copy expired, pull to refresh or not.
+AFTER_NEW_RUN = {"activities"}
 
 _local = threading.local()
 _schema_done: dict[str, bool] = {}
@@ -309,6 +313,23 @@ def forget(user_id: str, kinds: set[str] | None = None) -> int:
             marks = ",".join("?" * len(kinds))
             return conn.execute(f"DELETE FROM garmin_cache WHERE user_id = ? AND kind IN ({marks})",
                                 (user_id, *sorted(kinds))).rowcount
+    except Exception:  # noqa: BLE001
+        log.warning("cache forget failed", exc_info=True)
+        return 0
+
+
+def forget_recent(user_id: str | None, kinds: set[str] = AFTER_NEW_RUN) -> int:
+    """Drop a person's entries of these kinds that cover today or yesterday: a run just
+    synced, or pull to refresh. Older ranges (kept 7 days) can't have changed and stay."""
+    if not user_id:
+        return 0
+    try:
+        with _conn() as conn:
+            marks = ",".join("?" * len(kinds))
+            return conn.execute(
+                f"DELETE FROM garmin_cache WHERE user_id = ? AND kind IN ({marks}) "
+                "AND expires_at IS NOT NULL AND expires_at - fetched_at <= ?",
+                (user_id, *sorted(kinds), YESTERDAY_S)).rowcount
     except Exception:  # noqa: BLE001
         log.warning("cache forget failed", exc_info=True)
         return 0

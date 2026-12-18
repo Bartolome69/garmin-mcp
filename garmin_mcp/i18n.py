@@ -155,10 +155,23 @@ KO: dict[str, str] = {
     "What&rsquo;s stored, and what isn&rsquo;t": "저장되는 것과 저장되지 않는 것",
     "New to Daash? See what you can ask it": "Daash가 처음이신가요? 물어볼 수 있는 것 보기",
     "Did you mean ": "혹시 ",
+    # Dec 16: before the first try, on Korean pages only.
+    "Use the email and password you sign in to the Garmin Connect app with. The password may not be the "
+    "same as your Naver or Daum one.":
+        "Garmin Connect 앱에 로그인할 때 쓰는 이메일과 비밀번호를 입력하세요. 네이버나 다음 계정의 "
+        "비밀번호와 다를 수 있어요.",
     "?": " 맞나요?",
     # --------------------------------------------------------------------- what goes wrong
     "Try again": "다시 시도",
     "Reset your Garmin password": "Garmin 비밀번호 재설정",
+    # Dec 16: Garmin's PASSWORD_CHANGE_REQUIRED answer.
+    "Garmin is asking you to change your Garmin password.": "Garmin에서 Garmin 비밀번호를 변경해 달라고 요청하고 있어요.",
+    "Garmin won&rsquo;t sign this account in until the password is changed. It&rsquo;s Garmin&rsquo;s "
+    "request, not Daash&rsquo;s. Change it on Garmin&rsquo;s page, then come back and sign in here with the "
+    "new password.":
+        "비밀번호를 변경하기 전에는 Garmin이 이 계정의 로그인을 허용하지 않아요. Daash가 아니라 Garmin의 "
+        "요청이에요. Garmin 페이지에서 비밀번호를 변경한 뒤, 돌아와서 새 비밀번호로 로그인해 주세요.",
+    "Change your Garmin password": "Garmin 비밀번호 변경",
     "Check that your keyboard is typing English letters and that Caps Lock is off.":
         "키보드가 영어 입력으로 되어 있는지, Caps Lock이 꺼져 있는지 확인해 보세요.",
     # Dec 11: said while typing, when a field gets a letter that isn't English.
