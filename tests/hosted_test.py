@@ -110,6 +110,14 @@ THREE_WRONG_EMAIL = "threewrong@example.com"
 REFUSED_THEN_OK_EMAIL = "refusedthenok@example.com"
 # How many times each of those has tried to sign in.
 CALLS: dict[str, int] = {}
+# Dec 16: Garmin's web sign-in answering about the account itself, inside its JSON.
+PASSWORD_CHANGE_EMAIL = "changepw@example.com"
+ACCOUNT_LOCKED_ANSWER_EMAIL = "lockanswer@example.com"
+
+
+class _PortalBody:
+    def __init__(self, kind: str) -> None:
+        self.text = json.dumps({"responseStatus": {"type": kind}})
 # A password the sign-in events must never carry.
 TYPED_PASSWORD = "Typed-Pa55word-NeverSent"
 
@@ -189,6 +197,14 @@ def fake_build_client(*, prompt_mfa, email=None, password=None):
                 )
             if email == LOCKED_TITLE_EMAIL:
                 raise GarminConnectAuthenticationError("Widget authentication failed: 'Account Locked'")
+            if email in (PASSWORD_CHANGE_EMAIL, ACCOUNT_LOCKED_ANSWER_EMAIL):
+                # As the library meets it: the portal's answer, then its next request on a spent
+                # address (or, directly, its last method's error).
+                kind = "PASSWORD_CHANGE_REQUIRED" if email == PASSWORD_CHANGE_EMAIL else "ACCOUNT_LOCKED"
+                hosted._note_refusal("https://sso.garmin.com/portal/api/login", 200, _PortalBody(kind))
+                hosted._check_refused()
+                raise GarminConnectConnectionError(
+                    "All login strategies exhausted: GarminConnectConnectionError: portal login failed")
             if email in (WRONG_THEN_REFUSED_EMAIL, THREE_WRONG_EMAIL, REFUSED_THEN_OK_EMAIL):
                 CALLS[email] = n = CALLS.get(email, 0) + 1
                 wrong = {WRONG_THEN_REFUSED_EMAIL: 1, THREE_WRONG_EMAIL: 3, REFUSED_THEN_OK_EMAIL: 0}[email]
@@ -1046,6 +1062,25 @@ async def main() -> int:
                   "turned this sign-in away" in body and f"{n - 1} other addresses" in body
                   and "paused" not in body and hosted._pause_left() == 0)
 
+            # Dec 16: Garmin asking for a password change, or saying the account is locked, is about
+            # the account: no other address, and the page says what to do instead of "try again".
+            for addr, reason, words in (
+                    (PASSWORD_CHANGE_EMAIL, "password_change_required", "Garmin is asking you to change your Garmin password."),
+                    (ACCOUNT_LOCKED_ANSWER_EMAIL, "account_locked", "Garmin has temporarily locked sign-ins to your account.")):
+                EGRESS.clear()
+                sent_before = len(SENT)
+                code, body = await anyio_run(signin, addr)
+                time.sleep(0.3)
+                failed = [e["properties"] for e in SENT[sent_before:] if e["event"] == "sign_in_failed"]
+                tried = [via for e, via in EGRESS if e == addr]
+                check(f"Garmin's {reason} answer is not retried from another address and pauses nobody",
+                      code == 400 and len(tried) == 1 and hosted._pause_left() == 0, f"status {code} {len(tried)}")
+                check(f"Garmin's {reason} answer gets its own page and reason",
+                      words in body and "turned this sign-in away" not in body
+                      and [f.get("reason") for f in failed] == [reason], str([f.get("reason") for f in failed]))
+            check("the password-change page links Garmin's reset as a button",
+                  "data-placement=password_change" in (await anyio_run(signin, PASSWORD_CHANGE_EMAIL))[1])
+
             # The person is waiting on the page: no new attempt once the time is up.
             budget = hosted.SIGNIN_BUDGET
             hosted.SIGNIN_BUDGET = 0
@@ -1469,7 +1504,8 @@ async def main() -> int:
               {"throttled", "bad_credentials", "rate_limited", "blocked_by_garmin", "paused"} <= reasons
               and reasons <= {"throttled", "blocked_by_garmin", "rate_limited",
                               "bad_credentials", "other", "mfa_rejected", "paused",
-                              "account_paused", "account_locked", "mfa_expired"},
+                              "account_paused", "account_locked", "mfa_expired",
+                              "password_change_required"},
               str(reasons))
         # A code step that has closed has no address left to name.
         named = [e for e in failed if e["properties"].get("reason") != "mfa_expired"]
