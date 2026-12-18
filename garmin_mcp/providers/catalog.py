@@ -60,6 +60,17 @@ CATALOG: dict[str, Listing] = {
                    "next to your Garmin ones."),
         auth=("oauth",),
     ),
+    # Dec 17: direct, through Polar AccessLink (providers/polar.py). Read-only: exercises,
+    # sleep and Nightly Recharge. AccessLink can't put workouts on a Polar watch.
+    "polar": Listing(
+        name="polar",
+        label="Polar",
+        via="From Polar",
+        flag="provider_polar_enabled",
+        explainer=("Connect your Polar account so Daash sees exercises, sleep and Nightly Recharge from your "
+                   "Polar watch."),
+        auth=("oauth",),
+    ),
 }
 
 _CONNECTORS: dict[str, Connector] = {}
