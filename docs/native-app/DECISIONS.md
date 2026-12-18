@@ -3025,14 +3025,17 @@ everyone, with nothing to buy. The rule for the removal: nothing may lock for an
 Bart, looking at Today after a run: "Should the insights be attached to the run so it's clearer?" Yes.
 
 - **One unit.** With the Coach on, Today's Done today card holds the run's row (still the one button that opens the
-  run), then under a hairline "Coach · how it went", the take, How did that feel? and "Ask the coach about this run".
+  run), then, lined up under the run's words, the take, How did that feel? and "Ask the coach about this run".
   The separate "How it went" card is gone. Coach off: the row card exactly as before.
+- **No second heading.** Bart (Dec 18 evening): heading, text, heading, text looked cobbled together, but it should
+  still read as the coach's insight. So no divider and no caps label: the take is the run's next line in the secondary
+  text colour, led by "Coach’s take" in semibold; How did that feel? is a quiet sentence-case question.
 - **The take says something new.** The old line ("12.0 km at 5:06 /km, heart rate 126 on average") repeated the row
   above it. The take (coachNote.ts `afterText`) is what the run showed beyond its distance and pace, from the server's
   own analysis (a rep off target, reps cut short, the easy-run trend, the comparison with last time, a rep note, heart
   rate against the easy range; a race's story), then what it means (one session doesn't change the plan; a race's
   recovery note) or what a run like it is for. Rule-based, no model call; every number is the server's.
-- **Same review on the run's page.** Run detail puts the same block right under the verdict, with How did that feel?
+- **Same review on the run's page.** Run detail puts the same block right under the verdict (no card), with How did that feel?
   and the screen's one primary, Ask the coach (they were at the end of the page).
 - **Both apps, same words.** The PWA draws the same block in its Done today card (from the run's own analysis, fetched
   and cached as the run page's) and at the top of the run's page. `mobile/src/features/today/runTake.expected.json`

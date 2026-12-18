@@ -193,51 +193,29 @@ exports[`snapshot: Run Detail easy_run on android dark: run-easy_run-dark-androi
     </View>
     <View
       style={
-        [
-          {
-            "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 12,
-            "padding": 14,
-          },
-          undefined,
-        ]
+        {
+          "marginTop": -8,
+        }
       }
       testID="run-coach"
     >
       <View
         style={
-          {
-            "gap": 12,
-          }
+          [
+            {
+              "gap": 12,
+            },
+            undefined,
+          ]
         }
         testID="today-coach"
       >
         <Text
-          accessibilityRole="header"
+          accessibilityLabel="Coach’s take: Easy running is getting quicker. Runs like this build your aerobic base without adding fatigue."
           maxFontSizeMultiplier={2}
           style={
             {
-              "color": "#A6A59F",
-              "flexShrink": 1,
-              "fontFamily": "GeistMono-Regular",
-              "fontSize": 12,
-              "fontWeight": "normal",
-              "letterSpacing": 0.72,
-              "lineHeight": 16,
-              "textTransform": "uppercase",
-            }
-          }
-        >
-          Coach · how it went
-        </Text>
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#F4F3EE",
+              "color": "#E2E1DB",
               "fontFamily": "Geist-Regular",
               "fontSize": 15,
               "fontWeight": "normal",
@@ -246,7 +224,21 @@ exports[`snapshot: Run Detail easy_run on android dark: run-easy_run-dark-androi
           }
           testID="coach-note-text"
         >
-          Easy running is getting quicker. Runs like this build your aerobic base without adding fatigue.
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-SemiBold",
+                "fontSize": 15,
+                "fontWeight": "normal",
+                "lineHeight": 21,
+              }
+            }
+          >
+            Coach’s take
+          </Text>
+           · Easy running is getting quicker. Runs like this build your aerobic base without adding fatigue.
         </Text>
         <View
           testID="coach-ask"
@@ -1128,51 +1120,29 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
     </View>
     <View
       style={
-        [
-          {
-            "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 12,
-            "padding": 14,
-          },
-          undefined,
-        ]
+        {
+          "marginTop": -8,
+        }
       }
       testID="run-coach"
     >
       <View
         style={
-          {
-            "gap": 12,
-          }
+          [
+            {
+              "gap": 12,
+            },
+            undefined,
+          ]
         }
         testID="today-coach"
       >
         <Text
-          accessibilityRole="header"
+          accessibilityLabel="Coach’s take: You ran 3 of 4 reps. One session doesn’t change the plan."
           maxFontSizeMultiplier={2}
           style={
             {
-              "color": "#A6A59F",
-              "flexShrink": 1,
-              "fontFamily": "GeistMono-Regular",
-              "fontSize": 12,
-              "fontWeight": "normal",
-              "letterSpacing": 0.72,
-              "lineHeight": 16,
-              "textTransform": "uppercase",
-            }
-          }
-        >
-          Coach · how it went
-        </Text>
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#F4F3EE",
+              "color": "#E2E1DB",
               "fontFamily": "Geist-Regular",
               "fontSize": 15,
               "fontWeight": "normal",
@@ -1181,7 +1151,21 @@ exports[`snapshot: Run Detail missed_session on android dark: run-missed_session
           }
           testID="coach-note-text"
         >
-          You ran 3 of 4 reps. One session doesn’t change the plan.
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-SemiBold",
+                "fontSize": 15,
+                "fontWeight": "normal",
+                "lineHeight": 21,
+              }
+            }
+          >
+            Coach’s take
+          </Text>
+           · You ran 3 of 4 reps. One session doesn’t change the plan.
         </Text>
         <View
           testID="coach-ask"
@@ -4225,51 +4209,29 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
     </View>
     <View
       style={
-        [
-          {
-            "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 12,
-            "padding": 14,
-          },
-          undefined,
-        ]
+        {
+          "marginTop": -8,
+        }
       }
       testID="run-coach"
     >
       <View
         style={
-          {
-            "gap": 12,
-          }
+          [
+            {
+              "gap": 12,
+            },
+            undefined,
+          ]
         }
         testID="today-coach"
       >
         <Text
-          accessibilityRole="header"
+          accessibilityLabel="Coach’s take: Rep paces within 4 s/km of each other (3:48 to 3:52). Threshold work like this raises the pace you can hold for a long time."
           maxFontSizeMultiplier={2}
           style={
             {
-              "color": "#A6A59F",
-              "flexShrink": 1,
-              "fontFamily": "GeistMono-Regular",
-              "fontSize": 12,
-              "fontWeight": "normal",
-              "letterSpacing": 0.72,
-              "lineHeight": 16,
-              "textTransform": "uppercase",
-            }
-          }
-        >
-          Coach · how it went
-        </Text>
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#F4F3EE",
+              "color": "#E2E1DB",
               "fontFamily": "Geist-Regular",
               "fontSize": 15,
               "fontWeight": "normal",
@@ -4278,7 +4240,21 @@ exports[`snapshot: Run Detail no_hr_run on android dark: run-no_hr_run-dark-andr
           }
           testID="coach-note-text"
         >
-          Rep paces within 4 s/km of each other (3:48 to 3:52). Threshold work like this raises the pace you can hold for a long time.
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-SemiBold",
+                "fontSize": 15,
+                "fontWeight": "normal",
+                "lineHeight": 21,
+              }
+            }
+          >
+            Coach’s take
+          </Text>
+           · Rep paces within 4 s/km of each other (3:48 to 3:52). Threshold work like this raises the pace you can hold for a long time.
         </Text>
         <View
           testID="coach-ask"
@@ -7678,51 +7654,29 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
     </View>
     <View
       style={
-        [
-          {
-            "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 12,
-            "padding": 14,
-          },
-          undefined,
-        ]
+        {
+          "marginTop": -8,
+        }
       }
       testID="run-coach"
     >
       <View
         style={
-          {
-            "gap": 12,
-          }
+          [
+            {
+              "gap": 12,
+            },
+            undefined,
+          ]
         }
         testID="today-coach"
       >
         <Text
-          accessibilityRole="header"
+          accessibilityLabel="Coach’s take: Heart rate on rep 4 was 165, 7 bpm above the average of the reps before it. Threshold work like this raises the pace you can hold for a long time."
           maxFontSizeMultiplier={2}
           style={
             {
-              "color": "#A6A59F",
-              "flexShrink": 1,
-              "fontFamily": "GeistMono-Regular",
-              "fontSize": 12,
-              "fontWeight": "normal",
-              "letterSpacing": 0.72,
-              "lineHeight": 16,
-              "textTransform": "uppercase",
-            }
-          }
-        >
-          Coach · how it went
-        </Text>
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#F4F3EE",
+              "color": "#E2E1DB",
               "fontFamily": "Geist-Regular",
               "fontSize": 15,
               "fontWeight": "normal",
@@ -7731,7 +7685,21 @@ exports[`snapshot: Run Detail sharpener_4x1km on android dark: run-sharpener_4x1
           }
           testID="coach-note-text"
         >
-          Heart rate on rep 4 was 165, 7 bpm above the average of the reps before it. Threshold work like this raises the pace you can hold for a long time.
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-SemiBold",
+                "fontSize": 15,
+                "fontWeight": "normal",
+                "lineHeight": 21,
+              }
+            }
+          >
+            Coach’s take
+          </Text>
+           · Heart rate on rep 4 was 165, 7 bpm above the average of the reps before it. Threshold work like this raises the pace you can hold for a long time.
         </Text>
         <View
           testID="coach-ask"
@@ -11443,51 +11411,29 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
     </View>
     <View
       style={
-        [
-          {
-            "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 12,
-            "padding": 14,
-          },
-          undefined,
-        ]
+        {
+          "marginTop": -8,
+        }
       }
       testID="run-coach"
     >
       <View
         style={
-          {
-            "gap": 12,
-          }
+          [
+            {
+              "gap": 12,
+            },
+            undefined,
+          ]
         }
         testID="today-coach"
       >
         <Text
-          accessibilityRole="header"
+          accessibilityLabel="Coach’s take: Rep paces within 1 s/km of each other (3:52 to 3:53). Threshold work like this raises the pace you can hold for a long time."
           maxFontSizeMultiplier={2}
           style={
             {
-              "color": "#A6A59F",
-              "flexShrink": 1,
-              "fontFamily": "GeistMono-Regular",
-              "fontSize": 12,
-              "fontWeight": "normal",
-              "letterSpacing": 0.72,
-              "lineHeight": 16,
-              "textTransform": "uppercase",
-            }
-          }
-        >
-          Coach · how it went
-        </Text>
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#F4F3EE",
+              "color": "#E2E1DB",
               "fontFamily": "Geist-Regular",
               "fontSize": 15,
               "fontWeight": "normal",
@@ -11496,7 +11442,21 @@ exports[`snapshot: Run Detail threshold_3x3km on android dark: run-threshold_3x3
           }
           testID="coach-note-text"
         >
-          Rep paces within 1 s/km of each other (3:52 to 3:53). Threshold work like this raises the pace you can hold for a long time.
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-SemiBold",
+                "fontSize": 15,
+                "fontWeight": "normal",
+                "lineHeight": 21,
+              }
+            }
+          >
+            Coach’s take
+          </Text>
+           · Rep paces within 1 s/km of each other (3:52 to 3:53). Threshold work like this raises the pace you can hold for a long time.
         </Text>
         <View
           testID="coach-ask"

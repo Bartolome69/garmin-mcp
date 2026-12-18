@@ -3,8 +3,8 @@
 // The mark is never alone: the card's spoken label says "on target" or "slightly off", and the slightly-off
 // line starts with its word. Only when the server sends today's run (a typed placeholder): else no card.
 //
-// With the Coach on (Dec 18), the coach's take on the run lives inside the same card, under a hairline: "Coach ·
-// how it went", the take (coachNote.ts afterText, never the distance and pace the row already shows), "How did
+// With the Coach on (Dec 18), the coach's take on the run is the card's next line, under the run's own words with no
+// heading of its own: the take (coachNote.ts afterText, never the distance and pace the row already shows), "How did
 // that feel?" and "Ask the coach about this run". One unit for one run, instead of a second box under it.
 // The row is still the one button that opens the run; the take's own controls sit outside it, so a screen
 // reader reaches each of them.
@@ -29,7 +29,9 @@ export function doneLabel(done: DoneToday): string {
 /** The coach's part of the card: its take (or null while the run is read back), the feel input and the way into the Coach. */
 export type DoneTake = { text: string | null; onAsk?: () => void; feel?: FeelProps | null };
 
-const doneMark = (off: boolean) => <Mark mark={off ? 'up' : 'check'} tone={off ? 'over' : 'good'} size={28} testID={`done-mark-${off ? 'off' : 'on'}`} />;
+const MARK = 28;
+const TEXT_GAP = 12;
+const doneMark = (off: boolean) => <Mark mark={off ? 'up' : 'check'} tone={off ? 'over' : 'good'} size={MARK} testID={`done-mark-${off ? 'off' : 'on'}`} />;
 
 function DoneWords({ done }: { done: DoneToday }) {
   const off = done.status === 'slightly_off';
@@ -47,7 +49,7 @@ function DoneWords({ done }: { done: DoneToday }) {
 }
 
 export function DoneTodayCard({ done, onOpen, take = null }: { done: DoneToday; onOpen: () => void; take?: DoneTake | null }) {
-  const { colors, derived } = useTheme();
+  const { derived } = useTheme();
   const off = done.status === 'slightly_off';
   if (!take) {
     // Coach off: the row card as it always was.
@@ -57,17 +59,18 @@ export function DoneTodayCard({ done, onOpen, take = null }: { done: DoneToday; 
       </Card>
     );
   }
+  // One column: the take, the question and the link line up under the run's own words, not under its mark, so
+  // the card reads as one run with a word from the coach rather than two sections.
   return (
     <Card testID="done-unit">
       <Pressable testID="done-today" onPress={onOpen} accessibilityRole="button" accessibilityLabel={doneLabel(done)} accessibilityHint="Opens the run"
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TOUCH, borderRadius: layout.cardRadius - 4,
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: TEXT_GAP, minHeight: MIN_TOUCH, borderRadius: layout.cardRadius - 4,
           margin: -6, padding: 6, backgroundColor: pressed ? derived.pressed : 'transparent' })}>
         {doneMark(off)}
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}><DoneWords done={done} /></View>
         <Icon name="chevronRight" size={16} tone="muted" />
       </Pressable>
-      <View style={{ height: 1, backgroundColor: colors.line, marginHorizontal: -layout.cardPadding }} />
-      <CoachTake text={take.text} onAsk={take.onAsk} feel={take.feel ?? null} />
+      <CoachTake text={take.text} onAsk={take.onAsk} feel={take.feel ?? null} style={{ marginLeft: MARK + TEXT_GAP }} />
     </Card>
   );
 }

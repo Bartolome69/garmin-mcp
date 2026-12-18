@@ -295,40 +295,17 @@ exports[`Today at 200% text on ios stacks the readiness columns and the session'
       </View>
       <View
         style={
-          {
-            "backgroundColor": "#3A3936",
-            "height": 1,
-            "marginHorizontal": -14,
-          }
-        }
-      />
-      <View
-        style={
-          {
-            "gap": 12,
-          }
+          [
+            {
+              "gap": 12,
+            },
+            {
+              "marginLeft": 40,
+            },
+          ]
         }
         testID="today-coach"
-      >
-        <Text
-          accessibilityRole="header"
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#A6A59F",
-              "flexShrink": 1,
-              "fontFamily": "GeistMono-Regular",
-              "fontSize": 12,
-              "fontWeight": "normal",
-              "letterSpacing": 0.72,
-              "lineHeight": 16,
-              "textTransform": "uppercase",
-            }
-          }
-        >
-          Coach · how it went
-        </Text>
-      </View>
+      />
     </View>
     <View
       style={

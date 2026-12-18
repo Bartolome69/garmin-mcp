@@ -99,15 +99,15 @@ function Detail({ d, coach, onAsk, feel }: { d: RunDetail; coach: boolean; onAsk
     <>
       <Header d={d} />
       {coach ? (
-        // The coach's take (Dec 18), the same part as in Today's Done today card: the take, "How did that feel?"
-        // and the screen's one primary, "Ask the coach", at the top of the run rather than at the end of it.
-        <Card testID="run-coach">
+        // The coach's take (Dec 18), the same part as in Today's Done today card: the verdict's next line in the
+        // secondary colour, no box or heading of its own, then "How did that feel?" and the screen's one primary.
+        <View testID="run-coach" style={{ marginTop: -8 }}>
           <CoachTake text={afterText(d)} feel={feel ?? null} ask={(
             <View testID="coach-ask">
               <Button kind="primary" full label={d.race ? ASK_ABOUT_RACE : ASK_ABOUT_RUN} onPress={onAsk} />
             </View>
           )} />
-        </Card>
+        </View>
       ) : null}
       {d.stats.length || d.credit ? (
         <Card testID="stats-card">

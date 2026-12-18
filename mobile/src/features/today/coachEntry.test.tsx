@@ -80,8 +80,10 @@ describe('the coach’s take inside the Done today card', () => {
     const { toJSON, askCoach } = await draw(RUN_DONE, { note: AFTER, feel: { value: { activity_id: '1', level: null, note: null }, save } });
     const unit = within(screen.getByTestId('done-unit'));
     expect(unit.getByTestId('done-today')).toBeTruthy();
-    expect(unit.getByTestId('coach-note-text')).toHaveTextContent(AFTER.text);
-    expect(unit.getByText('Coach · how it went')).toBeTruthy();
+    expect(unit.getByTestId('coach-note-text')).toHaveTextContent(`Coach’s take · ${AFTER.text}`);
+    // No heading of its own (Dec 18): the take is the card's next line, led by "Coach’s take".
+    expect(unit.queryByText('Coach · how it went')).toBeNull();
+    expect(unit.getByTestId('coach-note-text').props.accessibilityLabel).toBe(`Coach’s take: ${AFTER.text}`);
     expect(unit.getByTestId('feel')).toBeTruthy();
     await fireEvent.press(unit.getByTestId('today-ask-coach'));
     expect(askCoach).toHaveBeenCalledTimes(1);
@@ -99,6 +101,6 @@ describe('the coach’s take inside the Done today card', () => {
     await draw(RUN_DONE, { coach: false, note: AFTER });
     expect(screen.queryByTestId('done-unit')).toBeNull();
     expect(screen.getByTestId('done-today')).toBeTruthy();
-    expect(screen.queryByText('Coach · how it went')).toBeNull();
+    expect(screen.queryByTestId('today-coach')).toBeNull();
   });
 });

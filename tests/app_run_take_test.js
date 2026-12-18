@@ -1,5 +1,5 @@
 // The coach's take on a run in the PWA (Dec 18), in a real browser against a mocked API: inside Today's Done today
-// card (the run's row, then "Coach · how it went", the take, How did that feel? and Ask the coach about this run, one
+// card (the run's row, then the take led by "Coach’s take", no heading of its own, How did that feel? and Ask the coach about this run, one
 // card), and at the top of the run's page with the same words. Coach on only. The words are the native app's for every
 // run-detail fixture (mobile/src/features/today/runTake.expected.json, written by the native app's own test).
 // Run: node tests/app_run_take_test.js  (needs playwright and Chromium; SHOTS=dir to save screenshots)
@@ -18,6 +18,7 @@ function check(name, ok, detail) {
   console.log(`  ${ok ? "PASS" : "FAIL"}  ${name}${!ok && detail ? " — " + String(detail).slice(0, 300) : ""}`);
   if (!ok) failed += 1;
 }
+const said = (t) => (t || "").trim().replace(/^Coach’s take · /, "");
 const runOf = (name) => {
   const d = JSON.parse(fs.readFileSync(path.join(FIX, `${name}.expected.json`), "utf8"));
   return { ...d, coach: { text: `How did my run (${d.name}) go against the plan?`, context: { activity_id: d.activity_id } } };
@@ -67,12 +68,12 @@ async function open(browser, { chat = true, run }) {
     await page.goto("http://localhost/app/#/today");
     await page.waitForSelector(".done-unit .take-text", { timeout: 15000 });
     await page.waitForTimeout(400);
-    check("the take is the native app's words", (await page.textContent(".done-unit .take-text")).trim() === TAKES.easy_run, await page.textContent(".done-unit .take-text"));
+    check("the take is the native app's words", said(await page.textContent(".done-unit .take-text")) === TAKES.easy_run, await page.textContent(".done-unit .take-text"));
     check("one card: the run's row, then the take", await page.evaluate(() => {
       const unit = document.querySelector(".done-unit");
       return !!unit.querySelector("a.row-button[href^='#/run/']") && !!unit.querySelector("[data-take]") && document.querySelectorAll(".done-unit").length === 1;
     }));
-    check("it says Coach · how it went", /Coach · how it went/i.test(await page.textContent(".done-unit")));
+    check("led by Coach’s take, with no heading of its own", (await page.textContent(".done-unit .take-text b")) === "Coach’s take" && !/how it went/i.test(await page.textContent(".done-unit")));
     check("never the distance and pace the row already shows", !/12\.0 km|5:06/.test(await page.textContent(".done-unit .take-text")));
     check("Ask the coach about this run is in the card, with the run's question",
       (await page.getAttribute(".done-unit [data-coach]", "data-coach")) === run.coach.text && /Ask the coach about this run/.test(await page.textContent(".done-unit [data-coach]")));
@@ -80,7 +81,7 @@ async function open(browser, { chat = true, run }) {
     check("How did that feel? is in the card", (await page.$(".done-unit [data-feel-level]")) !== null);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "pwa-today-after.png") });
     await page.click('.done-unit [data-feel-level="ok"]');
-    check("choosing a level keeps the take's words", (await page.textContent(".done-unit .take-text")).trim() === TAKES.easy_run);
+    check("choosing a level keeps the take's words", said(await page.textContent(".done-unit .take-text")) === TAKES.easy_run);
     await page.click(".done-unit [data-feel-save]");
     await page.waitForTimeout(400);
     check("saved with the run, where run", JSON.stringify(seen.feels[0]) === JSON.stringify({ activity_id: run.activity_id, level: "ok", where: "run" }), JSON.stringify(seen.feels));
@@ -109,7 +110,7 @@ async function open(browser, { chat = true, run }) {
     await page.waitForSelector(".verdict", { timeout: 15000 });
     await page.waitForTimeout(300);
     const text = await page.$eval("#run-feel", (el) => (el.querySelector(".take-text") || {}).textContent || null).catch(() => "(no take)");
-    check(`${name}: the native app's words`, (text && text.trim()) === TAKES[name], text);
+    check(`${name}: the native app's words`, said(text) === TAKES[name], text);
     check(`${name}: right under the verdict, with Ask the coach in it, before the stats`, await page.evaluate(() => {
       const take = document.querySelector("#run-feel");
       const verdict = document.querySelector(".verdict");

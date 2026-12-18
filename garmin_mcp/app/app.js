@@ -1508,12 +1508,13 @@ function runTake(d) {
 }
 
 // The take's block: its label, the words, How did that feel? and the way into the Coach (ask: that button's html).
+// No heading of its own (Dec 18, Bart: heading, text, heading, text looked cobbled together): the take is the run's
+// next line, led by "Coach’s take" so it still reads as the coach's insight, and How did that feel? is a quiet question.
 function takeHtml(d, ask) {
   const text = runTake(d);
-  const feel = d.activity_id && !d.ride ? `<div class="take-feel" data-take-feel>${feelHtml(d.activity_id, "run")}</div>` : "";
+  const feel = d.activity_id && !d.ride ? `<div class="take-feel" data-take-feel>${feelHtml(d.activity_id, "run", undefined, true)}</div>` : "";
   return `<div class="take stack" data-take>
-    <span class="kicker">Coach · how it went</span>
-    ${text ? `<p class="take-text">${esc(text)}</p>` : ""}${feel}${ask || ""}</div>`;
+    ${text ? `<p class="take-text"><b>Coach’s take</b> · ${esc(text)}</p>` : ""}${feel}${ask || ""}</div>`;
 }
 
 // Today's Done today card, with the Coach: the run's analysis (the run page's own, cached, so opening the run is
@@ -1528,7 +1529,7 @@ async function doneTake() {
     if (!here || here.dataset.run !== id) return;
     if (!d || !coachOn(d)) { here.hidden = true; here.innerHTML = ""; return; }
     here.hidden = false;
-    here.innerHTML = takeHtml(d, coachButton(d.coach, "pill tall", "Ask the coach about this run"));
+    here.innerHTML = takeHtml(d, coachButton(d.coach, "take-ask", "Ask the coach about this run"));
     if (!here.dataset.wired) { here.dataset.wired = "1"; takeWire(here, d.activity_id); }
   };
   const hit = cache.get(path);
@@ -1544,7 +1545,7 @@ async function doneTake() {
 // How did that feel? inside a take: only its own box is drawn again, the take's words and button stay.
 function takeWire(root, run) {
   if (!run) return;
-  const redraw = () => { const box = root.querySelector("[data-take-feel]"); if (box) box.innerHTML = feelHtml(run, "run"); };
+  const redraw = () => { const box = root.querySelector("[data-take-feel]"); if (box) box.innerHTML = feelHtml(run, "run", undefined, true); };
   feelWire(root, redraw);
   feelLoad(run, redraw);
 }
@@ -1563,7 +1564,7 @@ function analysisView(d, from, panel = false) {
   // The coach's take (Dec 18), with the Coach on: at the top of the run, the same block as in Today's Done today
   // card, with How did that feel? and Ask the coach in it (they were at the end of the page).
   const coached = coachOn(d);
-  if (coached) parts.push(`<section class="card pad" id="run-feel">${takeHtml(d, ask.html)}</section>`);
+  if (coached) parts.push(`<section class="run-take" id="run-feel" aria-label="Coach’s take">${takeHtml(d, ask.html)}</section>`);
   parts.push(statsRow(d.stats));
   if (d.race) parts.push(raceView(d.race));
   const chart = runChart(d.chart, d.colour);
@@ -1839,7 +1840,7 @@ function analysisPanel(d, ask) {
       <span style="font-weight:600;white-space:nowrap">${esc(s.rest ? s.pace.replace(" for ", " · ") : s.partial ? `${s.time} (${s.pace})` : s.pace)}</span><span class="meta" style="text-align:right">${esc(s.hr || "—")}</span></div>`).join("");
   return `<h2 class="title-xl" style="font-size:32px">${esc(d.name)}</h2>${d.planned_line ? `<span class="meta planned-line">${esc(d.planned_line)}</span>` : ""}${credit(d)}
     <p class="verdict" style="font-size:19px">${esc(d.verdict)}</p>
-    ${coachOn(d) ? `<section class="card pad" id="panel-take">${takeHtml(d, ask.html)}</section>` : ""}
+    ${coachOn(d) ? `<section class="run-take" id="panel-take" aria-label="Coach’s take">${takeHtml(d, ask.html)}</section>` : ""}
     ${statsRow(d.stats)}
     ${d.race ? raceView(d.race) : ""}
     ${runChart(d.chart, d.colour)}
@@ -1955,11 +1956,11 @@ function feelState(run, seed) {
   return FEELS.get(key);
 }
 
-function feelHtml(run, where, seed) {
+function feelHtml(run, where, seed, quiet = false) {
   const f = feelState(run, seed);
   const saved = f.saved && f.saved.level === f.level && (f.saved.note || "") === f.note.trim();
   return `<div class="feel stack-8" data-feel-run="${esc(String(run))}" data-feel-where="${where}">
-    <span class="kicker" id="feel-h-${esc(String(run))}">How did that feel?</span>
+    <span class="${quiet ? "meta feel-q" : "kicker"}" id="feel-h-${esc(String(run))}">How did that feel?</span>
     <div class="pills" role="radiogroup" aria-labelledby="feel-h-${esc(String(run))}">${FEEL_LEVELS.map(([v, l]) =>
       `<button type="button" class="pill feel-level" role="radio" data-feel-level="${v}" aria-checked="${f.level === v}">${l}</button>`).join("")}</div>
     ${f.level ? `<input class="field feel-note" type="text" maxlength="${FEEL_MAX}" placeholder="Anything to add? (optional)" aria-label="A note about how it felt, optional" value="${esc(f.note)}" data-feel-note>

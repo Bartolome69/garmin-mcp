@@ -17,7 +17,6 @@ import { CHART_HEIGHT, chartWords, paceScale } from './PlannedChart';
 import { ShareRunButton, shareContent } from './RunScreen';
 import { legendMarks, rowMark, rowWords } from './StepTable';
 import { RunView } from './RunView';
-import { TAKE_LABEL } from '../today/CoachNoteCard';
 import { afterText } from '../today/coachNote';
 import { fixtureRun } from './source';
 
@@ -354,7 +353,7 @@ describe(`Run Detail on ${os}: the Coach`, () => {
     const order = ids(toJSON());
     expect(order.indexOf('run-coach')).toBeGreaterThan(order.indexOf('verdict'));
     expect(order.indexOf('coach-ask')).toBeLessThan(order.indexOf('stats-card'));
-    expect(within(screen.getByTestId('run-coach')).getByTestId('coach-note-text')).toHaveTextContent(afterText(res('sharpener_4x1km', true).detail!)!);
+    expect(within(screen.getByTestId('run-coach')).getByTestId('coach-note-text')).toHaveTextContent(`Coach’s take · ${afterText(res('sharpener_4x1km', true).detail!)!}`);
     expect(screen.queryByTestId('button-Share this run')).toBeNull();
     await fireEvent.press(ask);
     expect(onAsk).toHaveBeenCalledTimes(1);
@@ -378,7 +377,7 @@ describe(`Run Detail on ${os}: the Coach`, () => {
       const on = await draw(res(name, true), { coach: true });
       expect([name, plainNumbers(on.toJSON())]).toEqual([name, offNumbers]);
       const take = afterText(res(name, true).detail!);
-      expect([name, texts(on.toJSON()).filter((t) => t !== 'Ask the coach' && t !== TAKE_LABEL && t !== take)]).toEqual([name, offTexts]);
+      expect([name, texts(on.toJSON()).filter((t) => t !== 'Ask the coach' && t !== 'How did that feel?' && t !== take && t !== 'Coach’s take' && t !== ` · ${take}`)]).toEqual([name, offTexts]);
       await on.unmount();
     }
   });
