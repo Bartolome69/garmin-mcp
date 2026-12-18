@@ -32,8 +32,11 @@ export type Resource<T> = {
   failure: FailureKind | null; // why it failed
   /** With failure 'reconnect': the provider the server named ("Garmin"), so a banner never names one the runner hasn't connected. */
   provider: string | null;
-  refresh: () => Promise<void>;
+  /** fresh: a pull to refresh, or a run another screen just saw (data/runsSeen.ts): the server answers from Garmin, not its cache. */
+  refresh: (opts?: RefreshOptions) => Promise<void>;
 };
+
+export type RefreshOptions = { fresh?: boolean };
 
 export type ResourceOptions = {
   /** False until what the fetch depends on is known (the database, say): nothing is read or fetched before then. */
@@ -52,7 +55,7 @@ export type ResourceOptions = {
   foreground?: boolean;
 };
 
-export function useResource<T>(fetcher: () => Promise<T>, store?: ResourceStore<T>, now: () => number = Date.now, opts: ResourceOptions = {}): Resource<T> {
+export function useResource<T>(fetcher: (opts?: RefreshOptions) => Promise<T>, store?: ResourceStore<T>, now: () => number = Date.now, opts: ResourceOptions = {}): Resource<T> {
   const { enabled = true, key, foreground = false } = opts;
   const [state, setState] = useState<{ data: T | null; fetchedAt: number | null; error: string | null; failure: FailureKind | null; provider: string | null }>(
     { data: null, fetchedAt: null, error: null, failure: null, provider: null });
@@ -61,6 +64,8 @@ export function useResource<T>(fetcher: () => Promise<T>, store?: ResourceStore<
   const busy = useRef(false);
   // A refresh asked for while one for another variant was on its way: runs when that one ends.
   const pending = useRef(false);
+  // A fresh read asked for while another was on its way (whose answer may be from before the run synced): runs when that one ends.
+  const pendingFresh = useRef(false);
   // The variant the fetch on its way is for, and the variant of what's drawn.
   const inFlight = useRef<string | undefined>(undefined);
   const drawn = useRef<string | undefined>(undefined);
@@ -69,10 +74,11 @@ export function useResource<T>(fetcher: () => Promise<T>, store?: ResourceStore<
   const latest = useRef({ fetcher, store, now, key, enabled });
   latest.current = { fetcher, store, now, key, enabled };
 
-  const refresh = useCallback(async (): Promise<void> => {
+  const refresh = useCallback(async (opts?: RefreshOptions): Promise<void> => {
     if (!latest.current.enabled) return;
     if (busy.current) {
       if (latest.current.key !== inFlight.current) pending.current = true;
+      if (opts?.fresh) { pending.current = true; pendingFresh.current = true; }
       return;
     }
     busy.current = true;
@@ -80,7 +86,7 @@ export function useResource<T>(fetcher: () => Promise<T>, store?: ResourceStore<
     inFlight.current = target.key;
     setRefreshing(true);
     try {
-      const data = await latest.current.fetcher();
+      const data = await latest.current.fetcher(opts?.fresh ? { fresh: true } : undefined);
       const value = { data, fetchedAt: latest.current.now() };
       if (latest.current.key !== target.key) {
         // The variant changed on the way: keep this one where it belongs, and ask for the new one.
@@ -103,8 +109,10 @@ export function useResource<T>(fetcher: () => Promise<T>, store?: ResourceStore<
       setSettled(true);
     }
     if (pending.current) {
+      const fresh = pendingFresh.current;
       pending.current = false;
-      await refresh();
+      pendingFresh.current = false;
+      await refresh(fresh ? { fresh } : undefined);
     }
   }, []);
 

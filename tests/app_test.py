@@ -618,7 +618,16 @@ def api_checks() -> None:
     held.remember(("calendar", 1999, 1), "kept")
     client.get("/app/api/today", headers=auth)
     check("an ordinary open keeps what the server remembers", held.knows(("calendar", 1999, 1), 3600))
+    from garmin_mcp import garmin_cache
+    pulled_for: list[str] = []
+    forget_recent = garmin_cache.forget_recent
+    garmin_cache.forget_recent = lambda owner: pulled_for.append(owner) or 0
+    client.get("/app/api/today", headers=auth)
+    check("an ordinary open keeps today's stored activity list", not pulled_for, str(pulled_for))
     pulled = client.get("/app/api/today", headers={**auth, "X-Daash-Fresh": "1"})
+    garmin_cache.forget_recent = forget_recent
+    check("a pull drops today's stored activity list too, so a run just synced shows (Dec 17)",
+          pulled_for == [user_token], str(pulled_for))
     check("a pull to refresh asks Garmin afresh, and still answers",
           not held.knows(("calendar", 1999, 1), 3600) and pulled.status_code == 200 and pulled.json().get("headline"))
     check("today counts down to the goal race, in the block after this one",

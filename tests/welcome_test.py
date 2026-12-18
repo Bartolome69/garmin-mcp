@@ -375,6 +375,22 @@ status, said = post(app_mod.sign_in_handoff, {"code": expired_code, "source": "w
 check("an expired one says so, with the fresh offer", said["result"] == "expired" and said["fresh"] is True and "24 hours" in said["error"], said)
 status, said = post(app_mod.sign_in_handoff, {"code": "x" * 32, "source": "welcome_email"})
 check("one nobody knows offers no fresh link (the app shows the usual sign-in instead)", said["fresh"] is False, said)
+# Dec 18: a chat card's link (15 minutes, once) offers the same fresh email when it's spent or late.
+card_code = store.new_handoff(token)
+store.redeem_handoff(card_code)
+status, said = post(app_mod.sign_in_handoff, {"code": card_code, "source": "card"})
+check("a used chat card link offers a fresh one too", status == 401 and said["result"] == "used"
+      and said["fresh"] is True and "from the chat" in said["error"], said)
+late_code = store.new_handoff(token)
+with store._connect() as conn:
+    conn.execute("UPDATE app_handoffs SET expires_at = ? WHERE code_hash = ?", (int(time.time()) - 1, store.token_hash(late_code)))
+status, said = post(app_mod.sign_in_handoff, {"code": late_code, "source": "chat"})
+check("so does an expired one from a chat answer", said["result"] == "expired" and said["fresh"] is True
+      and "15 minutes" in said["error"], said)
+status, said = post(app_mod.sign_in_handoff, {"code": "z" * 32, "source": "card"})
+check("an unknown chat link still offers none", said["result"] == "invalid" and said.get("fresh") is not True, said)
+status, said = post(app_mod.sign_in_handoff, {"code": card_code, "source": "weekly_email"})
+check("the weekly email's answer is unchanged", said["result"] == "used" and "fresh" not in said, said)
 check("the app shows the fresh-link page for these", "step === \"fresh\"" in APP_JS and "Email me a fresh link" in APP_JS
       and "err.fresh" in APP_JS and "Sign in another way" in APP_JS)
 

@@ -1482,7 +1482,8 @@ def _block_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]],
     for r in list(plan.get("races") or []) + [dict(m, name=m.get("label")) for b in season["blocks"]
                                               for m in b.get("milestones") or []]:
         d = _day_of(r.get("date"))
-        if not d:
+        # A wedding or a holiday is not a race: no flag on its week (training_plan.is_event).
+        if not d or training_plan.is_event({"tier": r.get("tier"), "label": r.get("name") or r.get("label")}):
             continue
         tier = "A" if r.get("tier") == "goal" or (season["goal"] and r.get("date") == season["goal"].get("date")) else "B"
         key = (d - timedelta(days=d.weekday())).isoformat()
@@ -1532,29 +1533,46 @@ def _block_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]],
     if phases and covered <= len(bars):
         spans.append({"label": "", "weeks": len(bars) - covered + 1})
     goal, blocks, first = season["goal"], season["blocks"], season["first"]
+    event, after = season.get("event"), season.get("after")
+    event_day = _day_of((event or {}).get("date"))
+    if goal and _day_of(goal.get("date")):
+        ends = f"race {_short_date(_day_of(goal['date']))}"
+    elif event_day:
+        ends = f"{event.get('name') or 'goal date'} {_short_date(event_day)}"
+    else:
+        ends = f"ends {_short_date(season['last'])}"
+        if after:
+            ends += f" · {after.get('name') or 'goal'} {after['weeks']} weeks later"
     phase_lines = _phase_lines(phases, bars, weeks)
     stats = _block_stats(bars, weeks, season, today)
     name = blocks[0].get("name") or blocks[0].get("goal") or "plan"
     title_name = (f"Your plan to {goal['name']}" if goal and goal.get("name") and len(blocks) > 1
                   else f"Your {name[:1].lower() + name[1:]}" if not name[:2].isupper() else f"Your {name}")
+    to_day = ("to race day" if goal else f"to {_lower_first(event['name'])}" if event_day and event.get("name")
+              else "to the end")
     return drop_empty({
-        "title": f"{len(bars)} weeks to race day" if goal else f"{len(bars)}-week plan",
+        "title": f"{len(bars)} weeks to race day" if goal else f"{len(bars)} weeks to {event['name']}"
+                 if event_day and event.get("name") else f"{len(bars)}-week plan",
         "bars": bars, "phases": spans or None,
         "verdict": _block_verdict(bars),
         # Nov 13: a line on each phase and the plan's numbers so far, all from the plan and Garmin.
         "phase_lines": phase_lines or None, "stats": stats or None,
         "name": title_name,
-        "dates": f"{'Started' if first <= today else 'Starts'} {_short_date(first)} · "
-                 + (f"race {_short_date(_day_of(goal['date']))}" if goal and _day_of(goal.get("date"))
-                    else f"ends {_short_date(season['last'])}"),
+        "dates": f"{'Started' if first <= today else 'Starts'} {_short_date(first)} · {ends}",
         # Two blocks: each named, with its dates, under the chart.
         "blocks": [drop_empty({"name": _capital(str(b.get("name") or b.get("goal") or b.get("label") or "Block")),
                                "dates": f"{_short_date(_day_of(b['starts']))} to {_short_date(_day_of(b['ends']))}"
                                if _day_of(b.get("starts")) and _day_of(b.get("ends")) else None})
                    for b in blocks] if len(blocks) > 1 else None,
-        "ask": _ask_links("Use Daash to show my whole training plan to race day. I'd like to change it."),
-        "coach": _coach("I'd like to change my training plan. Can you talk me through it to race day first?"),
+        "ask": _ask_links(f"Use Daash to show my whole training plan {to_day}. I'd like to change it."),
+        "coach": _coach(f"I'd like to change my training plan. Can you talk me through it {to_day} first?"),
     })
+
+
+def _lower_first(name: str) -> str:
+    """"Wedding day" as it reads mid-sentence ("to wedding day"); a name in capitals stays so."""
+    name = str(name).strip()
+    return name if name[:2].isupper() or not name else name[:1].lower() + name[1:]
 
 
 def _sessions_of(weeks: Mapping[str, Mapping[str, Any]], bars: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -1615,11 +1633,15 @@ def _block_stats(bars: list[dict[str, Any]], weeks: Mapping[str, Mapping[str, An
     if ran or ahead:
         out.append({"l": "Longest run", "v": f"{max(ran):g} km" if ran else "–",
                     "sub": f"{max(ahead):g} km to come" if ahead else None})
-    goal = season.get("goal")
+    goal, event = season.get("goal"), season.get("event")
     race_day = _day_of((goal or {}).get("date"))
+    # A plan for a wedding counts down to it by its name, never "race day" (Dec 17).
+    label = "To race day"
+    if not race_day and _day_of((event or {}).get("date")):
+        race_day, label = _day_of(event["date"]), f"To {_lower_first(event.get('name') or 'the day')}"
     if race_day and race_day >= today:
         n = ((race_day - timedelta(days=race_day.weekday())) - (today - timedelta(days=today.weekday()))).days // 7
-        out.append({"l": "To race day", "v": f"{n} week{'s' if n != 1 else ''}" if n else "This week",
+        out.append({"l": label, "v": f"{n} week{'s' if n != 1 else ''}" if n else "This week",
                     "sub": _short_date(race_day)})
     return [drop_empty(x) for x in out]
 
@@ -2847,8 +2869,11 @@ def _safe(handler):
         if pulled:
             # Pulled down to refresh (Nov 13): the person asked for Garmin's
             # latest, so nothing remembered from earlier reads answers for it.
-            from . import session as session_mod
+            from . import garmin_cache, session as session_mod
             session_mod.session.forget()
+            # And the stored copy of today's activity list (Dec 17): a run synced in the last
+            # 15 minutes must show, and tick its session, on the pull.
+            garmin_cache.forget_recent(session_mod.current_session().owner)
         try:
             response = await handler(request)
         except Exception:  # noqa: BLE001 - one screen's failure is reported, never a bare 500
@@ -3741,9 +3766,14 @@ async def sign_in_handoff(request: Request) -> Response:
             said = ("That link from your email has expired: it signs you in until midnight (UK time) on the day it's sent."
                     if result in ("expired", "invalid") else "That link from your email has already been used.")
         else:
+            # Dec 18: a chat card's link is made when the card is drawn and works once, for 15
+            # minutes, so a card tapped later, or tapped again in a browser that isn't signed in,
+            # was a dead end. It offers the welcome links' fresh email now: one tap mails a new
+            # link to the address the account is under, so a stale link still signs nobody in.
             said = {"expired": "That link from the chat has expired: they last 15 minutes.",
-                    "used": "That link from the chat has already been used.",
+                    "used": "That link from the chat has already been used: each one works once.",
                     "invalid": "That link from the chat doesn't work."}[result]
+            return _json({"error": said, "result": result, "fresh": result in ("used", "expired")}, 401)
         return _json({"error": said, "result": result}, 401)
     _track("app_signed_in", {"method": method, **came}, subject)
     return _json(_tokens(subject))

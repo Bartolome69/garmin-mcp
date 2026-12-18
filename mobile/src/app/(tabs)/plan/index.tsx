@@ -68,7 +68,8 @@ export default function PlanScreen() {
         newWorkout: () => router.push('/plan/builder'),
         // Week's primary and Block's coach line; only with the coach on.
         askCoach: flags.coach_enabled ? () => router.push({ pathname: '/coach', params: { draft: 'About my plan this week: ', entry: 'plan' } }) : undefined,
-        refresh: plan.refresh,
+        // A pull asks the server for Garmin's latest, not its cached copy.
+        refresh: () => plan.refresh({ fresh: true }),
         // "Change or remove this plan" only when this server can remove it (GET /plan/remove answered); the sheet holds both.
         change: () => router.push('/plan/life'),
         changeLabel: changeLinkLabel(plan.removal.support),
