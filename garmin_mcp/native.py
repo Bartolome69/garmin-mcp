@@ -1553,7 +1553,7 @@ def _goal_km(plan: Plan) -> tuple[float, str | None, str | None] | None:
         return float(goal["km"]), goal.get("name"), own["races"][0].get("target") or goal.get("target")
     # The race the whole plan builds to, never simply the first race listed: the races come by date, so a
     # half-marathon check early in a marathon block would otherwise lend the marathon its distance and target.
-    races = [r for r in plan.garmin.get("races") or [] if isinstance(r, Mapping)]
+    races = [r for r in plan.garmin.get("races") or [] if isinstance(r, Mapping) and r.get("tier") != training_plan.EVENT_TIER]
     goal = (plan.season or {}).get("goal") or plan_frame._goal_race(plan.garmin) or {}
     race = next((r for r in races if r.get("tier") == "goal"), None)
     if race is None and goal.get("date"):
@@ -1607,6 +1607,8 @@ async def _summary(plan: Plan, today: date) -> dict[str, Any] | None:
         return None
     season = plan.season
     goal = season.get("goal") or {}
+    # A plan for a date that isn't a race (a wedding): named for it, counted down to it, never "race day".
+    event = season.get("event") or {}
     frame = plan.frame
     race_day = frame.race_date
     start = frame.start
@@ -1622,9 +1624,11 @@ async def _summary(plan: Plan, today: date) -> dict[str, Any] | None:
     label = next((b.get("label") for b in season["blocks"] if b.get("label")), None)
     return {
         "id": f"garmin:{label or start.isoformat()}", "source": "garmin",
-        "name": goal.get("name") or None,
+        "name": goal.get("name") or event.get("name") or None,
         "raceDate": race_day.isoformat() if race_day else None,
         "raceDay": plan_frame.race_day_words(race_day) if race_day else None,
+        # Additive (Dec 17): the date a plan is for when it isn't a race, and a goal the plan stops short of.
+        **_goal_date_fields(event, season.get("after")),
         "start": start.isoformat(), "startLabel": _day(start),
         "weeks": frame.total, "currentWeek": frame.current(today), "phases": onboarding.frame_phases(frame),
         "frame": onboarding.FRAME_VERSION, "raceWeek": frame.race_week, "calendar": onboarding.frame_calendar(frame),
@@ -1637,6 +1641,22 @@ async def _summary(plan: Plan, today: date) -> dict[str, Any] | None:
         # Additive: the goal race's distance (the predicted and target times are for it).
         "raceKm": round(found[0], 1) if found else None,
     }
+
+
+def _goal_date_fields(event: Mapping[str, Any], after: Mapping[str, Any] | None) -> dict[str, Any]:
+    day = plan_frame.race_day(event.get("date"))
+    out: dict[str, Any] = {"goalDate": day.isoformat() if day else None,
+                           "goalDay": plan_frame.race_day_words(day) if day else None,
+                           "goalKind": "event" if day else None, "after": None}
+    if after:
+        out["after"] = after_line(after)
+    return out
+
+
+def after_line(after: Mapping[str, Any]) -> str:
+    """"Wedding day is 3 weeks after this plan ends": a goal past the plan's last week, said as such."""
+    name = str(after.get("name") or ("Your goal date" if after.get("kind") == "event" else "Your race")).strip()
+    return f"{name} is {after['weeks']} weeks after this plan ends."
 
 
 def _block(plan: Plan, today: date, summary: Mapping[str, Any] | None) -> dict[str, Any] | None:
@@ -1660,7 +1680,9 @@ def _block(plan: Plan, today: date, summary: Mapping[str, Any] | None) -> dict[s
             # echoed back); `purpose` says the same for apps that read it by that name.
             "phases": [{**ph, "focus": ph.get("purpose") or "", "purpose": ph.get("purpose")} for ph in summary["phases"]],
             "now": now,
-            "peak": f"Peak week {summary['peakWeek']} · {summary['peakKm']} km" if summary["peakWeek"] else ""}
+            "peak": f"Peak week {summary['peakWeek']} · {summary['peakKm']} km" if summary["peakWeek"] else "",
+            # Additive (Dec 17): a goal date that isn't a race, and a goal the plan stops short of.
+            "goalDate": summary.get("goalDay") or "", "after": summary.get("after") or ""}
 
 
 def _prediction(plan: Plan, summary: Mapping[str, Any] | None) -> dict[str, Any] | None:
@@ -1947,8 +1969,9 @@ def _note_block(plan: Plan) -> dict[str, Any] | None:
     frame = plan.frame
     if not frame:
         return None
+    season = plan.season or {}
     name = ((plan.lead or {}).get("goal") or {}).get("name") if plan.leading == "stored" else (
-        (plan.season or {}).get("goal") or {}).get("name")
+        (season.get("goal") or {}).get("name") or (season.get("event") or {}).get("name"))
     title = (f"{frame.total} weeks to {name}" if name else f"{frame.total} weeks to race day" if frame.race_date
              else f"{frame.total} weeks of training")
     return {"title": title, "totalWeeks": frame.total,

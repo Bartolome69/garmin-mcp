@@ -80,7 +80,8 @@ export default function TodayScreen() {
     openPlanned: (date) => data?.session?.date === date
       ? router.push({ pathname: '/plan/session/[id]', params: { id: data.session.id } })
       : router.push({ pathname: '/plan/day', params: { date } }),
-    refresh,
+    // A pull asks the server for Garmin's latest, not its cached copy.
+    refresh: () => refresh({ fresh: true }),
   });
 
   // A Not feeling 100% change Garmin refused, for the next session's day: its card says so, with Retry and Dismiss.

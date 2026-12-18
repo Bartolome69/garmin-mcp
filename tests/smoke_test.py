@@ -58,6 +58,8 @@ EXPECTED_TOOLS = PASSWORD_ROUTE_TOOLS | {
     "create_plan",
     "get_plan",
     "remove_plan",
+    # Dec 18: the cards' tap-time link, listed for chats that draw cards; hidden from the model.
+    "card_app_link",
 }
 
 
@@ -768,8 +770,10 @@ async def check_no_card_clients(check) -> None:
         server.reset_cards(token)
     dumped = [t.model_dump(exclude_none=True, by_alias=True) for t in plain]
     dumped_cards = [t.model_dump(exclude_none=True, by_alias=True) for t in with_cards]
+    # Dec 18: less the cards' own tap-time link tool: no card, nothing to ask for it.
     check("an app without cards gets the same tools, with no anyOf or oneOf in any schema",
-          [d["name"] for d in dumped] == [d["name"] for d in dumped_cards]
+          [d["name"] for d in dumped] == [d["name"] for d in dumped_cards if d["name"] != "card_app_link"]
+          and "card_app_link" in [d["name"] for d in dumped_cards]
           and not any("anyOf" in _json.dumps(d.get("inputSchema")) or "oneOf" in _json.dumps(d.get("inputSchema"))
                       for d in dumped),
           str([d["name"] for d in dumped if "anyOf" in _json.dumps(d.get("inputSchema"))]))
@@ -1487,6 +1491,7 @@ def check_prompts_survive_a_pipe(check) -> None:
 # What the Connectors Directory reads: each tool's title, and which tools
 # write and which of those take something away.
 ANNOTATED_TITLES = {
+    "card_app_link": "Open in Daash app (card button)",
     "find_exercises": "Find exercises",
     "get_activities": "Get activities",
     "get_activity_details": "Get activity details",
@@ -1589,7 +1594,10 @@ async def main() -> int:
                   # Dec 7: create_workout names strength and the other timed sports, and
                   # get_plan says a lap-button week is not a mileage to compare (about 600).
                   # A gym hour was saved as a run because the description never said otherwise.
-                  and sum(len(json.dumps(d)) for d in listed_json if d["name"] not in PASSWORD_ROUTE_TOOLS) < 35600,
+                  # Dec 18: card_app_link is the cards' own (visibility "app"): a chat app
+                  # doesn't show it to the model, so it isn't counted against the model's budget.
+                  and sum(len(json.dumps(d)) for d in listed_json
+                          if d["name"] not in PASSWORD_ROUTE_TOOLS and d["name"] != "card_app_link") < 35600,
                   str(sum(len(json.dumps(d)) for d in listed_json if d["name"] not in PASSWORD_ROUTE_TOOLS)))
             check("and the seven password-route tools add under 6,500 bytes, to accounts that have them only",
                   sum(len(json.dumps(d)) for d in listed_json if d["name"] in PASSWORD_ROUTE_TOOLS) < 6500,

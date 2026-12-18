@@ -479,12 +479,37 @@ def _goal_races(races: Sequence[Mapping[str, Any]], weeks: Sequence[Mapping[str,
                 last_is_goal: bool) -> list[dict[str, Any]]:
     """The races with their tiers; with last_is_goal, the last race in the
     plan's last week is taken as the goal when nothing is marked as one."""
-    out = [dict(r) for r in races if r.get("date")]
+    # A wedding or a holiday is what the plan is for, not a race: no taper, no race-week rules.
+    out = [dict(r) for r in races if r.get("date") and r.get("tier") != training_plan.EVENT_TIER]
     if last_is_goal and out and not any(r.get("tier") == "goal" for r in out) and weeks:
         last = out[-1]
         if _day(last["date"]) >= _day(weeks[-1]["starts"]):
             last["tier"] = "goal"
     return out
+
+
+def weeks_after_end(last_monday: date, day: date) -> int:
+    """Whole weeks from the plan's last week to the week holding `day` (0: in it, 1: the week after)."""
+    return (monday_of(day) - monday_of(last_monday)).days // 7
+
+
+def _after_end(weeks, races, whole_plan: bool, out) -> None:
+    """The plan's goal (a race or a date) more than a week after its last week (Dec 17: an 8-week plan for
+    a wedding 3 weeks after it ended, shown as 11 weeks with 3 empty)."""
+    if not whole_plan:
+        return
+    dated = [r for r in races if r.get("date")]
+    goal = next((r for r in dated if r.get("tier") == "goal"), None) or max(dated, key=lambda r: r["date"], default=None)
+    if not goal:
+        return
+    gap = weeks_after_end(_day(weeks[-1]["starts"]), _day(goal["date"]))
+    if gap >= 2:
+        name = goal.get("name") or "The goal"
+        out.append(_note(
+            "goal_after_end", None, goal["date"][:10],
+            f"{name} is {gap} weeks after the plan's last week, so the plan stops short of it. Sessions up to "
+            "that week, or a later start, is worth a look.",
+        ))
 
 
 def check_weeks(
@@ -511,7 +536,8 @@ def check_weeks(
     if not weeks:
         return []
     how = style(method, description, goal)
-    found = _goal_races(list(races), weeks, last_race_is_goal)
+    races = list(races)
+    found = _goal_races(races, weeks, last_race_is_goal)
     goals = [r for r in found if r.get("tier") == "goal"]
     # The A race's own distance first: a goal like "building to the half
     # check, London sub-2:40" names a B race too.
@@ -530,6 +556,7 @@ def check_weeks(
     _recovery(weeks, kms, out)
     _taper(weeks, kms, goals, out)
     _races(weeks, kms, found, out)
+    _after_end(weeks, races, last_race_is_goal, out)
     if since is not None:
         cutoff = monday_of(since).isoformat()
         out = [c for c in out if not c.get("date") or c["date"] >= cutoff]
