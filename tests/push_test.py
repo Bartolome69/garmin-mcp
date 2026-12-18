@@ -204,10 +204,16 @@ old = {"activityId": 1, "activityType": {"typeKey": "running"}, "startTimeGMT": 
 runs["latest"] = old
 hosted.notify_once(at(12), spacing=0)
 check("the run already there when they turned it on isn't news", not sent, str(sent))
+forgot: list[str] = []
+hosted.garmin_cache.forget_recent = lambda token: forgot.append(token) or 0
+hosted.notify_once(at(12, 10), spacing=0)
+check("a pass with no new run keeps today's stored activity list", not forgot, str(forgot))
 fresh_start = datetime.fromtimestamp(at(12, 30) - 3600, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 runs["latest"] = {"activityId": 2, "activityType": {"typeKey": "running"}, "startTimeGMT": fresh_start}
 hosted.notify_once(at(12, 30), spacing=0)
+check("a new run drops today's stored activity list, so Today and Plan see it (Dec 17)", forgot == [user], str(forgot))
 hosted.notify_once(at(12, 40), spacing=0)
+check("and only once", forgot == [user], str(forgot))
 check("a new run's verdict goes once, credited",
       len(sent) == 1 and sent[0][1]["title"] == "16 km easy: on plan ✓" and "Garmin Forerunner 965" in sent[0][1]["body"],
       str(sent))

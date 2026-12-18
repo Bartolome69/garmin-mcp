@@ -3930,7 +3930,7 @@ function signInView(message, step = "start", email = "", spent = "") {
     return;
   }
   if (step === "fresh") {
-    // BAR-69: a welcome email's link that was used or has expired. One tap emails a fresh one to the
+    // BAR-69: a welcome email's link (and, from Dec 18, a chat card's) that was used or has expired. One tap emails a fresh one to the
     // address the account is under; signing in another way is right there too. No dead end.
     $("screen").innerHTML = `<div class="signin">${head}<h1 class="headline">Get a fresh link</h1>${note}
       <p class="why">We'll email a new link to the address your Daash account is under. It works once, for 24 hours.</p>
