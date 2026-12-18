@@ -172,6 +172,24 @@ as before.
     with named exercises, whether "Press lap" carries through to COROS.
   - Tests: `tests/intervals_calendar_test.py`.
 
+- **Which watch do you use?** (`watch_picker.py`, Dec 17). Once another sign-up is
+  on for a browser, the Connect page asks for the watch first: Garmin goes to
+  Garmin's sign-in (`/connect?flow=..&watch=garmin`, with "Not a Garmin? Choose
+  another watch"), Suunto to its own sign-up (never Intervals.icu), and COROS,
+  Polar, Wahoo, Amazfit, Huawei or anything else to a guide
+  (`/connect/watch/<brand>`): already on Intervals.icu, continue; new, make an
+  account, connect the watch's app under Settings, Connections, tick "Upload
+  planned workouts" (Polar: told workouts can't reach the watch), not Strava.
+  A route not on for the browser shows "Coming soon". Events
+  `watch_picker_shown` (routes), `watch_guide_shown` (watch).
+  - At the callback a new account whose Intervals.icu is fed only by Garmin or
+    Suunto (`intervals.direct_only`, from the athlete record) isn't made: the
+    grant is revoked and the page sends them to Garmin's sign-in or Suunto's
+    sign-up (`intervals_signup.refuse_new`; `intervals_approved` with
+    `steered`). Someone with another watch connected too, an existing account,
+    or unreadable settings is let in.
+  - English only, like the sign-ups.
+
 **Not built yet:** streams, wellness in `get_sleep_data` / `get_readiness` for
 a Garmin account with Intervals.icu added (Garmin's own is used), whole plans
 on the calendar, webhooks, joining an Intervals.icu account to an existing

@@ -372,7 +372,7 @@ class IntervalsClient:
 # "Upload planned workouts" tick that is off until the person ticks it.
 WATCH_APPS = (
     ("COROS", ("coros_user_id",), "coros_upload_workouts"),
-    ("Garmin", ("icu_garmin_training",), "icu_garmin_upload_workouts"),
+    ("Garmin", ("icu_garmin_training", "icu_garmin_health"), "icu_garmin_upload_workouts"),
     ("Wahoo", ("wahoo_user_id",), "wahoo_upload_workouts"),
     ("Suunto", ("suunto_sync_activities", "suunto_upload_workouts"), "suunto_upload_workouts"),
     ("Zepp", ("zepp_sync_activities", "zepp_upload_workouts"), "zepp_upload_workouts"),
@@ -424,6 +424,37 @@ def forwarding_for(client: "IntervalsClient", scope: str, key: str, now: Callabl
     state = forwarding(athlete)
     _FORWARDING[key] = (now(), state)
     return state
+
+
+# Every watch app Intervals.icu can be connected to that Daash tells apart, by what the athlete
+# record shows when it is connected (Polar sends nothing back, so it isn't in WATCH_APPS).
+CONNECTED_BY = {label: keys for label, keys, _ in WATCH_APPS}
+CONNECTED_BY["Polar"] = ("polar_sync_activities",)
+# Watches Daash reaches directly: an Intervals.icu account fed only by these is steered there.
+DIRECT = ("Garmin", "Suunto")
+
+
+def connected_watches(athlete: Mapping[str, Any]) -> list[str]:
+    return [label for label, keys in CONNECTED_BY.items() if any(athlete.get(k) for k in keys)]
+
+
+def direct_only(credentials: Mapping[str, Any], user_token: str = "") -> str | None:
+    """"Garmin" or "Suunto" when the person's Intervals.icu gets its activities only from that watch.
+
+    None when it has another watch too, none at all, or the settings can't be read (no
+    SETTINGS:READ grant, or Intervals.icu didn't answer)."""
+    token = credentials.get("access_token")
+    if not token or not any(s.strip().startswith("SETTINGS:")
+                            for s in str(credentials.get("scope") or "").split(",")):
+        return None
+    try:
+        athlete = IntervalsClient(token, user_token or "signup").athlete()
+    except IntervalsError:
+        return None
+    watches = connected_watches(athlete) if athlete else []
+    if watches and all(w in DIRECT for w in watches):
+        return watches[0]
+    return None
 
 
 def watch_step_at_signup(credentials: Mapping[str, Any], user_token: str) -> str | None:

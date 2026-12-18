@@ -83,6 +83,9 @@ class ProviderSignup:
     # (credentials, user token) -> a plain-text step for the Allow page, or None. Intervals.icu:
     # the switch that sends planned workouts on to the watch, when it's off.
     watch_step: Callable[[dict, str], str | None] | None = None
+    # (credentials, request, flow) -> (words, button label, button href) when a new account
+    # shouldn't be made this way (Intervals.icu: a Garmin or Suunto owner, who has a better route).
+    refuse_new: Callable[[dict, Request, str], tuple[str, str, str] | None] | None = None
     _consents: dict[str, float] = field(default_factory=lambda: BoundedDict(2000))
 
     # -- who may see it ------------------------------------------------------------------------
@@ -221,6 +224,21 @@ class ProviderSignup:
                 log.warning("revoking a refused %s sign-up failed", self.name, exc_info=True)
             analytics.capture(f"{self.name}_approved", None, hosted._with_source(request, {"new": True, "refused": True}))
             return self._not_connected(f"Signing up with {self.label} isn't open yet, so no account was made.")
+        elif (refusal := await self._refusal(creds, request, flow)) is not None:
+            # A watch with its own, better route into Daash: nothing made, the grant revoked, and
+            # the person sent the right way.
+            try:
+                await anyio.to_thread.run_sync(connector.revoke, creds)
+            except Exception:  # noqa: BLE001 - best effort
+                log.warning("revoking a steered %s sign-up failed", self.name, exc_info=True)
+            analytics.capture(f"{self.name}_approved", None, hosted._with_source(
+                request, {"new": True, "refused": True, "steered": refusal[1]}))
+            words, label, href = refusal
+            return hosted.page("Use your watch's own sign-in", f"""<h1>There&rsquo;s a better way in</h1>
+                <p>{html.escape(words)}</p>
+                {f'<a class=button href="{html.escape(href)}">{html.escape(label)}</a>' if href else ''}
+                <p class=note>No Daash account was made, and Daash no longer has access to your
+                {html.escape(self.label)} account.</p>""")
         else:
             user_token = await store.store_async(self.save_user, external_id, creds)
             await store.store_async(store.claim_news, user_token, hosted.NEWS_VERSION)
@@ -257,6 +275,15 @@ class ProviderSignup:
             response = self.allow_page(consent_token, parked, ask_email=not has_email, step=step)
         response.background = later
         return response
+
+    async def _refusal(self, creds: dict, request: Request, flow: str) -> tuple[str, str, str] | None:
+        if self.refuse_new is None:
+            return None
+        try:
+            return await anyio.to_thread.run_sync(self.refuse_new, creds, request, flow)
+        except Exception:  # noqa: BLE001 - unreadable: let them in rather than shut them out
+            log.warning("checking a new %s sign-up's watch failed", self.name, exc_info=True)
+            return None
 
     def allow_page(self, consent_token: str, parked: dict[str, Any], *, ask_email: bool, email: str = "",
                    email_error: str = "", step: str | None = None) -> Response:

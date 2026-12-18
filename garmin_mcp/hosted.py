@@ -4160,6 +4160,19 @@ async def connect_form(request: Request) -> Response:
         # through and then said "expired", and the person started again anyway).
         _failed("request_expired", request=request, flow=flow, step="form")
         return _request_expired(flow, 200)
+    from . import watch_picker
+
+    if watch_picker.wanted(request, flow):
+        # Dec 17: with another sign-up on, the watch comes first, so Garmin owners sign in with
+        # Garmin, Suunto owners with Suunto, and the rest go through Intervals.icu with a guide.
+        for name, _ in offered:
+            analytics.capture(f"{name}_offer_shown", None, _with_source(request, {}))
+        return watch_picker.picker(request, flow)
+    if request.query_params.get("watch") == "garmin":
+        # Chose Garmin in the list: Garmin's sign-in alone, with the way back to the list.
+        suunto_offer = (f'<p class=foot><a href="/connect?flow={quote(flow, safe="")}">Not a Garmin? Choose '
+                        'another watch</a></p>') if offered else ""
+        offered = []
     route, drawn = _signup_route(request)
     if flow and OAUTH_ENABLED and OAUTH_PROVIDER.password_only(flow):
         route, drawn = "password", False  # the password link: whatever the split or cookie says

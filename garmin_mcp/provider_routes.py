@@ -313,4 +313,4 @@ async def _take_notification(name: str, connector: Any, body: bytes) -> None:
 
 # Signing up with a provider alone: their routes, and the callback above hands sign-ups to them.
 from . import provider_signup  # noqa: E402
-from . import intervals_signup, suunto_signup  # noqa: E402,F401
+from . import intervals_signup, suunto_signup, watch_picker  # noqa: E402,F401
