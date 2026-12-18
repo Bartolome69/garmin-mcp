@@ -95,6 +95,11 @@ window.addEventListener("message", (e) => {
   if (m.method === "ui/initialize") reply({ hostInfo: { name: "test" }, hostCapabilities: { openLinks: {} }, hostContext: { theme: "light", displayMode: "inline" } });
   if (m.method === "ui/notifications/initialized") f.contentWindow.postMessage({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { structuredContent: ${JSON.stringify(result)}, content: [] } }, "*");
   if (m.method === "tools/call") window.calls.push(m.params);
+  // Dec 18: with window.freshLinks set, the server gives a card a fresh link when tapped.
+  if (m.method === "tools/call" && m.params.name === "card_app_link" && window.freshLinks) {
+    const a = m.params.arguments || {};
+    return reply({ structuredContent: { url: "https://daash.test/app/#/" + a.route + "?login=fresh" + (a.week ? "&week=" + a.week : "") + (a.focus ? "&focus=" + a.focus : "") + "&source=card" } });
+  }
   if (m.method === "tools/call") reply({ structuredContent: m.params.name === "get_activity_details" ? ${JSON.stringify(DETAILS)}
     : m.params.name === "get_plan" ? (${JSON.stringify(refreshed)} || { ...${JSON.stringify(PLAN)}, _card: "https://daash.test/card/seen?u=f&v=view2&s=sig" }) : { error: "not in this test" } });
   if (m.method === "ui/open-link") { window.opened = m.params.url; reply({}); }
@@ -213,6 +218,16 @@ function decode(url) {
     const taps = pings.filter((p) => p.body.tap);
     check("and says it was tapped, and that the link opened, on the card's own link",
       taps.length === 1 && taps[0].url === SEEN && taps[0].body.tap === "open_in_daash" && taps[0].body.opened === true, JSON.stringify(taps));
+    const linkAsks = await page.evaluate(() => window.calls.filter((c) => c.name === "card_app_link"));
+    check("it asked the server for a fresh link first, for the week shown",
+      linkAsks.length === 1 && linkAsks[0].arguments.route === "plan" && /^\d{4}-\d{2}-\d{2}$/.test(linkAsks[0].arguments.week || ""), JSON.stringify(linkAsks));
+    // Dec 18: where the server gives one, the fresh link is what opens, on the same week.
+    await page.evaluate(() => { window.freshLinks = true; window.opened = null; });
+    await card.evaluate(() => [...document.querySelectorAll(".head button")].find((x) => x.textContent === "Open in Daash app").click());
+    await page.waitForTimeout(200);
+    const fresh = String(await page.evaluate(() => window.opened));
+    check("a tap opens a fresh link from the server, not the one drawn with the card",
+      fresh.startsWith("https://daash.test/app/#/plan?login=fresh&week=") && fresh.split("week=")[1].slice(0, 10) === went.split("week=")[1].slice(0, 10), fresh);
     await page.close();
     pings.length = 0;
 
@@ -560,6 +575,12 @@ f.src = "card.html";</script></body>`);
     const runTaps = pings.filter((p) => p.body.card === "run" && p.body.tap);
     check("and both taps are counted on the card's link",
       runTaps.map((p) => p.body.tap).join() === "share_run,open_in_daash" && runTaps.every((p) => p.url === SEEN), JSON.stringify(runTaps));
+    await page.evaluate(() => { window.freshLinks = true; });
+    await page.frames()[1].evaluate(() => [...document.querySelectorAll("button")].find((b) => b.textContent === "Open in Daash app").click());
+    await page.waitForTimeout(200);
+    check("and with the server's fresh link when it gives one, for the same run",
+      (await page.evaluate(() => window.opened)) === "https://daash.test/app/#/run/7?login=fresh&source=card");
+    await page.evaluate(() => { window.freshLinks = false; });
     await page.close();
     pings.length = 0;
 

@@ -1441,7 +1441,38 @@
     ])]));
     reportSize();
   }
+  // Dec 18: Open in Daash asks the server for its link when tapped (card_app_link, a tool
+  // only cards see): the link drawn with the card works once, for 15 minutes from when
+  // it was drawn, so a later tap or a second one landed on the app's sign-in. The drawn
+  // link stays the fallback, for a chat app that won't run the tool or is slow to.
+  function linkOf(r) {
+    var p = r && (r.structuredContent || r.structured_content);
+    if (!p && r && r.content && r.content[0] && r.content[0].text) { try { p = JSON.parse(r.content[0].text); } catch (e) { p = null; } }
+    return p && typeof p.url === "string" && /^https?:\/\//.test(p.url) ? p.url : null;
+  }
+  function freshLink(url) {
+    var m = /^[^#]*#\/([^?]*)(?:\?(.*))?$/.exec(url || "");
+    if (!m) return Promise.resolve(url);
+    var args = { route: m[1] || "plan" };
+    (m[2] || "").split("&").forEach(function (kv) {
+      var i = kv.indexOf("="), k = kv.slice(0, i), v = decodeURIComponent(kv.slice(i + 1));
+      if (i > 0 && (k === "week" || k === "focus" || k === "tool")) args[k] = v;
+    });
+    var call = null;
+    try {
+      call = window.openai && typeof window.openai.callTool === "function" ? window.openai.callTool("card_app_link", args)
+        : host ? request("tools/call", { name: "card_app_link", arguments: args }) : null;
+    } catch (e) { call = null; }
+    if (!call) return Promise.resolve(url);
+    var slow = new Promise(function (_, no) { setTimeout(function () { no(new Error("slow")); }, 4000); });
+    return Promise.race([Promise.resolve(call), slow]).then(function (r) { return linkOf(r) || url; }, function () { return url; });
+  }
   function openUrl(url, btn, what) {
+    if (what !== "open_in_daash") return openNow(url, btn, what);
+    freshLink(url).then(function (u) { openNow(u, btn, what); });
+  }
+
+  function openNow(url, btn, what) {
     var opened;
     if (window.openai && typeof window.openai.openExternal === "function") {
       opened = Promise.resolve().then(function () { return window.openai.openExternal({ href: url }); });

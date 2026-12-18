@@ -24,6 +24,7 @@ from typing import Any, Iterable, Mapping, Sequence
 
 from . import units
 from .cycling import is_ride
+from .domain import plan_frame
 from .formatting import DateError, drop_empty, duration, hr_text, pace_bounds_clocks, pace_per_km, pace_window, parse_date, step_distance
 from .plan import DEFAULT_MPS, category, monday_of, planned_distance_m
 from .progress import Actual, Planned, is_fixed_day, looks_easy, match, match_v2
@@ -104,6 +105,10 @@ MAX_PHASES = 8
 # How much a race matters, for its marker on the card: the goal race, a key
 # race on the way, a tune-up, anything else.
 RACE_TIERS = ("goal", "key", "tune", "other")
+# A date that isn't a race (a wedding, a holiday): plan_frame.is_event.
+EVENT_TIER = plan_frame.EVENT_TIER
+is_event = plan_frame.is_event
+MILESTONE_TIERS = RACE_TIERS + (EVENT_TIER,)
 TIER_MARK = "tier:"
 
 
@@ -259,7 +264,7 @@ def milestones_from_description(text: str | None) -> list[dict[str, str]]:
         for bit in bits[1:]:
             if re.fullmatch(r"\d{4}-\d{2}-\d{2}", bit):
                 m["date"] = bit
-            elif bit.startswith(TIER_MARK) and bit[len(TIER_MARK):] in RACE_TIERS:
+            elif bit.startswith(TIER_MARK) and bit[len(TIER_MARK):] in MILESTONE_TIERS:
                 m["tier"] = bit[len(TIER_MARK):]
             else:
                 m["target"] = bit
@@ -287,8 +292,8 @@ def check_milestones(milestones: Any) -> list[dict[str, str]]:
             row["target"] = str(m["target"]).strip()[:20].replace("|", "/").replace(",", " ")
         if m.get("tier"):
             tier = str(m["tier"]).strip().lower()
-            if tier not in RACE_TIERS:
-                raise PlanError(f"Milestone {i}: tier is one of {', '.join(RACE_TIERS)}.")
+            if tier not in MILESTONE_TIERS:
+                raise PlanError(f"Milestone {i}: tier is one of {', '.join(MILESTONE_TIERS)}.")
             row["tier"] = tier
         out.append(row)
     return out
@@ -1357,10 +1362,15 @@ def races(result: Mapping[str, Any], milestones: Sequence[Mapping[str, Any]] | N
     sessions = [s for w in weeks for s in w.get("sessions") or []]
     out: list[dict[str, Any]] = []
     dated = [m for m in milestones or [] if m.get("date")]
-    goal_day = max((m["date"] for m in dated), default=None)
+    # A wedding or a holiday is a date the plan is for, never the goal race.
+    goal_day = max((m["date"] for m in dated if not is_event(m)), default=None)
     has_goal = any(m.get("tier") == "goal" for m in dated)
     for m in dated:
         week, day = place(m["date"])
+        if is_event(m):
+            out.append(drop_empty({"name": m.get("label"), "date": m["date"], "week": week, "day": day,
+                                   "tier": EVENT_TIER}))
+            continue
         near = next((s for s in sessions if s.get("type") == "race"
                      and abs((date.fromisoformat(s["date"]) - date.fromisoformat(m["date"])).days) <= 1), None)
         tier = m.get("tier") or ("goal" if not has_goal and m["date"] == goal_day else _race_tier(m.get("label", "")))

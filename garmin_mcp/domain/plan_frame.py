@@ -20,11 +20,38 @@ Pure: standard library and .model only (plan_builder imports this, so it imports
 from __future__ import annotations
 
 import itertools
+import re
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any, Mapping, Sequence
 
 from .model import DAYS, MONTHS, monday as monday_of, short_date
+
+# A date that isn't a race: a wedding, a holiday, a trip (Dec 17: a plan to get
+# fit for a wedding was drawn as a build-up to race day, with a red race flag,
+# "weeks to race day" and a taper week). The plan still counts down to it, but
+# nothing calls it a race: no flag, no target time, no taper.
+EVENT_TIER = "event"
+# A milestone named like one of these, given no tier, is an event. The words in
+# the languages Daash speaks; a race is never named like this.
+_EVENT_RE = re.compile(
+    r"wedding|honeymoon|holiday|vacation|\btrip\b|birthday|hen (?:do|party)|stag (?:do|party)|bachelor|"
+    r"graduation|photo ?shoot|reunion|anniversary|"
+    r"matrimonio|nozze|vacanz|viaggio|compleanno|"
+    r"\bboda\b|vacaciones|cumplea|viaje|"
+    r"mariage|vacances|anniversaire|voyage|"
+    r"결혼|웨딩|여행|휴가|생일|신혼",
+    re.IGNORECASE)
+
+
+def is_event(milestone: Mapping[str, Any] | None) -> bool:
+    """A goal date that isn't a race: marked tier "event", or with no tier and named like one."""
+    if not milestone:
+        return False
+    tier = str(milestone.get("tier") or "").strip().lower()
+    if tier:
+        return tier == EVENT_TIER
+    return bool(_EVENT_RE.search(str(milestone.get("label") or milestone.get("name") or "")))
 
 # The one place the one-line purpose of a phase lives. The app keeps an identical fallback table
 # for a server that does not send it (held equal by a parity test).
@@ -230,12 +257,29 @@ def _goal_race(plan: Mapping[str, Any]) -> dict[str, Any] | None:
     if goal:
         return goal
     for block in (plan.get("upcoming_plan"), plan.get("current_plan")):
-        marked = [m for m in (block or {}).get("milestones") or [] if m.get("date")]
+        # A wedding or a holiday is never the goal race (is_event).
+        marked = [m for m in (block or {}).get("milestones") or [] if m.get("date") and not is_event(m)]
         found = next((m for m in marked if m.get("tier") == "goal"), None) or (
             max(marked, key=lambda m: m["date"]) if marked else None)
         if found:
             return {"name": found.get("label"), "date": found["date"], "tier": "goal", "target": found.get("target")}
     return None
+
+
+def _goal_event(plan: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The date the plan is for when it isn't a race (a wedding, a holiday): the last one marked."""
+    found = [r for r in plan.get("races") or [] if r.get("tier") == EVENT_TIER and r.get("date")]
+    for block in (plan.get("upcoming_plan"), plan.get("current_plan")):
+        found += [{"name": m.get("label"), "date": m["date"], "tier": EVENT_TIER}
+                  for m in (block or {}).get("milestones") or [] if m.get("date") and is_event(m)]
+    return max(found, key=lambda r: str(r["date"]), default=None)
+
+
+# A goal this many weeks after the plan's last week still belongs to it (a race the week after a
+# rest week). Further out, the plan stops short of it: its weeks are the plan's own, and the goal is
+# named as coming after it rather than drawn as empty weeks (Dec 17: an 8-week plan for a wedding 3
+# weeks later read as 11 weeks in the app and 8 in the chat).
+GOAL_WEEKS_AFTER = 1
 
 
 def season_of(plan: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -255,8 +299,27 @@ def season_of(plan: Mapping[str, Any]) -> dict[str, Any] | None:
     if not first:
         return None
     goal = _goal_race(plan)
-    last = max(d for d in (race_day(current.get("ends")), race_day((following or {}).get("ends")),
-                           race_day((goal or {}).get("date")), first) if d)
+    event = _goal_event(plan)
+    if goal and event and race_day(event.get("date")) and race_day(goal.get("date")) \
+            and race_day(event["date"]) < race_day(goal["date"]):
+        event = None    # a race after it is what the plan builds to
+    elif goal and event:
+        goal = None     # a wedding after the plan's last race: the race is on the way, the date is the point
+    target = goal or event
+    sessions_end = max(d for d in (race_day(current.get("ends")), race_day((following or {}).get("ends")), first) if d)
+    last, after = sessions_end, None
+    target_day = race_day((target or {}).get("date"))
+    # The last day the plan was written to run to (its workouts' "Plan X: ..., start to end" line), when
+    # known: only then is a goal weeks after it known to be past the plan, not past what the calendar read.
+    written_end = race_day((following or current).get("planned_end"))
+    if target_day:
+        gap = (monday_of(target_day) - monday_of(max(sessions_end, written_end or sessions_end))).days // 7
+        if gap <= GOAL_WEEKS_AFTER or not written_end:
+            last = max(last, target_day)
+        else:
+            after = {"name": target.get("name"), "date": target_day.isoformat(), "weeks": gap,
+                     "kind": "event" if target is event else "race"}
+            goal = event = None
     first_monday = first - timedelta(days=first.weekday())
     total = ((last - timedelta(days=last.weekday())) - first_monday).days // 7 + 1
     # The calendar is read back as far as the longest plan Daash makes (server.PLAN_SCAN_BACK, 26 weeks), so for
@@ -269,6 +332,8 @@ def season_of(plan: Mapping[str, Any]) -> dict[str, Any] | None:
         total += (first_monday - monday_of(own)).days // 7
         first_monday = monday_of(own)
     return {"first": first, "first_monday": first_monday, "last": last, "total": total, "goal": goal,
+            # The date a plan with no goal race is for (a wedding), and a goal the plan stops short of.
+            "event": event, "after": after,
             "blocks": [b for b in (current, following) if b]}
 
 

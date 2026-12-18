@@ -4,6 +4,7 @@ import { kv } from '../../db/kv';
 import { useDb } from '../../db/DbContext';
 import { markFirstScreenLoaded } from '../../data/launch';
 import { onPlanChanged } from '../../data/planChanged';
+import { onNewRuns, sawRuns } from '../../data/runsSeen';
 import { useResource, type Cached, type Resource, type ResourceStore } from '../../data/resource';
 import { useFlags } from '../../flags/FlagsProvider';
 import type { TodayVM } from './model';
@@ -26,7 +27,16 @@ export function TodayProvider({ children, fetcher }: { children: ReactNode; fetc
   useEffect(() => { if (settled) markFirstScreenLoaded(); }, [settled]);
   // A plan made elsewhere (onboarding): today's session comes from it.
   useEffect(() => onPlanChanged(() => { refresh(); }), [refresh]);
+  // A run Plan has and Today doesn't (Plan was pulled after it synced): Today reads again, fresh.
+  useEffect(() => onNewRuns('today', () => { refresh({ fresh: true }); }), [refresh]);
+  const data = resource.data;
+  useEffect(() => { if (data) sawRuns('today', data.week.days[0]?.date ?? data.date, todayRunIds(data)); }, [data]);
   return <TodayContext.Provider value={resource}>{children}</TodayContext.Provider>;
+}
+
+/** This week's recorded runs, as Today's week strip has them. */
+export function todayRunIds(vm: TodayVM): string[] {
+  return vm.week.days.filter((d) => d.status === 'done' && d.runId).map((d) => String(d.runId));
 }
 
 export function useToday(): Resource<TodayVM> {
