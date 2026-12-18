@@ -3766,9 +3766,14 @@ async def sign_in_handoff(request: Request) -> Response:
             said = ("That link from your email has expired: it signs you in until midnight (UK time) on the day it's sent."
                     if result in ("expired", "invalid") else "That link from your email has already been used.")
         else:
+            # Dec 18: a chat card's link is made when the card is drawn and works once, for 15
+            # minutes, so a card tapped later, or tapped again in a browser that isn't signed in,
+            # was a dead end. It offers the welcome links' fresh email now: one tap mails a new
+            # link to the address the account is under, so a stale link still signs nobody in.
             said = {"expired": "That link from the chat has expired: they last 15 minutes.",
-                    "used": "That link from the chat has already been used.",
+                    "used": "That link from the chat has already been used: each one works once.",
                     "invalid": "That link from the chat doesn't work."}[result]
+            return _json({"error": said, "result": result, "fresh": result in ("used", "expired")}, 401)
         return _json({"error": said, "result": result}, 401)
     _track("app_signed_in", {"method": method, **came}, subject)
     return _json(_tokens(subject))
