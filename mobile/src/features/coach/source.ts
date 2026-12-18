@@ -17,7 +17,7 @@ let shared: CoachApi | null = null;
 let sample: CoachApi | null = null;
 
 export function defaultCoachApi(): CoachApi {
-  if (sampleData()) return (sample ??= new FakeCoach({ messages: devThread(Date.now()), known: simulatedMemoryFull(true) ? fullKnown() : sampleKnown() }));
+  if (sampleData()) return (sample ??= new FakeCoach({ messages: devThread(Date.now()), followups: true, known: simulatedMemoryFull(true) ? fullKnown() : sampleKnown() }));
   return (shared ??= serverCoachApi());
 }
 

@@ -9,14 +9,14 @@
 //   pending {id, tool, text, status}  a proposed change, stored, waiting for the runner
 //   handoff {id, ...Handoff}          a plan Coach doesn't build: two buttons (model.ts Handoff)
 //   memory  {id, kind, text}          TODO(server): saved to memory from this message
-//   done    {id, status}              finished (status "partial": cut off)
+//   done    {id, status, followups?, feel_for?}  finished (status "partial": cut off); chips and a run's feel (Dec 18)
 //   error   {code, message}           the turn failed; what was written stays
 // Anything else (a `chart` frame included: replies are words only) is skipped.
 import { guardKinds } from '../../domain/replyGuard';
 import type { WorkoutV1 } from '../../domain/workout';
 import type { Proposal } from '../watch/model';
 import type { ProposalRequest } from '../watch/proposals';
-import { addSource, type CoachMessage, type DiffDays, type Handoff } from './model';
+import { addSource, type CoachMessage, type DiffDays, type Followup, type Handoff, type RunFeel } from './model';
 
 export type SseFrame = { event: string; data: string };
 
@@ -85,7 +85,7 @@ export type CoachEvent =
   | { type: 'pending'; id: string; tool: string; text: string; status: string; proposal: Proposal | null; request: ProposalRequest | null; workout: WorkoutV1 | null; date: string | null; diff?: DiffDays | null }
   | { type: 'handoff'; id: string; handoff: Handoff }
   | { type: 'memory'; id: string; kind: string; text: string }
-  | { type: 'done'; id: string; status: 'done' | 'partial' }
+  | { type: 'done'; id: string; status: 'done' | 'partial'; followups?: Followup[]; feelFor?: RunFeel | null }
   | { type: 'error'; code: string; message: string };
 
 /** A frame as an event; null for anything unknown or unreadable (skipped, never fatal). */
@@ -108,7 +108,13 @@ export function toEvent(f: SseFrame): CoachEvent | null {
       return { type: 'handoff', id: s(id), handoff: handoff as unknown as Handoff };
     }
     case 'memory': return { type: 'memory', id: s(d.id), kind: s(d.kind), text: s(d.text) };
-    case 'done': return { type: 'done', id: s(d.id), status: d.status === 'partial' ? 'partial' : 'done' };
+    case 'done': {
+      const followups = Array.isArray(d.followups)
+        ? (d.followups as unknown[]).filter((c): c is Followup => !!c && typeof (c as Followup).kind === 'string' && typeof (c as Followup).text === 'string').slice(0, 3)
+        : [];
+      const feel = d.feel_for && typeof d.feel_for === 'object' ? d.feel_for as RunFeel : null;
+      return { type: 'done', id: s(d.id), status: d.status === 'partial' ? 'partial' : 'done', followups, feelFor: feel };
+    }
     case 'error': {
       const code = s(d.code) || 'internal';
       return { type: 'error', code, message: ERROR_WORDS[code] ?? ERROR_WORDS.internal };
@@ -153,7 +159,8 @@ export function applyEvent(thread: CoachMessage[], turn: Turn, e: CoachEvent, no
     case 'done':
       return { turn, thread: patch(turn.replyId, (m) => {
         const text = m.text.trim();
-        return { ...m, id: e.id || m.id, text, status: e.status, working: null, flags: guardKinds(text) };
+        return { ...m, id: e.id || m.id, text, status: e.status, working: null, flags: guardKinds(text),
+          followups: e.followups ?? [], feelFor: e.feelFor ?? null };
       }) };
     case 'error':
       return { turn, thread: patch(turn.replyId, (m) => ({ ...m, status: m.text ? 'partial' : 'failed', working: null, error: e.message,

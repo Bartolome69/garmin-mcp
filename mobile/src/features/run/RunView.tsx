@@ -31,6 +31,11 @@ import { Splits } from './Splits';
 import { StepTable } from './StepTable';
 import { distance, unitName } from '../../domain/units';
 import { useUnits } from '../../ui/useUnits';
+import { FeelInput } from '../coach/FeelInput';
+import type { FeelLevel, RunFeel } from '../coach/model';
+
+/** "How did that feel?" (Dec 18): with the Coach on, what the runner said about this run, and how to save it. */
+export type FeelProps = { value: RunFeel; save: (level: FeelLevel, note: string) => Promise<void> };
 
 export const ASK_ABOUT_RUN = 'Ask the coach';
 export const ASK_ABOUT_RACE = 'Ask the coach';
@@ -80,7 +85,7 @@ export function StatRow({ stats, plans = true }: { stats: Stat[]; plans?: boolea
 const repPlan = (d: RunDetail): string | null =>
   d.chart?.band?.kind === 'pace' && d.chart.band.text ? `${d.chart.band.text} ${d.pace_unit ?? '/km'}` : null;
 
-function Detail({ d, coach, onAsk }: { d: RunDetail; coach: boolean; onAsk: () => void }) {
+function Detail({ d, coach, onAsk, feel }: { d: RunDetail; coach: boolean; onAsk: () => void; feel?: FeelProps | null }) {
   const view = d.view ?? (d.planned_and_run ? 'steps' : 'plain');
   const chart = d.chart?.mode === 'steps' && (d.chart.parts?.length ?? 0) >= 2 ? d.chart : null;
   const rows = view === 'steps' && d.planned_and_run?.length ? d.planned_and_run : null;
@@ -115,6 +120,9 @@ function Detail({ d, coach, onAsk }: { d: RunDetail; coach: boolean; onAsk: () =
       {d.splits?.length ? <Splits d={d} rows={d.splits} /> : null}
       <WhatItShows compare={d.compare} insights={d.insights} unit={d.pace_unit ?? '/km'} />
       {d.effect ? <EffectCard effect={d.effect} done={done} /> : null}
+      {coach && feel ? (
+        <Card testID="run-feel"><FeelInput testID="feel" feel={feel.value} onSave={feel.save} /></Card>
+      ) : null}
       {coach ? (
         // The screen's one primary, and only with the Coach on and the server's question for the run.
         <View testID="coach-ask">
@@ -146,8 +154,9 @@ function Older({ res }: { res: RunResponse }) {
 }
 
 /** `coach`: the Coach is on (the screen decides; with it off nothing of the Coach's is drawn). */
-export function RunView({ res, coach, onAsk, onScrolled }: {
+export function RunView({ res, coach, onAsk, onScrolled, feel = null }: {
   res: RunResponse; coach: boolean; onAsk: () => void;
+  feel?: FeelProps | null;
   /** Whether the content has scrolled under the header (the screen draws the header's edge then: RunScreen). */
   onScrolled?: (scrolled: boolean) => void;
 }) {
@@ -167,7 +176,7 @@ export function RunView({ res, coach, onAsk, onScrolled }: {
     <ScrollView testID="run" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
       onScroll={onScrolled ? onScroll : undefined} scrollEventThrottle={onScrolled ? 32 : undefined}
       contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: 4, paddingBottom: 24, gap: layout.cardGap }}>
-      {res.detail ? <Detail d={res.detail} coach={coach} onAsk={onAsk} /> : <Older res={res} />}
+      {res.detail ? <Detail d={res.detail} coach={coach} onAsk={onAsk} feel={feel} /> : <Older res={res} />}
     </ScrollView>
   );
 }

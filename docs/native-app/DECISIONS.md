@@ -2987,3 +2987,33 @@ everyone, with nothing to buy. The rule for the removal: nothing may lock for an
   duplicate counts as kept). Offline it stops and tries again next launch. What doesn't fit (over 12 lines, or over 140
   characters) stays on the phone, listed as *Not saved yet* with Forget, and moves up on a later launch once there is room.
   `?memory=full` (web, sample data only) shows that state for screenshots.
+
+## Coach follow-ups, how a run felt, checked changes and the weekly review (Dec 18)
+
+- **Follow-up chips.** Up to three under a finished reply, only the latest one (a reply the runner has written after has none;
+  the server sends them on `done` and on the latest reply of `GET /app/api/chat` only). Chosen on the server by rule from what
+  the turn did (`coach_followups.py`: run review, eased run review, weekly review, proposed change, readiness, plan, other),
+  never a model call. Fixed words in the runner's language (English and Korean today), never words from the reply. Tapping one
+  sends it as an ordinary message with `starter: true` and `followup: <kind>`; the server accepts the kind only when the words
+  are that chip's. It counts toward the day's messages like any other (the cap counts every runner message). Counted as
+  `coach_followup_tapped {kind}`.
+- **How did that feel?** Easy, OK, Hard or Very hard and an optional one-line note (140 characters), per person and run
+  (`run_feel` table, note encrypted like coach notes, deleted with the account by `forget_chat`). On Run detail with the Coach on
+  (above Ask the coach) and under the Coach's latest run review. `GET/POST /app/api/chat/feel`. The run review block gets
+  "Runner's feel: hard. Note, in their words: …", and the Coach's context lists recent runs' feel. It is an observation: the
+  health rule stands (no diagnosis; pain goes to a GP or physio, stop if it gets worse), and lasting detail is offered as a
+  coach note through the usual Save card. Counted as `coach_feel_saved {level, has_note, where}`.
+- **One checked change.** A run review, a readiness answer or a weekly review may propose at most one change, as the usual
+  card (Confirm on the web, the diff and watch confirm on the phone). Daash first works out which moves pass its plan rules
+  (`coach_offers.py`: no two hard days in a row, nothing hard within 2 days after a race, a long run never next to a hard day,
+  races and done sessions never move, only within the week, only from today on, and nothing that adds a plan_checks note) and
+  gives the model that list; a proposal outside it is refused in the turn. No passing change: none is offered. Counted as
+  `coach_change_offered {source, tool}`.
+- **Review my week.** A chip on Sundays and Mondays, first among the starters and last among the follow-ups, also over a
+  conversation that isn't empty. The server builds the week block itself (planned against done, key sessions and how they went
+  with the runner's feel, distance in the runner's units, readiness trend in words), then the model writes the review under the
+  usual number budget and style rules. Typed asks ("review my week", "recap my training week") get the same. Counted as
+  `coach_weekly_review_opened {source, applied}`.
+- **Not built: the post-run push nudge.** The app has no push token on the server yet (`settings/push.ts`: nothing calls it
+  until `POST /app/api/v1/push-token` exists), so there is nothing to send to. Left for when native push is wired.
+- **PostHog.** Only the four small events above; never message text, notes, feel notes or replies.

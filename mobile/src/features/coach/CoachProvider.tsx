@@ -15,7 +15,7 @@ import { useFlags } from '../../flags/FlagsProvider';
 import { CoachUnavailable, type CoachApi, type ReplyFeedback } from './api';
 import { useMemory } from './MemoryProvider';
 import { MEMORY_KINDS, type MemoryKind } from './memory';
-import { mergeThread, retain, type CoachMessage, type ContextTag, type HandoffTarget } from './model';
+import { mergeThread, retain, type CoachMessage, type ContextTag, type FeelLevel, type HandoffTarget } from './model';
 import { CoachApiContext, defaultCoachApi } from './source';
 import { applyEvent, ERROR_WORDS, type Turn } from './sse';
 
@@ -39,7 +39,9 @@ export type CoachContext = {
   setContext: (c: ContextTag | null) => void;
   refresh: () => Promise<void>;
   /** One try; a failure leaves the message marked "Not sent" with "Send again". */
-  send: (text: string, opts?: { starter?: boolean; context?: ContextTag | null }) => Promise<void>;
+  send: (text: string, opts?: { starter?: boolean; followup?: string; context?: ContextTag | null }) => Promise<void>;
+  /** "How did that feel?" under a run review (Dec 18): kept per run on the server; the card shows what was saved. Throws on a refusal. */
+  saveFeel: (replyId: string, level: FeelLevel, note: string) => Promise<void>;
   sendAgain: (id: string) => Promise<void>;
   /** Stop the reply that's streaming: what's written stays, marked stopped. */
   stop: () => void;
@@ -143,11 +145,12 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
 
   useEffect(() => () => abort.current?.abort(), []);
 
-  const send = useCallback(async (text: string, opts?: { starter?: boolean; context?: ContextTag | null }) => {
+  const send = useCallback(async (text: string, opts?: { starter?: boolean; followup?: string; context?: ContextTag | null }) => {
     const words = text.trim();
     if (!words || streaming || failure === 'offline') return;
     // The launch funnel (Dec 15): a message went to the Coach. No properties, never the words.
     track('native_coach_message_sent');
+    // A follow-up chip (Dec 18) is counted on the server (coach_followup_tapped, its kind only), not here.
     const tag = opts && 'context' in opts ? opts.context ?? null : context;
     const now = clock();
     const n = local.current++;
@@ -164,7 +167,7 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
     stopped.catch(() => {});
     let started = false;
     try {
-      await Promise.race([api.send({ text: words, starter: !!opts?.starter, context: tag }, (e) => {
+      await Promise.race([api.send({ text: words, starter: !!opts?.starter, ...(opts?.followup ? { followup: opts.followup } : {}), context: tag }, (e) => {
         if (controller.signal.aborted) return;
         const r = applyEvent(ref.current, turn, e, clock());
         turn = r.turn;
@@ -209,6 +212,13 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
   const value = useMemo<CoachContext>(() => ({
     messages, starters, loaded, failure, provider, error, streaming, context, setContext, refresh,
     send: (text, opts) => send(text, opts),
+    saveFeel: async (replyId, level, note) => {
+      const m = ref.current.find((x) => x.id === replyId);
+      const run = m?.feelFor?.activity_id;
+      if (run == null || !api.saveFeel) return;
+      const kept = await api.saveFeel(String(run), level, note, 'coach');
+      commit(ref.current.map((x) => (x.id === replyId ? { ...x, feelFor: kept } : x)));
+    },
     stop: () => { abort.current?.abort(); },
     handoff: (id, target) => { api.handoff?.(id, target).catch(() => {}); },
     sendAgain: async (id) => {

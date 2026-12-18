@@ -561,3 +561,29 @@ describe.each(NAMES)(`snapshot: Run Detail %s on ${os}`, (name) => {
     expect(toJSON()).toMatchSnapshot(`run-${name}-dark-${os}`);
   });
 });
+
+describe(`How did that feel? on Run detail (Dec 18), ${os}`, () => {
+  const draw = async (coach: boolean, save = jest.fn(async (_level: string, _note: string) => {})) => {
+    const value = { activity_id: CASES.easy_run.activity_id, level: null, note: null };
+    const utils = await render(<ThemeProvider><RunView res={res('easy_run', coach)} coach={coach} onAsk={() => {}} feel={{ value, save }} /></ThemeProvider>);
+    return { ...utils, save };
+  };
+  it('with the Coach on: four choices, then an optional note and Save; saved with what was chosen', async () => {
+    const { save, toJSON } = await draw(true);
+    const card = within(screen.getByTestId('run-feel'));
+    expect(['Easy', 'OK', 'Hard', 'Very hard'].map((l) => card.getByLabelText(l))).toHaveLength(4);
+    expect(card.queryByTestId('feel-save')).toBeNull();
+    await fireEvent.press(card.getByTestId('feel-very_hard'));
+    await fireEvent.changeText(card.getByTestId('feel-note'), 'Windy on the way back');
+    await fireEvent.press(card.getByTestId('feel-save'));
+    expect(save).toHaveBeenCalledWith('very_hard', 'Windy on the way back');
+    expect(smallTargets(toJSON())).toEqual([]);
+  });
+  it('sits before Ask the coach, and is not drawn with the Coach off', async () => {
+    await draw(true);
+    const order = ids(screen.toJSON());
+    expect(order.indexOf('run-feel')).toBeLessThan(order.indexOf('coach-ask'));
+    await draw(false);
+    expect(screen.queryByTestId('run-feel')).toBeNull();
+  });
+});

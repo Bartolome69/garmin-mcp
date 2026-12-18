@@ -183,6 +183,21 @@ CREATE TABLE IF NOT EXISTS coach_notes (
 CREATE INDEX IF NOT EXISTS coach_notes_person ON coach_notes (person, id);
 """
 
+# How a run felt (Dec 18, run_feel.py): Easy, OK, Hard or Very hard for one recorded run, and an optional
+# line in the runner's own words (at most 140 characters), encrypted like a coach note. One row a person
+# and activity; saving again replaces it. Keyed like coach_notes and deleted with the account (forget_chat).
+RUN_FEEL_SCHEMA = """
+CREATE TABLE IF NOT EXISTS run_feel (
+    person      TEXT NOT NULL,
+    activity_id INTEGER NOT NULL,
+    level       TEXT NOT NULL,
+    note_enc    BLOB,
+    created_at  INTEGER NOT NULL,
+    updated_at  INTEGER NOT NULL,
+    PRIMARY KEY (person, activity_id)
+);
+"""
+
 # Bart's friends using Daash, named from a chat (garmin_official's friends
 # actions): their PostHog profile is marked friend, so a cohort of them fills
 # itself. Fingerprints only, the way sign-in recognises a returning person,
@@ -752,7 +767,7 @@ def _make_schema(conn: sqlite3.Connection) -> None:
                    RACE_PROMPT_SCHEMA, PUSH_SCHEMA, WATCH_SCHEMA, APP_PUSH_SCHEMA, SUPPORT_SCHEMA, SUPPORTER_SCHEMA,
                    PLAN_CHOICE_SCHEMA, EMAIL_SENDS_SCHEMA, USAGE_WEEKS_SCHEMA, WEEKLY_SKIPS_SCHEMA,
                    OAUTH_RETIRED_SCHEMA, CUT_OFF_SCHEMA, PROVIDER_SCHEMA, CHAT_SCHEMA, NATIVE_SCHEMA,
-                   HEARD_SCHEMA, WELCOME_SCHEMA, FEEDBACK_SCHEMA, COACH_NOTES_SCHEMA):
+                   HEARD_SCHEMA, WELCOME_SCHEMA, FEEDBACK_SCHEMA, COACH_NOTES_SCHEMA, RUN_FEEL_SCHEMA):
         conn.executescript(script)
     for statement in MIGRATIONS:
         try:
@@ -3655,6 +3670,37 @@ def forget_chat(*people: str | None) -> None:
         conn.execute(f"DELETE FROM chat_threads WHERE person IN ({marks})", people_)
         conn.execute(f"DELETE FROM feedback WHERE person IN ({marks})", people_)
         conn.execute(f"DELETE FROM coach_notes WHERE person IN ({marks})", people_)
+        conn.execute(f"DELETE FROM run_feel WHERE person IN ({marks})", people_)
+
+
+# -- how a run felt (Dec 18, run_feel.py) -------------------------------------------
+
+def set_run_feel(person: str, activity_id: int, level: str, note: str | None) -> None:
+    """Keep how one run felt, replacing what was kept for it before."""
+    now = int(time.time())
+    with _connect() as conn:
+        conn.execute("INSERT INTO run_feel (person, activity_id, level, note_enc, created_at, updated_at) "
+                     "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (person, activity_id) DO UPDATE SET level = excluded.level, "
+                     "note_enc = excluded.note_enc, updated_at = excluded.updated_at",
+                     (person, int(activity_id), level, _seal(note) if note else None, now, now))
+
+
+def run_feels(person: str, activity_ids: Any) -> dict[int, dict[str, Any]]:
+    """How these runs felt, by activity id: {level, note, updated_at}. A run with none is left out."""
+    ids = [int(a) for a in activity_ids or [] if str(a).isdigit()][:50]
+    if not ids:
+        return {}
+    marks = ",".join("?" * len(ids))
+    with _connect() as conn:
+        rows = conn.execute(f"SELECT activity_id, level, note_enc, updated_at FROM run_feel WHERE person = ? "
+                            f"AND activity_id IN ({marks})", (person, *ids)).fetchall()
+    return {int(r[0]): {"level": r[1], "note": _open(r[2]) if r[2] is not None else None, "updated_at": r[3]} for r in rows}
+
+
+def delete_run_feel(person: str, activity_id: int) -> bool:
+    with _connect() as conn:
+        return conn.execute("DELETE FROM run_feel WHERE person = ? AND activity_id = ?",
+                            (person, int(activity_id))).rowcount > 0
 
 
 # -- what the coach knows (Dec 5, coach_memory.py) ---------------------------------

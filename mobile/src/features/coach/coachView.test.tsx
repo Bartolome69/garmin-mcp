@@ -18,7 +18,8 @@ import { MemoryView } from './MemoryView';
 import { FakeCoach } from './fake';
 import { CoachApiContext } from './source';
 import { MIN_TOUCH } from '../../ui/Button';
-import { threadRows, withLinks, type CoachMessage } from './model';
+import { latestChips, threadRows, withLinks, type CoachMessage } from './model';
+type LatestChips = ReturnType<typeof latestChips>;
 
 const os = Platform.OS;
 const EASIER = (FIXTURE as unknown as { cases: Record<string, Proposal> }).cases.easier;
@@ -39,15 +40,15 @@ const SHORT_STARTERS = ['Why Back off?', 'How’s my week?', 'Move Sunday'];
 const SERVER_STARTERS = ['Put a 30 min easy run on my watch', 'I’m short on time tomorrow, adjust', 'Move my long run to Saturday',
   'Am I recovered enough for a hard session today?', 'What’s on my plan this weekend?'];
 
-function draw({ messages = THREAD, offline = false, streaming = false, brand = true, starters = SHORT_STARTERS,
+function draw({ messages = THREAD, offline = false, streaming = false, brand = true, starters = SHORT_STARTERS, latest = null as LatestChips,
   showEarlier = false, authFailure = null as 'signedOut' | 'reconnect' | null, cards = { 6: { proposal: EASIER, canReview: true, batch: null } } as Record<string, CardState> } = {}) {
   const actions = Object.fromEntries(['send', 'sendAgain', 'retry', 'removeContext', 'feedback', 'whyDown', 'review', 'decline', 'inPlan', 'resend', 'showEarlier',
-    'editMemory', 'retryLoad', 'endSearch', 'clearFilter', 'openLink', 'newConversation', 'more', 'stop', 'handoff'].map((k) => [k, jest.fn()])) as unknown as CoachActions;
+    'editMemory', 'retryLoad', 'endSearch', 'clearFilter', 'openLink', 'newConversation', 'more', 'stop', 'handoff', 'followup', 'saveFeel'].map((k) => [k, jest.fn()])) as unknown as CoachActions;
   return render(
     <ThemeProvider>
       <CoachView rows={threadRows(withLinks(messages), NOW, showEarlier)} empty={!messages.length} starters={starters}
         offline={offline} streaming={streaming} context={null} searching={false} query="" onQuery={() => {}} filter={null}
-        cards={cards} brand={brand} actions={actions} loadFailed={null} authFailure={authFailure} />
+        cards={cards} brand={brand} actions={actions} loadFailed={null} authFailure={authFailure} latest={latest} />
     </ThemeProvider>,
   ).then((u) => ({ ...u, actions }));
 }
@@ -445,5 +446,34 @@ describe('memory', () => {
     await rerender(<ThemeProvider><MemoryView lines={null} failed left={[]} coach actions={actions} /></ThemeProvider>);
     expect(screen.getByTestId('memory-failed')).toHaveTextContent(/Couldn’t load this just now/);
     expect(screen.queryByTestId('memory-empty')).toBeNull();
+  });
+});
+
+describe(`Follow-up chips and the run's feel under the latest reply (Dec 18) on ${os}`, () => {
+  const REVIEW: CoachMessage[] = [
+    { id: '1', role: 'user', text: 'How did my run go?', status: 'sent', at: NOW - H, context: { kind: 'run', id: '42', label: 'About · Thu 26 · Easy 8 km' } },
+    { id: '2', role: 'assistant', text: 'Easy 8 km at 5:31, heart rate 141, in your easy range.', status: 'done', at: NOW - H,
+      followups: [{ kind: 'tomorrow', text: 'What should I do tomorrow?' }, { kind: 'next_key', text: 'What’s my next key session?' }, { kind: 'compare_week', text: 'Compare with last week' }],
+      feelFor: { activity_id: 42, level: null, note: null } },
+  ];
+  it('chips and How did that feel? are drawn after the latest reply, as secondary pills, each a full target', async () => {
+    const { toJSON } = await draw({ messages: REVIEW, latest: latestChips(REVIEW), cards: {} });
+    expect(screen.getAllByTestId(/^followup-/).map((c) => c.props.testID)).toEqual(['followup-tomorrow', 'followup-next_key', 'followup-compare_week']);
+    expect(screen.getByTestId('coach-feel')).toBeTruthy();
+    expect(primaryFills(toJSON(), 'dark')).toBe(1); // Send stays the one main action
+    for (const c of screen.getAllByTestId(/^followup-/)) expect(StyleSheet.flatten(c.props.style).minHeight).toBe(MIN_TOUCH);
+    expect(toJSON()).toMatchSnapshot(`coach-followups-${os}`);
+  });
+  it('pressing a chip hands it to the screen with its kind', async () => {
+    const { actions } = await draw({ messages: REVIEW, latest: latestChips(REVIEW), cards: {} });
+    await fireEvent.press(screen.getByTestId('followup-next_key'));
+    expect(actions.followup).toHaveBeenCalledWith({ kind: 'next_key', text: 'What’s my next key session?' });
+  });
+  it('only the latest reply has them: once the runner writes again, or while a reply streams, there are none', async () => {
+    const after: CoachMessage[] = [...REVIEW, { id: '3', role: 'user', text: 'Thanks', status: 'sent', at: NOW }];
+    expect(latestChips(after)).toBeNull();
+    expect(latestChips([...REVIEW, { id: '9', role: 'action', text: 'Move it', status: 'pending', at: NOW }])?.id).toBe('2');
+    await draw({ messages: REVIEW, latest: latestChips(REVIEW), streaming: true, cards: {} });
+    expect(screen.queryByTestId('coach-followups')).toBeNull();
   });
 });

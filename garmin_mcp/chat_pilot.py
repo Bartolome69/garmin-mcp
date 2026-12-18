@@ -56,7 +56,8 @@ from starlette.responses import Response, StreamingResponse
 
 from . import app as app_routes
 from . import clock
-from . import coach_memory, coach_review, coach_scope, coach_topics, crews, reply_guard
+from . import coach_followups, coach_memory, coach_offers, coach_review, coach_scope, coach_topics, coach_week, crews
+from . import reply_guard, run_feel
 from . import server as server_mod
 from . import share as share_mod
 from . import store
@@ -1744,13 +1745,13 @@ def _read_at() -> str:
 
 
 def compose(held: coach_review.Held, today: date, lang: str = "en", known: str | None = None,
-            read_at: str | None = None) -> str:
+            read_at: str | None = None, felt: list[str] | None = None) -> str:
     """The system prompt from what was read. `known`: what the runner has told the coach (coach_memory.prompt_block),
     first, so it ranks above everything Garmin estimates. `read_at`: when it was read (HH:MM), so a figure that
     moved since an earlier reply reads as an update, not a mistake (Dec 16)."""
     context = "\n".join(([known] if known else []) + _lines(_plan_lines, held.plan, today, held.frame)
                         + _lines(_done_today_lines, held.plan, held.activities, today)
-                        + _lines(_activity_lines, held.activities)
+                        + _lines(_activity_lines, held.activities) + list(felt or [])
                         + _lines(_readiness_line, held.readiness) + _lines(_fitness_lines, held.fitness))
     miles = app_routes._APP_MILES.get()
     if miles:
@@ -1764,7 +1765,31 @@ def compose(held: coach_review.Held, today: date, lang: str = "en", known: str |
 async def build_system(cfg: Mapping[str, Any], person: str | None = None) -> tuple[str, Any]:
     """The compact system prompt, and the plan it read (kept for this request's summaries)."""
     held = await read_context(cfg, person)
-    return compose(held, _today(), (await store.store_async(store.language_of, person)), _known(person)), held.plan
+    return compose(held, _today(), (await store.store_async(store.language_of, person)), _known(person),
+                   felt=await _felt(person, held.activities)), held.plan
+
+
+def _activity_ids(activities: Any) -> list[int]:
+    rows = activities.get("activities") if isinstance(activities, Mapping) else None
+    return [int(a["activity_id"]) for a in rows or [] if isinstance(a, Mapping) and str(a.get("activity_id") or "").isdigit()]
+
+
+async def _felt(user_token: str | None, activities: Any) -> list[str]:
+    """How the recent runs felt, in the runner's own words (run_feel.py, Dec 18), for the prompt: one line, or none."""
+    if not user_token:
+        return []
+    try:
+        ids = _activity_ids(activities)
+        found = await store.store_async(run_feel.for_runs, _person(user_token), ids) if ids else {}
+    except Exception:  # noqa: BLE001 - the turn goes on without it
+        return []
+    rows = activities.get("activities") if isinstance(activities, Mapping) else []
+    said = []
+    for a in rows or []:
+        aid = a.get("activity_id") if isinstance(a, Mapping) else None
+        if str(aid or "").isdigit() and int(aid) in found:
+            said.append(f"{str(a.get('start_local') or '')[:10]} {a.get('name') or 'run'}: {run_feel.line(found[int(aid)])}")
+    return ["How recent runs felt, as the runner said (their words, not Garmin's): " + " | ".join(said)] if said else []
 
 
 def _known(user_token: str | None) -> str | None:
@@ -1804,7 +1829,8 @@ async def build_turn_system(cfg: Mapping[str, Any], person: str | None, text: st
             rv = coach_review.ReviewAsk(coach_review.resolve_latest(held.activities, today, text), rv.day, rv.how)
             if rv.activity_id:
                 early = start(rv.activity_id)
-        base = compose(held, today, (await store.store_async(store.language_of, person)), _known(person))
+        base = compose(held, today, (await store.store_async(store.language_of, person)), _known(person),
+                       felt=await _felt(person, held.activities))
         if rv.activity_id is None:
             # No run in the last few days matches what was typed: the usual flow, with no review structure
             # laid over a question that may not be about a run at all.
@@ -1819,7 +1845,31 @@ async def build_turn_system(cfg: Mapping[str, Any], person: str | None, text: st
         # Not a run (a ride, a gym session) or unreadable: the usual flow, and the model can read it itself.
         return base, held.plan, review
     said = share_mod.miles_text(review.text) if app_routes._APP_MILES.get() else review.text
-    return base + "\n\n" + said + "\n\n" + coach_review.RUN_REVIEW_PROMPT, held.plan, review
+    feel = await store.store_async(run_feel.get, _person(person), review.activity_id) if person else None
+    if feel:
+        # Dec 18: how the run felt, in the runner's words, read with the numbers.
+        said += "\n" + run_feel.line(feel)
+    offers = coach_offers.prompt(coach_offers.candidates(held.plan, today))
+    return (base + "\n\n" + said + "\n\n" + coach_review.RUN_REVIEW_PROMPT + "\n\n" + offers
+            + ("\n\n" + run_feel.PROMPT if feel else "")), held.plan, review
+
+
+async def build_week_system(cfg: Mapping[str, Any], person: str | None) -> tuple[str, Any, bool]:
+    """The system prompt for a weekly review (coach_week.py): the usual one, the week block and the answer shape.
+    Returns (system, plan, applies); applies is False when there is no plan week to review (the usual flow)."""
+    today = _today()
+    held = await read_context(cfg, person)
+    base = compose(held, today, (await store.store_async(store.language_of, person)), _known(person),
+                   felt=await _felt(person, held.activities))
+    ids = coach_week.activity_ids(held.plan, today)
+    feels = await store.store_async(run_feel.for_runs, _person(person), ids) if (person and ids) else {}
+    block = coach_week.build(held.plan, held.readiness, today, feels=feels, frame=held.frame)
+    if not block:
+        return base, held.plan, False
+    if app_routes._APP_MILES.get():
+        block = share_mod.miles_text(block)
+    offers = coach_offers.prompt(coach_offers.candidates(held.plan, today))
+    return base + "\n\n" + block + "\n\n" + coach_week.PROMPT + "\n\n" + offers, held.plan, True
 
 
 # -- the conversation as the model sees it --------------------------------------------
@@ -2012,8 +2062,18 @@ class Turn:
     """One message and its streamed answer. Lives for one request."""
 
     def __init__(self, user_token: str, person: str, text: str, starter: bool,
-                 ask: Mapping[str, Any] | None = None) -> None:
+                 ask: Mapping[str, Any] | None = None, followup: str | None = None) -> None:
         self.user_token, self.person, self.text, self.starter = user_token, person, text, starter
+        # A follow-up chip tapped (coach_followups.py, Dec 18): its kind, else None.
+        self.followup = followup
+        # The weekly review (coach_week.py), and whether this turn may offer one change (coach_offers.py) and has.
+        self.weekly = False
+        self.readiness_asked = False
+        self.offered: str | None = None
+        self.topic: str | None = None
+        # The chips under this reply, by kind (coach_followups.py), and what kind of reply it was.
+        self.reply_kind: str | None = None
+        self.followups: list[str] = []
         # From Ask the coach: {"where": the screen, "context": ask_context(...)}; None for anything else.
         self.ask = ask
         self.cfg = env()
@@ -2090,8 +2150,16 @@ class Turn:
         latency = int((time.monotonic() - self.started) * 1000)
         total_in = self.input_tokens + self.cache_read + self.cache_write
         cost = estimate_cost(self.cfg, self.input_tokens, self.output_tokens, self.cache_read, self.cache_write)
-        store.chat_finish(self.assistant_id, status, self.answer, args={LOOKED_UP: self.looked_up[:LOOKUPS_KEPT]}
-                          if self.looked_up else None, model=self.cfg["model"], input_tokens=total_in,
+        kept: dict[str, Any] = {}
+        if self.looked_up:
+            kept[LOOKED_UP] = self.looked_up[:LOOKUPS_KEPT]
+        if status == "done" and self.followups:
+            # The chips' kinds only (coach_followups.py): drawn again under this reply while it's the latest.
+            kept["followups"] = list(self.followups)
+            kept["reply_kind"] = self.reply_kind
+        if status == "done" and self.review is not None and self.review.applies and self.review.activity_id:
+            kept["review_of"] = int(self.review.activity_id)
+        store.chat_finish(self.assistant_id, status, self.answer, args=kept or None, model=self.cfg["model"], input_tokens=total_in,
                           output_tokens=self.output_tokens, est_cost_usd=cost, latency_ms=latency)
         # Sent with the last event, for the owner's own replay script (scripts/chat_replay.py).
         self.usage = {"model": self.cfg["model"], "input_tokens": total_in, "cached_input_tokens": self.cache_read,
@@ -2101,7 +2169,7 @@ class Turn:
                  status, self.cfg["model"], total_in, self.cache_read, self.output_tokens,
                  f"{cost:.6f}" if cost is not None else "?", latency, self.tool_calls)
         _track("chat_message_sent", {"starter_used": self.starter, "matched_tool": self.first_tool or "none",
-                                     "source": "ask" if self.ask else "starter" if self.starter else "typed",
+                                     "source": self._source(),
                                      "where": (self.ask or {}).get("where")})
         _track("chat_response", {"latency_ms": latency, "input_tokens": total_in, "output_tokens": self.output_tokens,
                                  "est_cost_usd": cost, "model": self.cfg["model"], "provider": self.cfg["provider"],
@@ -2110,17 +2178,61 @@ class Turn:
         lang = store.language_of(self.user_token)
         # What the question was about: keyword rules, run now that the reply has been sent, so it adds
         # nothing to the wait. Kept on both messages of the pair; only the word goes to PostHog.
-        topic = coach_topics.category(self.text)
+        topic = self.topic or coach_topics.category(self.text)
         if self.user_id is not None:
             with contextlib.suppress(Exception):
                 store.chat_tag(self.user_id, self.assistant_id, topic, lang)
         _track("coach_message_sent", {
             "length_bucket": length_bucket(len(self.text)),
-            "source": "ask" if self.ask else "starter" if self.starter else "typed",
+            "source": self._source(),
             "category": topic, "platform": self.platform, "lang": lang})
         _track("coach_reply_shown", {
             "latency_ms": latency, "input_tokens": total_in, "output_tokens": self.output_tokens,
             "error": status != "done", "status": status, "platform": self.platform, "lang": lang})
+        if self.followup:
+            # Dec 18: which chip was tapped, by kind only.
+            _track("coach_followup_tapped", coach_followups.event(self.followup))
+
+    def _source(self) -> str:
+        return "ask" if self.ask else "followup" if self.followup else "starter" if self.starter else "typed"
+
+    def _offering(self) -> bool:
+        """Whether this turn's proposals are offers (Dec 18): a run review, the weekly review or a readiness answer,
+        held to one change that passes the plan's rules. A runner asking for a change themselves isn't held here."""
+        if self.weekly or (self.review is not None and self.review.applies):
+            return True
+        return self.readiness_asked or ("get_readiness" in self.tools_used and self.topic != "plan_change")
+
+    def _offer_source(self) -> str:
+        return "weekly_review" if self.weekly else "run_review" if (self.review is not None and self.review.applies) \
+            else "readiness"
+
+    def _choose_followups(self, status: str) -> None:
+        """The chips under this reply, by rule from what the turn did (coach_followups.py). No model call."""
+        try:
+            self.reply_kind = coach_followups.reply_kind(
+                status=status, handoff=self.handoff is not None, weekly=self.weekly, review=self.review,
+                proposed=self.proposed_tools, tools=self.tools_used, topic=self.topic)
+            self.followups = coach_followups.choose(self.reply_kind, sent=self.followup)
+        except Exception:  # noqa: BLE001 - chips are an extra, never the reply's problem
+            self.reply_kind, self.followups = None, []
+
+    async def _done_extras(self, status: str) -> dict[str, Any]:
+        """What the done event carries besides the status (Dec 18): the chips in the runner's language, and for a run
+        review the run whose feel can be given under it."""
+        out: dict[str, Any] = {}
+        if status != "done":
+            return out
+        try:
+            lang = await store.store_async(store.language_of, self.user_token)
+            kinds = coach_followups.for_day(self.followups, _today(), last_was_week=self.weekly)
+            if kinds:
+                out["followups"] = coach_followups.chips(kinds, lang)
+            if self.review is not None and self.review.applies and self.review.activity_id:
+                out["feel_for"] = await store.store_async(feel_view, self.person, self.review.activity_id)
+        except Exception:  # noqa: BLE001 - extras only
+            log.info("chat done extras not made")
+        return out
 
     async def run(self) -> None:
         try:
@@ -2171,9 +2283,21 @@ class Turn:
         self.guard.pending = any(r.get("role") == "action" and r.get("status") == "pending"
                                  and (r.get("created_at") or 0) >= time.time() - ACTION_TTL for r in earlier)
         built = time.monotonic()
-        system, plan, self.review = await asyncio.wait_for(
-            build_turn_system(cfg, self.user_token, self.text, self.ask, self.starter), max(1.0, self.left()))
+        self.topic = coach_topics.category(self.text)
+        self.weekly = not self.ask and coach_week.detect(self.text, self.followup)
+        if self.weekly:
+            # The weekly review (Dec 18): the week's block, built without a model, and its answer shape.
+            system, plan, self.weekly = await asyncio.wait_for(build_week_system(cfg, self.user_token), max(1.0, self.left()))
+            self.review = None
+            _track("coach_weekly_review_opened", {"source": "chip" if self.followup else "typed", "applied": self.weekly})
+        else:
+            system, plan, self.review = await asyncio.wait_for(
+                build_turn_system(cfg, self.user_token, self.text, self.ask, self.starter), max(1.0, self.left()))
         reviewing = bool(self.review and self.review.applies)
+        if not reviewing and not self.weekly and (self.followup == "ready_today" or self.topic == "recovery_sleep"):
+            # A readiness question (Dec 18): if the answer would ease something, the changes Daash checked.
+            self.readiness_asked = True
+            system += "\n\n" + coach_offers.prompt(coach_offers.candidates(plan, _today()))
         if self.review is not None:
             # Counts and sizes only: no text, no ids.
             _track("coach_run_review", {"source": "ask" if self.ask else "text", "applied": reviewing,
@@ -2185,7 +2309,8 @@ class Turn:
             self.held = {"id": self.review.activity_id, "details": self.review.details}
         # A whole plan, a race build or a block (coach_scope.py): the buttons go out first, so they're there
         # even if the reply fails, and the model answers in a sentence or two with no tools at all.
-        self.handoff = None if (self.ask or self.starter or reviewing) else coach_scope.plan_intent(self.text, _today())
+        self.handoff = None if (self.ask or self.starter or reviewing or self.weekly) \
+            else coach_scope.plan_intent(self.text, _today())
         if self.handoff is not None:
             running = await self._handoff(thread, self.handoff, plan)
             system += HANDOFF_NOTE.format(what=f" ({_goal_words(self.handoff.prefill)})" if self.handoff.prefill else "",
@@ -2284,8 +2409,10 @@ class Turn:
             status = "failed"
         self.answer = self.answer.strip()
         self._count_ungrounded()
+        self._choose_followups(status)
         self.close(status)
-        await self.emit("done", {"id": self.assistant_id, "status": status, "usage": self.usage})
+        await self.emit("done", {"id": self.assistant_id, "status": status, "usage": self.usage,
+                                 **(await self._done_extras(status))})
 
     def _count_ungrounded(self) -> None:
         """How many numbers in the reply appear nowhere the model was given them (Dec 16): the system prompt,
@@ -2352,7 +2479,25 @@ class Turn:
             if done:
                 _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "done"})
                 return t["id"], json.dumps({"error": done}), True
-            return await self._propose(thread, t["id"], name, args, plan)
+            offer = self._offering() and name not in NOTE_WRITES
+            if offer:
+                # A review's offer (Dec 18): one change, of a kind a review makes, that passes the plan's rules.
+                problem = None
+                if self.offered:
+                    problem = "One change per review: that one is proposed already. Mention any other as a suggestion."
+                elif name not in coach_offers.OFFERED:
+                    problem = ("A review offers a change to a session already on the plan (move it, take it off or make it "
+                               "easier), from the list Daash checked. Say anything else as a suggestion.")
+                else:
+                    problem = coach_offers.check(name, args, plan, _today())
+                if problem:
+                    _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "plan_rules"})
+                    return t["id"], json.dumps({"error": problem}), True
+            answer = await self._propose(thread, t["id"], name, args, plan)
+            if offer and not answer[2]:
+                self.offered = name
+                _track("coach_change_offered", {"source": self._offer_source(), "tool": name})
+            return answer
         if name == "get_activity_details" and self.held and str(args.get("activity_id")).strip() == str(self.held["id"]):
             # The run this review is about was read before the model was called: no second read.
             _track("chat_tool_called", {"tool": name, "ok": True, "held": True,
@@ -2915,9 +3060,39 @@ async def api_chat(request: Request) -> Response:
     thread = await store.store_async(store.chat_thread, person)
     rows = await store.store_async(store.chat_messages, thread, limit=100)
     _track("chat_opened", {"messages": len(rows)})
-    return app_routes._json({"messages": [_view(r) for r in rows if r["role"] != "assistant" or r.get("content")
-                                          or r["status"] != "streaming"],
-                             "starters": list(STARTERS)})
+    token = gate[0]
+    lang = await store.store_async(store.language_of, token)
+    shown = [r for r in rows if r["role"] != "assistant" or r.get("content") or r["status"] != "streaming"]
+    views = [_view(r) for r in shown]
+    await _latest_extras(shown, views, person, lang)
+    return app_routes._json({"messages": views, "starters": coach_followups.starters(STARTERS, _today(), lang)})
+
+
+def feel_view(person: str, activity_id: Any) -> dict[str, Any]:
+    """How a run felt, for the app: {activity_id, level, note}, level and note None when nothing was said."""
+    found = run_feel.get(person, activity_id)
+    return found or {"activity_id": int(activity_id), "level": None, "note": None}
+
+
+async def _latest_extras(rows: list[dict[str, Any]], views: list[dict[str, Any]], person: str, lang: str) -> None:
+    """The latest reply's chips (Dec 18), and its run's feel when it was a run review. Only the latest reply has
+    them, and only while the runner hasn't written since."""
+    for row, view in zip(reversed(rows), reversed(views)):
+        if row["role"] == "user":
+            return
+        if row["role"] != "assistant":
+            continue
+        if row["status"] != "done":
+            return
+        args = row.get("args") if isinstance(row.get("args"), Mapping) else {}
+        kinds = coach_followups.for_day(coach_followups.stored(args), _today(),
+                                        last_was_week=args.get("reply_kind") == "weekly_review")
+        if kinds:
+            view["followups"] = coach_followups.chips(kinds, lang)
+        if str(args.get("review_of") or "").isdigit():
+            with contextlib.suppress(Exception):
+                view["feel_for"] = await store.store_async(feel_view, person, args["review_of"])
+        return
 
 
 @mcp.custom_route(PREFIX + "/send", methods=["POST"])
@@ -2946,12 +3121,15 @@ async def api_chat_send(request: Request) -> Response:
     if busy:
         _track("chat_busy", {"reason": busy})
         return app_routes._json({"error": BUSY_PERSON if busy == "person" else BUSY_SERVER, "code": "busy"}, 429)
-    starter = body.get("starter") is True and text in STARTERS
+    # A follow-up chip (Dec 18) is a starter too: its words are one chip's exactly, and it is counted against the
+    # daily limit like any message (the cap counts every message sent; a starter is never billed differently).
+    followup = coach_followups.kind_of(text, body.get("followup")) if body.get("starter") is True else None
+    starter = body.get("starter") is True and (text in STARTERS or followup is not None)
     ask = None
     if body.get("source") == "ask" and not starter:
         where = str(body.get("where") or "")
         ask = {"where": where if WHERE.fullmatch(where) else None, "context": ask_context(body.get("context"))}
-    turn = Turn(token, person, text, starter, ask)
+    turn = Turn(token, person, text, starter, ask, followup=followup)
     turn.platform = app_routes._platform(request)
     return StreamingResponse(_stream(turn), media_type="text/event-stream",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no",
@@ -3249,6 +3427,40 @@ async def api_memory_clear(request: Request) -> Response:
     gone = await store.store_async(store.clear_coach_notes, person)
     _track("coach_memory_changed", {"action": "clear", "source": "app", "lines": 0, "cleared": gone})
     return app_routes._json({"ok": True, **_lines_answer(person)})
+
+
+# -- how a run felt (Dec 18, run_feel.py) -------------------------------------------------------
+# The run screen's and the Coach's "How did that feel?": Easy, OK, Hard or Very hard and one optional line,
+# kept per person and run. Anyone signed in can give it (it's theirs, like what the coach knows); analytics
+# gets the level and whether there was a line, never the line.
+
+@mcp.custom_route(PREFIX + "/feel", methods=["GET"])
+async def api_feel(request: Request) -> Response:
+    person = _memory_gate()
+    if person is None:
+        return _not_found()
+    try:
+        aid = run_feel.activity_of(request.query_params.get("activity_id"))
+    except run_feel.FeelError as exc:
+        return app_routes._json({"error": str(exc), "code": exc.code}, 400)
+    return app_routes._json({"feel": await store.store_async(feel_view, person, aid), "levels": list(run_feel.LEVELS),
+                             "note_max": run_feel.NOTE_MAX})
+
+
+@mcp.custom_route(PREFIX + "/feel", methods=["POST"])
+async def api_feel_save(request: Request) -> Response:
+    """{activity_id, level, note?, where?}: kept, replacing what was said for that run before."""
+    person = _memory_gate()
+    if person is None:
+        return _not_found()
+    body = await _body(request)
+    try:
+        kept = await store.store_async(run_feel.save, person, body.get("activity_id"), body.get("level"), body.get("note"))
+    except run_feel.FeelError as exc:
+        return app_routes._json({"error": str(exc), "code": exc.code}, 400)
+    where = str(body.get("where") or "")
+    _track("coach_feel_saved", run_feel.event(kept, where if where in ("run", "coach") else "other"))
+    return app_routes._json({"ok": True, "feel": kept})
 
 
 @mcp.custom_route(PREFIX + "/new", methods=["POST"])

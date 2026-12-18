@@ -13,6 +13,7 @@ import { LoadState } from '../../ui/StateViews';
 import { runQuestion, type RunDetail } from './model';
 import { RunView } from './RunView';
 import { useRun } from './useRun';
+import { useRunFeel } from '../coach/useRunFeel';
 
 /** What the share sheet gets: the server's line (or the run's name) and its link; iOS takes the link apart. */
 export function shareContent(detail: RunDetail, os: string = Platform.OS): { message: string; url?: string } {
@@ -38,6 +39,8 @@ export function RunScreen({ id, fetcher }: { id: string; fetcher?: Parameters<ty
   const detail = res?.detail;
   // The Coach button needs the Coach switch on; the question is the server's for this run, else the app's words for it.
   const ask = flags.coach_enabled && detail ? runQuestion(detail) : null;
+  // "How did that feel?" (Dec 18): with the Coach on, for a run Garmin numbered.
+  const felt = useRunFeel(detail?.activity_id != null ? String(detail.activity_id) : null, !!ask);
   const share = () => {
     if (!detail) return;
     Share.share(shareContent(detail)).catch(() => {});
@@ -51,7 +54,7 @@ export function RunScreen({ id, fetcher }: { id: string; fetcher?: Parameters<ty
   return (
     <>
       <Stack.Screen options={{ title: '', headerShadowVisible: scrolled, headerRight: detail && (detail.share_text || detail.share_url) ? () => <ShareRunButton detail={detail} onShare={share} /> : undefined }} />
-      {res ? <RunView res={res} coach={!!ask} onAsk={onAsk} onScrolled={setScrolled} />
+      {res ? <RunView res={res} coach={!!ask} onAsk={onAsk} onScrolled={setScrolled} feel={felt.feel && felt.save ? { value: felt.feel, save: felt.save } : null} />
         : <LoadState what="this run" failure={run.failure} provider={run.provider} error={run.error} onRetry={run.refresh} testID="run-missing" />}
     </>
   );

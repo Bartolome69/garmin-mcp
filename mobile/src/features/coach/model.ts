@@ -60,7 +60,45 @@ export type CoachMessage = {
   diff?: DiffDays | null;
   /** A plan Coach doesn't build (Dec 8, role handoff): its two buttons. */
   handoff?: Handoff | null;
+  /**
+   * Follow-up chips (Dec 18): up to three, chosen by the server by rule from what the reply was (a run review, a
+   * plan question, readiness, a proposed change). Fixed words in the runner's language, never the reply's. Drawn
+   * only under the latest reply (latestChips), sent as an ordinary message tagged starter.
+   */
+  followups?: Followup[];
+  /** A run review's run (Dec 18): "How did that feel?" under it, with what the runner already said. */
+  feelFor?: RunFeel | null;
 };
+
+/** A follow-up chip: its kind (counted, never the words) and its words. */
+export type Followup = { kind: string; text: string };
+
+/** How a run felt, in the runner's words (Dec 18; garmin_mcp/run_feel.py). level null: nothing said yet. */
+export type FeelLevel = 'easy' | 'ok' | 'hard' | 'very_hard';
+export type RunFeel = { activity_id: number | string; level: FeelLevel | null; note: string | null };
+export const FEEL_LEVELS: readonly { level: FeelLevel; label: string }[] = [
+  { level: 'easy', label: 'Easy' },
+  { level: 'ok', label: 'OK' },
+  { level: 'hard', label: 'Hard' },
+  { level: 'very_hard', label: 'Very hard' },
+];
+export const FEEL_NOTE_MAX = 140;
+
+/**
+ * The latest reply's chips, and where: only when the last thing in the thread is that finished reply (or a card
+ * it proposed), so tapping one, or anything written after, takes them away.
+ */
+export function latestChips(messages: CoachMessage[]): { id: string; followups: Followup[]; feelFor: RunFeel | null } | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m.role === 'action' || m.role === 'memory' || m.role === 'handoff') continue;
+    if (m.role !== 'assistant' || m.status !== 'done') return null;
+    const followups = m.followups ?? [];
+    const feelFor = m.feelFor ?? null;
+    return followups.length || feelFor ? { id: m.id, followups, feelFor } : null;
+  }
+  return null;
+}
 
 /** The days a change touches, as the server worked them out from the plan: what's there now, and after. */
 export type DiffDays = { date: string; label: string; before: string[]; after: string[] }[];
@@ -109,6 +147,9 @@ export type ServerMessage = {
   date?: string | null;
   diff?: DiffDays | null;
   handoff?: Handoff | null;
+  /** Dec 18: only on the latest reply, while nothing was written after it. */
+  followups?: Followup[];
+  feel_for?: RunFeel | null;
 };
 
 const ROLES: Role[] = ['user', 'assistant', 'action', 'memory', 'handoff'];
@@ -137,6 +178,9 @@ export function mergeThread(local: CoachMessage[], server: ServerMessage[]): Coa
       date: s.date ?? mine?.date ?? null,
       diff: s.diff ?? (s.status === 'pending' ? mine?.diff : null) ?? null,
       handoff: s.handoff ?? mine?.handoff ?? null,
+      // The server sends chips and the feel only for its latest reply: what it says now stands.
+      followups: Array.isArray(s.followups) ? s.followups : [],
+      feelFor: s.feel_for ?? null,
       working: null,
       // The phone's second-line check, on every reply it shows.
       flags: role === 'assistant' ? guardKinds(text) : undefined,
