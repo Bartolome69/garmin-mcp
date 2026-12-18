@@ -60,7 +60,7 @@ from .session import GarminError, GarminNotFound, mask_email, session
 from .official_client import OfficialClient
 from . import providers
 from .providers.garmin import NOT_ON_OFFICIAL, GarminProvider
-from .providers import catalog as provider_catalog, intervals as intervals_mod, merge as provider_merge, suunto as suunto_mod
+from .providers import catalog as provider_catalog, intervals as intervals_mod, intervals_calendar, merge as provider_merge, suunto as suunto_mod
 from .workouts import (
     SPORTS,
     WorkoutError,
@@ -265,13 +265,21 @@ _INTERVALS_INSTRUCTIONS = (
     "Intervals.icu, and Daash reads it from there. Reads: activities (get_activities) and one activity with "
     "its laps or intervals (get_activity_details), sleep, HRV and resting heart rate as Intervals.icu "
     "records them (get_sleep_data), and whether to go hard today (get_readiness: Daash's own Push, Hold or "
-    "Back off from their sleep, HRV and training load against their own range). Daash can't put workouts or "
-    "plans on their watch or read a training calendar yet: for a plan, write it out in the chat. Credit "
+    "Back off from their sleep, HRV and training load against their own range). Writes: structured "
+    "workouts (create_workout, update_workout, delete_workout, list_workouts, get_workout) go on their "
+    "Intervals.icu training calendar (schedule_workout, unschedule_workout), and Intervals.icu sends them on "
+    "to their watch where they have turned that on in Intervals.icu (COROS, Garmin and Wahoo can take them). "
+    "Give heart rate in bpm and power in watts: Daash can't read their zones or FTP from Intervals.icu. A "
+    "whole training block (create_plan) and the plan card aren't available yet: for a block, write it out in "
+    "the chat and offer to put this week's sessions on their calendar one by one. Credit "
     "the watch and Intervals.icu for the figures (an answer's credit says how), and Garmin only where the "
     "credit names a Garmin device. Activities Intervals.icu got from Strava can't be shared: if an answer "
     "says so, tell them to sync their watch to Intervals.icu directly. Reply in the language the user writes in."
 )
-INTERVALS_TOOLS = SUUNTO_TOOLS
+# Dec 17: and the workout tools, which write to their Intervals.icu calendar (providers/intervals_calendar.py).
+INTERVALS_WORKOUT_TOOLS = {"create_workout", "update_workout", "delete_workout", "list_workouts", "get_workout",
+                           "schedule_workout", "unschedule_workout"}
+INTERVALS_TOOLS = SUUNTO_TOOLS | INTERVALS_WORKOUT_TOOLS
 # The instructions and tools for an account signed up with a provider alone, by provider.
 _PROVIDER_ONLY = {"suunto": (lambda: _SUUNTO_INSTRUCTIONS, SUUNTO_TOOLS),
                   "intervals": (lambda: _INTERVALS_INSTRUCTIONS, INTERVALS_TOOLS)}
@@ -1640,7 +1648,20 @@ providers.register(SUUNTO)
 # Dec 17: registered too, for an Intervals.icu-only account (users.default_provider 'intervals', made
 # only by intervals_signup.py). Its tools read through INTERVALS (_on_intervals); every other tool's
 # Garmin call reaches IntervalsOnly.run, which answers a plain sentence (NotOnIntervals).
-providers.register(intervals_mod.IntervalsOnly())
+# The workout tools' calls (create, schedule, unschedule, update, delete, list, read) go to
+# the person's Intervals.icu calendar instead (providers/intervals_calendar.py).
+
+
+def _intervals_calendar() -> intervals_calendar.IntervalsCalendar:
+    user_token = official.current()
+    conn = INTERVALS.connected(user_token)
+    if conn is None:
+        raise intervals_mod.AuthRevoked("Intervals.icu isn't connected.")
+    return intervals_calendar.IntervalsCalendar(INTERVALS.client(user_token), user_token,
+                                                str(conn.credentials.get("scope") or ""), store)
+
+
+providers.register(intervals_mod.IntervalsOnly(_intervals_calendar))
 if intervals_mod.configured():
     provider_catalog.register_connector("intervals", intervals_mod.IntervalsConnector())
 if suunto_mod.configured():
@@ -3969,6 +3990,36 @@ async def create_strength_workout(
 # calendar (Nov 13): the watch picks it up at its next sync, not at once.
 ON_WATCH = "Sent to your watch. It'll be there the next time your watch syncs with Garmin Connect."
 ON_WATCH_NOTE = f'Tell the user, in these words: "{ON_WATCH}"'
+# An Intervals.icu-only account's workout lands on their Intervals.icu calendar; Intervals.icu
+# sends it on to the watch only where they have turned that on (COROS: the next 7 days or so).
+ON_INTERVALS = ("It's on your Intervals.icu calendar. If Intervals.icu is set to send planned workouts to "
+                "your watch, it'll be there after your watch's app next syncs.")
+ON_INTERVALS_NOTE = (f'Tell the user, in these words: "{ON_INTERVALS}" If they ask how: in Intervals.icu, '
+                     "Settings, then Connections, tick \"Upload planned workouts\" in their watch's box "
+                     "(COROS, Garmin, Wahoo or Suunto).")
+
+
+def _intervals_sent_note(state: dict[str, Any] | None, push_errors: list[str] | None) -> str:
+    """What to tell an Intervals.icu-only account after a send: on the watch, or the one step missing.
+
+    state is intervals.forwarding() from their settings (None when Daash can't read them: the
+    general sentence). Intervals.icu's own error sending it on, when it says one, comes first."""
+    if push_errors:
+        return ("Tell the user it's on their Intervals.icu calendar, but Intervals.icu couldn't send it on to "
+                f"their watch: \"{push_errors[0]}\". Suggest checking their watch's box in Intervals.icu, "
+                "Settings, then Connections.")
+    if state is None:
+        return ON_INTERVALS_NOTE
+    step = intervals_mod.forwarding_step(state)
+    if step:
+        return ("Tell the user it's on their Intervals.icu calendar but won't reach their watch yet, and the one "
+                f"step to fix that, in these words: \"{step}\" Once they have, it reaches the watch at its next "
+                "sync, with nothing to send again.")
+    watch = state["sends"][0]
+    return (f'Tell the user, in these words: "Sent to your Intervals.icu calendar. Intervals.icu passes it to '
+            f'your {watch} watch, so it\'ll be there after the {watch} app next syncs."'
+            + (" COROS takes about the next week of workouts, so one further out arrives nearer the day."
+               if watch == "COROS" else ""))
 
 AFTER_MOVE = (
     "Once every change the user asked for is made, call get_plan on its own "
@@ -3977,6 +4028,13 @@ AFTER_MOVE = (
     "Say which sessions you changed; anything else you "
     "suggest isn't on their watch unless you change it too."
 )
+# No plan card on an Intervals.icu-only account yet, so no get_plan after a move there.
+AFTER_MOVE_INTERVALS = ("Say which sessions you changed; anything else you suggest isn't on their calendar "
+                        "unless you change it too.")
+
+
+def _after_move() -> str:
+    return AFTER_MOVE_INTERVALS if _on_intervals() else AFTER_MOVE
 
 
 @mcp.tool()
@@ -4006,8 +4064,17 @@ async def schedule_workout(workout_id: int | str, date: str) -> dict[str, Any]:
         "workout_id": workout_id,
         "scheduled_for": day,
         "schedule_id": first_present(result, "workoutScheduleId", "id"),
-        "note": ON_WATCH_NOTE + " " + AFTER_MOVE,
+        "note": (await _intervals_send_note(result) if _on_intervals() else ON_WATCH_NOTE) + " " + _after_move(),
     }
+
+
+async def _intervals_send_note(result: Any) -> str:
+    try:
+        state = await _call(lambda c: c.forwarding())
+    except Exception:  # noqa: BLE001 - the general sentence stands without it
+        state = None
+    errors = result.get("pushErrors") if isinstance(result, dict) else None
+    return _intervals_sent_note(state, errors)
 
 
 def _scheduled_in_month(calendar: Any) -> list[dict[str, Any]]:
@@ -4054,7 +4121,7 @@ async def unschedule_workout(
             # Already off: asked twice, or removed in the Garmin app. Done either way.
             return {"unscheduled": schedule_id, "already_off": True,
                     "note": "That entry was already off the calendar. Nothing else changed."}
-        return {"unscheduled": schedule_id, "note": "The workout itself is kept. " + AFTER_MOVE}
+        return {"unscheduled": schedule_id, "note": "The workout itself is kept. " + _after_move()}
 
     if not date:
         return {"error": "Give either a date or a schedule_id."}
@@ -4117,7 +4184,7 @@ async def unschedule_workout(
         # What schedule_workout takes to put it back on another day, so a
         # move needs no read (and no card) to find it.
         "workout_id": entry.get("workoutId"),
-        "note": "Off the calendar. The workout is kept and can be scheduled again. " + AFTER_MOVE,
+        "note": "Off the calendar. The workout is kept and can be scheduled again. " + _after_move(),
     }
 
 
@@ -6758,11 +6825,19 @@ async def get_connection_status() -> dict[str, Any]:
                   "since": time.strftime("%Y-%m-%d", time.gmtime(conn.created_at)) if conn else None,
                   "what_to_expect": ("Connected to Intervals.icu. Daash reads activities with their laps, sleep, "
                                      "HRV and resting heart rate as they reach Intervals.icu from the watch's own "
-                                     "app; it can't put workouts on the watch or read a training calendar yet. "
+                                     "app, and puts single workouts on the Intervals.icu calendar, which sends them "
+                                     "on to the watch where that is turned on. "
                                      "Activities Intervals.icu got from Strava can't be shared: sync the watch "
                                      "to Intervals.icu directly.") if conn else
                                     "Intervals.icu no longer accepts Daash's access. Sign in with Intervals.icu "
                                     "again to reconnect."}
+        if conn is not None:
+            state = await anyio.to_thread.run_sync(lambda: intervals_mod.forwarding_for(
+                INTERVALS.client(intervals_user), str(conn.credentials.get("scope") or ""), intervals_user))
+            if state is not None:
+                status["workouts_to_watch"] = (
+                    f"Intervals.icu sends planned workouts on to: {', '.join(state['sends'])}." if state["sends"]
+                    else intervals_mod.forwarding_step(state))
         return {**drop_empty(status), "daash_app": app_info("get_connection_status"), "support_daash": support.about()}
     if (suunto_user := _on_suunto()):
         conn = SUUNTO.connected(suunto_user)

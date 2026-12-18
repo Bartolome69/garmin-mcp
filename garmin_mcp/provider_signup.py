@@ -80,6 +80,9 @@ class ProviderSignup:
     cant_html: str                  # "It can&rsquo;t put workouts on a Suunto watch yet."
     offer_lead_html: str            # "<strong>Have a Suunto watch?</strong> Sign in with ..."
     page_html: str                  # "Suunto&rsquo;s own page"
+    # (credentials, user token) -> a plain-text step for the Allow page, or None. Intervals.icu:
+    # the switch that sends planned workouts on to the watch, when it's off.
+    watch_step: Callable[[dict, str], str | None] | None = None
     _consents: dict[str, float] = field(default_factory=lambda: BoundedDict(2000))
 
     # -- who may see it ------------------------------------------------------------------------
@@ -245,12 +248,18 @@ class ProviderSignup:
             destination = hosted.OAUTH_PROVIDER.approve(consent_token)
             response = RedirectResponse(destination, status_code=303) if destination else hosted._consent_expired(flow)
         else:
-            response = self.allow_page(consent_token, parked, ask_email=not has_email)
+            step = None
+            if self.watch_step is not None:
+                try:
+                    step = await anyio.to_thread.run_sync(self.watch_step, creds, user_token)
+                except Exception:  # noqa: BLE001 - the page stands without it
+                    log.warning("reading %s watch settings failed", self.name, exc_info=True)
+            response = self.allow_page(consent_token, parked, ask_email=not has_email, step=step)
         response.background = later
         return response
 
     def allow_page(self, consent_token: str, parked: dict[str, Any], *, ask_email: bool, email: str = "",
-                   email_error: str = "") -> Response:
+                   email_error: str = "", step: str | None = None) -> Response:
         """The last step: the email (when there's none yet), and for Claude or ChatGPT, Allow by name.
 
         Everything variable is escaped: the client's name and redirect come from an open registration.
@@ -268,7 +277,9 @@ class ProviderSignup:
           {f'<div class=err role=alert>{html.escape(email_error)}</div>' if email_error else ''}
           <p class="note hint" style="margin-bottom:16px">To sign back in to the Daash app, a Monday note on your
           training week, and the odd Daash update. Easy to stop.</p>""" if ask_email else ""
-        form = f"""
+        step_html = (f'<p class=note><strong>One step for your watch:</strong> {html.escape(step)}</p>'
+                     if step else "")
+        form = f"""{step_html}
         <form method=post action={self.consent_path} style="margin-top:8px">
           <input type=hidden name=consent value="{html.escape(consent_token)}">
           {email_field}
