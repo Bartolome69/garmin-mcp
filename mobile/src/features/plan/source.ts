@@ -14,11 +14,11 @@ import type { WeekFetcher } from './useWeeks';
  * With sample data (data/sample.ts) it is the sample plan, dated from the device; with a token
  * it is the server's answer or the error.
  */
-export function planSource(coach: boolean): () => Promise<PlanVM> {
-  return async () => {
+export function planSource(coach: boolean): (opts?: { fresh?: boolean }) => Promise<PlanVM> {
+  return async (opts) => {
     if (sampleData()) return sampleIsRemoved() ? noPlanVM(localToday()) : samplePlanVM(localToday(), coach);
     // Everything is free: the server sends everyone the same full plan, so there is nothing to ask for beyond the Coach.
-    return getJson<PlanVM>(`/app/api/v1/plan${coach ? '?coach=1' : ''}`);
+    return getJson<PlanVM>(`/app/api/v1/plan${coach ? '?coach=1' : ''}`, { fresh: opts?.fresh });
   };
 }
 
