@@ -1482,6 +1482,8 @@ function analysisView(d, from, panel = false) {
     parts.push(`<div class="card effect"><span class="tick bg-${esc(d.colour)}">${ICON.check()}</span>
       <span class="stack-tight" style="gap:2px"><span class="strong">${esc(d.effect.head)}</span><span class="meta" style="font-size:13.5px;line-height:1.45">${esc(d.effect.sub)}</span></span></div>`);
   }
+  // How did that feel? (Dec 18): with the Coach on, kept per run and read by the Coach's run review.
+  if (coachOn(d) && d.activity_id && !d.ride) parts.push(`<section class="card pad" id="run-feel" data-feel-where="run">${feelHtml(d.activity_id, "run")}</section>`);
   parts.push(`<div class="actions2">${d.share_url ? `<a class="pill tall" href="${esc(d.share_url)}" target="_blank" rel="noopener">${ICON.share()}Share this ${d.ride ? "ride" : "run"}</a>` : `<span></span>`}${ask.html}</div>`);
   return parts.join("");
 }
@@ -1802,6 +1804,7 @@ async function showRun(id, params) {
     $("screen").innerHTML = analysisView(d, params.get("from"));
     raceViewed(d, seen);
     store.set(LOOKED, "1");
+    if ($("run-feel")) { feelWire($("run-feel")); feelLoad(d.activity_id, () => { const el = $("run-feel"); if (el) el.innerHTML = feelHtml(d.activity_id, "run"); }); }
     const rt = $("race-rows-toggle");
     if (rt) rt.onclick = () => {
       const open = rt.getAttribute("aria-expanded") !== "true";
@@ -1817,6 +1820,80 @@ async function showRun(id, params) {
       $("splits-word").textContent = open ? "Hide" : "Show";
     };
   }, (e) => failed(e.message, () => showRun(id, params)));
+}
+
+// -- How did that feel? (Dec 18) ----------------------------------------------------------
+// Easy, OK, Hard or Very hard and an optional one-line note, kept per run on the server (POST chat/feel) and read by the
+// Coach's run review as the runner's own words. On a run's page with the Coach on, and under the Coach's latest run review.
+// The same four words and the 140-character note as the native app (features/coach/FeelInput.tsx).
+const FEEL_LEVELS = [["easy", "Easy"], ["ok", "OK"], ["hard", "Hard"], ["very_hard", "Very hard"]];
+const FEEL_MAX = 140;
+const FEELS = new Map(); // run id -> {saved: {level, note}, level, note, saving, error}
+
+function feelState(run, seed) {
+  const key = String(run);
+  if (!FEELS.has(key)) {
+    const saved = seed && seed.level ? { level: seed.level, note: seed.note || "" } : null;
+    FEELS.set(key, { saved, level: saved ? saved.level : "", note: saved ? saved.note : "", saving: false, error: "" });
+  }
+  return FEELS.get(key);
+}
+
+function feelHtml(run, where, seed) {
+  const f = feelState(run, seed);
+  const saved = f.saved && f.saved.level === f.level && (f.saved.note || "") === f.note.trim();
+  return `<div class="feel stack-8" data-feel-run="${esc(String(run))}" data-feel-where="${where}">
+    <span class="kicker" id="feel-h-${esc(String(run))}">How did that feel?</span>
+    <div class="pills" role="radiogroup" aria-labelledby="feel-h-${esc(String(run))}">${FEEL_LEVELS.map(([v, l]) =>
+      `<button type="button" class="pill feel-level" role="radio" data-feel-level="${v}" aria-checked="${f.level === v}">${l}</button>`).join("")}</div>
+    ${f.level ? `<input class="field feel-note" type="text" maxlength="${FEEL_MAX}" placeholder="Anything to add? (optional)" aria-label="A note about how it felt, optional" value="${esc(f.note)}" data-feel-note>
+    <div class="pills" style="align-items:center"><button type="button" class="pill" data-feel-save ${saved || f.saving ? "disabled" : ""}>${saved ? "Saved" : f.saving ? "Saving…" : "Save"}</button>
+      <span class="meta" data-feel-count>${f.note.length}/${FEEL_MAX}</span></div>` : ""}
+    ${f.error ? `<span class="meta" role="alert">${esc(f.error)}</span>` : ""}
+    ${saved ? `<span class="meta">The coach will take this into account.</span>` : ""}</div>`;
+}
+
+async function feelLoad(run, redraw) {
+  if (FEELS.has(String(run))) return;
+  try {
+    const r = await api(`chat/feel?activity_id=${encodeURIComponent(run)}`);
+    if (!FEELS.has(String(run))) { feelState(run, r.feel); redraw(); }
+  } catch { /* the empty form stays */ }
+}
+
+// One listener for a block that holds feel forms (the run page's section, the chat log); redraw draws them again.
+function feelWire(root, redraw) {
+  const again = redraw || (() => { const box = root.querySelector("[data-feel-run]"); if (box) root.innerHTML = feelHtml(box.dataset.feelRun, box.dataset.feelWhere); });
+  root.addEventListener("click", async (e) => {
+    const box = e.target.closest("[data-feel-run]");
+    if (!box) return;
+    const f = feelState(box.dataset.feelRun);
+    const level = e.target.closest("[data-feel-level]");
+    if (level) { f.level = level.dataset.feelLevel; f.error = ""; again(); return; }
+    if (!e.target.closest("[data-feel-save]") || !f.level || f.saving) return;
+    f.saving = true; f.error = ""; again();
+    try {
+      const r = await api("chat/feel", { method: "POST", read: true, body: JSON.stringify({ activity_id: Number(box.dataset.feelRun),
+        level: f.level, where: box.dataset.feelWhere === "coach" ? "coach" : "run", ...(f.note.trim() ? { note: f.note.trim() } : {}) }) });
+      f.saved = { level: r.feel.level, note: r.feel.note || "" };
+      f.note = f.saved.note;
+    } catch (err) {
+      if (err instanceof SignedOut) return route();
+      f.error = err.message || "Couldn't save that. Try again.";
+    }
+    f.saving = false; again();
+  });
+  root.addEventListener("input", (e) => {
+    const t = e.target.closest && e.target.closest("[data-feel-note]");
+    if (!t) return;
+    const box = t.closest("[data-feel-run]");
+    const f = feelState(box.dataset.feelRun);
+    f.note = t.value.replace(/\s*\n\s*/g, " ");
+    const count = box.querySelector("[data-feel-count]");
+    if (count) count.textContent = `${f.note.length}/${FEEL_MAX}`;
+    const save = box.querySelector("[data-feel-save]");
+    if (save) { const same = f.saved && f.saved.level === f.level && (f.saved.note || "") === f.note.trim(); save.disabled = !!same; save.textContent = same ? "Saved" : "Save"; }
+  });
 }
 
 // -- edits: the same writes Claude makes --------------------------------------
@@ -5058,8 +5135,31 @@ function chatMessage(m) {
   return `<div class="msg ai">${chatText(m.text)}${m.status === "partial" ? '<span class="meta">(cut off)</span>' : ""}${m.status === "streaming" && m.label ? `<span class="meta">${esc(m.label)}…</span>` : ""}${thumbs}${reason}</div>`;
 }
 
+// The latest reply's follow-up chips and run feel (Dec 18): only while it is the last thing the runner hasn't answered
+// (cards it proposed may follow it), never while a reply is being written. The server sends them on that reply only.
+function chatLatest() {
+  if (CS.busy) return null;
+  for (let i = CS.messages.length - 1; i >= 0; i--) {
+    const m = CS.messages[i];
+    if (m.role === "action" || m.role === "handoff") continue;
+    if (m.role !== "assistant" || m.status !== "done") return null;
+    const chips = Array.isArray(m.followups) ? m.followups.slice(0, 3) : [];
+    return chips.length || m.feel_for ? { chips, feel: m.feel_for || null } : null;
+  }
+  return null;
+}
+
+function chatFollowups() {
+  const l = chatLatest();
+  if (!l) return "";
+  const feel = l.feel && l.feel.activity_id ? `<div class="chat-feel">${feelHtml(l.feel.activity_id, "coach", l.feel)}</div>` : "";
+  const chips = l.chips.length ? `<div class="chips chat-followups">${l.chips.map((c) =>
+    `<button type="button" class="pill chip-starter" data-followup="${esc(c.kind)}" data-text="${esc(c.text)}">${esc(c.text)}</button>`).join("")}</div>` : "";
+  return `<div class="chat-after stack">${feel}${chips}</div>`;
+}
+
 function chatLog() {
-  const items = CS.messages.map(chatMessage).join("");
+  const items = CS.messages.map(chatMessage).join("") + chatFollowups();
   const chips = !CS.messages.length && CS.starters.length
     ? `<div class="chat-empty stack"><span class="meta">Ask Coach about your training, or start with one of these.</span>
        <div class="chips">${CS.starters.map((s) => `<button type="button" class="pill chip-starter" data-starter="${esc(s)}">${esc(s)}</button>`).join("")}</div></div>` : "";
@@ -5106,6 +5206,7 @@ function drawChat() {
   };
   $("chat-new").onclick = chatNew;
   $("chat-log").onclick = chatClick;
+  feelWire($("chat-log"), drawLog);
   $("chat-log").oninput = chatReasonInput;
   $("chat-log").onsubmit = chatReasonSubmit;
   // What was in the box, or Ask the coach's question: there to edit, not sent.
@@ -5204,7 +5305,9 @@ function chatClick(e) {
   const b = e.target.closest("button");
   if (!b) return;
   if (b.dataset.starter) return chatSend(b.dataset.starter, true);
-  if (b.dataset.act === "retry" && CS.last) return chatSend(CS.last.text, CS.last.starter, CS.last.ask);
+  // A follow-up chip (Dec 18): an ordinary message, tagged starter with its kind (the server counts the kind, never the words).
+  if (b.dataset.followup) return chatSend(b.dataset.text, true, null, b.dataset.followup);
+  if (b.dataset.act === "retry" && CS.last) return chatSend(CS.last.text, CS.last.starter, CS.last.ask, CS.last.followup);
   if (b.dataset.act === "confirm" || b.dataset.act === "decline") return chatAction(Number(b.dataset.id), b.dataset.act);
   if (b.dataset.act === "review") {
     // A workout the Coach proposed, opened in the builder to change before it goes (Dec 9).
@@ -5269,9 +5372,9 @@ function sseEvent(raw) {
   try { return { event, data: JSON.parse(data.join("\n") || "{}") }; } catch { return { event, data: {} }; }
 }
 
-async function chatSend(text, starter, ask) {
+async function chatSend(text, starter, ask, followup) {
   if (CS.busy) return;
-  CS.busy = true; CS.error = null; CS.last = { text, starter, ask };
+  CS.busy = true; CS.error = null; CS.last = { text, starter, ask, followup };
   const mine = { id: "u" + Date.now(), role: "user", text, local: true };
   const live = { id: "a" + Date.now(), role: "assistant", text: "", status: "streaming", label: "Thinking", local: true };
   CS.messages.push(mine, live);
@@ -5279,7 +5382,7 @@ async function chatSend(text, starter, ask) {
   try {
     // From Ask the coach: where it was asked and what it's about, so the server counts it
     // (chat_message_sent, source "ask") and the Coach finds the right run or session.
-    const res = await chatPost("chat/send", { text, starter: !!starter,
+    const res = await chatPost("chat/send", { text, starter: !!starter, ...(followup ? { followup } : {}),
       ...(ask ? { source: "ask", where: ask.where, ...(ask.context ? { context: ask.context } : {}) } : {}) });
     if (!res.ok || !(res.headers.get("content-type") || "").includes("event-stream") || !res.body) {
       const b = await res.json().catch(() => ({}));
@@ -5303,7 +5406,11 @@ async function chatSend(text, starter, ask) {
         else if (event === "tool") live.label = data.label;
         else if (event === "pending") CS.messages.push({ id: data.id, role: "action", text: data.text, status: "pending", tool: data.tool, diff: data.diff, workout: data.workout, date: data.date });
         else if (event === "handoff") CS.messages.push({ id: data.id, role: "handoff", text: "", status: "shown", handoff: data });
-        else if (event === "done") { live.status = data.status || "done"; live.text = live.text.trim(); }
+        else if (event === "done") {
+          live.status = data.status || "done"; live.text = live.text.trim();
+          live.followups = Array.isArray(data.followups) ? data.followups : [];
+          live.feel_for = data.feel_for || null;
+        }
         else if (event === "error") { live.status = live.text ? "partial" : "failed"; CS.error = { message: data.message, retry: data.code !== "config" }; }
         drawLog();
       }

@@ -3016,4 +3016,6 @@ everyone, with nothing to buy. The rule for the removal: nothing may lock for an
   `coach_weekly_review_opened {source, applied}`.
 - **Not built: the post-run push nudge.** The app has no push token on the server yet (`settings/push.ts`: nothing calls it
   until `POST /app/api/v1/push-token` exists), so there is nothing to send to. Left for when native push is wired.
+- **Both apps.** The PWA (garmin_mcp/app/app.js) draws the same chips under the latest reply and the same feel form,
+  under a run review and on a run's page with the Coach on (tests/app_coach_followups_test.js).
 - **PostHog.** Only the four small events above; never message text, notes, feel notes or replies.

@@ -1061,6 +1061,13 @@ body.kb nav.tabs { display: none; }
 .chat-handoff { align-self: stretch; }
 .chat-handoff .pills { flex-wrap: wrap; }
 .chat-empty .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Dec 18: follow-up chips under the latest reply, and How did that feel? (in Coach and on a run's page). */
+.chat-followups { display: flex; flex-wrap: wrap; gap: 8px; }
+.chat-after { margin-top: 4px; }
+.feel .pills { flex-wrap: wrap; }
+.feel-level[aria-checked="true"] { background: var(--ink); color: var(--ground); border-color: var(--ink); font-weight: 600; }
+.feel-note { width: 100%; }
+.feel .pills > [data-feel-save] { flex: 0 0 auto; padding: 0 22px; }
 .chip-starter { height: auto; min-height: 40px; padding: 8px 14px; white-space: normal; text-align: left; font-size: 14px; }
 .chat-bar { position: fixed; left: 0; right: 0; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 6; background: var(--ground);
   border-top: 1px solid var(--hairline); padding: 10px 16px; }

@@ -248,6 +248,7 @@ jobs:
           node tests/card_test.js
           node tests/card2_test.js
           node tests/app_ask_test.js
+          node tests/app_coach_followups_test.js
           node tests/app_not100_test.js
           node tests/app_run_extra_test.js
           node tests/app_run_strides_test.js
