@@ -1,0 +1,358 @@
+"""Signing up, and back in, with Intervals.icu alone (garmin_mcp/intervals_signup.py, provider_signup.py).
+
+Runs against the same stand-in Intervals.icu as tests/intervals_test.py
+(imported from it: made-up data in the documented shapes, nothing reaches the
+internet).
+
+What has to hold:
+- off by default: no "Continue with Intervals.icu" anywhere, /intervals/signup is a 404;
+- invite: /connect?intervals=<word> turns it on in that browser only; open shows it to everyone;
+- a sign-up from Claude: Intervals.icu's page (client id, Daash's one redirect,
+  read-only scopes, S256), back to the callback the Connect card uses, then an
+  account keyed on the athlete id (route and provider 'intervals', no Garmin
+  session, no athlete name kept), the email asked on the Allow page, then
+  Claude's token is the new account's;
+- the same Intervals.icu account again finds the same Daash account; a browser
+  no longer invited can't make one (and the grant is revoked);
+- what the account reads: Intervals.icu's activities alone (with a Garmin stub
+  named, since there's no Garmin list), one activity with its laps, its night,
+  Daash's own readiness from its sleep, HRV and load, the connection status;
+  everything else is a plain sentence; only those tools are listed, with its
+  own instructions; credited to Intervals.icu;
+- the app's screens answer for it; Intervals.icu can't be disconnected on its
+  own; deleting the account revokes at Intervals.icu;
+- Suunto's sign-up still works beside it (tests/suunto_signup_test.py), and
+  Garmin accounts see nothing new.
+
+    .venv/bin/python tests/intervals_signup_test.py
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import os
+import re
+import secrets
+import sys
+import time
+from datetime import timedelta
+from pathlib import Path
+from urllib.parse import parse_qs, quote, urlencode, urlparse
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from tests import intervals_test as base  # noqa: E402  (the stand-in Intervals.icu, settings and helpers)
+
+import anyio  # noqa: E402
+
+from garmin_mcp import hosted, intervals_signup, native, oauth, official, providers, server, store  # noqa: E402
+from garmin_mcp import session as session_mod  # noqa: E402
+from garmin_mcp.providers import intervals  # noqa: E402
+from starlette.testclient import TestClient  # noqa: E402
+
+CLAUDE = "https://claude.ai/api/mcp/auth_callback"
+STAND_IN, check, failures = base.STAND_IN, base.check, base.failures
+APP = hosted.build_app()
+LAST: dict = {}
+
+
+def client() -> TestClient:
+    return TestClient(APP, base_url="http://localhost", follow_redirects=False)
+
+
+def register(redirect: str) -> str:
+    r = client().post("/register", json={"client_name": "Claude", "redirect_uris": [redirect],
+                                         "grant_types": ["authorization_code", "refresh_token"],
+                                         "response_types": ["code"], "token_endpoint_auth_method": "none"})
+    return r.json()["client_id"]
+
+
+def start(client_id: str, redirect: str) -> tuple[str, str]:
+    verifier = secrets.token_urlsafe(48)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+    r = client().get("/authorize?" + urlencode({
+        "response_type": "code", "client_id": client_id, "redirect_uri": redirect, "code_challenge": challenge,
+        "code_challenge_method": "S256", "state": "st"}))
+    return parse_qs(urlparse(r.headers["location"]).query)["flow"][0], verifier
+
+
+def to_intervals(c: TestClient, flow: str) -> tuple[int, str]:
+    r = c.get(f"/intervals/signup?flow={quote(flow)}")
+    q = {k: v[0] for k, v in parse_qs(urlparse(r.headers.get("location", "")).query).items()}
+    LAST["page"] = q
+    STAND_IN.challenge = q.get("code_challenge")
+    return r.status_code, q.get("state", "")
+
+
+def back(c: TestClient, state: str, code: str = "good-code"):
+    return c.get(f"/app/connect/intervals/callback?code={code}&state={quote(state)}")
+
+
+def consent_of(body: str) -> str:
+    found = re.search(r'name=consent value="([^"]+)"', body)
+    return found.group(1) if found else ""
+
+
+def token_for(location: str, client_id: str, redirect: str, verifier: str) -> str:
+    code = parse_qs(urlparse(location).query).get("code", [""])[0]
+    r = client().post("/token", data={"grant_type": "authorization_code", "code": code, "redirect_uri": redirect,
+                                      "client_id": client_id, "code_verifier": verifier})
+    return r.json().get("access_token", "")
+
+
+def subject_of(access: str) -> str:
+    row = store.load_oauth_token(access, "access")
+    return row["subject"] if row else ""
+
+
+def as_account(user_token: str, fn):
+    user = store.get_user(user_token)
+    t1 = official.use(user_token)
+    t2 = session_mod.use_session(hosted.session_for(user_token))
+    t3 = providers.use(user.default_provider if user else None)
+    try:
+        return anyio.run(fn)
+    finally:
+        providers.reset(t3)
+        session_mod.reset_session(t2)
+        official.reset(t1)
+
+
+def settings(mode: str | None, word: str | None = None) -> None:
+    for k, v in (("INTERVALS_SIGNUP", mode), ("INTERVALS_SIGNUP_INVITE", word)):
+        if v is None:
+            os.environ.pop(k, None)
+        else:
+            os.environ[k] = v
+
+
+def nights(days: int) -> list[dict]:
+    """A month and more of wellness: sleep, HRV and resting HR every night up to today."""
+    out = []
+    for i in range(days, -1, -1):
+        d = base.TODAY - timedelta(days=i)
+        out.append({"id": d.isoformat(), "sleepSecs": 25200 + (i % 5) * 600, "hrv": 58.0 + (i % 7),
+                    "restingHR": 47, "sleepScore": 78})
+    return out
+
+
+def main() -> int:
+    claude_id = register(CLAUDE)
+    garmin_token, garmin_headers = base.person("garmin-runner@example.com")
+    base.garmin_run()
+
+    print("off by default")
+    settings(None)
+    c = client()
+    flow, _ = start(claude_id, CLAUDE)
+    page = c.get(f"/connect?flow={quote(flow)}").text
+    check("off: the Connect page has no Intervals.icu button", "Continue with Intervals.icu" not in page)
+    check("off: /intervals/signup is a 404", to_intervals(c, flow)[0] == 404)
+
+    print("the invite")
+    settings("invite", "cadence-77")
+    r = c.get("/connect?intervals=wrong")
+    check("a wrong word: a 404 page and no cookie",
+          r.status_code == 404 and intervals_signup.INVITE_COOKIE not in r.cookies)
+    r = c.get("/connect?intervals=cadence-77")
+    cookie = r.cookies.get(intervals_signup.INVITE_COOKIE, "")
+    check("the right word: says so, sets a cookie that isn't the word",
+          r.status_code == 200 and "Intervals.icu sign-in is on" in r.text and cookie and "cadence-77" not in cookie)
+    page = c.get(f"/connect?flow={quote(flow)}").text
+    check("in that browser, the Connect page offers Continue with Intervals.icu for this request",
+          f'href="/intervals/signup?flow={quote(flow, safe="")}"' in page and "COROS" in page
+          and page.index("Continue with Intervals.icu") < page.index("</main>"))
+    check("another browser still sees nothing",
+          "Continue with Intervals.icu" not in client().get(f"/connect?flow={quote(flow)}").text)
+    check("the Suunto invite word doesn't turn Intervals.icu on (separate cookies)",
+          intervals_signup.INVITE_COOKIE != "daash_suunto")
+    check("offer shown is counted per provider",
+          any(e["event"] == "intervals_offer_shown" for e in base.SENT))
+
+    print("signing up from Claude")
+    code, state = to_intervals(c, flow)
+    q = LAST["page"]
+    check("Continue with Intervals.icu: its page, Daash's client id and one redirect, read-only scopes, S256",
+          code == 302 and q.get("client_id") == "daash-test" and q.get("scope") == "ACTIVITY:READ,WELLNESS:READ"
+          and q.get("redirect_uri") == "https://daash.run/app/connect/intervals/callback"
+          and q.get("code_challenge_method") == "S256" and len(state) > 20, str(q))
+    r = c.get(f"/app/connect/intervals/callback?error=access_denied&state={quote(state)}")
+    check("cancelled at Intervals.icu: nothing kept, try again offered, no account",
+          "nothing was kept" in r.text and "Try again with Intervals.icu" in r.text
+          and not store.provider_users("intervals", "i42"), r.text[:300])
+    flow, verifier = start(claude_id, CLAUDE)
+    _, state = to_intervals(c, flow)
+    r = back(c, state)
+    accounts = store.provider_users("intervals", "i42")
+    who = accounts[0] if accounts else ""
+    user = store.get_user(who) if who else None
+    check("back from Intervals.icu: one new account keyed on the athlete id, provider and route 'intervals'",
+          len(accounts) == 1 and user is not None and user.default_provider == "intervals"
+          and store.route_of(who) == "intervals" and not store.has_connect(who)
+          and user.email_masked == "Intervals.icu account", f"{accounts} {user}")
+    conn = store.provider_connection(who, "intervals") if who else None
+    check("the token is stored, the athlete's name isn't",
+          conn is not None and conn.credentials.get("access_token") == "tok-1"
+          and "Test Athlete" not in json.dumps(conn.credentials), str(conn and conn.credentials))
+    check("the code was swapped with the secret and the PKCE verifier",
+          STAND_IN.token_forms[-1].get("client_secret") == "s3cret" and STAND_IN.token_forms[-1].get("code_verifier"))
+    check("the Allow page: Intervals.icu approved, names Claude, asks for the email",
+          "Intervals.icu approved. Claude will be able to read your activities" in r.text and "name=email" in r.text,
+          r.text[-600:])
+    consent = consent_of(r.text)
+    r = c.post("/intervals/consent", data={"consent": consent, "decision": "allow",
+                                           "email": "garmin-runner@example.com"})
+    check("an email that already has a Garmin account: said plainly, not joined",
+          "already has a Daash account" in r.text and "connect Intervals.icu under You" in r.text
+          and store.email_for(who) is None)
+    r = c.post("/intervals/consent", data={"consent": consent, "decision": "allow", "email": "coros-friend@example.com"})
+    loc = r.headers.get("location", "")
+    check("Allow with an email: back to Claude with a code", r.status_code == 303 and loc.startswith(CLAUDE), loc)
+    access = token_for(loc, claude_id, CLAUDE, verifier)
+    check("Claude's token is the new Intervals.icu account's", access and subject_of(access) == who)
+    connected = [e for e in base.SENT if e["event"] == "connector_connected"
+                 and e["properties"].get("login_route") == "intervals"]
+    check("connector_connected says intervals and Claude, and carries no athlete id",
+          connected and connected[-1]["properties"].get("app") == "Claude" and "i42" not in json.dumps(connected[-1]))
+
+    print("signing back in")
+    flow, verifier = start(claude_id, CLAUDE)
+    _, state = to_intervals(c, flow)
+    r = back(c, state)
+    check("the same Intervals.icu account again: the same Daash account",
+          store.provider_users("intervals", "i42") == [who] and "name=email" not in r.text and consent_of(r.text))
+    r = c.post("/intervals/consent", data={"consent": consent_of(r.text), "decision": "allow"})
+    check("and Claude gets the same account", subject_of(token_for(r.headers["location"], claude_id, CLAUDE, verifier)) == who)
+    app_redirect = oauth.app_callback()
+    if app_redirect:
+        flow, _ = start(oauth.APP_CLIENT_ID, app_redirect)
+        _, state = to_intervals(c, flow)
+        r = back(c, state)
+        check("from the Daash app, signed up before: straight back to the app",
+              r.status_code == 303 and r.headers.get("location", "").startswith(app_redirect), str(r.status_code))
+
+    print("only for invited browsers")
+    flow, _ = start(claude_id, CLAUDE)
+    _, state = to_intervals(c, flow)
+    os.environ["INTERVALS_SIGNUP_INVITE"] = "new-word"
+    STAND_IN.revoked.clear()
+    # Another athlete, from a browser that is no longer invited.
+    handler_post = base.Handler.do_POST
+
+    def other_athlete(self):  # the token answer names a different athlete
+        u = urlparse(self.path)
+        if u.path != "/api/oauth/token":
+            return handler_post(self)
+        self.rfile.read(int(self.headers["Content-Length"]))
+        return self._send(200, {"token_type": "Bearer", "access_token": "tok-1", "scope": "ACTIVITY:READ,WELLNESS:READ",
+                                "athlete": {"id": "i99", "name": "Someone"}})
+    base.Handler.do_POST = other_athlete
+    try:
+        r = back(c, state)
+    finally:
+        base.Handler.do_POST = handler_post
+    check("a new athlete from a browser no longer invited: nothing made, revoked at Intervals.icu",
+          "open yet" in r.text and not store.provider_users("intervals", "i99") and STAND_IN.revoked, r.text[-300:])
+    settings("open")
+    check("open: everyone sees it", "Continue with Intervals.icu" in client().get(f"/connect?flow={quote(flow)}").text)
+    settings("invite", "cadence-77")
+
+    print("what an Intervals.icu account reads")
+    intervals.BUDGET.clear()
+    server.INTERVALS.forget(who)
+    got = as_account(who, lambda: server.get_activities())
+    ids = [a.get("activity_id") for a in got.get("activities", [])]
+    check("get_activities: Intervals.icu's activities alone, no Garmin runs, marked Intervals.icu",
+          set(ids) == {"i1001", "i1002"} and got.get("source") == "Intervals.icu" and 9001 not in ids
+          and all(a.get("provider") == "intervals" for a in got["activities"]), json.dumps(got)[:400])
+    words = got.get("intervals") or ""
+    check("with no Garmin list, Garmin and Strava stubs are both named: sync the watch directly",
+          "Garmin Connect" in words and "Strava" in words and "directly" in words, words)
+    one = as_account(who, lambda: server.get_activity_details("i1002"))
+    check("get_activity_details: one activity with its laps", one.get("splits_count") == 3, json.dumps(one)[:300])
+    check("an id that isn't Intervals.icu's: a plain sentence",
+          "No Intervals.icu activity" in as_account(who, lambda: server.get_activity_details(9001)).get("error", ""))
+    night = as_account(who, lambda: server.get_sleep_data(base.RUN_DAY.isoformat()))
+    check("get_sleep_data: Intervals.icu's night (sleep, HRV, resting HR)",
+          night.get("provider") == "intervals" and night.get("total_sleep") == "7:15:00"
+          and night.get("average_hrv_ms") == 61.4 and night.get("resting_heart_rate") == 46, str(night))
+    empty = as_account(who, lambda: server.get_sleep_data((base.TODAY - timedelta(days=40)).isoformat()))
+    check("a night Intervals.icu doesn't have: says so", "has no sleep" in empty.get("note", ""), str(empty))
+
+    STAND_IN.wellness = lambda: nights(62)
+    server.INTERVALS.forget(who)
+    ready = as_account(who, lambda: server.get_readiness())
+    dr = ready.get("daash_readiness") or {}
+    check("get_readiness: Daash's own call from Intervals.icu's sleep, HRV and load, all three read",
+          dr.get("call") in ("push", "hold", "back_off") and "missing" not in dr.get("summary", "")
+          and {s["signal"] for s in dr.get("signals", [])} == {"sleep", "hrv", "load"}
+          and ready.get("last_night", {}).get("provider") == "intervals", json.dumps(ready)[:600])
+    inputs = as_account(who, lambda: native._readiness_inputs(base.TODAY, True))
+    check("the app's readiness for it reads Intervals.icu alone: nights, HRV and a load for every day",
+          len(inputs["sleep"]) >= 28 and len(inputs["hrv"]) >= 60 and len(inputs["load"]) == 30
+          and sum(inputs["load"].values()) > 0, str({k: len(v) for k, v in inputs.items() if k != "at"}))
+    status = as_account(who, lambda: server.get_connection_status())
+    check("get_connection_status: connected to Intervals.icu",
+          status.get("logged_in") is True and status.get("via") == "Intervals.icu", str(status)[:300])
+    plan = as_account(who, lambda: server.get_plan())
+    check("a tool Intervals.icu can't answer (get_plan): the plain sentence, not a failed Garmin call",
+          plan.get("error") == intervals.NOT_ON_INTERVALS, str(plan)[:300])
+    daily = as_account(who, lambda: server.get_daily_summary())
+    check("and get_daily_summary the same", daily.get("error") == intervals.NOT_ON_INTERVALS, str(daily)[:300])
+
+    async def listed() -> tuple[set, str]:
+        tools = await server.mcp._mcp_server.list_tools() if hasattr(server.mcp, "_mcp_server") else await server.mcp.list_tools()
+        return {t.name for t in tools}, server.mcp._mcp_server.instructions if hasattr(server.mcp, "_mcp_server") else ""
+    names, said = as_account(who, listed)
+    check("only the tools that answer are listed, and its instructions are Intervals.icu's",
+          names == server.INTERVALS_TOOLS and (not said or "Intervals.icu account" in said), f"{sorted(names)} {said[:80]}")
+    garmin_names, _ = as_account(garmin_token, listed)
+    check("a Garmin account's tool list is untouched", "get_plan" in garmin_names and len(garmin_names) > 10)
+    check("credited to Intervals.icu", as_account(who, lambda: server._credit("get_activities", {})) == "Intervals.icu")
+    check("one activity credited to its own watch",
+          as_account(who, lambda: server._credit("get_activity_details", one)) == "COROS PACE 3 via Intervals.icu")
+
+    print("the app, disconnect and delete")
+    app_token = secrets.token_urlsafe(24)
+    store.save_oauth_token(app_token, kind="access", client_id="daash-app", subject=who, scopes="", resource=None,
+                           expires_at=int(time.time()) + 3600)
+    h = {"Authorization": f"Bearer {app_token}"}
+    statuses = {path: client().get(path, headers=h).status_code for path in
+                ("/app/api/today", "/app/api/plan", "/app/api/you", "/app/api/providers")}
+    check("the app's screens answer for it (no server errors)", all(s < 500 for s in statuses.values()), str(statuses))
+    today = client().get("/app/api/today", headers=h).json()
+    check("its Today screen reads from Intervals.icu, never Garmin",
+          "Intervals.icu" in json.dumps(today) and "Garmin" not in json.dumps(today), json.dumps(today)[:400])
+    you = client().get("/app/api/you", headers=h).json()
+    check("its You screen names the watch via Intervals.icu", "via Intervals.icu" in json.dumps(you), json.dumps(you)[:400])
+    cards = client().get("/app/api/providers", headers=h).json().get("providers", [])
+    check("its You screen shows Intervals.icu, live, without the flag",
+          [(p["name"], p["state"]) for p in cards] == [("intervals", "live")], str(cards))
+    r = client().post("/app/api/providers/intervals/disconnect", headers=h, json={})
+    check("Intervals.icu can't be disconnected on its own: it's how the account signs in",
+          r.status_code == 409 and store.provider_connection(who, "intervals") is not None)
+    STAND_IN.revoked.clear()
+    r = client().post("/app/api/you/delete", headers=h, json={"confirm": "delete"})
+    check("deleting the account: revoked at Intervals.icu, account and link gone",
+          r.status_code == 200 and STAND_IN.revoked and store.get_user(who) is None
+          and not store.provider_users("intervals", "i42"), f"{r.status_code} {STAND_IN.revoked}")
+
+    print("Garmin accounts")
+    plain = base.activities(garmin_token)
+    check("a Garmin account's get_activities is as before", all("provider" not in a for a in plain["activities"]))
+    check("Garmin is still everyone's default", providers.resolve(None) == "garmin" and store.route_of(garmin_token) is None)
+    check("keep-alive skips Intervals.icu accounts too", "intervals" in store.NO_CONNECT_ROUTES)
+    base.HTTPD.shutdown()
+    print()
+    if failures:
+        print(f"{len(failures)} failed: {', '.join(failures)}")
+        return 1
+    print("all checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

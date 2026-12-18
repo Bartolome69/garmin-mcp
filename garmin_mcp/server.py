@@ -259,6 +259,22 @@ _SUUNTO_INSTRUCTIONS = (
     "the figures, never Garmin. Reply in the language the user writes in."
 )
 SUUNTO_TOOLS = {"get_activities", "get_activity_details", "get_sleep_data", "get_readiness", "get_connection_status"}
+# Dec 17: an Intervals.icu-only account (signed up with Intervals.icu, no Garmin), the same way.
+_INTERVALS_INSTRUCTIONS = (
+    "The user's own Intervals.icu account: their watch (COROS, Polar, Wahoo, Suunto or another) syncs to "
+    "Intervals.icu, and Daash reads it from there. Reads: activities (get_activities) and one activity with "
+    "its laps or intervals (get_activity_details), sleep, HRV and resting heart rate as Intervals.icu "
+    "records them (get_sleep_data), and whether to go hard today (get_readiness: Daash's own Push, Hold or "
+    "Back off from their sleep, HRV and training load against their own range). Daash can't put workouts or "
+    "plans on their watch or read a training calendar yet: for a plan, write it out in the chat. Credit "
+    "the watch and Intervals.icu for the figures (an answer's credit says how), and Garmin only where the "
+    "credit names a Garmin device. Activities Intervals.icu got from Strava can't be shared: if an answer "
+    "says so, tell them to sync their watch to Intervals.icu directly. Reply in the language the user writes in."
+)
+INTERVALS_TOOLS = SUUNTO_TOOLS
+# The instructions and tools for an account signed up with a provider alone, by provider.
+_PROVIDER_ONLY = {"suunto": (lambda: _SUUNTO_INSTRUCTIONS, SUUNTO_TOOLS),
+                  "intervals": (lambda: _INTERVALS_INSTRUCTIONS, INTERVALS_TOOLS)}
 # Set per request by the hosted server: whether the person asking has only
 # Garmin's official API behind them.
 _ALONE: ContextVar[bool] = ContextVar("daash_official_alone", default=False)
@@ -333,8 +349,9 @@ class _Instructions:
     def __get__(self, obj: Any, objtype: Any = None) -> Any:
         if obj is None:
             return self
-        if providers.current_name() == "suunto":
-            return _SUUNTO_INSTRUCTIONS
+        only = _PROVIDER_ONLY.get(providers.current_name())
+        if only:
+            return only[0]()
         return _OFFICIAL_INSTRUCTIONS if _ALONE.get() else obj.__dict__.get("_daash_instructions")
 
     def __set__(self, obj: Any, value: Any) -> None:
@@ -354,8 +371,9 @@ class _Server(MCPServer):
         crew_on = crews.available()
         alone = _ALONE.get()
         cards = _CARDS.get()
-        if providers.current_name() == "suunto":
-            return [tool for tool in tools if tool.name in SUUNTO_TOOLS]
+        only = _PROVIDER_ONLY.get(providers.current_name())
+        if only:
+            return [tool for tool in tools if tool.name in only[1]]
         return [
             _with_description(tool, preview_on=on, alone=alone, cards=cards)
             for tool in tools
@@ -1619,6 +1637,10 @@ PROVIDER_READERS = {"intervals": INTERVALS, "suunto": SUUNTO}
 # sent; every other tool's Garmin call reaches SUUNTO.run, which answers a plain
 # sentence (NotOnSuunto). Garmin accounts never name 'suunto', so nothing changes for them.
 providers.register(SUUNTO)
+# Dec 17: registered too, for an Intervals.icu-only account (users.default_provider 'intervals', made
+# only by intervals_signup.py). Its tools read through INTERVALS (_on_intervals); every other tool's
+# Garmin call reaches IntervalsOnly.run, which answers a plain sentence (NotOnIntervals).
+providers.register(intervals_mod.IntervalsOnly())
 if intervals_mod.configured():
     provider_catalog.register_connector("intervals", intervals_mod.IntervalsConnector())
 if suunto_mod.configured():
@@ -1628,6 +1650,13 @@ if suunto_mod.configured():
 def _on_suunto() -> str | None:
     """The person's token when this request is a Suunto-only account's (phase 2), else None."""
     if providers.current_name() != suunto_mod.NAME:
+        return None
+    return official.current() or None
+
+
+def _on_intervals() -> str | None:
+    """The person's token when this request is an Intervals.icu-only account's, else None."""
+    if providers.current_name() != intervals_mod.NAME:
         return None
     return official.current() or None
 
@@ -1706,6 +1735,9 @@ async def _credit(name: str, result: dict[str, Any]) -> str:
     from several people's devices, and whenever the model isn't known."""
     if name == "get_crew":
         return share.attribution(None)
+    if _on_intervals() and name != "get_activity_details":
+        # An Intervals.icu-only account: its own watch's figures, by way of Intervals.icu.
+        return "Intervals.icu"
     if _on_suunto():
         # A Suunto-only account's figures are Suunto's: never credited to Garmin.
         device = result.get("device") if name == "get_activity_details" else None
@@ -2142,6 +2174,8 @@ async def _sleep_day(date: str | None = None) -> dict[str, Any]:
     if _on_suunto():
         return await _suunto_night(day) or {"date": day, "provider": "suunto", "source": "Suunto",
                                             "note": SUUNTO_NO_NIGHT}
+    if (intervals_user := _on_intervals()):
+        return await _intervals_night(intervals_user, day)
     garmin_user = _official_only()
     if garmin_user:
         raw = await anyio.to_thread.run_sync(official_data.connect_sleep, garmin_user, day)
@@ -2177,6 +2211,44 @@ async def _suunto_night(day: str) -> dict[str, Any] | None:
     d = date_cls.fromisoformat(day)
     nights = await anyio.to_thread.run_sync(SUUNTO.nights, user_token, d, d)
     return suunto_mod.sleep_shape(nights[d]) if d in nights else None
+
+
+INTERVALS_NO_NIGHT = ("Intervals.icu has no sleep for the night ending on this day. Sleep reaches Intervals.icu "
+                     "when the watch's own app shares it there (Settings, Connections in Intervals.icu); a night "
+                     "without the watch worn has none.")
+
+
+async def _intervals_wellness(user_token: str, oldest: date_cls, newest: date_cls) -> dict[str, dict[str, Any]]:
+    """Intervals.icu's wellness records by day (YYYY-MM-DD), oldest to newest; {} when not granted."""
+    conn = INTERVALS.connected(user_token)
+    if conn is None or not intervals_mod.granted(conn.credentials, "WELLNESS"):
+        return {}
+    rows = await anyio.to_thread.run_sync(lambda: INTERVALS.remembered(
+        ("wellness", oldest.isoformat(), newest.isoformat()), intervals_mod.WELLNESS_MEMORY,
+        lambda c: c.wellness(oldest, newest)))
+    return {str(r.get("id")): r for r in rows if r.get("id")}
+
+
+async def _intervals_night(user_token: str, day: str) -> dict[str, Any]:
+    """get_sleep_data for an Intervals.icu-only account: the day's wellness record's sleep, HRV and resting HR."""
+    d = date_cls.fromisoformat(day)
+    try:
+        days = await _intervals_wellness(user_token, d, d)
+    except intervals_mod.IntervalsError as exc:
+        return _intervals_failed(user_token, exc)
+    night = intervals_mod.night_shape(days[day]) if day in days else None
+    return night or {"date": day, "provider": "intervals", "source": "Intervals.icu", "note": INTERVALS_NO_NIGHT}
+
+
+def _intervals_failed(user_token: str, exc: Exception) -> dict[str, Any]:
+    """An Intervals.icu read that failed, in words, with the card marked when the grant is gone."""
+    from . import provider_routes
+
+    kind = getattr(exc, "kind", "error")
+    provider_routes.provider_failed(user_token, "intervals", kind, str(exc) if kind == "auth_revoked" else None)
+    if kind == "auth_revoked":
+        return {"error": "Intervals.icu no longer accepts Daash's access. Sign in with Intervals.icu again to reconnect."}
+    return {"error": "Intervals.icu couldn't be read just now. Try again in a few minutes."}
 
 
 def _sleep_shape(day: str, raw: dict[str, Any], spo2: dict[str, Any]) -> dict[str, Any]:
@@ -2436,6 +2508,8 @@ async def get_activities(
 
     if (suunto_user := _on_suunto()):
         return await _suunto_activities(suunto_user, limit, start_date, end_date)
+    if (intervals_user := _on_intervals()):
+        return await _intervals_activities(intervals_user, limit, start_date, end_date)
 
     garmin_user = _official_only()
     if garmin_user:
@@ -2493,7 +2567,8 @@ def _garmin_merge_key(raw: dict[str, Any]) -> dict[str, Any]:
             "distance_m": raw.get("distance"), "duration_s": raw.get("duration")}
 
 
-async def _intervals_rows(user_token: str, start: str | None, end: str | None, limit: int) -> dict[str, Any] | None:
+async def _intervals_rows(user_token: str, start: str | None, end: str | None, limit: int,
+                          stub_garmin: bool = False) -> dict[str, Any] | None:
     """Intervals.icu's activities for get_activities: merge keys, summaries and words. None when not connected.
 
     A stub (an activity Intervals.icu may not share) is never shown as a run:
@@ -2514,12 +2589,15 @@ async def _intervals_rows(user_token: str, start: str | None, end: str | None, l
     except intervals_mod.IntervalsError as exc:
         from . import provider_routes
         provider_routes.provider_failed(user_token, "intervals", exc.kind, str(exc) if exc.kind == "auth_revoked" else None)
-        return {"keys": [], "summaries": [], "failed": (str(exc) if exc.kind == "auth_revoked" else
-                                                        "Intervals.icu couldn't be read just now, so this list is Garmin's alone.")}
+        return {"keys": [], "summaries": [], "failed": (
+            str(exc) if exc.kind == "auth_revoked" else
+            "Intervals.icu couldn't be read just now. Try again in a few minutes." if stub_garmin else
+            "Intervals.icu couldn't be read just now, so this list is Garmin's alone.")}
     stubs = [r for r in rows if intervals_mod.is_stub(r)]
     real = [r for r in rows if not intervals_mod.is_stub(r)]
+    # Garmin's stubs are in Garmin's own list, unless there is no Garmin (an Intervals.icu-only account).
     hidden_sources = [intervals_mod.stub_source(r) for r in stubs
-                      if str(r.get("source") or "").upper() not in ("GARMIN_CONNECT", "GARMIN")]
+                      if stub_garmin or str(r.get("source") or "").upper() not in ("GARMIN_CONNECT", "GARMIN")]
     return {"keys": [intervals_mod.merge_key(r) for r in real],
             "summaries": [intervals_mod.summarise_activity(r) for r in real],
             "stub_note": intervals_mod.stub_note(hidden_sources) if hidden_sources else None}
@@ -2551,6 +2629,29 @@ async def _suunto_activities(user_token: str, limit: int, start_date: str | None
         "truncated": len(rows) > len(shown) or None, "activities": shown, "source": "Suunto",
         "note": ("Summaries only: Suunto shares no laps or splits with Daash yet." if shown else
                  "No Suunto workouts in this window yet. " + SUUNTO_ARRIVAL),
+    })
+
+
+async def _intervals_activities(user_token: str, limit: int, start_date: str | None,
+                                end_date: str | None) -> dict[str, Any]:
+    """get_activities for an Intervals.icu-only account: Intervals.icu's activities alone, newest first."""
+    start = parse_date(start_date) if start_date else None
+    end = (parse_date(end_date) if end_date else parse_date("today")) if start_date else None
+    got = await _intervals_rows(user_token, start, end, limit, stub_garmin=True)
+    if got is None:
+        return {"error": "Intervals.icu isn't connected to this account any more. Sign in with Intervals.icu "
+                         "again to reconnect."}
+    if got.get("failed"):
+        return {"error": got["failed"]}
+    rows = got["summaries"]
+    shown = rows[:limit]
+    return drop_empty({
+        "count": len(shown), "window": {"from": start, "to": end} if start else None,
+        "truncated": len(rows) > len(shown) or None, "activities": shown, "source": "Intervals.icu",
+        "intervals": got.get("stub_note"),
+        "note": (None if shown else
+                 "No activities on Intervals.icu in this window. Check the watch's own app shares activities "
+                 "with Intervals.icu (Settings, Connections in Intervals.icu)."),
     })
 
 
@@ -2807,6 +2908,9 @@ async def get_activity_details(activity_id: int | str) -> dict[str, Any]:
     intervals_run = await _intervals_activity(str(activity_id).strip())
     if intervals_run is not None:
         return intervals_run
+    if _on_intervals():
+        return {"error": f"No Intervals.icu activity {str(activity_id).strip()!r}: use an activity_id from "
+                         "get_activities (they start with i)."}
     suunto_run = await _suunto_workout(str(activity_id).strip())
     if suunto_run is not None:
         return suunto_run
@@ -5515,6 +5619,30 @@ async def _suunto_readiness(user_token: str, day: str) -> dict[str, Any]:
     })
 
 
+async def _intervals_readiness(user_token: str, day: str) -> dict[str, Any]:
+    """Daash's own Push / Hold / Back off for an Intervals.icu-only account, from Intervals.icu's sleep,
+    HRV and activities (the same engine as the app's readiness: native.intervals_readiness_inputs)."""
+    from . import native
+    from .domain import readiness as readiness_domain
+
+    today = date_cls.fromisoformat(day)
+    try:
+        sleep, hrv, load, nights = await native.intervals_readiness_inputs(user_token, today)
+    except intervals_mod.IntervalsError as exc:
+        return _intervals_failed(user_token, exc)
+    r = readiness_domain.decide(today=today, sleep=sleep, hrv=hrv, load=load)
+    return drop_empty({
+        "date": day, "provider": "intervals", "source": "Intervals.icu",
+        "daash_readiness": {"call": r.decision, "word": r.word, "summary": r.summary,
+                            "signals": [{"signal": sig.key, "status": sig.status, "said": sig.words}
+                                        for sig in r.signals]},
+        "last_night": intervals_mod.night_shape(nights[day]) if day in nights else None,
+        "note": ("Daash's own read, each signal against this person's own range: sleep against their usual, "
+                 "HRV (as Intervals.icu records it) against their usual, and the last 7 days' training against "
+                 "the last 28." + ("" if r.decision else " " + INTERVALS_NO_NIGHT)),
+    })
+
+
 @mcp.tool()
 @tool_errors
 async def get_readiness(
@@ -5545,6 +5673,8 @@ async def _readiness_day(date: str | None = None, *, in_range: bool = False) -> 
     day = parse_date(date)
     if (suunto_user := _on_suunto()):
         return await _suunto_readiness(suunto_user, day)
+    if (intervals_user := _on_intervals()):
+        return await _intervals_readiness(intervals_user, day)
     client = _official_client()
     if client is not None and client.alone:
         # Garmin's readiness score isn't shared through the official API; its
@@ -6622,6 +6752,18 @@ async def get_connection_status() -> dict[str, Any]:
     usable. Never returns the password or the cached token itself. Also
     where Daash's app is (https://daash.run/app) and how to back Daash.
     """
+    if (intervals_user := _on_intervals()):
+        conn = INTERVALS.connected(intervals_user)
+        status = {"logged_in": conn is not None, "via": "Intervals.icu",
+                  "since": time.strftime("%Y-%m-%d", time.gmtime(conn.created_at)) if conn else None,
+                  "what_to_expect": ("Connected to Intervals.icu. Daash reads activities with their laps, sleep, "
+                                     "HRV and resting heart rate as they reach Intervals.icu from the watch's own "
+                                     "app; it can't put workouts on the watch or read a training calendar yet. "
+                                     "Activities Intervals.icu got from Strava can't be shared: sync the watch "
+                                     "to Intervals.icu directly.") if conn else
+                                    "Intervals.icu no longer accepts Daash's access. Sign in with Intervals.icu "
+                                    "again to reconnect."}
+        return {**drop_empty(status), "daash_app": app_info("get_connection_status"), "support_daash": support.about()}
     if (suunto_user := _on_suunto()):
         conn = SUUNTO.connected(suunto_user)
         status = {"logged_in": conn is not None, "via": "Suunto",

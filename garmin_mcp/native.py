@@ -1023,6 +1023,16 @@ async def _readiness_inputs(today: date, fresh: bool) -> dict[str, Any]:
         found = {"sleep": sleep, "hrv": hrv, "load": daily, "at": time.time()}
         _READINESS[key] = found
         return found
+    if (intervals_user := server_mod._on_intervals()):
+        # An Intervals.icu-only account: every input is Intervals.icu's, and Garmin isn't asked.
+        try:
+            sleep, hrv, daily, _ = await intervals_readiness_inputs(intervals_user, today)
+        except Exception:  # noqa: BLE001 - Intervals.icu busy or gone: readiness says it lacks data
+            log.warning("intervals readiness inputs unavailable", exc_info=True)
+            return {"sleep": {}, "hrv": {}, "load": {}, "at": time.time()}
+        found = {"sleep": sleep, "hrv": hrv, "load": daily, "at": time.time()}
+        _READINESS[key] = found
+        return found
     (sleep_raw, hrv_raw, acts), _ = await server_mod._gather([
         ("sleep", lambda c: c.get_sleep_daily(sleep_from.isoformat(), today.isoformat())),
         ("hrv", server_mod._chunked(lambda c, a, b: c.get_hrv_data_range(a, b), hrv_from, today)),
@@ -1060,6 +1070,40 @@ async def suunto_readiness_inputs(user_token: str, today: date) -> tuple[dict[da
     daily = {load_from + timedelta(days=i): 0.0 for i in range((today - load_from).days + 1)}
     await _with_suunto(sleep, hrv, daily, [], today, hrv_from, load_from, user_token=user_token)
     return sleep, hrv, daily
+
+
+async def intervals_readiness_inputs(user_token: str, today: date) -> tuple[
+        dict[date, float], dict[date, float], dict[date, float], dict[str, dict[str, Any]]]:
+    """Sleep minutes and HRV by night, load by day, and the wellness records, from Intervals.icu alone
+    (an Intervals.icu-only account). Two calls at most, both remembered: wellness for the HRV window,
+    activities for the load window. Each day of the load window counts, as 0 when nothing was recorded.
+    Raises providers.intervals.IntervalsError when Intervals.icu can't be read."""
+    from .providers import intervals as intervals_mod
+
+    hrv_from, load_from = today - timedelta(days=61), today - timedelta(days=29)
+    nights = await server_mod._intervals_wellness(user_token, hrv_from, today)
+    sleep: dict[date, float] = {}
+    hrv: dict[date, float] = {}
+    for d, w in nights.items():
+        day = date.fromisoformat(d)
+        if isinstance(w.get("sleepSecs"), (int, float)) and w["sleepSecs"] > 0 and day >= load_from:
+            sleep[day] = w["sleepSecs"] / 60
+        if isinstance(w.get("hrv"), (int, float)) and w["hrv"] > 0:
+            hrv[day] = float(w["hrv"])
+    daily = {load_from + timedelta(days=i): 0.0 for i in range((today - load_from).days + 1)}
+    conn = server_mod.INTERVALS.connected(user_token)
+    if conn is not None and intervals_mod.granted(conn.credentials, "ACTIVITY"):
+        rows = await asyncio.to_thread(lambda: server_mod.INTERVALS.remembered(
+            ("activities", load_from.isoformat(), today.isoformat()), intervals_mod.ACTIVITIES_MEMORY,
+            lambda c: c.activities(load_from, today)))
+        for a in rows:
+            start = intervals_mod._local(a.get("start_date_local"))
+            if intervals_mod.is_stub(a) or start is None or not (load_from <= start.date() <= today):
+                continue
+            kind = _run_type({"activityName": a.get("name") or ""}) if intervals_mod.is_run(a) else "other"
+            minutes = float(a.get("moving_time") or a.get("elapsed_time") or 0) / 60
+            daily[start.date()] += float(load_engine.session_load(Session(date=start.date(), type=kind, minutes=minutes)))
+    return sleep, hrv, daily, nights
 
 
 async def _with_suunto(sleep: dict[date, float], hrv: dict[date, float], daily: dict[date, float],

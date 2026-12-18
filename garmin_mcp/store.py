@@ -1132,9 +1132,9 @@ def idle_users(idle_for: int) -> list[str]:
         rows = conn.execute(
             "SELECT user_token FROM users "
             "WHERE COALESCE(last_seen_at, created_at) < ? AND COALESCE(kept_alive_at, 0) < ? "
-            "AND COALESCE(route, '') NOT IN ('official', 'suunto') "
+            f"AND COALESCE(route, '') NOT IN ({', '.join('?' * len(NO_CONNECT_ROUTES))}) "
             "ORDER BY COALESCE(kept_alive_at, 0)",
-            (cutoff, cutoff),
+            (cutoff, cutoff, *NO_CONNECT_ROUTES),
         ).fetchall()
     return [row[0] for row in rows]
 
@@ -2425,37 +2425,52 @@ def has_connect(user_token: str) -> bool:
 # Signing up with Suunto alone (Dec 15, phase 2: suunto_signup.py)
 # --------------------------------------------------------------------------
 
-# Accounts with no Garmin Connect session behind them: Garmin's own page, or Suunto.
-NO_CONNECT_ROUTES = ("official", "suunto")
-# Shown where an address would be, until a Suunto sign-up gives one.
+# Accounts signed up with a provider alone (users.route = default_provider = the provider).
+PROVIDER_ROUTES = ("suunto", "intervals")
+# Accounts with no Garmin Connect session behind them: Garmin's own page, or a provider alone.
+NO_CONNECT_ROUTES = ("official",) + PROVIDER_ROUTES
+# Shown where an address would be, until a provider sign-up gives one.
 NO_EMAIL_YET_SUUNTO = "Suunto account"
+NO_EMAIL_YET_PROVIDER = {"suunto": NO_EMAIL_YET_SUUNTO, "intervals": "Intervals.icu account"}
 
 
-def save_suunto_user(username: str, credentials: dict) -> str:
-    """A new Daash account from a Suunto sign-in alone. Returns its token.
+def save_provider_user(provider: str, external_id: str, credentials: dict) -> str:
+    """A new Daash account from a provider's sign-in alone (Suunto, Intervals.icu). Returns its token.
 
-    No Garmin session stands behind it: the row's session is empty, its route is
-    'suunto' and its provider is Suunto, so every read comes from what Suunto has
-    sent (store.provider_items). The account, its Suunto link and its provider
-    land in one transaction. The email comes a step later, on the Allow page.
+    No Garmin session stands behind it: the row's session is empty, its route and
+    its provider are the provider's name, so every read comes from that provider.
+    The account, its provider link and its provider land in one transaction. The
+    email comes a step later, on the Allow page.
     """
+    if provider not in PROVIDER_ROUTES:
+        raise ValueError(f"no sign-up with {provider!r} alone")
     user_token = new_user_token()
     now = int(time.time())
     with _durable_connect() as conn:
         conn.execute(
             "INSERT INTO users (user_token, email_masked, token_blob, created_at, route, default_provider) "
-            "VALUES (?, ?, ?, ?, 'suunto', 'suunto')",
-            (user_token, NO_EMAIL_YET_SUUNTO, _cipher().encrypt(b""), now),
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (user_token, NO_EMAIL_YET_PROVIDER[provider], _cipher().encrypt(b""), now, provider, provider),
         )
         conn.execute(
             "INSERT INTO provider_connections (user_token, provider, auth, credentials_enc, external_id, "
-            "status, last_error, created_at, updated_at) VALUES (?, 'suunto', 'oauth', ?, ?, 'connected', NULL, ?, ?)",
-            (user_token, _cipher().encrypt(json.dumps(credentials).encode()), username, now, now))
+            "status, last_error, created_at, updated_at) VALUES (?, ?, 'oauth', ?, ?, 'connected', NULL, ?, ?)",
+            (user_token, provider, _cipher().encrypt(json.dumps(credentials).encode()), external_id, now, now))
     return user_token
 
 
+def save_suunto_user(username: str, credentials: dict) -> str:
+    """A new Daash account from a Suunto sign-in alone, keyed on the Suunto username."""
+    return save_provider_user("suunto", username, credentials)
+
+
+def save_intervals_user(athlete_id: str, credentials: dict) -> str:
+    """A new Daash account from an Intervals.icu sign-in alone, keyed on the athlete id."""
+    return save_provider_user("intervals", athlete_id, credentials)
+
+
 def route_of(user_token: str) -> str | None:
-    """How this account signs in: None (a Garmin password), 'official' (Garmin's page) or 'suunto'."""
+    """How this account signs in: None (a Garmin password), 'official' (Garmin's page), 'suunto' or 'intervals'."""
     with _connect() as conn:
         row = conn.execute("SELECT route FROM users WHERE user_token = ?", (user_token,)).fetchone()
     return row[0] if row else None

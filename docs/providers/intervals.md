@@ -95,9 +95,41 @@ as before.
   answers as the docs say (token swap with PKCE, stubs, 429, 401, revoke).
   In the deploy workflow beside `provider_connect_test.py`.
 
-**Not built yet:** streams, wellness in
-`get_sleep_data` / `get_readiness`, Intervals.icu as someone's only provider
-(every tool would need its mapping), writes (workouts, calendar), webhooks.
+- **Signing up with Intervals.icu alone** (`intervals_signup.py`, on the path
+  Suunto's sign-up uses, `provider_signup.py`). For COROS, Polar, Wahoo and
+  other watches that sync to Intervals.icu: the Connect page (every door:
+  Claude, ChatGPT, the Daash app) offers "Continue with Intervals.icu" beside
+  Garmin. Intervals.icu's page sends the person back to the same
+  `/app/connect/intervals/callback`, which hands a sign-up's state to the
+  sign-up path. The account is keyed on the athlete id (route and
+  `default_provider` 'intervals', no Garmin session, no name kept); the email
+  is asked on the Allow page. Gate: `INTERVALS_SIGNUP` off (default) / invite /
+  open, with `INTERVALS_SIGNUP_INVITE` the word for
+  `https://daash.run/connect?intervals=<word>` (a cookie in that browser, a
+  year). Someone with an account can always sign back in.
+  - Tools for it: `get_activities` (Intervals.icu's alone; with no Garmin list,
+    Garmin and Strava stubs are both named), `get_activity_details` (laps),
+    `get_sleep_data` (the day's wellness: sleep, HRV, resting HR),
+    `get_readiness` (Daash's own Push / Hold / Back off from those and the
+    activities' load, the engine Suunto accounts use), `get_connection_status`.
+    Only those are listed, with their own instructions; any other tool's Garmin
+    call answers `NOT_ON_INTERVALS`, a plain sentence. Credited "Intervals.icu",
+    one activity to its own watch.
+  - The app: Today shows readiness and the empty plan state, Plan is empty
+    with an Ask link, You names "Your watch, via Intervals.icu" and the live
+    card. Intervals.icu can't be disconnected on its own (it's the way in);
+    deleting the account revokes at Intervals.icu. Keep-alive skips these
+    accounts (`store.NO_CONNECT_ROUTES`).
+  - Events: `intervals_sign_in_started`, `intervals_declined`,
+    `intervals_approved` (new, refused), `intervals_invite_opened`,
+    `intervals_offer_shown`, `connector_connected` with login_route
+    'intervals'. No athlete ids or names.
+  - Tests: `tests/intervals_signup_test.py`.
+
+**Not built yet:** streams, wellness in `get_sleep_data` / `get_readiness` for
+a Garmin account with Intervals.icu added (Garmin's own is used), writes
+(workouts, calendar), webhooks, joining an Intervals.icu account to an existing
+Garmin one, translations of the sign-up words.
 
 ## What the API and terms say (read 9 Dec 2026)
 
@@ -125,7 +157,7 @@ as before.
 | Activities (summary) | yes | no |
 | Activity laps / intervals | yes | no |
 | Activity streams | not yet | no |
-| Wellness: sleep, HRV, resting HR | yes (provider), not in tools yet | no |
+| Wellness: sleep, HRV, resting HR | yes (Intervals.icu-only accounts' tools) | no |
 | Workouts, calendar | no | no |
 | On the watch | unconfirmed | unconfirmed |
 
@@ -140,3 +172,6 @@ as before.
    intervals.icu/settings/apps) as Fly secrets, not table rows, and check the
    redirect URI there is `https://daash.run/app/connect/intervals/callback`.
 4. **A test account** connected to Intervals.icu, for checks against real data.
+5. **To open the sign-up to testers:** `fly secrets set --stage INTERVALS_SIGNUP=invite
+   INTERVALS_SIGNUP_INVITE=<word>`, then share `https://daash.run/connect?intervals=<word>`;
+   they open it in the browser they connect Daash from.

@@ -70,6 +70,10 @@ class StandIn:
         self.last_query = ""
         self.remaining = "2400,4900"
 
+    def wellness(self) -> list[dict]:
+        return [{"id": RUN_DAY.isoformat(), "sleepSecs": 26100, "sleepScore": 81, "sleepQuality": 2,
+                 "avgSleepingHR": 49, "hrv": 61.4, "restingHR": 46, "ctl": 51.2, "atl": 58.9}]
+
     def activities(self) -> list[dict]:
         d = RUN_DAY.isoformat()
         return [
@@ -141,8 +145,7 @@ class Handler(BaseHTTPRequestHandler):
                     {"type": "RECOVERY", "distance": 400.0, "moving_time": 180, "average_heartrate": 140}]}
             return self._send(200, found, self._rate)
         if u.path == "/api/v1/athlete/0/wellness":
-            return self._send(200, [{"id": RUN_DAY.isoformat(), "sleepSecs": 26100, "sleepScore": 81, "sleepQuality": 2,
-                                     "avgSleepingHR": 49, "hrv": 61.4, "restingHR": 46, "ctl": 51.2, "atl": 58.9}])
+            return self._send(200, STAND_IN.wellness(), self._rate)
         return self._send(404, {"error": "not found"})
 
     def do_POST(self) -> None:

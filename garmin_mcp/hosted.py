@@ -891,8 +891,8 @@ def _lapsed_in_use(user_token: str) -> None:
     the same identity. The keep-alive never does this: an idle failure might
     be Garmin having a bad hour, and nobody is waiting on it.
     """
-    if store.route_of(user_token) == "suunto":
-        # Dec 15: a Suunto-only account has no Garmin session to lapse. Something that asked
+    if store.route_of(user_token) in store.PROVIDER_ROUTES:
+        # Dec 15: a Suunto-only (Dec 17: or Intervals.icu-only) account has no Garmin session to lapse. Something that asked
         # Garmin directly found the empty one; that must never sign the person out.
         return
     report_lapsed(user_token, source="in_use")
@@ -4146,13 +4146,15 @@ async def connect_form(request: Request) -> Response:
     # Set when Claude sent them here from /authorize; it ties this sign-in back
     # to the waiting authorization request.
     flow = request.query_params.get("flow", "")
-    from . import suunto_signup
+    from . import provider_signup
 
-    invite = suunto_signup.invite_asked(request)
+    invite = provider_signup.invite_asked(request)
     if invite is not None and not flow:
-        # Dec 15: /connect?suunto=<word>, opened by hand, turns "Continue with Suunto" on in this browser.
-        return suunto_signup.invite_page(request, invite)
-    suunto_offer = suunto_signup.offer(request, flow)
+        # Dec 15: /connect?suunto=<word> (Dec 17: or ?intervals=<word>), opened by hand, turns
+        # "Continue with Suunto" (or Intervals.icu) on in this browser.
+        return invite[0].invite_page(request, invite[1])
+    offered = provider_signup.offers(request, flow)
+    suunto_offer = "".join(block for _, block in offered)
     if flow and OAUTH_ENABLED and oauth.expired(flow):
         # Said before a password is typed, not after (Nov 14: the sign-in went
         # through and then said "expired", and the person started again anyway).
@@ -4169,7 +4171,7 @@ async def connect_form(request: Request) -> Response:
         # Garmin's cap is on new connections: a Garmin account already linked
         # to Daash still gets through, which is how a directory reviewer with
         # an already-connected test account signs in.
-        return suunto_signup.with_offer(page("Back in a few days", f"""<h1>New connections are paused for a few days</h1>
+        return provider_signup.with_offer(page("Back in a few days", f"""<h1>New connections are paused for a few days</h1>
             <p>Garmin is reviewing Daash, and has paused new connections to it until the review is done.
             Accounts already connected keep working. Try again in a few days.</p>
             <p class=fine>Already connected to Daash through Garmin?</p>
@@ -4198,9 +4200,9 @@ async def connect_form(request: Request) -> Response:
     if asked in ROUTES or (drawn and flow and not listed):
         response.set_cookie(ROUTE_COOKIE, asked if asked in ROUTES else route, max_age=30 * 86400,
                             secure=True, httponly=True, samesite="lax")
-    if suunto_offer:
-        analytics.capture("suunto_offer_shown", None, _with_source(request, {}))
-    return suunto_signup.with_offer(response, suunto_offer)
+    for name, _ in offered:
+        analytics.capture(f"{name}_offer_shown", None, _with_source(request, {}))
+    return provider_signup.with_offer(response, suunto_offer)
 
 
 def _signup_route(request: Request) -> tuple[str, bool]:

@@ -153,11 +153,13 @@ check("server.NOT_ON_OFFICIAL is still there, with the same words",
 
 
 print("\nthe registry")
-# Dec 15: Suunto is registered too, for Suunto-only accounts (suunto_signup.py); Garmin stays the default.
-check("Garmin is registered, and is the default", providers.names() == ["garmin", "suunto"] and providers.DEFAULT == "garmin")
+# Dec 15: Suunto is registered too, for Suunto-only accounts (suunto_signup.py); Dec 17: Intervals.icu,
+# for Intervals.icu-only accounts (intervals_signup.py). Garmin stays the default.
+check("Garmin is registered, and is the default",
+      providers.names() == ["garmin", "intervals", "suunto"] and providers.DEFAULT == "garmin")
 check("outside a request the current provider is Garmin", providers.current() is server.GARMIN)
 check("Garmin says it can do everything Daash does", server.GARMIN.capabilities == frozenset(Capability))
-for name in (None, "", "intervals", "nonsense"):
+for name in (None, "", "polar", "nonsense"):
     token = providers.use(name)
     try:
         check(f"a stored choice of {name!r} with nothing registered by that name is Garmin",
@@ -241,7 +243,7 @@ other = store.save_user("o***@example.com", "{}", email_hash="fp-provider-other"
 check("someone's provider is the default (NULL) until they choose", store.get_user(person).default_provider is None)
 check("the rest of get_user is as it was",
       store.get_user(person).email_hash == "fp-provider-1127" and store.get_user(person).email_masked == "p***@example.com")
-check("a choice is kept", store.set_default_provider(person, "intervals") and store.get_user(person).default_provider == "intervals")
+check("a choice is kept", store.set_default_provider(person, "polar") and store.get_user(person).default_provider == "polar")
 check("and while nothing by that name is registered, they still get Garmin",
       providers.get(store.get_user(person).default_provider) is server.GARMIN)
 
@@ -271,6 +273,7 @@ try:
 except ValueError:
     bad_auth = True
 check("a password is never stored for a provider (oauth or an API key only)", bad_auth)
+store.set_default_provider(person, "intervals")
 check("unlinking the provider they chose takes them back to the default",
       store.delete_provider_connection(person, "intervals") and store.provider_connection(person, "intervals") is None
       and store.get_user(person).default_provider is None)
