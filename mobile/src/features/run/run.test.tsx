@@ -17,6 +17,7 @@ import { CHART_HEIGHT, chartWords, paceScale } from './PlannedChart';
 import { ShareRunButton, shareContent } from './RunScreen';
 import { legendMarks, rowMark, rowWords } from './StepTable';
 import { RunView } from './RunView';
+import { afterText } from '../today/coachNote';
 import { fixtureRun } from './source';
 
 // The persona's day, the one the engines' fixtures (runs, connections) are dated from.
@@ -62,10 +63,10 @@ const highRep = (): RunDetail => {
 };
 
 describe.each(['dark'] as const)(`Run Detail on ${os}, %s`, (scheme) => {
-  it('the 1 Dec Sharpener, top to bottom: caps line and name, status and verdict, stats card, planned and run, splits, what it shows, counts as done, Ask the coach', async () => {
+  it('the 1 Dec Sharpener, top to bottom: caps line and name, status and verdict, the coach\'s take with Ask the coach, stats card, planned and run, splits, what it shows, counts as done', async () => {
     const { toJSON } = await draw(res('sharpener_4x1km', true), { coach: true });
-    const order = ids(toJSON()).filter((t) => ['run-header', 'run-status', 'verdict', 'stats-card', 'planned-and-run', 'planned-chart', 'steps', 'splits', 'what-it-shows', 'compare', 'insights', 'effect', 'coach-ask'].includes(t));
-    expect(order).toEqual(['run-header', 'run-status', 'verdict', 'stats-card', 'planned-and-run', 'planned-chart', 'steps', 'splits', 'what-it-shows', 'compare', 'insights', 'effect', 'coach-ask']);
+    const order = ids(toJSON()).filter((t) => ['run-header', 'run-status', 'verdict', 'run-coach', 'coach-ask', 'stats-card', 'planned-and-run', 'planned-chart', 'steps', 'splits', 'what-it-shows', 'compare', 'insights', 'effect'].includes(t));
+    expect(order).toEqual(['run-header', 'run-status', 'verdict', 'run-coach', 'coach-ask', 'stats-card', 'planned-and-run', 'planned-chart', 'steps', 'splits', 'what-it-shows', 'compare', 'insights', 'effect']);
     expect(screen.getAllByRole('header')[0]).toHaveTextContent('Sharpener 4 × 1 km');
     expect(screen.getByText('Quality')).toBeTruthy();
     expect(screen.getByText('Tue 1 Dec · 07:10 · ')).toBeTruthy();
@@ -344,12 +345,15 @@ describe(`Run Detail on ${os}: the Coach`, () => {
     expect(texts(toJSON()).join(' ')).not.toMatch(/coach/i);
   });
 
-  it('on: Ask the coach is the screen\'s one primary, the accent fill, at the bottom; no Share button in the body', async () => {
+  it('on: the coach\'s take at the top (Dec 18), with Ask the coach as the screen\'s one primary, the accent fill; no Share button in the body', async () => {
     const { toJSON, onAsk } = await draw(res('sharpener_4x1km', true), { coach: true });
     const ask = within(screen.getByTestId('coach-ask')).getByTestId('button-Ask the coach');
     expect(style(ask as unknown as Node).backgroundColor).toBe(colors.accent);
     expect(accentButtons(toJSON(), 'dark')).toBe(1);
-    expect(ids(toJSON()).slice(-3)).toContain('coach-ask');
+    const order = ids(toJSON());
+    expect(order.indexOf('run-coach')).toBeGreaterThan(order.indexOf('verdict'));
+    expect(order.indexOf('coach-ask')).toBeLessThan(order.indexOf('stats-card'));
+    expect(within(screen.getByTestId('run-coach')).getByTestId('coach-note-text')).toHaveTextContent(`Coach’s take · ${afterText(res('sharpener_4x1km', true).detail!)!}`);
     expect(screen.queryByTestId('button-Share this run')).toBeNull();
     await fireEvent.press(ask);
     expect(onAsk).toHaveBeenCalledTimes(1);
@@ -364,7 +368,7 @@ describe(`Run Detail on ${os}: the Coach`, () => {
     expect(runQuestion(res('sharpener_4x1km', true).detail!)).toBe(res('sharpener_4x1km', true).detail!.coach!.text);
   });
 
-  it('on and off: every number is the same, and on adds only the button', async () => {
+  it('on and off: every number is the same, and on adds only the coach\'s take and the button', async () => {
     for (const name of NAMES) {
       expect([name, numbersOf(res(name, true))]).toEqual([name, numbersOf(res(name))]);
       const off = await draw(res(name), { coach: false });
@@ -372,7 +376,8 @@ describe(`Run Detail on ${os}: the Coach`, () => {
       await off.unmount();
       const on = await draw(res(name, true), { coach: true });
       expect([name, plainNumbers(on.toJSON())]).toEqual([name, offNumbers]);
-      expect([name, texts(on.toJSON()).filter((t) => t !== 'Ask the coach')]).toEqual([name, offTexts]);
+      const take = afterText(res(name, true).detail!);
+      expect([name, texts(on.toJSON()).filter((t) => t !== 'Ask the coach' && t !== 'How did that feel?' && t !== take && t !== 'Coach’s take' && t !== ` · ${take}`)]).toEqual([name, offTexts]);
       await on.unmount();
     }
   });
@@ -559,5 +564,34 @@ describe.each(NAMES)(`snapshot: Run Detail %s on ${os}`, (name) => {
   it('dark', async () => {
     const { toJSON } = await draw(res(name, true), { coach: true });
     expect(toJSON()).toMatchSnapshot(`run-${name}-dark-${os}`);
+  });
+});
+
+describe(`How did that feel? on Run detail (Dec 18), ${os}`, () => {
+  const draw = async (coach: boolean, save = jest.fn(async (_level: string, _note: string) => {})) => {
+    const value = { activity_id: CASES.easy_run.activity_id, level: null, note: null };
+    const utils = await render(<ThemeProvider><RunView res={res('easy_run', coach)} coach={coach} onAsk={() => {}} feel={{ value, save }} /></ThemeProvider>);
+    return { ...utils, save };
+  };
+  it('with the Coach on: four choices, then an optional note and Save; saved with what was chosen', async () => {
+    const { save, toJSON } = await draw(true);
+    const card = within(screen.getByTestId('run-coach'));
+    expect(['Easy', 'OK', 'Hard', 'Very hard'].map((l) => card.getByLabelText(l))).toHaveLength(4);
+    expect(card.queryByTestId('feel-save')).toBeNull();
+    await fireEvent.press(card.getByTestId('feel-very_hard'));
+    await fireEvent.changeText(card.getByTestId('feel-note'), 'Windy on the way back');
+    await fireEvent.press(card.getByTestId('feel-save'));
+    expect(save).toHaveBeenCalledWith('very_hard', 'Windy on the way back');
+    expect(smallTargets(toJSON())).toEqual([]);
+  });
+  it('sits in the coach\'s take at the top, after the take and before Ask the coach; not drawn with the Coach off', async () => {
+    await draw(true);
+    const order = ids(screen.toJSON());
+    expect(order.indexOf('coach-note-text')).toBeLessThan(order.indexOf('feel'));
+    expect(order.indexOf('feel')).toBeLessThan(order.indexOf('coach-ask'));
+    expect(order.indexOf('coach-ask')).toBeLessThan(order.indexOf('stats-card'));
+    await draw(false);
+    expect(screen.queryByTestId('run-coach')).toBeNull();
+    expect(screen.queryByTestId('feel')).toBeNull();
   });
 });

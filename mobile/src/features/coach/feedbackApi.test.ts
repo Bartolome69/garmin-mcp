@@ -63,3 +63,17 @@ describe('the feedback body', () => {
     expect(sent()).toEqual([{ id: 7, value: 'up' }]);
   });
 });
+
+describe('how a run felt (Dec 18)', () => {
+  it('POST /app/api/chat/feel: the run as a number, the level, where, and the note only when there is one', async () => {
+    (globalThis as { fetch: unknown }).fetch = jest.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url, body: JSON.parse(String(init.body)) });
+      return { status: 200, ok: true, json: async () => ({ ok: true, feel: { activity_id: 42, level: 'hard', note: null } }) } as Response;
+    });
+    const kept = await serverCoachApi().saveFeel!('42', 'hard', '   ', 'run');
+    await serverCoachApi().saveFeel!('42', 'easy', ' Fresh legs ', 'coach');
+    expect(calls[0].url).toMatch(/\/app\/api\/chat\/feel$/);
+    expect(sent()).toEqual([{ activity_id: 42, level: 'hard', where: 'run' }, { activity_id: 42, level: 'easy', where: 'coach', note: 'Fresh legs' }]);
+    expect(kept).toEqual({ activity_id: 42, level: 'hard', note: null });
+  });
+});

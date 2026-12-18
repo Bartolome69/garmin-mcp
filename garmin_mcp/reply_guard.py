@@ -134,6 +134,31 @@ _CLAUSE = re.compile(r"\s*(?:[,;:–—]|\s-\s|\band\b|\bbut\b|\bso\b|\bwhich\b|
 _BOUNDARY = re.compile(r"(?<=[.!?])[ \t]+(?=[A-Z0-9\"'(\-•*])|\n+")
 FORCE_AT = 400
 # Said when a proposal was claimed and still none was made: no card, and how to get one.
+# A tool call written out as text (Dec 18 eval: '"<br>", "unschedule_workout", {"date": ..., "schedule_id": ...}').
+# Plain-text replies never need an underscore word, a JSON object or an HTML tag, so these are cut, and a
+# sentence left with no words is dropped. The real change still goes through a tool call and its card.
+_LEAK_JSON = re.compile(r"\{[^{}\n]*\"\s*:[^{}\n]*\}")
+_LEAK_TAG = re.compile(r"</?\s*(?:br|p|div|span|tool|function\w*|invoke|parameter)\b[^>\n]*>", re.I)
+_LEAK_NAME = re.compile(r"`?\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b`?")
+_LEAK_LEFT = re.compile(r"(?:\(\s*[,\s]*\)|\[\s*[,\s]*\]|\"\s*\"|'\s*'|``)")
+_WORD = re.compile(r"[^\W\d_]{2,}")
+
+
+def scrub_leak(sentence: str) -> tuple[str, bool]:
+    """(the sentence without tool-call text, whether any was cut)."""
+    out = _LEAK_NAME.sub("", _LEAK_TAG.sub("", _LEAK_JSON.sub("", sentence)))
+    if out == sentence:
+        return sentence, False
+    out = _LEAK_LEFT.sub("", out)
+    out = re.sub(r"\s*,(?:\s*,)+", ",", out)
+    out = re.sub(r"[ \t]{2,}", " ", out)
+    out = re.sub(r"\s+([.,!?;:])", r"\1", out)
+    end = "\n" if sentence.endswith("\n") else (" " if sentence.endswith(" ") else "")
+    if not _WORD.search(out):
+        return ("\n" if end == "\n" else ""), True
+    return out.strip(" \t\n,;:") + end, True
+
+
 PHANTOM_LINE = "To be clear, I haven't put that on a card yet, so nothing is waiting for you. Say yes again and I'll propose it."
 
 
@@ -258,8 +283,14 @@ class StreamGuard:
         self.pending = False
         self.buf = ""
         self.claims: list[Claim] = []
+        # Whether tool-call text was cut from the reply (scrub_leak).
+        self.leaked = False
 
     def _pass(self, sentence: str) -> str:
+        sentence, cut = scrub_leak(sentence)
+        self.leaked = self.leaked or cut
+        if not sentence.strip():
+            return sentence
         claim = claim_in(sentence, self.proposed(), self.confirmed, self.pending)
         if claim is None:
             return sentence

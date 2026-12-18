@@ -692,10 +692,15 @@ function todayParts(d) {
   const p = { head: `<header class="stack-tight"><span class="kicker">${esc(d.kicker)}</span><h1 class="headline">${esc(d.headline)}</h1>${credit(d)}</header>` };
   if (d.done_today) {
     const r = d.done_today;
-    p.done = `<a class="row-button" href="#/run/${r.activity_id}?from=today">
+    const row = (cls) => `<a class="${cls}" href="#/run/${r.activity_id}?from=today">
       <span class="tick bg-${esc(r.colour)}">${ICON.check()}</span>
       <span class="grow"><span class="kicker" style="font-size:11.5px">DONE TODAY${r.at ? ` · ${esc(r.at)}` : ""}</span><span class="strong">${esc(r.line)}</span></span>
       ${ICON.right(18, "var(--muted)")}</a>`;
+    // Dec 18: with the Coach, the coach's take on the run is part of the same card (doneTake fills it once the
+    // run's analysis is read), not a box of its own. Without it, the row as before.
+    p.done = CHAT && r.activity_id
+      ? `<section class="card done-unit" aria-label="Done today">${row("row-button in-unit")}<div class="done-take" id="done-take" data-run="${esc(String(r.activity_id))}" hidden></div></section>`
+      : row("row-button");
   }
   if (d.next) {
     const n = d.next;
@@ -879,6 +884,7 @@ async function showToday(quiet = false) {
     wire($("screen"));
     if (d.empty && d.get_plan) wireGetPlan($("screen"), d, "today");
     racePrompt();
+    doneTake();
     warm();
   }, (e) => failed(e.message, showToday), quiet || base === "today");
 }
@@ -1439,6 +1445,111 @@ function shareSheet(d, source) {
   });
 }
 
+// -- the coach's take on a run (Dec 18) ---------------------------------------------------
+// The same words as the native app (mobile/src/features/today/coachNote.ts afterText): what the run showed that its
+// own distance and pace don't already say, from the server's analysis, then what it means for the plan, else what a
+// run like it is for. Inside Today's Done today card and at the top of the run's page. No model call: every number
+// is one the server sent, as it sent it. tests/app_run_take_test.js holds it to the native app's words.
+const TAKE_AFTER = {
+  easy: "Runs like this build your aerobic base without adding fatigue.",
+  recovery: "Runs like this help you absorb the harder days.",
+  long: "Long runs like this build the endurance you need on race day.",
+  tempo: "Threshold work like this raises the pace you can hold for a long time.",
+  intervals: "Reps like these keep your speed sharp while the volume builds.",
+};
+const takeType = (d) => ({ intervals: "intervals", threshold: "tempo", sub: "tempo", long: "long", race: "race", easy: "easy", recovery: "easy" })[d.type]
+  || ({ hard: "tempo", long: "long", race: "race", easy: "easy" })[d.colour] || "other";
+const takeRange = (plan) => {
+  const m = /(\d+(?::\d\d)?)\s*[–—-]\s*(\d+(?::\d\d)?)/.exec(plan || "");
+  if (!m) return null;
+  const n = (x) => (x.includes(":") ? Number(x.split(":")[0]) * 60 + Number(x.split(":")[1]) : Number(x));
+  return { text: `${m[1]}–${m[2]}`, lo: n(m[1]), hi: n(m[2]) };
+};
+
+const takeFirst = (text) => (/^.*?[.?](?=\s|$)/.exec(text || "") || [])[0] || null;
+
+function takeShowed(d) {
+  const reps = (d.planned_and_run || []).filter((r) => !r.compact && r.target && (r.kind === "interval" || r.kind === "strides"));
+  if (d.race) return takeFirst(d.race.story && d.race.story.text) || d.verdict || null;
+  const stepped = reps.length >= 2 && d.view !== "plain";
+  if (stepped && d.completion && d.completion.status === "partial") return `You ran ${d.completion.reps_done} of ${d.completion.reps_planned} reps.`;
+  const ran = reps.filter((r) => r.pace);
+  const off = ran.filter((r) => r.soft);
+  if (stepped && off.length) return `${ran.length - off.length} of ${reps.length} reps on target${off[0].miss_text ? `; ${off[0].label.toLowerCase()} was ${off[0].miss_text}` : ""}.`;
+  if (d.view === "easy" && d.easy_trend && d.easy_trend.head) return d.easy_trend.head;
+  const c = d.compare;
+  if (c && c.text && !c.note && c.day_text) {
+    const said = c.text.split(": ").pop().trim();
+    if (said && said !== c.text) return `${said[0].toUpperCase()}${said.slice(1)} than on ${c.day_text}.`;
+  }
+  if (stepped) {
+    const told = (d.insights || []).find((i) => i.tone === "note") || (d.insights || [])[0];
+    return (told && told.text) || d.verdict || null;
+  }
+  const hr = (d.stats || []).find((x) => x.l.startsWith("bpm") && /avg/.test(x.l));
+  const bpm = hr ? Number(hr.v) : NaN;
+  if (!hr || !Number.isFinite(bpm)) return null;
+  const range = takeRange(hr.plan);
+  if (range && /easy/.test(hr.plan || "")) {
+    if (bpm > range.hi) return `Heart rate averaged ${hr.v}, a little above your easy range of ${range.text}.`;
+    if (bpm >= range.lo) return `Heart rate stayed inside your easy range of ${range.text}.`;
+  }
+  return `Heart rate averaged ${hr.v}.`;
+}
+
+function runTake(d) {
+  if (!d || d.ride) return null;
+  const showed = takeShowed(d);
+  if (!showed) return null;
+  const steps = (d.planned_and_run || []).filter((r) => !r.compact && r.target && r.pace);
+  const warn = d.view !== "plain" && steps.some((r) => r.soft);
+  const meaning = d.race ? takeFirst(d.race.recovery && d.race.recovery.text) : warn || (d.completion && d.completion.status === "partial") ? "One session doesn’t change the plan." : TAKE_AFTER[takeType(d)] || null;
+  return [showed, meaning].filter(Boolean).join(" ");
+}
+
+// The take's block: its label, the words, How did that feel? and the way into the Coach (ask: that button's html).
+// No heading of its own (Dec 18, Bart: heading, text, heading, text looked cobbled together): the take is the run's
+// next line, led by "Coach’s take" so it still reads as the coach's insight, and How did that feel? is a quiet question.
+function takeHtml(d, ask) {
+  const text = runTake(d);
+  const feel = d.activity_id && !d.ride ? `<div class="take-feel" data-take-feel>${feelHtml(d.activity_id, "run", undefined, true)}</div>` : "";
+  return `<div class="take stack" data-take>
+    ${text ? `<p class="take-text"><b>Coach’s take</b> · ${esc(text)}</p>` : ""}${feel}${ask || ""}</div>`;
+}
+
+// Today's Done today card, with the Coach: the run's analysis (the run page's own, cached, so opening the run is
+// instant), then its take, How did that feel? and Ask the coach about this run inside the card. Nothing on a failure.
+async function doneTake() {
+  const slot = $("done-take");
+  if (!slot) return;
+  const id = slot.dataset.run;
+  const path = `run/${encodeURIComponent(id)}`;
+  const draw = (d) => {
+    const here = $("done-take");
+    if (!here || here.dataset.run !== id) return;
+    if (!d || !coachOn(d)) { here.hidden = true; here.innerHTML = ""; return; }
+    here.hidden = false;
+    here.innerHTML = takeHtml(d, coachButton(d.coach, "take-ask", "Ask the coach about this run"));
+    if (!here.dataset.wired) { here.dataset.wired = "1"; takeWire(here, d.activity_id); }
+  };
+  const hit = cache.get(path);
+  if (hit) draw(hit);
+  try {
+    const d = await fresh(path, true);
+    if (!hit || JSON.stringify(hit) !== JSON.stringify(d)) draw(d);
+  } catch (e) {
+    if (!(e instanceof SignedOut) && !hit) draw(null);
+  }
+}
+
+// How did that feel? inside a take: only its own box is drawn again, the take's words and button stay.
+function takeWire(root, run) {
+  if (!run) return;
+  const redraw = () => { const box = root.querySelector("[data-take-feel]"); if (box) box.innerHTML = feelHtml(run, "run", undefined, true); };
+  feelWire(root, redraw);
+  feelLoad(run, redraw);
+}
+
 // -- the session: analysis after the run --------------------------------------
 
 function analysisView(d, from, panel = false) {
@@ -1449,8 +1560,12 @@ function analysisView(d, from, panel = false) {
   const parts = [`<a class="back" href="${backHref(from)}">${ICON.left()}${back}</a>`,
     // Nov 22: a run past its plan leads with what was run; the plan in a muted line under it.
     `<header class="stack-8"><span class="kicker">${esc(d.kicker)}</span><h1 class="title-xl">${esc(d.name)}</h1>${d.planned_line ? `<span class="meta planned-line">${esc(d.planned_line)}</span>` : ""}${credit(d)}</header>`,
-    `<p class="verdict">${esc(d.verdict)}</p>`,
-    statsRow(d.stats)];
+    `<p class="verdict">${esc(d.verdict)}</p>`];
+  // The coach's take (Dec 18), with the Coach on: at the top of the run, the same block as in Today's Done today
+  // card, with How did that feel? and Ask the coach in it (they were at the end of the page).
+  const coached = coachOn(d);
+  if (coached) parts.push(`<section class="run-take" id="run-feel" aria-label="Coach’s take">${takeHtml(d, ask.html)}</section>`);
+  parts.push(statsRow(d.stats));
   if (d.race) parts.push(raceView(d.race));
   const chart = runChart(d.chart, d.colour);
   if (chart && !d.planned_and_run) parts.push(`<section class="stack"><span class="section-title">${esc(d.chart_title || (MILES ? "Mile by mile" : "Km by km"))}</span>${chart}</section>`);
@@ -1482,7 +1597,9 @@ function analysisView(d, from, panel = false) {
     parts.push(`<div class="card effect"><span class="tick bg-${esc(d.colour)}">${ICON.check()}</span>
       <span class="stack-tight" style="gap:2px"><span class="strong">${esc(d.effect.head)}</span><span class="meta" style="font-size:13.5px;line-height:1.45">${esc(d.effect.sub)}</span></span></div>`);
   }
-  parts.push(`<div class="actions2">${d.share_url ? `<a class="pill tall" href="${esc(d.share_url)}" target="_blank" rel="noopener">${ICON.share()}Share this ${d.ride ? "ride" : "run"}</a>` : `<span></span>`}${ask.html}</div>`);
+  const shareLink = d.share_url ? `<a class="pill tall" href="${esc(d.share_url)}" target="_blank" rel="noopener">${ICON.share()}Share this ${d.ride ? "ride" : "run"}</a>` : "";
+  if (!coached) parts.push(`<div class="actions2">${shareLink || `<span></span>`}${ask.html}</div>`);
+  else if (shareLink) parts.push(`<div class="actions2">${shareLink}<span></span></div>`);
   return parts.join("");
 }
 
@@ -1723,6 +1840,7 @@ function analysisPanel(d, ask) {
       <span style="font-weight:600;white-space:nowrap">${esc(s.rest ? s.pace.replace(" for ", " · ") : s.partial ? `${s.time} (${s.pace})` : s.pace)}</span><span class="meta" style="text-align:right">${esc(s.hr || "—")}</span></div>`).join("");
   return `<h2 class="title-xl" style="font-size:32px">${esc(d.name)}</h2>${d.planned_line ? `<span class="meta planned-line">${esc(d.planned_line)}</span>` : ""}${credit(d)}
     <p class="verdict" style="font-size:19px">${esc(d.verdict)}</p>
+    ${coachOn(d) ? `<section class="run-take" id="panel-take" aria-label="Coach’s take">${takeHtml(d, ask.html)}</section>` : ""}
     ${statsRow(d.stats)}
     ${d.race ? raceView(d.race) : ""}
     ${runChart(d.chart, d.colour)}
@@ -1733,7 +1851,7 @@ function analysisPanel(d, ask) {
     ${d.easy_check ? easyCheck(d.easy_check) : ""}
     ${d.effect ? `<div class="card effect"><span class="tick bg-${esc(d.colour)}">${ICON.check()}</span>
       <span class="stack-tight" style="gap:2px"><span class="strong">${esc(d.effect.head)}</span><span class="meta" style="font-size:13.5px;line-height:1.45">${esc(d.effect.sub)}</span></span></div>` : ""}
-    <div class="actions2">${d.share_url ? `<a class="pill tall" href="${esc(d.share_url)}" target="_blank" rel="noopener">${ICON.share()}Share this ${d.ride ? "ride" : "run"}</a>` : `<span></span>`}${ask.html}</div>`;
+    <div class="actions2">${d.share_url ? `<a class="pill tall" href="${esc(d.share_url)}" target="_blank" rel="noopener">${ICON.share()}Share this ${d.ride ? "ride" : "run"}</a>` : `<span></span>`}${coachOn(d) ? "<span></span>" : ask.html}</div>`;
 }
 
 // Desktop: a session or run opens in a panel over the calendar, and closing
@@ -1767,6 +1885,7 @@ async function showPanel(kind, id, params) {
       };
     }
     wire($("panel-body"));
+    if (kind === "run" && $("panel-take")) takeWire($("panel-take"), d.activity_id);
   };
   const hit = cache.get(path);
   if (hit) { draw(hit); $("panel-close").focus(); }
@@ -1802,6 +1921,7 @@ async function showRun(id, params) {
     $("screen").innerHTML = analysisView(d, params.get("from"));
     raceViewed(d, seen);
     store.set(LOOKED, "1");
+    if ($("run-feel")) takeWire($("run-feel"), d.activity_id);
     const rt = $("race-rows-toggle");
     if (rt) rt.onclick = () => {
       const open = rt.getAttribute("aria-expanded") !== "true";
@@ -1817,6 +1937,80 @@ async function showRun(id, params) {
       $("splits-word").textContent = open ? "Hide" : "Show";
     };
   }, (e) => failed(e.message, () => showRun(id, params)));
+}
+
+// -- How did that feel? (Dec 18) ----------------------------------------------------------
+// Easy, OK, Hard or Very hard and an optional one-line note, kept per run on the server (POST chat/feel) and read by the
+// Coach's run review as the runner's own words. On a run's page with the Coach on, and under the Coach's latest run review.
+// The same four words and the 140-character note as the native app (features/coach/FeelInput.tsx).
+const FEEL_LEVELS = [["easy", "Easy"], ["ok", "OK"], ["hard", "Hard"], ["very_hard", "Very hard"]];
+const FEEL_MAX = 140;
+const FEELS = new Map(); // run id -> {saved: {level, note}, level, note, saving, error}
+
+function feelState(run, seed) {
+  const key = String(run);
+  if (!FEELS.has(key)) {
+    const saved = seed && seed.level ? { level: seed.level, note: seed.note || "" } : null;
+    FEELS.set(key, { saved, level: saved ? saved.level : "", note: saved ? saved.note : "", saving: false, error: "" });
+  }
+  return FEELS.get(key);
+}
+
+function feelHtml(run, where, seed, quiet = false) {
+  const f = feelState(run, seed);
+  const saved = f.saved && f.saved.level === f.level && (f.saved.note || "") === f.note.trim();
+  return `<div class="feel stack-8" data-feel-run="${esc(String(run))}" data-feel-where="${where}">
+    <span class="${quiet ? "meta feel-q" : "kicker"}" id="feel-h-${esc(String(run))}">How did that feel?</span>
+    <div class="pills" role="radiogroup" aria-labelledby="feel-h-${esc(String(run))}">${FEEL_LEVELS.map(([v, l]) =>
+      `<button type="button" class="pill feel-level" role="radio" data-feel-level="${v}" aria-checked="${f.level === v}">${l}</button>`).join("")}</div>
+    ${f.level ? `<input class="field feel-note" type="text" maxlength="${FEEL_MAX}" placeholder="Anything to add? (optional)" aria-label="A note about how it felt, optional" value="${esc(f.note)}" data-feel-note>
+    <div class="pills" style="align-items:center"><button type="button" class="pill" data-feel-save ${saved || f.saving ? "disabled" : ""}>${saved ? "Saved" : f.saving ? "Saving…" : "Save"}</button>
+      <span class="meta" data-feel-count>${f.note.length}/${FEEL_MAX}</span></div>` : ""}
+    ${f.error ? `<span class="meta" role="alert">${esc(f.error)}</span>` : ""}
+    ${saved ? `<span class="meta">The coach will take this into account.</span>` : ""}</div>`;
+}
+
+async function feelLoad(run, redraw) {
+  if (FEELS.has(String(run))) return;
+  try {
+    const r = await api(`chat/feel?activity_id=${encodeURIComponent(run)}`);
+    if (!FEELS.has(String(run))) { feelState(run, r.feel); redraw(); }
+  } catch { /* the empty form stays */ }
+}
+
+// One listener for a block that holds feel forms (the run page's section, the chat log); redraw draws them again.
+function feelWire(root, redraw) {
+  const again = redraw || (() => { const box = root.querySelector("[data-feel-run]"); if (box) root.innerHTML = feelHtml(box.dataset.feelRun, box.dataset.feelWhere); });
+  root.addEventListener("click", async (e) => {
+    const box = e.target.closest("[data-feel-run]");
+    if (!box) return;
+    const f = feelState(box.dataset.feelRun);
+    const level = e.target.closest("[data-feel-level]");
+    if (level) { f.level = level.dataset.feelLevel; f.error = ""; again(); return; }
+    if (!e.target.closest("[data-feel-save]") || !f.level || f.saving) return;
+    f.saving = true; f.error = ""; again();
+    try {
+      const r = await api("chat/feel", { method: "POST", read: true, body: JSON.stringify({ activity_id: Number(box.dataset.feelRun),
+        level: f.level, where: box.dataset.feelWhere === "coach" ? "coach" : "run", ...(f.note.trim() ? { note: f.note.trim() } : {}) }) });
+      f.saved = { level: r.feel.level, note: r.feel.note || "" };
+      f.note = f.saved.note;
+    } catch (err) {
+      if (err instanceof SignedOut) return route();
+      f.error = err.message || "Couldn't save that. Try again.";
+    }
+    f.saving = false; again();
+  });
+  root.addEventListener("input", (e) => {
+    const t = e.target.closest && e.target.closest("[data-feel-note]");
+    if (!t) return;
+    const box = t.closest("[data-feel-run]");
+    const f = feelState(box.dataset.feelRun);
+    f.note = t.value.replace(/\s*\n\s*/g, " ");
+    const count = box.querySelector("[data-feel-count]");
+    if (count) count.textContent = `${f.note.length}/${FEEL_MAX}`;
+    const save = box.querySelector("[data-feel-save]");
+    if (save) { const same = f.saved && f.saved.level === f.level && (f.saved.note || "") === f.note.trim(); save.disabled = !!same; save.textContent = same ? "Saved" : "Save"; }
+  });
 }
 
 // -- edits: the same writes Claude makes --------------------------------------
@@ -5058,8 +5252,31 @@ function chatMessage(m) {
   return `<div class="msg ai">${chatText(m.text)}${m.status === "partial" ? '<span class="meta">(cut off)</span>' : ""}${m.status === "streaming" && m.label ? `<span class="meta">${esc(m.label)}…</span>` : ""}${thumbs}${reason}</div>`;
 }
 
+// The latest reply's follow-up chips and run feel (Dec 18): only while it is the last thing the runner hasn't answered
+// (cards it proposed may follow it), never while a reply is being written. The server sends them on that reply only.
+function chatLatest() {
+  if (CS.busy) return null;
+  for (let i = CS.messages.length - 1; i >= 0; i--) {
+    const m = CS.messages[i];
+    if (m.role === "action" || m.role === "handoff") continue;
+    if (m.role !== "assistant" || m.status !== "done") return null;
+    const chips = Array.isArray(m.followups) ? m.followups.slice(0, 3) : [];
+    return chips.length || m.feel_for ? { chips, feel: m.feel_for || null } : null;
+  }
+  return null;
+}
+
+function chatFollowups() {
+  const l = chatLatest();
+  if (!l) return "";
+  const feel = l.feel && l.feel.activity_id ? `<div class="chat-feel">${feelHtml(l.feel.activity_id, "coach", l.feel)}</div>` : "";
+  const chips = l.chips.length ? `<div class="chips chat-followups">${l.chips.map((c) =>
+    `<button type="button" class="pill chip-starter" data-followup="${esc(c.kind)}" data-text="${esc(c.text)}">${esc(c.text)}</button>`).join("")}</div>` : "";
+  return `<div class="chat-after stack">${feel}${chips}</div>`;
+}
+
 function chatLog() {
-  const items = CS.messages.map(chatMessage).join("");
+  const items = CS.messages.map(chatMessage).join("") + chatFollowups();
   const chips = !CS.messages.length && CS.starters.length
     ? `<div class="chat-empty stack"><span class="meta">Ask Coach about your training, or start with one of these.</span>
        <div class="chips">${CS.starters.map((s) => `<button type="button" class="pill chip-starter" data-starter="${esc(s)}">${esc(s)}</button>`).join("")}</div></div>` : "";
@@ -5106,6 +5323,7 @@ function drawChat() {
   };
   $("chat-new").onclick = chatNew;
   $("chat-log").onclick = chatClick;
+  feelWire($("chat-log"), drawLog);
   $("chat-log").oninput = chatReasonInput;
   $("chat-log").onsubmit = chatReasonSubmit;
   // What was in the box, or Ask the coach's question: there to edit, not sent.
@@ -5204,7 +5422,9 @@ function chatClick(e) {
   const b = e.target.closest("button");
   if (!b) return;
   if (b.dataset.starter) return chatSend(b.dataset.starter, true);
-  if (b.dataset.act === "retry" && CS.last) return chatSend(CS.last.text, CS.last.starter, CS.last.ask);
+  // A follow-up chip (Dec 18): an ordinary message, tagged starter with its kind (the server counts the kind, never the words).
+  if (b.dataset.followup) return chatSend(b.dataset.text, true, null, b.dataset.followup);
+  if (b.dataset.act === "retry" && CS.last) return chatSend(CS.last.text, CS.last.starter, CS.last.ask, CS.last.followup);
   if (b.dataset.act === "confirm" || b.dataset.act === "decline") return chatAction(Number(b.dataset.id), b.dataset.act);
   if (b.dataset.act === "review") {
     // A workout the Coach proposed, opened in the builder to change before it goes (Dec 9).
@@ -5269,9 +5489,9 @@ function sseEvent(raw) {
   try { return { event, data: JSON.parse(data.join("\n") || "{}") }; } catch { return { event, data: {} }; }
 }
 
-async function chatSend(text, starter, ask) {
+async function chatSend(text, starter, ask, followup) {
   if (CS.busy) return;
-  CS.busy = true; CS.error = null; CS.last = { text, starter, ask };
+  CS.busy = true; CS.error = null; CS.last = { text, starter, ask, followup };
   const mine = { id: "u" + Date.now(), role: "user", text, local: true };
   const live = { id: "a" + Date.now(), role: "assistant", text: "", status: "streaming", label: "Thinking", local: true };
   CS.messages.push(mine, live);
@@ -5279,7 +5499,7 @@ async function chatSend(text, starter, ask) {
   try {
     // From Ask the coach: where it was asked and what it's about, so the server counts it
     // (chat_message_sent, source "ask") and the Coach finds the right run or session.
-    const res = await chatPost("chat/send", { text, starter: !!starter,
+    const res = await chatPost("chat/send", { text, starter: !!starter, ...(followup ? { followup } : {}),
       ...(ask ? { source: "ask", where: ask.where, ...(ask.context ? { context: ask.context } : {}) } : {}) });
     if (!res.ok || !(res.headers.get("content-type") || "").includes("event-stream") || !res.body) {
       const b = await res.json().catch(() => ({}));
@@ -5303,7 +5523,11 @@ async function chatSend(text, starter, ask) {
         else if (event === "tool") live.label = data.label;
         else if (event === "pending") CS.messages.push({ id: data.id, role: "action", text: data.text, status: "pending", tool: data.tool, diff: data.diff, workout: data.workout, date: data.date });
         else if (event === "handoff") CS.messages.push({ id: data.id, role: "handoff", text: "", status: "shown", handoff: data });
-        else if (event === "done") { live.status = data.status || "done"; live.text = live.text.trim(); }
+        else if (event === "done") {
+          live.status = data.status || "done"; live.text = live.text.trim();
+          live.followups = Array.isArray(data.followups) ? data.followups : [];
+          live.feel_for = data.feel_for || null;
+        }
         else if (event === "error") { live.status = live.text ? "partial" : "failed"; CS.error = { message: data.message, retry: data.code !== "config" }; }
         drawLog();
       }

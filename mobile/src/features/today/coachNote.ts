@@ -7,7 +7,7 @@
 import { daysBetween } from '../../data/today';
 import { planModel, phaseOfWeek } from '../plan/planModel';
 import type { PlanSummary } from '../plan/summary';
-import { runStatus, type RunDetail } from '../run/model';
+import { chipType, runStatus, type RunDetail } from '../run/model';
 import type { SessionType } from './model';
 
 export type NoteContext = {
@@ -38,6 +38,16 @@ const HOW: Partial<Record<SessionType, string>> = {
   tempo: 'Run the reps controlled, not flat out, and keep the recoveries easy.',
   intervals: 'Run the reps evenly and jog the recoveries.',
   race: 'Start controlled and settle into your pace before you push.',
+};
+
+/** What a run like this does, after it: the take's second sentence (said differently from PURPOSE, which a
+ * trend headline like "Easy running is getting quicker." would otherwise repeat). */
+const AFTER: Partial<Record<SessionType, string>> = {
+  easy: 'Runs like this build your aerobic base without adding fatigue.',
+  recovery: 'Runs like this help you absorb the harder days.',
+  long: 'Long runs like this build the endurance you need on race day.',
+  tempo: 'Threshold work like this raises the pace you can hold for a long time.',
+  intervals: 'Reps like these keep your speed sharp while the volume builds.',
 };
 
 /** The Plan card's one line: short enough for a phone's week row without being cut. */
@@ -91,52 +101,60 @@ const rangeOf = (plan?: string): { text: string; lo: number; hi: number } | null
 
 const statOf = (d: RunDetail, test: (label: string) => boolean) => d.stats.find((s) => test(s.l));
 
-/** The run against its target, from the server's analysis: one sentence, or null when it doesn't hold enough to say. */
-function howItWent(d: RunDetail): string | null {
-  const unit = d.pace_unit ?? '/km';
+/** "Keep the next few days easy: a day off, then short relaxed runs." from the server's recovery note (or a race story's first sentence). */
+const firstSentence = (text?: string): string | null => /^.*?[.?](?=\s|$)/.exec(text ?? '')?.[0] ?? null;
+
+/** What the run showed beyond its distance and pace (which the Done today card and the run's own stats already
+ * show): one sentence from the server's own analysis, or null when it holds nothing more. */
+function whatItShowed(d: RunDetail): string | null {
   const reps = (d.planned_and_run ?? []).filter((r) => !r.compact && r.target && (r.kind === 'interval' || r.kind === 'strides'));
-  if (reps.length >= 2 && d.view !== 'plain') {
-    const run = reps.filter((r) => r.pace);
-    if (d.completion?.status === 'partial') return `You ran ${d.completion.reps_done} of ${d.completion.reps_planned} reps.`;
-    const off = run.filter((r) => r.soft);
-    const avg = statOf(d, (l) => /reps/.test(l) && l.includes('/'));
-    const band = rangeOf(avg?.plan);
-    if (!off.length && run.length === reps.length) {
-      return `All ${reps.length} reps on target${avg ? `, averaging ${avg.v} ${unit}${band ? ` against ${band.text}` : ''}` : ''}.`;
-    }
-    const first = off[0];
-    return `${run.length - off.length} of ${reps.length} reps on target${first?.miss_text ? `; ${first.label.toLowerCase()} was ${first.miss_text}` : ''}.`;
+  // A race: how it unfolded, in the server's words (its headline is already the run's verdict).
+  if (d.race) return firstSentence(d.race.story?.text) || d.verdict || null;
+  const stepped = reps.length >= 2 && d.view !== 'plain';
+  if (stepped && d.completion?.status === 'partial') return `You ran ${d.completion.reps_done} of ${d.completion.reps_planned} reps.`;
+  // A rep off its target: how many held, and the first that didn't, in the server's words.
+  const run = reps.filter((r) => r.pace);
+  const off = run.filter((r) => r.soft);
+  if (stepped && off.length) {
+    return `${run.length - off.length} of ${reps.length} reps on target${off[0].miss_text ? `; ${off[0].label.toLowerCase()} was ${off[0].miss_text}` : ''}.`;
   }
-  // The distance as the server wrote it ("8.0"), else its number.
-  const dist = d.unit ?? 'km';  // already in the runner's unit
-  const kmStat = statOf(d, (l) => l === dist)?.v;
-  const km = kmStat ? `${kmStat} ${dist}` : d.km != null ? `${d.km} ${dist}` : null;
-  const pace = statOf(d, (l) => l.startsWith('/') && /avg/.test(l));
+  // An easy run against the runner's recent easy runs: the server's own headline for it.
+  if (d.view === 'easy' && d.easy_trend?.head) return d.easy_trend.head;
+  // Against the last session of the same kind, when the server added no caveat: its own words after the numbers.
+  if (d.compare?.text && !d.compare.note && d.compare.day_text) {
+    const said = d.compare.text.split(': ').pop()?.trim();
+    if (said && said !== d.compare.text) return `${said[0].toUpperCase()}${said.slice(1)} than on ${d.compare.day_text}.`;
+  }
+  if (stepped) {
+    const told = d.insights?.find((i) => i.tone === 'note') ?? d.insights?.[0];
+    if (told?.text) return told.text;
+    return d.verdict || null;
+  }
   const hr = statOf(d, (l) => l.startsWith('bpm') && /avg/.test(l));
-  if (km && pace) {
-    const range = rangeOf(hr?.plan);
-    const bpm = hr ? Number(hr.v) : NaN;
-    let hrWords = '';
-    if (hr && Number.isFinite(bpm)) {
-      hrWords = `, heart rate ${hr.v} on average`;
-      if (range && /easy/.test(hr.plan ?? '')) {
-        hrWords += bpm > range.hi ? `, a little above your easy range of ${range.text}` : bpm >= range.lo ? ', inside your easy range' : '';
-      }
-    }
-    return `${km} at ${pace.v} ${unit}${hrWords}.`;
+  const bpm = hr ? Number(hr.v) : NaN;
+  if (!hr || !Number.isFinite(bpm)) return null;
+  const range = rangeOf(hr.plan);
+  if (range && /easy/.test(hr.plan ?? '')) {
+    if (bpm > range.hi) return `Heart rate averaged ${hr.v}, a little above your easy range of ${range.text}.`;
+    if (bpm >= range.lo) return `Heart rate stayed inside your easy range of ${range.text}.`;
   }
-  const time = statOf(d, (l) => l === 'time');
-  return km && time ? `${km} in ${time.v}.` : null;
+  return `Heart rate averaged ${hr.v}.`;
 }
 
 /**
- * After the run: how it went, and with a rep off its target a word that the plan stands. Null when the
- * analysis holds nothing to say. (What's next is Today's own session card, right under the note.)
+ * The coach's take on a run (Dec 18): what it showed that the run's own numbers don't already say, then what it
+ * means for the plan (a rep off its target or a session cut short doesn't change it), else what the session is
+ * for. Drawn inside the Done today card and at the top of the run's page, the same words in both. Null when the
+ * analysis holds nothing to say. Every number in it is one the server sent, as it sent it.
  */
 export function afterText(d: RunDetail): string | null {
-  const went = howItWent(d);
-  if (!went) return null;
-  return runStatus(d)?.tone === 'warn' ? `${went} One session doesn’t change the plan.` : went;
+  const showed = whatItShowed(d);
+  const type = chipType(d);
+  const meaning = d.race ? firstSentence(d.race.recovery?.text)
+    : runStatus(d)?.tone === 'warn' || d.completion?.status === 'partial' ? 'One session doesn’t change the plan.'
+    : AFTER[type] ?? null;
+  const text = [showed, meaning].filter(Boolean).join(' ');
+  return showed ? text : null;
 }
 
 /**

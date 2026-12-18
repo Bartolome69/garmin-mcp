@@ -131,7 +131,10 @@ def _float(name: str, default: float) -> float:
 
 def settings() -> dict[str, Any]:
     """Read when used, so a restart with new values takes effect."""
-    return {"max_tokens": _int("COACH_LINE_MAX_TOKENS", 160), "timeout_s": _float("COACH_LINE_TIMEOUT_S", 8.0),
+    # 400, not 160 (Dec 18): at effort low the model's thinking counts toward the cap, and in PostHog about
+    # half of the 30 days' guarded lines had used ~160 tokens per attempt, i.e. were cut off. Lines that
+    # came back ok averaged ~75 tokens, so the higher cap costs nothing on them.
+    return {"max_tokens": _int("COACH_LINE_MAX_TOKENS", 400), "timeout_s": _float("COACH_LINE_TIMEOUT_S", 8.0),
             "daily_cap": _int("COACH_LINE_DAILY_CAP", 40), "concurrency": max(1, _int("COACH_LINE_CONCURRENCY", 4))}
 
 

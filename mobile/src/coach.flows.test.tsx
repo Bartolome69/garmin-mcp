@@ -756,3 +756,63 @@ describe('14. Measuring and feedback (Dec 4)', () => {
     setAnalyticsSink(null);
   });
 });
+
+describe('14. Follow-ups and how a run felt (Dec 18)', () => {
+  it('chips sit under the latest reply only; one sends itself as a starter with its kind, and the chips move to the new reply', async () => {
+    const fake = new FakeCoach({ followups: true });
+    await openCoach(fake);
+    await ask('Should I still do the tempo?');
+    const first = lastReply().props.testID;
+    const chips = within(screen.getByTestId('coach-followups'));
+    expect(chips.getByTestId('followup-tomorrow')).toBeTruthy();
+    expect(screen.getAllByTestId(/^followup-/).length).toBeLessThanOrEqual(3);
+    await fireEvent.press(chips.getByTestId('followup-tomorrow'));
+    expect(fake.sent[1]).toEqual({ text: 'What should I do tomorrow?', starter: true, followup: 'tomorrow', context: null });
+    // The chips now belong to the newest reply: drawn once, after it, never under the first.
+    expect(lastReply().props.testID).not.toBe(first);
+    expect(screen.getAllByTestId('coach-followups')).toHaveLength(1);
+    expect(screen.queryByTestId('followup-tomorrow')).toBeNull(); // the chip just tapped isn't offered again
+  });
+  it('no chips while a reply streams, or with a Coach that sends none', async () => {
+    const fake = new FakeCoach({ hold: true, followups: true });
+    await openCoach(fake);
+    await ask('Should I still do the tempo?');
+    await screen.findByTestId('streaming');
+    expect(screen.queryByTestId('coach-followups')).toBeNull();
+    await act(async () => { fake.release(); });
+    expect(screen.getByTestId('coach-followups')).toBeTruthy();
+    const plain = new FakeCoach();
+    await openCoach(plain);
+    await ask('Should I still do the tempo?');
+    expect(screen.queryByTestId('coach-followups')).toBeNull();
+  });
+  it('after a run review, "How did that feel?" saves a level and a note to the server, from the Coach', async () => {
+    const fake = new FakeCoach({ followups: true });
+    await renderRouter(app(fake), { initialUrl: '/plan' });
+    await screen.findByTestId('week-title');
+    await act(async () => { router.push({ pathname: '/plan/run/[id]', params: { id: '2026-11-25-intervals' } }); });
+    await fireEvent.press(within(await screen.findByTestId('coach-ask')).getByTestId('button-Ask the coach'));
+    await screen.findByTestId('coach');
+    await ask('Why did rep 6 feel harder?');
+    const feel = within(await screen.findByTestId('coach-feel'));
+    expect(feel.getByText('How did that feel?')).toBeTruthy();
+    expect(feel.queryByTestId('coach-feel-save')).toBeNull(); // nothing to save until a level is chosen
+    await fireEvent.press(feel.getByTestId('coach-feel-hard'));
+    await fireEvent.changeText(feel.getByTestId('coach-feel-note'), 'Legs heavy from Sunday');
+    await fireEvent.press(feel.getByTestId('coach-feel-save'));
+    await waitFor(() => expect(fake.feelSaves).toEqual([['2026-11-25-intervals', 'hard', 'Legs heavy from Sunday', 'coach']]));
+    expect(await screen.findByTestId('coach-feel-saved')).toBeTruthy();
+    expect(screen.getByTestId('coach-feel-hard').props.accessibilityState).toMatchObject({ selected: true });
+  });
+  it('the note stops at 140 characters', async () => {
+    const fake = new FakeCoach({ followups: true });
+    await renderRouter(app(fake), { initialUrl: '/plan' });
+    await screen.findByTestId('week-title');
+    await act(async () => { router.push({ pathname: '/plan/run/[id]', params: { id: '2026-11-25-intervals' } }); });
+    await fireEvent.press(within(await screen.findByTestId('coach-ask')).getByTestId('button-Ask the coach'));
+    await screen.findByTestId('coach');
+    await ask('Why did rep 6 feel harder?');
+    await fireEvent.press(await screen.findByTestId('coach-feel-ok'));
+    expect(screen.getByTestId('coach-feel-note').props.maxLength).toBe(140);
+  });
+});

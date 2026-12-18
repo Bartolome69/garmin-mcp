@@ -7,6 +7,8 @@
 // change keeps its behaviour (the shared diff, the watch confirm) but is drawn as words and text
 // links: Send is the screen's one primary, so Review is never a fill. Starter chips (secondary
 // pills) show only on an empty conversation, docked above the composer; they wrap, never cut off.
+// Follow-up chips (Dec 18) sit under the latest finished reply only, chosen by the server by rule (never a model
+// call), with "How did that feel?" under a run review.
 //
 // The keyboard (milestone 12): the screen never moves. The header stays, the thread
 // (a virtualised list) shrinks and stays on the newest message, the composer sits on
@@ -35,7 +37,8 @@ import { TextLink } from '../../ui/TextLink';
 import type { WatchState } from '../today/model';
 import type { DiffSession, Proposal } from '../watch/model';
 import { MEDICAL } from '../watch/proposals';
-import { inPlanFor, isNoteTool, type CoachLink, type CoachMessage, type ContextTag, type DiffDays, type HandoffTarget, type ThreadRow } from './model';
+import { inPlanFor, isNoteTool, type CoachLink, type CoachMessage, type ContextTag, type DiffDays, type FeelLevel, type Followup, type HandoffTarget, type RunFeel, type ThreadRow } from './model';
+import { FeelInput } from './FeelInput';
 import { composerHeight, composerMaxHeight } from './composer';
 import { replyRuns, replyWords } from './words';
 import { BODY_FONT } from '../../theme/typography';
@@ -78,6 +81,10 @@ export type CoachActions = {
   more: () => void;
   /** A handoff's button (Dec 8): the plan builder, or Claude or ChatGPT (their link, or the connect guide). */
   handoff?: (m: CoachMessage, target: HandoffTarget) => void;
+  /** A follow-up chip under the latest reply (Dec 18): sent as an ordinary message, tagged starter, with its kind. */
+  followup?: (f: Followup) => void;
+  /** "How did that feel?" under the latest run review (Dec 18). Throws with words to show on a refusal. */
+  saveFeel?: (replyId: string, level: FeelLevel, note: string) => Promise<void>;
 };
 
 export function flagWords(flags: GuardKind[]): string | null {
@@ -323,10 +330,10 @@ const MemoryNote = memo(function MemoryNote({ m, actions }: { m: CoachMessage; a
 const CHIP_GAP = 8;
 
 // A chip (a secondary pill) is as wide as its words, and never wider than the row: longer words wrap inside it (no line limit, no ellipsis).
-function Chip({ label, onPress, disabled }: { label: string; onPress: () => void; disabled: boolean }) {
+function Chip({ label, onPress, disabled, testID }: { label: string; onPress: () => void; disabled: boolean; testID?: string }) {
   const { colors } = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} testID={`chip-${label}`}
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} testID={testID ?? `chip-${label}`}
       style={{ minHeight: MIN_TOUCH, maxWidth: '100%', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}>
       <View style={{ minHeight: 36, paddingHorizontal: 14, paddingVertical: 6, justifyContent: 'center', borderRadius: 999, borderWidth: 1, borderColor: colors.muted }}>
         <Text variant="t15" style={{ flexShrink: 1 }}>{label}</Text>
@@ -371,8 +378,10 @@ function Header({ actions, top }: { actions: CoachActions; top: number }) {
 }
 
 export function CoachView({ rows, empty, starters, offline, streaming, context, searching, query, onQuery, filter, cards,
-  brand, actions: given, loadFailed, authFailure = null, authProvider = null, draft = null }: {
+  brand, actions: given, loadFailed, authFailure = null, authProvider = null, draft = null, latest = null }: {
   rows: ThreadRow[];
+  /** The latest reply's follow-up chips and run feel (model.latestChips), drawn under it; null: none. */
+  latest?: { id: string; followups: Followup[]; feelFor: RunFeel | null } | null;
   /** No conversation yet (not a search with no results). */
   empty: boolean;
   starters: string[];
@@ -473,6 +482,24 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
     <Text variant="t15" tone="muted" testID="coach-no-results">{searching ? (query.trim() ? 'Nothing in the conversation matches.' : 'Type to search the conversation.') : 'Nothing here yet.'}</Text>
   ) : null;
 
+  // Under the latest reply only (Dec 18): its follow-up chips, then "How did that feel?" for a run review. Not while
+  // searching or filtered (the latest reply may not be the one shown last), and nothing tappable while one streams.
+  const under = latest && !searching && !filter && !streaming ? latest : null;
+  const footer = under ? (
+    <View testID="coach-followups-under" style={{ gap: 12 }}>
+      {under.feelFor && actions.saveFeel ? (
+        <FeelInput testID="coach-feel" feel={under.feelFor} onSave={(level, note) => actions.saveFeel!(under.id, level, note)} />
+      ) : null}
+      {under.followups.length && actions.followup ? (
+        <View testID="coach-followups" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: CHIP_GAP }}>
+          {under.followups.slice(0, 3).map((f) => (
+            <Chip key={f.kind} label={f.text} testID={`followup-${f.kind}`} disabled={blocked} onPress={() => { pinned.current = true; actions.followup?.(f); }} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  ) : null;
+
   const pad = { paddingHorizontal: layout.screenMargin };
   // Starters are for an empty conversation only (design N08), and step aside while the keyboard is up or words are typed.
   const chips = empty && starters.length > 0 && !searching && !keyboard.visible && !text.trim();
@@ -508,7 +535,7 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
       ) : null}
 
       <FlatList ref={list} testID="coach-thread" data={rows} keyExtractor={rowKey} renderItem={renderRow}
-        ListHeaderComponent={top ?? undefined} style={{ flex: 1 }}
+        ListHeaderComponent={top ?? undefined} ListFooterComponent={footer ?? undefined} style={{ flex: 1 }}
         contentContainerStyle={{ ...READABLE, ...pad, paddingVertical: 16, gap: 16 }}
         keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled"
         initialNumToRender={20} windowSize={11} removeClippedSubviews={false}

@@ -9,6 +9,9 @@
 //                                 too_generic, too_long, didnt_answer; note is the runner's own words, at most 1000 characters)
 //   POST /app/api/chat/new        the pilot's fresh thread: the app's "Clear conversation"
 //   POST /app/api/chat/handoff    {id, target: "plan_builder" | "llm"}: a handoff button was tapped (counted, nothing else)
+//   GET  /app/api/chat/feel?activity_id=  how a run felt (Dec 18): {feel: {activity_id, level, note}}, level null when unsaid
+//   POST /app/api/chat/feel       {activity_id, level: easy | ok | hard | very_hard, note?, where: run | coach}: kept per
+//                                 run, replacing what was said before; refused 400 {code: level | too_long | activity}
 //   GET  /app/api/chat/memory     what the coach knows: {lines: [{id, text, kind, source, updated_at}], max_lines, max_chars}
 //                                 (kind: goal, days, injury, preferences, travel, tone, note, or null). The list,
 //                                 Add, Forget and Clear answer with the Coach off too (Training preferences).
@@ -38,13 +41,14 @@ import { getFreshToken, recoverFrom401 } from '../../api/tokens';
 import { localToday } from '../../data/today';
 import type { MemoryKind } from './memory';
 import { MEMORY_KINDS } from './memory';
-import type { ContextTag, HandoffTarget, ServerMessage } from './model';
+import type { ContextTag, FeelLevel, HandoffTarget, RunFeel, ServerMessage } from './model';
 import { createSseParser, toEvent, type CoachEvent } from './sse';
 
 export const CHAT = '/app/api/chat';
 
 export type ThreadAnswer = { messages: ServerMessage[]; starters: string[] };
-export type SendBody = { text: string; starter?: boolean; context?: ContextTag | null };
+/** followup: the kind of the chip tapped (Dec 18), sent with starter true; the server checks it against the words. */
+export type SendBody = { text: string; starter?: boolean; followup?: string; context?: ContextTag | null };
 export type Decision = 'decline' | 'applied';
 /** One line of what the coach knows, with what it's about when it says (the coach's own lines have no kind). */
 export type KnownLine = { id: string; text: string; kind?: MemoryKind | null };
@@ -86,6 +90,9 @@ export interface CoachApi {
   keep?(id: string): Promise<{ status: string; message?: string }>;
   /** A handoff's button was tapped (coach_handoff_clicked). Optional: a stand-in without it counts nothing. */
   handoff?(id: string, target: HandoffTarget): Promise<void>;
+  /** How a run felt (Dec 18). Optional: a stand-in without it draws no feel input. */
+  getFeel?(activityId: string): Promise<RunFeel>;
+  saveFeel?(activityId: string, level: FeelLevel, note: string, where: 'run' | 'coach'): Promise<RunFeel>;
 }
 
 type ServerLines = { lines?: { id: number | string; text: string; kind?: string | null }[]; max_lines?: number };
@@ -180,5 +187,11 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
     clearLines: async () => known(await deleteJson<ServerLines>(`${CHAT}/memory`)),
     keep: (id) => postJson(`${CHAT}/memory/save`, { id: Number(id) }),
     handoff: async (id, target) => { await postJson(`${CHAT}/handoff`, { id: Number(id), target }); },
+    getFeel: async (activityId) => (await getJson<{ feel: RunFeel }>(`${CHAT}/feel?activity_id=${encodeURIComponent(activityId)}`)).feel,
+    saveFeel: async (activityId, level, note, where) => {
+      const words = note.trim();
+      const body = { activity_id: Number(activityId), level, where, ...(words ? { note: words } : {}) };
+      return (await postJson<{ feel: RunFeel }>(`${CHAT}/feel`, body)).feel;
+    },
   };
 }

@@ -8,6 +8,7 @@ import { doneFromRun, todayRunId, todayType } from '../../../features/today/toda
 import { useNot100 } from '../../../features/today/Not100Provider';
 import { useToday } from '../../../features/today/TodayProvider';
 import { useTodayRun } from '../../../features/today/useTodayRun';
+import { useRunFeel } from '../../../features/coach/useRunFeel';
 import { TodayEmpty, TodayView, type TodayActions } from '../../../features/today/TodayView';
 import { fillProposal } from '../../../features/onboarding/week1';
 import { applyToToday } from '../../../features/watch/apply';
@@ -36,6 +37,9 @@ export default function TodayScreen() {
   const run = useTodayRun(runId, flags.coach_enabled);
   const data = useMemo(() => (applied && run && runId && !applied.done ? { ...applied, done: doneFromRun(run, runId) } : applied), [applied, run, runId]);
   const note = useMemo(() => (data ? coachNote(todayType(data), noteContext(data.plan, data.date), run, !!runId) : null), [data, run, runId]);
+  // "How did that feel?" for today's run, in its Done today card with the coach's take (Dec 18).
+  const felt = useRunFeel(runId, flags.coach_enabled);
+  const feel = useMemo(() => (felt.feel && felt.save ? { value: felt.feel, save: felt.save } : null), [felt.feel, felt.save]);
   const insets = useScreenInsets();
   const router = useRouter();
   // A screen behind an open sheet loses its accent fill (build prompt, section 2).
@@ -95,6 +99,7 @@ export default function TodayScreen() {
         vm={data}
         coach={flags.coach_enabled}
         note={note}
+        feel={feel}
         brand={focused}
         fontScale={fontScale}
         fresh={fresh}

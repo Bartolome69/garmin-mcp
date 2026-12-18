@@ -141,7 +141,14 @@ async def assemble(fx: dict[str, Any]) -> dict[str, Any]:
     today, held, ask = today_of(fx), held_of(fx), fx.get("ask")
     review = coach_review.build(await gather_raw(fx), today)
     base = chat_pilot.compose(held, today)
+    try:
+        from garmin_mcp import coach_offers
+    except ImportError:   # an older checkout (main before PR #161), so the same script can compare both
+        coach_offers = None
+
     system = base + "\n\n" + review.text + "\n\n" + coach_review.RUN_REVIEW_PROMPT
+    if coach_offers is not None:
+        system += "\n\n" + coach_offers.prompt(coach_offers.candidates(held.plan, today))
     user = fx["question"]
     if ask:
         user += "\n\n" + chat_pilot.ask_note(ask.get("where"), ask.get("context") or {}, held=True)
@@ -234,6 +241,10 @@ def _sentences(line: str) -> list[str]:
 
 _REVIEWS: dict[str, Any] = {}
 
+# A tool call written out as text (Dec 18: '"<br>", "unschedule_workout", {"date": ...}'): an underscore
+# word, a JSON object or an HTML tag. A plain-text reply has none of these.
+LEAK = re.compile(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b|\{[^{}\n]*\"\s*:|</?\s*br\b", re.I)
+
 
 def review_of(fx: dict[str, Any]):
     """The assembled review of a fixture (its read of the run, by rule), kept for the validator."""
@@ -255,6 +266,8 @@ def validate(text: str, fixture: dict[str, Any] | None = None) -> list[str]:
     from garmin_mcp.domain import coach_guard
 
     problems: list[str] = []
+    if LEAK.search(text):
+        problems.append("tool-call text in the reply (a tool name, JSON or an HTML tag)")
     text = _norm(text or "").strip()
     lines = [l.strip() for l in text.splitlines() if l.strip()]
     if not lines:
@@ -404,9 +417,10 @@ def snapshot_state(fid: str) -> str:
     return "fresh" if read_manifest().get(fid) == inputs_digest(load(fid)) else "stale"
 
 
-def record_snapshot(fid: str) -> None:
+def record_snapshot(fid: str, digest: str) -> None:
+    """Called inside --live's event loop, so it takes the digest already worked out (no asyncio.run here)."""
     manifest = read_manifest()
-    manifest[fid] = inputs_digest(load(fid))
+    manifest[fid] = digest
     MANIFEST.write_text(json.dumps(dict(sorted(manifest.items())), indent=1) + "\n")
 
 
@@ -464,6 +478,66 @@ def cmd_check(strict: bool) -> int:
     return 1 if bad else 0
 
 
+# The chat's own cap (CHAT_MAX_OUTPUT_TOKENS). 400 left some answers empty: at effort low the model's
+# thinking counts toward it, and the call stopped at max_tokens before any text.
+MAX_TOKENS = 4096
+TIMEOUT_S = 90
+
+
+def _inputs(fx: dict[str, Any], a: dict[str, Any], which: str) -> tuple[str, str]:
+    if which == "after":
+        return a["system"], a["user"]
+    b = legacy_inputs(fx)
+    return b["system"], b["user"] + "\n\n[Result of get_activity_details]\n" + b["tool_result"]
+
+
+async def _samples(n: int, out: Path, only: str | None, which: str) -> int:
+    """n answers per fixture and flow, written to out/ (never the snapshots) and judged by validate().
+    Prints, per flow: answers passing, rule failures, tool-call text, empty or cut answers, mean words."""
+    from garmin_mcp import chat_pilot
+
+    cfg = chat_pilot.env()
+    if not cfg["api_key"]:
+        print("No key: set CHAT_API_KEY (or the provider's own key variable).")
+        return 2
+    out.mkdir(parents=True, exist_ok=True)
+    flows = ("after", "before") if which == "both" else (which,)
+    tally = {f: {"answers": 0, "pass": 0, "failures": 0, "leaks": 0, "empty_or_cut": 0, "words": 0} for f in flows}
+    rows: list[dict[str, Any]] = []
+    for fx in load_all():
+        if only and fx["id"] != only:
+            continue
+        a = await assemble(fx)
+        _REVIEWS[fx["id"]] = a["review"]   # validate() would otherwise asyncio.run inside this loop
+        for flow in flows:
+            system, user = _inputs(fx, a, flow)
+            for k in range(1, n + 1):
+                try:
+                    text, call = await chat_pilot.complete(cfg, system, user, max_tokens=MAX_TOKENS, timeout_s=TIMEOUT_S)
+                except Exception as e:  # noqa: BLE001 - one failed call is counted, not fatal
+                    text, call = "", None
+                    print(f"{fx['id']} {flow} #{k}: call failed ({type(e).__name__})")
+                text = text.strip()
+                (out / f"{fx['id']}.{flow}.{k}.txt").write_text(text + "\n")
+                problems = validate(text, fx) if text else ["empty answer"]
+                cut = not text or str(getattr(call, "stop", "") or "") in ("max_tokens", "length")
+                t = tally[flow]
+                t["answers"] += 1
+                t["pass"] += not problems
+                t["failures"] += len(problems)
+                t["leaks"] += bool(LEAK.search(text))
+                t["empty_or_cut"] += cut
+                t["words"] += len(text.split())
+                rows.append({"id": fx["id"], "flow": flow, "sample": k, "problems": problems})
+                print(f"{fx['id']} {flow} #{k}: {'ok' if not problems else '; '.join(problems)}")
+    for flow, t in tally.items():
+        mean = t["words"] / t["answers"] if t["answers"] else 0
+        print(f"{flow}: {t['pass']}/{t['answers']} pass, {t['failures']} rule failures, {t['leaks']} with tool-call text, "
+              f"{t['empty_or_cut']} empty or cut, {mean:.0f} words on average")
+    (out / "summary.json").write_text(json.dumps({"tally": tally, "rows": rows}, indent=1) + "\n")
+    return 0
+
+
 async def _live(only: str | None, which: str) -> int:
     from garmin_mcp import chat_pilot
 
@@ -477,14 +551,14 @@ async def _live(only: str | None, which: str) -> int:
             continue
         if which in ("after", "both"):
             a = await assemble(fx)
-            text, _ = await chat_pilot.complete(cfg, a["system"], a["user"], max_tokens=400, timeout_s=30)
+            text, _ = await chat_pilot.complete(cfg, a["system"], a["user"], max_tokens=MAX_TOKENS, timeout_s=TIMEOUT_S)
             (OUTPUTS / f"{fx['id']}.after.txt").write_text(text.strip() + "\n")
-            record_snapshot(fx["id"])
+            record_snapshot(fx["id"], _digest(a["system"], a["user"]))
             print(f"{fx['id']}: after written ({len(text.split())} words)")
         if which in ("before", "both"):
             b = legacy_inputs(fx)
             text, _ = await chat_pilot.complete(cfg, b["system"], b["user"] + "\n\n[Result of get_activity_details]\n"
-                                                + b["tool_result"], max_tokens=400, timeout_s=30)
+                                                + b["tool_result"], max_tokens=MAX_TOKENS, timeout_s=TIMEOUT_S)
             (OUTPUTS / f"{fx['id']}.before.txt").write_text(text.strip() + "\n")
             print(f"{fx['id']}: before written ({len(text.split())} words)")
     return 0
@@ -498,7 +572,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--live", action="store_true")
     ap.add_argument("--only", metavar="ID")
     ap.add_argument("--which", choices=("before", "after", "both"), default="both")
+    ap.add_argument("--samples", type=int, metavar="N", help="N answers per fixture and flow, judged; with --out")
+    ap.add_argument("--out", metavar="DIR", help="where --samples writes its answers (never the snapshots)")
     args = ap.parse_args(argv)
+    if args.samples:
+        if not args.out:
+            ap.error("--samples needs --out DIR")
+        return asyncio.run(_samples(args.samples, Path(args.out), args.only, args.which))
     if args.dump:
         return cmd_dump(Path(args.dump))
     if args.check:

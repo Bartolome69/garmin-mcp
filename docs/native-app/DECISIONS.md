@@ -2987,3 +2987,56 @@ everyone, with nothing to buy. The rule for the removal: nothing may lock for an
   duplicate counts as kept). Offline it stops and tries again next launch. What doesn't fit (over 12 lines, or over 140
   characters) stays on the phone, listed as *Not saved yet* with Forget, and moves up on a later launch once there is room.
   `?memory=full` (web, sample data only) shows that state for screenshots.
+
+## Coach follow-ups, how a run felt, checked changes and the weekly review (Dec 18)
+
+- **Follow-up chips.** Up to three under a finished reply, only the latest one (a reply the runner has written after has none;
+  the server sends them on `done` and on the latest reply of `GET /app/api/chat` only). Chosen on the server by rule from what
+  the turn did (`coach_followups.py`: run review, eased run review, weekly review, proposed change, readiness, plan, other),
+  never a model call. Fixed words in the runner's language (English and Korean today), never words from the reply. Tapping one
+  sends it as an ordinary message with `starter: true` and `followup: <kind>`; the server accepts the kind only when the words
+  are that chip's. It counts toward the day's messages like any other (the cap counts every runner message). Counted as
+  `coach_followup_tapped {kind}`.
+- **How did that feel?** Easy, OK, Hard or Very hard and an optional one-line note (140 characters), per person and run
+  (`run_feel` table, note encrypted like coach notes, deleted with the account by `forget_chat`). On Run detail with the Coach on
+  (above Ask the coach) and under the Coach's latest run review. `GET/POST /app/api/chat/feel`. The run review block gets
+  "Runner's feel: hard. Note, in their words: …", and the Coach's context lists recent runs' feel. It is an observation: the
+  health rule stands (no diagnosis; pain goes to a GP or physio, stop if it gets worse), and lasting detail is offered as a
+  coach note through the usual Save card. Counted as `coach_feel_saved {level, has_note, where}`.
+- **One checked change.** A run review, a readiness answer or a weekly review may propose at most one change, as the usual
+  card (Confirm on the web, the diff and watch confirm on the phone). Daash first works out which moves pass its plan rules
+  (`coach_offers.py`: no two hard days in a row, nothing hard within 2 days after a race, a long run never next to a hard day,
+  races and done sessions never move, only within the week, only from today on, and nothing that adds a plan_checks note) and
+  gives the model that list; a proposal outside it is refused in the turn. No passing change: none is offered. Counted as
+  `coach_change_offered {source, tool}`.
+- **Review my week.** A chip on Sundays and Mondays, first among the starters and last among the follow-ups, also over a
+  conversation that isn't empty. The server builds the week block itself (planned against done, key sessions and how they went
+  with the runner's feel, distance in the runner's units, readiness trend in words), then the model writes the review under the
+  usual number budget and style rules. Typed asks ("review my week", "recap my training week") get the same. Counted as
+  `coach_weekly_review_opened {source, applied}`.
+- **Not built: the post-run push nudge.** The app has no push token on the server yet (`settings/push.ts`: nothing calls it
+  until `POST /app/api/v1/push-token` exists), so there is nothing to send to. Left for when native push is wired.
+- **Both apps.** The PWA (garmin_mcp/app/app.js) draws the same chips under the latest reply and the same feel form,
+  under a run review and on a run's page with the Coach on (tests/app_coach_followups_test.js).
+- **PostHog.** Only the four small events above; never message text, notes, feel notes or replies.
+
+## Dec 18: the coach's take is part of the run, not a box under it
+
+Bart, looking at Today after a run: "Should the insights be attached to the run so it's clearer?" Yes.
+
+- **One unit.** With the Coach on, Today's Done today card holds the run's row (still the one button that opens the
+  run), then, lined up under the run's words, the take, How did that feel? and "Ask the coach about this run".
+  The separate "How it went" card is gone. Coach off: the row card exactly as before.
+- **No second heading.** Bart (Dec 18 evening): heading, text, heading, text looked cobbled together, but it should
+  still read as the coach's insight. So no divider and no caps label: the take is the run's next line in the secondary
+  text colour, led by "Coach’s take" in semibold; How did that feel? is a quiet sentence-case question.
+- **The take says something new.** The old line ("12.0 km at 5:06 /km, heart rate 126 on average") repeated the row
+  above it. The take (coachNote.ts `afterText`) is what the run showed beyond its distance and pace, from the server's
+  own analysis (a rep off target, reps cut short, the easy-run trend, the comparison with last time, a rep note, heart
+  rate against the easy range; a race's story), then what it means (one session doesn't change the plan; a race's
+  recovery note) or what a run like it is for. Rule-based, no model call; every number is the server's.
+- **Same review on the run's page.** Run detail puts the same block right under the verdict (no card), with How did that feel?
+  and the screen's one primary, Ask the coach (they were at the end of the page).
+- **Both apps, same words.** The PWA draws the same block in its Done today card (from the run's own analysis, fetched
+  and cached as the run page's) and at the top of the run's page. `mobile/src/features/today/runTake.expected.json`
+  holds the native app's take for every run-detail fixture; tests/app_run_take_test.js holds the PWA to it.

@@ -7,7 +7,7 @@ import { validate } from '../../../domain/workout';
 
 import { useCoach } from '../../../features/coach/CoachProvider';
 import { CoachView, type CardState } from '../../../features/coach/CoachView';
-import { contextFrom, filterByTag, handoffRoute, hhmm, inPlanFor, searchThread, tagKey, threadRows, withLinks, type CoachMessage } from '../../../features/coach/model';
+import { contextFrom, filterByTag, handoffRoute, hhmm, inPlanFor, latestChips, searchThread, tagKey, threadRows, withLinks, type CoachMessage } from '../../../features/coach/model';
 import type { WatchOp } from '../../../features/watch/queue';
 import { useWatch } from '../../../features/watch/WatchProvider';
 import { useFlags } from '../../../flags/FlagsProvider';
@@ -115,6 +115,7 @@ export default function CoachScreen() {
     <>
       <CoachView
         rows={rows}
+        latest={latestChips(coach.messages)}
         empty={!coach.messages.length}
         starters={coach.starters}
         offline={coach.failure === 'offline'}
@@ -133,6 +134,9 @@ export default function CoachScreen() {
         actions={{
           send: (text, starter) => { coach.send(text, { starter }); },
           sendAgain: (id) => { coach.sendAgain(id); },
+          // A follow-up chip (Dec 18): an ordinary message, tagged starter with its kind. It counts toward the day's messages like any other.
+          followup: (f) => { coach.send(f.text, { starter: true, followup: f.kind, context: null }); },
+          saveFeel: (id, level, note) => coach.saveFeel(id, level, note),
           stop: () => { coach.stop(); },
           retry: (replyId) => {
             const i = coach.messages.findIndex((m) => m.id === replyId);

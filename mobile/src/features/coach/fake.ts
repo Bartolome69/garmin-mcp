@@ -20,7 +20,7 @@ import { sampleToday } from '../sample/today';
 import type { SessionType } from '../today/model';
 import { type CoachApi, type KnownAnswer, type KnownLine, type ReplyFeedback, type SendBody, type ThreadAnswer } from './api';
 import { MAX_CHARS, MAX_LINES, oneLine, personaKnown, type MemoryKind } from './memory';
-import type { ServerMessage } from './model';
+import type { FeelLevel, Followup, RunFeel, ServerMessage } from './model';
 import { ERROR_WORDS, type CoachEvent } from './sse';
 
 const SESSION_WORDS: Partial<Record<SessionType, string>> = { tempo: 'tempo', intervals: 'intervals', long: 'long run', easy: 'easy run', recovery: 'recovery run', race: 'race' };
@@ -59,7 +59,34 @@ export function readinessChoice(today = localToday()): string {
 }
 
 type Pending = { tool: string; text: string; request?: { kind: 'easier' }; workout?: WorkoutV1; date?: string };
-type Script = { tools: [string, string][]; text: string; pending?: Pending; memory?: { kind: string; text: string } };
+/** kind: what kind of reply it is, for its follow-up chips (garmin_mcp/coach_followups.py's reply kinds). */
+type Script = { tools: [string, string][]; text: string; pending?: Pending; memory?: { kind: string; text: string }; kind?: ReplyKind };
+type ReplyKind = 'run_review' | 'weekly_review' | 'proposed_change' | 'readiness' | 'plan' | 'other';
+
+/** The chips' fixed words, as the server sends them in English (coach_followups.TEXTS). */
+export const FOLLOWUP_WORDS: Record<string, string> = {
+  tomorrow: 'What should I do tomorrow?',
+  compare_week: 'Compare with last week',
+  adjust_week: 'Adjust this week',
+  next_key: 'What’s my next key session?',
+  why_change: 'Why this change?',
+  ready_today: 'Am I ready for a hard session?',
+  review_week: 'Review my week',
+};
+const BY_REPLY: Record<ReplyKind, string[]> = {
+  run_review: ['tomorrow', 'next_key', 'compare_week'],
+  weekly_review: ['next_key', 'adjust_week', 'tomorrow'],
+  proposed_change: ['why_change', 'tomorrow'],
+  readiness: ['tomorrow', 'adjust_week', 'next_key'],
+  plan: ['tomorrow', 'next_key', 'adjust_week'],
+  other: ['tomorrow', 'compare_week'],
+};
+/** The server's rule (coach_followups.choose + for_day): at most 3, never the chip just tapped; Review my week last on a Sunday or Monday. */
+export function followupsFor(kind: ReplyKind, tapped: string | undefined, today = localToday()): Followup[] {
+  let kinds = BY_REPLY[kind].filter((k) => k !== tapped);
+  if ([6, 0].includes(weekday(today)) && kind !== 'weekly_review') kinds = [...kinds.slice(0, 2), 'review_week'];
+  return kinds.slice(0, 3).map((k) => ({ kind: k, text: FOLLOWUP_WORDS[k] }));
+}
 
 /** The workout the stand-in Coach builds: daash.workout.v1 as Garmin would receive it, 3 × 2 km at threshold. */
 export function coachWorkout(found: Efforts = defaultEfforts()): WorkoutV1 {
@@ -71,6 +98,11 @@ const last = peaks.length - 1;
 /** The persona's replies, chosen by what's asked. */
 export function scriptFor(body: SendBody, found: Efforts = defaultEfforts()): Script {
   const t = body.text.toLowerCase();
+  if (body.followup === 'review_week' || /^review my week$/.test(t.trim())) {
+    const day = sampleToday(localToday(), false);
+    return { tools: [], kind: 'weekly_review',
+      text: `You ran ${day.week.doneKm} of ${day.week.plannedKm} km planned. The key sessions went as planned, and your HRV sat under its usual range on two nights, so the easy days were the right call. Next week keeps the same shape. The plan stands.` };
+  }
   // Asked to keep something, or about a target: that, whatever the question was opened from.
   if (/\b(remember|keep in mind|save that)\b/.test(t)) {
     const line = 'Half marathon pace agreed: 4:00 to 4:05 per km';
@@ -86,6 +118,7 @@ export function scriptFor(body: SendBody, found: Efforts = defaultEfforts()): Sc
   }
   if (body.context?.kind === 'run' || /\brep\b|wednesday|run club/.test(t)) {
     return { tools: [['get_activity_details', 'Looking at the run']],
+      kind: 'run_review',
       text: `Rep pace averaged 4:01. Your peak heart rate on ${reps[last].label.toLowerCase()} was ${peaks[last]}, ${peaks[last] - peaks[last - 1]} bpm above ${reps[last - 1].label.toLowerCase()}.` };
   }
   if (/easier|make it/.test(t)) {
@@ -111,14 +144,14 @@ export function scriptFor(body: SendBody, found: Efforts = defaultEfforts()): Sc
       text: `Saved to memory: travelling ${days}. The plan for those days stays as it is until you ask to change it.` };
   }
   if (/back off|tempo|why|hrv|sleep|still do/.test(t) || body.context?.kind === 'readiness') {
-    return { tools: [['get_readiness', 'Checking readiness'], ['get_sleep_data', 'Checking sleep']],
+    return { tools: [['get_readiness', 'Checking readiness'], ['get_sleep_data', 'Checking sleep']], kind: 'readiness',
       text: `HRV has been under your range of ${band[0]}–${band[1]} ms for two nights: ${last7.slice(-2).join(' and ')} ms. Sleep was 4:45, 2h under your usual. ${readinessChoice()}` };
   }
   const day = sampleToday(localToday(), false);
   // Where in the plan this is, said from the plan model (the same words as the Week tab, Block and Today).
   const model = day.plan ? planModel(day.plan) : null;
   const where = model && model.currentWeek > 0 ? `${spoken(weekLabel(model, model.currentWeek))}. ` : '';
-  return { tools: [['get_plan', 'Reading your plan']],
+  return { tools: [['get_plan', 'Reading your plan']], kind: 'plan',
     text: `${where}This week you’ve run ${day.week.doneKm} of ${day.week.plannedKm} km planned. ${day.session ? `Today is ${day.session.title}.` : 'Today is a rest day.'}` };
 }
 
@@ -143,6 +176,8 @@ export type FakeCoachOptions = {
   known?: KnownLine[];
   /** The memory routes don't answer (offline): You's list shows its failure, and nothing moves up. */
   memoryOffline?: boolean;
+  /** Follow-up chips under each reply, and "How did that feel?" under a run's, as the server sends them (Dec 18). Off: none. */
+  followups?: boolean;
 };
 
 /** What the sample's coach knows: the persona's lines by kind, and one the coach saved (no kind). Synthetic. */
@@ -168,6 +203,10 @@ export class FakeCoach implements CoachApi {
   /** Every line sent to /memory/add: [text, kind, moved]. */
   added: [string, MemoryKind | null, boolean][] = [];
   cleared = 0;
+  /** How runs felt (Dec 18), by run, and every save: [run, level, note, where]. */
+  feels = new Map<string, RunFeel>();
+  feelSaves: [string, FeelLevel, string, 'run' | 'coach'][] = [];
+  private followups: boolean;
   private failures: Failure[];
   private nextId: number;
   private hold: boolean;
@@ -186,6 +225,7 @@ export class FakeCoach implements CoachApi {
     this.found = o.efforts ?? defaultEfforts();
     this.known = [...(o.known ?? [])];
     this.memoryOffline = !!o.memoryOffline;
+    this.followups = !!o.followups;
     this.nextId = 100 + this.messages.length;
   }
 
@@ -230,7 +270,25 @@ export class FakeCoach implements CoachApi {
       this.messages.push({ id: pid, role: 'action', text: s.pending.text, status: 'pending', tool: s.pending.tool, ...(workout ? { workout, date } : {}) });
       onEvent({ type: 'pending', id: pid, tool: s.pending.tool, text: s.pending.text, status: 'pending', proposal: null, request, workout, date });
     }
-    onEvent({ type: 'done', id, status: 'done' });
+    if (!this.followups) { onEvent({ type: 'done', id, status: 'done' }); return; }
+    const kind: ReplyKind = s.pending && s.pending.tool !== 'update_coach_notes' && s.pending.tool !== 'set_race_target' ? 'proposed_change' : s.kind ?? 'other';
+    const runId = body.context?.kind === 'run' && body.context.id ? body.context.id : null;
+    const feelFor = kind === 'run_review' && runId ? await this.getFeel(runId) : null;
+    onEvent({ type: 'done', id, status: 'done', followups: followupsFor(kind, body.followup), feelFor });
+  }
+
+  async getFeel(activityId: string): Promise<RunFeel> {
+    return this.feels.get(activityId) ?? { activity_id: activityId, level: null, note: null };
+  }
+
+  /** The server's checks (run_feel.py): one of the four levels, a note of at most 140 characters. */
+  async saveFeel(activityId: string, level: FeelLevel, note: string, where: 'run' | 'coach'): Promise<RunFeel> {
+    const words = note.trim().replace(/\s+/g, ' ');
+    if (words.length > 140) throw new ApiError('Keep the note to 140 characters.', 400, false, 'too_long');
+    this.feelSaves.push([activityId, level, words, where]);
+    const kept = { activity_id: activityId, level, note: words || null };
+    this.feels.set(activityId, kept);
+    return kept;
   }
 
   async decide(id: string, decision: string) {

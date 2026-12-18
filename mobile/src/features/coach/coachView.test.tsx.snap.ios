@@ -1,5 +1,1473 @@
 // Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
+exports[`Follow-up chips and the run's feel under the latest reply (Dec 18) on ios chips and How did that feel? are drawn after the latest reply, as secondary pills, each a full target: coach-followups-ios 1`] = `
+<View
+  onLayout={[Function]}
+  style={
+    {
+      "backgroundColor": "#161614",
+      "flex": 1,
+    }
+  }
+  testID="coach"
+>
+  <View
+    style={
+      {
+        "borderBottomColor": "#3A3936",
+        "borderBottomWidth": 1,
+        "paddingBottom": 12,
+        "paddingTop": 12,
+      }
+    }
+    testID="coach-header"
+  >
+    <View
+      style={
+        {
+          "alignItems": "center",
+          "alignSelf": "center",
+          "columnGap": 8,
+          "flexDirection": "row",
+          "flexWrap": "wrap",
+          "maxWidth": 680,
+          "paddingHorizontal": 16,
+          "rowGap": 8,
+          "width": "100%",
+        }
+      }
+    >
+      <View
+        style={
+          {
+            "flexBasis": 96,
+            "flexGrow": 1,
+            "flexShrink": 1,
+            "gap": 2,
+          }
+        }
+      >
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={2}
+          style={
+            {
+              "color": "#F4F3EE",
+              "fontFamily": "Geist-Bold",
+              "fontSize": 34,
+              "fontWeight": "normal",
+              "letterSpacing": -1.19,
+              "lineHeight": 36,
+            }
+          }
+        >
+          Coach
+        </Text>
+      </View>
+      <View
+        style={
+          {
+            "alignItems": "center",
+            "flexDirection": "row",
+            "flexShrink": 1,
+            "gap": 2,
+            "marginLeft": "auto",
+          }
+        }
+      >
+        <View
+          accessibilityRole="button"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
+          accessible={true}
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          style={
+            [
+              {
+                "alignItems": "center",
+                "backgroundColor": "transparent",
+                "borderColor": "#4A4844",
+                "borderRadius": 999,
+                "borderWidth": 1,
+                "flexBasis": "auto",
+                "flexDirection": "row",
+                "flexGrow": 0,
+                "gap": 6,
+                "justifyContent": "center",
+                "minHeight": 44,
+                "opacity": 1,
+                "paddingHorizontal": 14,
+              },
+              {
+                "borderRadius": 999,
+                "flexShrink": 1,
+              },
+            ]
+          }
+          testID="coach-new"
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-SemiBold",
+                "fontSize": 15,
+                "fontWeight": "normal",
+                "lineHeight": 21,
+                "textAlign": "center",
+              }
+            }
+          >
+            New conversation
+          </Text>
+        </View>
+        <View
+          accessibilityLabel="Conversation options"
+          accessibilityRole="button"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
+          accessible={true}
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          style={
+            [
+              {
+                "alignItems": "center",
+                "backgroundColor": "transparent",
+                "borderRadius": 22,
+                "justifyContent": "center",
+                "minHeight": 44,
+                "minWidth": 44,
+              },
+              false,
+              false,
+              false,
+              undefined,
+            ]
+          }
+          testID="coach-more"
+        >
+          <ViewManagerAdapter_SymbolModule
+            accessible={false}
+            animated={false}
+            colors={[]}
+            importantForAccessibility="no-hide-descendants"
+            name="ellipsis"
+            size={22}
+            style={
+              {
+                "height": 22,
+                "width": 22,
+              }
+            }
+            tint={4293059035}
+            tintColor="#E2E1DB"
+            type="monochrome"
+          />
+        </View>
+      </View>
+    </View>
+  </View>
+  <RCTScrollView
+    ListFooterComponent={
+      <View
+        style={
+          {
+            "gap": 12,
+          }
+        }
+        testID="coach-followups-under"
+      >
+        <FeelInput
+          feel={
+            {
+              "activity_id": 42,
+              "level": null,
+              "note": null,
+            }
+          }
+          onSave={[Function]}
+          testID="coach-feel"
+        />
+        <View
+          style={
+            {
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+              "gap": 8,
+            }
+          }
+          testID="coach-followups"
+        >
+          <Chip
+            disabled={false}
+            label="What should I do tomorrow?"
+            onPress={[Function]}
+            testID="followup-tomorrow"
+          />
+          <Chip
+            disabled={false}
+            label="What’s my next key session?"
+            onPress={[Function]}
+            testID="followup-next_key"
+          />
+          <Chip
+            disabled={false}
+            label="Compare with last week"
+            onPress={[Function]}
+            testID="followup-compare_week"
+          />
+        </View>
+      </View>
+    }
+    contentContainerStyle={
+      {
+        "alignSelf": "center",
+        "gap": 16,
+        "maxWidth": 680,
+        "paddingHorizontal": 16,
+        "paddingVertical": 16,
+        "width": "100%",
+      }
+    }
+    data={
+      [
+        {
+          "kind": "day",
+          "label": "Today · 08:00",
+        },
+        {
+          "kind": "message",
+          "m": {
+            "at": 1795766400000,
+            "context": {
+              "id": "42",
+              "kind": "run",
+              "label": "About · Thu 26 · Easy 8 km",
+            },
+            "id": "1",
+            "role": "user",
+            "status": "sent",
+            "text": "How did my run go?",
+          },
+        },
+        {
+          "kind": "message",
+          "m": {
+            "at": 1795766400000,
+            "feelFor": {
+              "activity_id": 42,
+              "level": null,
+              "note": null,
+            },
+            "followups": [
+              {
+                "kind": "tomorrow",
+                "text": "What should I do tomorrow?",
+              },
+              {
+                "kind": "next_key",
+                "text": "What’s my next key session?",
+              },
+              {
+                "kind": "compare_week",
+                "text": "Compare with last week",
+              },
+            ],
+            "id": "2",
+            "links": [
+              {
+                "id": "42",
+                "kind": "run",
+                "label": "See the run",
+              },
+            ],
+            "role": "assistant",
+            "status": "done",
+            "text": "Easy 8 km at 5:31, heart rate 141, in your easy range.",
+          },
+        },
+      ]
+    }
+    getItem={[Function]}
+    getItemCount={[Function]}
+    initialNumToRender={20}
+    keyExtractor={[Function]}
+    keyboardDismissMode="interactive"
+    keyboardShouldPersistTaps="handled"
+    onContentSizeChange={[Function]}
+    onLayout={[Function]}
+    onMomentumScrollBegin={[Function]}
+    onMomentumScrollEnd={[Function]}
+    onScroll={[Function]}
+    onScrollBeginDrag={[Function]}
+    onScrollEndDrag={[Function]}
+    removeClippedSubviews={false}
+    renderItem={[Function]}
+    scrollEventThrottle={64}
+    stickyHeaderIndices={[]}
+    style={
+      {
+        "flex": 1,
+      }
+    }
+    testID="coach-thread"
+    viewabilityConfigCallbackPairs={[]}
+    windowSize={11}
+  >
+    <View>
+      <View
+        onFocusCapture={[Function]}
+        onLayout={[Function]}
+        style={null}
+      >
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={2}
+          style={
+            {
+              "alignSelf": "center",
+              "color": "#A6A59F",
+              "fontFamily": "GeistMono-Regular",
+              "fontSize": 12,
+              "fontVariant": [
+                "tabular-nums",
+              ],
+              "fontWeight": "normal",
+              "letterSpacing": 0.72,
+              "lineHeight": 16,
+              "paddingVertical": 4,
+              "textTransform": "uppercase",
+            }
+          }
+          testID="coach-day"
+        >
+          Today · 08:00
+        </Text>
+      </View>
+      <View
+        onFocusCapture={[Function]}
+        onLayout={[Function]}
+        style={null}
+      >
+        <View
+          style={
+            {
+              "alignSelf": "stretch",
+              "gap": 6,
+            }
+          }
+        >
+          <View
+            accessibilityLabel="About · Thu 26 · Easy 8 km"
+            accessible={true}
+            style={
+              {
+                "alignItems": "center",
+                "alignSelf": "flex-end",
+                "borderColor": "#3A3936",
+                "borderRadius": 999,
+                "borderWidth": 1,
+                "flexDirection": "row",
+                "gap": 6,
+                "minHeight": 28,
+                "paddingHorizontal": 10,
+                "paddingVertical": 4,
+              }
+            }
+            testID="context-tag"
+          >
+            <ViewManagerAdapter_SymbolModule
+              accessible={false}
+              animated={false}
+              colors={[]}
+              importantForAccessibility="no-hide-descendants"
+              name="link"
+              size={17}
+              style={
+                {
+                  "height": 17,
+                  "width": 17,
+                }
+              }
+              tint={4289111455}
+              tintColor="#A6A59F"
+              type="monochrome"
+            />
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                {
+                  "color": "#A6A59F",
+                  "flexShrink": 1,
+                  "fontFamily": "Geist-Medium",
+                  "fontSize": 12,
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
+              }
+            >
+              About · Thu 26 · Easy 8 km
+            </Text>
+          </View>
+          <View
+            style={
+              {
+                "alignSelf": "flex-end",
+                "backgroundColor": "#222220",
+                "borderColor": "#3A3936",
+                "borderRadius": 20,
+                "borderWidth": 1,
+                "maxWidth": "85%",
+                "opacity": 1,
+                "paddingHorizontal": 14,
+                "paddingVertical": 12,
+              }
+            }
+            testID="question-1"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                {
+                  "color": "#F4F3EE",
+                  "fontFamily": "Geist-Regular",
+                  "fontSize": 15,
+                  "fontWeight": "normal",
+                  "lineHeight": 22,
+                }
+              }
+            >
+              How did my run go?
+            </Text>
+          </View>
+        </View>
+      </View>
+      <View
+        onFocusCapture={[Function]}
+        onLayout={[Function]}
+        style={null}
+      >
+        <View
+          style={
+            {
+              "alignSelf": "stretch",
+              "gap": 8,
+            }
+          }
+          testID="coach-reply-2"
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-Regular",
+                "fontSize": 15,
+                "fontWeight": "normal",
+                "lineHeight": 22,
+              }
+            }
+            testID="reply-text-2"
+          >
+            Easy 8 km at 5:31, heart rate 141, in your easy range.
+          </Text>
+          <View
+            testID="reply-links-2"
+          >
+            <View
+              accessibilityHint="Opens the run"
+              accessibilityLabel="See the run"
+              accessibilityRole="button"
+              accessibilityState={
+                {
+                  "busy": undefined,
+                  "checked": undefined,
+                  "disabled": false,
+                  "expanded": undefined,
+                  "selected": undefined,
+                }
+              }
+              accessibilityValue={
+                {
+                  "max": undefined,
+                  "min": undefined,
+                  "now": undefined,
+                  "text": undefined,
+                }
+              }
+              accessible={true}
+              collapsable={false}
+              focusable={true}
+              onBlur={[Function]}
+              onClick={[Function]}
+              onFocus={[Function]}
+              onResponderGrant={[Function]}
+              onResponderMove={[Function]}
+              onResponderRelease={[Function]}
+              onResponderTerminate={[Function]}
+              onResponderTerminationRequest={[Function]}
+              onStartShouldSetResponder={[Function]}
+              style={
+                [
+                  {
+                    "alignItems": "center",
+                    "alignSelf": "flex-start",
+                    "flexDirection": "row",
+                    "gap": 4,
+                    "minHeight": 44,
+                    "opacity": 1,
+                  },
+                  undefined,
+                ]
+              }
+              testID="coach-link-run-42"
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  {
+                    "color": "#F4F3EE",
+                    "flexShrink": 1,
+                    "fontFamily": "Geist-SemiBold",
+                    "fontSize": 15,
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                    "fontWeight": "normal",
+                    "lineHeight": 21,
+                  }
+                }
+              >
+                See the run
+              </Text>
+              <ViewManagerAdapter_SymbolModule
+                accessible={false}
+                animated={false}
+                colors={[]}
+                importantForAccessibility="no-hide-descendants"
+                name="chevron.right"
+                size={16}
+                style={
+                  {
+                    "height": 16,
+                    "width": 16,
+                  }
+                }
+                tint={4289111455}
+                tintColor="#A6A59F"
+                type="monochrome"
+              />
+            </View>
+          </View>
+          <View
+            style={
+              {
+                "flexDirection": "row",
+                "gap": 8,
+                "marginLeft": -10,
+              }
+            }
+          >
+            <View
+              accessibilityLabel="Helpful"
+              accessibilityRole="button"
+              accessibilityState={
+                {
+                  "busy": undefined,
+                  "checked": undefined,
+                  "disabled": undefined,
+                  "expanded": undefined,
+                  "selected": false,
+                }
+              }
+              accessibilityValue={
+                {
+                  "max": undefined,
+                  "min": undefined,
+                  "now": undefined,
+                  "text": undefined,
+                }
+              }
+              accessible={true}
+              collapsable={false}
+              focusable={true}
+              onBlur={[Function]}
+              onClick={[Function]}
+              onFocus={[Function]}
+              onResponderGrant={[Function]}
+              onResponderMove={[Function]}
+              onResponderRelease={[Function]}
+              onResponderTerminate={[Function]}
+              onResponderTerminationRequest={[Function]}
+              onStartShouldSetResponder={[Function]}
+              style={
+                {
+                  "alignItems": "center",
+                  "backgroundColor": "transparent",
+                  "borderRadius": 22,
+                  "height": 44,
+                  "justifyContent": "center",
+                  "width": 44,
+                }
+              }
+              testID="thumb-up"
+            >
+              <ViewManagerAdapter_SymbolModule
+                accessible={false}
+                animated={false}
+                colors={[]}
+                importantForAccessibility="no-hide-descendants"
+                name="hand.thumbsup"
+                size={17}
+                style={
+                  {
+                    "height": 17,
+                    "width": 17,
+                  }
+                }
+                tint={4293059035}
+                tintColor="#E2E1DB"
+                type="monochrome"
+              />
+            </View>
+            <View
+              accessibilityLabel="Not helpful"
+              accessibilityRole="button"
+              accessibilityState={
+                {
+                  "busy": undefined,
+                  "checked": undefined,
+                  "disabled": undefined,
+                  "expanded": undefined,
+                  "selected": false,
+                }
+              }
+              accessibilityValue={
+                {
+                  "max": undefined,
+                  "min": undefined,
+                  "now": undefined,
+                  "text": undefined,
+                }
+              }
+              accessible={true}
+              collapsable={false}
+              focusable={true}
+              onBlur={[Function]}
+              onClick={[Function]}
+              onFocus={[Function]}
+              onResponderGrant={[Function]}
+              onResponderMove={[Function]}
+              onResponderRelease={[Function]}
+              onResponderTerminate={[Function]}
+              onResponderTerminationRequest={[Function]}
+              onStartShouldSetResponder={[Function]}
+              style={
+                {
+                  "alignItems": "center",
+                  "backgroundColor": "transparent",
+                  "borderRadius": 22,
+                  "height": 44,
+                  "justifyContent": "center",
+                  "width": 44,
+                }
+              }
+              testID="thumb-down"
+            >
+              <ViewManagerAdapter_SymbolModule
+                accessible={false}
+                animated={false}
+                colors={[]}
+                importantForAccessibility="no-hide-descendants"
+                name="hand.thumbsdown"
+                size={17}
+                style={
+                  {
+                    "height": 17,
+                    "width": 17,
+                  }
+                }
+                tint={4293059035}
+                tintColor="#E2E1DB"
+                type="monochrome"
+              />
+            </View>
+          </View>
+        </View>
+      </View>
+      <View
+        onLayout={[Function]}
+      >
+        <View
+          style={
+            {
+              "gap": 12,
+            }
+          }
+          testID="coach-followups-under"
+        >
+          <View
+            style={
+              {
+                "alignSelf": "stretch",
+                "gap": 8,
+              }
+            }
+            testID="coach-feel"
+          >
+            <Text
+              accessibilityRole="header"
+              maxFontSizeMultiplier={2}
+              style={
+                {
+                  "color": "#A6A59F",
+                  "fontFamily": "GeistMono-Regular",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.72,
+                  "lineHeight": 16,
+                  "textTransform": "uppercase",
+                }
+              }
+            >
+              How did that feel?
+            </Text>
+            <View
+              accessibilityRole="radiogroup"
+              style={
+                {
+                  "flexDirection": "row",
+                  "flexWrap": "wrap",
+                  "gap": 8,
+                }
+              }
+            >
+              <View
+                accessibilityLabel="Easy"
+                accessibilityRole="radio"
+                accessibilityState={
+                  {
+                    "busy": undefined,
+                    "checked": false,
+                    "disabled": undefined,
+                    "expanded": undefined,
+                    "selected": false,
+                  }
+                }
+                accessibilityValue={
+                  {
+                    "max": undefined,
+                    "min": undefined,
+                    "now": undefined,
+                    "text": undefined,
+                  }
+                }
+                accessible={true}
+                collapsable={false}
+                focusable={true}
+                onBlur={[Function]}
+                onClick={[Function]}
+                onFocus={[Function]}
+                onResponderGrant={[Function]}
+                onResponderMove={[Function]}
+                onResponderRelease={[Function]}
+                onResponderTerminate={[Function]}
+                onResponderTerminationRequest={[Function]}
+                onStartShouldSetResponder={[Function]}
+                style={
+                  {
+                    "justifyContent": "center",
+                    "minHeight": 44,
+                  }
+                }
+                testID="coach-feel-easy"
+              >
+                <View
+                  style={
+                    {
+                      "backgroundColor": "transparent",
+                      "borderColor": "#A6A59F",
+                      "borderRadius": 999,
+                      "borderWidth": 1,
+                      "justifyContent": "center",
+                      "minHeight": 36,
+                      "paddingHorizontal": 14,
+                      "paddingVertical": 6,
+                    }
+                  }
+                >
+                  <Text
+                    maxFontSizeMultiplier={2}
+                    style={
+                      {
+                        "color": "#F4F3EE",
+                        "fontFamily": "Geist-Regular",
+                        "fontSize": 15,
+                        "fontWeight": "normal",
+                        "lineHeight": 21,
+                      }
+                    }
+                  >
+                    Easy
+                  </Text>
+                </View>
+              </View>
+              <View
+                accessibilityLabel="OK"
+                accessibilityRole="radio"
+                accessibilityState={
+                  {
+                    "busy": undefined,
+                    "checked": false,
+                    "disabled": undefined,
+                    "expanded": undefined,
+                    "selected": false,
+                  }
+                }
+                accessibilityValue={
+                  {
+                    "max": undefined,
+                    "min": undefined,
+                    "now": undefined,
+                    "text": undefined,
+                  }
+                }
+                accessible={true}
+                collapsable={false}
+                focusable={true}
+                onBlur={[Function]}
+                onClick={[Function]}
+                onFocus={[Function]}
+                onResponderGrant={[Function]}
+                onResponderMove={[Function]}
+                onResponderRelease={[Function]}
+                onResponderTerminate={[Function]}
+                onResponderTerminationRequest={[Function]}
+                onStartShouldSetResponder={[Function]}
+                style={
+                  {
+                    "justifyContent": "center",
+                    "minHeight": 44,
+                  }
+                }
+                testID="coach-feel-ok"
+              >
+                <View
+                  style={
+                    {
+                      "backgroundColor": "transparent",
+                      "borderColor": "#A6A59F",
+                      "borderRadius": 999,
+                      "borderWidth": 1,
+                      "justifyContent": "center",
+                      "minHeight": 36,
+                      "paddingHorizontal": 14,
+                      "paddingVertical": 6,
+                    }
+                  }
+                >
+                  <Text
+                    maxFontSizeMultiplier={2}
+                    style={
+                      {
+                        "color": "#F4F3EE",
+                        "fontFamily": "Geist-Regular",
+                        "fontSize": 15,
+                        "fontWeight": "normal",
+                        "lineHeight": 21,
+                      }
+                    }
+                  >
+                    OK
+                  </Text>
+                </View>
+              </View>
+              <View
+                accessibilityLabel="Hard"
+                accessibilityRole="radio"
+                accessibilityState={
+                  {
+                    "busy": undefined,
+                    "checked": false,
+                    "disabled": undefined,
+                    "expanded": undefined,
+                    "selected": false,
+                  }
+                }
+                accessibilityValue={
+                  {
+                    "max": undefined,
+                    "min": undefined,
+                    "now": undefined,
+                    "text": undefined,
+                  }
+                }
+                accessible={true}
+                collapsable={false}
+                focusable={true}
+                onBlur={[Function]}
+                onClick={[Function]}
+                onFocus={[Function]}
+                onResponderGrant={[Function]}
+                onResponderMove={[Function]}
+                onResponderRelease={[Function]}
+                onResponderTerminate={[Function]}
+                onResponderTerminationRequest={[Function]}
+                onStartShouldSetResponder={[Function]}
+                style={
+                  {
+                    "justifyContent": "center",
+                    "minHeight": 44,
+                  }
+                }
+                testID="coach-feel-hard"
+              >
+                <View
+                  style={
+                    {
+                      "backgroundColor": "transparent",
+                      "borderColor": "#A6A59F",
+                      "borderRadius": 999,
+                      "borderWidth": 1,
+                      "justifyContent": "center",
+                      "minHeight": 36,
+                      "paddingHorizontal": 14,
+                      "paddingVertical": 6,
+                    }
+                  }
+                >
+                  <Text
+                    maxFontSizeMultiplier={2}
+                    style={
+                      {
+                        "color": "#F4F3EE",
+                        "fontFamily": "Geist-Regular",
+                        "fontSize": 15,
+                        "fontWeight": "normal",
+                        "lineHeight": 21,
+                      }
+                    }
+                  >
+                    Hard
+                  </Text>
+                </View>
+              </View>
+              <View
+                accessibilityLabel="Very hard"
+                accessibilityRole="radio"
+                accessibilityState={
+                  {
+                    "busy": undefined,
+                    "checked": false,
+                    "disabled": undefined,
+                    "expanded": undefined,
+                    "selected": false,
+                  }
+                }
+                accessibilityValue={
+                  {
+                    "max": undefined,
+                    "min": undefined,
+                    "now": undefined,
+                    "text": undefined,
+                  }
+                }
+                accessible={true}
+                collapsable={false}
+                focusable={true}
+                onBlur={[Function]}
+                onClick={[Function]}
+                onFocus={[Function]}
+                onResponderGrant={[Function]}
+                onResponderMove={[Function]}
+                onResponderRelease={[Function]}
+                onResponderTerminate={[Function]}
+                onResponderTerminationRequest={[Function]}
+                onStartShouldSetResponder={[Function]}
+                style={
+                  {
+                    "justifyContent": "center",
+                    "minHeight": 44,
+                  }
+                }
+                testID="coach-feel-very_hard"
+              >
+                <View
+                  style={
+                    {
+                      "backgroundColor": "transparent",
+                      "borderColor": "#A6A59F",
+                      "borderRadius": 999,
+                      "borderWidth": 1,
+                      "justifyContent": "center",
+                      "minHeight": 36,
+                      "paddingHorizontal": 14,
+                      "paddingVertical": 6,
+                    }
+                  }
+                >
+                  <Text
+                    maxFontSizeMultiplier={2}
+                    style={
+                      {
+                        "color": "#F4F3EE",
+                        "fontFamily": "Geist-Regular",
+                        "fontSize": 15,
+                        "fontWeight": "normal",
+                        "lineHeight": 21,
+                      }
+                    }
+                  >
+                    Very hard
+                  </Text>
+                </View>
+              </View>
+            </View>
+          </View>
+          <View
+            style={
+              {
+                "flexDirection": "row",
+                "flexWrap": "wrap",
+                "gap": 8,
+              }
+            }
+            testID="coach-followups"
+          >
+            <View
+              accessibilityRole="button"
+              accessibilityState={
+                {
+                  "busy": undefined,
+                  "checked": undefined,
+                  "disabled": false,
+                  "expanded": undefined,
+                  "selected": undefined,
+                }
+              }
+              accessibilityValue={
+                {
+                  "max": undefined,
+                  "min": undefined,
+                  "now": undefined,
+                  "text": undefined,
+                }
+              }
+              accessible={true}
+              collapsable={false}
+              focusable={true}
+              onBlur={[Function]}
+              onClick={[Function]}
+              onFocus={[Function]}
+              onResponderGrant={[Function]}
+              onResponderMove={[Function]}
+              onResponderRelease={[Function]}
+              onResponderTerminate={[Function]}
+              onResponderTerminationRequest={[Function]}
+              onStartShouldSetResponder={[Function]}
+              style={
+                {
+                  "justifyContent": "center",
+                  "maxWidth": "100%",
+                  "minHeight": 44,
+                  "opacity": 1,
+                }
+              }
+              testID="followup-tomorrow"
+            >
+              <View
+                style={
+                  {
+                    "borderColor": "#A6A59F",
+                    "borderRadius": 999,
+                    "borderWidth": 1,
+                    "justifyContent": "center",
+                    "minHeight": 36,
+                    "paddingHorizontal": 14,
+                    "paddingVertical": 6,
+                  }
+                }
+              >
+                <Text
+                  maxFontSizeMultiplier={2}
+                  style={
+                    {
+                      "color": "#F4F3EE",
+                      "flexShrink": 1,
+                      "fontFamily": "Geist-Regular",
+                      "fontSize": 15,
+                      "fontWeight": "normal",
+                      "lineHeight": 21,
+                    }
+                  }
+                >
+                  What should I do tomorrow?
+                </Text>
+              </View>
+            </View>
+            <View
+              accessibilityRole="button"
+              accessibilityState={
+                {
+                  "busy": undefined,
+                  "checked": undefined,
+                  "disabled": false,
+                  "expanded": undefined,
+                  "selected": undefined,
+                }
+              }
+              accessibilityValue={
+                {
+                  "max": undefined,
+                  "min": undefined,
+                  "now": undefined,
+                  "text": undefined,
+                }
+              }
+              accessible={true}
+              collapsable={false}
+              focusable={true}
+              onBlur={[Function]}
+              onClick={[Function]}
+              onFocus={[Function]}
+              onResponderGrant={[Function]}
+              onResponderMove={[Function]}
+              onResponderRelease={[Function]}
+              onResponderTerminate={[Function]}
+              onResponderTerminationRequest={[Function]}
+              onStartShouldSetResponder={[Function]}
+              style={
+                {
+                  "justifyContent": "center",
+                  "maxWidth": "100%",
+                  "minHeight": 44,
+                  "opacity": 1,
+                }
+              }
+              testID="followup-next_key"
+            >
+              <View
+                style={
+                  {
+                    "borderColor": "#A6A59F",
+                    "borderRadius": 999,
+                    "borderWidth": 1,
+                    "justifyContent": "center",
+                    "minHeight": 36,
+                    "paddingHorizontal": 14,
+                    "paddingVertical": 6,
+                  }
+                }
+              >
+                <Text
+                  maxFontSizeMultiplier={2}
+                  style={
+                    {
+                      "color": "#F4F3EE",
+                      "flexShrink": 1,
+                      "fontFamily": "Geist-Regular",
+                      "fontSize": 15,
+                      "fontWeight": "normal",
+                      "lineHeight": 21,
+                    }
+                  }
+                >
+                  What’s my next key session?
+                </Text>
+              </View>
+            </View>
+            <View
+              accessibilityRole="button"
+              accessibilityState={
+                {
+                  "busy": undefined,
+                  "checked": undefined,
+                  "disabled": false,
+                  "expanded": undefined,
+                  "selected": undefined,
+                }
+              }
+              accessibilityValue={
+                {
+                  "max": undefined,
+                  "min": undefined,
+                  "now": undefined,
+                  "text": undefined,
+                }
+              }
+              accessible={true}
+              collapsable={false}
+              focusable={true}
+              onBlur={[Function]}
+              onClick={[Function]}
+              onFocus={[Function]}
+              onResponderGrant={[Function]}
+              onResponderMove={[Function]}
+              onResponderRelease={[Function]}
+              onResponderTerminate={[Function]}
+              onResponderTerminationRequest={[Function]}
+              onStartShouldSetResponder={[Function]}
+              style={
+                {
+                  "justifyContent": "center",
+                  "maxWidth": "100%",
+                  "minHeight": 44,
+                  "opacity": 1,
+                }
+              }
+              testID="followup-compare_week"
+            >
+              <View
+                style={
+                  {
+                    "borderColor": "#A6A59F",
+                    "borderRadius": 999,
+                    "borderWidth": 1,
+                    "justifyContent": "center",
+                    "minHeight": 36,
+                    "paddingHorizontal": 14,
+                    "paddingVertical": 6,
+                  }
+                }
+              >
+                <Text
+                  maxFontSizeMultiplier={2}
+                  style={
+                    {
+                      "color": "#F4F3EE",
+                      "flexShrink": 1,
+                      "fontFamily": "Geist-Regular",
+                      "fontSize": 15,
+                      "fontWeight": "normal",
+                      "lineHeight": 21,
+                    }
+                  }
+                >
+                  Compare with last week
+                </Text>
+              </View>
+            </View>
+          </View>
+        </View>
+      </View>
+    </View>
+  </RCTScrollView>
+  <View
+    style={
+      {
+        "backgroundColor": "#161614",
+        "borderTopColor": "#3A3936",
+        "borderTopWidth": 1,
+        "gap": 8,
+        "paddingBottom": 10,
+        "paddingTop": 10,
+      }
+    }
+    testID="coach-dock"
+  >
+    <View
+      style={
+        {
+          "alignItems": "flex-end",
+          "alignSelf": "center",
+          "flexDirection": "row",
+          "gap": 8,
+          "maxWidth": 680,
+          "paddingHorizontal": 16,
+          "width": "100%",
+        }
+      }
+    >
+      <View
+        style={
+          {
+            "flex": 1,
+          }
+        }
+      >
+        <Text
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          onLayout={[Function]}
+          pointerEvents="none"
+          style={
+            {
+              "fontFamily": "Geist-Regular",
+              "fontSize": 15,
+              "left": 0,
+              "opacity": 0,
+              "paddingBottom": 13,
+              "paddingHorizontal": 15,
+              "paddingTop": 13,
+              "position": "absolute",
+              "right": 0,
+              "top": 0,
+            }
+          }
+          testID="composer-placeholder-measure"
+        >
+          Move a session, add a one-off, or check your data
+        </Text>
+        <TextInput
+          accessibilityLabel="Message the coach"
+          multiline={true}
+          onChangeText={[Function]}
+          onContentSizeChange={[Function]}
+          placeholder="Move a session, add a one-off, or check your data"
+          placeholderTextColor="#A6A59F"
+          scrollEnabled={false}
+          style={
+            {
+              "backgroundColor": "#222220",
+              "borderColor": "#3A3936",
+              "borderRadius": 16,
+              "borderWidth": 1,
+              "color": "#F4F3EE",
+              "fontFamily": "Geist-Regular",
+              "fontSize": 15,
+              "height": 48,
+              "paddingBottom": 12,
+              "paddingHorizontal": 14,
+              "paddingTop": 12,
+              "textAlignVertical": "top",
+            }
+          }
+          testID="composer"
+          value=""
+        />
+      </View>
+      <View
+        accessibilityLabel="Send"
+        accessibilityRole="button"
+        accessibilityState={
+          {
+            "busy": undefined,
+            "checked": undefined,
+            "disabled": true,
+            "expanded": undefined,
+            "selected": undefined,
+          }
+        }
+        accessibilityValue={
+          {
+            "max": undefined,
+            "min": undefined,
+            "now": undefined,
+            "text": undefined,
+          }
+        }
+        accessible={true}
+        collapsable={false}
+        focusable={true}
+        onBlur={[Function]}
+        onClick={[Function]}
+        onFocus={[Function]}
+        onResponderGrant={[Function]}
+        onResponderMove={[Function]}
+        onResponderRelease={[Function]}
+        onResponderTerminate={[Function]}
+        onResponderTerminationRequest={[Function]}
+        onStartShouldSetResponder={[Function]}
+        style={
+          [
+            {
+              "alignItems": "center",
+              "backgroundColor": "#F4F3EE",
+              "borderColor": "#F4F3EE",
+              "borderRadius": 999,
+              "borderWidth": 1,
+              "flexBasis": "auto",
+              "flexDirection": "row",
+              "flexGrow": 0,
+              "gap": 6,
+              "justifyContent": "center",
+              "minHeight": 44,
+              "opacity": 1,
+              "paddingHorizontal": 14,
+            },
+            {
+              "borderRadius": 999,
+            },
+          ]
+        }
+        testID="coach-send"
+      >
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            {
+              "color": "#161614",
+              "fontFamily": "Geist-SemiBold",
+              "fontSize": 15,
+              "fontWeight": "normal",
+              "lineHeight": 21,
+              "textAlign": "center",
+            }
+          }
+        >
+          Send
+        </Text>
+      </View>
+    </View>
+  </View>
+</View>
+`;
+
 exports[`The Coach on ios, dark one thread: older days collapsed, today with its tags, a reply in words, a proposal as words and links: coach-dark-ios 1`] = `
 <View
   onLayout={[Function]}
