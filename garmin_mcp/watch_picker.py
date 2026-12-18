@@ -7,7 +7,9 @@ one route that suits it:
 
     Garmin               -> Garmin's sign-in, as before (/connect?flow=..&watch=garmin)
     Suunto               -> Suunto's own sign-up (direct; never through Intervals.icu)
-    COROS, Polar, Wahoo,
+    Polar                -> Polar's own sign-up when it's on for this browser (polar_signup.py),
+                            else the Intervals.icu guide below
+    COROS, Wahoo,
     Amazfit, Huawei,
     anything else        -> a short guide (/connect/watch/<brand>): already on
                             Intervals.icu, continue; new to it, make an account,
@@ -44,13 +46,14 @@ class Brand:
     route: str           # "garmin", "suunto" or "intervals"
     sends: bool | None   # workouts reach the watch through Intervals.icu: yes, no, or not confirmed
     box: str = ""        # the box in Intervals.icu's Settings, Connections
+    direct: str = ""     # a direct sign-up that wins over Intervals.icu when it's on ("polar")
 
 
 BRANDS = (
     Brand("garmin", "Garmin", "Forerunner, Fenix, Venu, Edge and the rest", "garmin", True),
     Brand("suunto", "Suunto", "Race, Vertical, Run, 9 Peak", "suunto", None),
     Brand("coros", "COROS", "Pace, Apex, Vertix, Dura", "intervals", True, "COROS"),
-    Brand("polar", "Polar", "Pacer, Vantage, Grit X, Ignite", "intervals", False, "Polar"),
+    Brand("polar", "Polar", "Pacer, Vantage, Grit X, Ignite", "intervals", False, "Polar", direct="polar"),
     Brand("wahoo", "Wahoo", "ELEMNT bike computers and RIVAL", "intervals", True, "Wahoo"),
     Brand("amazfit", "Amazfit", "T-Rex, Balance, Cheetah", "intervals", None, "Zepp"),
     Brand("huawei", "Huawei", "Watch GT and Watch Fit", "intervals", None, "Huawei"),
@@ -86,7 +89,9 @@ def wanted(request: Request, flow: str) -> bool:
     return bool(flow) and not request.query_params.get("watch") and bool(_signups(request, flow))
 
 
-def _subtitle(b: Brand) -> str:
+def _subtitle(b: Brand, on: dict[str, bool] | None = None) -> str:
+    if b.direct and (on or {}).get(b.direct):
+        return f"{b.models}. Daash reads; can&rsquo;t send workouts"
     if b.route != "intervals" or b.key == "other":
         return b.models
     if b.sends is False:
@@ -106,11 +111,13 @@ def picker(request: Request, flow: str) -> Response:
             href = f"/connect?flow={f}&amp;watch=garmin"
         elif b.route == "suunto":
             href = f"/suunto/signup?flow={f}" if on.get("suunto") else ""
+        elif b.direct and on.get(b.direct):
+            href = f"/{b.direct}/signup?flow={f}"
         else:
             href = f"/connect/watch/{b.key}?flow={f}" if on.get("intervals") else ""
         action = (f'<a class=pick href="{href}" aria-label="Connect {html.escape(b.label)}">Connect</a>' if href
                   else "<span class=soon>Coming soon</span>")
-        rows.append(f"<li><div class=who><strong>{html.escape(b.label)}</strong><span>{_subtitle(b)}</span></div>"
+        rows.append(f"<li><div class=who><strong>{html.escape(b.label)}</strong><span>{_subtitle(b, on)}</span></div>"
                     f"{action}</li>")
     analytics.capture("watch_picker_shown", None, hosted._with_source(request, {"routes": sorted(on)}))
     return hosted.page("Which watch do you use?", f"""{STYLE}
