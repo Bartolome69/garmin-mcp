@@ -438,11 +438,28 @@ def connected_watches(athlete: Mapping[str, Any]) -> list[str]:
     return [label for label, keys in CONNECTED_BY.items() if any(athlete.get(k) for k in keys)]
 
 
+def testers() -> set[str]:
+    """INTERVALS_SIGNUP_TESTERS (a Fly secret, never in the repository): comma-separated emails or athlete
+    ids whose Intervals.icu may be fed by Garmin or Suunto alone and still sign up, so Daash's own people
+    can try the Intervals.icu route with the watch they have. Lower-cased; empty by default."""
+    return {t.strip().lower() for t in (os.environ.get("INTERVALS_SIGNUP_TESTERS") or "").split(",") if t.strip()}
+
+
+def is_tester(athlete: Mapping[str, Any]) -> bool:
+    """Whether this athlete record (its email or id) is on the tester list. The email is compared, never kept."""
+    listed = testers()
+    if not listed:
+        return False
+    email = str(athlete.get("email") or "").strip().lower()
+    athlete_id = str(athlete.get("id") or "").strip().lower()
+    return bool((email and email in listed) or (athlete_id and athlete_id in listed))
+
+
 def direct_only(credentials: Mapping[str, Any], user_token: str = "") -> str | None:
     """"Garmin" or "Suunto" when the person's Intervals.icu gets its activities only from that watch.
 
-    None when it has another watch too, none at all, or the settings can't be read (no
-    SETTINGS:READ grant, or Intervals.icu didn't answer)."""
+    None when it has another watch too, none at all, the settings can't be read (no
+    SETTINGS:READ grant, or Intervals.icu didn't answer), or the athlete is on the tester list."""
     token = credentials.get("access_token")
     if not token or not any(s.strip().startswith("SETTINGS:")
                             for s in str(credentials.get("scope") or "").split(",")):
@@ -450,6 +467,8 @@ def direct_only(credentials: Mapping[str, Any], user_token: str = "") -> str | N
     try:
         athlete = IntervalsClient(token, user_token or "signup").athlete()
     except IntervalsError:
+        return None
+    if athlete and is_tester(athlete):
         return None
     watches = connected_watches(athlete) if athlete else []
     if watches and all(w in DIRECT for w in watches):
