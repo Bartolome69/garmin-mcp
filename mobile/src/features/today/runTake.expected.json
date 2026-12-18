@@ -1,0 +1,10 @@
+{
+  "sharpener_4x1km": "Heart rate on rep 4 was 165, 7 bpm above the average of the reps before it. Threshold work like this raises the pace you can hold for a long time.",
+  "threshold_3x3km": "Rep paces within 1 s/km of each other (3:52 to 3:53). Threshold work like this raises the pace you can hold for a long time.",
+  "easy_run": "Easy running is getting quicker. Runs like this build your aerobic base without adding fatigue.",
+  "missed_session": "You ran 3 of 4 reps. One session doesn’t change the plan.",
+  "no_hr_run": "Rep paces within 4 s/km of each other (3:48 to 3:52). Threshold work like this raises the pace you can hold for a long time.",
+  "race_battersea_half": "You ran the first half at 3:54 /km and the second at 3:45, 9 s/km quicker, with km 20 your fastest at 3:41 and heart rate rising from 158 to 184 bpm. Keep the next few days easy: a day off, then short relaxed runs.",
+  "race_no_goal": "You ran the first half at 3:54 /km and the second at 3:45, 9 s/km quicker, with km 20 your fastest at 3:41 and heart rate rising from 158 to 184 bpm. Keep the next few days easy: a day off, then short relaxed runs.",
+  "race_blowup": "The second half was 19 s/km slower than the first (4:10 /km, then 4:29). Keep the next few days easy: a day off, then short relaxed runs."
+}

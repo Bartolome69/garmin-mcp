@@ -1127,3 +1127,21 @@ body.desk[data-screen="chat"] main { padding-bottom: 120px; }
 .wb-add { align-self: flex-start; }
 .wb-problem:empty { display: none; }
 .wb-problem { color: var(--red-text); font-weight: 500; }
+
+/* Dec 18: the coach's take on a run, the run's next line: inside Today's Done today card, under the run's words
+   (lined up past the tick, no divider, no heading), and under the verdict on the run's page (no card). */
+.done-unit { display: flex; flex-direction: column; }
+.done-unit .row-button.in-unit { border: 0; background: transparent; border-radius: var(--radius) var(--radius) 0 0; }
+.done-take { padding: 0 14px 14px 48px; margin-top: -4px; }
+.take { gap: 12px; }
+.take-text { margin: 0; font-size: 15px; line-height: 1.45; color: var(--ink-2); text-wrap: pretty; }
+.take-text b { color: var(--ink); font-weight: 600; }
+.feel-q { font-size: 13px; }
+.take .pill.tall { align-self: flex-start; }
+.take .feel-level { flex: 0 0 auto; padding-left: 14px; padding-right: 14px; }
+/* Today's way into the Coach inside the card: a text link, as on the native app (the next session keeps the fill). */
+.take-ask { all: unset; box-sizing: border-box; cursor: pointer; align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center;
+  font-size: 15px; font-weight: 600; color: var(--ink); margin: -6px 0; }
+.take-ask::after { content: "›"; color: var(--muted); margin-left: 6px; font-size: 18px; }
+.take-ask:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 6px; }
+.run-take { margin-top: -4px; }

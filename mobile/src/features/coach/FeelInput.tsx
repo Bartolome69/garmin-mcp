@@ -10,12 +10,15 @@ import { Button, MIN_TOUCH } from '../../ui/Button';
 import { Text } from '../../ui/Text';
 import { FEEL_LEVELS, FEEL_NOTE_MAX, type FeelLevel, type RunFeel } from './model';
 
-export function FeelInput({ feel, onSave, testID = 'feel' }: {
+export function FeelInput({ feel, onSave, testID = 'feel', quiet = false }: {
   /** What was saved before (level null: nothing yet). */
   feel: RunFeel | null;
   /** Throws with words to show when the server refuses. */
   onSave: (level: FeelLevel, note: string) => Promise<void>;
   testID?: string;
+  /** Inside the coach's take (Dec 18): the question as a quiet line in sentence case, not a caps label, so the card
+   * doesn't read as heading, text, heading, text. */
+  quiet?: boolean;
 }) {
   const { colors, derived } = useTheme();
   const [level, setLevel] = useState<FeelLevel | null>(feel?.level ?? null);
@@ -36,7 +39,9 @@ export function FeelInput({ feel, onSave, testID = 'feel' }: {
 
   return (
     <View testID={testID} style={{ alignSelf: 'stretch', gap: 8 }}>
-      <Text variant="label" accessibilityRole="header">How did that feel?</Text>
+      {quiet
+        ? <Text variant="t12" tone="muted" accessibilityRole="header">How did that feel?</Text>
+        : <Text variant="label" accessibilityRole="header">How did that feel?</Text>}
       <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {FEEL_LEVELS.map((l) => {
           const on = level === l.level;
