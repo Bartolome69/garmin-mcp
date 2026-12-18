@@ -382,8 +382,9 @@ async def main() -> int:
         # Nov 30: 30 for everyone, and the eight grouped tools for the password route (a Garmin
         # Connect session) on top, which these accounts have; extended_test.py covers who is offered them.
         # Dec 5: and the three for what the coach knows and race targets.
-        check("all 40 tools are served, each titled: 33, and the seven for the password route",
-              len(hints) == 40 and garmin_server.PASSWORD_ONLY <= set(hints)
+        # Dec 18: and the cards' own tap-time link tool (hidden from the model).
+        check("all 41 tools are served, each titled: 34, and the seven for the password route",
+              len(hints) == 41 and "card_app_link" in hints and garmin_server.PASSWORD_ONLY <= set(hints)
               and all((a.title or "").strip() for a in hints.values()), str(len(hints)))
 
         # Preview features, per account. Alice is on the list (written the way
@@ -484,6 +485,12 @@ async def main() -> int:
                 store.delete_oauth_token("app-used-test")
                 # Nov 6: on for everyone unless switched off.
                 offer_b = await plan_for(bob)
+                # Dec 18: the card asks for a fresh link when tapped, so a card tapped late still signs in.
+                tap_args = {"route": "plan", "week": "2026-12-14", "focus": "2026-12-17", "tool": "get_plan"}
+                tapped_1 = await call(alice, "card_app_link", tap_args)
+                tapped_2 = await call(alice, "card_app_link", tap_args)
+                tapped_run = await call(bob, "card_app_link", {"route": "run/123", "tool": "get_activity_details"})
+                tapped_bad = await call(alice, "card_app_link", {"route": "../admin", "week": "soon"})
             finally:
                 os.environ.pop("GARMIN_MCP_BASE_URL", None)
                 os.environ.pop("GARMIN_MCP_APP_LINK", None)
@@ -491,6 +498,21 @@ async def main() -> int:
                 # Reads after these aren't sent with them, so nothing is held.
                 hosted._PLAN_CALLS.pop(alice, None)
                 hosted._PLAN_CALLS.pop(bob, None)
+            tap_1, tap_2 = str(tapped_1.get("url", "")), str(tapped_2.get("url", ""))
+            check("a tapped card gets a fresh link, on the week and run it shows, marked as the card's",
+                  tap_1.startswith("https://daash.test/app/#/plan?login=")
+                  and "&week=2026-12-14&focus=2026-12-17&source=card&tool=get_plan" in tap_1, tap_1)
+            tap_code = tap_1.partition("login=")[2].partition("&")[0]
+            check("each tap its own code, signing in the person whose card it is",
+                  tap_1 != tap_2 and store.take_handoff(tap_code) == alice
+                  and store.take_handoff(tap_2.partition("login=")[2].partition("&")[0]) == alice, f"{tap_1} {tap_2}")
+            check("a run card's tap opens that run, for its own person",
+                  str(tapped_run.get("url", "")).startswith("https://daash.test/app/#/run/123?login=")
+                  and store.take_handoff(str(tapped_run.get("url")).partition("login=")[2].partition("&")[0]) == bob,
+                  str(tapped_run))
+            check("a screen it doesn't know gets no link", "url" not in tapped_bad and tapped_bad.get("error"), str(tapped_bad))
+            check("and a tap isn't counted as a tool the model called",
+                  (alice, "card_app_link") not in hosted._TOOL_REPORTED, str(sorted(k for k in hosted._TOOL_REPORTED if k[0] == alice)))
             app_a = plan_a.get("app") or {}
             app_b = plan_b.get("app") or {}
             code = str(app_a.get("url", "")).partition("login=")[2].partition("&")[0]

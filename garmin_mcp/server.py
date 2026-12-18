@@ -315,7 +315,8 @@ def _meta_of(context: Any) -> dict[str, Any]:
     return {**(getattr(meta, "model_extra", None) or {}), **{
         k: v for k, v in (getattr(meta, "__dict__", None) or {}).items() if not k.startswith("_")}}
 # What the coach knows and race targets (Dec 5) are new since the directories' review.
-_NOT_ON_LISTED = {"get_session", "get_coach_notes", "update_coach_notes", "set_race_target"} | PASSWORD_ONLY
+# Dec 18: the cards' tap-time link tool too, until the directories have seen it.
+_NOT_ON_LISTED = {"get_session", "get_coach_notes", "update_coach_notes", "set_race_target", "card_app_link"} | PASSWORD_ONLY
 
 
 def use_listed(value: bool):
@@ -364,6 +365,8 @@ class _Server(MCPServer):
             and not (alone and tool.name in OFFICIAL_MISSING)
             and not ((alone or not extended_on()) and tool.name in PASSWORD_ONLY)
             and not (_LISTED.get() and tool.name in _NOT_ON_LISTED)
+            # Only a chat that draws cards has a card to ask for a link.
+            and (cards or tool.name != "card_app_link")
         ]
 
     async def list_resources(self):
@@ -1087,6 +1090,7 @@ _ANNOTATION_TITLES = {
     "get_coach_notes": "Get what the coach knows",
     "update_coach_notes": "Update what the coach knows",
     "set_race_target": "Set race target",
+    "card_app_link": "Open in Daash app (card button)",
 }
 
 
@@ -3393,6 +3397,53 @@ def app_link(route: str, source: str | None = None, week: str | None = None,
     if tool:
         query.append(f"tool={tool}")
     return f"{base}/app/#/{route}" + (f"?{'&'.join(query)}" if query else "")
+
+
+# Dec 18: a card's Open in Daash asks for its link when it's tapped. The link drawn
+# with the card works once, for 15 minutes from when the card was drawn, so a card
+# tapped later, or tapped again in a browser that isn't signed in, opened the sign-in
+# screen (Bart, Kat's Android). The card calls this tool, which only the card sees
+# (MCP Apps visibility "app"; ChatGPT's private), and opens what it gives; if the
+# chat app won't run it, the card opens the link it was drawn with.
+CARD_LINK_TOOL = "card_app_link"
+_CARD_LINK_ROUTE = re.compile(r"(?:plan|today|coach|run/\d{1,20}|session/\d{4}-\d{2}-\d{2})")
+_CARD_LINK_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+_CARD_LINK_SOURCE = re.compile(r"[a-z_]{1,24}")
+CARD_LINK_META = {"ui": {"visibility": ["app"]}, "openai/widgetAccessible": True, "openai/visibility": "private"}
+
+
+async def card_app_link(route: str = "plan", week: str = "", focus: str = "", tool: str = "") -> dict[str, Any]:
+    """Only for the Daash card's Open in Daash button, which calls it when tapped. Don't call it."""
+    route = str(route or "plan")
+    if not _CARD_LINK_ROUTE.fullmatch(route):
+        return {"error": "Unknown screen."}
+    week = week if week and _CARD_LINK_DAY.fullmatch(str(week)) else None
+    focus = focus if focus and _CARD_LINK_DAY.fullmatch(str(focus)) else None
+    tool = tool if tool and _CARD_LINK_SOURCE.fullmatch(str(tool)) else None
+    if not app_link_available():
+        return {"error": "The Daash app isn't open to this account."}
+    url = await store.store_async(_card_link_now, route, week, focus, tool)
+    if not url:
+        return {"error": "The Daash app isn't open to this account."}
+    return {"url": url}
+
+
+def _card_link_now(route: str, week: str | None, focus: str | None, tool: str | None) -> str | None:
+    """The link (blocking: store), counted as the card's own, never as a tool the model
+    called (no hooks: no tool_called, call caps or news), so the model's figures stay its own."""
+    url = app_link(route, "card", week=week, focus=focus, tool=tool)
+    if url:
+        who = official.current()
+        user = store.get_user(who) if who else None
+        analytics.capture("card_link_fresh", (user.email_hash or who) if user else None,
+                          drop_empty({"route": route.split("/")[0], "tool": tool}))
+    return url
+
+
+try:
+    mcp.tool(meta=CARD_LINK_META)(card_app_link)
+except TypeError:  # an SDK that knows no tool meta: the card keeps its drawn link
+    pass
 
 
 # Nov 26 (pwa-v2): one short link at the end of an answer about the plan, a
