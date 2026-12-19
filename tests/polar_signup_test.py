@@ -151,7 +151,7 @@ def main() -> int:
     flow, _ = start(claude_id, CLAUDE)
     page = c.get(f"/connect?flow={quote(flow)}").text
     check("off: the Connect page has no Polar sign-in and no watch list",
-          "/polar/signup" not in page and "Which watch do you use?" not in page)
+          "/polar/signup" not in page and "Which device do you use?" not in page)
     check("off: /polar/signup is a 404", to_polar(c, flow)[0] == 404)
 
     print("the invite")
@@ -165,10 +165,10 @@ def main() -> int:
     page = c.get(f"/connect?flow={quote(flow)}").text
     f = quote(flow, safe="")
     check("in that browser, the watch list sends Polar straight to Polar's sign-in, says it can't send workouts",
-          "Which watch do you use?" in page and f'href="/polar/signup?flow={f}"' in page
+          "Which device do you use?" in page and f'href="/polar/signup?flow={f}"' in page
           and "/connect/watch/polar" not in page and "Daash reads; can&rsquo;t send workouts" in page, page[-1800:])
     check("COROS still says Coming soon here (Intervals.icu not on)", "Coming soon" in page)
-    check("another browser still sees nothing", "Which watch do you use?" not in client().get(f"/connect?flow={quote(flow)}").text)
+    check("another browser still sees nothing", "Which device do you use?" not in client().get(f"/connect?flow={quote(flow)}").text)
 
     print("signing up from Claude")
     code, state = to_polar(c, flow)

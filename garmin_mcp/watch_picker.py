@@ -120,10 +120,10 @@ def picker(request: Request, flow: str) -> Response:
         rows.append(f"<li><div class=who><strong>{html.escape(b.label)}</strong><span>{_subtitle(b, on)}</span></div>"
                     f"{action}</li>")
     analytics.capture("watch_picker_shown", None, hosted._with_source(request, {"routes": sorted(on)}))
-    return hosted.page("Which watch do you use?", f"""{STYLE}
-        <h1>Which watch do you use?</h1>
-        <p>Daash reads your runs from where your watch keeps them. Pick yours and we&rsquo;ll take you the
-        right way in.</p>
+    return hosted.page("Which device do you use?", f"""{STYLE}
+        <h1>Which device do you use?</h1>
+        <p>Daash reads your runs from where your watch or bike computer keeps them. Pick yours and we&rsquo;ll
+        take you the right way in.</p>
         <ul class=watches>{''.join(rows)}</ul>
         <p class=fine>Apple Watch isn&rsquo;t supported yet.</p>""")
 
@@ -155,19 +155,18 @@ async def guide(request: Request) -> Response:
         <h1>Connect your {name} through Intervals.icu</h1>
         <p>Daash reaches {reach} through Intervals.icu, a free training site. Your watch sends its runs
         there, and Daash reads them.</p>
-        <p class=or>Already use Intervals.icu with your {name}?</p>
-        <a class=button href="/intervals/signup?flow={f}">Continue with Intervals.icu</a>
-        <p class=or>New to Intervals.icu? About five minutes:</p>
+        <p class=or>Already use Intervals.icu with your {name}? Go straight to the button below.</p>
+        <p class=or>New to Intervals.icu? About five minutes first:</p>
         <ol class=guide>
           <li>Make a free account at <a href="https://intervals.icu" target=_blank rel=noopener>intervals.icu</a>.</li>
           <li>{connect}</li>
           {tick}
-          <li>Come back here and tap <strong>Continue with Intervals.icu</strong>. Leave this page open.</li>
+          <li>Come back to this page (leave it open) and tap <strong>Continue with Intervals.icu</strong>.</li>
         </ol>
         <p class=note>Connect your {name}&rsquo;s own app, not Strava: Intervals.icu can&rsquo;t pass on runs it
         got from Strava. New runs arrive as your watch syncs.</p>
         <a class=button href="/intervals/signup?flow={f}">Continue with Intervals.icu</a>
-        <p class=foot><a href="/connect?flow={f}">Choose another watch</a></p>""")
+        <p class=foot><a href="/connect?flow={f}">Choose another device</a></p>""")
 
 
 mcp.custom_route("/connect/watch/{brand}", methods=["GET"])(guide)

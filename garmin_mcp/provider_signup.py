@@ -304,7 +304,7 @@ class ProviderSignup:
           {f'<div class=err role=alert>{html.escape(email_error)}</div>' if email_error else ''}
           <p class="note hint" style="margin-bottom:16px">To sign back in to the Daash app, a Monday note on your
           training week, and the odd Daash update. Easy to stop.</p>""" if ask_email else ""
-        step_html = (f'<p class=note><strong>One step for your watch:</strong> {html.escape(step)}</p>'
+        step_html = (f'<p class=note><strong>One step for your device:</strong> {html.escape(step)}</p>'
                      if step else "")
         form = f"""{step_html}
         <form method=post action={self.consent_path} style="margin-top:8px">

@@ -159,13 +159,13 @@ def main() -> int:
           and "max-age=31536000" in r.headers.get("set-cookie", "").lower(), r.headers.get("set-cookie", ""))
     page = c.get(f"/connect?flow={quote(flow)}").text
     check("in that browser, the Connect page asks for the watch first, Suunto going to its own sign-up",
-          "Which watch do you use?" in page and f'href="/suunto/signup?flow={quote(flow, safe="")}"' in page
+          "Which device do you use?" in page and f'href="/suunto/signup?flow={quote(flow, safe="")}"' in page
           and page.index("/suunto/signup") < page.index("</main>"))
     check("Garmin in the list: Garmin's sign-in alone, with the way back",
-          (lambda g: "Which watch" not in g and "/suunto/signup" not in g and "Choose another watch" in g)(
+          (lambda g: "Which device" not in g and "/suunto/signup" not in g and "Choose another device" in g)(
               c.get(f"/connect?flow={quote(flow)}&watch=garmin").text))
     other = client().get(f"/connect?flow={quote(flow)}").text
-    check("another browser still sees nothing", "Which watch do you use?" not in other and "/suunto/signup" not in other)
+    check("another browser still sees nothing", "Which device do you use?" not in other and "/suunto/signup" not in other)
 
     print("signing up from Claude")
     STAND_IN.calls.clear()
