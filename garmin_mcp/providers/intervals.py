@@ -397,8 +397,9 @@ def forwarding_step(state: Mapping[str, Any] | None) -> str | None:
         return None
     if state.get("off"):
         first = state["off"][0]
-        return (f"In Intervals.icu, open Settings, then Connections, and in the {first} box tick "
-                f"\"{SWITCH}\". Until then Daash's workouts stay on the Intervals.icu calendar.")
+        return (f"Your Intervals.icu is linked to {first}. To get Daash's workouts onto it, open Settings, then "
+                f"Connections, in Intervals.icu and tick \"{SWITCH}\" in the {first} box. Until then they stay on "
+                "the Intervals.icu calendar.")
     return ("Connect your watch's app in Intervals.icu (Settings, then Connections: COROS, Garmin, Wahoo or "
             f"Suunto) and tick \"{SWITCH}\" there. Until then Daash's workouts stay on the Intervals.icu calendar.")
 

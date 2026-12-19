@@ -150,7 +150,7 @@ def main() -> int:
     flow, _ = start(claude_id, CLAUDE)
     page = c.get(f"/connect?flow={quote(flow)}").text
     check("off: the Connect page has no Intervals.icu button and no watch list",
-          "Continue with Intervals.icu" not in page and "Which watch do you use?" not in page)
+          "Continue with Intervals.icu" not in page and "Which device do you use?" not in page)
     check("off: /intervals/signup is a 404", to_intervals(c, flow)[0] == 404)
 
     print("the invite")
@@ -164,7 +164,7 @@ def main() -> int:
           r.status_code == 200 and "Intervals.icu sign-in is on" in r.text and cookie and "cadence-77" not in cookie)
     page = c.get(f"/connect?flow={quote(flow)}").text
     check("in that browser, the Connect page asks for the watch: COROS to a guide, Garmin to Garmin, Suunto not on",
-          "Which watch do you use?" in page and f'href="/connect/watch/coros?flow={quote(flow, safe="")}"' in page
+          "Which device do you use?" in page and f'href="/connect/watch/coros?flow={quote(flow, safe="")}"' in page
           and "watch=garmin" in page and "/intervals/signup" not in page and "Coming soon" in page, page[-1500:])
     guide = c.get(f"/connect/watch/coros?flow={quote(flow)}").text
     check("the COROS guide: continue, or make an account, connect COROS, tick Upload planned workouts; not Strava",
@@ -179,7 +179,7 @@ def main() -> int:
           and c.get(f"/connect/watch/suunto?flow={quote(flow)}").status_code == 404
           and client().get(f"/connect/watch/coros?flow={quote(flow)}").status_code == 404)
     check("another browser still sees nothing",
-          "Which watch do you use?" not in client().get(f"/connect?flow={quote(flow)}").text)
+          "Which device do you use?" not in client().get(f"/connect?flow={quote(flow)}").text)
     check("the Suunto invite word doesn't turn Intervals.icu on (separate cookies)",
           intervals_signup.INVITE_COOKIE != "daash_suunto")
     check("offer shown is counted per provider",
@@ -254,7 +254,7 @@ def main() -> int:
     finally:
         base.Handler.do_GET, base.Handler.do_POST = handler_get, handler_post
     check("the Allow page shows the one step for the watch when COROS isn't sending planned workouts",
-          "One step for your watch" in r.text and "COROS box" in r.text and "Upload planned workouts" in r.text,
+          "One step for your device" in r.text and "COROS box" in r.text and "Upload planned workouts" in r.text,
           r.text[-900:])
     check("the same Intervals.icu account again: the same Daash account",
           store.provider_users("intervals", "i42") == [who] and "name=email" not in r.text and consent_of(r.text))
