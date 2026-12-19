@@ -25,6 +25,14 @@ const store = {
   drop(k) { try { localStorage.removeItem(k); } catch { /* nothing to drop */ } },
 };
 const memory = {};
+// Dec 19: where this account's runs come from. Garmin, or Intervals.icu, Suunto or Polar for an
+// account signed up with one of those (the server sends source_name on Today, Plan and You).
+const SRC = () => store.get("daash.src") || "Garmin";
+const onGarmin = () => SRC() === "Garmin";
+const CAL = () => (SRC() === "Intervals.icu" ? "your Intervals.icu calendar" : "your Garmin calendar");
+// How a session on that calendar reaches the wrist.
+const TO_WRIST = () => (onGarmin() ? "and your watch" : "which sends it on to your device when that's turned on there");
+function noteSource(d) { if (d && typeof d.source_name === "string" && d.source_name) store.set("daash.src", d.source_name); }
 const token = {
   get access() { return memory.access || store.get("daash.access"); },
   get refresh() { return memory.refresh || store.get("daash.refresh"); },
@@ -34,7 +42,7 @@ const token = {
     // Survives sign-out, so this device keeps the returning sign-in order.
     store.set("daash.had_session", "1");
   },
-  clear() { delete memory.access; delete memory.refresh; store.drop("daash.access"); store.drop("daash.refresh"); store.drop("daash.pilot"); store.drop("daash.coach_q"); cache.clear(); },
+  clear() { delete memory.access; delete memory.refresh; store.drop("daash.access"); store.drop("daash.refresh"); store.drop("daash.pilot"); store.drop("daash.coach_q"); store.drop("daash.src"); cache.clear(); },
 };
 
 // -- small helpers ------------------------------------------------------------
@@ -350,9 +358,10 @@ let calm = false;
 async function show(path, render, onFail, quiet = false) {
   const mine = ++showing;
   const hit = cache.get(path);
-  if (hit) { render(hit, true); ready(path, true); } else if (!quiet && !calm) loading();
+  if (hit) { noteSource(hit); render(hit, true); ready(path, true); } else if (!quiet && !calm) loading();
   try {
     const d = await fresh(path);
+    noteSource(d);
     if (mine !== showing) return;
     if (hit && JSON.stringify(hit) === JSON.stringify(d)) return;
     // Not under a finger mid-drag: the redraw waits for the drop.
@@ -364,7 +373,7 @@ async function show(path, render, onFail, quiet = false) {
   } catch (e) {
     if (e instanceof SignedOut) return route();
     if (mine !== showing) return;
-    if (hit) toast("Couldn't reach Garmin just now. This is the last copy.");
+    if (hit) toast(`Couldn't reach ${SRC()} just now. This is the last copy.`);
     else if (!navigator.onLine && cache.get("plan") && !path.startsWith("plan")) {
       // Offline with nothing saved for this screen: the week as it last loaded (Nov 26).
       toast("You're offline. This is your plan as it last loaded.");
@@ -724,7 +733,7 @@ function todayParts(d) {
       ${failedLine(n.date)}
     </section>`;
   } else if (!d.empty) {
-    p.next = `<div class="card pad stack-tight"><span class="strong">Nothing else planned</span><span class="meta">The plan on your Garmin calendar has no more sessions.</span></div>`;
+    p.next = `<div class="card pad stack-tight"><span class="strong">Nothing else planned</span><span class="meta">The plan on ${CAL()} has no more sessions.</span></div>`;
   }
   if (d.empty && d.get_plan) {
     // Nov 23: no plan in the next two weeks: the two ways to one, side by side.
@@ -737,7 +746,7 @@ function todayParts(d) {
       <a class="pill light tall" href="#/build?from=today">Build a plan</a>${ask.html}</div>`;
   } else if (d.empty) {
     const ask = askLink(d, `Build a plan with ${d.assistant === "ChatGPT" ? "ChatGPT" : "Claude"}`);
-    p.next = `<div class="card pad stack"><span class="strong">No sessions on ${esc(d.calendar || "your Garmin calendar")} yet.</span>
+    p.next = `<div class="card pad stack"><span class="strong">No sessions on ${esc(d.calendar || CAL())} yet.</span>
       <span class="meta">${ask.coach ? "Coach can build a plan with you." : `Ask ${esc(ask.name)} to build a plan with Daash.`} ${esc(d.lands || "It lands here and on your watch.")}</span>${ask.html}</div>`;
   }
   if (d.crew) {
@@ -747,7 +756,7 @@ function todayParts(d) {
   }
   p.ready = d.readiness
     // The source once, in the header (Nov 21); each tile is its label, its number and one line.
-    ? `<section class="stack" aria-label="Readiness"><div class="section-head"><span class="section-title">Readiness</span><span class="src ready-src">${esc((d.readiness.source || "from Garmin").replace(/^From /, "from "))}</span></div>
+    ? `<section class="stack" aria-label="Readiness"><div class="section-head"><span class="section-title">Readiness</span><span class="src ready-src">${esc((d.readiness.source || `from ${SRC()}`).replace(/^From /, "from "))}</span></div>
       <div class="card trio">${d.readiness.tiles.map((t) => `<div><span class="l">${esc(t.l)}</span><span class="v">${esc(t.v)}</span><span class="n ${t.low ? "warn" : ""}">${esc(t.note)}</span></div>`).join("")}</div></section>`
     : `<section class="stack"><span class="section-title">Readiness</span><div class="card pad meta">Readiness needs a night of sleep data. Wear the watch overnight and it shows here.</div></section>`;
   if (d.week) {
@@ -972,14 +981,14 @@ function previewView(d, from, panel = false) {
       ${d.km ? `<span class="size">${esc(D(d.km))} ${U()}<span style="color:var(--muted);font-weight:500"> · ~${esc(d.minutes)} min</span></span>`
         : d.minutes ? `<span class="size">~${esc(d.minutes)} min</span>` : ""}
       ${d.why ? `<p class="why">${esc(d.why)}</p>` : ""}</header>`];
-  if (d.missed) parts.push(`<div class="card pad amber stack-tight"><span class="strong">Not recorded</span><span class="meta">Garmin has no run for this day. Move it if you still want to run it.</span></div>`);
+  if (d.missed) parts.push(`<div class="card pad amber stack-tight"><span class="strong">Not recorded</span><span class="meta">${esc(SRC())} has no run for this day. Move it if you still want to run it.</span></div>`);
   if (d.segments) parts.push(shapeBar(d.segments, 24, false));
   if (d.steps && d.steps.length) {
     parts.push(`<section class="stack"><span class="section-title">${esc(d.structure_title)}</span><div class="card steps">${d.steps.map(stepRow).join("")}</div></section>`);
   }
   if (r && r.score !== null && r.score !== undefined) {
     // The source once, in the card's header (Nov 22), not under the score.
-    parts.push(`<div class="card ready-card ${r.low ? "amber" : ""}"><div class="ready-head"><span class="ready-label">Readiness</span><span class="src ready-src">from Garmin</span></div>
+    parts.push(`<div class="card ready-card ${r.low ? "amber" : ""}"><div class="ready-head"><span class="ready-label">Readiness</span><span class="src ready-src">from ${esc(SRC())}</span></div>
       <div class="ready-top"><span class="ready-score">${esc(r.score)}</span>
       <span class="grow"><span class="strong">${esc(r.head)}</span><span class="meta" style="line-height:1.4">${esc(r.sub)}${r.low && d.easier && !d.easier.applied && !d.not_100 ? ` Consider Easier: ${esc(d.easier.preview)} at the same pace.` : ""}</span></span></div>
       ${r.low && d.easier && d.easier.applied ? `<button class="pill amber" data-act="undo" data-day="${d.date}" data-sid="${d.schedule_id || ""}">Back to the original</button>`
@@ -2193,7 +2202,7 @@ function failedOn(day) {
 function failedLine(day) {
   const f = failedOn(day);
   return f ? `<div class="n100-failed" role="status"><span class="grow"><span class="strong">Couldn't update your watch</span>
-      <span class="meta">${esc(f.label || "Your change")} didn't reach Garmin, so nothing changed yet.</span></span>
+      <span class="meta">${esc(f.label || "Your change")} didn't reach ${esc(SRC())}, so nothing changed yet.</span></span>
       <span class="pills"><button type="button" class="pill" data-retry="${esc(day)}">Retry</button><button type="button" class="pill" data-dismiss="${esc(day)}">Dismiss</button></span></div>` : "";
 }
 
@@ -2646,7 +2655,7 @@ function wireResume() {
 
 function removePlanSheet(m) {
   sheet(`<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Remove this plan?</span>
-      <span class="meta" style="font-size:14px;line-height:1.5">Takes ${m.count} session${m.count === 1 ? "" : "s"}, ${esc(m.from)} to ${esc(m.to)}, off your Garmin calendar and watch. Runs you've already done stay.</span></div>
+      <span class="meta" style="font-size:14px;line-height:1.5">Takes ${m.count} session${m.count === 1 ? "" : "s"}, ${esc(m.from)} to ${esc(m.to)}, off ${CAL()}${onGarmin() ? " and watch" : ""}. Runs you've already done stay.</span></div>
     <div class="pills"><button type="button" class="pill tall" data-close>Keep it</button><button type="button" class="pill tall red" data-go>Remove ${m.count} session${m.count === 1 ? "" : "s"}</button></div>`,
   (holder, close) => {
     const go = holder.querySelector("[data-go]");
@@ -2749,7 +2758,7 @@ async function showPlan(view, params, quiet = false) {
         wireResume();
         return;
       }
-      $("screen").innerHTML = head + `<div class="card pad stack"><span class="strong">No sessions on ${esc(d.calendar || "your Garmin calendar")} yet.</span>${d.lands ? `<span class="meta">${esc(d.lands)}</span>` : ""}${ask.html}</div>`;
+      $("screen").innerHTML = head + `<div class="card pad stack"><span class="strong">No sessions on ${esc(d.calendar || CAL())} yet.</span>${d.lands ? `<span class="meta">${esc(d.lands)}</span>` : ""}${ask.html}</div>`;
       return;
     }
     // The plan ends within three weeks: the next block can be planned now.
@@ -3345,7 +3354,7 @@ function timesSheet(d) {
 // the button stays off until "delete" is typed, and the server checks the word too.
 function deleteSheet() {
   sheet(`<div class="stack-tight"><span class="strong" id="sheet-title">Delete your Daash account?</span>
-      <span class="meta" style="line-height:1.5">This disconnects Garmin and deletes your stored session, what Daash keeps for you and your place in your crew. Claude and ChatGPT lose access too. Your Garmin account and the workouts on your watch stay as they are. It can't be undone.</span></div>
+      <span class="meta" style="line-height:1.5">This disconnects ${esc(SRC())} and deletes your stored session, what Daash keeps for you and your place in your crew. Claude and ChatGPT lose access too. Your ${esc(SRC())} account and the workouts on your ${onGarmin() ? "watch" : "device"} stay as they are. It can't be undone.</span></div>
     <label class="field-label" for="delete-word">Type <b>delete</b> to confirm</label>
     <input id="delete-word" class="field" autocomplete="off" autocapitalize="off" spellcheck="false">
     <div class="pills"><button class="pill" data-close>Cancel</button><button class="pill red" id="delete-go" disabled>Delete account</button></div>`, (holder, close) => {
@@ -3415,7 +3424,7 @@ const FEEDBACK_TYPES = [["app", "App"], ["coach", "Coach"], ["bug", "Bug"], ["id
 function feedbackSheet() {
   const screen = screenName();
   sheet(`<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Send feedback</span>
-      <span class="meta" style="line-height:1.5">We read every message. We attach the app version and the screen you're on, and nothing from Garmin.</span></div>
+      <span class="meta" style="line-height:1.5">We read every message. We attach the app version and the screen you're on, and nothing from ${esc(SRC())}.</span></div>
     <div class="pills" role="group" aria-label="What is it about?">${FEEDBACK_TYPES.map(([v, l]) =>
       `<button type="button" class="pill ${v === "app" ? "red" : ""}" data-fb-type="${v}" aria-pressed="${v === "app"}">${l}</button>`).join("")}</div>
     <label class="field-label" for="fb-text">What's on your mind?</label>
@@ -3525,7 +3534,7 @@ async function showYou() {
   if (said) { history.replaceState(null, "", "#/you"); toast(said); }
   return show("you", (d) => {
     $("screen").innerHTML = youView(d);
-    $("refresh").onclick = () => { cache.drop((k) => k === "you"); toast("Checked Garmin again."); showYou(); };
+    $("refresh").onclick = () => { cache.drop((k) => k === "you"); toast(`Checked ${SRC()} again.`); showYou(); };
     $("screen").querySelectorAll("[data-you]").forEach((b) => {
       b.onclick = () => {
           if (b.dataset.you === "opens") {
@@ -4279,10 +4288,10 @@ function getPlanView(d, screen) {
   const asks = (o) => coach && o === "chat"
     ? ` data-coach="${esc(d.coach.text)}" data-where="${esc(screen)}"${d.coach.context ? ` data-coach-context="${esc(JSON.stringify(d.coach.context))}"` : ""}` : "";
   const alt = coach ? `<a class="gp-open" href="#/plan-chat?from=${esc(screen)}" data-plan-option="chat" data-position="${shown.indexOf("chat") + 1}">Or build it in ${g.assistant === "ChatGPT" ? "ChatGPT" : "Claude"}</a>` : "";
-  const later = g.later ? `<a class="meta gp-later" href="#/plan?week=${esc(g.later.week)}">Your Garmin calendar has sessions from ${esc(g.later.said)}. See them</a>` : "";
+  const later = g.later ? `<a class="meta gp-later" href="#/plan?week=${esc(g.later.week)}">${CAL().replace(/^your/, "Your")} has sessions from ${esc(g.later.said)}. See them</a>` : "";
   return `<section class="stack gp" aria-labelledby="gp-title" data-first="${esc(g.first)}">
     <div class="stack-tight" style="gap:4px"><h2 class="gp-title" id="gp-title">Get your plan</h2>
-      <span class="meta">Nothing's planned for the next two weeks. Pick a way to make a plan: it goes on your Garmin calendar and your watch.</span></div>
+      <span class="meta">Nothing's planned for the next two weeks. Pick a way to make a plan: it goes on ${CAL()} ${TO_WRIST()}.</span></div>
     <div class="gp-options">${shown.map((o, i) => `<button type="button" class="b-opt gp-opt" data-plan-option="${o}" data-position="${i + 1}"${asks(o)}>
       <span class="stack-tight" style="gap:4px;min-width:0"><span class="b-opt-t">${esc(opts[o].t)}</span><span class="b-opt-d">${esc(opts[o].d)}</span></span>
       ${ICON.right(20, "var(--ink-2)")}</button>`).join("")}</div>${alt}${later}</section>`;
@@ -5566,7 +5575,7 @@ async function chatAction(id, decision) {
       // "Done" only when the change was read back and matched (chat_pilot.readback); otherwise what is known.
       toast(r.verified === "yes" ? "Done. Your plan is updated."
         : r.verified === "differs" ? "It went through, but it didn't read back the same. Check your plan."
-        : "Sent to Garmin. Check your plan to be sure.");
+        : `Sent to ${SRC()}. Check your plan to be sure.`);
     } else toast(r.message || "Cancelled.");
   } catch (e) {
     if (e instanceof SignedOut) return route();
@@ -5728,7 +5737,7 @@ function wbView() {
     </div>
     <span class="meta wb-problem" id="wb-problem" role="status" aria-live="polite">${esc(WB.problem || "")}</span>
     <button type="button" class="pill red tall" id="wb-send" ${WB.sending ? "disabled" : ""}>${WB.sending ? "Sending…" : "Send to watch"}</button>
-    <span class="meta">It goes to your Garmin calendar now, and to the watch at its next sync.</span>`;
+    <span class="meta">${onGarmin() ? "It goes to your Garmin calendar now, and to the watch at its next sync." : `It goes on ${CAL()} now, ${TO_WRIST()}.`}</span>`;
 }
 
 function wbRedraw() {
@@ -5838,7 +5847,7 @@ async function wbSend(close) {
   track("workout_built", { source: coach ? "coach" : "plan", edited: !!WB.touched });
   WB = null;
   close();
-  toast(`${name} is on your Garmin calendar. The watch gets it at its next sync.`);
+  toast(onGarmin() ? `${name} is on your Garmin calendar. The watch gets it at its next sync.` : `${name} is on ${CAL()}, ${TO_WRIST()}.`);
   if (coach) {
     const m = CS.messages.find((x) => x.id === coach && x.role === "action");
     if (m) { m.status = "done"; drawLog(); }

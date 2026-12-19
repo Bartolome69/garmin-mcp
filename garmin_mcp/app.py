@@ -2083,6 +2083,9 @@ async def you_payload() -> dict[str, Any]:
     def row(label, value=None, **extra):
         return drop_empty({"l": label, "v": value, **extra})
 
+    src = _source_name()
+    garmin = src == "Garmin"
+
     groups = [
         ("Assistants", [
             row("Claude", "Connected" if "Claude" in apps else "Connect", tone="ok" if "Claude" in apps else "red",
@@ -2093,14 +2096,17 @@ async def you_payload() -> dict[str, Any]:
         # Providers besides Garmin, each shown only to people its flag is on for (provider_routes.py).
         ("Connections", provider_routes.you_rows(user_token)),
         ("Training", [
-            row("Units", "Miles" if miles is True else "km", sub="From Garmin"),
+            row("Units", "Miles" if miles is True else "km", sub="From Garmin" if garmin else None),
             row("Week starts", "Monday"),
             row("Usual run time", _times_said((member or {}).get("times")) or ("Not set" if member else "Set in a crew"),
                 sub="Used on the crew page" if member else None, action="times" if member else None),
+            # Zones and threshold are read from Garmin only (Dec 19: an Intervals.icu account was
+            # told "From Garmin" for numbers nobody had read).
             row("Heart rate zones", "From Garmin",
-                sub=", ".join(f"Z{z['zone']} {z['bpm'][0]}" for z in zones) + " bpm" if zones else None),
+                sub=", ".join(f"Z{z['zone']} {z['bpm'][0]}" for z in zones) + " bpm" if zones else None) if garmin else None,
             row("Threshold pace", threshold.get("pace_per_km") or "Not measured yet",
-                sub=f"From Garmin, updated {_short_date(_day_of(threshold['as_of']))}" if _day_of(threshold.get("as_of")) else "From Garmin"),
+                sub=f"From Garmin, updated {_short_date(_day_of(threshold['as_of']))}" if _day_of(threshold.get("as_of")) else "From Garmin")
+            if garmin else None,
         ]),
         ("Goal race", [
             row(_capital(race.get("name") or "Goal race"), _short_date(_day_of(race["date"])),
@@ -2115,8 +2121,8 @@ async def you_payload() -> dict[str, Any]:
         ("Your data", [
             row("Past runs", "Add from Garmin", href=history,
                 sub="Garmin's official connection sends new runs only. Add earlier ones from Garmin Connect's export.")
-            if history else row("Past runs", "Read from Garmin", sub="Daash reads them from Garmin when it needs them and keeps no copy."),
-            row("Export", "Not yet", sub="Your runs are in Garmin Connect, which exports them."),
+            if history else row("Past runs", f"Read from {src}", sub=f"Daash reads them from {src} when it needs them and keeps no copy."),
+            row("Export", "Not yet", sub=f"Your runs are in {'Garmin Connect' if garmin else src}, which exports them."),
         ]),
         ("Account", [
             row("Email", email or (user.email_masked if user else None)),
@@ -2126,12 +2132,13 @@ async def you_payload() -> dict[str, Any]:
                 sub="Signed in here but not on the app on your home screen? Type the code there."),
             row("Sign out", action="signout"),
             row("Delete account", action="delete", danger=True,
-                sub="Disconnects Garmin and deletes everything Daash keeps for you, crew included."),
+                sub=f"Disconnects {src} and deletes everything Daash keeps for you, crew included."),
         ]),
     ]
     goal_prompt = ("Use Daash to change my goal race." if race else "Use Daash to set my goal race and build a plan to it.")
     goal_coach = ("I'd like to change my goal race." if race else "Help me set a goal race and build a plan to it.")
     return drop_empty({
+        "source_name": src,
         "name": name, "initial": name[:1].upper() if name else "Y",
         "since": f"On Daash since {MONTHS[since.month - 1]}" + (f" {since.year}" if since.year != today.year else "") if since else None,
         "watch": {"name": device.get("lastUsedDeviceName") or "Your watch",
@@ -2145,10 +2152,10 @@ async def you_payload() -> dict[str, Any]:
          "line": "Runs, sleep and Nightly Recharge come from Polar after each sync. Workouts can't go to a "
                  "Polar watch."}
         if server_mod._on_polar() else
-        {"name": "Your watch, via Intervals.icu",
-         "line": "Runs and sleep come from Intervals.icu after your watch syncs there. Workouts can't go to "
-                 "your watch yet."},
-        "groups": [{"title": t, "rows": rows} for t, rows in groups if rows],
+        {"name": "Your device, via Intervals.icu",
+         "line": "Runs and sleep come from Intervals.icu after your device syncs there. Workouts go on your "
+                 "Intervals.icu calendar, which sends them on to your device when that's turned on there."},
+        "groups": [{"title": t, "rows": [r for r in rows if r]} for t, rows in groups if any(rows)],
         "times": {"options": [{"code": c, "label": l} for c, l in USUAL_TIMES],
                   "chosen": [c for c, said in crews._TIME_WORDS.items() if said in str((member or {}).get("times") or "")]} if member else None,
         "assistant": assistant(), "ask": _ask_links(goal_prompt), "coach": _coach(goal_coach),
@@ -2167,9 +2174,10 @@ async def set_usual_times(times: Any) -> dict[str, Any]:
 async def delete_account() -> dict[str, Any]:
     from . import hosted, official
 
+    source = _source_name()  # read before the account goes
     _track("app_account_deleted")
     await hosted.forget_person(official.current() or "", via="app")
-    return {"message": "Deleted. Daash no longer has your Garmin session or anything kept for you."}
+    return {"message": f"Deleted. Daash no longer has your {source} connection or anything kept for you."}
 
 
 # -- edits ---------------------------------------------------------------------
@@ -3008,10 +3016,24 @@ async def api_today(request: Request) -> Response:
     return _json(await _credited(await today_payload()))
 
 
+def _source_name() -> str:
+    """Where this account's runs come from, as the app names it (Dec 19): Garmin, or the provider an
+    account signed up with alone."""
+    if server_mod._on_intervals():
+        return "Intervals.icu"
+    if server_mod._on_suunto():
+        return "Suunto"
+    if server_mod._on_polar():
+        return "Polar"
+    return "Garmin"
+
+
 async def _credited(body: Any, crew: bool = False) -> Any:
     """A screen's answer with Garmin's credit, "Garmin [device model]", for its
     title: the watch last used, or "Garmin" alone for a crew's runs, which come
     from several people's watches (Garmin's API brand guidelines, Nov 10)."""
+    if isinstance(body, dict) and "error" not in body:
+        body.setdefault("source_name", _source_name())
     if isinstance(body, dict) and "error" not in body and "credit" not in body and server_mod._on_suunto():
         body["credit"] = "Suunto"
     if isinstance(body, dict) and "error" not in body and "credit" not in body and server_mod._on_intervals():

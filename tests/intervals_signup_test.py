@@ -423,6 +423,10 @@ def main() -> int:
     check("its empty Plan names the Intervals.icu calendar too",
           plan.get("calendar") == "your Intervals.icu calendar" and "Garmin" not in json.dumps(plan), json.dumps(plan)[:300])
     you = client().get("/app/api/you", headers=h).json()
+    you_text = json.dumps(you)
+    check("its You screen never says Garmin, and says where its runs come from",
+          "Garmin" not in you_text and you.get("source_name") == "Intervals.icu" and today.get("source_name") == "Intervals.icu",
+          [l for l in you_text.split('"') if "Garmin" in l][:5])
     check("its You screen names the watch via Intervals.icu", "via Intervals.icu" in json.dumps(you), json.dumps(you)[:400])
     cards = client().get("/app/api/providers", headers=h).json().get("providers", [])
     check("its You screen shows Intervals.icu, live, without the flag",
