@@ -1,29 +1,13 @@
-// The run read back (design brief "What it shows"): one card with the comparison against the last
-// session of the same type as one sentence (20) and a small table (the earlier day and today), then
-// what the reps showed (fade, heart-rate drift, even pacing, an opening rep that went too fast: only
-// those that apply). An easy run is set against the runner's recent easy runs in its own card. Every
-// number and every note is the server's; the sentence is put together from its two differences
-// (compareSentence) only when it added no caveat, else its own line is drawn.
+// The run read back against the last session of the same type (design brief, Dec 19): a small table of
+// the earlier day and today, rep pace and rep heart rate, every number the server's. What it means, and
+// what the reps showed, is said once, in the take under the verdict (today/coachNote.ts), not here.
 import { View } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
 import { Card } from '../../ui/Card';
 import { SectionLabel } from '../../ui/SectionLabel';
-import { Mark } from '../../ui/Status';
 import { Text } from '../../ui/Text';
-import { compareSentence, type Compare, type EasyTrend, type RepInsight } from './model';
-
-function NoteRow({ good, head, text, testID }: { good: boolean; head: string; text: string; testID: string }) {
-  return (
-    <View testID={testID} accessible accessibilityLabel={`${head}. ${text}`} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-      <View style={{ width: 16, paddingTop: 3 }}>{good ? <Mark mark="check" tone="good" /> : null}</View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="t15" weight="semibold">{head}</Text>
-        <Text variant="t15" tone="text2" numeric>{text}</Text>
-      </View>
-    </View>
-  );
-}
+import type { Compare } from './model';
 
 /** The earlier day against today, rep pace and rep heart rate, from the server's two sides. */
 function CompareTable({ compare, unit }: { compare: Compare; unit: string }) {
@@ -55,34 +39,15 @@ function CompareTable({ compare, unit }: { compare: Compare; unit: string }) {
   );
 }
 
-/** "What it shows": the comparison (when there is one) and the rep notes, in one card. */
-export function WhatItShows({ compare, insights, unit = '/km' }: { compare?: Compare; insights?: RepInsight[]; unit?: string }) {
-  if (!compare && !insights?.length) return null;
-  const sentence = compare ? compareSentence(compare) : null;
+/** "Last time": the earlier session of the same kind against today, as numbers only (the run's one take,
+ * at the top of the page, says what it means). The server's caveat stays when the two are not like for like. */
+export function CompareCard({ compare, unit = '/km' }: { compare?: Compare; unit?: string }) {
+  if (!compare?.this?.pace || !compare.before?.pace) return null;
   return (
-    <Card testID="what-it-shows">
-      <SectionLabel>What it shows</SectionLabel>
-      {compare ? (
-        <View testID="compare" style={{ gap: 12 }}>
-          <Text variant="t20" numeric>{sentence ?? compare.text}</Text>
-          {compare.note ? <Text testID="compare-note" variant="t12" tone="muted">{compare.note}</Text> : null}
-          <CompareTable compare={compare} unit={unit} />
-        </View>
-      ) : null}
-      {insights?.length ? (
-        <View testID="insights" style={{ gap: 12 }}>
-          {insights.map((i) => <NoteRow key={i.kind} testID={`insight-${i.kind}`} good={i.tone === 'good'} head={i.head} text={i.text} />)}
-        </View>
-      ) : null}
-    </Card>
-  );
-}
-
-export function EasyTrendNote({ trend }: { trend: EasyTrend }) {
-  return (
-    <Card testID="easy-trend">
-      <SectionLabel>Against your recent easy runs</SectionLabel>
-      <NoteRow testID="easy-trend-line" good={trend.direction === 'better'} head={trend.head} text={trend.text} />
+    <Card testID="compare">
+      <SectionLabel>Last time</SectionLabel>
+      <CompareTable compare={compare} unit={unit} />
+      {compare.note ? <Text testID="compare-note" variant="t12" tone="muted">{compare.note}</Text> : null}
     </Card>
   );
 }
