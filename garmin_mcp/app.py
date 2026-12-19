@@ -786,8 +786,8 @@ async def today_payload() -> dict[str, Any]:
             **_type(nxt.get("type")), "stats": _stats(totals, nxt.get("type"), workout),
             "segments": _segments(nxt.get("shape"), nxt.get("type")), "on_watch": not on_icu,
             "schedule_id": nxt.get("schedule_id"),
-            "easier": None if on_icu else _easier_state(workout),
-            "not_100": None if on_icu else not_100_offer(nxt["date"], nxt.get("type"), nxt.get("status"), today, ready),
+            "easier": _easier_state(workout),
+            "not_100": not_100_offer(nxt["date"], nxt.get("type"), nxt.get("status"), today, ready),
         }
     try:
         crew_week = _crew_week(today)
@@ -884,8 +884,9 @@ async def session_payload(day: str, schedule_id: int | None = None) -> dict[str,
         ready = await _provider_ready("Intervals.icu")
     t = _type(kind)
     # Dec 19: an Intervals.icu account's session sits on its Intervals.icu calendar, which sends it on
-    # to the device only when that's ticked there; Easier and Not 100% edit Garmin workouts, so neither.
-    easier_state = None if on_icu else _easier_state(workout)
+    # to the device only when that's ticked there. Easier and Not 100% edit it there (IntervalsCalendar
+    # takes the same upload/schedule/unschedule calls as Garmin).
+    easier_state = _easier_state(workout)
     name = _display(chosen.get("name"))
     prompt = (f"Use Daash to look at my {name} session on {day} (workout {chosen.get('workout_id')}). "
               "Talk me through it, and say if it should change.")
@@ -900,12 +901,12 @@ async def session_payload(day: str, schedule_id: int | None = None) -> dict[str,
         "structure_title": "Exercises" if kind == "strength" else "Structure",
         "steps": _step_rows(card.get("steps"), kind),
         "readiness": ready,
-        "watch": ICU_WATCH if on_icu else {
+        "watch": (ICU_WATCH_CHANGED if (easier_state or {}).get("applied") else ICU_WATCH) if on_icu else {
             "head": "On your watch",
             "sub": WATCH_UPDATED if (easier_state or {}).get("applied") else "Scheduled. Arrives at its next sync.",
             "changed": bool((easier_state or {}).get("applied"))},
         "easier": easier_state,
-        "not_100": None if on_icu else not_100_offer(day, kind, status, today, ready),
+        "not_100": not_100_offer(day, kind, status, today, ready),
         "workout_id": chosen.get("workout_id"), "schedule_id": chosen.get("schedule_id"),
         "also": [{"name": _display(s.get("name")), "schedule_id": s.get("schedule_id"), **_type(s.get("type"))}
                  for s in on_day if s is not chosen] or None,
@@ -2422,16 +2423,29 @@ WATCH_FAILED = "Couldn't update your watch."
 # calendar, which passes it on to their device only when "Upload planned workouts" is ticked there.
 ICU_WATCH = {"head": "On your Intervals.icu calendar",
              "sub": "It goes on to your device when that's turned on in Intervals.icu.", "changed": False}
+ICU_WATCH_CHANGED = {"head": "On your Intervals.icu calendar", "sub": "Updated there. Your device gets it when that's "
+                     "turned on in Intervals.icu.", "changed": True}
 ICU_SAID = {WATCH_UPDATED: "Updated on your Intervals.icu calendar.",
             WATCH_REMOVED: "Removed from your Intervals.icu calendar.",
+            WATCH_FAILED: "Couldn't update your Intervals.icu calendar.",
             "Sent. On your watch at its next sync.": "Sent to your Intervals.icu calendar again."}
+# Endings of edit messages that speak of the watch.
+ICU_ENDINGS = ((" The watch follows at its next sync.", " Your Intervals.icu calendar has it."),
+               (" Ready to sync.", " Updated on your Intervals.icu calendar."))
 
 
 def _icu_words(result: Any) -> Any:
     """An edit's answer in Intervals.icu's words, for an Intervals.icu account."""
     if not isinstance(result, dict) or not server_mod._on_intervals():
         return result
-    return {k: ICU_SAID.get(v, v) if k in ("watch_said", "message") and isinstance(v, str) else v
+    def said(v: str) -> str:
+        if v in ICU_SAID:
+            return ICU_SAID[v]
+        for end, now in ICU_ENDINGS:
+            if v.endswith(end):
+                return v[: -len(end)] + now
+        return v
+    return {k: said(v) if k in ("watch_said", "message", "error") and isinstance(v, str) else v
             for k, v in result.items()}
 
 
@@ -3613,12 +3627,12 @@ async def api_not_100_apply(request: Request) -> Response:
     except Exception:  # noqa: BLE001 - Garmin refused a write: nothing changed, the person can try again
         log.exception("not feeling 100: the change didn't reach Garmin")
         _track("app_edit", {**said, "ok": False, "watch_failed": True})
-        return _json({"error": WATCH_FAILED, "watch_failed": True,
-                      "detail": "Nothing changed. Try again in a moment."}, 502)
+        return _json(_icu_words({"error": WATCH_FAILED, "watch_failed": True,
+                                 "detail": "Nothing changed. Try again in a moment."}), 502)
     _track("app_edit", {**said, "ok": True})
     if result.get("sessions"):
         _watch_sent("app_not_100", result["sessions"])
-    return _json(result)
+    return _json(_icu_words(result))
 
 
 NOT_100_CHOICES = ("original", "lighter", "easy", "swap", "skip", "days_off")
@@ -3664,7 +3678,7 @@ async def api_not_100_undo(request: Request) -> Response:
                                    "home_screen": _home(request)}))
     if put_back:
         _watch_sent("app_not_100_undo", put_back)
-    return _json({"message": "Back as it was.", "watch_said": WATCH_UPDATED})
+    return _json(_icu_words({"message": "Back as it was.", "watch_said": WATCH_UPDATED}))
 
 
 # -- matching corrections (Nov 26, behind GARMIN_MCP_MATCH_V2) ---------------------------

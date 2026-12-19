@@ -30,6 +30,10 @@ const memory = {};
 const SRC = () => store.get("daash.src") || "Garmin";
 const onGarmin = () => SRC() === "Garmin";
 const CAL = () => (SRC() === "Intervals.icu" ? "your Intervals.icu calendar" : "your Garmin calendar");
+// Where a change to a session lands: the watch, or (Dec 19) the Intervals.icu calendar, which
+// passes it on to the device when that's turned on there. FOLLOWS: the sentence a move ends with.
+const WATCH = () => (onGarmin() ? "your watch" : CAL());
+const FOLLOWS = () => (onGarmin() ? "The watch follows." : `${CAL().replace(/^y/, "Y")} follows.`);
 // How a session on that calendar reaches the wrist.
 const TO_WRIST = () => (onGarmin() ? "and your watch" : "which sends it on to your device when that's turned on there");
 function noteSource(d) { if (d && typeof d.source_name === "string" && d.source_name) store.set("daash.src", d.source_name); }
@@ -801,7 +805,7 @@ function calendarView(d) {
       ${c.v ? `<span class="cal-v">${esc(c.v)}</span>` : ""}</a>`;
   };
   return `<div class="cal-top"><div class="stack-tight"><span class="kicker">${esc(d.kicker)}</span><h1 class="headline" style="font-size:28px">${esc(d.headline)}</h1>${credit(d)}</div>
-      <span class="meta">Drag a session to move it. The watch follows.</span></div>
+      <span class="meta">Drag a session to move it. ${esc(FOLLOWS())}</span></div>
     <div class="cal" id="cal"><div class="cal-row cal-head"><span></span>${dows.map((x) => `<span class="mono-label" style="font-size:11.5px;letter-spacing:0.06em;padding-left:4px">${x}</span>`).join("")}</div>
     ${(d.calendar || []).map((w) => `<div class="cal-row"><div class="cal-week"><span class="strong" style="font-size:13px;${w.current ? "color:var(--ink);font-weight:700" : ""}">${esc(w.label)}</span>
         ${w.km ? `<span class="meta" style="font-size:12.5px">${esc(w.km)}</span>` : ""}</div>
@@ -2061,7 +2065,7 @@ function editHint() {
   if (desktop() || store.get(EDIT_HINT)) return "";
   shownOnce("edit_hint_shown");
   return `<div class="card pad stack-tight" id="edit-hint" style="gap:8px"><span class="strong">Plans change. Yours can too.</span>
-    <span class="meta" style="font-size:13.5px;line-height:1.45">${onGarmin() ? "<b>Move</b> it to another day, or tap <b>Not feeling 100%</b> for a lighter or easier version. Your watch updates." : `<b>Move</b> it to another day. ${esc(CAL().replace(/^y/, "Y"))} updates.`}</span>
+    <span class="meta" style="font-size:13.5px;line-height:1.45"><b>Move</b> it to another day, or tap <b>Not feeling 100%</b> for a lighter or easier version. ${onGarmin() ? "Your watch updates." : `${esc(CAL().replace(/^y/, "Y"))} updates.`}</span>
     <div class="pills"><button class="pill" data-hint="done">Got it</button></div></div>`;
 }
 
@@ -2203,7 +2207,7 @@ function failedOn(day) {
 // Today's card and a session's screen: what didn't go through, with Retry.
 function failedLine(day) {
   const f = failedOn(day);
-  return f ? `<div class="n100-failed" role="status"><span class="grow"><span class="strong">Couldn't update your watch</span>
+  return f ? `<div class="n100-failed" role="status"><span class="grow"><span class="strong">Couldn't update ${esc(WATCH())}</span>
       <span class="meta">${esc(f.label || "Your change")} didn't reach ${esc(SRC())}, so nothing changed yet.</span></span>
       <span class="pills"><button type="button" class="pill" data-retry="${esc(day)}">Retry</button><button type="button" class="pill" data-dismiss="${esc(day)}">Dismiss</button></span></div>` : "";
 }
@@ -2290,7 +2294,7 @@ async function notApply(day, body, close, what = {}) {
       // Kept on the phone, so it still says so after a reload until a retry goes through or it's dismissed.
       noteFailed(day, { ...body, retry: true }, what);
       route(true);
-      return toast("Couldn't update your watch.", { label: "Retry", run: () => notApply(day, { ...body, retry: true }, null, what) });
+      return toast(`Couldn't update ${WATCH()}.`, { label: "Retry", run: () => notApply(day, { ...body, retry: true }, null, what) });
     }
     toast(e.message);
   }
@@ -2320,7 +2324,7 @@ function moveSheet(day, sid, name) {
     if (iso !== day) days.push({ iso, wd: d.toLocaleDateString("en-GB", { weekday: "short" }), n: d.getDate(), today: i === 0 });
   }
   holder.innerHTML = `<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
-    <div class="stack-tight"><span class="strong" id="sheet-title">Move ${esc(name || "this session")}</span><span class="meta">Pick a day. The watch follows.</span></div>
+    <div class="stack-tight"><span class="strong" id="sheet-title">Move ${esc(name || "this session")}</span><span class="meta">Pick a day. ${esc(FOLLOWS())}</span></div>
     <div class="days-grid">${days.map((d) => `<button class="pill" data-to="${d.iso}"><b>${d.today ? "Today" : esc(d.wd)}</b>${d.n}</button>`).join("")}</div>
     <button class="pill" id="sheet-cancel">Cancel</button></div></div>`;
   const close = () => { holder.innerHTML = ""; };
@@ -2374,8 +2378,8 @@ function planDetail(r) {
   const bits = [plannedLen, r.target || ""].filter(Boolean);
   return `${bits.length ? `<span class="meta plan-line">${esc(bits.join(" · "))}</span>` : ""}
     ${r.state === "skipped" && r.meta ? `<span class="meta">${esc(r.meta)}</span>` : ""}
-    ${r.watch_failed ? `<span class="on-watch failed">${ICON.watch(13)}Couldn't update your watch · open to retry</span>`
-      : r.watch ? `<span class="on-watch">${ICON.watch(13)}${r.watch_changed ? "Updated on your watch · Arrives at next sync" : "On your watch"}</span>` : ""}`;
+    ${r.watch_failed ? `<span class="on-watch failed">${ICON.watch(13)}Couldn't update ${esc(WATCH())} · open to retry</span>`
+      : r.watch ? `<span class="on-watch">${ICON.watch(13)}${r.watch_changed ? (onGarmin() ? "Updated on your watch · Arrives at next sync" : `Updated on ${esc(CAL())}`) : `On ${esc(WATCH())}`}</span>` : ""}`;
 }
 
 function planRow(r, day, first, week) {
@@ -2550,7 +2554,7 @@ function weekView(d) {
     ${progress}
     ${dragHint(w) ? `<div class="drag-hint">${ICON.grip()}<span>Hold a session, then drag it to another day.</span></div>` : ""}
     <div class="card plan-list" id="plan-list">${rows}</div>
-    <div class="week-foot"><span class="meta" style="flex:1;font-size:13.5px;line-height:1.4">Change anything here and the watch follows.${dragHint(w) ? "" : " Hold a row to move it."}</span>${ask.html.replace("pill red tall", "pill red")}</div>
+    <div class="week-foot"><span class="meta" style="flex:1;font-size:13.5px;line-height:1.4">${onGarmin() ? "Change anything here and the watch follows." : `Change anything here and ${esc(CAL())} follows.`}${dragHint(w) ? "" : " Hold a row to move it."}</span>${ask.html.replace("pill red tall", "pill red")}</div>
     ${w.current && d.next_week ? nextWeekPreview(d.next_week) : ""}
     ${d.manage && !desktop() ? `<a class="link-plain" href="#/plan/block" style="align-self:flex-start">Change or remove this plan</a>` : ""}`;
 }
@@ -3058,7 +3062,7 @@ function holdToMove(list, today) {
         const key = dow ? dow[1].slice(0, 1).toUpperCase() + dow[1].slice(1).toLowerCase() : "";
         said.push(`${m.r.dataset.name} to ${DAY_NAMES[key] || key || m.to}`);
       }
-      toast(`Moved ${said.join(", and ")}. The watch follows at its next sync.`);
+      toast(`Moved ${said.join(", and ")}. ${onGarmin() ? "The watch follows at its next sync." : FOLLOWS()}`);
     } catch (err) {
       if (err instanceof SignedOut) return route();
       toast(said.length ? `Moved ${said.join(", and ")}, then: ${err.message}` : err.message);
