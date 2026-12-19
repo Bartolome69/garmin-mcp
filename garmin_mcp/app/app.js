@@ -1510,11 +1510,59 @@ function runTake(d) {
 // The take's block: its label, the words, How did that feel? and the way into the Coach (ask: that button's html).
 // No heading of its own (Dec 18, Bart: heading, text, heading, text looked cobbled together): the take is the run's
 // next line, led by "Coach’s take" so it still reads as the coach's insight, and How did that feel? is a quiet question.
-function takeHtml(d, ask) {
-  const text = runTake(d);
+// On the run's own page (Dec 19, option C) the words are the verdict's second line instead (runHead), so the block
+// carries only How did that feel? and the button (words: false).
+function takeHtml(d, ask, words = true) {
+  const text = words ? runTake(d) : null;
   const feel = d.activity_id && !d.ride ? `<div class="take-feel" data-take-feel>${feelHtml(d.activity_id, "run", undefined, true)}</div>` : "";
   return `<div class="take stack" data-take>
     ${text ? `<p class="take-text"><b>Coach’s take</b> · ${esc(text)}</p>` : ""}${feel}${ask || ""}</div>`;
+}
+
+// The top of a run (Dec 19, option C; the same as the native app's RunView): one status line with one dot (how it went
+// against its targets and what it counts for: "On target · Counts as done"), the verdict, and with the Coach on the
+// take as the verdict's second line, no label. Everything under it is numbers.
+function runStatusLine(d) {
+  const steps = (d.planned_and_run || []).filter((r) => !r.compact && r.target);
+  const run = steps.filter((r) => r.pace);
+  const status = !run.length || d.view === "plain" ? null
+    : run.some((r) => r.soft) ? { tone: "warn", word: "Slightly off" }
+    : (d.completion && d.completion.status === "partial") || run.length < steps.length ? null
+    : { tone: "good", word: "On target" };
+  const easy = d.view === "easy" && d.easy_check ? { tone: "warn", word: d.easy_check.head } : null;
+  const head = d.effect ? d.effect.head : null;
+  const lead = status || easy;
+  if (lead) return { tone: lead.tone, word: [lead.word, head].filter(Boolean).join(" · ") };
+  if (!head) return null;
+  return { tone: head === "Counts as done" ? "good" : null, word: head };
+}
+
+function runHead(d, size) {
+  const line = runStatusLine(d);
+  const colour = line && line.tone === "good" ? "var(--easy)" : line && line.tone === "warn" ? "var(--amber)" : "var(--muted)";
+  const status = line ? `<p class="run-status" style="display:flex;align-items:center;gap:6px;margin:0;font-size:13px;font-weight:600;color:${colour}">${line.tone ? `<span aria-hidden="true" style="width:8px;height:8px;border-radius:4px;background:${colour};flex:none"></span>` : ""}${esc(line.word)}</p>` : "";
+  const take = coachOn(d) ? runTake(d) : null;
+  return `<div class="stack-tight run-head" style="gap:6px">${status}<p class="verdict"${size ? ` style="font-size:${size}px"` : ""}>${esc(d.verdict)}</p>${take ? `<p class="take-text run-take-line">${esc(take)}</p>` : ""}</div>`;
+}
+
+// The same kind of session last time, as numbers (Dec 19): the earlier day against today, with the server's caveat.
+function lastTimeView(c) {
+  const now = c && c.this, before = c && c.before;
+  if (!now || !before || !now.pace || !before.pace) return "";
+  const reps = c.basis === "reps", unit = `/${U()}`;
+  const rows = [[reps ? "Rep pace" : "Pace", `${before.pace} ${unit}`, `${now.pace} ${unit}`]];
+  if (now.hr != null && before.hr != null) rows.push([reps ? "Rep HR" : "HR", `${before.hr} bpm`, `${now.hr} bpm`]);
+  return `<section class="stack"><span class="section-title">Last time</span><div class="card table">
+    <div class="splits-row head"><span></span><span>${esc(c.day_text || "")}</span><span>TODAY</span></div>
+    ${rows.map((r) => `<div class="splits-row"><span class="meta" style="font-size:14px">${esc(r[0])}</span><span class="meta" style="font-size:14px">${esc(r[1])}</span><span style="font-weight:600">${esc(r[2])}</span></div>`).join("")}
+  </div>${c.note ? `<span class="meta compare-note" style="font-size:13px">${esc(c.note)}</span>` : ""}</section>`;
+}
+
+// An easy run against its recent easy runs, as numbers under the stats: the server's line without its first sentence,
+// which the stats already show. Its headline is the take's.
+function trendLine(d) {
+  const t = d.view === "easy" && d.easy_trend && d.easy_trend.text ? d.easy_trend.text.replace(/^Today['’]s[^.]*\.\s*/, "") : "";
+  return t ? `<span class="meta easy-trend" style="font-size:13px">${esc(t)}</span>` : "";
 }
 
 // Today's Done today card, with the Coach: the run's analysis (the run page's own, cached, so opening the run is
@@ -1560,12 +1608,13 @@ function analysisView(d, from, panel = false) {
   const parts = [`<a class="back" href="${backHref(from)}">${ICON.left()}${back}</a>`,
     // Nov 22: a run past its plan leads with what was run; the plan in a muted line under it.
     `<header class="stack-8"><span class="kicker">${esc(d.kicker)}</span><h1 class="title-xl">${esc(d.name)}</h1>${d.planned_line ? `<span class="meta planned-line">${esc(d.planned_line)}</span>` : ""}${credit(d)}</header>`,
-    `<p class="verdict">${esc(d.verdict)}</p>`];
-  // The coach's take (Dec 18), with the Coach on: at the top of the run, the same block as in Today's Done today
-  // card, with How did that feel? and Ask the coach in it (they were at the end of the page).
+    runHead(d)];
+  // With the Coach on, How did that feel? and Ask the coach under the take (the take itself is in runHead).
   const coached = coachOn(d);
-  if (coached) parts.push(`<section class="run-take" id="run-feel" aria-label="Coach’s take">${takeHtml(d, ask.html)}</section>`);
+  if (coached) parts.push(`<section class="run-take" id="run-feel" aria-label="How did that feel?">${takeHtml(d, ask.html, false)}</section>`);
   parts.push(statsRow(d.stats));
+  const trendNote = trendLine(d);
+  if (trendNote) parts.push(trendNote);
   if (d.race) parts.push(raceView(d.race));
   const chart = runChart(d.chart, d.colour);
   if (chart && !d.planned_and_run) parts.push(`<section class="stack"><span class="section-title">${esc(d.chart_title || (MILES ? "Mile by mile" : "Km by km"))}</span>${chart}</section>`);
@@ -1578,12 +1627,8 @@ function analysisView(d, from, panel = false) {
       ${d.planned_and_run.map((c) => runStepRow(c, hr)).join("")}
     </div>${d.alignment && d.alignment.note ? `<span class="meta align-note">${esc(d.alignment.note)}</span>` : ""}</section>`);
   }
-  const told = insightsView(d.insights);
-  if (told) parts.push(told);
-  const compared = compareView(d.compare);
-  if (compared) parts.push(compared);
-  const trend = trendView(d.easy_trend);
-  if (trend) parts.push(trend);
+  const last = lastTimeView(d.compare);
+  if (last) parts.push(last);
   if (d.splits) {
     parts.push(`<div class="card table"><button class="splits-toggle" aria-expanded="false" aria-controls="splits" id="splits-toggle">
       <span class="strong">Splits<span style="font-weight:500;color:var(--muted)"> · ${esc(d.km)} ${U()}</span></span>
@@ -1591,11 +1636,6 @@ function analysisView(d, from, panel = false) {
       <div id="splits" hidden><div class="splits-row head">${(d.split_cols || [MILES ? "MILE" : "KM", "PACE", "HR"]).map((h) => `<span>${esc(h)}</span>`).join("")}</div>
       ${d.splits.map((s) => `<div class="splits-row"><span class="meta" style="font-size:14px">${esc(s.rest ? "Jogs" : s.km)}</span><span style="font-weight:600">${esc(s.rest ? s.pace : s.partial ? `${s.time} (${s.pace} /${U()})` : s.pace)}</span><span class="meta" style="font-size:14px">${esc(s.hr || "—")}</span></div>`).join("")}
       </div></div>`);
-  }
-  if (d.easy_check) parts.push(easyCheck(d.easy_check));
-  if (d.effect) {
-    parts.push(`<div class="card effect"><span class="tick bg-${esc(d.colour)}">${ICON.check()}</span>
-      <span class="stack-tight" style="gap:2px"><span class="strong">${esc(d.effect.head)}</span><span class="meta" style="font-size:13.5px;line-height:1.45">${esc(d.effect.sub)}</span></span></div>`);
   }
   const shareLink = d.share_url ? `<a class="pill tall" href="${esc(d.share_url)}" target="_blank" rel="noopener">${ICON.share()}Share this ${d.ride ? "ride" : "run"}</a>` : "";
   if (!coached) parts.push(`<div class="actions2">${shareLink || `<span></span>`}${ask.html}</div>`);
@@ -1839,18 +1879,15 @@ function analysisPanel(d, ask) {
   const splits = (d.splits || []).map((s) => `<div class="psplit"><span class="meta">${esc(s.rest ? "Jogs" : s.km)}</span>
       <span style="font-weight:600;white-space:nowrap">${esc(s.rest ? s.pace.replace(" for ", " · ") : s.partial ? `${s.time} (${s.pace})` : s.pace)}</span><span class="meta" style="text-align:right">${esc(s.hr || "—")}</span></div>`).join("");
   return `<h2 class="title-xl" style="font-size:32px">${esc(d.name)}</h2>${d.planned_line ? `<span class="meta planned-line">${esc(d.planned_line)}</span>` : ""}${credit(d)}
-    <p class="verdict" style="font-size:19px">${esc(d.verdict)}</p>
-    ${coachOn(d) ? `<section class="run-take" id="panel-take" aria-label="Coach’s take">${takeHtml(d, ask.html)}</section>` : ""}
-    ${statsRow(d.stats)}
+    ${runHead(d, 19)}
+    ${coachOn(d) ? `<section class="run-take" id="panel-take" aria-label="How did that feel?">${takeHtml(d, ask.html, false)}</section>` : ""}
+    ${statsRow(d.stats)}${trendLine(d)}
     ${d.race ? raceView(d.race) : ""}
     ${runChart(d.chart, d.colour)}
-    ${insightsView(d.insights)}${compareView(d.compare)}${trendView(d.easy_trend)}
+    ${lastTimeView(d.compare)}
     <div class="panel-two">${rows ? `<section class="stack-8"><span class="strong">Planned and run</span><div class="card table">${rows}</div>${d.alignment && d.alignment.note ? `<span class="meta align-note">${esc(d.alignment.note)}</span>` : ""}</section>` : ""}
       ${splits ? `<section class="stack-8"><span class="strong">Splits<span style="font-weight:500;color:var(--muted)"> · ${esc(d.km)} ${U()}</span></span>
         <div class="card table"><div class="psplit head">${(d.split_cols || [MILES ? "MILE" : "KM", "PACE", "HR"]).map((h, i) => `<span${i === 2 ? ' style="text-align:right"' : ""}>${esc(h)}</span>`).join("")}</div>${splits}</div></section>` : ""}</div>
-    ${d.easy_check ? easyCheck(d.easy_check) : ""}
-    ${d.effect ? `<div class="card effect"><span class="tick bg-${esc(d.colour)}">${ICON.check()}</span>
-      <span class="stack-tight" style="gap:2px"><span class="strong">${esc(d.effect.head)}</span><span class="meta" style="font-size:13.5px;line-height:1.45">${esc(d.effect.sub)}</span></span></div>` : ""}
     <div class="actions2">${d.share_url ? `<a class="pill tall" href="${esc(d.share_url)}" target="_blank" rel="noopener">${ICON.share()}Share this ${d.ride ? "ride" : "run"}</a>` : `<span></span>`}${coachOn(d) ? "<span></span>" : ask.html}</div>`;
 }
 
