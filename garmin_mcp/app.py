@@ -612,6 +612,12 @@ def _calendar(plan: Mapping[str, Any], today: date, crew_days: Mapping[str, str]
 DONE_RUN_MEMORY = 6 * 3600
 
 
+def activity_key(value: Any) -> int | str:
+    """An activity id as the client takes it: Garmin's number, or Intervals.icu's "i" and digits (Dec 19)."""
+    text = str(value).strip()
+    return int(text) if text.isdigit() else text
+
+
 async def _extra_today(plan: Mapping[str, Any], today: date) -> dict[str, Any] | None:
     """Something done today that wasn't on the plan, such as a ride (Nov 15: a
     morning ride was on the Plan tab and nowhere on Today)."""
@@ -620,7 +626,7 @@ async def _extra_today(plan: Mapping[str, Any], today: date) -> dict[str, Any] |
     if not extras:
         return None
     x = extras[-1]
-    aid = int(x["activity_id"])
+    aid = activity_key(x["activity_id"])
     activity = await server_mod._read(("today_activity", aid), DONE_RUN_MEMORY, lambda c: c.get_activity(aid))
     flat = server_mod._flat_activity(dict(activity or {})) if isinstance(activity, dict) else {}
     summary = server_mod._summarise_activity(flat) if flat else {}
@@ -648,7 +654,7 @@ async def _done_today(plan: Mapping[str, Any], today: date) -> dict[str, Any] | 
     if not done:
         return await _extra_today(plan, today)
     s = min(done, key=training_plan._rank)
-    aid = int(s["activity_id"])
+    aid = activity_key(s["activity_id"])
     # A finished run doesn't change, so a second look at Today today asks Garmin
     # for neither again (a rename through Daash clears the memory).
     laps, workout, activity = await asyncio.gather(
@@ -679,10 +685,35 @@ POLAR_ASK = ("Use Daash to look at my recent Polar runs and last night's sleep. 
              "and what should I run this week?")
 
 
+# Where a provider-only account's plan goes, in the app's empty state (Dec 19: it said "your Garmin
+# calendar" and "on your watch" to an Intervals.icu account). Suunto and Polar have no calendar Daash
+# writes to yet, so they get no calendar line.
+PROVIDER_CALENDAR = {
+    "Intervals.icu": ("your Intervals.icu calendar",
+                      "It lands here and on your Intervals.icu calendar, which sends it on to your device when "
+                      "that's turned on there."),
+    "Suunto": ("a calendar yet", "Daash can't send sessions to a Suunto yet, so it writes them out for you."),
+    "Polar": ("a calendar yet", "Polar can't take sessions from Daash, so it writes them out for you."),
+}
+
+
+def _provider_words(source: str) -> dict[str, str]:
+    calendar, lands = PROVIDER_CALENDAR.get(source, (None, None))
+    return {"calendar": calendar, "lands": lands} if calendar else {}
+
+
 async def _suunto_today(today: date, source: str = "Suunto", ask: str = SUUNTO_ASK) -> dict[str, Any]:
     """Today for a Suunto-only account (phase 2), or an Intervals.icu-only one (source, ask): no calendar
     to read or write, so the empty state, with Daash's own readiness from their sleep, HRV and load,
     and the way to ask."""
+    ready = await _provider_ready(source)
+    return drop_empty({"today": today.isoformat(), "kicker": _short_date(today).upper(),
+                       "headline": "No plan on the calendar", "empty": True, "readiness": ready,
+                       "assistant": assistant(), "ask": _ask_links(ask), **_provider_words(source)})
+
+
+async def _provider_ready(source: str) -> dict[str, Any] | None:
+    """Daash's own readiness tiles for a provider-only account, from its sleep, HRV and load."""
     r = await server_mod.get_readiness()
     dr = (r.get("daash_readiness") or {}) if isinstance(r, Mapping) else {}
     night = (r.get("last_night") or {}) if isinstance(r, Mapping) else {}
@@ -699,28 +730,36 @@ async def _suunto_today(today: date, source: str = "Suunto", ask: str = SUUNTO_A
         ready = {"score": None, "low": dr.get("call") == "back_off", "head": {
             "push": "Good to go", "hold": "Steady today", "back_off": "Take it easier today"}.get(dr.get("call"), dr["word"]),
             "sub": dr.get("summary"), "tiles": tiles, "source": f"From {source}"}
-    return drop_empty({"today": today.isoformat(), "kicker": _short_date(today).upper(),
-                       "headline": "No plan on the calendar", "empty": True, "readiness": ready,
-                       "assistant": assistant(), "ask": _ask_links(ask)})
+    return ready
 
 
 async def today_payload() -> dict[str, Any]:
     today = clock.today()
     if server_mod._on_suunto():
         return await _suunto_today(today)
-    if server_mod._on_intervals():
-        return await _suunto_today(today, "Intervals.icu", INTERVALS_ASK)
     if server_mod._on_polar():
         return await _suunto_today(today, "Polar", POLAR_ASK)
-    plan, readiness, full_name = await asyncio.gather(
-        server_mod.get_plan(), server_mod.get_readiness(),
-        server_mod._call(lambda c: getattr(c, "full_name", None)), return_exceptions=True)
+    on_icu = bool(server_mod._on_intervals())
+    if on_icu:
+        # Dec 19: an Intervals.icu account's calendar and runs read like Garmin's (IntervalsCalendar),
+        # so Today is the same screen; readiness is Daash's own, and nothing that edits a workout
+        # in place (Easier, Not 100%) is offered. With no plan, or Intervals.icu not answering, the
+        # empty screen as before.
+        plan = (await asyncio.gather(server_mod.get_plan(), return_exceptions=True))[0]
+        if isinstance(plan, Exception) or _error(plan) or no_active_plan(plan, today):
+            return await _suunto_today(today, "Intervals.icu", INTERVALS_ASK)
+        readiness, full_name = None, None
+    else:
+        plan, readiness, full_name = await asyncio.gather(
+            server_mod.get_plan(), server_mod.get_readiness(),
+            server_mod._call(lambda c: getattr(c, "full_name", None)), return_exceptions=True)
     # Nothing scheduled and nothing run lately (source "none") is a new runner, not Garmin
     # failing: Today offers a plan, as Plan does, instead of an error and Try again (Dec 8).
     starting = isinstance(plan, dict) and plan.get("source") in ("none", "waiting")
     if isinstance(plan, Exception) or (_error(plan) and not starting):
         return {"error": str(plan) if isinstance(plan, Exception) else _error(plan)}
-    ready = None if isinstance(readiness, Exception) else _readiness(readiness)
+    ready = (await _provider_ready("Intervals.icu") if on_icu
+             else None if isinstance(readiness, Exception) else _readiness(readiness))
     await asyncio.to_thread(_keep_crew_current, plan, today)
     # Nov 23: nothing planned in the next two weeks is no plan, whatever sits further out.
     if no_active_plan(plan, today):
@@ -745,10 +784,10 @@ async def today_payload() -> dict[str, Any]:
         card = {
             "date": nxt["date"], "kicker": f"NEXT · {_when(d, today).upper()}", "name": _display(nxt.get("name")),
             **_type(nxt.get("type")), "stats": _stats(totals, nxt.get("type"), workout),
-            "segments": _segments(nxt.get("shape"), nxt.get("type")), "on_watch": True,
+            "segments": _segments(nxt.get("shape"), nxt.get("type")), "on_watch": not on_icu,
             "schedule_id": nxt.get("schedule_id"),
-            "easier": _easier_state(workout),
-            "not_100": not_100_offer(nxt["date"], nxt.get("type"), nxt.get("status"), today, ready),
+            "easier": None if on_icu else _easier_state(workout),
+            "not_100": None if on_icu else not_100_offer(nxt["date"], nxt.get("type"), nxt.get("status"), today, ready),
         }
     try:
         crew_week = _crew_week(today)
@@ -840,8 +879,13 @@ async def session_payload(day: str, schedule_id: int | None = None) -> dict[str,
             ready = _readiness(readiness)
         except Exception:  # noqa: BLE001
             ready = None
+    on_icu = bool(server_mod._on_intervals())
+    if on_icu and is_today:
+        ready = await _provider_ready("Intervals.icu")
     t = _type(kind)
-    easier_state = _easier_state(workout)
+    # Dec 19: an Intervals.icu account's session sits on its Intervals.icu calendar, which sends it on
+    # to the device only when that's ticked there; Easier and Not 100% edit Garmin workouts, so neither.
+    easier_state = None if on_icu else _easier_state(workout)
     name = _display(chosen.get("name"))
     prompt = (f"Use Daash to look at my {name} session on {day} (workout {chosen.get('workout_id')}). "
               "Talk me through it, and say if it should change.")
@@ -856,12 +900,12 @@ async def session_payload(day: str, schedule_id: int | None = None) -> dict[str,
         "structure_title": "Exercises" if kind == "strength" else "Structure",
         "steps": _step_rows(card.get("steps"), kind),
         "readiness": ready,
-        "watch": {"head": "On your watch",
-                  "sub": WATCH_UPDATED if (easier_state or {}).get("applied")
-                  else "Scheduled. Arrives at its next sync.",
-                  "changed": bool((easier_state or {}).get("applied"))},
+        "watch": ICU_WATCH if on_icu else {
+            "head": "On your watch",
+            "sub": WATCH_UPDATED if (easier_state or {}).get("applied") else "Scheduled. Arrives at its next sync.",
+            "changed": bool((easier_state or {}).get("applied"))},
         "easier": easier_state,
-        "not_100": not_100_offer(day, kind, status, today, ready),
+        "not_100": None if on_icu else not_100_offer(day, kind, status, today, ready),
         "workout_id": chosen.get("workout_id"), "schedule_id": chosen.get("schedule_id"),
         "also": [{"name": _display(s.get("name")), "schedule_id": s.get("schedule_id"), **_type(s.get("type"))}
                  for s in on_day if s is not chosen] or None,
@@ -873,7 +917,7 @@ async def session_payload(day: str, schedule_id: int | None = None) -> dict[str,
     })
 
 
-async def run_payload(activity_id: int) -> dict[str, Any]:
+async def run_payload(activity_id: int | str) -> dict[str, Any]:
     """The run screen's answer: run_detail.payload, the one analysis the phone app reads too."""
     try:
         return await run_detail.payload(activity_id, on_ride=_ride_payload)
@@ -1190,7 +1234,8 @@ def _row(s: Mapping[str, Any], today: date, next_id: Any, extra: Mapping[str, An
         "outcome": _outcome(s, done, status),
         "target": extra.get("target"),
         # Scheduled on the Garmin calendar and still to come: it's on the watch (at its next sync).
-        "watch": (not done and status not in ("missed", "skipped") and d >= today and bool(s.get("schedule_id"))) or None,
+        "watch": (not done and status not in ("missed", "skipped") and d >= today and bool(s.get("schedule_id"))
+                  and not server_mod._on_intervals()) or None,
         "optional": s.get("optional") or None,
         "segments": None if done else _segments(s.get("shape"), s.get("type")),
         "v": (f"{s['planned_min']}" if s.get("planned_min") else "") if strength else f"{round(float(value), 1):g}" if value else "",
@@ -1789,12 +1834,24 @@ async def plan_payload(week_of: str | None = None) -> dict[str, Any]:
     today = clock.today()
     if server_mod._on_suunto():
         # A Suunto-only account: nothing on a calendar Daash can read or write yet (phase 2).
-        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(SUUNTO_ASK)})
-    if server_mod._on_intervals():
-        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(INTERVALS_ASK)})
+        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(SUUNTO_ASK), **_provider_words("Suunto")})
     if server_mod._on_polar():
-        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(POLAR_ASK)})
-    plan = await server_mod.get_plan()
+        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(POLAR_ASK), **_provider_words("Polar")})
+    on_icu = bool(server_mod._on_intervals())
+    icu_empty = drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(INTERVALS_ASK),
+                            **_provider_words("Intervals.icu")})
+    try:
+        plan = await server_mod.get_plan()
+    except Exception:  # noqa: BLE001 - Garmin's failures go on as before; Intervals.icu's show the empty week
+        if not on_icu:
+            raise
+        log.warning("intervals plan read failed", exc_info=True)
+        return icu_empty
+    if on_icu and (_error(plan) or plan.get("source") in ("log", "none", "waiting")
+                   or (not week_of and no_active_plan(plan, today))):
+        # Dec 19: an Intervals.icu account's week reads from its Intervals.icu calendar; with nothing
+        # planned there, the empty screen (the builder makes Garmin plans, so it isn't offered).
+        return icu_empty
     # Nothing scheduled and nothing run lately, or just connected through the
     # official API and waiting for Garmin's first runs: no plan yet, not a failure.
     starting = plan.get("source") in ("none", "waiting") if isinstance(plan, dict) else False
@@ -1811,23 +1868,24 @@ async def plan_payload(week_of: str | None = None) -> dict[str, Any]:
     weeks = await _season_weeks(plan, season)
     # The plan running now, changed in the builder or taken off.
     manage = None
-    running = await _running_plan(plan, season, today) if builder_on() else None
+    building = builder_on() and not on_icu
+    running = await _running_plan(plan, season, today) if building else None
     if running and running["labels"]:
         manage = {"count": len(running["dates"]), "from": _short_date(date.fromisoformat(running["dates"][0])),
                   "to": _short_date(date.fromisoformat(running["dates"][-1]))}
     # Three weeks or less to go: the next block can be planned now.
     # Nothing on the calendar from today (a plan finished or removed): a new one.
     next_block = None
-    if builder_on() and not running:
+    if building and not running:
         next_block = {"none": True}
-    elif builder_on() and season and today <= season["last"] <= today + timedelta(weeks=3):
+    elif building and season and today <= season["last"] <= today + timedelta(weeks=3):
         next_block = {"ends": _short_date(season["last"]),
                       "ask": _ask_links("Use Daash to plan my next training block, starting the Monday after this one ends."),
                       "coach": _coach("Can you plan my next training block, starting the Monday after this one ends?")}
     block = _block_view(plan, weeks, season, today)
     this_monday = today - timedelta(days=today.weekday())
     shown = weeks.get(monday.isoformat()) or {}
-    rest_today = monday == this_monday and not any(s.get("date") == today.isoformat() for s in shown.get("sessions") or [])
+    rest_today = not on_icu and monday == this_monday and not any(s.get("date") == today.isoformat() for s in shown.get("sessions") or [])
     targets, prediction, ready = await asyncio.gather(
         _week_targets(shown, today),
         _prediction_stat(season, today) if block else asyncio.sleep(0),
@@ -2066,6 +2124,9 @@ async def you_payload() -> dict[str, Any]:
     def row(label, value=None, **extra):
         return drop_empty({"l": label, "v": value, **extra})
 
+    src = _source_name()
+    garmin = src == "Garmin"
+
     groups = [
         ("Assistants", [
             row("Claude", "Connected" if "Claude" in apps else "Connect", tone="ok" if "Claude" in apps else "red",
@@ -2076,14 +2137,17 @@ async def you_payload() -> dict[str, Any]:
         # Providers besides Garmin, each shown only to people its flag is on for (provider_routes.py).
         ("Connections", provider_routes.you_rows(user_token)),
         ("Training", [
-            row("Units", "Miles" if miles is True else "km", sub="From Garmin"),
+            row("Units", "Miles" if miles is True else "km", sub="From Garmin" if garmin else None),
             row("Week starts", "Monday"),
             row("Usual run time", _times_said((member or {}).get("times")) or ("Not set" if member else "Set in a crew"),
                 sub="Used on the crew page" if member else None, action="times" if member else None),
+            # Zones and threshold are read from Garmin only (Dec 19: an Intervals.icu account was
+            # told "From Garmin" for numbers nobody had read).
             row("Heart rate zones", "From Garmin",
-                sub=", ".join(f"Z{z['zone']} {z['bpm'][0]}" for z in zones) + " bpm" if zones else None),
+                sub=", ".join(f"Z{z['zone']} {z['bpm'][0]}" for z in zones) + " bpm" if zones else None) if garmin else None,
             row("Threshold pace", threshold.get("pace_per_km") or "Not measured yet",
-                sub=f"From Garmin, updated {_short_date(_day_of(threshold['as_of']))}" if _day_of(threshold.get("as_of")) else "From Garmin"),
+                sub=f"From Garmin, updated {_short_date(_day_of(threshold['as_of']))}" if _day_of(threshold.get("as_of")) else "From Garmin")
+            if garmin else None,
         ]),
         ("Goal race", [
             row(_capital(race.get("name") or "Goal race"), _short_date(_day_of(race["date"])),
@@ -2098,8 +2162,8 @@ async def you_payload() -> dict[str, Any]:
         ("Your data", [
             row("Past runs", "Add from Garmin", href=history,
                 sub="Garmin's official connection sends new runs only. Add earlier ones from Garmin Connect's export.")
-            if history else row("Past runs", "Read from Garmin", sub="Daash reads them from Garmin when it needs them and keeps no copy."),
-            row("Export", "Not yet", sub="Your runs are in Garmin Connect, which exports them."),
+            if history else row("Past runs", f"Read from {src}", sub=f"Daash reads them from {src} when it needs them and keeps no copy."),
+            row("Export", "Not yet", sub=f"Your runs are in {'Garmin Connect' if garmin else src}, which exports them."),
         ]),
         ("Account", [
             row("Email", email or (user.email_masked if user else None)),
@@ -2109,12 +2173,13 @@ async def you_payload() -> dict[str, Any]:
                 sub="Signed in here but not on the app on your home screen? Type the code there."),
             row("Sign out", action="signout"),
             row("Delete account", action="delete", danger=True,
-                sub="Disconnects Garmin and deletes everything Daash keeps for you, crew included."),
+                sub=f"Disconnects {src} and deletes everything Daash keeps for you, crew included."),
         ]),
     ]
     goal_prompt = ("Use Daash to change my goal race." if race else "Use Daash to set my goal race and build a plan to it.")
     goal_coach = ("I'd like to change my goal race." if race else "Help me set a goal race and build a plan to it.")
     return drop_empty({
+        "source_name": src,
         "name": name, "initial": name[:1].upper() if name else "Y",
         "since": f"On Daash since {MONTHS[since.month - 1]}" + (f" {since.year}" if since.year != today.year else "") if since else None,
         "watch": {"name": device.get("lastUsedDeviceName") or "Your watch",
@@ -2128,10 +2193,10 @@ async def you_payload() -> dict[str, Any]:
          "line": "Runs, sleep and Nightly Recharge come from Polar after each sync. Workouts can't go to a "
                  "Polar watch."}
         if server_mod._on_polar() else
-        {"name": "Your watch, via Intervals.icu",
-         "line": "Runs and sleep come from Intervals.icu after your watch syncs there. Workouts can't go to "
-                 "your watch yet."},
-        "groups": [{"title": t, "rows": rows} for t, rows in groups if rows],
+        {"name": "Your device, via Intervals.icu",
+         "line": "Runs and sleep come from Intervals.icu after your device syncs there. Workouts go on your "
+                 "Intervals.icu calendar, which sends them on to your device when that's turned on there."},
+        "groups": [{"title": t, "rows": [r for r in rows if r]} for t, rows in groups if any(rows)],
         "times": {"options": [{"code": c, "label": l} for c, l in USUAL_TIMES],
                   "chosen": [c for c, said in crews._TIME_WORDS.items() if said in str((member or {}).get("times") or "")]} if member else None,
         "assistant": assistant(), "ask": _ask_links(goal_prompt), "coach": _coach(goal_coach),
@@ -2150,9 +2215,10 @@ async def set_usual_times(times: Any) -> dict[str, Any]:
 async def delete_account() -> dict[str, Any]:
     from . import hosted, official
 
+    source = _source_name()  # read before the account goes
     _track("app_account_deleted")
     await hosted.forget_person(official.current() or "", via="app")
-    return {"message": "Deleted. Daash no longer has your Garmin session or anything kept for you."}
+    return {"message": f"Deleted. Daash no longer has your {source} connection or anything kept for you."}
 
 
 # -- edits ---------------------------------------------------------------------
@@ -2351,6 +2417,22 @@ async def resend(day: str, schedule_id: int | None = None) -> dict[str, Any]:
 WATCH_UPDATED = "Updated on your watch. Arrives at next sync."
 WATCH_REMOVED = "Removed from your watch."
 WATCH_FAILED = "Couldn't update your watch."
+
+# An Intervals.icu account's session screen and edits (Dec 19): the session is on their Intervals.icu
+# calendar, which passes it on to their device only when "Upload planned workouts" is ticked there.
+ICU_WATCH = {"head": "On your Intervals.icu calendar",
+             "sub": "It goes on to your device when that's turned on in Intervals.icu.", "changed": False}
+ICU_SAID = {WATCH_UPDATED: "Updated on your Intervals.icu calendar.",
+            WATCH_REMOVED: "Removed from your Intervals.icu calendar.",
+            "Sent. On your watch at its next sync.": "Sent to your Intervals.icu calendar again."}
+
+
+def _icu_words(result: Any) -> Any:
+    """An edit's answer in Intervals.icu's words, for an Intervals.icu account."""
+    if not isinstance(result, dict) or not server_mod._on_intervals():
+        return result
+    return {k: ICU_SAID.get(v, v) if k in ("watch_said", "message") and isinstance(v, str) else v
+            for k, v in result.items()}
 
 
 def not_100_offer(day: str, kind: str | None, status: str | None, today: date,
@@ -2991,10 +3073,24 @@ async def api_today(request: Request) -> Response:
     return _json(await _credited(await today_payload()))
 
 
+def _source_name() -> str:
+    """Where this account's runs come from, as the app names it (Dec 19): Garmin, or the provider an
+    account signed up with alone."""
+    if server_mod._on_intervals():
+        return "Intervals.icu"
+    if server_mod._on_suunto():
+        return "Suunto"
+    if server_mod._on_polar():
+        return "Polar"
+    return "Garmin"
+
+
 async def _credited(body: Any, crew: bool = False) -> Any:
     """A screen's answer with Garmin's credit, "Garmin [device model]", for its
     title: the watch last used, or "Garmin" alone for a crew's runs, which come
     from several people's watches (Garmin's API brand guidelines, Nov 10)."""
+    if isinstance(body, dict) and "error" not in body:
+        body.setdefault("source_name", _source_name())
     if isinstance(body, dict) and "error" not in body and "credit" not in body and server_mod._on_suunto():
         body["credit"] = "Suunto"
     if isinstance(body, dict) and "error" not in body and "credit" not in body and server_mod._on_intervals():
@@ -3022,11 +3118,11 @@ async def api_session(request: Request) -> Response:
 @mcp.custom_route(API_PREFIX + "run/{activity_id}", methods=["GET"])
 @_safe
 async def api_run(request: Request) -> Response:
-    try:
-        activity_id = int(request.path_params["activity_id"])
-    except (KeyError, ValueError):
+    raw = str(request.path_params.get("activity_id") or "")
+    # Garmin's ids are numbers; an Intervals.icu account's runs keep Intervals.icu's "i" and digits.
+    if not (raw.isdigit() or (re.fullmatch(r"i\d+", raw) and server_mod._on_intervals())):
         return _json({"error": "An activity id."}, 400)
-    return _json(await run_payload(activity_id))
+    return _json(await run_payload(activity_key(raw)))
 
 
 @mcp.custom_route(API_PREFIX + "plan", methods=["GET"])
@@ -3469,7 +3565,7 @@ async def api_edit(request: Request) -> Response:
     if action in ("move", "easier", "undo", "resend"):
         # Each of these writes the session to the calendar again, so to the watch.
         _watch_sent(f"app_{action}", 1)
-    return _json(result)
+    return _json(_icu_words(result))
 
 
 @mcp.custom_route(API_PREFIX + "not100/{day}", methods=["GET"])

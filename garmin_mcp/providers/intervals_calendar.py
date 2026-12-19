@@ -221,6 +221,48 @@ def workout_of(event: Mapping[str, Any]) -> int | None:
 
 # -- the Garmin-shaped client --------------------------------------------------------------------
 
+
+def garmin_activity(a: Mapping[str, Any]) -> dict[str, Any]:
+    """One Intervals.icu activity in Garmin Connect's activity-list shape (what the plan code reads)."""
+    distance = a.get("distance") or a.get("icu_distance")
+    moving = a.get("moving_time")
+    elapsed = a.get("elapsed_time") or moving
+    out = {
+        "activityId": a.get("id"),
+        "activityName": a.get("name"),
+        "activityType": {"typeKey": GARMIN_SPORTS.get(str(a.get("type") or ""), str(a.get("type") or "other").lower())},
+        "startTimeLocal": str(a.get("start_date_local") or "").replace("T", " ")[:19] or None,
+        "distance": distance,
+        "duration": elapsed,
+        "movingDuration": moving,
+        "averageSpeed": (distance / moving) if isinstance(distance, (int, float)) and moving else a.get("average_speed"),
+        "averageHR": a.get("average_heartrate"),
+        "maxHR": a.get("max_heartrate"),
+        "calories": a.get("calories"),
+        "elevationGain": a.get("total_elevation_gain"),
+        "deviceName": a.get("device_name"),
+        "provider": "intervals",
+    }
+    return {k: v for k, v in out.items() if v is not None}
+
+
+# A month of calendar entries, kept two minutes per person: one plan read asks for about fourteen
+# months, twice (sessions, then races), and the app's Today and Plan read it together (Dec 19).
+# Any write through Daash drops the person's months.
+MONTH_MEMORY = 120
+_MONTHS: dict[tuple[str, int, int], tuple[float, list[dict[str, Any]]]] = {}
+
+
+# One activity with its intervals, kept a minute: the run screen reads its summary and laps apart.
+ACTIVITY_MEMORY = 60
+_ACTIVITIES: dict[tuple[str, str], tuple[float, Any]] = {}
+
+
+def forget_months(who: str) -> None:
+    for key in [k for k in _MONTHS if k[0] == who]:
+        _MONTHS.pop(key, None)
+
+
 class IntervalsCalendar:
     """The calls the workout tools make, for one Intervals.icu-only account.
 
@@ -333,6 +375,7 @@ class IntervalsCalendar:
     def _send_events(self, events: list[dict[str, Any]]) -> dict[str, Any]:
         """Upsert events on their external_id; {day: event id}."""
         self._writes()
+        forget_months(self._who)
         rows = self._client.write("POST", "/api/v1/athlete/0/events/bulk", {"upsert": "true"}, events)
         out: dict[str, Any] = {e["start_date_local"][:10]: None for e in events}
         self.push_errors = []
@@ -346,6 +389,7 @@ class IntervalsCalendar:
     def _delete_event(self, event_id: Any) -> bool:
         """Whether it was there to delete."""
         self._writes()
+        forget_months(self._who)
         return self._client.write("DELETE", f"/api/v1/athlete/0/events/{int(event_id)}", missing_ok=True) is not None
 
     def schedule_workout(self, workout_id: Any, day: str) -> dict[str, Any]:
@@ -373,9 +417,79 @@ class IntervalsCalendar:
                 item["scheduled"] = days
                 self._keep(item)
 
+    # -- runs, Garmin-shaped, so the plan card and the app's Today and Plan read them (Dec 19) --
+
+    def get_activities_by_date(self, start: str, end: str | None = None, *_: Any) -> list[dict[str, Any]]:
+        """Intervals.icu's activities between two days, as Garmin Connect's list has them, newest first.
+
+        Strava stubs (no figures) are left out. The id stays Intervals.icu's ("i" and digits), which
+        get_activity_details reads."""
+        from datetime import date as date_cls
+
+        from . import intervals as intervals_mod
+
+        first = date_cls.fromisoformat(str(start)[:10])
+        last = date_cls.fromisoformat(str(end)[:10]) if end else date_cls.today()
+        rows = self._client.activities(first, last)
+        return [garmin_activity(a) for a in rows if not intervals_mod.is_stub(a)]
+
+    def _one(self, activity_id: Any) -> dict[str, Any]:
+        """One activity with its intervals, kept a minute so the run screen's two reads ask once."""
+        from . import intervals as intervals_mod
+
+        key = (self._who, str(activity_id))
+        kept = _ACTIVITIES.get(key)
+        if kept and self._now() - kept[0] < ACTIVITY_MEMORY:
+            row = kept[1]
+        else:
+            row = self._client.activity(str(activity_id))
+            if len(_ACTIVITIES) > 500:
+                _ACTIVITIES.clear()
+            _ACTIVITIES[key] = (self._now(), row)
+        if not isinstance(row, dict) or intervals_mod.is_stub(row):
+            raise LookupError(f"No Intervals.icu activity {activity_id!r}.")
+        return row
+
+    def get_activity(self, activity_id: Any) -> dict[str, Any]:
+        """The run screen's summary read, in Garmin's detail shape (summaryDTO, activityTypeDTO)."""
+        flat = garmin_activity(self._one(activity_id))
+        summary = {k: flat[k] for k in ("startTimeLocal", "distance", "duration", "movingDuration", "averageSpeed",
+                                         "averageHR", "maxHR", "calories", "elevationGain") if k in flat}
+        return {"activityId": flat.get("activityId"), "activityName": flat.get("activityName"),
+                "summaryDTO": summary, "activityTypeDTO": flat.get("activityType") or {},
+                "deviceName": flat.get("deviceName"), "provider": "intervals"}
+
+    def get_activity_splits(self, activity_id: Any) -> dict[str, Any]:
+        """Its laps (or Intervals.icu's detected intervals) as Garmin's lapDTOs; the run screen's main read."""
+        row = self._one(activity_id)
+        laps = []
+        # No laps or detected intervals: the whole run as one lap, so the screen still has its figures.
+        for lap in row.get("icu_intervals") or [row]:
+            if not isinstance(lap, dict):
+                continue
+            distance = lap.get("distance")
+            moving = lap.get("moving_time") or lap.get("elapsed_time")
+            laps.append({k: v for k, v in {
+                "distance": distance, "duration": lap.get("elapsed_time") or moving, "movingDuration": moving,
+                "averageSpeed": (distance / moving) if isinstance(distance, (int, float)) and moving else None,
+                "averageHR": lap.get("average_heartrate"), "maxHR": lap.get("max_heartrate"),
+                "averageRunCadence": lap.get("average_cadence"),
+                "intensityType": {"WORK": "ACTIVE", "RECOVERY": "RECOVERY"}.get(str(lap.get("type") or "").upper(), "ACTIVE"),
+            }.items() if v is not None})
+        return {"lapDTOs": laps}
+
     def get_scheduled_workouts(self, year: int, month: int) -> dict[str, Any]:
         last = month_days.monthrange(int(year), int(month))[1]
-        rows = self._client.events(f"{int(year):04d}-{int(month):02d}-01", f"{int(year):04d}-{int(month):02d}-{last:02d}")
+        key = (self._who, int(year), int(month))
+        kept = _MONTHS.get(key)
+        if kept and self._now() - kept[0] < MONTH_MEMORY:
+            rows = kept[1]
+        else:
+            rows = self._client.events(f"{int(year):04d}-{int(month):02d}-01",
+                                       f"{int(year):04d}-{int(month):02d}-{last:02d}")
+            if len(_MONTHS) > 5000:
+                _MONTHS.clear()
+            _MONTHS[key] = (self._now(), rows)
         items = []
         for e in rows:
             if str(e.get("category") or "") != "WORKOUT":
