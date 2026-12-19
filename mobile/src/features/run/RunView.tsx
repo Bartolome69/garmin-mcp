@@ -1,8 +1,8 @@
 // Run Detail (design brief N03, one take: Dec 19): one recorded run read back by the server's run analysis.
 // What the run meant is said once, at the top: the caps line (day, time, session type), the name (28), the
-// status and the verdict (20), the small status lines (what the run counts for, an easy run run harder than
-// planned), then, with the Coach on, the coach's take (the one thing the run showed and what it means, the
-// same words Today's Done today card shows: today/coachNote.ts), "How did that feel?" and the one primary,
+// status line (how it went and what it counts for, one dot: "On target · Counts as done"), the verdict (20)
+// and, with the Coach on, the take as its second line (the one thing the run showed and what it means, the
+// same words Today's Done today card shows: today/coachNote.ts), then "How did that feel?" and the one primary,
 // "Ask the coach", where a runner who wants more goes. Everything under that is numbers: the stats card
 // with the rep plan (and, for an easy run, its recent easy runs), "Planned and run" for a structured session
 // (the rep bars against the target band and the step table), "Last time" (the same kind of session before,
@@ -21,9 +21,8 @@ import { Icon } from '../../ui/Icon';
 import { READABLE } from '../../ui/Screen';
 import { SectionLabel } from '../../ui/SectionLabel';
 import { TypeTag } from '../../ui/session/TypeTag';
-import { Status } from '../../ui/Status';
+import { Status, type StatusTone } from '../../ui/Status';
 import { Text } from '../../ui/Text';
-import { EasyCheckLine, EffectLine } from './Cards';
 import { RaceCards } from './RaceCards';
 import { shown } from './format';
 import { CompareCard } from './Insights';
@@ -33,7 +32,7 @@ import { Splits } from './Splits';
 import { StepTable } from './StepTable';
 import { distance, unitName } from '../../domain/units';
 import { useUnits } from '../../ui/useUnits';
-import { CoachTake } from '../today/CoachNoteCard';
+import { FeelInput } from '../coach/FeelInput';
 import { afterText } from '../today/coachNote';
 import type { FeelLevel, RunFeel } from '../coach/model';
 
@@ -46,8 +45,21 @@ export const ASK_ABOUT_RACE = 'Ask the coach';
 // From here the four stat tiles go two by two: a pace and its planned range need the room.
 const WRAP_AT = 1.5;
 
-function Header({ d }: { d: RunDetail }) {
+/** The status line (Dec 19): how the run went against its targets and what it counts for, as one line with
+ * one dot ("On target · Counts as done"). An easy run run harder than planned takes the amber word. A run
+ * with no status and no check (part of a session, not on the plan) is a plain muted line. */
+function statusLine(d: RunDetail): { tone: StatusTone | null; word: string } | null {
   const status = runStatus(d);
+  const easy = d.view === 'easy' && d.easy_check ? { tone: 'warn' as const, word: d.easy_check.head } : null;
+  const head = d.effect?.head ?? null;
+  const lead = status ?? easy;
+  if (lead) return { tone: lead.tone, word: [lead.word, head].filter(Boolean).join(' · ') };
+  if (!head) return null;
+  return { tone: head === 'Counts as done' ? 'good' : null, word: head };
+}
+
+function Header({ d, take }: { d: RunDetail; take: string | null }) {
+  const line = statusLine(d);
   return (
     <View style={{ gap: 16 }}>
       <View testID="run-header" style={{ gap: 4 }}>
@@ -59,8 +71,14 @@ function Header({ d }: { d: RunDetail }) {
         {d.planned_line ? <Text variant="t12" tone="muted">{d.planned_line}</Text> : null}
       </View>
       <View style={{ gap: 4 }}>
-        {status ? <Status testID="run-status" tone={status.tone} word={status.word} /> : null}
+        {line?.tone ? <Status testID="run-status" tone={line.tone} word={line.word} />
+          : line ? <Text testID="run-status" variant="t12" weight="semibold" tone="muted">{line.word}</Text> : null}
         <Text testID="verdict" variant="t20" numeric>{d.verdict}</Text>
+        {take ? (
+          <View testID="coach-line" style={{ marginTop: 4 }}>
+            <Text testID="coach-note-text" variant="t15" tone="text2" numeric>{take}</Text>
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -93,29 +111,20 @@ function Detail({ d, coach, onAsk, feel }: { d: RunDetail; coach: boolean; onAsk
   const chart = d.chart?.mode === 'steps' && (d.chart.parts?.length ?? 0) >= 2 ? d.chart : null;
   const rows = view === 'steps' && d.planned_and_run?.length ? d.planned_and_run : null;
   const plan = repPlan(d);
-  // The check is the server's own word for it: only a run that counts as done has it (a run that is
-  // not on the plan, or part of a session, is a plain note, whatever the view).
-  const done = d.effect?.head === 'Counts as done';
   const take = coach ? afterText(d) : null;
   // The easy run against the runner's recent easy runs, as numbers: the server's line without its first
   // sentence ("Today's 8 km: 5:20 at 137 bpm."), which the stats above already show. Its headline is the take's.
   const trend = view === 'easy' && d.easy_trend?.text ? d.easy_trend.text.replace(/^Today['’]s[^.]*\.\s*/, '') || null : null;
-  const easyCheck = view === 'easy' && d.easy_check ? <EasyCheckLine card={d.easy_check} /> : null;
-  const effect = d.effect ? <EffectLine effect={d.effect} done={done} /> : null;
-  const lines = easyCheck || effect ? <View style={{ gap: 6 }}>{easyCheck}{effect}</View> : null;
   return (
     <>
-      <Header d={d} />
-      {lines ? <View style={{ marginTop: -8 }}>{lines}</View> : null}
+      <Header d={d} take={take} />
       {coach ? (
-        // The coach's take (Dec 18), the same part as in Today's Done today card: the verdict's next line in the
-        // secondary colour, no box or heading of its own, then "How did that feel?" and the screen's one primary.
-        <View testID="run-coach" style={{ marginTop: -8 }}>
-          <CoachTake text={take} feel={feel ?? null} ask={(
-            <View testID="coach-ask">
-              <Button kind="primary" full label={d.race ? ASK_ABOUT_RACE : ASK_ABOUT_RUN} onPress={onAsk} />
-            </View>
-          )} />
+        // "How did that feel?" and the screen's one primary, under the take.
+        <View testID="run-coach" style={{ gap: 12 }}>
+          {feel ? <FeelInput testID="feel" quiet feel={feel.value} onSave={feel.save} /> : null}
+          <View testID="coach-ask">
+            <Button kind="primary" full label={d.race ? ASK_ABOUT_RACE : ASK_ABOUT_RUN} onPress={onAsk} />
+          </View>
         </View>
       ) : null}
       {d.stats.length || d.credit || trend ? (
