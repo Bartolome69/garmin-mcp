@@ -64,9 +64,9 @@ describe(`Race result on Run Detail`, () => {
   it('the headline replaces the flat verdict, then Goal vs actual, How it unfolded, the goal pace rows, Recovery', async () => {
     const { toJSON } = await draw(half, true);
     expect(screen.getByTestId('verdict')).toHaveTextContent('Battersea Half done in 1:21:33, 3:27 under your 1:25 goal and a negative split.');
-    const order = ids(toJSON()).filter((t) => ['verdict', 'stats-card', 'race-goal', 'race-story', 'race-rows', 'race-recovery', 'effect', 'coach-ask'].includes(t));
+    const order = ids(toJSON()).filter((t) => ['verdict', 'stats-card', 'race-goal', 'race-story', 'race-rows', 'race-recovery', 'coach-ask'].includes(t));
     // With the Coach on, its take and Ask the coach sit right under the headline (Dec 18).
-    expect(order.slice(0, 7)).toEqual(['verdict', 'coach-ask', 'stats-card', 'race-goal', 'race-story', 'race-rows', 'race-recovery']);
+    expect(order).toEqual(['verdict', 'coach-ask', 'stats-card', 'race-goal', 'race-story', 'race-rows', 'race-recovery']);
   });
 
   it('Goal vs actual: time and average pace, and the difference in words with a check', async () => {

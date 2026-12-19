@@ -197,6 +197,114 @@ exports[`snapshot: Run Detail easy_run on ios dark: run-easy_run-dark-ios 1`] = 
           "marginTop": -8,
         }
       }
+    >
+      <View
+        style={
+          {
+            "gap": 6,
+          }
+        }
+      >
+        <View
+          style={
+            {
+              "alignItems": "flex-start",
+              "flexDirection": "row",
+              "gap": 8,
+            }
+          }
+          testID="effect"
+        >
+          <View
+            style={
+              {
+                "paddingTop": 1,
+                "width": 16,
+              }
+            }
+          >
+            <View
+              testID="effect-tick"
+            >
+              <View
+                accessibilityElementsHidden={true}
+                accessible={false}
+                importantForAccessibility="no-hide-descendants"
+                style={
+                  {
+                    "alignItems": "center",
+                    "backgroundColor": "#8CC08F",
+                    "borderRadius": 8,
+                    "height": 16,
+                    "justifyContent": "center",
+                    "width": 16,
+                  }
+                }
+              >
+                <ViewManagerAdapter_SymbolModule
+                  accessible={false}
+                  animated={false}
+                  colors={[]}
+                  importantForAccessibility="no-hide-descendants"
+                  name="checkmark"
+                  size={11}
+                  style={
+                    {
+                      "height": 11,
+                      "width": 11,
+                    }
+                  }
+                  tint={4279637524}
+                  tintColor="#161614"
+                  type="monochrome"
+                />
+              </View>
+            </View>
+          </View>
+          <Text
+            accessibilityLabel="Counts as done. The rest of the week stays as planned. Next: Monday, Easy run 8 km."
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#E2E1DB",
+                "flex": 1,
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
+            }
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                {
+                  "color": "#F4F3EE",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
+              }
+            >
+              Counts as done
+            </Text>
+             · The rest of the week stays as planned. Next: Monday, Easy run 8 km.
+          </Text>
+        </View>
+      </View>
+    </View>
+    <View
+      style={
+        {
+          "marginTop": -8,
+        }
+      }
       testID="run-coach"
     >
       <View
@@ -559,6 +667,25 @@ exports[`snapshot: Run Detail easy_run on ios dark: run-easy_run-dark-ios 1`] = 
               "color": "#A6A59F",
               "fontFamily": "Geist-Medium",
               "fontSize": 12,
+              "fontVariant": [
+                "tabular-nums",
+              ],
+              "fontWeight": "normal",
+              "letterSpacing": 0.24,
+              "lineHeight": 16,
+            }
+          }
+          testID="easy-trend"
+        >
+          Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm: 5 s/km quicker, for a lower heart rate.
+        </Text>
+        <Text
+          maxFontSizeMultiplier={2}
+          style={
+            {
+              "color": "#A6A59F",
+              "fontFamily": "Geist-Medium",
+              "fontSize": 12,
               "fontWeight": "normal",
               "letterSpacing": 0.24,
               "lineHeight": 16,
@@ -568,136 +695,6 @@ exports[`snapshot: Run Detail easy_run on ios dark: run-easy_run-dark-ios 1`] = 
         >
           Garmin Forerunner 265
         </Text>
-      </View>
-    </View>
-    <View
-      style={
-        [
-          {
-            "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 12,
-            "padding": 14,
-          },
-          undefined,
-        ]
-      }
-      testID="easy-trend"
-    >
-      <Text
-        accessibilityRole="header"
-        maxFontSizeMultiplier={2}
-        style={
-          {
-            "color": "#A6A59F",
-            "flexShrink": 1,
-            "fontFamily": "GeistMono-Regular",
-            "fontSize": 12,
-            "fontWeight": "normal",
-            "letterSpacing": 0.72,
-            "lineHeight": 16,
-            "textTransform": "uppercase",
-          }
-        }
-      >
-        Against your recent easy runs
-      </Text>
-      <View
-        accessibilityLabel="Easy running is getting quicker.. Today's 8 km: 5:20 at 137 bpm. Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm: 5 s/km quicker, for a lower heart rate."
-        accessible={true}
-        style={
-          {
-            "alignItems": "flex-start",
-            "flexDirection": "row",
-            "gap": 10,
-          }
-        }
-        testID="easy-trend-line"
-      >
-        <View
-          style={
-            {
-              "paddingTop": 3,
-              "width": 16,
-            }
-          }
-        >
-          <View
-            accessibilityElementsHidden={true}
-            accessible={false}
-            importantForAccessibility="no-hide-descendants"
-            style={
-              {
-                "alignItems": "center",
-                "backgroundColor": "#8CC08F",
-                "borderRadius": 8,
-                "height": 16,
-                "justifyContent": "center",
-                "width": 16,
-              }
-            }
-          >
-            <ViewManagerAdapter_SymbolModule
-              accessible={false}
-              animated={false}
-              colors={[]}
-              importantForAccessibility="no-hide-descendants"
-              name="checkmark"
-              size={11}
-              style={
-                {
-                  "height": 11,
-                  "width": 11,
-                }
-              }
-              tint={4279637524}
-              tintColor="#161614"
-              type="monochrome"
-            />
-          </View>
-        </View>
-        <View
-          style={
-            {
-              "flex": 1,
-              "gap": 2,
-            }
-          }
-        >
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              {
-                "color": "#F4F3EE",
-                "fontFamily": "Geist-SemiBold",
-                "fontSize": 15,
-                "fontWeight": "normal",
-                "lineHeight": 21,
-              }
-            }
-          >
-            Easy running is getting quicker.
-          </Text>
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              {
-                "color": "#E2E1DB",
-                "fontFamily": "Geist-Regular",
-                "fontSize": 15,
-                "fontVariant": [
-                  "tabular-nums",
-                ],
-                "fontWeight": "normal",
-                "lineHeight": 21,
-              }
-            }
-          >
-            Today's 8 km: 5:20 at 137 bpm. Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm: 5 s/km quicker, for a lower heart rate.
-          </Text>
-        </View>
       </View>
     </View>
     <View
@@ -833,107 +830,6 @@ exports[`snapshot: Run Detail easy_run on ios dark: run-easy_run-dark-ios 1`] = 
             />
           </View>
         </View>
-      </View>
-    </View>
-    <View
-      style={
-        [
-          {
-            "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 12,
-            "padding": 14,
-          },
-          {
-            "alignItems": "center",
-            "flexDirection": "row",
-            "gap": 12,
-          },
-        ]
-      }
-      testID="effect"
-    >
-      <View
-        testID="effect-tick"
-      >
-        <View
-          accessibilityElementsHidden={true}
-          accessible={false}
-          importantForAccessibility="no-hide-descendants"
-          style={
-            {
-              "alignItems": "center",
-              "backgroundColor": "#8CC08F",
-              "borderRadius": 14,
-              "height": 28,
-              "justifyContent": "center",
-              "width": 28,
-            }
-          }
-        >
-          <ViewManagerAdapter_SymbolModule
-            accessible={false}
-            animated={false}
-            colors={[]}
-            importantForAccessibility="no-hide-descendants"
-            name="checkmark"
-            size={18}
-            style={
-              {
-                "height": 18,
-                "width": 18,
-              }
-            }
-            tint={4279637524}
-            tintColor="#161614"
-            type="monochrome"
-          />
-        </View>
-      </View>
-      <View
-        accessibilityLabel="Counts as done. The rest of the week stays as planned. Next: Monday, Easy run 8 km."
-        accessible={true}
-        style={
-          {
-            "flex": 1,
-            "gap": 2,
-          }
-        }
-      >
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#F4F3EE",
-              "fontFamily": "Geist-SemiBold",
-              "fontSize": 15,
-              "fontWeight": "normal",
-              "lineHeight": 21,
-            }
-          }
-        >
-          Counts as done
-        </Text>
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#E2E1DB",
-              "fontFamily": "Geist-Medium",
-              "fontSize": 12,
-              "fontVariant": [
-                "tabular-nums",
-              ],
-              "fontWeight": "normal",
-              "letterSpacing": 0.24,
-              "lineHeight": 16,
-            }
-          }
-        >
-          The rest of the week stays as planned. Next: Monday, Easy run 8 km.
-        </Text>
       </View>
     </View>
   </View>
@@ -1083,6 +979,76 @@ exports[`snapshot: Run Detail missed_session on ios dark: run-missed_session-dar
         >
           Ran three of four reps, all on target. The last one drifted 5 bpm higher.
         </Text>
+      </View>
+    </View>
+    <View
+      style={
+        {
+          "marginTop": -8,
+        }
+      }
+    >
+      <View
+        style={
+          {
+            "gap": 6,
+          }
+        }
+      >
+        <View
+          style={
+            {
+              "alignItems": "flex-start",
+              "flexDirection": "row",
+              "gap": 8,
+            }
+          }
+          testID="effect"
+        >
+          <View
+            style={
+              {
+                "paddingTop": 1,
+                "width": 16,
+              }
+            }
+          />
+          <Text
+            accessibilityLabel="Part of the session. Covered 5.4 of 9.2 km of Sharpener 4 × 1 km. The plan still shows it as not done."
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#E2E1DB",
+                "flex": 1,
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
+            }
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                {
+                  "color": "#F4F3EE",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
+              }
+            >
+              Part of the session
+            </Text>
+             · Covered 5.4 of 9.2 km of Sharpener 4 × 1 km. The plan still shows it as not done.
+          </Text>
+        </View>
       </View>
     </View>
     <View
@@ -3683,236 +3649,6 @@ exports[`snapshot: Run Detail missed_session on ios dark: run-missed_session-dar
         </View>
       </View>
     </View>
-    <View
-      style={
-        [
-          {
-            "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 12,
-            "padding": 14,
-          },
-          undefined,
-        ]
-      }
-      testID="what-it-shows"
-    >
-      <Text
-        accessibilityRole="header"
-        maxFontSizeMultiplier={2}
-        style={
-          {
-            "color": "#A6A59F",
-            "flexShrink": 1,
-            "fontFamily": "GeistMono-Regular",
-            "fontSize": 12,
-            "fontWeight": "normal",
-            "letterSpacing": 0.72,
-            "lineHeight": 16,
-            "textTransform": "uppercase",
-          }
-        }
-      >
-        What it shows
-      </Text>
-      <View
-        style={
-          {
-            "gap": 12,
-          }
-        }
-        testID="insights"
-      >
-        <View
-          accessibilityLabel="Fade. The last rep was 5 s/km slower than the first (3:56 against 3:51)."
-          accessible={true}
-          style={
-            {
-              "alignItems": "flex-start",
-              "flexDirection": "row",
-              "gap": 10,
-            }
-          }
-          testID="insight-fade"
-        >
-          <View
-            style={
-              {
-                "paddingTop": 3,
-                "width": 16,
-              }
-            }
-          />
-          <View
-            style={
-              {
-                "flex": 1,
-                "gap": 2,
-              }
-            }
-          >
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#F4F3EE",
-                  "fontFamily": "Geist-SemiBold",
-                  "fontSize": 15,
-                  "fontWeight": "normal",
-                  "lineHeight": 21,
-                }
-              }
-            >
-              Fade
-            </Text>
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#E2E1DB",
-                  "fontFamily": "Geist-Regular",
-                  "fontSize": 15,
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                  "fontWeight": "normal",
-                  "lineHeight": 21,
-                }
-              }
-            >
-              The last rep was 5 s/km slower than the first (3:56 against 3:51).
-            </Text>
-          </View>
-        </View>
-        <View
-          accessibilityLabel="Heart rate. Heart rate on rep 3 was 163, 5 bpm above the average of the reps before it."
-          accessible={true}
-          style={
-            {
-              "alignItems": "flex-start",
-              "flexDirection": "row",
-              "gap": 10,
-            }
-          }
-          testID="insight-drift"
-        >
-          <View
-            style={
-              {
-                "paddingTop": 3,
-                "width": 16,
-              }
-            }
-          />
-          <View
-            style={
-              {
-                "flex": 1,
-                "gap": 2,
-              }
-            }
-          >
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#F4F3EE",
-                  "fontFamily": "Geist-SemiBold",
-                  "fontSize": 15,
-                  "fontWeight": "normal",
-                  "lineHeight": 21,
-                }
-              }
-            >
-              Heart rate
-            </Text>
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#E2E1DB",
-                  "fontFamily": "Geist-Regular",
-                  "fontSize": 15,
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                  "fontWeight": "normal",
-                  "lineHeight": 21,
-                }
-              }
-            >
-              Heart rate on rep 3 was 163, 5 bpm above the average of the reps before it.
-            </Text>
-          </View>
-        </View>
-      </View>
-    </View>
-    <View
-      style={
-        [
-          {
-            "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 12,
-            "padding": 14,
-          },
-          {
-            "alignItems": "center",
-            "flexDirection": "row",
-            "gap": 12,
-          },
-        ]
-      }
-      testID="effect"
-    >
-      <View
-        accessibilityLabel="Part of the session. Covered 5.4 of 9.2 km of Sharpener 4 × 1 km. The plan still shows it as not done."
-        accessible={true}
-        style={
-          {
-            "flex": 1,
-            "gap": 2,
-          }
-        }
-      >
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#F4F3EE",
-              "fontFamily": "Geist-SemiBold",
-              "fontSize": 15,
-              "fontWeight": "normal",
-              "lineHeight": 21,
-            }
-          }
-        >
-          Part of the session
-        </Text>
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#E2E1DB",
-              "fontFamily": "Geist-Medium",
-              "fontSize": 12,
-              "fontVariant": [
-                "tabular-nums",
-              ],
-              "fontWeight": "normal",
-              "letterSpacing": 0.24,
-              "lineHeight": 16,
-            }
-          }
-        >
-          Covered 5.4 of 9.2 km of Sharpener 4 × 1 km. The plan still shows it as not done.
-        </Text>
-      </View>
-    </View>
   </View>
 </RCTScrollView>
 `;
@@ -4106,6 +3842,114 @@ exports[`snapshot: Run Detail no_hr_run on ios dark: run-no_hr_run-dark-ios 1`] 
         >
           Hit all four reps on target.
         </Text>
+      </View>
+    </View>
+    <View
+      style={
+        {
+          "marginTop": -8,
+        }
+      }
+    >
+      <View
+        style={
+          {
+            "gap": 6,
+          }
+        }
+      >
+        <View
+          style={
+            {
+              "alignItems": "flex-start",
+              "flexDirection": "row",
+              "gap": 8,
+            }
+          }
+          testID="effect"
+        >
+          <View
+            style={
+              {
+                "paddingTop": 1,
+                "width": 16,
+              }
+            }
+          >
+            <View
+              testID="effect-tick"
+            >
+              <View
+                accessibilityElementsHidden={true}
+                accessible={false}
+                importantForAccessibility="no-hide-descendants"
+                style={
+                  {
+                    "alignItems": "center",
+                    "backgroundColor": "#8CC08F",
+                    "borderRadius": 8,
+                    "height": 16,
+                    "justifyContent": "center",
+                    "width": 16,
+                  }
+                }
+              >
+                <ViewManagerAdapter_SymbolModule
+                  accessible={false}
+                  animated={false}
+                  colors={[]}
+                  importantForAccessibility="no-hide-descendants"
+                  name="checkmark"
+                  size={11}
+                  style={
+                    {
+                      "height": 11,
+                      "width": 11,
+                    }
+                  }
+                  tint={4279637524}
+                  tintColor="#161614"
+                  type="monochrome"
+                />
+              </View>
+            </View>
+          </View>
+          <Text
+            accessibilityLabel="Counts as done. The rest of the week stays as planned."
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#E2E1DB",
+                "flex": 1,
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
+            }
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                {
+                  "color": "#F4F3EE",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
+              }
+            >
+              Counts as done
+            </Text>
+             · The rest of the week stays as planned.
+          </Text>
+        </View>
       </View>
     </View>
     <View
@@ -6723,6 +6567,186 @@ exports[`snapshot: Run Detail no_hr_run on ios dark: run-no_hr_run-dark-ios 1`] 
             "gap": 12,
             "padding": 14,
           },
+          undefined,
+        ]
+      }
+      testID="compare"
+    >
+      <Text
+        accessibilityRole="header"
+        maxFontSizeMultiplier={2}
+        style={
+          {
+            "color": "#A6A59F",
+            "flexShrink": 1,
+            "fontFamily": "GeistMono-Regular",
+            "fontSize": 12,
+            "fontWeight": "normal",
+            "letterSpacing": 0.72,
+            "lineHeight": 16,
+            "textTransform": "uppercase",
+          }
+        }
+      >
+        Last time
+      </Text>
+      <View
+        testID="compare-table"
+      >
+        <View
+          accessibilityElementsHidden={true}
+          importantForAccessibility="no-hide-descendants"
+          style={
+            {
+              "flexDirection": "row",
+              "gap": 8,
+              "paddingBottom": 8,
+            }
+          }
+        >
+          <View
+            style={
+              {
+                "flex": 1.35,
+                "minWidth": 0,
+              }
+            }
+          />
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#A6A59F",
+                "flex": 1,
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+                "minWidth": 0,
+              }
+            }
+          >
+            25 Nov
+          </Text>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#A6A59F",
+                "flex": 1,
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+                "minWidth": 0,
+              }
+            }
+          >
+            Today
+          </Text>
+        </View>
+        <View
+          accessibilityLabel="Rep pace: 25 Nov 3:52 /km, today 3:50 /km"
+          accessible={true}
+          style={
+            {
+              "borderTopColor": "#3A3936",
+              "borderTopWidth": 1,
+              "flexDirection": "row",
+              "gap": 8,
+              "paddingVertical": 8,
+            }
+          }
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#F4F3EE",
+                "flex": 1.35,
+                "fontFamily": "Geist-Regular",
+                "fontSize": 15,
+                "fontWeight": "normal",
+                "lineHeight": 21,
+                "minWidth": 0,
+              }
+            }
+          >
+            Rep pace
+          </Text>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#E2E1DB",
+                "flex": 1,
+                "fontFamily": "Geist-Regular",
+                "fontSize": 15,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "lineHeight": 21,
+                "minWidth": 0,
+              }
+            }
+          >
+            3:52 /km
+          </Text>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#F4F3EE",
+                "flex": 1,
+                "fontFamily": "Geist-SemiBold",
+                "fontSize": 15,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "lineHeight": 21,
+                "minWidth": 0,
+              }
+            }
+          >
+            3:50 /km
+          </Text>
+        </View>
+      </View>
+      <Text
+        maxFontSizeMultiplier={2}
+        style={
+          {
+            "color": "#A6A59F",
+            "fontFamily": "Geist-Medium",
+            "fontSize": 12,
+            "fontWeight": "normal",
+            "letterSpacing": 0.24,
+            "lineHeight": 16,
+          }
+        }
+        testID="compare-note"
+      >
+        Threshold 3 × 3 km had longer reps, so the two are not like for like.
+      </Text>
+    </View>
+    <View
+      style={
+        [
+          {
+            "backgroundColor": "#222220",
+            "borderColor": "#3A3936",
+            "borderRadius": 12,
+            "borderWidth": 1,
+            "gap": 12,
+            "padding": 14,
+          },
           {
             "paddingVertical": 6,
           },
@@ -6845,418 +6869,6 @@ exports[`snapshot: Run Detail no_hr_run on ios dark: run-no_hr_run-dark-ios 1`] 
             />
           </View>
         </View>
-      </View>
-    </View>
-    <View
-      style={
-        [
-          {
-            "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 12,
-            "padding": 14,
-          },
-          undefined,
-        ]
-      }
-      testID="what-it-shows"
-    >
-      <Text
-        accessibilityRole="header"
-        maxFontSizeMultiplier={2}
-        style={
-          {
-            "color": "#A6A59F",
-            "flexShrink": 1,
-            "fontFamily": "GeistMono-Regular",
-            "fontSize": 12,
-            "fontWeight": "normal",
-            "letterSpacing": 0.72,
-            "lineHeight": 16,
-            "textTransform": "uppercase",
-          }
-        }
-      >
-        What it shows
-      </Text>
-      <View
-        style={
-          {
-            "gap": 12,
-          }
-        }
-        testID="compare"
-      >
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#F4F3EE",
-              "fontFamily": "Geist-SemiBold",
-              "fontSize": 20,
-              "fontVariant": [
-                "tabular-nums",
-              ],
-              "fontWeight": "normal",
-              "letterSpacing": -0.2,
-              "lineHeight": 26,
-            }
-          }
-        >
-          3:50 vs 3:52 on 25 Nov: quicker
-        </Text>
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#A6A59F",
-              "fontFamily": "Geist-Medium",
-              "fontSize": 12,
-              "fontWeight": "normal",
-              "letterSpacing": 0.24,
-              "lineHeight": 16,
-            }
-          }
-          testID="compare-note"
-        >
-          Threshold 3 × 3 km had longer reps, so the two are not like for like.
-        </Text>
-        <View
-          testID="compare-table"
-        >
-          <View
-            accessibilityElementsHidden={true}
-            importantForAccessibility="no-hide-descendants"
-            style={
-              {
-                "flexDirection": "row",
-                "gap": 8,
-                "paddingBottom": 8,
-              }
-            }
-          >
-            <View
-              style={
-                {
-                  "flex": 1.35,
-                  "minWidth": 0,
-                }
-              }
-            />
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#A6A59F",
-                  "flex": 1,
-                  "fontFamily": "Geist-Medium",
-                  "fontSize": 12,
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                  "fontWeight": "normal",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                  "minWidth": 0,
-                }
-              }
-            >
-              25 Nov
-            </Text>
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#A6A59F",
-                  "flex": 1,
-                  "fontFamily": "Geist-Medium",
-                  "fontSize": 12,
-                  "fontWeight": "normal",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                  "minWidth": 0,
-                }
-              }
-            >
-              Today
-            </Text>
-          </View>
-          <View
-            accessibilityLabel="Rep pace: 25 Nov 3:52 /km, today 3:50 /km"
-            accessible={true}
-            style={
-              {
-                "borderTopColor": "#3A3936",
-                "borderTopWidth": 1,
-                "flexDirection": "row",
-                "gap": 8,
-                "paddingVertical": 8,
-              }
-            }
-          >
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#F4F3EE",
-                  "flex": 1.35,
-                  "fontFamily": "Geist-Regular",
-                  "fontSize": 15,
-                  "fontWeight": "normal",
-                  "lineHeight": 21,
-                  "minWidth": 0,
-                }
-              }
-            >
-              Rep pace
-            </Text>
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#E2E1DB",
-                  "flex": 1,
-                  "fontFamily": "Geist-Regular",
-                  "fontSize": 15,
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                  "fontWeight": "normal",
-                  "lineHeight": 21,
-                  "minWidth": 0,
-                }
-              }
-            >
-              3:52 /km
-            </Text>
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#F4F3EE",
-                  "flex": 1,
-                  "fontFamily": "Geist-SemiBold",
-                  "fontSize": 15,
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                  "fontWeight": "normal",
-                  "lineHeight": 21,
-                  "minWidth": 0,
-                }
-              }
-            >
-              3:50 /km
-            </Text>
-          </View>
-        </View>
-      </View>
-      <View
-        style={
-          {
-            "gap": 12,
-          }
-        }
-        testID="insights"
-      >
-        <View
-          accessibilityLabel="Even pacing. Rep paces within 4 s/km of each other (3:48 to 3:52)."
-          accessible={true}
-          style={
-            {
-              "alignItems": "flex-start",
-              "flexDirection": "row",
-              "gap": 10,
-            }
-          }
-          testID="insight-evenness"
-        >
-          <View
-            style={
-              {
-                "paddingTop": 3,
-                "width": 16,
-              }
-            }
-          >
-            <View
-              accessibilityElementsHidden={true}
-              accessible={false}
-              importantForAccessibility="no-hide-descendants"
-              style={
-                {
-                  "alignItems": "center",
-                  "backgroundColor": "#8CC08F",
-                  "borderRadius": 8,
-                  "height": 16,
-                  "justifyContent": "center",
-                  "width": 16,
-                }
-              }
-            >
-              <ViewManagerAdapter_SymbolModule
-                accessible={false}
-                animated={false}
-                colors={[]}
-                importantForAccessibility="no-hide-descendants"
-                name="checkmark"
-                size={11}
-                style={
-                  {
-                    "height": 11,
-                    "width": 11,
-                  }
-                }
-                tint={4279637524}
-                tintColor="#161614"
-                type="monochrome"
-              />
-            </View>
-          </View>
-          <View
-            style={
-              {
-                "flex": 1,
-                "gap": 2,
-              }
-            }
-          >
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#F4F3EE",
-                  "fontFamily": "Geist-SemiBold",
-                  "fontSize": 15,
-                  "fontWeight": "normal",
-                  "lineHeight": 21,
-                }
-              }
-            >
-              Even pacing
-            </Text>
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#E2E1DB",
-                  "fontFamily": "Geist-Regular",
-                  "fontSize": 15,
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                  "fontWeight": "normal",
-                  "lineHeight": 21,
-                }
-              }
-            >
-              Rep paces within 4 s/km of each other (3:48 to 3:52).
-            </Text>
-          </View>
-        </View>
-      </View>
-    </View>
-    <View
-      style={
-        [
-          {
-            "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 12,
-            "padding": 14,
-          },
-          {
-            "alignItems": "center",
-            "flexDirection": "row",
-            "gap": 12,
-          },
-        ]
-      }
-      testID="effect"
-    >
-      <View
-        testID="effect-tick"
-      >
-        <View
-          accessibilityElementsHidden={true}
-          accessible={false}
-          importantForAccessibility="no-hide-descendants"
-          style={
-            {
-              "alignItems": "center",
-              "backgroundColor": "#8CC08F",
-              "borderRadius": 14,
-              "height": 28,
-              "justifyContent": "center",
-              "width": 28,
-            }
-          }
-        >
-          <ViewManagerAdapter_SymbolModule
-            accessible={false}
-            animated={false}
-            colors={[]}
-            importantForAccessibility="no-hide-descendants"
-            name="checkmark"
-            size={18}
-            style={
-              {
-                "height": 18,
-                "width": 18,
-              }
-            }
-            tint={4279637524}
-            tintColor="#161614"
-            type="monochrome"
-          />
-        </View>
-      </View>
-      <View
-        accessibilityLabel="Counts as done. The rest of the week stays as planned."
-        accessible={true}
-        style={
-          {
-            "flex": 1,
-            "gap": 2,
-          }
-        }
-      >
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#F4F3EE",
-              "fontFamily": "Geist-SemiBold",
-              "fontSize": 15,
-              "fontWeight": "normal",
-              "lineHeight": 21,
-            }
-          }
-        >
-          Counts as done
-        </Text>
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#E2E1DB",
-              "fontFamily": "Geist-Medium",
-              "fontSize": 12,
-              "fontVariant": [
-                "tabular-nums",
-              ],
-              "fontWeight": "normal",
-              "letterSpacing": 0.24,
-              "lineHeight": 16,
-            }
-          }
-        >
-          The rest of the week stays as planned.
-        </Text>
       </View>
     </View>
   </View>
@@ -7452,6 +7064,114 @@ exports[`snapshot: Run Detail sharpener_4x1km on ios dark: run-sharpener_4x1km-d
         >
           Hit all four reps on target. The last one drifted 7 bpm higher.
         </Text>
+      </View>
+    </View>
+    <View
+      style={
+        {
+          "marginTop": -8,
+        }
+      }
+    >
+      <View
+        style={
+          {
+            "gap": 6,
+          }
+        }
+      >
+        <View
+          style={
+            {
+              "alignItems": "flex-start",
+              "flexDirection": "row",
+              "gap": 8,
+            }
+          }
+          testID="effect"
+        >
+          <View
+            style={
+              {
+                "paddingTop": 1,
+                "width": 16,
+              }
+            }
+          >
+            <View
+              testID="effect-tick"
+            >
+              <View
+                accessibilityElementsHidden={true}
+                accessible={false}
+                importantForAccessibility="no-hide-descendants"
+                style={
+                  {
+                    "alignItems": "center",
+                    "backgroundColor": "#8CC08F",
+                    "borderRadius": 8,
+                    "height": 16,
+                    "justifyContent": "center",
+                    "width": 16,
+                  }
+                }
+              >
+                <ViewManagerAdapter_SymbolModule
+                  accessible={false}
+                  animated={false}
+                  colors={[]}
+                  importantForAccessibility="no-hide-descendants"
+                  name="checkmark"
+                  size={11}
+                  style={
+                    {
+                      "height": 11,
+                      "width": 11,
+                    }
+                  }
+                  tint={4279637524}
+                  tintColor="#161614"
+                  type="monochrome"
+                />
+              </View>
+            </View>
+          </View>
+          <Text
+            accessibilityLabel="Counts as done. The rest of the week stays as planned. Next: Thursday, Easy run 8 km."
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#E2E1DB",
+                "flex": 1,
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
+            }
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                {
+                  "color": "#F4F3EE",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
+              }
+            >
+              Counts as done
+            </Text>
+             · The rest of the week stays as planned. Next: Thursday, Easy run 8 km.
+          </Text>
+        </View>
       </View>
     </View>
     <View
@@ -10252,6 +9972,254 @@ exports[`snapshot: Run Detail sharpener_4x1km on ios dark: run-sharpener_4x1km-d
             "gap": 12,
             "padding": 14,
           },
+          undefined,
+        ]
+      }
+      testID="compare"
+    >
+      <Text
+        accessibilityRole="header"
+        maxFontSizeMultiplier={2}
+        style={
+          {
+            "color": "#A6A59F",
+            "flexShrink": 1,
+            "fontFamily": "GeistMono-Regular",
+            "fontSize": 12,
+            "fontWeight": "normal",
+            "letterSpacing": 0.72,
+            "lineHeight": 16,
+            "textTransform": "uppercase",
+          }
+        }
+      >
+        Last time
+      </Text>
+      <View
+        testID="compare-table"
+      >
+        <View
+          accessibilityElementsHidden={true}
+          importantForAccessibility="no-hide-descendants"
+          style={
+            {
+              "flexDirection": "row",
+              "gap": 8,
+              "paddingBottom": 8,
+            }
+          }
+        >
+          <View
+            style={
+              {
+                "flex": 1.35,
+                "minWidth": 0,
+              }
+            }
+          />
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#A6A59F",
+                "flex": 1,
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+                "minWidth": 0,
+              }
+            }
+          >
+            25 Nov
+          </Text>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#A6A59F",
+                "flex": 1,
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+                "minWidth": 0,
+              }
+            }
+          >
+            Today
+          </Text>
+        </View>
+        <View
+          accessibilityLabel="Rep pace: 25 Nov 3:52 /km, today 3:50 /km"
+          accessible={true}
+          style={
+            {
+              "borderTopColor": "#3A3936",
+              "borderTopWidth": 1,
+              "flexDirection": "row",
+              "gap": 8,
+              "paddingVertical": 8,
+            }
+          }
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#F4F3EE",
+                "flex": 1.35,
+                "fontFamily": "Geist-Regular",
+                "fontSize": 15,
+                "fontWeight": "normal",
+                "lineHeight": 21,
+                "minWidth": 0,
+              }
+            }
+          >
+            Rep pace
+          </Text>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#E2E1DB",
+                "flex": 1,
+                "fontFamily": "Geist-Regular",
+                "fontSize": 15,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "lineHeight": 21,
+                "minWidth": 0,
+              }
+            }
+          >
+            3:52 /km
+          </Text>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#F4F3EE",
+                "flex": 1,
+                "fontFamily": "Geist-SemiBold",
+                "fontSize": 15,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "lineHeight": 21,
+                "minWidth": 0,
+              }
+            }
+          >
+            3:50 /km
+          </Text>
+        </View>
+        <View
+          accessibilityLabel="Rep HR: 25 Nov 166 bpm, today 160 bpm"
+          accessible={true}
+          style={
+            {
+              "borderTopColor": "#3A3936",
+              "borderTopWidth": 1,
+              "flexDirection": "row",
+              "gap": 8,
+              "paddingVertical": 8,
+            }
+          }
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#F4F3EE",
+                "flex": 1.35,
+                "fontFamily": "Geist-Regular",
+                "fontSize": 15,
+                "fontWeight": "normal",
+                "lineHeight": 21,
+                "minWidth": 0,
+              }
+            }
+          >
+            Rep HR
+          </Text>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#E2E1DB",
+                "flex": 1,
+                "fontFamily": "Geist-Regular",
+                "fontSize": 15,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "lineHeight": 21,
+                "minWidth": 0,
+              }
+            }
+          >
+            166 bpm
+          </Text>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#F4F3EE",
+                "flex": 1,
+                "fontFamily": "Geist-SemiBold",
+                "fontSize": 15,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "lineHeight": 21,
+                "minWidth": 0,
+              }
+            }
+          >
+            160 bpm
+          </Text>
+        </View>
+      </View>
+      <Text
+        maxFontSizeMultiplier={2}
+        style={
+          {
+            "color": "#A6A59F",
+            "fontFamily": "Geist-Medium",
+            "fontSize": 12,
+            "fontWeight": "normal",
+            "letterSpacing": 0.24,
+            "lineHeight": 16,
+          }
+        }
+        testID="compare-note"
+      >
+        Threshold 3 × 3 km had longer reps, so the two are not like for like.
+      </Text>
+    </View>
+    <View
+      style={
+        [
+          {
+            "backgroundColor": "#222220",
+            "borderColor": "#3A3936",
+            "borderRadius": 12,
+            "borderWidth": 1,
+            "gap": 12,
+            "padding": 14,
+          },
           {
             "paddingVertical": 6,
           },
@@ -10374,547 +10342,6 @@ exports[`snapshot: Run Detail sharpener_4x1km on ios dark: run-sharpener_4x1km-d
             />
           </View>
         </View>
-      </View>
-    </View>
-    <View
-      style={
-        [
-          {
-            "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 12,
-            "padding": 14,
-          },
-          undefined,
-        ]
-      }
-      testID="what-it-shows"
-    >
-      <Text
-        accessibilityRole="header"
-        maxFontSizeMultiplier={2}
-        style={
-          {
-            "color": "#A6A59F",
-            "flexShrink": 1,
-            "fontFamily": "GeistMono-Regular",
-            "fontSize": 12,
-            "fontWeight": "normal",
-            "letterSpacing": 0.72,
-            "lineHeight": 16,
-            "textTransform": "uppercase",
-          }
-        }
-      >
-        What it shows
-      </Text>
-      <View
-        style={
-          {
-            "gap": 12,
-          }
-        }
-        testID="compare"
-      >
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#F4F3EE",
-              "fontFamily": "Geist-SemiBold",
-              "fontSize": 20,
-              "fontVariant": [
-                "tabular-nums",
-              ],
-              "fontWeight": "normal",
-              "letterSpacing": -0.2,
-              "lineHeight": 26,
-            }
-          }
-        >
-          3:50 at 160 bpm vs 3:52 at 166 on 25 Nov: quicker for a lower heart rate
-        </Text>
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#A6A59F",
-              "fontFamily": "Geist-Medium",
-              "fontSize": 12,
-              "fontWeight": "normal",
-              "letterSpacing": 0.24,
-              "lineHeight": 16,
-            }
-          }
-          testID="compare-note"
-        >
-          Threshold 3 × 3 km had longer reps, so the two are not like for like.
-        </Text>
-        <View
-          testID="compare-table"
-        >
-          <View
-            accessibilityElementsHidden={true}
-            importantForAccessibility="no-hide-descendants"
-            style={
-              {
-                "flexDirection": "row",
-                "gap": 8,
-                "paddingBottom": 8,
-              }
-            }
-          >
-            <View
-              style={
-                {
-                  "flex": 1.35,
-                  "minWidth": 0,
-                }
-              }
-            />
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#A6A59F",
-                  "flex": 1,
-                  "fontFamily": "Geist-Medium",
-                  "fontSize": 12,
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                  "fontWeight": "normal",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                  "minWidth": 0,
-                }
-              }
-            >
-              25 Nov
-            </Text>
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#A6A59F",
-                  "flex": 1,
-                  "fontFamily": "Geist-Medium",
-                  "fontSize": 12,
-                  "fontWeight": "normal",
-                  "letterSpacing": 0.24,
-                  "lineHeight": 16,
-                  "minWidth": 0,
-                }
-              }
-            >
-              Today
-            </Text>
-          </View>
-          <View
-            accessibilityLabel="Rep pace: 25 Nov 3:52 /km, today 3:50 /km"
-            accessible={true}
-            style={
-              {
-                "borderTopColor": "#3A3936",
-                "borderTopWidth": 1,
-                "flexDirection": "row",
-                "gap": 8,
-                "paddingVertical": 8,
-              }
-            }
-          >
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#F4F3EE",
-                  "flex": 1.35,
-                  "fontFamily": "Geist-Regular",
-                  "fontSize": 15,
-                  "fontWeight": "normal",
-                  "lineHeight": 21,
-                  "minWidth": 0,
-                }
-              }
-            >
-              Rep pace
-            </Text>
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#E2E1DB",
-                  "flex": 1,
-                  "fontFamily": "Geist-Regular",
-                  "fontSize": 15,
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                  "fontWeight": "normal",
-                  "lineHeight": 21,
-                  "minWidth": 0,
-                }
-              }
-            >
-              3:52 /km
-            </Text>
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#F4F3EE",
-                  "flex": 1,
-                  "fontFamily": "Geist-SemiBold",
-                  "fontSize": 15,
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                  "fontWeight": "normal",
-                  "lineHeight": 21,
-                  "minWidth": 0,
-                }
-              }
-            >
-              3:50 /km
-            </Text>
-          </View>
-          <View
-            accessibilityLabel="Rep HR: 25 Nov 166 bpm, today 160 bpm"
-            accessible={true}
-            style={
-              {
-                "borderTopColor": "#3A3936",
-                "borderTopWidth": 1,
-                "flexDirection": "row",
-                "gap": 8,
-                "paddingVertical": 8,
-              }
-            }
-          >
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#F4F3EE",
-                  "flex": 1.35,
-                  "fontFamily": "Geist-Regular",
-                  "fontSize": 15,
-                  "fontWeight": "normal",
-                  "lineHeight": 21,
-                  "minWidth": 0,
-                }
-              }
-            >
-              Rep HR
-            </Text>
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#E2E1DB",
-                  "flex": 1,
-                  "fontFamily": "Geist-Regular",
-                  "fontSize": 15,
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                  "fontWeight": "normal",
-                  "lineHeight": 21,
-                  "minWidth": 0,
-                }
-              }
-            >
-              166 bpm
-            </Text>
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#F4F3EE",
-                  "flex": 1,
-                  "fontFamily": "Geist-SemiBold",
-                  "fontSize": 15,
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                  "fontWeight": "normal",
-                  "lineHeight": 21,
-                  "minWidth": 0,
-                }
-              }
-            >
-              160 bpm
-            </Text>
-          </View>
-        </View>
-      </View>
-      <View
-        style={
-          {
-            "gap": 12,
-          }
-        }
-        testID="insights"
-      >
-        <View
-          accessibilityLabel="Heart rate. Heart rate on rep 4 was 165, 7 bpm above the average of the reps before it."
-          accessible={true}
-          style={
-            {
-              "alignItems": "flex-start",
-              "flexDirection": "row",
-              "gap": 10,
-            }
-          }
-          testID="insight-drift"
-        >
-          <View
-            style={
-              {
-                "paddingTop": 3,
-                "width": 16,
-              }
-            }
-          />
-          <View
-            style={
-              {
-                "flex": 1,
-                "gap": 2,
-              }
-            }
-          >
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#F4F3EE",
-                  "fontFamily": "Geist-SemiBold",
-                  "fontSize": 15,
-                  "fontWeight": "normal",
-                  "lineHeight": 21,
-                }
-              }
-            >
-              Heart rate
-            </Text>
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#E2E1DB",
-                  "fontFamily": "Geist-Regular",
-                  "fontSize": 15,
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                  "fontWeight": "normal",
-                  "lineHeight": 21,
-                }
-              }
-            >
-              Heart rate on rep 4 was 165, 7 bpm above the average of the reps before it.
-            </Text>
-          </View>
-        </View>
-        <View
-          accessibilityLabel="Even pacing. Rep paces within 4 s/km of each other (3:48 to 3:52)."
-          accessible={true}
-          style={
-            {
-              "alignItems": "flex-start",
-              "flexDirection": "row",
-              "gap": 10,
-            }
-          }
-          testID="insight-evenness"
-        >
-          <View
-            style={
-              {
-                "paddingTop": 3,
-                "width": 16,
-              }
-            }
-          >
-            <View
-              accessibilityElementsHidden={true}
-              accessible={false}
-              importantForAccessibility="no-hide-descendants"
-              style={
-                {
-                  "alignItems": "center",
-                  "backgroundColor": "#8CC08F",
-                  "borderRadius": 8,
-                  "height": 16,
-                  "justifyContent": "center",
-                  "width": 16,
-                }
-              }
-            >
-              <ViewManagerAdapter_SymbolModule
-                accessible={false}
-                animated={false}
-                colors={[]}
-                importantForAccessibility="no-hide-descendants"
-                name="checkmark"
-                size={11}
-                style={
-                  {
-                    "height": 11,
-                    "width": 11,
-                  }
-                }
-                tint={4279637524}
-                tintColor="#161614"
-                type="monochrome"
-              />
-            </View>
-          </View>
-          <View
-            style={
-              {
-                "flex": 1,
-                "gap": 2,
-              }
-            }
-          >
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#F4F3EE",
-                  "fontFamily": "Geist-SemiBold",
-                  "fontSize": 15,
-                  "fontWeight": "normal",
-                  "lineHeight": 21,
-                }
-              }
-            >
-              Even pacing
-            </Text>
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#E2E1DB",
-                  "fontFamily": "Geist-Regular",
-                  "fontSize": 15,
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                  "fontWeight": "normal",
-                  "lineHeight": 21,
-                }
-              }
-            >
-              Rep paces within 4 s/km of each other (3:48 to 3:52).
-            </Text>
-          </View>
-        </View>
-      </View>
-    </View>
-    <View
-      style={
-        [
-          {
-            "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 12,
-            "padding": 14,
-          },
-          {
-            "alignItems": "center",
-            "flexDirection": "row",
-            "gap": 12,
-          },
-        ]
-      }
-      testID="effect"
-    >
-      <View
-        testID="effect-tick"
-      >
-        <View
-          accessibilityElementsHidden={true}
-          accessible={false}
-          importantForAccessibility="no-hide-descendants"
-          style={
-            {
-              "alignItems": "center",
-              "backgroundColor": "#8CC08F",
-              "borderRadius": 14,
-              "height": 28,
-              "justifyContent": "center",
-              "width": 28,
-            }
-          }
-        >
-          <ViewManagerAdapter_SymbolModule
-            accessible={false}
-            animated={false}
-            colors={[]}
-            importantForAccessibility="no-hide-descendants"
-            name="checkmark"
-            size={18}
-            style={
-              {
-                "height": 18,
-                "width": 18,
-              }
-            }
-            tint={4279637524}
-            tintColor="#161614"
-            type="monochrome"
-          />
-        </View>
-      </View>
-      <View
-        accessibilityLabel="Counts as done. The rest of the week stays as planned. Next: Thursday, Easy run 8 km."
-        accessible={true}
-        style={
-          {
-            "flex": 1,
-            "gap": 2,
-          }
-        }
-      >
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#F4F3EE",
-              "fontFamily": "Geist-SemiBold",
-              "fontSize": 15,
-              "fontWeight": "normal",
-              "lineHeight": 21,
-            }
-          }
-        >
-          Counts as done
-        </Text>
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#E2E1DB",
-              "fontFamily": "Geist-Medium",
-              "fontSize": 12,
-              "fontVariant": [
-                "tabular-nums",
-              ],
-              "fontWeight": "normal",
-              "letterSpacing": 0.24,
-              "lineHeight": 16,
-            }
-          }
-        >
-          The rest of the week stays as planned. Next: Thursday, Easy run 8 km.
-        </Text>
       </View>
     </View>
   </View>
@@ -11110,6 +10537,114 @@ exports[`snapshot: Run Detail threshold_3x3km on ios dark: run-threshold_3x3km-d
         >
           Hit all three reps on target. Heart rate held steady across them.
         </Text>
+      </View>
+    </View>
+    <View
+      style={
+        {
+          "marginTop": -8,
+        }
+      }
+    >
+      <View
+        style={
+          {
+            "gap": 6,
+          }
+        }
+      >
+        <View
+          style={
+            {
+              "alignItems": "flex-start",
+              "flexDirection": "row",
+              "gap": 8,
+            }
+          }
+          testID="effect"
+        >
+          <View
+            style={
+              {
+                "paddingTop": 1,
+                "width": 16,
+              }
+            }
+          >
+            <View
+              testID="effect-tick"
+            >
+              <View
+                accessibilityElementsHidden={true}
+                accessible={false}
+                importantForAccessibility="no-hide-descendants"
+                style={
+                  {
+                    "alignItems": "center",
+                    "backgroundColor": "#8CC08F",
+                    "borderRadius": 8,
+                    "height": 16,
+                    "justifyContent": "center",
+                    "width": 16,
+                  }
+                }
+              >
+                <ViewManagerAdapter_SymbolModule
+                  accessible={false}
+                  animated={false}
+                  colors={[]}
+                  importantForAccessibility="no-hide-descendants"
+                  name="checkmark"
+                  size={11}
+                  style={
+                    {
+                      "height": 11,
+                      "width": 11,
+                    }
+                  }
+                  tint={4279637524}
+                  tintColor="#161614"
+                  type="monochrome"
+                />
+              </View>
+            </View>
+          </View>
+          <Text
+            accessibilityLabel="Counts as done. The rest of the week stays as planned."
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#E2E1DB",
+                "flex": 1,
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
+            }
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                {
+                  "color": "#F4F3EE",
+                  "fontFamily": "Geist-SemiBold",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
+              }
+            >
+              Counts as done
+            </Text>
+             · The rest of the week stays as planned.
+          </Text>
+        </View>
       </View>
     </View>
     <View
@@ -13627,246 +13162,6 @@ exports[`snapshot: Run Detail threshold_3x3km on ios dark: run-threshold_3x3km-d
             />
           </View>
         </View>
-      </View>
-    </View>
-    <View
-      style={
-        [
-          {
-            "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 12,
-            "padding": 14,
-          },
-          undefined,
-        ]
-      }
-      testID="what-it-shows"
-    >
-      <Text
-        accessibilityRole="header"
-        maxFontSizeMultiplier={2}
-        style={
-          {
-            "color": "#A6A59F",
-            "flexShrink": 1,
-            "fontFamily": "GeistMono-Regular",
-            "fontSize": 12,
-            "fontWeight": "normal",
-            "letterSpacing": 0.72,
-            "lineHeight": 16,
-            "textTransform": "uppercase",
-          }
-        }
-      >
-        What it shows
-      </Text>
-      <View
-        style={
-          {
-            "gap": 12,
-          }
-        }
-        testID="insights"
-      >
-        <View
-          accessibilityLabel="Even pacing. Rep paces within 1 s/km of each other (3:52 to 3:53)."
-          accessible={true}
-          style={
-            {
-              "alignItems": "flex-start",
-              "flexDirection": "row",
-              "gap": 10,
-            }
-          }
-          testID="insight-evenness"
-        >
-          <View
-            style={
-              {
-                "paddingTop": 3,
-                "width": 16,
-              }
-            }
-          >
-            <View
-              accessibilityElementsHidden={true}
-              accessible={false}
-              importantForAccessibility="no-hide-descendants"
-              style={
-                {
-                  "alignItems": "center",
-                  "backgroundColor": "#8CC08F",
-                  "borderRadius": 8,
-                  "height": 16,
-                  "justifyContent": "center",
-                  "width": 16,
-                }
-              }
-            >
-              <ViewManagerAdapter_SymbolModule
-                accessible={false}
-                animated={false}
-                colors={[]}
-                importantForAccessibility="no-hide-descendants"
-                name="checkmark"
-                size={11}
-                style={
-                  {
-                    "height": 11,
-                    "width": 11,
-                  }
-                }
-                tint={4279637524}
-                tintColor="#161614"
-                type="monochrome"
-              />
-            </View>
-          </View>
-          <View
-            style={
-              {
-                "flex": 1,
-                "gap": 2,
-              }
-            }
-          >
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#F4F3EE",
-                  "fontFamily": "Geist-SemiBold",
-                  "fontSize": 15,
-                  "fontWeight": "normal",
-                  "lineHeight": 21,
-                }
-              }
-            >
-              Even pacing
-            </Text>
-            <Text
-              maxFontSizeMultiplier={2}
-              style={
-                {
-                  "color": "#E2E1DB",
-                  "fontFamily": "Geist-Regular",
-                  "fontSize": 15,
-                  "fontVariant": [
-                    "tabular-nums",
-                  ],
-                  "fontWeight": "normal",
-                  "lineHeight": 21,
-                }
-              }
-            >
-              Rep paces within 1 s/km of each other (3:52 to 3:53).
-            </Text>
-          </View>
-        </View>
-      </View>
-    </View>
-    <View
-      style={
-        [
-          {
-            "backgroundColor": "#222220",
-            "borderColor": "#3A3936",
-            "borderRadius": 12,
-            "borderWidth": 1,
-            "gap": 12,
-            "padding": 14,
-          },
-          {
-            "alignItems": "center",
-            "flexDirection": "row",
-            "gap": 12,
-          },
-        ]
-      }
-      testID="effect"
-    >
-      <View
-        testID="effect-tick"
-      >
-        <View
-          accessibilityElementsHidden={true}
-          accessible={false}
-          importantForAccessibility="no-hide-descendants"
-          style={
-            {
-              "alignItems": "center",
-              "backgroundColor": "#8CC08F",
-              "borderRadius": 14,
-              "height": 28,
-              "justifyContent": "center",
-              "width": 28,
-            }
-          }
-        >
-          <ViewManagerAdapter_SymbolModule
-            accessible={false}
-            animated={false}
-            colors={[]}
-            importantForAccessibility="no-hide-descendants"
-            name="checkmark"
-            size={18}
-            style={
-              {
-                "height": 18,
-                "width": 18,
-              }
-            }
-            tint={4279637524}
-            tintColor="#161614"
-            type="monochrome"
-          />
-        </View>
-      </View>
-      <View
-        accessibilityLabel="Counts as done. The rest of the week stays as planned."
-        accessible={true}
-        style={
-          {
-            "flex": 1,
-            "gap": 2,
-          }
-        }
-      >
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#F4F3EE",
-              "fontFamily": "Geist-SemiBold",
-              "fontSize": 15,
-              "fontWeight": "normal",
-              "lineHeight": 21,
-            }
-          }
-        >
-          Counts as done
-        </Text>
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#E2E1DB",
-              "fontFamily": "Geist-Medium",
-              "fontSize": 12,
-              "fontVariant": [
-                "tabular-nums",
-              ],
-              "fontWeight": "normal",
-              "letterSpacing": 0.24,
-              "lineHeight": 16,
-            }
-          }
-        >
-          The rest of the week stays as planned.
-        </Text>
       </View>
     </View>
   </View>
