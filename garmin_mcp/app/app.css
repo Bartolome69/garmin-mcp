@@ -1138,6 +1138,11 @@ body.desk[data-screen="chat"] main { padding-bottom: 120px; }
 .take-text b { color: var(--ink); font-weight: 600; }
 .feel-q { font-size: 13px; }
 .take .pill.tall { align-self: flex-start; }
+/* Dec 19 (Bart: Ask the coach and Open in Claude didn't line up): on the run page the button sits left, so Open in
+   Claude or ChatGPT goes beside it on the same line, not centred under it. On a phone too narrow for both, it wraps
+   to the next line, left-aligned with the button. */
+.take .ask-coach { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 16px; row-gap: 4px; }
+.take .ask-coach .ask-open { align-self: center; }
 .take .feel-level { flex: 0 0 auto; padding-left: 14px; padding-right: 14px; }
 /* Today's way into the Coach inside the card: a text link, as on the native app (the next session keeps the fill). */
 .take-ask { all: unset; box-sizing: border-box; cursor: pointer; align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center;
