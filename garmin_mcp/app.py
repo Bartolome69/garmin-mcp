@@ -679,6 +679,23 @@ POLAR_ASK = ("Use Daash to look at my recent Polar runs and last night's sleep. 
              "and what should I run this week?")
 
 
+# Where a provider-only account's plan goes, in the app's empty state (Dec 19: it said "your Garmin
+# calendar" and "on your watch" to an Intervals.icu account). Suunto and Polar have no calendar Daash
+# writes to yet, so they get no calendar line.
+PROVIDER_CALENDAR = {
+    "Intervals.icu": ("your Intervals.icu calendar",
+                      "It lands here and on your Intervals.icu calendar, which sends it on to your device when "
+                      "that's turned on there."),
+    "Suunto": ("a calendar yet", "Daash can't send sessions to a Suunto yet, so it writes them out for you."),
+    "Polar": ("a calendar yet", "Polar can't take sessions from Daash, so it writes them out for you."),
+}
+
+
+def _provider_words(source: str) -> dict[str, str]:
+    calendar, lands = PROVIDER_CALENDAR.get(source, (None, None))
+    return {"calendar": calendar, "lands": lands} if calendar else {}
+
+
 async def _suunto_today(today: date, source: str = "Suunto", ask: str = SUUNTO_ASK) -> dict[str, Any]:
     """Today for a Suunto-only account (phase 2), or an Intervals.icu-only one (source, ask): no calendar
     to read or write, so the empty state, with Daash's own readiness from their sleep, HRV and load,
@@ -701,7 +718,7 @@ async def _suunto_today(today: date, source: str = "Suunto", ask: str = SUUNTO_A
             "sub": dr.get("summary"), "tiles": tiles, "source": f"From {source}"}
     return drop_empty({"today": today.isoformat(), "kicker": _short_date(today).upper(),
                        "headline": "No plan on the calendar", "empty": True, "readiness": ready,
-                       "assistant": assistant(), "ask": _ask_links(ask)})
+                       "assistant": assistant(), "ask": _ask_links(ask), **_provider_words(source)})
 
 
 async def today_payload() -> dict[str, Any]:
@@ -1789,11 +1806,11 @@ async def plan_payload(week_of: str | None = None) -> dict[str, Any]:
     today = clock.today()
     if server_mod._on_suunto():
         # A Suunto-only account: nothing on a calendar Daash can read or write yet (phase 2).
-        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(SUUNTO_ASK)})
+        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(SUUNTO_ASK), **_provider_words("Suunto")})
     if server_mod._on_intervals():
-        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(INTERVALS_ASK)})
+        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(INTERVALS_ASK), **_provider_words("Intervals.icu")})
     if server_mod._on_polar():
-        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(POLAR_ASK)})
+        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(POLAR_ASK), **_provider_words("Polar")})
     plan = await server_mod.get_plan()
     # Nothing scheduled and nothing run lately, or just connected through the
     # official API and waiting for Garmin's first runs: no plan yet, not a failure.

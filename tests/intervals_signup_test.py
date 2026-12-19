@@ -414,6 +414,14 @@ def main() -> int:
     today = client().get("/app/api/today", headers=h).json()
     check("its Today screen reads from Intervals.icu, never Garmin",
           "Intervals.icu" in json.dumps(today) and "Garmin" not in json.dumps(today), json.dumps(today)[:400])
+    check("its empty Today names the Intervals.icu calendar and says how sessions reach the device",
+          today.get("calendar") == "your Intervals.icu calendar" and "Intervals.icu calendar" in (today.get("lands") or "")
+          and "device" in (today.get("lands") or ""), json.dumps(today)[:400])
+    check("its readiness says where it's from", (today.get("readiness") or {}).get("source") == "From Intervals.icu",
+          json.dumps(today.get("readiness"))[:300])
+    plan = client().get("/app/api/plan", headers=h).json()
+    check("its empty Plan names the Intervals.icu calendar too",
+          plan.get("calendar") == "your Intervals.icu calendar" and "Garmin" not in json.dumps(plan), json.dumps(plan)[:300])
     you = client().get("/app/api/you", headers=h).json()
     check("its You screen names the watch via Intervals.icu", "via Intervals.icu" in json.dumps(you), json.dumps(you)[:400])
     cards = client().get("/app/api/providers", headers=h).json().get("providers", [])

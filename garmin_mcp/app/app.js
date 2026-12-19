@@ -737,8 +737,8 @@ function todayParts(d) {
       <a class="pill light tall" href="#/build?from=today">Build a plan</a>${ask.html}</div>`;
   } else if (d.empty) {
     const ask = askLink(d, `Build a plan with ${d.assistant === "ChatGPT" ? "ChatGPT" : "Claude"}`);
-    p.next = `<div class="card pad stack"><span class="strong">No sessions on your Garmin calendar yet.</span>
-      <span class="meta">${ask.coach ? "Coach can build a plan with you." : `Ask ${esc(ask.name)} to build a plan with Daash.`} It lands here and on your watch.</span>${ask.html}</div>`;
+    p.next = `<div class="card pad stack"><span class="strong">No sessions on ${esc(d.calendar || "your Garmin calendar")} yet.</span>
+      <span class="meta">${ask.coach ? "Coach can build a plan with you." : `Ask ${esc(ask.name)} to build a plan with Daash.`} ${esc(d.lands || "It lands here and on your watch.")}</span>${ask.html}</div>`;
   }
   if (d.crew) {
     p.crew = `<div class="card crew-line"><div class="faces">${d.crew.faces.map((f, i) => `<span class="face" style="background:${FACE[i % 4]}">${esc(f)}</span>`).join("")}</div>
@@ -747,7 +747,7 @@ function todayParts(d) {
   }
   p.ready = d.readiness
     // The source once, in the header (Nov 21); each tile is its label, its number and one line.
-    ? `<section class="stack" aria-label="Readiness"><div class="section-head"><span class="section-title">Readiness</span><span class="src ready-src">from Garmin</span></div>
+    ? `<section class="stack" aria-label="Readiness"><div class="section-head"><span class="section-title">Readiness</span><span class="src ready-src">${esc((d.readiness.source || "from Garmin").replace(/^From /, "from "))}</span></div>
       <div class="card trio">${d.readiness.tiles.map((t) => `<div><span class="l">${esc(t.l)}</span><span class="v">${esc(t.v)}</span><span class="n ${t.low ? "warn" : ""}">${esc(t.note)}</span></div>`).join("")}</div></section>`
     : `<section class="stack"><span class="section-title">Readiness</span><div class="card pad meta">Readiness needs a night of sleep data. Wear the watch overnight and it shows here.</div></section>`;
   if (d.week) {
@@ -2749,7 +2749,7 @@ async function showPlan(view, params, quiet = false) {
         wireResume();
         return;
       }
-      $("screen").innerHTML = head + `<div class="card pad stack"><span class="strong">No sessions on your Garmin calendar yet.</span>${ask.html}</div>`;
+      $("screen").innerHTML = head + `<div class="card pad stack"><span class="strong">No sessions on ${esc(d.calendar || "your Garmin calendar")} yet.</span>${d.lands ? `<span class="meta">${esc(d.lands)}</span>` : ""}${ask.html}</div>`;
       return;
     }
     // The plan ends within three weeks: the next block can be planned now.
