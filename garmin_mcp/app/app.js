@@ -1966,6 +1966,8 @@ function feelState(run, seed) {
 }
 
 function feelHtml(run, where, seed, quiet = false) {
+  // Feel is kept against Garmin's numeric ids; an Intervals.icu run ("i" and digits) has none yet (Dec 19).
+  if (!/^\d+$/.test(String(run))) return "";
   const f = feelState(run, seed);
   const saved = f.saved && f.saved.level === f.level && (f.saved.note || "") === f.note.trim();
   return `<div class="feel stack-8" data-feel-run="${esc(String(run))}" data-feel-where="${where}">
@@ -2059,7 +2061,7 @@ function editHint() {
   if (desktop() || store.get(EDIT_HINT)) return "";
   shownOnce("edit_hint_shown");
   return `<div class="card pad stack-tight" id="edit-hint" style="gap:8px"><span class="strong">Plans change. Yours can too.</span>
-    <span class="meta" style="font-size:13.5px;line-height:1.45"><b>Move</b> it to another day, or tap <b>Not feeling 100%</b> for a lighter or easier version. Your watch updates.</span>
+    <span class="meta" style="font-size:13.5px;line-height:1.45">${onGarmin() ? "<b>Move</b> it to another day, or tap <b>Not feeling 100%</b> for a lighter or easier version. Your watch updates." : `<b>Move</b> it to another day. ${esc(CAL().replace(/^y/, "Y"))} updates.`}</span>
     <div class="pills"><button class="pill" data-hint="done">Got it</button></div></div>`;
 }
 

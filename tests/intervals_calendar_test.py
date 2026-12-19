@@ -20,7 +20,12 @@ What has to hold:
   is written; zones and %FTP get a sentence asking for bpm and watts;
 - the sign-up asks for CALENDAR:WRITE, Connect (from a Garmin account) still
   asks to read only; the workout tools are listed for the account; Garmin
-  accounts are untouched.
+  accounts are untouched;
+- the app's Today, Plan, session and run screens for the account read its
+  Intervals.icu calendar and runs: a done run marks its day and opens (its
+  "i" id), a run off the plan shows as extra, nothing says "on your watch" or
+  offers Easier or Not 100%; the calendar's months are read once a couple of
+  minutes and again after any write.
 
     .venv/bin/python tests/intervals_calendar_test.py
 """
@@ -176,6 +181,71 @@ def forwarding_checks() -> None:
           and intervals.forwarding_step(None) is None)
 
 
+def app_checks(who: str) -> None:
+    """Dec 19: the app's screens for an Intervals.icu-only account, from its calendar and runs."""
+    from garmin_mcp import app
+
+    print("the app's Today, Plan, session and run")
+    EVENTS.clear()
+    intervals_calendar._MONTHS.clear()
+    was = base.RUN_DAY
+    base.RUN_DAY = base.TODAY          # the stand-in's 9.2 km run, today
+    today = base.TODAY
+    for off, name, metres in ((0, "Easy 9 km", 9000), (-3, "Tempo 6 km", 6000), (2, "Easy 8 km", 8000)):
+        as_account(who, lambda: server.create_workout(name, [{"type": "interval", "distance_meters": metres}],
+                                                      date=(today + timedelta(days=off)).isoformat()))
+    try:
+        STAND_IN.calls.clear()
+        t = as_account(who, app.today_payload)
+        months_read = len([c for c in STAND_IN.calls if c[1].endswith("/events")])
+        week = {d["date"]: d["state"] for d in (t.get("week") or {}).get("days") or []}
+        nxt = t.get("next") or {}
+        check("Today: today's run is done, from its Intervals.icu id, and marks today on the week",
+              (t.get("done_today") or {}).get("activity_id") == "i1001" and week.get(today.isoformat()) == "done",
+              json.dumps(t)[:600])
+        check("Today: the next session, not 'on your watch', no Easier or Not 100%, Daash's readiness",
+              nxt.get("date") == (today + timedelta(days=2)).isoformat() and nxt.get("on_watch") is False
+              and "easier" not in nxt and "not_100" not in nxt
+              and (t.get("readiness") or {}).get("source") == "From Intervals.icu", json.dumps(nxt)[:400])
+        STAND_IN.calls.clear()
+        p = as_account(who, app.plan_payload)
+        check("the calendar's months are read once a couple of minutes (Plan after Today asks for none)",
+              months_read > 0 and not [c for c in STAND_IN.calls if c[1].endswith("/events")], str(STAND_IN.calls))
+        rows = {r.get("activity_id") or r.get("name"): r for d in (p.get("week") or {}).get("days") or []
+                for r in d.get("sessions") or []}
+        check("Plan: the done run, the run off the plan as extra, the missed session; none on the watch",
+              (rows.get("i1001") or {}).get("state") == "done" and (rows.get("i1002") or {}).get("state") == "extra"
+              and (rows.get("Tempo 6 km") or {}).get("state") == "missed"
+              and not any(r.get("watch") for r in rows.values()), json.dumps(p.get("week"))[:600])
+        s = as_account(who, lambda: app.session_payload((today + timedelta(days=2)).isoformat()))
+        check("a session ahead: on the Intervals.icu calendar, no Easier or Not 100%",
+              s.get("watch") == app.ICU_WATCH and "easier" not in s and "not_100" not in s, json.dumps(s)[:400])
+        r = as_account(who, lambda: app.run_payload(app.activity_key("i1001")))
+        check("the run opens by its Intervals.icu id, with its distance and time (no laps: the whole run)",
+              r.get("activity_id") == "i1001" and r.get("km") == 9.2 and not r.get("error"), json.dumps(r)[:400])
+        laps = as_account(who, lambda: server._call(lambda c: c.get_activity_splits("i1002")))
+        check("a run with intervals: one lap each, Garmin-shaped",
+              len(laps.get("lapDTOs") or []) == 3 and all("distance" in l for l in laps["lapDTOs"]), json.dumps(laps)[:300])
+        check("activity ids: Garmin's numbers stay numbers, Intervals.icu's stay text",
+              app.activity_key("123") == 123 and app.activity_key("i1001") == "i1001")
+        check("an edit's answer in Intervals.icu's words",
+              as_account(who, lambda: _async(app._icu_words({"watch_said": app.WATCH_REMOVED})))["watch_said"]
+              == "Removed from your Intervals.icu calendar.")
+        STAND_IN.calls.clear()
+        as_account(who, lambda: server.create_workout("Strides", [{"type": "interval", "distance_meters": 3000}],
+                                                      date=(today + timedelta(days=4)).isoformat()))
+        STAND_IN.calls.clear()
+        as_account(who, app.plan_payload)
+        check("a write through Daash: the months are read afresh",
+              [c for c in STAND_IN.calls if c[1].endswith("/events")], str(STAND_IN.calls))
+    finally:
+        base.RUN_DAY = was
+
+
+async def _async(value):
+    return value
+
+
 def main() -> int:
     text_checks()
     forwarding_checks()
@@ -302,6 +372,8 @@ def main() -> int:
         "Garmin run", [{"type": "interval", "duration_seconds": 1800}], date=day))
     check("a Garmin account's workout goes to Garmin as before, nothing to Intervals.icu",
           "Garmin Connect" in (garmin_made.get("note") or "") and not EVENTS, json.dumps(garmin_made)[:300])
+
+    app_checks(who)
 
     base.HTTPD.shutdown()
     print()

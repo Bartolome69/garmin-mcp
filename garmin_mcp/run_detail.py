@@ -160,7 +160,7 @@ async def last_like(plan: Mapping[str, Any], row: Mapping[str, Any] | None, acti
     from . import app as app_mod
 
     for last in pick_like(app_mod._sessions(plan), row, activity_id):
-        aid = int(last["activity_id"])
+        aid = app_mod.activity_key(last["activity_id"])
         laps, workout = await asyncio.gather(server_mod._call(lambda c, aid=aid: c.get_activity_splits(aid)),
                                              app_mod._workout(last.get("workout_id")), return_exceptions=True)
         if isinstance(laps, Exception):
