@@ -35,6 +35,9 @@ export type Assistant = { name: string; connected: boolean };
 export type TrainingSettings = {
   units?: 'km' | null; weekStarts?: string | null;
   zones?: number[] | null; thresholdPace?: number | null; thresholdUpdated?: string | null;
+  /** Dec 19: where these come from when it isn't Garmin ("Intervals.icu"), and zones already in words
+   * ("Z1 to 138, Z2 to 153, ... bpm": Intervals.icu keeps each zone's top, not its bottom). */
+  source?: string | null; zonesText?: string | null;
 };
 export type MergeRow = {
   id: string; kept: string; hidden: string; keptProvider: string; hiddenProvider: string;

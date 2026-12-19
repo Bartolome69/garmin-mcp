@@ -357,6 +357,13 @@ class IntervalsCalendar:
 
         return forwarding_for(self._client, self._scope, self._who, self._now)
 
+    def run_settings(self) -> dict[str, Any] | None:
+        """Their running settings on Intervals.icu (intervals.run_settings): threshold pace, threshold
+        heart rate, zones. None without SETTINGS:READ or when there are none."""
+        from .intervals import settings_for
+
+        return settings_for(self._client, self._scope, self._who, self._now)
+
     # -- the calendar, on Intervals.icu --
 
     def _writes(self) -> None:
