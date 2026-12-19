@@ -372,6 +372,9 @@ async def _device() -> dict[str, Any]:
     held = _SYNCED.get(person)
     if held and time.time() - held[0] < SYNC_TTL:
         return held[1]
+    if server_mod._on_intervals():
+        # Dec 19: Intervals.icu has no device or sync time to read; sessions sit on its calendar.
+        return {}
     try:
         found = await server_mod._call(lambda c: c.get_device_last_used())
     except Exception as exc:  # noqa: BLE001 - no sync time is "next time it syncs"
@@ -2997,7 +3000,7 @@ def _fresh(request: Request) -> bool:
 @app_mod._safe
 @_typed
 async def api_today(request: Request) -> Response:
-    return _json(await today_payload(_today(request), _fresh(request), _coach_on(request)))
+    return _json(_sourced(await today_payload(_today(request), _fresh(request), _coach_on(request))))
 
 
 @mcp.custom_route(V1 + "plan", methods=["GET"])
@@ -3006,7 +3009,7 @@ async def api_today(request: Request) -> Response:
 async def api_plan(request: Request) -> Response:
     # A `plus` query parameter (sent by native builds up to the restyle) is accepted and ignored:
     # the payload is the same full one for everyone, with or without it.
-    return _json(await plan_payload(_today(request), _coach_on(request)))
+    return _json(_sourced(await plan_payload(_today(request), _coach_on(request))))
 
 
 @mcp.custom_route(V1 + "plan/week", methods=["GET"])
@@ -3014,7 +3017,7 @@ async def api_plan(request: Request) -> Response:
 @_typed
 async def api_plan_week(request: Request) -> Response:
     q = request.query_params
-    return _json(await week_payload(q.get("start"), q.get("count"), _today(request), _coach_on(request)))
+    return _json(_sourced(await week_payload(q.get("start"), q.get("count"), _today(request), _coach_on(request))))
 
 
 @mcp.custom_route(V1 + "plan/propose", methods=["POST"])
@@ -3081,15 +3084,28 @@ async def api_runs(request: Request) -> Response:
 @_typed
 async def api_run(request: Request) -> Response:
     raw = request.path_params.get("activity_id", "")
-    if not raw.isdigit() or len(raw) > 20:
+    # Dec 19: an Intervals.icu-only account's runs keep Intervals.icu's ids ("i" and digits), which the
+    # run screen's analysis reads (IntervalsCalendar answers its summary and laps).
+    icu = bool(re.fullmatch(r"i\d{1,19}", raw)) and bool(server_mod._on_intervals())
+    if not (raw.isdigit() or icu) or len(raw) > 20:
         raise Refused("That run isn't in Garmin Connect.", 404)
     if request.query_params.get("detail") == "1":
         # 1 Dec: the run screen's analysis, the same object the web app reads (run_detail.py).
-        return await run_detail_response(int(raw), _today(request), _coach_on(request))
+        return await run_detail_response(app_mod.activity_key(raw), _today(request), _coach_on(request))
+    if icu:
+        raise Refused("This run has no recording to show.", 404)
     return _json(await run_payload(int(raw), _coach_on(request), _today(request)))
 
 
-async def run_detail_response(activity_id: int, today: date, coach: bool = False) -> JSONResponse:
+def _sourced(body: Any) -> Any:
+    """Today, Plan and a week with sourceName (Dec 19): where this account's runs come from (Garmin,
+    Intervals.icu, Suunto, Polar), so the app names the right calendar and device."""
+    if isinstance(body, dict):
+        body.setdefault("sourceName", app_mod._source_name())
+    return body
+
+
+async def run_detail_response(activity_id: int | str, today: date, coach: bool = False) -> JSONResponse:
     """{"id", "detail"}: what Run Detail draws. Read the way the web app's run screen is (the same
     reads, through the same caches, and no model), in the person's own unit: the app renders the
     strings and numbers it is given, so a person on miles is sent miles. The Coach's question for the

@@ -92,6 +92,8 @@ export type WeekDay = {
 };
 
 export type TodayVM = {
+  /** Where this account's runs come from (Dec 19): Garmin, Intervals.icu, Suunto or Polar. */
+  sourceName?: string;
   date: string;
   kicker: string[];              // phrases: ["Fri 27 Nov", "Week 4 of 21"]; wrapped only between them
   title: string;                 // "London in 149 days"

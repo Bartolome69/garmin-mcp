@@ -3,6 +3,7 @@ import { ApiError, Offline, SERVER_TROUBLE } from '../../api/errors';
 import { sampleData } from '../../data/sample';
 import { localToday } from '../../data/today';
 import { sampleWeekReply, samplePlanVM } from '../sample/planVM';
+import { noteSource } from '../source';
 import type { PlanVM } from './model';
 import { sampleIsRemoved } from './sampleRemoval';
 import type { WeekFetcher } from './useWeeks';
@@ -18,7 +19,9 @@ export function planSource(coach: boolean): (opts?: { fresh?: boolean }) => Prom
   return async (opts) => {
     if (sampleData()) return sampleIsRemoved() ? noPlanVM(localToday()) : samplePlanVM(localToday(), coach);
     // Everything is free: the server sends everyone the same full plan, so there is nothing to ask for beyond the Coach.
-    return getJson<PlanVM>(`/app/api/v1/plan${coach ? '?coach=1' : ''}`, { fresh: opts?.fresh });
+    const vm = await getJson<PlanVM>(`/app/api/v1/plan${coach ? '?coach=1' : ''}`, { fresh: opts?.fresh });
+    noteSource(vm);
+    return vm;
   };
 }
 

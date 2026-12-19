@@ -182,6 +182,8 @@ export type TrendsVM = {
 export type Basis = { raceKm: number; raceSeconds: number; raceDate: string | null };
 
 export type PlanVM = {
+  /** Where this account's runs come from (Dec 19): Garmin, Intervals.icu, Suunto or Polar. */
+  sourceName?: string;
   today: string;
   currentWeek: string;           // the Monday of this week
   weeks: PlanWeek[];             // a window around this week, oldest first

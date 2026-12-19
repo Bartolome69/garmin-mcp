@@ -24,6 +24,7 @@ import { matchPrompt } from './matchLine';
 import { opens as rowOpens } from './open';
 import { extraLine, outcomeLine, targetsLine } from './weekProgress';
 import { unitText } from '../../domain/units';
+import { onWhat } from '../source';
 
 /** How long a press must last before the row lifts. */
 export const LIFT_AFTER_MS = 350;
@@ -43,7 +44,7 @@ export function outline(width: number, color: string) {
 export function statusWords(s: PlanSession): string | null {
   if (s.done) return 'Done';
   if (!s.watch || s.watch.state === 'not_sent') return null;
-  return s.watch.state === 'on_watch' ? 'On your watch' : watchWords(s.watch.state, s.watch.at);
+  return s.watch.state === 'on_watch' ? `On ${onWhat()}` : watchWords(s.watch.state, s.watch.at);
 }
 
 /** The watch line under a planned session: "On your watch" with the watch, or the send state in words. Done sessions say it with the disc. */
@@ -149,7 +150,7 @@ export function DayRow({ day, session, first, showDay = true, next = false, onOp
   const status = s ? statusWords(s) : null;
   const label = s
     ? [`${day.dow.charAt(0)}${day.dow.slice(1).toLowerCase()} ${day.day}${today ? ', today' : ''}`, s.title, unitText(s.sub.replace(/\/km/g, 'per km')),
-      next ? 'next session' : null, status ?? (s.watch ? 'Not on your watch' : null),
+      next ? 'next session' : null, status ?? (s.watch ? `Not on ${onWhat()}` : null),
       (() => { const o = outcomeLine(s); return o ? [o.word, o.detail].filter(Boolean).join(', ') : null; })(),
       s.matchLine ?? s.followup?.text ?? null, s.fromNote ?? null,
       note ? `Coach: ${note}` : null].filter(Boolean).join(', ')
