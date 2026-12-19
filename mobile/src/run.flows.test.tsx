@@ -102,7 +102,7 @@ describe('11. From Today', () => {
     const run = within(await screen.findByTestId('run'));
     // An easy run: its pace at heart rate against recent easy runs, no chart and no step table.
     expect(run.getAllByRole('header')[0]).toHaveTextContent('Easy run 8 km');
-    expect(run.getByText('Against your recent easy runs')).toBeTruthy();
+    expect(run.getByTestId('easy-trend')).toBeTruthy();
     expect(run.queryByTestId('planned-chart')).toBeNull();
     expect(run.queryByTestId('steps')).toBeNull();
   });
