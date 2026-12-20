@@ -474,9 +474,10 @@ function volumeOf(plan: PlanWithProgress | null, m: PlanModel | null, runs: read
   const prev = cur ? weeks[weeks.indexOf(cur) - 1] : undefined;
   let headline: string;
   if (cur?.planned != null && !before) {
-    const up = prev && prev.done > 0 ? Math.round((cur.planned / prev.done - 1) * 100) : null;
-    const rel = up == null ? '' : up === 0 ? ', the same as last week' : `, ${Math.abs(up)}% ${up > 0 ? 'up on' : 'down on'} last week`;
-    headline = `You average ${average} km a week. This week is planned at ${km1(cur.planned)} km${rel}.`;
+    // This week's plan against the km actually RUN last week (never last week's plan): the sentence says both, so
+    // "75 km, 69% up" can't be read as last week's plan or as this week's km so far.
+    const rel = prev && prev.done > 0 ? `, ${against(cur.planned, prev.done, `the ${km1(prev.done)} km you ran last week`)}` : '';
+    headline = `You average ${average} km a week. This week's plan is ${km1(cur.planned)} km${rel}.`;
   } else {
     const ups = finished.filter((w) => w.up);
     const upWords = ups.length === 0 ? 'No week was more than 10% up on the week before.'
@@ -490,15 +491,22 @@ function volumeOf(plan: PlanWithProgress | null, m: PlanModel | null, runs: read
     const a = recent[i].done, b = size(w);
     if (!(a > 0) || b == null) return null;
     const p = (b / a - 1) * 100;
-    return `${pct(p)}${p < -10 ? ' (cutback)' : ''}${w.current ? ' planned' : ''}`;
+    return w.current ? `${pct(p)} for this week's plan` : `${pct(p)}${p < -10 ? ' (cutback)' : ''}`;
   });
   let changes: string | null = null;
   if (steps.length && steps.every(Boolean)) {
-    changes = `Last ${plural(steps.length, 'week')}: ${steps.join(', ')}.`;
+    // Each step is a week against the km run the week before; this week's step is its plan (the only figure it has
+    // for the whole week), and says so.
+    const list = steps.length > 1 && recent[recent.length - 1].current
+      ? `${steps.slice(0, -1).join(', ')}, and ${steps[steps.length - 1]}` : steps.join(', ');
+    changes = `Last ${plural(steps.length, 'week')}, each against the km run the week before: ${list}.`;
     const four = finished.slice(-4);
     if (cur?.planned != null && four.length === 4 && !before) {
       const avg4 = Math.round(four.reduce((a, w) => a + w.done, 0) / 4);
-      changes += ` Against your 4-week average of ${avg4} km, this week is ${pct((cur.planned / avg4 - 1) * 100)}.`;
+      if (avg4 > 0) {
+        const vs = against(cur.planned, avg4, `the ${avg4} km a week you averaged over the last 4 weeks`);
+        changes += ` This week's plan is ${vs}.`;
+      }
     }
   }
   const load = plan?.trends?.load;
@@ -508,6 +516,12 @@ function volumeOf(plan: PlanWithProgress | null, m: PlanModel | null, runs: read
   const hit = planned.filter((w) => w.done >= (w.target as number)).length;
   const consistency = consistencyLine(hit, planned.length);
   return { headline, weeks, average, changes, warning, trim: warning ? over?.trim ?? null : null, consistency };
+}
+
+/** "69% more than the 44.5 km you ran last week", "12% less than …", "the same as …": a figure against another, in words. */
+export function against(now: number, base: number, what: string): string {
+  const p = Math.round((now / base - 1) * 100);
+  return p === 0 ? `the same as ${what}` : `${Math.abs(p)}% ${p > 0 ? 'more' : 'less'} than ${what}`;
 }
 
 /** A week counts as consistent at this share of its planned km (the dashed "80% target" mark). */

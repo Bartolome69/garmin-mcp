@@ -19,7 +19,7 @@ import { CHART_FALLBACK_WIDTH } from '../../ui/chart';
 import { PERSONA_PLAN } from '../../testing/persona/plan';
 import { samplePlanVM } from '../sample/planVM';
 import {
-  buildProgress, consistencyLine, distanceWords, driftLine, easyHeadline, longHeadline, plausibleFinish, qualityHeadline, raceKmOf,
+  against, buildProgress, consistencyLine, distanceWords, driftLine, easyHeadline, longHeadline, plausibleFinish, qualityHeadline, raceKmOf,
   volumeWeekText, type PlanWithProgress, type ProgressVM, type RaceEstimate,
 } from './model';
 import { ProgressView } from './ProgressView';
@@ -177,8 +177,13 @@ describe('fitness and volume headlines', () => {
       const now = w.current ? w.planned! : w.done;
       expect(w.up).toBe(now > v.weeks[i - 1].done * 1.1);
     });
-    expect(v.headline).toMatch(/^You average \d+ km a week\. This week is planned at \d+ km, \d+% up on last week\.$/);
-    expect(v.changes).toMatch(/^Last 4 weeks: .+ planned\. Against your 4-week average of \d+ km, this week is \+\d+%\.$/);
+    expect(v.headline).toMatch(/^You average \d+ km a week\. This week's plan is \d+(\.\d)? km, \d+% more than the \d+(\.\d)? km you ran last week\.$/);
+    expect(v.changes).toMatch(/^Last 4 weeks, each against the km run the week before: .+, and \+\d+% for this week's plan\. This week's plan is \d+% more than the \d+ km a week you averaged over the last 4 weeks\.$/);
+  });
+  it('volume headline: this week\'s plan against the km run last week, never last week\'s plan', () => {
+    expect(against(75, 44.5, 'the 44.5 km you ran last week')).toBe('69% more than the 44.5 km you ran last week');
+    expect(against(40, 44.5, 'the 44.5 km you ran last week')).toBe('10% less than the 44.5 km you ran last week');
+    expect(against(44.6, 44.5, 'the 44.5 km you ran last week')).toBe('the same as the 44.5 km you ran last week');
   });
 });
 

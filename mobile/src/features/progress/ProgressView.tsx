@@ -304,7 +304,7 @@ function VolumeCard({ v, open, onTrim }: { v: VolumeVM; open: boolean; onTrim?: 
       detail={(
         <View testID="volume-detail" style={{ gap: 12 }}>
           {v.changes ? <Text variant="t15" tone="text2" numeric>{v.changes}</Text> : null}
-          <Text variant="t12" tone="muted">Bars marked ↑ rose more than 10% on the week before. An observation to watch, not a rule. Weeks before your plan started have no planned outline.</Text>
+          <Text variant="t12" tone="muted">Bars marked ↑ are more than 10% up on the km run the week before (this week by its plan). An observation to watch, not a rule. Weeks before your plan started have no planned outline.</Text>
         </View>
       )}>
       <Text variant="t20" accessibilityRole="header" numeric>{v.headline}</Text>
