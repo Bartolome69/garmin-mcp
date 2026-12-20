@@ -83,7 +83,7 @@ describe('10. From Plan', () => {
     expect(run.getAllByRole('header')[0]).toHaveTextContent('Sharpener 4 × 1 km');
     expect(run.getByTestId('verdict')).toHaveTextContent('Hit all four reps on target. The last one drifted 7 bpm higher.');
     expect(run.getByLabelText('Rep 1, 1 km, target 3:45–3:55, pace 3:52 per km, 156 bpm')).toBeTruthy();
-    expect(run.getByText('Counts as done')).toBeTruthy();
+    expect(run.getByTestId('run-status')).toHaveTextContent(/Counts as done$/);
     // Share is the header's small icon (RunScreen), never a button in the body. Coach off: nothing of
     // the Coach's, so no primary on the screen.
     expect(screen.queryByTestId('share')).toBeNull();
@@ -102,7 +102,7 @@ describe('11. From Today', () => {
     const run = within(await screen.findByTestId('run'));
     // An easy run: its pace at heart rate against recent easy runs, no chart and no step table.
     expect(run.getAllByRole('header')[0]).toHaveTextContent('Easy run 8 km');
-    expect(run.getByText('Against your recent easy runs')).toBeTruthy();
+    expect(run.getByTestId('easy-trend')).toBeTruthy();
     expect(run.queryByTestId('planned-chart')).toBeNull();
     expect(run.queryByTestId('steps')).toBeNull();
   });

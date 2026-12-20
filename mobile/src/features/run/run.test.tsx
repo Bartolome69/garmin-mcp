@@ -63,21 +63,22 @@ const highRep = (): RunDetail => {
 };
 
 describe.each(['dark'] as const)(`Run Detail on ${os}, %s`, (scheme) => {
-  it('the 1 Dec Sharpener, top to bottom: caps line and name, status and verdict, the coach\'s take with Ask the coach, stats card, planned and run, splits, what it shows, counts as done', async () => {
+  it('the 1 Dec Sharpener, top to bottom: caps line and name, status line with counts as done, verdict, the take as its second line, Ask the coach, then numbers only: stats card, planned and run, last time, splits', async () => {
     const { toJSON } = await draw(res('sharpener_4x1km', true), { coach: true });
-    const order = ids(toJSON()).filter((t) => ['run-header', 'run-status', 'verdict', 'run-coach', 'coach-ask', 'stats-card', 'planned-and-run', 'planned-chart', 'steps', 'splits', 'what-it-shows', 'compare', 'insights', 'effect'].includes(t));
-    expect(order).toEqual(['run-header', 'run-status', 'verdict', 'run-coach', 'coach-ask', 'stats-card', 'planned-and-run', 'planned-chart', 'steps', 'splits', 'what-it-shows', 'compare', 'insights', 'effect']);
+    const order = ids(toJSON()).filter((t) => ['run-header', 'run-status', 'verdict', 'coach-line', 'run-coach', 'coach-ask', 'stats-card', 'planned-and-run', 'planned-chart', 'steps', 'compare', 'splits'].includes(t));
+    expect(order).toEqual(['run-header', 'run-status', 'verdict', 'coach-line', 'run-coach', 'coach-ask', 'stats-card', 'planned-and-run', 'planned-chart', 'steps', 'compare', 'splits']);
+    // What the run meant is said once, at the top: no second commentary card under the numbers.
+    for (const gone of ['what-it-shows', 'insights']) expect(screen.queryByTestId(gone)).toBeNull();
     expect(screen.getAllByRole('header')[0]).toHaveTextContent('Sharpener 4 × 1 km');
     expect(screen.getByText('Quality')).toBeTruthy();
     expect(screen.getByText('Tue 1 Dec · 07:10 · ')).toBeTruthy();
     // Garmin's attribution stays on the screen, under the stats.
     expect(screen.getByTestId('credit')).toHaveTextContent('Garmin Forerunner 265');
-    expect(screen.getByTestId('run-status')).toHaveTextContent('On target');
+    expect(screen.getByTestId('run-status')).toHaveTextContent(/^On target/);
     expect(screen.getByTestId('verdict')).toHaveTextContent('Hit all four reps on target. The last one drifted 7 bpm higher.');
-    // The server added a caveat (not like for like), so its own line is drawn, not the app's sentence.
-    expect(screen.getByTestId('compare')).toHaveTextContent(/^3:50 at 160 bpm vs 3:52 at 166 on 25 Nov: quicker for a lower heart rate/);
-    expect(screen.getByText('Counts as done')).toBeTruthy();
-    expect(screen.getByText('The rest of the week stays as planned. Next: Thursday, Easy run 8 km.')).toBeTruthy();
+    // Last time is a table, with the server's caveat (not like for like) under it.
+    expect(screen.getByTestId('compare')).toHaveTextContent(/^Last time/);
+    expect(screen.getByTestId('run-status')).toHaveTextContent('On target · Counts as done');
   });
 
   it('the stats card: distance, time, rep pace and rep heart rate, then "Rep plan" from the target band', async () => {
@@ -121,7 +122,7 @@ describe.each(['dark'] as const)(`Run Detail on ${os}, %s`, (scheme) => {
     const { toJSON } = await draw(res('sharpener_4x1km'), {});
     expect(all(toJSON()).filter((n) => style(n).color === colors.warn)).toHaveLength(0);
     expect(texts(toJSON()).join(' ')).not.toMatch(/slower than range|Slightly off/);
-    expect(screen.getByTestId('run-status')).toHaveTextContent('On target');
+    expect(screen.getByTestId('run-status')).toHaveTextContent(/^On target/);
   });
 
   it('an off-target rep: amber pace, a "!" mark named short of target, "Slightly off" over the verdict, the miss in its spoken words, never red', async () => {
@@ -132,7 +133,7 @@ describe.each(['dark'] as const)(`Run Detail on ${os}, %s`, (scheme) => {
     expect(screen.getByTestId('mark-Rep 3')).toBeTruthy();
     expect(screen.getByLabelText('Rep 3, short of target')).toBeTruthy();
     expect(screen.getByTestId('rep-mark-2', { includeHiddenElements: true }).props.accessibilityLabel).toBe('Rep 3, short of target');
-    expect(screen.getByTestId('run-status')).toHaveTextContent('Slightly off');
+    expect(screen.getByTestId('run-status')).toHaveTextContent(/^Slightly off/);
     expect(screen.getByLabelText('Rep 3, 3 km, target 3:48–3:58, pace 4:09 per km, 168 bpm, short of target: 11 s/km slower than range')).toBeTruthy();
     // The other reps keep the ordinary text colour.
     expect(style(textNode(toJSON(), '3:52')!).color).not.toBe(colors.warn);
@@ -184,9 +185,9 @@ describe(`Run Detail on ${os}: status and comparison words`, () => {
     expect(compareSentence({ ...CASES.no_hr_run.compare!, note: undefined })).toBeNull();
   });
 
-  it('drawn: the sentence (20) and the table, the earlier day against today', async () => {
+  it('drawn: the table only (the take says what it means), the earlier day against today', async () => {
     await draw(of({ ...CASES.sharpener_4x1km, compare: { ...CASES.sharpener_4x1km.compare!, note: undefined } }));
-    expect(screen.getByText('2 s/km quicker than on 25 Nov, at 6 bpm lower heart rate.')).toBeTruthy();
+    expect(screen.queryByText('2 s/km quicker than on 25 Nov, at 6 bpm lower heart rate.')).toBeNull();
     const table = within(screen.getByTestId('compare-table'));
     expect(table.getByLabelText('Rep pace: 25 Nov 3:52 /km, today 3:50 /km')).toBeTruthy();
     expect(table.getByLabelText('Rep HR: 25 Nov 166 bpm, today 160 bpm')).toBeTruthy();
@@ -244,22 +245,20 @@ describe(`Run Detail on ${os}: the five runs`, () => {
     }
   });
 
-  it('the 25 Nov threshold: three reps, even pacing, no drift, nothing to compare with', async () => {
+  it('the 25 Nov threshold: three reps, nothing to compare with', async () => {
     await draw(res('threshold_3x3km'));
-    expect(screen.getByTestId('insight-evenness')).toBeTruthy();
-    expect(screen.queryByTestId('insight-drift')).toBeNull();
     expect(screen.queryByTestId('compare')).toBeNull();
     expect(screen.getByLabelText('Rep 1, 3 km, target 3:48–3:58, pace 3:53 per km, 164 bpm')).toBeTruthy();
   });
 
-  it('an easy run: verdict, stats, pace at heart rate against recent easy runs, splits. No chart, no step table', async () => {
+  it('an easy run: verdict, counts as done, stats with its recent easy runs as numbers, splits. No chart, no step table', async () => {
     const { toJSON } = await draw(res('easy_run'));
-    const order = ids(toJSON()).filter((t) => ['verdict', 'stats', 'easy-trend', 'splits', 'effect'].includes(t));
-    expect(order).toEqual(['verdict', 'stats', 'easy-trend', 'splits', 'effect']);
+    const order = ids(toJSON()).filter((t) => ['run-status', 'verdict', 'stats', 'easy-trend', 'splits'].includes(t));
+    expect(order).toEqual(['run-status', 'verdict', 'stats', 'easy-trend', 'splits']);
     for (const gone of ['planned-and-run', 'planned-chart', 'steps', 'insights', 'compare']) expect(screen.queryByTestId(gone)).toBeNull();
-    expect(screen.getByText('Against your recent easy runs')).toBeTruthy();
-    expect(screen.getByText('Easy running is getting quicker.')).toBeTruthy();
-    expect(screen.getByText(/^Today's 8 km: 5:20 at 137 bpm\. Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm/)).toBeTruthy();
+    // The trend's headline is the coach's take; under the stats, its numbers without the first sentence the tiles already show.
+    expect(screen.queryByText('Against your recent easy runs')).toBeNull();
+    expect(screen.getByTestId('easy-trend')).toHaveTextContent(/^Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm/);
     expect(screen.getByLabelText('137 bpm avg, 120–145 easy range')).toBeTruthy();
   });
 
@@ -268,8 +267,7 @@ describe(`Run Detail on ${os}: the five runs`, () => {
     expect(screen.getByTestId('verdict').props.children).toMatch(/^Ran three of four reps, all on target\./);
     expect(screen.getByLabelText('Rep 4, Not run, target 3:45–3:55')).toBeTruthy();
     expect(screen.getByLabelText('Cool down, Not run, target 120–145 bpm')).toBeTruthy();
-    expect(screen.getByText('Part of the session')).toBeTruthy();
-    expect(screen.getByText('Covered 5.4 of 9.2 km of Sharpener 4 × 1 km. The plan still shows it as not done.')).toBeTruthy();
+    expect(screen.getByTestId('run-status')).toHaveTextContent('Part of the session');
     expect(screen.queryByTestId('compare')).toBeNull();
     expect(screen.queryByTestId('easy-trend')).toBeNull();
     expect(redMarks(toJSON(), 'dark')).toEqual([]);
@@ -283,7 +281,7 @@ describe(`Run Detail on ${os}: the five runs`, () => {
     // Only the plan's own heart-rate targets (the warm-up's 120–145 bpm) are left; no measured one.
     expect(a11yElements(toJSON()).map((e) => e.label).join(' | ')).not.toMatch(/per km, \d+ bpm/);
     expect(screen.getByLabelText('Rep 1, 1 km, target 3:45–3:55, pace 3:52 per km')).toBeTruthy();
-    expect(screen.getByTestId('compare')).toHaveTextContent(/3:50 vs 3:52 on 25 Nov: quicker/);
+    expect(within(screen.getByTestId('compare-table')).getByLabelText('Rep pace: 25 Nov 3:52 /km, today 3:50 /km')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('splits-toggle'));
     expect(within(screen.getByTestId('splits-table')).queryByText('HR')).toBeNull();
   });
@@ -353,7 +351,8 @@ describe(`Run Detail on ${os}: the Coach`, () => {
     const order = ids(toJSON());
     expect(order.indexOf('run-coach')).toBeGreaterThan(order.indexOf('verdict'));
     expect(order.indexOf('coach-ask')).toBeLessThan(order.indexOf('stats-card'));
-    expect(within(screen.getByTestId('run-coach')).getByTestId('coach-note-text')).toHaveTextContent(`Coach’s take · ${afterText(res('sharpener_4x1km', true).detail!)!}`);
+    // The take is the verdict's second line, with no label of its own (Dec 19).
+    expect(within(screen.getByTestId('coach-line')).getByTestId('coach-note-text')).toHaveTextContent(afterText(res('sharpener_4x1km', true).detail!)!);
     expect(screen.queryByTestId('button-Share this run')).toBeNull();
     await fireEvent.press(ask);
     expect(onAsk).toHaveBeenCalledTimes(1);
@@ -462,26 +461,26 @@ describe(`Run Detail on ${os}: missing data`, () => {
     expect(texts(toJSON()).join(' ')).not.toMatch(/NaN|undefined/);
   });
 
-  it('an unplanned run Garmin reads as easy: the easy sections, and "Not on the plan" is a plain note with no completion tick', async () => {
+  it('an unplanned run Garmin reads as easy: the easy sections, and "Not on the plan" joins the status line, not "Counts as done"', async () => {
     const d: RunDetail = { ...CASES.easy_run, effect: { head: 'Not on the plan', sub: 'It counts toward this week’s distance. Nothing on the plan changes.' } };
     await draw(of(d));
     expect(d.view).toBe('easy');
     expect(screen.getByTestId('easy-trend')).toBeTruthy();
-    expect(screen.getByText('Not on the plan')).toBeTruthy();
-    expect(screen.queryByTestId('effect-tick')).toBeNull();
+    expect(screen.getByTestId('run-status')).toHaveTextContent(/Not on the plan$/);
+    expect(screen.getByTestId('run-status')).not.toHaveTextContent(/Counts as done/);
   });
 
-  it('the tick is only for a run that counts as done: the easy fixture has it, the part of a session and the no-plan notes do not', async () => {
+  it('the green dot is only for a run that counts as done: the easy fixture has it, the part of a session and the no-plan notes do not', async () => {
     const first = await draw(res('easy_run'));
-    expect(screen.getByText('Counts as done')).toBeTruthy();
-    expect(screen.getByTestId('effect-tick')).toBeTruthy();
+    expect(screen.getByTestId('run-status')).toHaveTextContent(/Counts as done$/);
+    expect(screen.getByTestId('run-status-dot')).toBeTruthy();
     await first.unmount();
     await draw(res('missed_session'));
-    expect(screen.getByText('Part of the session')).toBeTruthy();
-    expect(screen.queryByTestId('effect-tick')).toBeNull();
+    expect(screen.getByTestId('run-status')).toHaveTextContent('Part of the session');
+    expect(screen.queryByTestId('run-status-dot')).toBeNull();
   });
 
-  it('compared with last time: when the earlier session was built differently the server says so, under the sentence', async () => {
+  it('compared with last time: when the earlier session was built differently the server says so, under the table', async () => {
     const first = await draw(res('sharpener_4x1km'));
     expect(screen.getByTestId('compare-note')).toHaveTextContent('Threshold 3 × 3 km had longer reps, so the two are not like for like.');
     await first.unmount();

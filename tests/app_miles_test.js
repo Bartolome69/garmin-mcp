@@ -343,14 +343,14 @@ function helpers(miles) {
     let ride = await p.page.evaluate(() => document.querySelector("#screen").innerText.replace(/\s+/g, " "));
     check("a miles ride says miles, mph and feet, and never km or km/h",
       /23\.5 mi/.test(ride) && /17\.4 mph/.test(ride) && /820 ft climbed/.test(ride)
-      && /running miles/.test(ride) && /MI SPEED HR/.test(ride) && !/\bkm\b|km\/h/.test(ride), ride.slice(0, 400));
+      && /Not on the plan/.test(ride) && /MI SPEED HR/.test(ride) && !/\bkm\b|km\/h/.test(ride), ride.slice(0, 400));
     check("the speed chart's axis is in miles", /Mile 0\.6/.test(ride) && /Mile 1\.2/.test(ride), ride.slice(0, 400));
     check("no page threw an error", p.errors.length === 0, p.errors.join("; "));
     await p.ctx.close();
     p = await open(browser, "km", "", "/run/2222");
     ride = await p.page.evaluate(() => document.querySelector("#screen").innerText.replace(/\s+/g, " "));
     check("a km ride is unchanged: km, km/h and metres climbed",
-      /37\.9 km/.test(ride) && /28 km\/h/.test(ride) && /250 m climbed/.test(ride) && /running km/.test(ride), ride.slice(0, 400));
+      /37\.9 km/.test(ride) && /28 km\/h/.test(ride) && /250 m climbed/.test(ride) && /Not on the plan/.test(ride), ride.slice(0, 400));
     await p.ctx.close();
 
     // 2026-11-24 07:30 UTC is 23:30 on the 23rd in Los Angeles. The UTC date is already tomorrow.

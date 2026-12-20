@@ -90,17 +90,15 @@ const texts = (page, sel) => page.$$eval(sel, (xs) => xs.map((x) => x.textConten
     check("ten rows: warm-up, reps, four compact recoveries, cool-down", rows.length === 10 && rows.filter((r) => r.compact).length === 4, JSON.stringify(rows.map((r) => r.compact)));
     check("a recovery row is its time, pace and heart rate", rows[2].text === "Recovery · 90 s 1:30 7:54 148", rows[2].text);
     check("a rep row has its step, target, pace and heart rate", rows[1].text.includes("Rep 1") && rows[1].text.includes("3:45–3:55") && rows[1].text.includes("3:52") && rows[1].text.includes("156"), rows[1].text);
-    const told = await texts(p.page, ".insight");
-    check("the rep insights, each a sentence with its number", told.length === 3 && told[0].includes("Heart rate on rep 4 was 165, 7 bpm above the average of the reps before it.")
-      && told[1].includes("Rep paces within 4 s/km of each other (3:48 to 3:52)."), JSON.stringify(told));
-    check("compared with last time says when the earlier session was built differently",
-      (await p.page.textContent(".compare-note")) === "Threshold 3 × 3 km had longer reps, so the two are not like for like.");
+    // One take (Dec 19, option C): the run's meaning is said once at the top, so no rep-insight list or comparison sentence.
     const titles = await texts(p.page, ".section-title");
-    check("compared with last time is its own section, one sentence", titles.includes("Compared with last time")
-      && told.some((t) => t.startsWith("↺3:50 at 160 bpm vs 3:52 at 166 on 25 Nov: quicker for a lower heart rate")), JSON.stringify(told));
+    check("no rep insights section, and last time is numbers only", !titles.includes("What it shows") && !titles.includes("Compared with last time")
+      && titles.includes("Last time") && (await p.page.textContent("body")).includes("3:50 /km"), JSON.stringify(titles));
+    check("last time says when the earlier session was built differently",
+      (await p.page.textContent(".compare-note")) === "Threshold 3 × 3 km had longer reps, so the two are not like for like.");
     check("splits are collapsed until asked for", (await p.page.getAttribute("#splits-toggle", "aria-expanded")) === "false" && (await p.page.isHidden("#splits")));
-    check("what it counts for, and the next session", (await p.page.textContent(".effect")).includes("Counts as done")
-      && (await p.page.textContent(".effect")).includes("Next: Thursday, Easy run 8 km."));
+    check("one status line over the verdict: how it went and what it counts for, no next session", (await p.page.textContent(".run-status")) === "On target · Counts as done"
+      && (await p.page.$(".effect")) === null && !(await p.page.textContent("body")).includes("Next: Thursday"));
     const body = await p.page.textContent("body");
     check("nothing reads as NaN, undefined or null", !/NaN|undefined|null/.test(body), body.match(/.{20}(NaN|undefined|null).{20}/));
     check("no page threw an error", p.errors.length === 0, p.errors.join("; "));
@@ -149,7 +147,7 @@ const texts = (page, sel) => page.$$eval(sel, (xs) => xs.map((x) => x.textConten
     check("no heart rate on the chart", !(await n.page.$$eval(".run-chart svg text", (xs) => xs.some((t) => /bpm/.test(t.textContent)))));
     const nb = await n.page.textContent("body");
     check("no heart rate anywhere in the verdict or the comparison, and no stray dashes for it",
-      !/bpm/.test(await n.page.textContent(".verdict")) && nb.includes("3:50 vs 3:52 on 25 Nov: quicker") && !/NaN|undefined/.test(nb));
+      !/bpm/.test(await n.page.textContent(".verdict")) && nb.includes("Rep pace") && !nb.includes("Rep HR") && !/NaN|undefined/.test(nb));
     await n.page.click("#splits-toggle");
     check("its splits show a dash, not a number, where there is no heart rate", (await n.page.$$eval("#splits .splits-row:not(.head) span:last-child", (xs) => xs.every((x) => x.textContent === "—"))));
     check("no page threw an error", n.errors.length === 0, n.errors.join("; "));
@@ -160,8 +158,8 @@ const texts = (page, sel) => page.$$eval(sel, (xs) => xs.map((x) => x.textConten
     const E = answer("easy_run");
     const e = await open(browser, E);
     const et = await texts(e.page, ".section-title");
-    check("pace at heart rate against the easy runs before: its own section, one line",
-      et.includes("Against your recent easy runs") && (await e.page.textContent("body")).includes("Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm: 5 s/km quicker, for a lower heart rate."), JSON.stringify(et));
+    check("pace at heart rate against the easy runs before: one line under the stats, numbers only",
+      !et.includes("Against your recent easy runs") && (await e.page.textContent(".easy-trend")).startsWith("Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm: 5 s/km quicker, for a lower heart rate."), JSON.stringify(et));
     check("no comparison with last time, no rep insights", !et.includes("Compared with last time") && !et.includes("What it shows"), JSON.stringify(et));
     // The km chart's bars and heart-rate line stand where the server put them (h and hy are shares of the bar and line regions).
     const kmBars = await e.page.$$eval(".run-chart svg rect[rx='3']", (xs) => xs.map((r) => Number(r.getAttribute("y"))));
@@ -182,8 +180,7 @@ const texts = (page, sel) => page.$$eval(sel, (xs) => xs.map((x) => x.textConten
     check("the verdict says what was done of what was planned", (await m.page.textContent(".verdict")).startsWith("Ran three of four reps, all on target."));
     const mrows = await texts(m.page, ".cmp:not(.head)");
     check("the steps not run say so, in words", mrows.filter((r) => /Not run/.test(r)).length === 2, JSON.stringify(mrows));
-    check("what it counts for says it is part of the session", (await m.page.textContent(".effect")).includes("Part of the session")
-      && (await m.page.textContent(".effect")).includes("The plan still shows it as not done."));
+    check("the status line says it is part of the session", (await m.page.textContent(".run-status")) === "Part of the session");
     await m.ctx.close();
   } finally {
     await browser.close();
