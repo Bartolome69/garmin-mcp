@@ -62,7 +62,10 @@ def _body(self) -> object:
     return json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"null")
 
 
-ATHLETE = {"id": "i42", "coros_user_id": "c-1", "coros_upload_workouts": True}
+ATHLETE = {"id": "i42", "coros_user_id": "c-1", "coros_upload_workouts": True,
+           "sportSettings": [{"types": ["Ride"], "ftp": 250},
+                             {"types": ["Run", "TrailRun"], "threshold_pace": 3.7037, "lthr": 172, "max_hr": 190,
+                              "hr_zones": [138, 153, 162, 171, 181]}]}
 PUSH_ERRORS: list[str] = []
 
 
@@ -291,6 +294,21 @@ def native_checks(who: str, today) -> None:
           d.get("id") == "i1001" and (d.get("detail") or {}).get("km") == 9.2, json.dumps(d)[:300])
     check("native: no device read for the account (Intervals.icu has none)",
           as_account(who, native._device) == {})
+    from garmin_mcp import app
+    you = as_account(who, app.you_payload)
+    rows = {r.get("l"): r for g in you.get("groups") or [] for r in (g.get("rows") if isinstance(g, dict) else g[1]) or []
+            if isinstance(r, dict)}
+    check("PWA You: zones and threshold from Intervals.icu, no Garmin",
+          (rows.get("Heart rate zones") or {}).get("v") == "From Intervals.icu"
+          and (rows.get("Threshold pace") or {}).get("v") == "4:30 /km"
+          and "172 bpm" in (rows.get("Threshold pace") or {}).get("sub", "") and "Garmin" not in json.dumps(you),
+          json.dumps(rows)[:600])
+    c = as_account(who, lambda: native.connections_payload(today))
+    prov = (c.get("providers") or [{}])[0]
+    check("native You: one connection, Intervals.icu fed by COROS (not Garmin), and its settings there",
+          len(c.get("providers") or []) == 1 and prov.get("key") == "intervals" and prov.get("name") == "COROS"
+          and c.get("training") == {"source": "Intervals.icu", "zonesText": "Z1 to 138, Z2 to 153, Z3 to 162, Z4 to 171, Z5 to 181 bpm",
+                                    "thresholdPace": 270}, json.dumps(c)[:500])
 
 
 async def _async(value):

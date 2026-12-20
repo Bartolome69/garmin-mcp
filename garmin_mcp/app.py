@@ -42,6 +42,7 @@ from .formatting import drop_empty
 from .bounded import BoundedDict
 from .server import mcp
 from . import clock, support
+from .providers import intervals as intervals_mod
 
 log = logging.getLogger(__name__)
 
@@ -2127,6 +2128,7 @@ async def you_payload() -> dict[str, Any]:
 
     src = _source_name()
     garmin = src == "Garmin"
+    icu = await _icu_settings() if src == "Intervals.icu" else None
 
     groups = [
         ("Assistants", [
@@ -2149,6 +2151,12 @@ async def you_payload() -> dict[str, Any]:
             row("Threshold pace", threshold.get("pace_per_km") or "Not measured yet",
                 sub=f"From Garmin, updated {_short_date(_day_of(threshold['as_of']))}" if _day_of(threshold.get("as_of")) else "From Garmin")
             if garmin else None,
+            # Dec 19: an Intervals.icu account's own settings there, when it has set them.
+            row("Heart rate zones", "From Intervals.icu", sub=intervals_mod.zones_text(icu.get("hr_zones")))
+            if icu and icu.get("hr_zones") else None,
+            row("Threshold pace", intervals_mod.pace_text(icu.get("threshold_pace_s_per_km")),
+                sub="From Intervals.icu" + (f" · threshold heart rate {icu['lthr']} bpm" if icu.get("lthr") else ""))
+            if icu and icu.get("threshold_pace_s_per_km") else None,
         ]),
         ("Goal race", [
             row(_capital(race.get("name") or "Goal race"), _short_date(_day_of(race["date"])),
@@ -3085,6 +3093,16 @@ def _schedule_id(request: Request, body: Mapping[str, Any] | None = None) -> int
 @_safe
 async def api_today(request: Request) -> Response:
     return _json(await _credited(await today_payload()))
+
+
+async def _icu_settings() -> dict[str, Any] | None:
+    """An Intervals.icu account's running settings there (IntervalsCalendar.run_settings), or None."""
+    try:
+        found = await server_mod._call(lambda c: c.run_settings())
+    except Exception:  # noqa: BLE001 - You reads without them
+        log.info("intervals settings unavailable", exc_info=True)
+        return None
+    return found if isinstance(found, dict) else None
 
 
 def _source_name() -> str:

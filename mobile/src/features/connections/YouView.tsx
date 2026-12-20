@@ -151,17 +151,18 @@ function TrustCard({ p, primary, brand, onReconnect }: { p: Provider; primary: b
 export function TrainingRows({ training, today }: { training?: TrainingSettings | null; today: string }) {
   useUnits();
   const t = training ?? {};
-  const zones = zonesWords(t.zones);
+  const from = `From ${t.source || 'Garmin'}`;
+  const zones = t.zonesText || zonesWords(t.zones);
   const pace = paceWords(t.thresholdPace);
   const updated = t.thresholdUpdated && /^\d{4}-\d{2}-\d{2}$/.test(t.thresholdUpdated) ? t.thresholdUpdated : null;
   return (
     <RowsCard testID="you-training">
-      <Row testID="training-units" title="Units" sub="From Garmin" value={unitName() === 'mi' ? 'Miles' : (t.units ?? 'km')} />
+      <Row testID="training-units" title="Units" sub={t.source ? undefined : from} value={unitName() === 'mi' ? 'Miles' : (t.units ?? 'km')} />
       <Row testID="training-week" title="Week starts" value={t.weekStarts ?? 'Monday'} />
-      <Row testID="training-zones" title="Heart rate zones" sub={zones} value="From Garmin" />
+      <Row testID="training-zones" title="Heart rate zones" sub={zones} value={from} />
       {pace
-        ? <Row testID="training-threshold" title="Threshold pace" sub={updated ? `From Garmin, updated ${updatedWords(updated, today)}` : 'From Garmin'} value={pace} />
-        : <Row testID="training-threshold" title="Threshold pace" value="From Garmin" />}
+        ? <Row testID="training-threshold" title="Threshold pace" sub={updated ? `${from}, updated ${updatedWords(updated, today)}` : from} value={pace} />
+        : <Row testID="training-threshold" title="Threshold pace" value={from} />}
       <Row testID="training-goal" title="Goal race" sub="Set when you make a plan" />
     </RowsCard>
   );

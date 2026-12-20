@@ -49,7 +49,7 @@ import threading
 import time
 from collections import deque
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Mapping, Sequence
 from urllib.parse import urlencode
 
 try:  # mcp >= 2.2 ships httpx2; older installs have httpx
@@ -425,6 +425,60 @@ def forwarding_for(client: "IntervalsClient", scope: str, key: str, now: Callabl
     state = forwarding(athlete)
     _FORWARDING[key] = (now(), state)
     return state
+
+
+# -- their running settings (threshold pace, threshold heart rate, zones) ------------------------
+
+_SETTINGS: dict[str, tuple[float, dict[str, Any] | None]] = {}
+
+
+def run_settings(athlete: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The athlete record's running settings, Daash's way (Dec 19): threshold pace in seconds per km
+    (Intervals.icu keeps it in metres per second), threshold and max heart rate, and the heart-rate
+    zones' upper bounds in bpm. None when there is no running entry or nothing in it."""
+    entry = next((e for e in athlete.get("sportSettings") or [] if isinstance(e, Mapping)
+                  and any(str(t) in ("Run", "TrailRun", "VirtualRun") for t in e.get("types") or [])), None)
+    if not entry:
+        return None
+    pace = entry.get("threshold_pace")
+    zones = [int(z) for z in entry.get("hr_zones") or [] if isinstance(z, (int, float)) and z > 0]
+    out = {
+        "threshold_pace_s_per_km": round(1000.0 / float(pace)) if isinstance(pace, (int, float)) and pace > 0 else None,
+        "lthr": int(entry["lthr"]) if isinstance(entry.get("lthr"), (int, float)) and entry["lthr"] > 0 else None,
+        "max_hr": int(entry["max_hr"]) if isinstance(entry.get("max_hr"), (int, float)) and entry["max_hr"] > 0 else None,
+        "hr_zones": zones if zones == sorted(zones) else None,
+    }
+    return out if any(v for v in out.values()) else None
+
+
+def zones_text(upper: Sequence[int] | None) -> str | None:
+    """'Z1 to 138, Z2 to 153, ... bpm': Intervals.icu's zones by their top, as it keeps them."""
+    if not upper:
+        return None
+    return ", ".join(f"Z{i} to {b}" for i, b in enumerate(upper, start=1)) + " bpm"
+
+
+def pace_text(seconds_per_km: Any) -> str | None:
+    if not isinstance(seconds_per_km, (int, float)) or seconds_per_km <= 0:
+        return None
+    s = int(round(seconds_per_km))
+    return f"{s // 60}:{s % 60:02d} /km"
+
+
+def settings_for(client: "IntervalsClient", scope: str, key: str, now: Callable[[], float] = time.time) -> dict[str, Any] | None:
+    """run_settings() for this person, kept 10 minutes; None without SETTINGS:READ or when unreadable."""
+    if not any(s.strip().startswith("SETTINGS:") for s in str(scope or "").split(",")):
+        return None
+    kept = _SETTINGS.get(key)
+    if kept and now() - kept[0] < FORWARDING_MEMORY:
+        return kept[1]
+    try:
+        athlete = client.athlete()
+    except IntervalsError:
+        return None
+    found = run_settings(athlete) if athlete else None
+    _SETTINGS[key] = (now(), found)
+    return found
 
 
 # Every watch app Intervals.icu can be connected to that Daash tells apart, by what the athlete

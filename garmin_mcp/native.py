@@ -61,7 +61,7 @@ from .bounded import BoundedDict
 from .domain import adjust, connections, load as load_engine, onboarding, paces as pace_engine, plan_frame, postrun, proposal, readiness
 from .domain import workout as workout_rules
 from .domain.model import DAYS, Activity, Session, finish_time, mmss, short_date
-from .providers import merge as provider_merge, suunto as suunto_mod
+from .providers import intervals as intervals_mod, merge as provider_merge, suunto as suunto_mod
 from .server import mcp
 
 log = logging.getLogger(__name__)
@@ -2822,8 +2822,44 @@ async def connections_payload(today: date) -> dict[str, Any]:
                                     last_sync=synced.replace(tzinfo=timezone.utc) if synced else None, reconnect_url=None)
     now = _now().replace(tzinfo=timezone.utc)
     kept = [tuple(p) for p in prefs.get("kept_apart") or [] if isinstance(p, list) and len(p) == 2]
+    if server_mod._on_intervals():
+        return await _intervals_connections(acts if isinstance(acts, list) else [], gone, now, kept, prefs)
     return connections.view([garmin], prefs.get("priority") or ["garmin"], activities, now,
                             kept_apart=kept, coming=[str(c) for c in prefs.get("coming") or []][:20])
+
+
+async def _intervals_connections(acts: list[Mapping[str, Any]], gone: bool, now: datetime,
+                                 kept: list[tuple[Any, ...]], prefs: Mapping[str, Any]) -> dict[str, Any]:
+    """You and Connections for an Intervals.icu-only account (Dec 19): its one connection is Intervals.icu
+    (named for the watch app it is fed by, "COROS via Intervals.icu"), and Training is its own settings
+    there. It was a Garmin row before, for an account with no Garmin."""
+    forwarding, settings = await asyncio.gather(server_mod._call(lambda c: c.forwarding()),
+                                                server_mod._call(lambda c: c.run_settings()), return_exceptions=True)
+    forwarding = forwarding if isinstance(forwarding, dict) else {}
+    settings = settings if isinstance(settings, dict) else {}
+    linked = list(forwarding.get("sends") or []) + list(forwarding.get("off") or [])
+    latest = max(acts, key=lambda a: str(a.get("startTimeLocal") or ""), default={})
+    activities = []
+    for a in acts:
+        start = _start_of(a)
+        if start and a.get("activityId"):
+            activities.append(Activity(id=str(a["activityId"]), provider="intervals",
+                                       start=start.replace(tzinfo=timezone.utc), distance_m=float(a.get("distance") or 0),
+                                       duration_s=float(a.get("duration") or 0)))
+    last = _start_of(latest) if latest else None
+    icu = connections.Connection(key="intervals", name=linked[0] if linked else "Intervals.icu", route="intervals",
+                                 state="reconnect" if gone else "live", activities=True, sleep=True, hrv=True,
+                                 send=True, device=latest.get("deviceName"),
+                                 last_sync=last.replace(tzinfo=timezone.utc) if last else None, reconnect_url=None)
+    view = connections.view([icu], ["intervals"], activities, now, kept_apart=kept,
+                            coming=[str(c) for c in prefs.get("coming") or []][:20])
+    zones = settings.get("hr_zones")
+    view["training"] = {k: v for k, v in {
+        "source": "Intervals.icu",
+        "zonesText": intervals_mod.zones_text(zones),
+        "thresholdPace": settings.get("threshold_pace_s_per_km"),
+    }.items() if v is not None}
+    return view
 
 
 def _save_prefs(change: Mapping[str, Any]) -> None:
