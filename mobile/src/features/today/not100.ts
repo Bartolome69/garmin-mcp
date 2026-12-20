@@ -8,6 +8,7 @@
 import { ApiError, getJson, postJson } from '../../api/client';
 import { sampleData } from '../../data/sample';
 import { sampleNot100, sampleNot100Apply, sampleNot100Undo } from '../sample/not100';
+import { onWhat } from '../source';
 
 export type Not100Choice = 'original' | 'easy' | 'lighter' | 'swap' | 'skip' | 'days_off';
 
@@ -62,7 +63,7 @@ export type Not100Body = { choice: Not100Choice; schedule_id: number | null; day
 
 /** Garmin refused the change: nothing changed, and Retry sends it again. */
 export class WatchFailed extends Error {
-  constructor(message = 'Couldn’t update your watch.', public detail = 'Nothing changed. Try again in a moment.') { super(message); }
+  constructor(message = `Couldn’t update ${onWhat()}.`, public detail = 'Nothing changed. Try again in a moment.') { super(message); }
 }
 
 export function loadNot100(day: string, scheduleId: number | null, opts: { prominent?: boolean; coach?: boolean; from?: 'today' | 'session' } = {}): Promise<Not100Sheet> {

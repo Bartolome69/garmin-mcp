@@ -19,6 +19,7 @@ import { distance, unitName } from '../../domain/units';
 import { useUnits } from '../../ui/useUnits';
 import { Text } from '../../ui/Text';
 import { nextLabel, type TodaySession } from './model';
+import { onWhat, sourceName } from '../source';
 
 /** A number in 20 and its unit in 15 ("6 km", "~31 min"), with its caption under it. */
 function Stat({ value, unit, caption, testID }: { value: string; unit: string; caption: string; testID: string }) {
@@ -113,12 +114,12 @@ export function SessionCard({ session, today, brand = true, stack = false, promi
       {failed ? (
         // The watch's failed state (watch/WatchCard.tsx): words and an icon in the warning colour on the band, what didn't change, then the way on.
         <View testID="not100-failed" style={{ gap: 8 }}>
-          <View accessible accessibilityRole="alert" accessibilityLabel={`Couldn’t update your watch. ${failed.label} didn’t reach Garmin, so nothing changed yet.`}
+          <View accessible accessibilityRole="alert" accessibilityLabel={`Couldn’t update ${onWhat()}. ${failed.label} didn’t reach ${sourceName()}, so nothing changed yet.`}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 12, backgroundColor: derived.band }}>
             <Icon name="warning" tone="warn" />
             <View style={{ flex: 1, gap: 2 }}>
-              <Text variant="t15" tone="warn" style={{ fontWeight: '600' }}>Couldn’t update your watch</Text>
-              <Text variant="t12" tone="muted">{`${failed.label} didn’t reach Garmin, so nothing changed yet.`}</Text>
+              <Text variant="t15" tone="warn" style={{ fontWeight: '600' }}>{`Couldn’t update ${onWhat()}`}</Text>
+              <Text variant="t12" tone="muted">{`${failed.label} didn’t reach ${sourceName()}, so nothing changed yet.`}</Text>
             </View>
           </View>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>

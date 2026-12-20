@@ -4,11 +4,25 @@
 import { ActivityIndicator, View } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
+import { onGarmin, onWhat } from '../../features/source';
 import type { WatchState } from '../../features/today/model';
 import { Icon } from '../Icon';
 import { Text } from '../Text';
 
 export function watchWords(state: WatchState, at: string | null): string {
+  if (!onGarmin()) {
+    // Dec 19: an Intervals.icu account's sessions sit on its Intervals.icu calendar, which passes them
+    // on to the device when that's turned on there: no watch sync to speak of.
+    const where = onWhat();
+    switch (state) {
+      case 'on_watch': return `On ${where}`;
+      case 'changed_pending_sync': return `Changed on ${where}`;
+      case 'sending': return 'Sending';
+      case 'failed': return 'Not sent';
+      case 'confirming': return 'Waiting for your confirm';
+      default: return `Not on ${where}`;
+    }
+  }
   switch (state) {
     case 'on_watch': return at ? `On your watch · ${at}` : 'On your watch';
     case 'changed_pending_sync': return 'Changed · arrives at next sync';

@@ -36,6 +36,7 @@ import { compactNote, noteContext } from '../today/coachNote';
 import { isUpcoming } from '../share/model';
 import { unitText } from '../../domain/units';
 import { useUnits } from '../../ui/useUnits';
+import { onGarmin, onWhat } from '../source';
 
 export type WeekActions = {
   open: (s: PlanSession) => void;
@@ -476,7 +477,7 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, widt
       <View style={{ paddingHorizontal: layout.screenMargin, gap: 16 }}>
         <Text testID="swipe-hint" variant="t12" tone="muted" style={{ textAlign: 'center' }}>Swipe for other weeks.</Text>
         <View style={{ gap: 12 }}>
-          <Text variant="t15" tone="text2">Change anything here and the watch follows.</Text>
+          <Text variant="t15" tone="text2">{onGarmin() ? 'Change anything here and the watch follows.' : `Change anything here and ${onWhat()} follows.`}</Text>
           {/* The screen's one fill: "Ask the coach" (coach on) or "New workout"; it loses its fill while a move waits for its decision or a sheet is open. */}
           {primaryCoach ? <Button label="Ask the coach" kind="primary" full brand={accent} onPress={actions.askCoach} /> : null}
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>

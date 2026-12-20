@@ -228,6 +228,7 @@ def app_checks(who: str) -> None:
         laps = as_account(who, lambda: server._call(lambda c: c.get_activity_splits("i1002")))
         check("a run with intervals: one lap each, Garmin-shaped",
               len(laps.get("lapDTOs") or []) == 3 and all("distance" in l for l in laps["lapDTOs"]), json.dumps(laps)[:300])
+        native_checks(who, today)
         check("activity ids: Garmin's numbers stay numbers, Intervals.icu's stay text",
               app.activity_key("123") == 123 and app.activity_key("i1001") == "i1001")
         check("an edit's answer in Intervals.icu's words",
@@ -271,6 +272,25 @@ def easier_checks(who: str, day: str) -> None:
               f"{on_day()} {r}")
         as_account(who, lambda: app.undo_easier(day))
     check("and undone each time", on_day() == before, str(on_day()))
+
+
+def native_checks(who: str, today) -> None:
+    """Dec 19: the native app's Today and run screen for an Intervals.icu-only account."""
+    from garmin_mcp import native
+
+    t = as_account(who, lambda: native.today_payload(today, False))
+    sourced = as_account(who, lambda: _async(native._sourced(dict(t))))
+    runs = {d["date"]: d.get("runId") for d in (t.get("week") or {}).get("days") or []}
+    check("native Today: today's run by its Intervals.icu id, and sourceName Intervals.icu",
+          runs.get(today.isoformat()) == "i1001" and sourced.get("sourceName") == "Intervals.icu", json.dumps(runs))
+
+    async def detail():
+        return json.loads((await native.run_detail_response("i1001", today)).body)
+    d = as_account(who, detail)
+    check("native run screen: the run's analysis by its Intervals.icu id",
+          d.get("id") == "i1001" and (d.get("detail") or {}).get("km") == 9.2, json.dumps(d)[:300])
+    check("native: no device read for the account (Intervals.icu has none)",
+          as_account(who, native._device) == {})
 
 
 async def _async(value):

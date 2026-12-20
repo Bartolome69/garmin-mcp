@@ -13,6 +13,7 @@ import { swapProposal } from '../../../features/watch/proposals';
 import { useWatch } from '../../../features/watch/WatchProvider';
 import { Button } from '../../../ui/Button';
 import { Text } from '../../../ui/Text';
+import { onWhat } from '../../../features/source';
 
 export default function MoveSheet() {
   const { id, mode } = useLocalSearchParams<{ id: string; mode?: string }>();
@@ -26,7 +27,7 @@ export default function MoveSheet() {
   return (
     <View testID="move-sheet" style={{ padding: 20, gap: 12 }}>
       <Text variant="t20" accessibilityRole="header">{`${swap ? 'Swap' : 'Move'} ${s.title}`}</Text>
-      <Text variant="t12" tone="muted">{swap ? 'Any change to the watch is confirmed first.' : 'Your watch follows. You can undo it.'}</Text>
+      <Text variant="t12" tone="muted">{swap ? `Any change to ${onWhat().replace('your ', 'the ')} is confirmed first.` : `${onWhat().replace(/^y/, 'Y')} follows. You can undo it.`}</Text>
       <View style={{ gap: 8 }}>
         {moveTargets(vm, id).map((t) => {
           const there = vm.weeks.flatMap((w) => w.days).find((d) => d.date === t.date)?.sessions.find((x) => canMove(x, vm.today));

@@ -2,6 +2,7 @@ import { getJson } from '../../api/client';
 import { sampleData } from '../../data/sample';
 import { localToday } from '../../data/today';
 import { sampleToday } from '../sample/today';
+import { noteSource } from '../source';
 import type { TodayVM } from './model';
 
 /**
@@ -11,6 +12,10 @@ import type { TodayVM } from './model';
  * server's answer or the error: never the sample.
  */
 export function todaySource(coach: boolean): (opts?: { fresh?: boolean }) => Promise<TodayVM> {
-  return async (opts) => (sampleData() ? sampleToday(localToday(), coach)
-    : getJson<TodayVM>(`/app/api/v1/today${coach ? '?coach=1' : ''}`, { fresh: opts?.fresh }));
+  return async (opts) => {
+    if (sampleData()) return sampleToday(localToday(), coach);
+    const vm = await getJson<TodayVM>(`/app/api/v1/today${coach ? '?coach=1' : ''}`, { fresh: opts?.fresh });
+    noteSource(vm);
+    return vm;
+  };
 }
