@@ -45,7 +45,9 @@ import json
 import logging
 import os
 import re
+import sys
 import time
+import traceback
 import uuid
 from datetime import date, datetime, timedelta
 from typing import Any, AsyncIterator, Mapping
@@ -1816,6 +1818,20 @@ async def build_turn_system(cfg: Mapping[str, Any], person: str | None, text: st
     if rv is None:
         system, plan = await build_system(cfg, person)
         return system, plan, None
+    try:
+        return await _review_system(cfg, person, text, rv)
+    except (asyncio.CancelledError, asyncio.TimeoutError):
+        raise
+    except Exception as exc:  # noqa: BLE001 - a review that can't be put together is the usual turn, never a failed one
+        log.exception("chat run review not built")
+        _track("coach_review_failed", failure_where(exc))
+        system, plan = await build_system(cfg, person)
+        return system, plan, None
+
+
+async def _review_system(cfg: Mapping[str, Any], person: str | None, text: str,
+                         rv: coach_review.ReviewAsk) -> tuple[str, Any, coach_review.Review | None]:
+    """build_turn_system for a message that is a run review."""
     today = _today()
     seconds = min(8, cfg["tool_timeout"])
 
@@ -2005,13 +2021,19 @@ _IDS = ("activity_id", "workout_id", "schedule_id")
 
 
 def ask_context(raw: Any) -> dict[str, Any]:
-    """The known parts of an ask's context: ids as whole numbers, days as YYYY-MM-DD. Anything else is dropped."""
+    """The known parts of an ask's context: ids as whole numbers (an Intervals.icu run's "i" id as written), days as
+    YYYY-MM-DD. Anything else is dropped."""
     if not isinstance(raw, Mapping):
         return {}
     out: dict[str, Any] = {}
     for key in _IDS:
         value = raw.get(key)
         if isinstance(value, bool):
+            continue
+        if key == "activity_id" and isinstance(value, str) and coach_review.run_id(value) is not None \
+                and not value.strip().isdigit():
+            # An Intervals.icu account's run (Dec 20): "i" and digits, kept as written.
+            out[key] = coach_review.run_id(value)
             continue
         if isinstance(value, str):
             # isdigit() alone lets through "²" and huge strings that int() refuses.
@@ -2058,6 +2080,22 @@ def ask_note(where: str | None, context: Mapping[str, Any], held: bool = False) 
 
 # -- one turn ----------------------------------------------------------------------
 
+def failure_where(exc: BaseException | None) -> dict[str, str]:
+    """An exception as analytics may carry it: its class, and the innermost Daash function it was raised in
+    ("coach_review.resolve_latest"). No message, no arguments: those can hold what the runner wrote."""
+    if exc is None:
+        return {}
+    out = {"error_type": type(exc).__name__}
+    at = None
+    for frame in traceback.extract_tb(exc.__traceback__):
+        parts = frame.filename.replace("\\", "/").split("/garmin_mcp/")
+        if len(parts) > 1:
+            at = f"{parts[-1].removesuffix('.py').replace('/', '.')}.{frame.name}"
+    if at:
+        out["error_at"] = at
+    return out
+
+
 class Turn:
     """One message and its streamed answer. Lives for one request."""
 
@@ -2103,6 +2141,8 @@ class Turn:
         self.assistant_id: int | None = None
         self.user_id: int | None = None
         self.closed = False
+        # Why it failed, when it did (Turn._failed): sent with chat_response and coach_turn_failed.
+        self.failure: dict[str, Any] = {}
         # Where the message came from (ios, android, pwa), for the Coach and app baseline (Dec 5).
         self.platform: str | None = None
         self.queue: asyncio.Queue[bytes | None] = asyncio.Queue()
@@ -2158,7 +2198,7 @@ class Turn:
             kept["followups"] = list(self.followups)
             kept["reply_kind"] = self.reply_kind
         if status == "done" and self.review is not None and self.review.applies and self.review.activity_id:
-            kept["review_of"] = int(self.review.activity_id)
+            kept["review_of"] = coach_review.run_id(self.review.activity_id)
         store.chat_finish(self.assistant_id, status, self.answer, args=kept or None, model=self.cfg["model"], input_tokens=total_in,
                           output_tokens=self.output_tokens, est_cost_usd=cost, latency_ms=latency)
         # Sent with the last event, for the owner's own replay script (scripts/chat_replay.py).
@@ -2171,9 +2211,19 @@ class Turn:
         _track("chat_message_sent", {"starter_used": self.starter, "matched_tool": self.first_tool or "none",
                                      "source": self._source(),
                                      "where": (self.ask or {}).get("where")})
+        failure = dict(self.failure) if status != "done" else {}
+        if status == "failed" and not failure:
+            failure = {"error_code": "out_of_room" if self.answer else "empty"}
         _track("chat_response", {"latency_ms": latency, "input_tokens": total_in, "output_tokens": self.output_tokens,
                                  "est_cost_usd": cost, "model": self.cfg["model"], "provider": self.cfg["provider"],
-                                 "status": status, "tool_calls": self.tool_calls})
+                                 "status": status, "tool_calls": self.tool_calls, **failure})
+        if failure:
+            # One event per turn that didn't finish (Dec 20: every Coach turn on Intervals.icu accounts failed and
+            # PostHog only said "failed"). Codes and names only, never the message or what was said.
+            _track("coach_turn_failed", {**failure, "status": status, "account_provider": self._account_provider(),
+                                         "source": self._source(), "platform": self.platform,
+                                         "review": bool(self.review and self.review.applies), "weekly": self.weekly,
+                                         "latency_ms": latency, "tool_calls": self.tool_calls})
         # The Coach and app baseline (Dec 5): numbers and known words only, never what was said or answered.
         lang = store.language_of(self.user_token)
         # What the question was about: keyword rules, run now that the reply has been sent, so it adds
@@ -2188,10 +2238,19 @@ class Turn:
             "category": topic, "platform": self.platform, "lang": lang})
         _track("coach_reply_shown", {
             "latency_ms": latency, "input_tokens": total_in, "output_tokens": self.output_tokens,
-            "error": status != "done", "status": status, "platform": self.platform, "lang": lang})
+            "error": status != "done", "status": status, "platform": self.platform, "lang": lang,
+            "error_code": failure.get("error_code")})
         if self.followup:
             # Dec 18: which chip was tapped, by kind only.
             _track("coach_followup_tapped", coach_followups.event(self.followup))
+
+    def _account_provider(self) -> str:
+        """Where this account's runs come from: garmin, intervals, suunto, polar. A word, for analytics."""
+        try:
+            user = store.get_user(self.user_token)
+        except Exception:  # noqa: BLE001 - a label, never the turn's problem
+            return "unknown"
+        return str(getattr(user, "default_provider", None) or "garmin") if user else "unknown"
 
     def _source(self) -> str:
         return "ask" if self.ask else "followup" if self.followup else "starter" if self.starter else "typed"
@@ -2228,25 +2287,34 @@ class Turn:
             kinds = coach_followups.for_day(self.followups, _today(), last_was_week=self.weekly)
             if kinds:
                 out["followups"] = coach_followups.chips(kinds, lang)
-            if self.review is not None and self.review.applies and self.review.activity_id:
+            if self.review is not None and self.review.applies and isinstance(self.review.activity_id, int):
+                # How it felt is kept for Garmin runs only (run_feel.activity_of); an Intervals.icu run has no card.
                 out["feel_for"] = await store.store_async(feel_view, self.person, self.review.activity_id)
         except Exception:  # noqa: BLE001 - extras only
             log.info("chat done extras not made")
         return out
+
+    def _failed(self, code: str, exc: BaseException | None = None) -> None:
+        """Why this turn failed, for chat_response and coach_turn_failed (Dec 20): a code, the exception's class and
+        the Daash function it was raised in. Never its message or anything the runner wrote."""
+        self.failure = {"error_code": code, **failure_where(exc)}
 
     async def run(self) -> None:
         try:
             await self._run()
         except ProviderError as exc:
             log.warning("chat provider error (%s): %s", exc.code, exc)
+            self._failed(exc.code, exc)
             self.close(self._cut())
             await self.emit("error", {"code": exc.code, "message": ERRORS.get(exc.code, ERRORS["provider"]),
                                       "usage": self.usage})
-        except (asyncio.TimeoutError, httpx.TimeoutException):
+        except (asyncio.TimeoutError, httpx.TimeoutException) as exc:
+            self._failed("timeout", exc)
             self.close(self._cut())
             await self.emit("error", {"code": "timeout", "message": ERRORS["timeout"], "usage": self.usage})
         except httpx.HTTPError as exc:
             log.warning("chat provider unreachable: %s", type(exc).__name__)
+            self._failed("provider", exc)
             self.close(self._cut())
             await self.emit("error", {"code": "provider", "message": ERRORS["provider"], "usage": self.usage})
         except asyncio.CancelledError:
@@ -2254,6 +2322,7 @@ class Turn:
             raise
         except Exception:  # noqa: BLE001 - one turn's failure is reported, never a hang
             log.exception("chat turn failed")
+            self._failed("internal", sys.exc_info()[1])
             self.close(self._cut())
             await self.emit("error", {"code": "internal", "message": ERRORS["internal"], "usage": self.usage})
         finally:

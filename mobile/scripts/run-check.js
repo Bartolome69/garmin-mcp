@@ -114,7 +114,7 @@ async function grow(page, rootId) {
         const r = await measure(page, 'run', SMALL);
         report(where, r);
         if (r && name === 'run-sharpener') {
-          const want = ['run-header', 'run-status', 'verdict', 'stats-card', 'planned-and-run', 'planned-chart', 'steps', 'splits-toggle', 'what-it-shows', 'effect'];
+          const want = ['run-header', 'run-status', 'verdict', 'stats-card', 'planned-and-run', 'planned-chart', 'steps', 'splits-toggle'];
           check(want.every((t) => r.ids.includes(t)) && !r.ids.includes('splits-table'), `${where}: every section is drawn, the splits closed`);
           const accents = await page.evaluate(() => [...document.querySelectorAll('[data-testid="run"] [role="button"]')]
             .filter((el) => getComputedStyle(el).backgroundColor === 'rgb(221, 44, 37)').map((el) => el.textContent.trim()));

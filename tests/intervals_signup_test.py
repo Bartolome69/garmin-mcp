@@ -431,6 +431,96 @@ def main() -> int:
     cards = client().get("/app/api/providers", headers=h).json().get("providers", [])
     check("its You screen shows Intervals.icu, live, without the flag",
           [(p["name"], p["state"]) for p in cards] == [("intervals", "live")], str(cards))
+    print("Coach, for an Intervals.icu account")
+    # Dec 20: every Coach message from the first Intervals.icu sign-ups failed in under 0.1 s, before the model
+    # was called: the run review took int() of an "i1001" run id. A run review (typed, or Ask the coach from the
+    # run screen with its "i" id) is answered as one, and a turn that fails says why in PostHog.
+    from garmin_mcp import chat_pilot
+
+    os.environ["CHAT_API_KEY"] = "test-key"
+    os.environ["CHAT_PILOT_OPEN"] = "1"
+    seen: dict = {}
+
+    class Said:
+        def __init__(self, system):
+            seen["system"] = system
+
+        async def call(self, client_, on_text):
+            out = chat_pilot.Call()
+            out.text, out.stop, out.input_tokens = "Steady run.", "end_turn", 10
+            await on_text(out.text)
+            return out
+
+        def add_results(self, *_):
+            pass
+
+        def add_note(self, *_):
+            pass
+
+    real_provider = chat_pilot.make_provider
+    chat_pilot.make_provider = lambda cfg, system, tools, history: Said(system)
+
+    def coach(body: dict) -> str:
+        seen.clear()
+        return client().post("/app/api/chat/send", headers=h, json=body).text
+
+    before = len(base.SENT)
+    typed = coach({"text": "How was my run?"})
+    check("Coach answers a typed run review for an Intervals.icu account",
+          "event: done" in typed and '"status":"done"' in typed and "event: error" not in typed, typed[-300:])
+    check("... as a run review of its Intervals.icu run",
+          "The message above is a run review" in seen.get("system", "") and "The run to review" in seen.get("system", ""),
+          seen.get("system", "")[-400:])
+    asked = coach({"text": "How did my run go against the plan?", "source": "ask", "where": "run",
+                   "context": {"activity_id": "i1001", "date": base.RUN_DAY.isoformat()}})
+    check("Ask the coach from an Intervals.icu run's screen is answered, about that run",
+          '"status":"done"' in asked and "event: error" not in asked
+          and "The run to review" in seen.get("system", ""), asked[-300:])
+    check("an ask's context keeps an Intervals.icu run id, and still drops anything else",
+          chat_pilot.ask_context({"activity_id": "i1001"}) == {"activity_id": "i1001"}
+          and chat_pilot.ask_context({"activity_id": "x1001"}) == {}
+          and chat_pilot.ask_context({"activity_id": "1001"}) == {"activity_id": 1001})
+    plain = coach({"text": "What should I do today?"})
+    check("an everyday question is answered too", '"status":"done"' in plain, plain[-300:])
+    replies = [e for e in base.SENT[before:] if e["event"] == "chat_response"]
+    check("every Coach turn here finished, none failed",
+          len(replies) == 3 and all(e["properties"].get("status") == "done" for e in replies)
+          and not [e for e in base.SENT[before:] if e["event"] == "coach_turn_failed"],
+          str([e["properties"].get("status") for e in replies]))
+
+    real_review = chat_pilot._review_system
+
+    async def review_breaks(*_):
+        raise ValueError("a run review that can't be built")
+
+    chat_pilot._review_system = review_breaks
+    before = len(base.SENT)
+    fell_back = coach({"text": "How was my run?"})
+    chat_pilot._review_system = real_review
+    check("a run review that can't be put together falls back to the usual answer, and says so in PostHog",
+          '"status":"done"' in fell_back and "event: error" not in fell_back
+          and [e["properties"].get("error_type") for e in base.SENT[before:] if e["event"] == "coach_review_failed"]
+          == ["ValueError"], fell_back[-300:])
+
+    class Broken(Said):
+        async def call(self, client_, on_text):
+            raise RuntimeError("something private the runner wrote")
+
+    chat_pilot.make_provider = lambda cfg, system, tools, history: Broken(system)
+    before = len(base.SENT)
+    broke = coach({"text": "Hello coach"})
+    failed = [e["properties"] for e in base.SENT[before:] if e["event"] == "coach_turn_failed"]
+    response = [e["properties"] for e in base.SENT[before:] if e["event"] == "chat_response"]
+    check("a Coach turn that fails says why in PostHog: code, error class, where, account provider",
+          "event: error" in broke and failed and failed[0].get("error_code") == "internal"
+          and failed[0].get("error_type") == "RuntimeError" and failed[0].get("error_at") == "chat_pilot._run"
+          and failed[0].get("account_provider") == "intervals", str(failed))
+    check("... and chat_response carries the same reason",
+          response and response[0].get("status") == "failed" and response[0].get("error_code") == "internal"
+          and response[0].get("error_type") == "RuntimeError", str(response))
+    check("... never the error's message", "something private" not in json.dumps(base.SENT[before:]))
+    chat_pilot.make_provider = real_provider
+
     r = client().post("/app/api/providers/intervals/disconnect", headers=h, json={})
     check("Intervals.icu can't be disconnected on its own: it's how the account signs in",
           r.status_code == 409 and store.provider_connection(who, "intervals") is not None)
