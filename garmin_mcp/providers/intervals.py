@@ -554,7 +554,8 @@ class IntervalsConnector:
         with self._lock:
             entry = self._pending.pop(state or "", None)
         if entry is None or self._now() - entry[2] > PENDING_SECONDS:
-            raise ConnectError("That sign-in took too long or didn't start here. Tap Connect to try again.")
+            raise ConnectError("That sign-in took too long or didn't start here. Tap Connect to try again.",
+                               reason="state_expired")
         user_token, verifier, _ = entry
         creds = self._exchange(code, verifier, "Tap Connect to try again.")
         return user_token, creds, creds.get("athlete_id")
@@ -562,7 +563,7 @@ class IntervalsConnector:
     def _exchange(self, code: str | None, verifier: str, again: str) -> dict[str, Any]:
         """Swap Intervals.icu's code (with the PKCE verifier and the secret) for the credentials to store."""
         if not code:
-            raise ConnectError(f"Intervals.icu didn't send Daash a sign-in code. {again}")
+            raise ConnectError(f"Intervals.icu didn't send Daash a sign-in code. {again}", reason="no_code")
         try:
             with httpx.Client(timeout=TIMEOUT, transport=self._transport) as http:
                 r = http.post(base_url() + "/api/oauth/token", headers=_headers(), data={
@@ -571,18 +572,18 @@ class IntervalsConnector:
         except httpx.HTTPError as exc:
             raise Unreachable("Intervals.icu didn't answer.") from exc
         if r.status_code >= 400:
-            raise ConnectError(f"Intervals.icu didn't accept the sign-in. {again}")
+            raise ConnectError(f"Intervals.icu didn't accept the sign-in. {again}", reason="token_refused")
         try:
             body = r.json()
         except ValueError:
-            raise ConnectError(f"Intervals.icu answered oddly. {again}") from None
+            raise ConnectError(f"Intervals.icu answered oddly. {again}", reason="token_unreadable") from None
         token = body.get("access_token") if isinstance(body, dict) else None
         if not token:
-            raise ConnectError(f"Intervals.icu didn't give Daash access. {again}")
+            raise ConnectError(f"Intervals.icu didn't give Daash access. {again}", reason="no_token")
         granted = [s.strip() for s in str(body.get("scope") or "").replace(" ", ",").split(",") if s.strip()]
         if not any(s.startswith("ACTIVITY:") for s in granted) and not any(s.startswith("WELLNESS:") for s in granted):
             raise ConnectError("Daash needs to read your activities or wellness: leave them ticked on "
-                               f"Intervals.icu's page. {again}")
+                               f"Intervals.icu's page. {again}", reason="scopes_missing")
         athlete = body.get("athlete") if isinstance(body.get("athlete"), dict) else {}
         athlete_id = str(athlete.get("id")) if athlete.get("id") is not None else None
         # Only what reads need. The athlete's name isn't kept.
@@ -620,11 +621,12 @@ class IntervalsConnector:
         with self._lock:
             entry = self._signups.pop(state or "", None)
         if entry is None or self._now() - entry[2] > PENDING_SECONDS:
-            raise ConnectError("That sign-in took too long. Start again from where you connected Daash.")
+            raise ConnectError("That sign-in took too long. Start again from where you connected Daash.",
+                               reason="state_expired")
         creds = self._exchange(code, entry[1], "Start again from where you connected Daash.")
         if not creds.get("athlete_id"):
             raise ConnectError("Intervals.icu didn't say which athlete signed in. "
-                               "Start again from where you connected Daash.")
+                               "Start again from where you connected Daash.", reason="no_athlete")
         return entry[0], creds, creds["athlete_id"]
 
     def revoke(self, credentials: dict[str, Any]) -> None:

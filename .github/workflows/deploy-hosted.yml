@@ -133,6 +133,7 @@ jobs:
           python tests/provider_connect_test.py
           python tests/intervals_test.py
           python tests/intervals_signup_test.py
+          python tests/signup_analytics_test.py
           python tests/intervals_calendar_test.py
           python tests/polar_test.py
           python tests/polar_signup_test.py
