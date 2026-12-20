@@ -23,9 +23,10 @@ What has to hold:
   accounts are untouched;
 - the app's Today, Plan, session and run screens for the account read its
   Intervals.icu calendar and runs: a done run marks its day and opens (its
-  "i" id), a run off the plan shows as extra, nothing says "on your watch" or
-  offers Easier or Not 100%; the calendar's months are read once a couple of
-  minutes and again after any write.
+  "i" id), a run off the plan shows as extra, nothing says "on your watch";
+  Easier, its Undo and Not 100% (easy, lighter, swap) change the session on the
+  Intervals.icu calendar and say so; the calendar's months are read once a
+  couple of minutes and again after any write.
 
     .venv/bin/python tests/intervals_calendar_test.py
 """
@@ -203,9 +204,9 @@ def app_checks(who: str) -> None:
         check("Today: today's run is done, from its Intervals.icu id, and marks today on the week",
               (t.get("done_today") or {}).get("activity_id") == "i1001" and week.get(today.isoformat()) == "done",
               json.dumps(t)[:600])
-        check("Today: the next session, not 'on your watch', no Easier or Not 100%, Daash's readiness",
+        check("Today: the next session, not 'on your watch', Not 100% offered, Daash's readiness",
               nxt.get("date") == (today + timedelta(days=2)).isoformat() and nxt.get("on_watch") is False
-              and "easier" not in nxt and "not_100" not in nxt
+              and "not_100" in nxt
               and (t.get("readiness") or {}).get("source") == "From Intervals.icu", json.dumps(nxt)[:400])
         STAND_IN.calls.clear()
         p = as_account(who, app.plan_payload)
@@ -218,8 +219,9 @@ def app_checks(who: str) -> None:
               and (rows.get("Tempo 6 km") or {}).get("state") == "missed"
               and not any(r.get("watch") for r in rows.values()), json.dumps(p.get("week"))[:600])
         s = as_account(who, lambda: app.session_payload((today + timedelta(days=2)).isoformat()))
-        check("a session ahead: on the Intervals.icu calendar, no Easier or Not 100%",
-              s.get("watch") == app.ICU_WATCH and "easier" not in s and "not_100" not in s, json.dumps(s)[:400])
+        check("a session ahead: on the Intervals.icu calendar, Not 100% offered",
+              s.get("watch") == app.ICU_WATCH and "not_100" in s, json.dumps(s)[:400])
+        easier_checks(who, (today + timedelta(days=2)).isoformat())
         r = as_account(who, lambda: app.run_payload(app.activity_key("i1001")))
         check("the run opens by its Intervals.icu id, with its distance and time (no laps: the whole run)",
               r.get("activity_id") == "i1001" and r.get("km") == 9.2 and not r.get("error"), json.dumps(r)[:400])
@@ -240,6 +242,35 @@ def app_checks(who: str) -> None:
               [c for c in STAND_IN.calls if c[1].endswith("/events")], str(STAND_IN.calls))
     finally:
         base.RUN_DAY = was
+
+
+def easier_checks(who: str, day: str) -> None:
+    """Dec 19: Easier and Not 100% edit an Intervals.icu account's session on its Intervals.icu calendar."""
+    from garmin_mcp import app
+
+    def on_day() -> list:
+        return sorted(e.get("name") for e in EVENTS.values() if e.get("start_date_local", "")[:10] == day)
+
+    def words(r: dict) -> dict:
+        return as_account(who, lambda: _async(app._icu_words(r)))
+
+    before = on_day()
+    made = as_account(who, lambda: app.make_easier(day))
+    check("Easier: the session on the Intervals.icu calendar is the shorter copy, and says so",
+          on_day() and on_day() != before and "Intervals.icu calendar" in words(made)["message"],
+          f"{on_day()} {made}")
+    s = as_account(who, lambda: app.session_payload(day))
+    check("the session then says it was updated there, with Undo",
+          s.get("watch") == app.ICU_WATCH_CHANGED and (s.get("easier") or {}).get("applied"), json.dumps(s)[:300])
+    as_account(who, lambda: app.undo_easier(day))
+    check("Undo: the original back on that day", on_day() == before, str(on_day()))
+    for choice in ("lighter",):  # an easy session: "easy" is for hard ones
+        r = as_account(who, lambda: app.not_100_apply(day, None, choice))
+        check(f"Not 100% {choice}: changed on the Intervals.icu calendar, said in its words",
+              on_day() != before and words(r).get("watch_said") == "Updated on your Intervals.icu calendar.",
+              f"{on_day()} {r}")
+        as_account(who, lambda: app.undo_easier(day))
+    check("and undone each time", on_day() == before, str(on_day()))
 
 
 async def _async(value):
