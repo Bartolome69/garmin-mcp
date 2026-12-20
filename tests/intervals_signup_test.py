@@ -412,8 +412,14 @@ def main() -> int:
                 ("/app/api/today", "/app/api/plan", "/app/api/you", "/app/api/providers")}
     check("the app's screens answer for it (no server errors)", all(s < 500 for s in statuses.values()), str(statuses))
     today = client().get("/app/api/today", headers=h).json()
+    # Dec 20: the one place Garmin may be named is the line saying which runs Intervals.icu can't share
+    # (the stand-in has one from Garmin Connect and one from Strava); the runs themselves show.
+    shown = json.dumps({**today, "recent": {**(today.get("recent") or {}), "note": None}})
     check("its Today screen reads from Intervals.icu, never Garmin",
-          "Intervals.icu" in json.dumps(today) and "Garmin" not in json.dumps(today), json.dumps(today)[:400])
+          "Intervals.icu" in shown and "Garmin" not in shown, shown[:400])
+    check("its empty Today lists its recent runs, and says which it can't show",
+          (today.get("recent") or {}).get("runs")
+          and "Strava" in ((today.get("recent") or {}).get("note") or ""), json.dumps(today.get("recent"))[:400])
     check("its empty Today names the Intervals.icu calendar and says how sessions reach the device",
           today.get("calendar") == "your Intervals.icu calendar" and "Intervals.icu calendar" in (today.get("lands") or "")
           and "device" in (today.get("lands") or ""), json.dumps(today)[:400])
@@ -421,7 +427,9 @@ def main() -> int:
           json.dumps(today.get("readiness"))[:300])
     plan = client().get("/app/api/plan", headers=h).json()
     check("its empty Plan names the Intervals.icu calendar too",
-          plan.get("calendar") == "your Intervals.icu calendar" and "Garmin" not in json.dumps(plan), json.dumps(plan)[:300])
+          plan.get("calendar") == "your Intervals.icu calendar"
+          and "Garmin" not in json.dumps({**plan, "recent": {**(plan.get("recent") or {}), "note": None}})
+          and (plan.get("recent") or {}).get("runs"), json.dumps(plan)[:300])
     you = client().get("/app/api/you", headers=h).json()
     you_text = json.dumps(you)
     check("its You screen never says Garmin, and says where its runs come from",

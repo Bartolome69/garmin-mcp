@@ -706,11 +706,64 @@ def _provider_words(source: str) -> dict[str, str]:
 async def _suunto_today(today: date, source: str = "Suunto", ask: str = SUUNTO_ASK) -> dict[str, Any]:
     """Today for a Suunto-only account (phase 2), or an Intervals.icu-only one (source, ask): no calendar
     to read or write, so the empty state, with Daash's own readiness from their sleep, HRV and load,
-    and the way to ask."""
-    ready = await _provider_ready(source)
+    the runs they've done lately, and the way to ask."""
+    ready, recent = await asyncio.gather(_provider_ready(source), _recent_runs())
     return drop_empty({"today": today.isoformat(), "kicker": _short_date(today).upper(),
-                       "headline": "No plan on the calendar", "empty": True, "readiness": ready,
+                       "headline": "No plan on the calendar", "empty": True, "readiness": ready, "recent": recent,
                        "assistant": assistant(), "ask": _ask_links(ask), **_provider_words(source)})
+
+
+# Dec 20: with no plan, Today had no runs on it anywhere (they only showed beside a plan's sessions),
+# so a new Intervals.icu runner read "doesn't seem to be pulling through". Past runs always show.
+RECENT_RUNS = 5
+
+
+def _recent_row(a: Mapping[str, Any]) -> dict[str, Any] | None:
+    """One of get_activities' summaries as a Today row: name, when, figures, and a link where the run
+    screen can open it (Garmin's numbers; an Intervals.icu account's "i" ids)."""
+    aid = a.get("activity_id")
+    if aid in (None, ""):
+        return None
+    raw = str(aid)
+    kind = str(a.get("type") or "").lower()
+    ride = cycling.is_ride(kind) or kind == "ride"
+    km = a.get("distance_km")
+    speed = None
+    if a.get("avg_speed_kmh"):
+        # km/h is left alone by the miles pass (_json), so a ride's speed is put in mph here, as _extra_today does.
+        mph = _APP_MILES.get()
+        shown = f"{float(a['avg_speed_kmh']) / (units.KM_PER_MI if mph else 1.0):.1f}".rstrip("0").rstrip(".")
+        speed = f"{shown} {'mph' if mph else 'km/h'}"
+    pace = f"{a['pace_per_km']} /km" if a.get("pace_per_km") else None
+    figures = [f"{round(km, 1):g} km" if isinstance(km, (int, float)) and km > 0 else None,
+               speed if ride else pace if "run" in kind else None, a.get("duration")]
+    started = str(a.get("start_local") or "")
+    when = None
+    day = _day_of(started)
+    if day:
+        when = _short_date(day) + (f" · {started[11:16]}" if len(started) >= 16 else "")
+    opens = raw.isdigit() or bool(re.fullmatch(r"i\d+", raw) and server_mod._on_intervals())
+    return drop_empty({"activity_id": raw if opens else None, "name": _display(a.get("name") or "Run"), "when": when,
+                       "line": " · ".join(f for f in figures if f) or None,
+                       "colour": _type("ride" if ride else "easy" if "run" in kind else "other")["colour"]})
+
+
+async def _recent_runs() -> dict[str, Any] | None:
+    """The last few activities, newest first, for a Today with no plan; and, for Intervals.icu, the plain
+    line when some came from Strava and can't be shown. None when there's nothing to show or say."""
+    try:
+        got = await server_mod.get_activities(limit=RECENT_RUNS)
+    except Exception:  # noqa: BLE001 - the list is extra on an empty Today, never a reason to fail it
+        log.warning("recent runs could not be read", exc_info=True)
+        return None
+    if not isinstance(got, Mapping) or got.get("error"):
+        return None
+    rows = [r for r in (_recent_row(a) for a in got.get("activities") or [] if isinstance(a, Mapping)) if r]
+    note = got.get("intervals") if isinstance(got.get("intervals"), str) else None
+    if not rows and not note:
+        return None
+    source = got.get("source") if got.get("source") in ("Intervals.icu", "Suunto", "Polar") else None
+    return drop_empty({"runs": rows[:RECENT_RUNS], "note": note, "source": source})
 
 
 async def _provider_ready(source: str) -> dict[str, Any] | None:
@@ -764,8 +817,9 @@ async def today_payload() -> dict[str, Any]:
     await asyncio.to_thread(_keep_crew_current, plan, today)
     # Nov 23: nothing planned in the next two weeks is no plan, whatever sits further out.
     if no_active_plan(plan, today):
+        recent = await _recent_runs()
         return drop_empty({"today": today.isoformat(), "kicker": _short_date(today).upper(), "headline": "No plan on the calendar",
-                           "empty": True, "readiness": ready, "build": builder_on() or None, "assistant": assistant(),
+                           "empty": True, "readiness": ready, "recent": recent, "build": builder_on() or None, "assistant": assistant(),
                            "get_plan": _get_plan_block(plan, today),
                            "ask": _ask_links(BUILD_ASK), "coach": _coach(BUILD_COACH)})
     kicker, headline = _headline(plan, today)
@@ -1836,24 +1890,29 @@ async def plan_payload(week_of: str | None = None) -> dict[str, Any]:
     today = clock.today()
     if server_mod._on_suunto():
         # A Suunto-only account: nothing on a calendar Daash can read or write yet (phase 2).
-        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(SUUNTO_ASK), **_provider_words("Suunto")})
+        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(SUUNTO_ASK), "recent": await _recent_runs(),
+                           **_provider_words("Suunto")})
     if server_mod._on_polar():
-        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(POLAR_ASK), **_provider_words("Polar")})
+        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(POLAR_ASK), "recent": await _recent_runs(),
+                           **_provider_words("Polar")})
     on_icu = bool(server_mod._on_intervals())
-    icu_empty = drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(INTERVALS_ASK),
-                            **_provider_words("Intervals.icu")})
+
+    async def icu_empty() -> dict[str, Any]:
+        # Dec 20: past runs show on an empty Plan too, as on an empty Today (_recent_runs).
+        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(INTERVALS_ASK),
+                           "recent": await _recent_runs(), **_provider_words("Intervals.icu")})
     try:
         plan = await server_mod.get_plan()
     except Exception:  # noqa: BLE001 - Garmin's failures go on as before; Intervals.icu's show the empty week
         if not on_icu:
             raise
         log.warning("intervals plan read failed", exc_info=True)
-        return icu_empty
+        return await icu_empty()
     if on_icu and (_error(plan) or plan.get("source") in ("log", "none", "waiting")
                    or (not week_of and no_active_plan(plan, today))):
         # Dec 19: an Intervals.icu account's week reads from its Intervals.icu calendar; with nothing
         # planned there, the empty screen (the builder makes Garmin plans, so it isn't offered).
-        return icu_empty
+        return await icu_empty()
     # Nothing scheduled and nothing run lately, or just connected through the
     # official API and waiting for Garmin's first runs: no plan yet, not a failure.
     starting = plan.get("source") in ("none", "waiting") if isinstance(plan, dict) else False
@@ -1862,6 +1921,7 @@ async def plan_payload(week_of: str | None = None) -> dict[str, Any]:
     # Nov 23: nothing in the next two weeks is no plan too, unless a later week was asked for.
     if plan.get("source") == "log" or starting or (not week_of and no_active_plan(plan, today)):
         return drop_empty({"empty": True, "build": builder_on() or None, "fresh": starting or None, "assistant": assistant(),
+                           "recent": None if starting else await _recent_runs(),
                            "get_plan": _get_plan_block(plan, today),
                            "ask": _ask_links(BUILD_ASK), "coach": _coach(BUILD_COACH)})
     anchor = _day_of(week_of) or today
