@@ -258,6 +258,10 @@ def app_checks(who: str) -> None:
         check("Today with no plan: the line about runs from Strava, not a run",
               "Strava" in (recent.get("note") or "") and not any("16639341172" in str(r) for r in runs),
               json.dumps(recent)[:500])
+        pl = as_account(who, app.plan_payload)
+        check("Plan with no plan: empty, with the same recent runs",
+              pl.get("empty") is True and [r.get("activity_id") for r in (pl.get("recent") or {}).get("runs") or []][:2]
+              == ["i1001", "i1002"], json.dumps(pl)[:500])
     finally:
         base.RUN_DAY = was
 

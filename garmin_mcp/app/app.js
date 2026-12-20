@@ -753,20 +753,7 @@ function todayParts(d) {
     p.next = `<div class="card pad stack"><span class="strong">No sessions on ${esc(d.calendar || CAL())} yet.</span>
       <span class="meta">${ask.coach ? "Coach can build a plan with you." : `Ask ${esc(ask.name)} to build a plan with Daash.`} ${esc(d.lands || "It lands here and on your watch.")}</span>${ask.html}</div>`;
   }
-  if (d.recent) {
-    // Dec 20: with no plan, the runs done lately, newest first (they only showed beside a plan's sessions before).
-    // A run the run screen can open is a link; Intervals.icu's line about runs from Strava goes under the list.
-    const runs = d.recent.runs || [];
-    const row = (r) => {
-      const inner = `<span class="tick bg-${esc(r.colour || "easy")}">${ICON.check()}</span>
-        <span class="grow"><span class="kicker" style="font-size:11.5px">${esc((r.when || "").toUpperCase())}</span><span class="strong">${esc(r.name)}</span>${r.line ? `<span class="meta">${esc(r.line)}</span>` : ""}</span>`;
-      return r.activity_id
-        ? `<a class="row-button recent-run" href="#/run/${encodeURIComponent(r.activity_id)}?from=today">${inner}${ICON.right(18, "var(--muted)")}</a>`
-        : `<div class="row-button recent-run">${inner}</div>`;
-    };
-    p.recent = `<section class="stack" aria-label="Recent runs"><div class="section-head"><span class="section-title">Recent runs</span>${d.recent.source ? `<span class="src">from ${esc(d.recent.source)}</span>` : ""}</div>
-      ${runs.map(row).join("")}${d.recent.note ? `<div class="card pad meta">${esc(d.recent.note)}</div>` : ""}</section>`;
-  }
+  p.recent = recentView(d.recent, "today");
   if (d.crew) {
     p.crew = `<div class="card crew-line"><div class="faces">${d.crew.faces.map((f, i) => `<span class="face" style="background:${FACE[i % 4]}">${esc(f)}</span>`).join("")}</div>
       <span class="grow" style="gap:1px"><span style="font-size:14.5px;font-weight:600;line-height:1.3">${esc(d.crew.line)}</span><span class="meta" style="font-size:12.5px">${esc(d.crew.sub)}</span></span>
@@ -792,6 +779,21 @@ function todayParts(d) {
     p.verdict = w.verdict ? `<p class="meta" style="font-size:13.5px;line-height:1.45">${esc(w.verdict)}</p>` : "";
   }
   return p;
+}
+
+// Dec 20: with no plan, the runs done lately, newest first, on Today and on Plan (they only showed beside a plan's
+// sessions before). A run the run screen can open is a link; Intervals.icu's line about runs from Strava goes under them.
+function recentView(recent, from) {
+  if (!recent) return "";
+  const row = (r) => {
+    const inner = `<span class="tick bg-${esc(r.colour || "easy")}">${ICON.check()}</span>
+      <span class="grow"><span class="kicker" style="font-size:11.5px">${esc((r.when || "").toUpperCase())}</span><span class="strong">${esc(r.name)}</span>${r.line ? `<span class="meta">${esc(r.line)}</span>` : ""}</span>`;
+    return r.activity_id
+      ? `<a class="row-button recent-run" href="#/run/${encodeURIComponent(r.activity_id)}?from=${from}">${inner}${ICON.right(18, "var(--muted)")}</a>`
+      : `<div class="row-button recent-run">${inner}</div>`;
+  };
+  return `<section class="stack" aria-label="Recent runs"><div class="section-head"><span class="section-title">Recent runs</span>${recent.source ? `<span class="src">from ${esc(recent.source)}</span>` : ""}</div>
+    ${(recent.runs || []).map(row).join("")}${recent.note ? `<div class="card pad meta">${esc(recent.note)}</div>` : ""}</section>`;
 }
 
 // A standing way into the Coach on Today (Dec 5), for everyone who has it, whatever the day holds.
@@ -2793,7 +2795,7 @@ async function showPlan(view, params, quiet = false) {
     const head = `<header class="stack" style="gap:12px"><div class="wb-plan-head"><span class="stack-tight"><h1 class="headline">Plan</h1>${credit(d)}</span>${NEW_WORKOUT}</div><nav class="segmented" aria-label="Plan view">${seg("week", "Week")}${seg("block", "Block")}</nav></header>`;
     if (d.empty && d.get_plan) {
       $("screen").innerHTML = `<header class="stack-tight" style="padding-top:4px"><span class="kicker">Plan</span><h1 class="headline">No plan yet</h1></header>
-        ${resumeRow()}${getPlanView(d, "plan")}`;
+        ${resumeRow()}${getPlanView(d, "plan")}${recentView(d.recent, "plan")}`;
       wireResume();
       wireGetPlan($("screen"), d, "plan");
       return;
@@ -2811,11 +2813,11 @@ async function showPlan(view, params, quiet = false) {
             ${ask.html.replace("pill red tall", "pill tall")}</div>
           <div class="card b-entry"><div class="stack-tight" style="gap:6px"><span class="b-entry-t">Just one workout</span>
             <span class="b-entry-d">Build a session step by step and send it to your watch.</span></div>
-            ${NEW_WORKOUT.replace('class="pill"', 'class="pill tall"')}</div>`;
+            ${NEW_WORKOUT.replace('class="pill"', 'class="pill tall"')}</div>${recentView(d.recent, "plan")}`;
         wireResume();
         return;
       }
-      $("screen").innerHTML = head + `<div class="card pad stack"><span class="strong">No sessions on ${esc(d.calendar || CAL())} yet.</span>${d.lands ? `<span class="meta">${esc(d.lands)}</span>` : ""}${ask.html}</div>`;
+      $("screen").innerHTML = head + `<div class="card pad stack"><span class="strong">No sessions on ${esc(d.calendar || CAL())} yet.</span>${d.lands ? `<span class="meta">${esc(d.lands)}</span>` : ""}${ask.html}</div>${recentView(d.recent, "plan")}`;
       return;
     }
     // The plan ends within three weeks: the next block can be planned now.

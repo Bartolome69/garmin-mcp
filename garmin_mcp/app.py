@@ -1890,24 +1890,29 @@ async def plan_payload(week_of: str | None = None) -> dict[str, Any]:
     today = clock.today()
     if server_mod._on_suunto():
         # A Suunto-only account: nothing on a calendar Daash can read or write yet (phase 2).
-        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(SUUNTO_ASK), **_provider_words("Suunto")})
+        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(SUUNTO_ASK), "recent": await _recent_runs(),
+                           **_provider_words("Suunto")})
     if server_mod._on_polar():
-        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(POLAR_ASK), **_provider_words("Polar")})
+        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(POLAR_ASK), "recent": await _recent_runs(),
+                           **_provider_words("Polar")})
     on_icu = bool(server_mod._on_intervals())
-    icu_empty = drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(INTERVALS_ASK),
-                            **_provider_words("Intervals.icu")})
+
+    async def icu_empty() -> dict[str, Any]:
+        # Dec 20: past runs show on an empty Plan too, as on an empty Today (_recent_runs).
+        return drop_empty({"empty": True, "assistant": assistant(), "ask": _ask_links(INTERVALS_ASK),
+                           "recent": await _recent_runs(), **_provider_words("Intervals.icu")})
     try:
         plan = await server_mod.get_plan()
     except Exception:  # noqa: BLE001 - Garmin's failures go on as before; Intervals.icu's show the empty week
         if not on_icu:
             raise
         log.warning("intervals plan read failed", exc_info=True)
-        return icu_empty
+        return await icu_empty()
     if on_icu and (_error(plan) or plan.get("source") in ("log", "none", "waiting")
                    or (not week_of and no_active_plan(plan, today))):
         # Dec 19: an Intervals.icu account's week reads from its Intervals.icu calendar; with nothing
         # planned there, the empty screen (the builder makes Garmin plans, so it isn't offered).
-        return icu_empty
+        return await icu_empty()
     # Nothing scheduled and nothing run lately, or just connected through the
     # official API and waiting for Garmin's first runs: no plan yet, not a failure.
     starting = plan.get("source") in ("none", "waiting") if isinstance(plan, dict) else False
@@ -1916,6 +1921,7 @@ async def plan_payload(week_of: str | None = None) -> dict[str, Any]:
     # Nov 23: nothing in the next two weeks is no plan too, unless a later week was asked for.
     if plan.get("source") == "log" or starting or (not week_of and no_active_plan(plan, today)):
         return drop_empty({"empty": True, "build": builder_on() or None, "fresh": starting or None, "assistant": assistant(),
+                           "recent": None if starting else await _recent_runs(),
                            "get_plan": _get_plan_block(plan, today),
                            "ask": _ask_links(BUILD_ASK), "coach": _coach(BUILD_COACH)})
     anchor = _day_of(week_of) or today

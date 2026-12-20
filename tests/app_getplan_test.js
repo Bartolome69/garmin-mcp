@@ -157,6 +157,16 @@ async function open(browser, hash, answers, look = {}) {
     if (shot) await p.page.screenshot({ path: `${shot}/today-recent.png`, fullPage: true });
     check("no page threw an error", p.errors.length === 0, p.errors.join("; "));
     await p.ctx.close();
+
+    console.log("Plan with no plan: the same recent runs, opening back to Plan");
+    p = await open(browser, "/plan", (key) => key === "GET plan" ? { json: { empty: true, assistant: "Claude", calendar: TODAY_RECENT.calendar,
+      lands: TODAY_RECENT.lands, ask: TODAY_RECENT.ask, recent: TODAY_RECENT.recent } } : null, shot ? { scale: 2 } : {});
+    await p.page.waitForSelector(".recent-run");
+    const planRows = await p.page.$$eval(".recent-run", (xs) => xs.map((x) => x.getAttribute("href")));
+    check("the rows under the empty plan, each run back to Plan", planRows.length === 3 && planRows[0] === "#/run/i1001?from=plan", JSON.stringify(planRows));
+    if (shot) await p.page.screenshot({ path: `${shot}/plan-recent.png`, fullPage: true });
+    check("no page threw an error", p.errors.length === 0, p.errors.join("; "));
+    await p.ctx.close();
   } finally {
     await browser.close();
   }

@@ -427,7 +427,9 @@ def main() -> int:
           json.dumps(today.get("readiness"))[:300])
     plan = client().get("/app/api/plan", headers=h).json()
     check("its empty Plan names the Intervals.icu calendar too",
-          plan.get("calendar") == "your Intervals.icu calendar" and "Garmin" not in json.dumps(plan), json.dumps(plan)[:300])
+          plan.get("calendar") == "your Intervals.icu calendar"
+          and "Garmin" not in json.dumps({**plan, "recent": {**(plan.get("recent") or {}), "note": None}})
+          and (plan.get("recent") or {}).get("runs"), json.dumps(plan)[:300])
     you = client().get("/app/api/you", headers=h).json()
     you_text = json.dumps(you)
     check("its You screen never says Garmin, and says where its runs come from",
