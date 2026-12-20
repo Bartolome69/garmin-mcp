@@ -75,6 +75,31 @@ GARMIN = {
 }
 
 
+def next_after_sunday() -> None:
+    """Dec 20: the week's last session, a Sunday long run, is run. Today's next session is next week's first,
+    as on the web app's Today, not nothing (the app then drew "Rest day" under the Done today card)."""
+    plan = native.Plan({"weeks": [
+        {"starts": MONDAY.isoformat(), "sessions": [session(1, 2, "Tempo", "tempo", 10.0, "done", 10.1, 901),
+                                                     session(2, 6, "Long run", "long", 22.0, "done", 20.1, 902)]},
+        {"starts": (MONDAY + timedelta(weeks=1)).isoformat(),
+         "sessions": [session(3, 8, "Easy run", "easy", 8.0, "ahead"), session(4, 10, "Intervals", "intervals", 9.0, "ahead")]},
+    ]}, None, "extras-test", TODAY)
+    waiting = native._waiting(plan, TODAY)
+    check("after Sunday's long run, Today's next session is next week's first, not nothing",
+          bool(waiting) and waiting[0]["title"] == "Easy run" and waiting[0]["date"] == MONDAY + timedelta(days=8),
+          str([(s["title"], s["date"]) for s in waiting]))
+    before = native.Plan({"weeks": [{"starts": MONDAY.isoformat(), "sessions": [session(2, 6, "Long run", "long", 22.0, "ahead")]},
+                                    {"starts": (MONDAY + timedelta(weeks=1)).isoformat(), "sessions": [session(3, 8, "Easy run", "easy", 8.0, "ahead")]}]},
+                         None, "extras-test", TODAY)
+    check("before it is run, Sunday's long run is still today's session",
+          [s["title"] for s in native._waiting(before, TODAY)][:1] == ["Long run"])
+    check("a plan whose week 1 is still to come keeps to this week (Today says when it starts instead)",
+          native._waiting(plan, TODAY, this_week=True) == [])
+    over = native.Plan({"weeks": [{"starts": MONDAY.isoformat(), "sessions": [session(2, 6, "Long run", "long", 22.0, "done", 20.1, 902)]}]},
+                       None, "extras-test", TODAY)
+    check("with no session left in the plan, nothing is next", native._waiting(over, TODAY) == [])
+
+
 async def main() -> int:
     plan = native.Plan(GARMIN, None, "extras-test", TODAY)
     # Garmin lists the extra run under Friday too (a late-night run): it must not become the missed session's run.
@@ -133,6 +158,7 @@ async def main() -> int:
     check("a session still ahead sends no outcome", native._outcome_fields(s) == {}, str(native._outcome_fields(s)))
 
     await moved_week()
+    next_after_sunday()
 
     print("\nall checks passed" if not failures else f"\n{len(failures)} failed")
     return 1 if failures else 0

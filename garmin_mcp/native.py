@@ -1342,6 +1342,16 @@ def _ask_plan(summary: Any) -> dict[str, str] | None:
     return {"assistant": name, "url": links["chatgpt" if name == "ChatGPT" else "claude"]}
 
 
+def _waiting(plan: Plan, today: date, this_week: bool = False) -> list[dict[str, Any]]:
+    """The sessions still to run, today's first: Today's `session` is the first. Past this week too (Dec 20): it
+    stopped at Sunday, so once a week's last session was run (a Sunday long run) Today had nothing next and the
+    app drew a rest day under the run. The web app's Today (app._next) goes on to the next session. this_week
+    keeps to this week, for a plan whose week 1 is still to come (Today shows when it starts instead)."""
+    last = _monday(today) + timedelta(days=6) if this_week else date.max
+    return [s for s in plan.sessions if today <= s["date"] <= last and not s["done"] and s["type"] != "rest"
+            and str(s.get("status") or "") not in ("missed", "skipped")]
+
+
 async def today_payload(today: date, fresh: bool, coach: bool = False) -> dict[str, Any]:
     plan, ready, runs, device = await asyncio.gather(
         _plan(today), _readiness_view(today, fresh), _runs_since(today - timedelta(weeks=12), today), _device(),
@@ -1355,8 +1365,8 @@ async def today_payload(today: date, fresh: bool, coach: bool = False) -> dict[s
     kicker, title = _kicker_title(plan, today, summary)
     monday = _monday(today)
     sunday = monday + timedelta(days=6)
-    waiting = [s for s in plan.sessions if today <= s["date"] <= sunday and not s["done"] and s["type"] != "rest"
-               and str(s.get("status") or "") not in ("missed", "skipped")]
+    starts_later = _plan_start(plan, today, summary)
+    waiting = _waiting(plan, today, this_week=bool(starts_later))
     session = None
     if waiting:
         s = waiting[0]
@@ -1410,7 +1420,6 @@ async def today_payload(today: date, fresh: bool, coach: bool = False) -> dict[s
                         "days": days},
                # The one plan object: the same on Plan and on the onboarding reveal.
                "options": options, "plan": summary}
-    starts_later = _plan_start(plan, today, summary)
     if starts_later:
         payload["planStart"] = starts_later
     ask = _ask_plan(summary)

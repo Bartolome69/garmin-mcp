@@ -91,6 +91,9 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
   const xl = fontScale >= XL_FONT_SCALE;
   const ios = os === 'ios';
   const doneCard = !!vm.done && !!actions.openRun;
+  // A run recorded today (the Done today card, or the server's week strip marking today done): today is not a
+  // rest day, whatever comes next (Dec 20: a Sunday long run drew "Rest day" under its own Done today card).
+  const ranToday = !!vm.done || vm.week.days.some((d) => d.today && d.status === 'done');
   return (
     <ScrollView
       testID="today"
@@ -126,6 +129,7 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
         : vm.session ? null
           // No plan at all (the server sends askPlan only then): the ways to one, not a rest day (Dec 8).
           : vm.askPlan ? <NoPlanCard brand={brand} ask={vm.askPlan} onCreate={actions.createPlan} testID="today-no-plan" />
+          : ranToday ? null
           : <Card testID="session-card"><Text variant="t15" weight="semibold">Rest day</Text>
             <Text variant="t12" tone="muted">Nothing planned today. Rest counts toward your active week.</Text></Card>}
       {coach && (note?.when === 'before' || (!note && !vm.done)) ? <CoachNoteCard note={note} onAsk={actions.askCoach} /> : null}
