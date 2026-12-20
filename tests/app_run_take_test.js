@@ -109,11 +109,13 @@ async function open(browser, { chat = true, run }) {
     await page.goto(`http://localhost/app/#/run/${run.activity_id}?from=today`);
     await page.waitForSelector(".verdict", { timeout: 15000 });
     await page.waitForTimeout(300);
-    const text = await page.$eval("#run-feel", (el) => (el.querySelector(".take-text") || {}).textContent || null).catch(() => "(no take)");
+    // Option C (Dec 19): the take is the verdict's second line, no label; #run-feel holds How did that feel? and the button.
+    const text = await page.$eval(".run-take-line", (el) => el.textContent).catch(() => "(no take)");
     check(`${name}: the native app's words`, said(text) === TAKES[name], text);
-    check(`${name}: right under the verdict, with Ask the coach in it, before the stats`, await page.evaluate(() => {
+    check(`${name}: the verdict\'s second line, then Ask the coach, before the stats`, await page.evaluate(() => {
       const take = document.querySelector("#run-feel");
       const verdict = document.querySelector(".verdict");
+      if (!(verdict.nextElementSibling && verdict.nextElementSibling.matches(".run-take-line"))) return false;
       const after = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
       return after(verdict, take) && !!take.querySelector("[data-coach]") && document.querySelectorAll("[data-coach]").length === 1;
     }));
