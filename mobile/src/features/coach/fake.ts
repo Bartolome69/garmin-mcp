@@ -18,7 +18,7 @@ import { sampleRace } from '../sample/race';
 import { rawRuns, sampleRunOf } from '../sample/runs';
 import { sampleToday } from '../sample/today';
 import type { SessionType } from '../today/model';
-import { type CoachApi, type KnownAnswer, type KnownLine, type ReplyFeedback, type SendBody, type ThreadAnswer } from './api';
+import { type CoachApi, type Consent, type KnownAnswer, type KnownLine, type ReplyFeedback, type SendBody, type ThreadAnswer } from './api';
 import { MAX_CHARS, MAX_LINES, oneLine, personaKnown, type MemoryKind } from './memory';
 import type { FeelLevel, Followup, RunFeel, ServerMessage } from './model';
 import { ERROR_WORDS, type CoachEvent } from './sse';
@@ -178,6 +178,8 @@ export type FakeCoachOptions = {
   memoryOffline?: boolean;
   /** Follow-up chips under each reply, and "How did that feel?" under a run's, as the server sends them (Dec 18). Off: none. */
   followups?: boolean;
+  /** The server's answer about the Coach's AI (Dec 20); absent, the fake says nothing, as an older server. */
+  consent?: Consent;
 };
 
 /** What the sample's coach knows: the persona's lines by kind, and one the coach saved (no kind). Synthetic. */
@@ -214,8 +216,12 @@ export class FakeCoach implements CoachApi {
   offlineThread: boolean;
   clearFails: boolean;
   private found: Efforts;
+  consentState: Consent | undefined;
+  /** Every answer given to the consent question. */
+  consents: boolean[] = [];
 
   constructor(o: FakeCoachOptions = {}) {
+    this.consentState = o.consent ? { ...o.consent } : undefined;
     this.messages = [...(o.messages ?? [])];
     this.starters = o.starters ?? starters();
     this.failures = [...(o.failures ?? [])];
@@ -234,7 +240,14 @@ export class FakeCoach implements CoachApi {
 
   async thread(): Promise<ThreadAnswer> {
     if (this.offlineThread) throw new Offline();
-    return { messages: this.messages.map((m) => ({ ...m })), starters: this.starters };
+    return { messages: this.messages.map((m) => ({ ...m })), starters: this.starters,
+      ...(this.consentState ? { consent: { ...this.consentState } } : {}) };
+  }
+
+  async consent(agree: boolean): Promise<Consent> {
+    this.consents.push(agree);
+    this.consentState = { ...(this.consentState ?? { company: 'Anthropic', model: 'Claude', version: 1 }), given: agree };
+    return { ...this.consentState };
   }
 
   async send(body: SendBody, onEvent: (e: CoachEvent) => void): Promise<void> {

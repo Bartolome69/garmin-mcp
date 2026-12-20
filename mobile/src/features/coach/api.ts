@@ -8,6 +8,9 @@
 //   POST /app/api/chat/feedback   {id, value: "up" | "down", reason?, note?}  (only with "down": reason is one of wrong,
 //                                 too_generic, too_long, didnt_answer; note is the runner's own words, at most 1000 characters)
 //   POST /app/api/chat/new        the pilot's fresh thread: the app's "Clear conversation"
+//   POST /app/api/chat/consent    {agree: boolean} (Dec 20): the runner's answer to the Coach sending their data to the AI
+//                                 provider the server names; answers {consent}. GET /chat carries `consent` too, and a send
+//                                 without a yes is refused 403 {code: "consent", consent}. An older server sends none.
 //   POST /app/api/chat/handoff    {id, target: "plan_builder" | "llm"}: a handoff button was tapped (counted, nothing else)
 //   GET  /app/api/chat/feel?activity_id=  how a run felt (Dec 18): {feel: {activity_id, level, note}}, level null when unsaid
 //   POST /app/api/chat/feel       {activity_id, level: easy | ok | hard | very_hard, note?, where: run | coach}: kept per
@@ -46,7 +49,12 @@ import { createSseParser, toEvent, type CoachEvent } from './sse';
 
 export const CHAT = '/app/api/chat';
 
-export type ThreadAnswer = { messages: ServerMessage[]; starters: string[] };
+/**
+ * Whether the runner agreed to the Coach sending their messages and training data to the AI provider (Apple guideline
+ * 5.1.2(i), Dec 20), and who that is: company "Anthropic", model "Claude". privacy: the policy's Coach section.
+ */
+export type Consent = { given: boolean; company: string; model: string; version: number; privacy?: string };
+export type ThreadAnswer = { messages: ServerMessage[]; starters: string[]; consent?: Consent | null };
 /** followup: the kind of the chip tapped (Dec 18), sent with starter true; the server checks it against the words. */
 export type SendBody = { text: string; starter?: boolean; followup?: string; context?: ContextTag | null };
 export type Decision = 'decline' | 'applied';
@@ -90,6 +98,8 @@ export interface CoachApi {
   keep?(id: string): Promise<{ status: string; message?: string }>;
   /** A handoff's button was tapped (coach_handoff_clicked). Optional: a stand-in without it counts nothing. */
   handoff?(id: string, target: HandoffTarget): Promise<void>;
+  /** Keep (true) or take back (false) the answer to the Coach using the provider's AI. Optional: a stand-in never asks. */
+  consent?(agree: boolean): Promise<Consent>;
   /** How a run felt (Dec 18). Optional: a stand-in without it draws no feel input. */
   getFeel?(activityId: string): Promise<RunFeel>;
   saveFeel?(activityId: string, level: FeelLevel, note: string, where: 'run' | 'coach'): Promise<RunFeel>;
@@ -101,6 +111,11 @@ const known = (a: ServerLines): KnownAnswer => ({
   lines: (a.lines ?? []).filter((l) => typeof l.text === 'string').map((l) => ({ id: String(l.id), text: l.text, kind: kindOf(l.kind) })),
   maxLines: a.max_lines ?? 12,
 });
+
+/** The server refused a send because the runner hasn't agreed to the Coach using the provider's AI (403 code consent). */
+export class ConsentNeeded extends ApiError {
+  constructor(readonly consent: Consent, message: string) { super(message, 403, false); }
+}
 
 /** The server says this person has no Coach (the same 404 as an unknown route). */
 export class CoachUnavailable extends ApiError {
@@ -163,8 +178,9 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
         }
         if (res.status === 401) throw new NotSignedIn();
         if (!res.ok) {
-          const answer = await res.json().catch(() => ({})) as { error?: string; code?: string };
+          const answer = await res.json().catch(() => ({})) as { error?: string; code?: string; consent?: Consent };
           if (res.status === 404) throw new CoachUnavailable();
+          if (answer.code === 'consent' && answer.consent) throw new ConsentNeeded(answer.consent, answer.error ?? '');
           throw new ApiError(answer.error ?? 'Daash didn’t answer. Try again in a moment.', res.status, false);
         }
         await readStream(res, onEvent).catch((err) => { throw controller.signal.aborted ? new TimedOut() : err instanceof Error ? err : new Offline(); });
@@ -181,6 +197,7 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
       await postJson(`${CHAT}/feedback`, { id: Number(id), value, ...(reason ? { reason } : {}), ...(note ? { note } : {}) });
     },
     clear: async () => { await postJson(`${CHAT}/new`, {}); },
+    consent: async (agree) => (await postJson<{ consent: Consent }>(`${CHAT}/consent`, { agree })).consent,
     knows: async () => known(await getJson<ServerLines>(`${CHAT}/memory`)),
     forgetLine: async (id) => known(await deleteJson<ServerLines>(`${CHAT}/memory/${encodeURIComponent(id)}`)),
     addLine: async (text, kind, moved) => known(await postJson<ServerLines>(`${CHAT}/memory/add`, { text, ...(kind ? { kind } : {}), ...(moved ? { moved: true } : {}) })),

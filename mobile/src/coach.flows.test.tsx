@@ -21,6 +21,7 @@ import type { ReactNode } from 'react';
 
 import TabsLayout from './app/(tabs)/_layout';
 import CoachClear from './app/(tabs)/coach/clear';
+import CoachConsent from './app/(tabs)/coach/consent';
 import CoachFilter from './app/(tabs)/coach/filter';
 import CoachIndex from './app/(tabs)/coach/index';
 import CoachLayout from './app/(tabs)/coach/_layout';
@@ -44,7 +45,7 @@ import WatchConfirm from './app/watch/confirm';
 import { setAnalyticsSink } from './analytics/analytics';
 import { NotSignedIn } from './api/client';
 import { numbersIn, numbersOfPayload } from './domain/replyGuard';
-import type { CoachApi } from './features/coach/api';
+import { ConsentNeeded, type CoachApi, type Consent } from './features/coach/api';
 import { STOPPED } from './features/coach/CoachProvider';
 import { localToday } from './data/today';
 import { coachWorkout, FakeCoach, readinessChoice, travelWords } from './features/coach/fake';
@@ -95,7 +96,7 @@ function app(coach: CoachApi, garmin = new FakeGarmin(), flags: Flags = ON) {
     '(tabs)/plan/_layout': PlanLayout, '(tabs)/plan/index': PlanIndex, '(tabs)/plan/builder': PlanBuilder,
     '(tabs)/plan/run/[id]': PlanRun, '(tabs)/plan/session/[id]': PlanSession,
     '(tabs)/coach/_layout': CoachLayout, '(tabs)/coach/index': CoachIndex, '(tabs)/coach/menu': CoachMenu,
-    '(tabs)/coach/filter': CoachFilter, '(tabs)/coach/clear': CoachClear, '(tabs)/coach/why': CoachWhy,
+    '(tabs)/coach/filter': CoachFilter, '(tabs)/coach/clear': CoachClear, '(tabs)/coach/why': CoachWhy, '(tabs)/coach/consent': CoachConsent,
     '(tabs)/coach/new-week': CoachNewWeek,
     '(tabs)/you/_layout': YouLayout, '(tabs)/you/index': YouIndex, '(tabs)/you/memory': YouMemory,
     '(tabs)/you/memory-edit': YouMemoryEdit, '(tabs)/you/memory-clear': YouMemoryClear,
@@ -447,6 +448,72 @@ describe('7b. Signed out', () => {
     expect(screen.queryByTestId('button-Send again')).toBeNull();
     await fireEvent.changeText(screen.getByTestId('composer'), 'Hello');
     expect(screen.getByTestId('coach-send').props.accessibilityState).toEqual({ disabled: true });
+  });
+});
+
+describe('7c. Asked before anything goes to the AI (Dec 20, Apple 5.1.2(i))', () => {
+  const NO: Consent = { given: false, company: 'Anthropic', model: 'Claude', version: 1, privacy: 'https://garmin.daash.run/privacy/#coach' };
+  function withConsent(fake: FakeCoach, start: Consent, refuseFirst = false) {
+    const answers: boolean[] = [];
+    let current = start;
+    let refuse = refuseFirst;
+    const api: CoachApi = {
+      thread: async () => ({ ...(await fake.thread()), consent: current }),
+      decide: (i, d) => fake.decide(i, d), feedback: (i, v) => fake.feedback(i, v), clear: () => fake.clear(),
+      send: async (body, onEvent) => {
+        if (refuse) { refuse = false; throw new ConsentNeeded(NO, 'Agree first.'); }
+        return fake.send(body, onEvent);
+      },
+      consent: async (agree) => { answers.push(agree); current = { ...current, given: agree }; return current; },
+    };
+    return { api, answers };
+  }
+
+  it('a first message opens the question, naming Anthropic and Claude; Not now sends nothing and keeps nothing', async () => {
+    const fake = new FakeCoach();
+    const { api, answers } = withConsent(fake, NO);
+    await openCoach(api);
+    await ask('How’s my week?');
+    const sheet = await screen.findByTestId('coach-consent-sheet');
+    expect(within(sheet).getByText(/to Anthropic, whose Claude AI writes the replies/)).toBeTruthy();
+    expect(within(sheet).getByText(/heart rate, sleep/)).toBeTruthy();
+    expect(within(sheet).getByTestId('coach-consent-privacy')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('coach-consent-not-now'));
+    await waitFor(() => expect(screen.queryByTestId('coach-consent-sheet')).toBeNull());
+    expect(fake.sent).toHaveLength(0);
+    expect(answers).toEqual([]);
+  });
+
+  it('Agree keeps the yes, then sends the message that was waiting; the next message just goes', async () => {
+    const fake = new FakeCoach();
+    const { api, answers } = withConsent(fake, NO);
+    await openCoach(api);
+    await ask('How’s my week?');
+    await fireEvent.press(await screen.findByTestId('coach-consent-agree'));
+    await waitFor(() => expect(fake.sent).toHaveLength(1));
+    expect(answers).toEqual([true]);
+    expect(fake.sent[0].text).toBe('How’s my week?');
+    await waitFor(() => expect(screen.queryByTestId('coach-consent-sheet')).toBeNull());
+  });
+
+  it('a send the server refuses for consent (taken back on another device) asks again, and nothing is marked failed', async () => {
+    const fake = new FakeCoach();
+    const { api } = withConsent(fake, { ...NO, given: true }, true);
+    await openCoach(api);
+    await ask('And the tempo?');
+    expect(await screen.findByTestId('coach-consent-sheet')).toBeTruthy();
+    expect(screen.queryByTestId(/^not-sent-/)).toBeNull();
+    await fireEvent.press(screen.getByTestId('coach-consent-agree'));
+    await waitFor(() => expect(fake.sent).toHaveLength(1));
+    expect(fake.sent[0].text).toBe('And the tempo?');
+  });
+
+  it('an older server that says nothing about consent never asks', async () => {
+    const fake = new FakeCoach();
+    await openCoach(fake);
+    await ask('How’s my week?');
+    await waitFor(() => expect(fake.sent).toHaveLength(1));
+    expect(screen.queryByTestId('coach-consent-sheet')).toBeNull();
   });
 });
 

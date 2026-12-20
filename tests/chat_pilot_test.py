@@ -408,9 +408,13 @@ def context_checks() -> None:
                                                       "get_progress", "get_shoes"} <= set(chat_pilot.READS))
 
 
-def person(client: TestClient, email: str) -> tuple[str, dict]:
+def person(client: TestClient, email: str, agree: bool = True) -> tuple[str, dict]:
+    """A signed-in person. They have agreed to the Coach using the provider's AI unless agree is False
+    (consent_checks walks bart through being asked)."""
     user_token = store.save_user(session_mod.mask_email(email), '{"di_token": "x"}',
                                  email_hash=store.email_fingerprint(email), email=email)
+    if agree:
+        chat_pilot.save_consent(store.email_fingerprint(email), True)
     token = secrets.token_urlsafe(24)
     store.save_oauth_token(token, kind="access", client_id="daash-app", subject=user_token, scopes="",
                            resource=None, expires_at=int(time.time()) + 3600)
@@ -490,6 +494,43 @@ def sent_day_checks() -> None:
     kept = chat_pilot._recent(old + rows, 7, now)
     check("the model reads the last 7 days of the conversation, not older", kept == rows and chat_pilot.env()["context_days"] == 7, kept)
     check("0 days keeps it all", chat_pilot._recent(old + rows, 0, now) == old + rows)
+
+
+def consent_checks(client: TestClient, bart: dict) -> None:
+    """Dec 20, Apple guideline 5.1.2(i): nothing goes to the AI provider until the runner has agreed, named."""
+    opened = client.get("/app/api/chat", headers=bart).json()
+    check("the thread says the Coach hasn't been agreed to yet, naming who gets the data",
+          {k: v for k, v in (opened.get("consent") or {}).items() if k != "privacy"} == {"given": False, "company": "Anthropic", "model": "Claude", "version": 1}
+          and opened["consent"]["privacy"].endswith("#coach"), str(opened.get("consent")))
+    before = len(SENT_KINDS("chat_response"))
+    use_script([{"text": "never"}])
+    r = client.post("/app/api/chat/send", headers=bart, json={"text": "How was my week?"})
+    check("a send before agreeing is refused with code consent, and never reaches the model",
+          r.status_code == 403 and r.json().get("code") == "consent" and r.json()["consent"]["given"] is False
+          and len(SENT_KINDS("chat_response")) == before, r.text[:200])
+    check("counted as coach_consent_needed", len(posted("coach_consent_needed")) >= 1)
+    r = client.post("/app/api/chat/consent", headers=bart, json={"agree": "yes"})
+    check("an answer that isn't true or false is refused", r.status_code == 400 and r.json()["code"] == "agree")
+    r = client.post("/app/api/chat/consent", headers={**bart, "X-Daash-Platform": "ios"}, json={"agree": True})
+    check("agreeing is kept and answered", r.status_code == 200 and r.json()["consent"]["given"] is True, r.text)
+    e = posted("coach_ai_consent")[-1]["properties"]
+    check("counted as coach_ai_consent, with the answer and the provider", e.get("agree") is True and e.get("provider") == "anthropic", str(e))
+    check("the thread shows it", client.get("/app/api/chat", headers=bart).json()["consent"]["given"] is True)
+    fp = store.email_fingerprint("bart@example.com")
+    check("kept with the native app's preferences (deleted with the account)",
+          store.native_prefs(fp).get(chat_pilot.CONSENT_KEY, {}).get("provider") == "anthropic")
+    os.environ["CHAT_PROVIDER"] = "openai"
+    try:
+        check("a different provider asks again, naming the new one",
+              {k: v for k, v in client.get("/app/api/chat", headers=bart).json()["consent"].items() if k != "privacy"}
+              == {"given": False, "company": "OpenAI", "model": "GPT", "version": 1})
+    finally:
+        os.environ.pop("CHAT_PROVIDER", None)
+    r = client.post("/app/api/chat/consent", headers=bart, json={"agree": False})
+    check("taking it back is kept", r.status_code == 200 and r.json()["consent"]["given"] is False and not chat_pilot.consent_given(fp))
+    check("and the send is refused again", client.post("/app/api/chat/send", headers=bart, json={"text": "Hi"}).status_code == 403)
+    client.post("/app/api/chat/consent", headers=bart, json={"agree": True})
+    check("agreeing again lets the Coach answer", chat_pilot.consent_given(fp))
 
 
 def out_of_room_checks(client: TestClient, bart: dict) -> None:
@@ -1348,7 +1389,7 @@ def main() -> int:
     ask_checks()
     crew_unit_checks()
     client = TestClient(hosted.build_app(), base_url="http://localhost")
-    bart_token, bart = person(client, "bart@example.com")
+    bart_token, bart = person(client, "bart@example.com", agree=False)
     other_token, other = person(client, "someone@example.com")
     third_token, third = person(client, "third@example.com")
     bart_id = analytics.distinct_id(store.email_fingerprint("bart@example.com"))
@@ -1419,6 +1460,7 @@ def main() -> int:
           opened.status_code == 200 and opened.json()["messages"] == [] and len(opened.json()["starters"]) >= 4,
           opened.text[:200])
     check("chat_opened is counted", len(posted("chat_opened")) == 2)
+    consent_checks(client, bart)
 
     # -- a plain read and the system prompt ----------------------------------------------
     server.get_activities = counted_get_activities

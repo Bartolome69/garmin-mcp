@@ -71,6 +71,9 @@ fake_garmin._FakeHttp.dumps = lambda self: '{"di_token": "x"}'
 session_mod.build_client = lambda **_: DEMO
 
 import garmin_mcp.hosted as hosted  # noqa: E402
+from garmin_mcp import chat_pilot as _chat_consent  # noqa: E402
+# Everyone here has agreed to the Coach using the provider's AI; asking is chat_pilot_test's consent_checks.
+_chat_consent.consent_given = lambda person: True
 from garmin_mcp import analytics, native, oauth, store  # noqa: E402
 from garmin_mcp.domain import workout as workout_rules  # noqa: E402
 from garmin_mcp import server as server_mod  # noqa: E402

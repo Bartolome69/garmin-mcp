@@ -50,6 +50,9 @@ import anyio  # noqa: E402
 
 from garmin_mcp import hosted, intervals_signup, native, oauth, official, providers, server, store  # noqa: E402
 from garmin_mcp import session as session_mod  # noqa: E402
+from garmin_mcp import chat_pilot as _chat_consent  # noqa: E402
+# Everyone here has agreed to the Coach using the provider's AI; asking is chat_pilot_test's consent_checks.
+_chat_consent.consent_given = lambda person: True
 from garmin_mcp.providers import intervals  # noqa: E402
 from starlette.testclient import TestClient  # noqa: E402
 
