@@ -7,7 +7,7 @@
     DEMO_CHAT=1 CHAT_API_KEY=... ...                # the chat pilot's tab, for the demo runner
 
 It is the real hosted server, with OAuth on, and only the Garmin client
-swapped for tests/demo_garmin.py, so the app's sign-in, its API and every
+swapped for garmin_mcp/demo/garmin.py, so the app's sign-in, its API and every
 edit run through production code. It prints a link that is already signed in
 as the demo runner; signing in through the app's own button works too, with
 any email and password, and lands on the same demo account. Nothing here

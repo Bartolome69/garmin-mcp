@@ -20,7 +20,7 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, Callable
 
-from . import garmin_cache, tracing
+from . import garmin_cache, review_demo, tracing
 from .gate import GateError, gate, http_status, signins
 
 log = logging.getLogger(__name__)
@@ -306,6 +306,16 @@ class GarminSession:
     def _connect(self) -> Any:
         email, password = credentials()
         tokenstore, had_session = self._resolve_tokenstore()
+        if review_demo.is_marker(tokenstore):
+            # The store reviewers' demo account (review_demo.py): never Garmin.
+            if not review_demo.enabled():
+                self._lapsed()
+                raise GarminAuthError(self._reconnect_hint or "The demo account is closed.")
+            self._client = review_demo.client()
+            self._source = "review demo"
+            self._saved_blob = review_demo.MARKER
+            self._connected_at = time.time()
+            return self._client
         if not had_session and self._reconnect_hint:
             self._lapsed()
             raise GarminAuthError(self._reconnect_hint)
@@ -428,6 +438,9 @@ class GarminSession:
     def _view(self, client: Any) -> Any:
         """The client a call sees: its reads answered from the SQLite cache
         first (garmin_cache.py) when this is someone's hosted session."""
+        if self._source == "review demo":
+            # Made up each day, so nothing about it is worth keeping.
+            return client
         return garmin_cache.view(client, self._owner)
 
     def _call(self, fn: Callable[[Any], Any]) -> Any:
