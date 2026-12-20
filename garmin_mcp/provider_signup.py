@@ -26,8 +26,17 @@ New accounts are only ever made for a browser that may see the button (or with
 open); someone who already has an account of that provider can always sign back in.
 
 Events (no names, no usernames, no addresses): <name>_sign_in_started,
-<name>_declined, <name>_approved (new, refused), <name>_invite_opened,
-<name>_offer_shown, connector_connected with login_route <name>, consent_answered.
+<name>_declined, <name>_approved (new, refused), <name>_sign_in_failed (reason),
+<name>_invite_opened, <name>_offer_shown, connector_connected with login_route
+<name>, consent_answered.
+
+Tied together (Dec 20): before there is an account, a browser has no PostHog id,
+so every step of a sign-up (invite, offer, watch list and guide, sign-in started,
+approved, failed) goes out under a sign-up id of its own, "su-" and 32 random hex
+characters kept in a cookie (FUNNEL_COOKIE), and carries it as signup_id. When the
+account is connected, connector_connected carries the same signup_id and one
+$identify joins the sign-up id to the account's id, so the steps before belong to
+the person. The cookie then goes, so a second sign-up in that browser starts afresh.
 
 The connector a ProviderSignup drives has start_signup(flow) -> url,
 signup_flow(state) -> flow | None, finish_signup(state, code) ->
@@ -42,6 +51,8 @@ import hmac
 import html
 import logging
 import os
+import re
+import secrets
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -60,6 +71,53 @@ from .server import mcp
 log = logging.getLogger(__name__)
 
 INVITE_SECONDS = 365 * 86400
+
+# A sign-up's own id until it has an account (Dec 20): see the module notes.
+FUNNEL_COOKIE = "daash_signup"
+FUNNEL_SECONDS = 30 * 86400
+_FUNNEL = re.compile(r"^su-[0-9a-f]{32}$")
+
+
+def funnel_id(request: Request) -> str:
+    """This browser's sign-up id: from its cookie, else made now (and kept by keep_funnel_id)."""
+    held = request.cookies.get(FUNNEL_COOKIE, "")
+    if _FUNNEL.fullmatch(held):
+        return held
+    made = getattr(request.state, "daash_funnel", None)
+    if not made:
+        made = "su-" + secrets.token_hex(16)
+        request.state.daash_funnel = made
+    return made
+
+
+def keep_funnel_id(request: Request, response: Response) -> Response:
+    """Set the sign-up id's cookie on the response, when this request made one."""
+    made = getattr(request.state, "daash_funnel", None)
+    if made and request.cookies.get(FUNNEL_COOKIE) != made and not getattr(request.state, "daash_funnel_spent", False):
+        response.set_cookie(FUNNEL_COOKIE, made, max_age=FUNNEL_SECONDS, secure=request.url.scheme == "https",
+                            httponly=True, samesite="lax")
+    return response
+
+
+def held_funnel_id(request: Request | None) -> str | None:
+    """The sign-up id this browser already has, without making one."""
+    if request is None:
+        return None
+    held = request.cookies.get(FUNNEL_COOKIE, "") or getattr(request.state, "daash_funnel", None) or ""
+    return held if _FUNNEL.fullmatch(held) else None
+
+
+def funnel_event(event: str, request: Request, properties: dict[str, Any] | None = None) -> None:
+    """One step of a sign-up, under this browser's sign-up id (no person profile until it connects)."""
+    from . import hosted
+
+    signup = funnel_id(request)
+    analytics.capture_as(event, signup, hosted._with_source(request, {**(properties or {}), "signup_id": signup}))
+
+
+def _code(value: Any, fallback: str) -> str:
+    """A short lowercase code for an event (a reason, the provider's error word), or the fallback."""
+    return analytics.utm_value(str(value) if value is not None else "") or fallback
 
 
 @dataclass
@@ -139,8 +197,8 @@ class ProviderSignup:
         <p class=note>Daash reads your {self.reads_html}. {self.cant_html}</p>""")
         response.set_cookie(self.cookie, self._invite_mark(), max_age=INVITE_SECONDS,
                             secure=request.url.scheme == "https", httponly=True, samesite="lax")
-        analytics.capture(f"{self.name}_invite_opened", None, {"$process_person_profile": False})
-        return response
+        funnel_event(f"{self.name}_invite_opened", request)
+        return keep_funnel_id(request, response)
 
     def offer(self, request: Request, flow: str) -> str:
         """The "Continue with ..." block for the Connect page, or nothing."""
@@ -165,6 +223,9 @@ class ProviderSignup:
 
     async def start(self, request: Request) -> Response:
         """From the Connect page to the provider's sign-in, with the app's waiting request kept in its state."""
+        return keep_funnel_id(request, await self._start(request))
+
+    async def _start(self, request: Request) -> Response:
         from . import hosted
 
         flow = request.query_params.get("flow", "")
@@ -177,13 +238,23 @@ class ProviderSignup:
         try:
             url = connector.start_signup(flow)
         except catalog.ConnectError as exc:
+            self.failed(request, "start_" + exc.reason)
             return self._not_connected(str(exc))
-        analytics.capture(f"{self.name}_sign_in_started", None, hosted._with_source(request, {}))
+        funnel_event(f"{self.name}_sign_in_started", request)
         return RedirectResponse(url, status_code=302)
+
+    def failed(self, request: Request, reason: str, **extra: Any) -> None:
+        """<name>_sign_in_failed: the sign-up didn't get through, and a code for why (Dec 20)."""
+        funnel_event(f"{self.name}_sign_in_failed", request,
+                     {"reason": _code(reason, "error"), **{k: v for k, v in extra.items() if v is not None}})
 
     async def callback(self, request: Request, connector: Any, state: str | None, code: str | None,
                        error: str | None) -> Response:
         """Back from the provider's page during a sign-up: find or make the account, then the Allow page."""
+        return keep_funnel_id(request, await self._callback(request, connector, state, code, error))
+
+    async def _callback(self, request: Request, connector: Any, state: str | None, code: str | None,
+                        error: str | None) -> Response:
         from . import hosted
 
         flow = connector.signup_flow(state) or ""
@@ -192,15 +263,18 @@ class ProviderSignup:
                 connector.finish_signup(state, None)  # forget the waiting state
             except catalog.ConnectError:
                 pass
-            analytics.capture(f"{self.name}_declined", None, hosted._with_source(request, {}))
+            funnel_event(f"{self.name}_declined", request,
+                         {"provider_error": _code(error, "other") if error else "no_code"})
             return self._not_connected(f"{self.label} didn't share access, so nothing changed and nothing was kept.",
                                        flow)
         try:
             flow, creds, external_id = await anyio.to_thread.run_sync(connector.finish_signup, state, code)
         except catalog.ConnectError as exc:
+            self.failed(request, exc.reason)
             return self._not_connected(str(exc), flow)
-        except Exception:  # noqa: BLE001 - the provider unreachable or answering oddly
+        except Exception as exc:  # noqa: BLE001 - the provider unreachable or answering oddly
             log.exception("finishing a %s sign-up failed", self.name)
+            self.failed(request, getattr(exc, "kind", None) or "error", error_type=type(exc).__name__)
             return self._not_connected(f"{self.label} couldn't be reached to finish signing in. "
                                        "Try again in a minute.", flow)
 
@@ -222,7 +296,7 @@ class ProviderSignup:
                 await anyio.to_thread.run_sync(connector.revoke, creds)
             except Exception:  # noqa: BLE001 - best effort
                 log.warning("revoking a refused %s sign-up failed", self.name, exc_info=True)
-            analytics.capture(f"{self.name}_approved", None, hosted._with_source(request, {"new": True, "refused": True}))
+            funnel_event(f"{self.name}_approved", request, {"new": True, "refused": True})
             return self._not_connected(f"Signing up with {self.label} isn't open yet, so no account was made.")
         elif (refusal := await self._refusal(creds, request, flow)) is not None:
             # A watch with its own, better route into Daash: nothing made, the grant revoked, and
@@ -231,8 +305,7 @@ class ProviderSignup:
                 await anyio.to_thread.run_sync(connector.revoke, creds)
             except Exception:  # noqa: BLE001 - best effort
                 log.warning("revoking a steered %s sign-up failed", self.name, exc_info=True)
-            analytics.capture(f"{self.name}_approved", None, hosted._with_source(
-                request, {"new": True, "refused": True, "steered": refusal[1]}))
+            funnel_event(f"{self.name}_approved", request, {"new": True, "refused": True, "steered": refusal[1]})
             words, label, href = refusal
             return hosted.page("Use your watch's own sign-in", f"""<h1>There&rsquo;s a better way in</h1>
                 <p>{html.escape(words)}</p>
@@ -246,10 +319,11 @@ class ProviderSignup:
             if after is not None:
                 # The weeks before, once, after the person is on their way.
                 later = BackgroundTask(anyio.to_thread.run_sync, after, user_token)
-        analytics.capture(f"{self.name}_approved", None, hosted._with_source(request, {"new": new}))
+        funnel_event(f"{self.name}_approved", request, {"new": new})
 
         staged = hosted.OAUTH_PROVIDER.stage(flow, user_token)
         if not staged:
+            self.failed(request, "request_expired", new=new)
             response = hosted._request_expired(flow)
             response.background = later
             return response
@@ -265,6 +339,7 @@ class ProviderSignup:
             self._consents.pop(consent_token, None)
             destination = hosted.OAUTH_PROVIDER.approve(consent_token)
             response = RedirectResponse(destination, status_code=303) if destination else hosted._consent_expired(flow)
+            _end_funnel(request, response)
         else:
             step = None
             if self.watch_step is not None:
@@ -380,9 +455,10 @@ class ProviderSignup:
         else:
             self._consents.pop(consent_token, None)
             destination = hosted.OAUTH_PROVIDER.deny(consent_token)
-        if destination:
-            return RedirectResponse(destination, status_code=303)
-        return hosted._consent_expired()
+        response = RedirectResponse(destination, status_code=303) if destination else hosted._consent_expired()
+        if allow:
+            _end_funnel(request, response)
+        return response
 
     def _connected(self, request: Request, user_token: str, parked: dict[str, Any], *, returning: bool) -> None:
         """connector_connected, for someone who came in with this provider."""
@@ -392,9 +468,17 @@ class ProviderSignup:
         destination = str(parked["params"].redirect_uri)
         app = (oauth.app_named(oauth.app_for_redirect(destination), parked.get("client_name"))
                if oauth.recognised_redirect(destination) else None)
-        analytics.capture("connector_connected", (user.email_hash if user else None) or None, hosted._with_source(
-            request, {"via": "oauth", "route": self.name, "login_route": self.name, "returning": returning,
-                      "reconnect": returning, **({"app": app, "ai_client": app} if app else {})}))
+        # Dec 20: the sign-up's steps so far are this person's. The account's id is the one its
+        # later events use (the email fingerprint, else the token), and the one $identify joins
+        # the sign-up id to it. No email goes with it: the profile gets none from this path.
+        signup = held_funnel_id(request)
+        analytics.capture("connector_connected", (user.email_hash if user else None) or user_token,
+                          hosted._with_source(request, {
+                              "via": "oauth", "route": self.name, "login_route": self.name, "returning": returning,
+                              "reconnect": returning, "account_provider": self.name,
+                              **({"signup_id": signup} if signup else {}),
+                              **({"app": app, "ai_client": app} if app else {})}),
+                          visitor=signup)
 
     def register(self) -> "ProviderSignup":
         """Add its two routes to the server, and list it for the Connect page and the callback."""
@@ -402,6 +486,13 @@ class ProviderSignup:
         mcp.custom_route(self.consent_path, methods=["POST"])(self.consent)
         SIGNUPS[self.name] = self
         return self
+
+
+def _end_funnel(request: Request, response: Response) -> None:
+    """Connected: the sign-up id is spent, so a later sign-up in this browser gets its own."""
+    request.state.daash_funnel_spent = True
+    if request.cookies.get(FUNNEL_COOKIE):
+        response.delete_cookie(FUNNEL_COOKIE)
 
 
 # Every provider that can be signed up with alone, by provider name, in the order offered.

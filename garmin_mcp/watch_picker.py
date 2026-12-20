@@ -32,7 +32,7 @@ from urllib.parse import quote
 from starlette.requests import Request
 from starlette.responses import Response
 
-from . import analytics
+from . import provider_signup
 from .server import mcp
 
 GUIDE_PATH = "/connect/watch/{brand}"
@@ -119,7 +119,7 @@ def picker(request: Request, flow: str) -> Response:
                   else "<span class=soon>Coming soon</span>")
         rows.append(f"<li><div class=who><strong>{html.escape(b.label)}</strong><span>{_subtitle(b, on)}</span></div>"
                     f"{action}</li>")
-    analytics.capture("watch_picker_shown", None, hosted._with_source(request, {"routes": sorted(on)}))
+    provider_signup.funnel_event("watch_picker_shown", request, {"routes": sorted(on)})
     return hosted.page("Which device do you use?", f"""{STYLE}
         <h1>Which device do you use?</h1>
         <p>Daash reads your runs from where your watch or bike computer keeps them. Pick yours and we&rsquo;ll
@@ -150,8 +150,8 @@ async def guide(request: Request) -> Response:
         where = f"the {html.escape(b.box)} box" if b.box else "the same box"
         tick = (f"<li>In {where}, tick <strong>Upload planned workouts</strong>, so the workouts Daash plans "
                 "reach your watch.</li>")
-    analytics.capture("watch_guide_shown", None, hosted._with_source(request, {"watch": b.key}))
-    return hosted.page(f"Connect your {b.label}", f"""{STYLE}
+    provider_signup.funnel_event("watch_guide_shown", request, {"watch": b.key})
+    return provider_signup.keep_funnel_id(request, hosted.page(f"Connect your {b.label}", f"""{STYLE}
         <h1>Connect your {name} through Intervals.icu</h1>
         <p>Daash reaches {reach} through Intervals.icu, a free training site. Your watch sends its runs
         there, and Daash reads them.</p>
@@ -166,7 +166,7 @@ async def guide(request: Request) -> Response:
         <p class=note>Connect your {name}&rsquo;s own app, not Strava: Intervals.icu can&rsquo;t pass on runs it
         got from Strava. New runs arrive as your watch syncs.</p>
         <a class=button href="/intervals/signup?flow={f}">Continue with Intervals.icu</a>
-        <p class=foot><a href="/connect?flow={f}">Choose another device</a></p>""")
+        <p class=foot><a href="/connect?flow={f}">Choose another device</a></p>"""))
 
 
 mcp.custom_route("/connect/watch/{brand}", methods=["GET"])(guide)

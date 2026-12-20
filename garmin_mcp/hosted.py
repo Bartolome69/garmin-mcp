@@ -1734,9 +1734,21 @@ def count_usage(person: str, tool_calls: int = 0, watch_sends: int = 0) -> None:
         write()
 
 
-def login_route(alone: bool) -> str:
-    """How Daash reads this account: Garmin's official API alone, or a Garmin Connect sign-in."""
+def login_route(alone: bool, route: str | None = None) -> str:
+    """How Daash reads this account: Garmin's official API alone, or a Garmin Connect sign-in.
+
+    `route` is users.route where the caller has it (store.route_of): an account signed up with a
+    provider alone (Intervals.icu, Suunto, Polar) is labelled with that provider, not "official"
+    (Dec 20: disconnects and first tool calls of Intervals.icu accounts read as Garmin sign-ins).
+    """
+    if route in store.PROVIDER_ROUTES:
+        return str(route)
     return "official" if alone else "password"
+
+
+def account_provider(user: store.User | None) -> str:
+    """Where this account's runs come from: garmin, intervals, suunto, polar. A word, for analytics."""
+    return str(user.default_provider or "garmin") if user is not None else "unknown"
 
 
 def hours_since_connect(user: store.User | None, now: float | None = None) -> float | None:
@@ -4166,8 +4178,8 @@ async def connect_form(request: Request) -> Response:
         # Dec 17: with another sign-up on, the watch comes first, so Garmin owners sign in with
         # Garmin, Suunto owners with Suunto, and the rest go through Intervals.icu with a guide.
         for name, _ in offered:
-            analytics.capture(f"{name}_offer_shown", None, _with_source(request, {}))
-        return watch_picker.picker(request, flow)
+            provider_signup.funnel_event(f"{name}_offer_shown", request)
+        return provider_signup.keep_funnel_id(request, watch_picker.picker(request, flow))
     if request.query_params.get("watch") == "garmin":
         # Chose Garmin in the list: Garmin's sign-in alone, with the way back to the list.
         suunto_offer = (f'<p class=foot><a href="/connect?flow={quote(flow, safe="")}">Not a Garmin? Choose '
@@ -4214,8 +4226,8 @@ async def connect_form(request: Request) -> Response:
         response.set_cookie(ROUTE_COOKIE, asked if asked in ROUTES else route, max_age=30 * 86400,
                             secure=True, httponly=True, samesite="lax")
     for name, _ in offered:
-        analytics.capture(f"{name}_offer_shown", None, _with_source(request, {}))
-    return provider_signup.with_offer(response, suunto_offer)
+        provider_signup.funnel_event(f"{name}_offer_shown", request)
+    return provider_signup.keep_funnel_id(request, provider_signup.with_offer(response, suunto_offer))
 
 
 def _signup_route(request: Request) -> tuple[str, bool]:
@@ -5554,7 +5566,11 @@ async def forget_person(token: str, via: str = "disconnect_page") -> bool:
     _drop_session(token)
     gone = await store.store_async(store.get_user, token)
     # Read before the row goes: afterwards there is nothing left to say which route it was.
-    route = login_route(not (await store.store_async(store.has_connect, token))) if gone is not None else ""
+    if gone is not None:
+        stored_route = await store.store_async(store.route_of, token)
+        route = login_route(stored_route in store.NO_CONNECT_ROUTES, stored_route)
+    else:
+        route = ""
     if gone is not None and official.configured():
         # Garmin's official link goes too, told to Garmin as well as deleted here.
         await anyio.to_thread.run_sync(official.disconnect, token)
@@ -5586,7 +5602,8 @@ async def forget_person(token: str, via: str = "disconnect_page") -> bool:
         await store.store_async(store.forget_native, gone.email_hash, token)
         # And every sign-in to it: Claude, ChatGPT and the app alike.
         await store.store_async(store.delete_tokens_for_subject, token, reason="disconnected")
-        analytics.disconnected(gone.email_hash or token, via, route, "everything", gone.created_at)
+        analytics.disconnected(gone.email_hash or token, via, route, "everything", gone.created_at,
+                               provider=account_provider(gone))
     return removed
 
 
@@ -6886,11 +6903,13 @@ class SessionBinding:
                 _TOUCHED.pop(user_token, None)
                 first = False
             if first:
+                stored_route = await _db(store.route_of, user_token)
                 analytics.capture(
                     "first_tool_call",
                     user.email_hash or user_token,
                     {"account": user.email_masked,
-                     "login_route": login_route(not await _db(store.has_connect, user_token)),
+                     "login_route": login_route(stored_route in store.NO_CONNECT_ROUTES, stored_route),
+                     "account_provider": account_provider(user),
                      **({"client": app, "ai_client": app} if app else {}),
                      "hours_since_connect": hours_since_connect(user)},
                 )
@@ -6902,7 +6921,7 @@ class SessionBinding:
                 "connector_used",
                 user.email_hash or user_token,
                 {"account": user.email_masked, "day": today, **({"app": app, "ai_client": app} if app else {}),
-                 },
+                 "account_provider": account_provider(user)},
             )
 
         token = use_session(session_for(user_token))

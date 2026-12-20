@@ -1,0 +1,211 @@
+"""What PostHog hears from a sign-up with Intervals.icu alone (provider_signup.py, Dec 20).
+
+Runs against the same stand-in Intervals.icu as tests/intervals_signup_test.py
+(imported from it: nothing reaches the internet, every event lands in a list).
+
+What has to hold:
+- every step of one browser's sign-up (invite, offer, watch list, guide, sign-in
+  started, approved) goes out under one sign-up id ("su-" + 32 hex), kept in a
+  cookie and carried as signup_id, with no person profile;
+- connecting the account sends connector_connected under the account's own id
+  with the same signup_id, and one $identify joining the sign-up id to it, with
+  no email on it; the cookie then goes, so the next sign-up starts afresh;
+- a sign-up that fails on the way back records <provider>_sign_in_failed with a
+  reason code: Intervals.icu refusing the code, a state the server no longer
+  holds, Intervals.icu unreachable; a cancel records the provider's error word;
+- the account's first use and its deletion say intervals, not a Garmin route,
+  and carry account_provider; Garmin accounts keep their labels;
+- no email, athlete id or provider words in any of it.
+
+    .venv/bin/python tests/signup_analytics_test.py
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import secrets
+import sys
+import time
+from pathlib import Path
+from urllib.parse import quote
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from tests import intervals_signup_test as su  # noqa: E402  (the stand-in, the app and the sign-up helpers)
+
+from garmin_mcp import analytics, hosted, provider_signup, store  # noqa: E402
+from garmin_mcp.providers import intervals  # noqa: E402
+
+base, check, failures = su.base, su.check, su.failures
+SENT = base.SENT
+SIGNUP_ID = re.compile(r"^su-[0-9a-f]{32}$")
+EMAIL = "funnel-runner@example.com"
+
+
+def since(mark: int, event: str | None = None) -> list[dict]:
+    time.sleep(0.3)  # events go out on threads
+    return [e for e in SENT[mark:] if event is None or e["event"] == event]
+
+
+def main() -> int:
+    claude_id = su.register(su.CLAUDE)
+    su.settings("invite", "cadence-77")
+
+    print("one browser's sign-up, step by step")
+    c = su.client()
+    mark = len(SENT)
+    r = c.get("/connect?intervals=cadence-77")
+    signup = r.cookies.get(provider_signup.FUNNEL_COOKIE, "")
+    check("the invite page sets a sign-up id cookie of the right shape", bool(SIGNUP_ID.fullmatch(signup)), signup)
+    opened = since(mark, "intervals_invite_opened")
+    check("intervals_invite_opened goes out under it, with signup_id, no person profile",
+          opened and opened[-1]["distinct_id"] == signup and opened[-1]["properties"].get("signup_id") == signup
+          and opened[-1]["properties"].get("$process_person_profile") is False, json.dumps(opened)[:400])
+
+    flow, verifier = su.start(claude_id, su.CLAUDE)
+    mark = len(SENT)
+    c.get(f"/connect?flow={quote(flow)}")
+    c.get(f"/connect/watch/coros?flow={quote(flow)}")
+    code, state = su.to_intervals(c, flow)
+    steps = {e["event"]: e for e in since(mark)}
+    wanted = ("intervals_offer_shown", "watch_picker_shown", "watch_guide_shown", "intervals_sign_in_started")
+    check("offer, watch list, guide and sign-in started all go out under the same sign-up id",
+          all(steps.get(n, {}).get("distinct_id") == signup and steps[n]["properties"].get("signup_id") == signup
+              for n in wanted), {n: steps.get(n, {}).get("distinct_id") for n in wanted})
+    check("the guide still says which watch", steps.get("watch_guide_shown", {}).get("properties", {}).get("watch") == "coros")
+
+    mark = len(SENT)
+    r = su.back(c, state)
+    approved = since(mark, "intervals_approved")
+    check("approved, a new account, under the same sign-up id",
+          approved and approved[-1]["distinct_id"] == signup and approved[-1]["properties"].get("new") is True,
+          json.dumps(approved)[:300])
+    who = (store.provider_users("intervals", "i42") or [""])[0]
+    mark = len(SENT)
+    r = c.post("/intervals/consent", data={"consent": su.consent_of(r.text), "decision": "allow", "email": EMAIL})
+    check("Allow: back to Claude", r.status_code == 303 and r.headers.get("location", "").startswith(su.CLAUDE))
+    account_id = analytics.distinct_id(store.get_user(who).email_hash)
+    connected = since(mark, "connector_connected")
+    check("connector_connected: the account's own id, the same signup_id, intervals throughout",
+          connected and connected[-1]["distinct_id"] == account_id
+          and connected[-1]["properties"].get("signup_id") == signup
+          and connected[-1]["properties"].get("login_route") == "intervals"
+          and connected[-1]["properties"].get("account_provider") == "intervals", json.dumps(connected)[:400])
+    identify = [e for e in since(mark, "$identify") if e["distinct_id"] == account_id]
+    check("one $identify joins the sign-up id to the account, with no email",
+          len(identify) == 1 and identify[0]["properties"].get("$anon_distinct_id") == signup
+          and "$set" not in identify[0]["properties"] and EMAIL not in json.dumps(identify),
+          json.dumps(identify)[:400])
+    set_cookie = ";".join(r.headers.get_list("set-cookie"))
+    check("the sign-up id cookie is cleared once connected",
+          f'{provider_signup.FUNNEL_COOKIE}=""' in set_cookie or f"{provider_signup.FUNNEL_COOKIE}=;" in set_cookie,
+          set_cookie)
+    c.cookies.delete(provider_signup.FUNNEL_COOKIE)
+    access = su.token_for(r.headers["location"], claude_id, su.CLAUDE, verifier)
+    check("the account works (Claude's token is its)", su.subject_of(access) == who)
+
+    print("a second sign-up in that browser starts afresh")
+    flow2, _ = su.start(claude_id, su.CLAUDE)
+    r = c.get(f"/connect?flow={quote(flow2)}")
+    fresh = r.cookies.get(provider_signup.FUNNEL_COOKIE, "")
+    check("a new sign-up id, not the spent one", bool(SIGNUP_ID.fullmatch(fresh)) and fresh != signup, fresh)
+
+    print("sign-ups that fail on the way back")
+    other = su.client()
+    other.get("/connect?intervals=cadence-77")
+    other_id = other.cookies.get(provider_signup.FUNNEL_COOKIE, "")
+    flow3, _ = su.start(claude_id, su.CLAUDE)
+    _, state3 = su.to_intervals(other, flow3)
+    mark = len(SENT)
+    r = su.back(other, state3, code="not-a-real-code")
+    failed = since(mark, "intervals_sign_in_failed")
+    check("Intervals.icu refusing the code: sign_in_failed, reason token_refused, same sign-up id",
+          failed and failed[-1]["properties"].get("reason") == "token_refused" and failed[-1]["distinct_id"] == other_id
+          and "Not connected" in r.text, json.dumps(failed)[:300])
+    check("no account was made", store.provider_users("intervals", "i42") == [who])
+
+    mark = len(SENT)
+    r = other.get("/app/connect/intervals/callback?code=good-code&state=" + quote(secrets.token_urlsafe(24)))
+    failed = since(mark, "intervals_sign_in_failed")
+    check("a state the server no longer holds (a deploy in between): reason state_unknown, the browser's sign-up seen",
+          failed and failed[-1]["properties"].get("reason") == "state_unknown"
+          and failed[-1]["properties"].get("signup_seen") is True and failed[-1]["distinct_id"] == other_id,
+          json.dumps(failed)[:300])
+
+    flow4, _ = su.start(claude_id, su.CLAUDE)
+    _, state4 = su.to_intervals(other, flow4)
+    real_exchange = intervals.IntervalsConnector._exchange
+
+    def unreachable(self, code, verifier, again):
+        raise intervals.Unreachable("Intervals.icu didn't answer.")
+    intervals.IntervalsConnector._exchange = unreachable
+    try:
+        mark = len(SENT)
+        r = su.back(other, state4)
+    finally:
+        intervals.IntervalsConnector._exchange = real_exchange
+    failed = since(mark, "intervals_sign_in_failed")
+    check("Intervals.icu unreachable: reason unreachable, the error's class, no words",
+          failed and failed[-1]["properties"].get("reason") == "unreachable"
+          and failed[-1]["properties"].get("error_type") == "Unreachable"
+          and "didn't answer" not in json.dumps(failed), json.dumps(failed)[:300])
+
+    flow5, _ = su.start(claude_id, su.CLAUDE)
+    _, state5 = su.to_intervals(other, flow5)
+    mark = len(SENT)
+    other.get(f"/app/connect/intervals/callback?error=access_denied&state={quote(state5)}")
+    declined = since(mark, "intervals_declined")
+    check("cancelled at Intervals.icu: declined with the provider's error word, same sign-up id",
+          declined and declined[-1]["properties"].get("provider_error") == "access_denied"
+          and declined[-1]["distinct_id"] == other_id, json.dumps(declined)[:300])
+    check("an odd error word is not passed on as it is",
+          provider_signup._code("You said <b>no</b>", "other") == "other")
+
+    print("first use and deletion are labelled intervals")
+    app_token = secrets.token_urlsafe(24)
+    store.save_oauth_token(app_token, kind="access", client_id="daash-app", subject=who, scopes="", resource=None,
+                           expires_at=int(time.time()) + 3600)
+    h = {"Authorization": f"Bearer {app_token}"}
+    mark = len(SENT)
+    su.client().get("/app/api/you", headers=h)
+    first = [e for e in since(mark, "first_tool_call") if e["distinct_id"] == account_id]
+    check("first_tool_call: login_route intervals, account_provider intervals",
+          first and first[-1]["properties"].get("login_route") == "intervals"
+          and first[-1]["properties"].get("account_provider") == "intervals", json.dumps(first)[:300])
+    used = [e for e in since(mark, "connector_used") if e["distinct_id"] == account_id]
+    check("connector_used carries account_provider", used and used[-1]["properties"].get("account_provider") == "intervals",
+          json.dumps(used)[:300])
+    mark = len(SENT)
+    r = su.client().post("/app/api/you/delete", headers=h, json={"confirm": "delete"})
+    gone = [e for e in since(mark, "connector_disconnected") if e["distinct_id"] == account_id]
+    check("deleting it: connector_disconnected says intervals, not official",
+          r.status_code == 200 and gone and gone[-1]["properties"].get("login_route") == "intervals"
+          and gone[-1]["properties"].get("account_provider") == "intervals"
+          and gone[-1]["properties"].get("via") == "app", json.dumps(gone)[:300])
+
+    print("Garmin accounts keep their labels")
+    check("a Garmin password account is still password", hosted.login_route(False, None) == "password")
+    check("a Garmin official account is still official", hosted.login_route(True, "official") == "official")
+    for name in store.PROVIDER_ROUTES:
+        check(f"a {name} account is {name}", hosted.login_route(True, name) == name)
+    check("account_provider defaults to garmin",
+          hosted.account_provider(store.User(user_token="t", email_masked="x", created_at=0)) == "garmin")
+
+    print("nothing personal")
+    everything = json.dumps(SENT)
+    check("no email address, athlete id or token in any event",
+          EMAIL not in everything and '"i42"' not in everything and "tok-1" not in everything)
+
+    base.HTTPD.shutdown()
+    print()
+    if failures:
+        print(f"{len(failures)} failed: {', '.join(failures)}")
+        return 1
+    print("all checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

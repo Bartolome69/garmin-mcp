@@ -259,6 +259,13 @@ async def oauth_callback(request: Request) -> Response:
     user_token = connector.claim(state)
     # The flag can have been turned off between leaving and coming back.
     if user_token is None or l not in visible_to(user_token):
+        if user_token is None and path is not None:
+            # Dec 20: a sign-up whose state this server no longer holds (a restart or deploy in
+            # between, or it waited too long) came back to nothing and recorded nothing. It can
+            # also be a Connect from You that went stale: the browser's sign-up id tells them apart.
+            path.failed(request, "state_unknown",
+                        provider_error=provider_signup._code(q.get("error"), "other") if q.get("error") else None,
+                        signup_seen=provider_signup.held_funnel_id(request) is not None)
         return _back_to_you("That sign-in took too long or didn't start here. Tap Connect to try again.")
     if q.get("error"):
         try:

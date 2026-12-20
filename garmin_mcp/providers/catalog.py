@@ -14,7 +14,15 @@ from typing import Any, Callable, Protocol
 
 
 class ConnectError(Exception):
-    """The provider refused the sign-in. The message is shown to the person as it is."""
+    """The provider refused the sign-in. The message is shown to the person as it is.
+
+    `reason` is a short code for analytics (Dec 20: a failed Intervals.icu sign-up recorded
+    nothing): never the words, which can name the provider's answer.
+    """
+
+    def __init__(self, message: str = "", reason: str = "refused") -> None:
+        super().__init__(message)
+        self.reason = reason
 
 
 class Connector(Protocol):
