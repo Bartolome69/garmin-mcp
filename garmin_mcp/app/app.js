@@ -753,6 +753,20 @@ function todayParts(d) {
     p.next = `<div class="card pad stack"><span class="strong">No sessions on ${esc(d.calendar || CAL())} yet.</span>
       <span class="meta">${ask.coach ? "Coach can build a plan with you." : `Ask ${esc(ask.name)} to build a plan with Daash.`} ${esc(d.lands || "It lands here and on your watch.")}</span>${ask.html}</div>`;
   }
+  if (d.recent) {
+    // Dec 20: with no plan, the runs done lately, newest first (they only showed beside a plan's sessions before).
+    // A run the run screen can open is a link; Intervals.icu's line about runs from Strava goes under the list.
+    const runs = d.recent.runs || [];
+    const row = (r) => {
+      const inner = `<span class="tick bg-${esc(r.colour || "easy")}">${ICON.check()}</span>
+        <span class="grow"><span class="kicker" style="font-size:11.5px">${esc((r.when || "").toUpperCase())}</span><span class="strong">${esc(r.name)}</span>${r.line ? `<span class="meta">${esc(r.line)}</span>` : ""}</span>`;
+      return r.activity_id
+        ? `<a class="row-button recent-run" href="#/run/${encodeURIComponent(r.activity_id)}?from=today">${inner}${ICON.right(18, "var(--muted)")}</a>`
+        : `<div class="row-button recent-run">${inner}</div>`;
+    };
+    p.recent = `<section class="stack" aria-label="Recent runs"><div class="section-head"><span class="section-title">Recent runs</span>${d.recent.source ? `<span class="src">from ${esc(d.recent.source)}</span>` : ""}</div>
+      ${runs.map(row).join("")}${d.recent.note ? `<div class="card pad meta">${esc(d.recent.note)}</div>` : ""}</section>`;
+  }
   if (d.crew) {
     p.crew = `<div class="card crew-line"><div class="faces">${d.crew.faces.map((f, i) => `<span class="face" style="background:${FACE[i % 4]}">${esc(f)}</span>`).join("")}</div>
       <span class="grow" style="gap:1px"><span style="font-size:14.5px;font-weight:600;line-height:1.3">${esc(d.crew.line)}</span><span class="meta" style="font-size:12.5px">${esc(d.crew.sub)}</span></span>
@@ -790,7 +804,7 @@ function coachCard() {
 
 function todayView(d) {
   const p = todayParts(d);
-  return [p.head, `<div id="race-slot" hidden></div>`, p.done, p.next, coachCard(), nudge(), p.crew, p.ready, p.week].filter(Boolean).join("");
+  return [p.head, `<div id="race-slot" hidden></div>`, p.done, p.next, coachCard(), nudge(), p.recent, p.crew, p.ready, p.week].filter(Boolean).join("");
 }
 
 // Desktop: three weeks as a calendar, the phone's cards on the right.
@@ -817,7 +831,7 @@ function calendarView(d) {
 
 function todayDesk(d) {
   const p = todayParts(d);
-  return `<div class="desk-today"><div class="desk-main">${d.empty ? p.head + p.next : calendarView(d)}</div>
+  return `<div class="desk-today"><div class="desk-main">${d.empty ? p.head + p.next + (p.recent || "") : calendarView(d)}</div>
     <aside class="desk-side">${[`<div id="race-slot" hidden></div>`, p.done, d.empty ? "" : p.next, coachCard(), p.ready, p.crew, p.verdict].filter(Boolean).join("")}</aside></div>`;
 }
 

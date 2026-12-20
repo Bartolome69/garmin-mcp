@@ -23,6 +23,14 @@ const TODAY = "2026-11-23";
 const todayEmpty = (first) => ({ today: TODAY, kicker: "MON 23 NOV", headline: "No plan on the calendar", empty: true, build: true, assistant: "ChatGPT",
   get_plan: { first, assistant: "ChatGPT", build: true, later: { date: "2026-12-14", said: "14 Dec", week: "2026-12-14" } },
   ask: { claude: "https://claude.ai/new?q=x", chatgpt: "https://chatgpt.com/?q=x" } });
+const TODAY_RECENT = { today: TODAY, kicker: "MON 23 NOV", headline: "No plan on the calendar", empty: true, assistant: "Claude",
+  calendar: "your Intervals.icu calendar", lands: "It lands here and on your Intervals.icu calendar, which sends it on to your device when that's turned on there.",
+  ask: { claude: "https://claude.ai/new?q=x", chatgpt: "https://chatgpt.com/?q=x" },
+  readiness: { head: "Steady today", tiles: [{ l: "Readiness", v: "Hold", note: "1 of 1 below usual" }, { l: "Sleep", v: "–", note: "No sleep data" }, { l: "HRV", v: "–", note: "No HRV" }], source: "From Intervals.icu" },
+  recent: { source: "Intervals.icu", note: "Intervals.icu can't share activities it got from Strava. Sync your watch to Intervals.icu directly to see them in Daash.",
+    runs: [{ activity_id: "i1001", name: "Morning run", when: "Sat 19 Dec · 07:05", line: "9.2 km · 5:14 /km · 48:10", colour: "easy" },
+      { activity_id: "i1002", name: "Evening ride", when: "Fri 18 Dec · 18:10", line: "24 km · 52:00", colour: "easy" },
+      { name: "Strength", when: "Thu 17 Dec · 12:00", line: "30:00", colour: "rec" }] } };
 const PLAN_EMPTY = { empty: true, build: true, assistant: "Claude", get_plan: { first: "app", assistant: "Claude", build: true } };
 const FORM = { km: 32, days: [1, 3, 5, 6], long_day: 6, race: { race: "half", date: "2027-03-14", name: "Big Half" } };
 const LINK = { prompt: "Use Daash to build me a training plan.", claude: "https://claude.ai/new?q=Use%20Daash", chatgpt: "https://chatgpt.com/?q=Use%20Daash",
@@ -130,6 +138,23 @@ async function open(browser, hash, answers, look = {}) {
         ["plan_form_step", { step: 2, screen: "plan", prefilled: true }], ["plan_form_step", { step: 3, screen: "plan" }]])
       && JSON.stringify(names.filter(([n]) => n === "plan_handoff_opened")) === JSON.stringify([["plan_handoff_opened", { assistant: "chatgpt", screen: "plan", race: "half" }]]),
       JSON.stringify(names));
+    check("no page threw an error", p.errors.length === 0, p.errors.join("; "));
+    await p.ctx.close();
+
+    // Dec 20: with no plan, Today still lists the runs done lately (an Intervals.icu account here), each
+    // opening its run, with Intervals.icu's line about the runs it can't share under them.
+    console.log("Today with no plan: the recent runs");
+    p = await open(browser, "/today", (key) => key === "GET today" ? { json: TODAY_RECENT } : null, shot ? { scale: 2 } : {});
+    await p.page.waitForSelector(".recent-run");
+    const rows = await p.page.$$eval(".recent-run", (xs) => xs.map((x) => ({ href: x.getAttribute("href"), text: x.textContent.replace(/\s+/g, " ").trim() })));
+    check("each run a row, newest first, with when and its figures", rows.length === 3 && rows[0].text.includes("SAT 19 DEC · 07:05")
+      && rows[0].text.includes("Morning run") && rows[0].text.includes("9.2 km · 5:14 /km · 48:10"), JSON.stringify(rows));
+    check("a run opens its run screen by its id; one the run screen can't open isn't a link",
+      rows[0].href === "#/run/i1001?from=today" && rows[2].href === null, JSON.stringify(rows));
+    check("the heading says where they're from, and the line about Strava sits under them",
+      (await p.page.textContent('[aria-label="Recent runs"] .src')) === "from Intervals.icu"
+      && (await p.page.textContent('[aria-label="Recent runs"] .card')).includes("from Strava"));
+    if (shot) await p.page.screenshot({ path: `${shot}/today-recent.png`, fullPage: true });
     check("no page threw an error", p.errors.length === 0, p.errors.join("; "));
     await p.ctx.close();
   } finally {

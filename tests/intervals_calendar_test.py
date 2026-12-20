@@ -244,6 +244,20 @@ def app_checks(who: str) -> None:
         as_account(who, app.plan_payload)
         check("a write through Daash: the months are read afresh",
               [c for c in STAND_IN.calls if c[1].endswith("/events")], str(STAND_IN.calls))
+        # Dec 20: no plan on the calendar still shows the runs done lately (newest first, each opens), and
+        # says plainly that the ones from Strava can't be shown.
+        EVENTS.clear()
+        intervals_calendar._MONTHS.clear()
+        t = as_account(who, app.today_payload)
+        recent = t.get("recent") or {}
+        runs = recent.get("runs") or []
+        check("Today with no plan: empty, with the recent runs, newest first, each opening by its Intervals.icu id",
+              t.get("empty") is True and [r.get("activity_id") for r in runs][:2] == ["i1001", "i1002"]
+              and "9.2 km" in (runs[0].get("line") or "") and runs[0].get("when")
+              and recent.get("source") == "Intervals.icu", json.dumps(t)[:700])
+        check("Today with no plan: the line about runs from Strava, not a run",
+              "Strava" in (recent.get("note") or "") and not any("16639341172" in str(r) for r in runs),
+              json.dumps(recent)[:500])
     finally:
         base.RUN_DAY = was
 
