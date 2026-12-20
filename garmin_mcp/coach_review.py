@@ -99,10 +99,27 @@ NOT_A_RUN_REVIEW = re.compile(
 WEEK_WORDS = re.compile(r"\b(this|my|the|last|next) week\b|\btraining going\b|\bam i on track\b|\bhow am i doing\b", re.I)
 
 
+_INTERVALS_ID = re.compile(r"i\d{1,15}")
+
+
+def run_id(value: Any) -> int | str | None:
+    """An activity id as the review keys it: Garmin's number, or Intervals.icu's "i" and digits (Dec 20: an
+    Intervals.icu account's runs carry "i123" ids, and int() of one failed every run review it asked for).
+    None for anything else."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value if value > 0 else None
+    text = str(value if value is not None else "").strip()
+    if text.isascii() and text.isdigit() and 0 < len(text) <= 15:
+        return int(text) or None
+    return text if _INTERVALS_ID.fullmatch(text) else None
+
+
 @dataclass(frozen=True)
 class ReviewAsk:
     """What a turn is about, decided before any model call."""
-    activity_id: int | None
+    activity_id: int | str | None
     day: date | None
     how: str   # "ask" (the run screen's Ask the coach) or "text" (typed)
 
@@ -113,13 +130,13 @@ def detect(text: str, ask: Mapping[str, Any] | None, starter: bool) -> ReviewAsk
         return None
     if ask:
         ctx = ask.get("context") or {}
-        if ctx.get("activity_id"):
+        if run_id(ctx.get("activity_id")) is not None:
             day = None
             try:
                 day = date.fromisoformat(str(ctx.get("date")))
             except ValueError:
                 pass
-            return ReviewAsk(int(ctx["activity_id"]), day, "ask")
+            return ReviewAsk(run_id(ctx["activity_id"]), day, "ask")
         return None
     said = (text or "").replace("\u2019", "'")
     if WEEK_WORDS.search(said) or NOT_A_RUN_REVIEW.search(said):
@@ -156,23 +173,23 @@ def _day_in(text: str, today: date) -> date | None:
     return None
 
 
-def resolve_latest(activities: Any, today: date, text: str = "", max_days: int = 3) -> int | None:
+def resolve_latest(activities: Any, today: date, text: str = "", max_days: int = 3) -> int | str | None:
     """The run to review when the message names none: from the activities the chat already read.
 
     Runs from the last `max_days` days only; a day named in the text ("yesterday", "Sunday") picks
     that day's run, else the most recent. None when no run is that recent.
     """
     rows = activities.get("activities") if isinstance(activities, Mapping) else None
-    found: list[tuple[date, str, int]] = []
+    found: list[tuple[date, str, int | str]] = []
     for a in rows or []:
-        if not isinstance(a, Mapping) or not _run_type(a.get("type")) or not a.get("activity_id"):
+        if not isinstance(a, Mapping) or not _run_type(a.get("type")) or run_id(a.get("activity_id")) is None:
             continue
         try:
             day = date.fromisoformat(str(a.get("start_local"))[:10])
         except ValueError:
             continue
         if 0 <= (today - day).days <= max_days:
-            found.append((day, str(a.get("start_local")), int(a["activity_id"])))
+            found.append((day, str(a.get("start_local")), run_id(a["activity_id"])))
     if not found:
         return None
     named = _day_in(text, today)
@@ -201,7 +218,7 @@ class Held:
 class Review:
     text: str
     parts: dict[str, Any] = field(default_factory=dict)
-    activity_id: int | None = None
+    activity_id: int | str | None = None
     chars: int = 0
     details: dict | None = None
     similar_calls: int = 0
@@ -228,7 +245,7 @@ class Review:
         return ",".join(out)
 
 
-async def read_details(activity_id: int) -> Any:
+async def read_details(activity_id: int | str) -> Any:
     return await server_mod.get_activity_details(activity_id)
 
 
@@ -236,10 +253,10 @@ async def read_workout(workout_id: Any) -> Any:
     return await server_mod.get_workout(int(workout_id))
 
 
-async def read_splits(activity_id: int) -> Any:
+async def read_splits(activity_id: int | str) -> Any:
     # The same cached read the run screen makes (app.py: today_splits), so an earlier session costs nothing
     # when its screen was opened.
-    aid = int(activity_id)
+    aid = run_id(activity_id)
     return await server_mod._read(("today_splits", aid), SIMILAR_TTL, lambda c: c.get_activity_splits(aid))
 
 
@@ -455,7 +472,9 @@ async def gather(rv: ReviewAsk, held: Held, *, person: str | None = None, today:
     if row and row.get("type") in LAP_TYPES:
         now = time.monotonic()
         for s in sims:
-            sid = int(s["activity_id"])
+            sid = run_id(s["activity_id"])
+            if sid is None:
+                continue
             kept = _SIMILAR.get((person, sid)) if person else None
             if kept and now - kept[0] < kept[2]:
                 if kept[1] is not None:
@@ -914,7 +933,7 @@ class _Block:
         self.parts["similar"] = len(self.sims)
         lines = [f"Last {len(self.sims)} {kind} session{'s' if len(self.sims) != 1 else ''} (newest first):"]
         for s in self.sims:
-            summ = (self.raw.get("similar") or {}).get(int(s["activity_id"]))
+            summ = (self.raw.get("similar") or {}).get(run_id(s["activity_id"]))
             lines.append("  " + self._sim_line(s, summ, per_rep))
         lines += self._against()
         return lines
@@ -947,7 +966,7 @@ class _Block:
     def _against(self) -> list[str]:
         sims = self.sims
         known = self.raw.get("similar") or {}
-        sim_reps = [(known.get(int(s["activity_id"])) or {}).get("reps") or [] for s in sims]
+        sim_reps = [(known.get(run_id(s["activity_id"])) or {}).get("reps") or [] for s in sims]
         sim_reps = [r for r in sim_reps if len(r) >= 1]
         if len(self.reps) >= 1 and sim_reps:
             unit = "reps" if len(self.reps) >= 2 else "work block"
@@ -981,7 +1000,7 @@ class _Block:
         if mine_hr and hrs:
             text += ", at " + _beats(mine_hr - _mean(hrs))
         out = [text + "."]
-        drifts = [(known.get(int(s["activity_id"])) or {}).get("drift") for s in sims]
+        drifts = [(known.get(run_id(s["activity_id"])) or {}).get("drift") for s in sims]
         drifts = [d for d in drifts if d is not None]
         if self.drift and drifts:
             big = sum(1 for d in drifts if d >= DRIFT_BPM)
