@@ -904,15 +904,17 @@ def main() -> int:
         done_ko = client.get("/official/callback?code=c&state=s", headers={**android, "accept-language": "ko-KR,ko;q=0.9"}).text
     finally:
         official.finish = real_finish
-    check("the connected page offers the Daash app, in a new tab, after the first asks",
-          "Connected to Garmin" in done and "Open your plan in the Daash app" in done
+    # Dec 21: one quiet line under the first prompts, not a button with home-screen steps.
+    check("the connected page has one quiet line to the Daash app, in a new tab, after the first asks",
+          "Connected to Garmin" in done and "Your plan is in the Daash app too." in done and ">Open the Daash app</a>" in done
           and 'href="https://daash.run/app?utm_source=connect&amp;utm_medium=official_page" target=_blank' in done
           and done.index("class=first-asks") < done.index("class=app-link"), done[-400:])
-    check("with the Android steps on an Android phone, and its taps counted as official_page",
-          "open it in Chrome" in done and "Safari" not in done.split("class=app-link-block")[1]
-          and 'surface: "official_page"' in done)
+    check("no button or home-screen steps any more, and its taps still counted as official_page",
+          "Open your plan in the Daash app" not in done and "open it in Chrome" not in done
+          and "Add to Home Screen" not in done and "border-radius:999px" not in done.split("class=app-link")[1][:300]
+          and 'sendBeacon("/connect/app-link"' in done and 'surface: "official_page"' in done)
     check("in Korean for a Korean browser, with no language switch (its links would replay Garmin's code)",
-          "Daash 앱에서 내 훈련 계획 열기" in done_ko and "Garmin에 연결됐어요" in done_ko and "<html lang=ko>" in done_ko
+          "훈련 계획은 Daash 앱에서도 볼 수 있어요." in done_ko and ">Daash 앱 열기</a>" in done_ko and "Garmin에 연결됐어요" in done_ko and "<html lang=ko>" in done_ko
           and "class=langs" not in done_ko and "code=c" not in done_ko)
 
     print("\nwhen Garmin says no")

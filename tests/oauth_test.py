@@ -267,35 +267,27 @@ async def main() -> int:
     check("the app's client lists the web callback first, as before, then the phone's",
           registered_app.get("redirect_uris") == [web, native], str(registered_app.get("redirect_uris")))
 
-    # Dec 12: after Garmin's sign-in, Claude and ChatGPT's Allow page says Daash has its own app,
-    # under Allow and Cancel, opening in a new tab so Allow still works.
+    # Dec 12 to Dec 21 the Allow page after Garmin's sign-in carried an app button. Dec 21: gone, so
+    # nothing competes with Allow or with going back to the chat; the app comes after the first workout.
     def garmin_consent(redirect: str, name: str, client: str = "c", system: str = "") -> str:
         parked = {"params": SimpleNamespace(redirect_uri=redirect), "client_name": name, "client_id": client}
         return bytes(hosted._consent_page("tok", parked, garmin=True, system=system).body).decode()
 
-    app_url = "https://daash.run/app?utm_source=connect&amp;utm_medium=consent"
     for redirect, name in (("https://claude.ai/api/mcp/auth_callback", "Claude"),
                            ("https://chatgpt.com/connector/oauth/FEJSMEKkIk6j", "ChatGPT")):
-        after_garmin = garmin_consent(redirect, name)
-        link = re.search(r"<a class=app-link [^>]*>", after_garmin)
-        check(f"{name}, after Garmin: the app link, in a new tab, below Allow and Cancel and outside the form",
-              "Open your plan in the Daash app" in after_garmin and bool(link)
-              and f'href="{app_url}"' in link.group(0) and "target=_blank" in link.group(0)
-              and "rel=noopener" in link.group(0)
-              and after_garmin.index("formnovalidate>Cancel") < after_garmin.index("</form>")
-              < after_garmin.index("class=app-link"))
-        check(f"{name}: Allow is still the one button-styled action; the app link is a plain outlined link",
-              after_garmin.count("<button name=decision value=allow>") == 1 and "<a class=app-link" in after_garmin
-              and "class=button" not in (link.group(0) if link else ""))
-        check(f"{name}: it says how to add it to the home screen on iPhone and Android",
-              "tap Share, then Add to Home Screen" in after_garmin and "tap the menu, then Add to Home screen" in after_garmin)
-        check(f"{name}: and the tap is counted on its own route, with the page and its language only",
-              'sendBeacon("/connect/app-link"' in after_garmin and 'surface: "consent"' in after_garmin
-              and "document.documentElement.lang" in after_garmin)
-        check(f"{name}: not after a password sign-in", "class=app-link" not in consent_body(redirect, name))
-    on_iphone = garmin_consent("https://claude.ai/api/mcp/auth_callback", "Claude", system="ios")
-    on_android = garmin_consent("https://claude.ai/api/mcp/auth_callback", "Claude", system="android")
-    check("an iPhone or iPad gets the Safari steps alone, Android the Chrome ones alone",
+        for system in ("ios", "android", ""):
+            after_garmin = garmin_consent(redirect, name, system=system)
+            check(f"{name}, after Garmin ({system or 'computer'}): no app button, steps or beacon on the Allow page",
+                  "class=app-link" not in after_garmin and "Open your plan in the Daash app" not in after_garmin
+                  and "Add to Home Screen" not in after_garmin and "/connect/app-link" not in after_garmin
+                  and "utm_source=connect" not in after_garmin)
+        check(f"{name}: Allow is still the one button-styled action",
+              after_garmin.count("<button name=decision value=allow>") == 1)
+        check(f"{name}: not after a password sign-in either", "class=app-link" not in consent_body(redirect, name))
+    # The full block (button and home-screen steps) is kept for any page that wants it again.
+    on_iphone = hosted._app_link_block("official_page", "ios")
+    on_android = hosted._app_link_block("official_page", "android")
+    check("the full block: an iPhone or iPad gets the Safari steps alone, Android the Chrome ones alone",
           "Safari" in on_iphone and "Chrome" not in on_iphone and "Chrome" in on_android and "Safari" not in on_android)
     check("the steps match the wording the chat is given (server.APP_INSTALL)",
           "tap Share, then Add to Home Screen" in hosted.server_mod.APP_INSTALL

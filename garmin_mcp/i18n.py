@@ -325,6 +325,9 @@ KO: dict[str, str] = {
     "Daash has its own app too, with your plan, today&rsquo;s session and the Coach.":
         "Daash 앱도 있어요. 훈련 계획, 오늘의 운동, 코치를 한곳에서 볼 수 있어요.",
     "Open your plan in the Daash app": "Daash 앱에서 내 훈련 계획 열기",
+    # Dec 21: the one quiet line on the "Connected to Garmin" page, under the first prompts.
+    "Your plan is in the Daash app too.": "훈련 계획은 Daash 앱에서도 볼 수 있어요.",
+    "Open the Daash app": "Daash 앱 열기",
     "On iPhone or iPad, open it in Safari, tap Share, then Add to Home Screen.":
         "iPhone이나 iPad에서는 Safari로 열고 공유를 누른 다음 홈 화면에 추가를 누르세요.",
     "On Android, open it in Chrome, tap the menu, then Add to Home screen (or Install app).":

@@ -1057,31 +1057,25 @@ def _first_prompts_shown(person: str | None, surface: str) -> None:
 
 # Dec 12: people who connect Daash in Claude or ChatGPT often never find the web app (a tester
 # connected and couldn't find how to sign in at daash.run). The pages right after Garmin's sign-in
-# say it exists, under Allow so it never competes with it, opening in a new tab so Allow still works.
+# said it exists. Dec 21: nobody who opened the app in their first week came from the Allow page's
+# button (PostHog, 12-16 Dec): right after connecting, people want to get back to their chat and
+# try a first prompt. So the Allow page no longer shows it; the official "Connected to Garmin" page
+# keeps one quiet line under the first prompts, and the app is offered after the first workout
+# reaches the watch (app_card, then app_line). "consent" stays a known surface: pages already
+# open in someone's browser may still send its beacon.
 APP_LINK_SURFACES = ("consent", "official_page")
 APP_LINK_URL = "https://daash.run/app?utm_source=connect&utm_medium={surface}"
 
 
-def _app_link_block(surface: str, system: str = "") -> str:
+def _app_link_block(surface: str, system: str = "", quiet: bool = False) -> str:
     """'Open your plan in the Daash app', and how to add it to the home screen on this device.
 
     `system` is _device()'s os: an iPhone or iPad gets the Safari steps, Android the Chrome ones,
-    anything else (a computer, an unknown browser) both. Taps are counted as connect_app_clicked
-    with the page and its language only.
+    anything else (a computer, an unknown browser) both. `quiet` (Dec 21) is one plain line with
+    an inline link instead: no button, no steps, so nothing competes with going back to the chat.
+    Taps are counted as connect_app_clicked with the page and its language only, either way.
     """
-    ios = T("On iPhone or iPad, open it in Safari, tap Share, then Add to Home Screen.")
-    android = T("On Android, open it in Chrome, tap the menu, then Add to Home screen (or Install app).")
-    steps = [ios] if system == "ios" else [android] if system == "android" else [ios, android]
-    lines = "".join(f"<p class=note style=\"margin:6px 0 0\">{s}</p>" for s in steps)
-    return f"""
-        <div class=app-link-block style="margin:26px 0 0;padding:16px 0 0;border-top:1px solid var(--line)">
-          <p class=note style="margin:0 0 10px">{T("Daash has its own app too, with your plan, today&rsquo;s session and the Coach.")}</p>
-          <a class=app-link href="{html.escape(APP_LINK_URL.format(surface=surface))}" target=_blank rel=noopener
-             style="display:block;padding:11px;border:1px solid var(--line);border-radius:999px;text-align:center;
-             font-weight:600;font-size:0.95rem;text-decoration:none;color:var(--ink);background:var(--surface)"
-             >{T("Open your plan in the Daash app")}</a>
-          {lines}
-        </div>
+    beacon = f"""
         <script>
         (function () {{
           var a = document.querySelector(".app-link");
@@ -1091,6 +1085,24 @@ def _app_link_block(surface: str, system: str = "") -> str:
           }});
         }})();
         </script>"""
+    href = html.escape(APP_LINK_URL.format(surface=surface))
+    if quiet:
+        return f"""
+        <p class="note app-link-block" style="margin:18px 0 0">{T("Your plan is in the Daash app too.")}
+          <a class=app-link href="{href}" target=_blank rel=noopener>{T("Open the Daash app")}</a></p>{beacon}"""
+    ios = T("On iPhone or iPad, open it in Safari, tap Share, then Add to Home Screen.")
+    android = T("On Android, open it in Chrome, tap the menu, then Add to Home screen (or Install app).")
+    steps = [ios] if system == "ios" else [android] if system == "android" else [ios, android]
+    lines = "".join(f"<p class=note style=\"margin:6px 0 0\">{s}</p>" for s in steps)
+    return f"""
+        <div class=app-link-block style="margin:26px 0 0;padding:16px 0 0;border-top:1px solid var(--line)">
+          <p class=note style="margin:0 0 10px">{T("Daash has its own app too, with your plan, today&rsquo;s session and the Coach.")}</p>
+          <a class=app-link href="{href}" target=_blank rel=noopener
+             style="display:block;padding:11px;border:1px solid var(--line);border-radius:999px;text-align:center;
+             font-weight:600;font-size:0.95rem;text-decoration:none;color:var(--ink);background:var(--surface)"
+             >{T("Open your plan in the Daash app")}</a>
+          {lines}
+        </div>{beacon}"""
 
 
 WELCOME = (
@@ -2509,8 +2521,9 @@ def weekly_email_once(today: date | None = None, send: Callable[..., None] | Non
     base = os.environ.get("GARMIN_MCP_BASE_URL", "").strip().rstrip("/")
     counts = {"sent": 0, "nothing_to_say": 0, "failed": 0, "held": 0}
     # BAR-69: with the welcome series on, it has someone's first 14 days (not just the first 7),
-    # and after that the Monday email goes only to people with a plan on the go.
-    series = welcome_enabled()
+    # and after that the Monday email goes only to people with a plan on the go. Not in a dry run
+    # (Dec 21): that sends no welcome email, so new people would otherwise get no email at all.
+    series = welcome_enabled() and not welcome_dry_run()
     first_weeks = WEEKLY_QUIET_SECONDS if series else WEEKLY_FIRST_WEEK_SECONDS
     room = weekly_room(now) if room is None else room
     standing = store.weekly_standing()
@@ -4703,7 +4716,6 @@ def _consent_page(
         <p class=note>{T("Access goes back to {host} only.", host=html.escape(host))}</p>
         {phone_note}
         {form}
-        {_app_link_block("consent", system) if garmin and app in ("Claude", "ChatGPT") else ""}
         """
         response = page(T("Connect Daash to {app}?", app=app), body)
         response.headers["X-Frame-Options"] = "DENY"
@@ -6148,12 +6160,12 @@ async def official_callback(request: Request) -> Response:
         return page("Not connected", "<div class=err>Garmin couldn't be reached to finish connecting. "
                     "Ask Claude for a new link and try again.</div>")
     _first_prompts_shown(None, "official_page")
-    # The language for the app block only: no switch here, as its links would replay Garmin's one-use code.
+    # The language for the app line only: no switch here, as its links would replay Garmin's one-use code.
     i18n.follow(request)
     return page(T("Connected"), f"<h1>{T('Connected to Garmin')}</h1><p>"
                 + T("Daash is linked to Garmin's official API. You can close this page and go back to your chat.")
                 + "</p>" + _first_prompts_card("official_page")
-                + _app_link_block("official_page", _device(request).get("os", "")))
+                + _app_link_block("official_page", quiet=True))
 
 
 @mcp.custom_route("/official/push/{key}", methods=["POST"])
