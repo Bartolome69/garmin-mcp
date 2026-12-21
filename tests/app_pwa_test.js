@@ -1,5 +1,6 @@
 // The app as something installed and come back to (Nov 26, PostHog flag pwa-v2), in a real browser:
-// the install sheet at a moment that means something (never a first open, 14 days' quiet after Not now),
+// the install sheet at a moment that means something (on a first open only once a plan, session or run is seen;
+// opened from the website, the first of those; 14 days' quiet after Not now),
 // iPhone's two taps drawn, the first open from the home screen counted as the install and followed by our
 // own words before the phone's notification question, a notification's screen with a way to stop that kind,
 // and app_opened with where the open came from. Android Chrome and iPhone Safari by their user agents; the
@@ -64,6 +65,8 @@ async function open(browser, hash, o = {}) {
       if (method === "POST") posts.push({ key, body: JSON.parse(r.request().postData() || "{}") });
       if (key === "GET today") return r.fulfill({ json: TODAY_SCREEN });
       if (key === "GET plan") return r.fulfill({ json: WEEK });
+      if (key.startsWith("GET session/")) return r.fulfill({ json: { date: TODAY, kicker: "TODAY", name: "Easy 12 km", type: "easy", colour: "easy",
+        km: 12, minutes: 70, segments: [], steps: [], schedule_id: 7, today: true, watch: { head: "On your watch", sub: "Synced" } } });
       if (key === "GET push") return r.fulfill({ json: { key: "BEl62iUYgUivxIkv69yViEuiBIa", pwa: o.flag !== false || undefined,
         on_somewhere: false } });
       if (key === "POST push") {
@@ -85,6 +88,12 @@ async function open(browser, hash, o = {}) {
   return { ctx, page, posts, events, errors, heads };
 }
 const named = (p, n) => p.events.filter((e) => e.name === n).map((e) => e.properties);
+async function go(p, h, wait = 2200) {
+  await p.page.evaluate((h) => { location.hash = h; }, h);
+  await p.page.waitForTimeout(wait);
+}
+const chromeOffers = (p, outcome = "accepted") => p.page.evaluate((outcome) => { const e = new Event("beforeinstallprompt");
+  e.prompt = () => { window.__prompted = true; }; e.userChoice = Promise.resolve({ outcome }); window.dispatchEvent(e); }, outcome);
 async function planTwice(p) {
   for (const h of ["#/plan", "#/today", "#/plan"]) { await p.page.evaluate((h) => { location.hash = h; }, h); await p.page.waitForTimeout(500); }
   await p.page.waitForTimeout(1600);
@@ -94,18 +103,61 @@ async function planTwice(p) {
   const browser = await chromium.launch();
   try {
     console.log("Android Chrome");
+    // Dec 21: a first open from the website (the site's Open app), in a browser tab.
     let p = await open(browser, "/today", { opens: 0 });
-    await planTwice(p);
+    await p.page.waitForTimeout(2000);
     const t = p.heads.find((h) => h.key === "GET today") || {};
     check("each call carries the phone's own date and time zone", /^\d{4}-\d{2}-\d{2}$/.test(t["x-daash-today"] || "") && !!t["x-daash-timezone"], JSON.stringify(t));
-    check("never on a first open, however often the plan is seen", !(await p.page.$("#sheet .sheet")));
+    check("web opener, first open, Today alone: nothing yet", !(await p.page.$("#sheet .sheet")) && !named(p, "pwa_install_prompt_shown").length);
     check("app_opened, from the web, not the installed app", JSON.stringify(named(p, "app_opened")) === JSON.stringify([{ source: "web", standalone: false }]),
       JSON.stringify(p.events));
+    await go(p, "#/plan");
+    const web1 = await p.page.textContent("#sheet").catch(() => "");
+    check("web opener, first open: the plan seen once brings the sheet, with Chrome's menu steps", web1.includes("Put Daash on your home screen")
+      && web1.includes("Add to home screen") && !!(await p.page.$('[data-pwa="ok"]')), web1);
+    check("pwa_install_prompt_shown says trigger web_first",
+      JSON.stringify(named(p, "pwa_install_prompt_shown")) === JSON.stringify([{ platform: "android", trigger: "web_first" }]), JSON.stringify(p.events));
+    await p.page.screenshot({ path: path.join(SHOTS, "pwa-web-first-android-after.png") });
+    await planTwice(p);
+    check("once an open: not again on the next plan views", named(p, "pwa_install_prompt_shown").length === 1 && !(await p.page.$("#sheet .sheet")));
     await p.ctx.close();
 
-    p = await open(browser, "/today", { opens: 1 });
-    await p.page.evaluate(() => { const e = new Event("beforeinstallprompt"); e.prompt = () => { window.__prompted = true; };
-      e.userChoice = Promise.resolve({ outcome: "accepted" }); window.dispatchEvent(e); });
+    p = await open(browser, "/today", { opens: 0 });
+    await chromeOffers(p);
+    await go(p, "#/session/" + TODAY);
+    check("web opener, a session opened, Chrome offering to install: the Install button", !!(await p.page.$('[data-pwa="install"]'))
+      && named(p, "pwa_install_prompt_shown").some((x) => x.trigger === "web_first"), JSON.stringify(p.events) + p.errors.join("; "));
+    await p.page.screenshot({ path: path.join(SHOTS, "pwa-web-first-android-install.png") });
+    await p.ctx.close();
+
+    p = await open(browser, "/today?source=card", { opens: 0 });
+    await p.page.waitForTimeout(2000);
+    check("a first open from a chat, Today alone: nothing", !(await p.page.$("#sheet .sheet")));
+    await p.ctx.close();
+
+    p = await open(browser, "/today", { opens: 0, stored: { "daash.installed": "1" } });
+    await go(p, "#/plan");
+    check("already installed from this browser: nothing", !(await p.page.$("#sheet .sheet")) && !named(p, "pwa_install_prompt_shown").length);
+    await p.ctx.close();
+
+    p = await open(browser, "/today", { opens: 0, stored: { "daash.pwa.later": String(Date.now() - 13 * 86400000) } });
+    await go(p, "#/plan");
+    check("web opener, Not now 13 days ago: quiet", !(await p.page.$("#sheet .sheet")));
+    await p.ctx.close();
+
+    p = await open(browser, "/today", { opens: 0, stored: { "daash.pwa.later": String(Date.now() - 15 * 86400000) } });
+    await go(p, "#/plan");
+    check("web opener, Not now 15 days ago: asked again", !!(await p.page.$("#sheet .sheet")));
+    await p.ctx.close();
+
+    p = await open(browser, "/today", { standalone: true, stored: { "daash.pwa.standalone": "1" } });
+    await go(p, "#/plan");
+    await planTwice(p);
+    check("in the home-screen app: never", !(await p.page.$("#sheet .sheet")) && !named(p, "pwa_install_prompt_shown").length);
+    await p.ctx.close();
+
+    p = await open(browser, "/today?source=card", { opens: 1 });
+    await chromeOffers(p);
     await planTwice(p);
     const sheet = await p.page.textContent("#sheet").catch(() => "");
     check("second open, the plan seen twice: Put Daash on your home screen, with Install", sheet.includes("Put Daash on your home screen")
@@ -124,6 +176,22 @@ async function planTwice(p) {
     p = await open(browser, "/today", { opens: 1, stored: { "daash.pwa.later": String(Date.now() - 3 * 86400000) } });
     await planTwice(p);
     check("Not now three days ago: quiet", !(await p.page.$("#sheet .sheet")));
+    await p.ctx.close();
+
+    console.log("\niPhone Safari, opened from the website");
+    p = await open(browser, "/today", { ua: IPHONE, opens: 0, scale: 2 });
+    await p.page.waitForTimeout(2000);
+    check("Today alone: nothing yet", !(await p.page.$("#sheet .sheet")));
+    await go(p, "#/plan");
+    const iosWeb = await p.page.textContent("#sheet").catch(() => "");
+    check("the first plan seen: the two taps, drawn", iosWeb.includes("Add Daash to your home screen") && iosWeb.includes("Tap Share")
+      && !!(await p.page.$(".ios-bar .ios-share")), iosWeb);
+    check("counted as web_first on iPhone", JSON.stringify(named(p, "pwa_install_prompt_shown")) === JSON.stringify([{ platform: "ios", trigger: "web_first" }]),
+      JSON.stringify(p.events));
+    await p.page.screenshot({ path: path.join(SHOTS, "pwa-web-first-ios-after.png") });
+    await p.page.click('[data-pwa="later"]');
+    check("Not now is counted and starts the 14 days", named(p, "pwa_install_prompt_result").some((x) => x.result === "dismissed")
+      && await p.page.evaluate(() => !!localStorage.getItem("daash.pwa.later")));
     await p.ctx.close();
 
     console.log("\niPhone Safari");
@@ -185,6 +253,10 @@ async function planTwice(p) {
     await planTwice(p);
     check("none of it: no sheet, no install events", !(await p.page.$("#sheet .sheet")) && !named(p, "pwa_install_prompt_shown").length);
     check("app_opened still counts where opens come from", named(p, "app_opened").length === 1);
+    await p.ctx.close();
+    p = await open(browser, "/today", { opens: 0, flag: false });
+    await go(p, "#/plan");
+    check("a web opener without the flag: no sheet either", !(await p.page.$("#sheet .sheet")) && !named(p, "pwa_install_prompt_shown").length);
     await p.ctx.close();
 
     console.log("\ndesktop Chrome");
