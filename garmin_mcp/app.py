@@ -43,6 +43,7 @@ from .bounded import BoundedDict
 from .server import mcp
 from . import clock, support
 from .providers import intervals as intervals_mod
+from . import zones as zones_mod
 
 log = logging.getLogger(__name__)
 
@@ -4247,6 +4248,34 @@ def _runs(activities: Any) -> list[dict[str, Any]]:
     return sorted(found, key=lambda r: r["day"], reverse=True)
 
 
+# Dec 21: an app's plan names its runs; a watch on its own names them after the place or the sport.
+# Runna, say, sends its sessions straight to a COROS or Garmin, where Daash can't read them, so the
+# runs they leave behind are the only sign. Asked about only when it looks that way (Bart).
+PLAN_APP_RE = re.compile(r"\b(runna|trainingpeaks|training ?peaks|garmin coach|coros training|nike run club|"
+                         r"marathon handbook|hal higdon|week ?\d+|wk ?\d+)\b", re.I)
+SESSION_RE = re.compile(r"\b(tempo|intervals?|threshold|fartlek|progression|strides|hill (?:repeats|reps|sprints)|"
+                        r"long run|easy run|recovery run|race pace|\d+ ?x ?\d+)\b", re.I)
+OTHER_PLAN_WEEKS = 3
+
+
+def _another_plan(runs: list[dict[str, Any]], today: date) -> dict[str, Any] | None:
+    """The newest recent run whose name looks like another app's plan session, or None.
+
+    One run naming a plan app is enough; session names ("Tempo 3x8min", "Long Run") need two in
+    three weeks, as anyone can name one run. Daash's own sessions carry a plan code and don't count.
+    """
+    since = today - timedelta(weeks=OTHER_PLAN_WEEKS)
+    recent = [r for r in runs if r["day"] >= since and r["name"] and not training_plan.label_of(r["name"])]
+    branded = [r for r in recent if PLAN_APP_RE.search(r["name"])]
+    named = [r for r in recent if SESSION_RE.search(r["name"])]
+    found = branded[0] if branded else named[0] if len(named) >= 2 else None
+    if not found:
+        return None
+    app_name = (PLAN_APP_RE.search(found["name"]) or [None])[0] if branded else None
+    return drop_empty({"name": found["name"][:60], "on": _short_date(found["day"]),
+                       "app": "Runna" if app_name and app_name.lower() == "runna" else None})
+
+
 def _level(runs: list[dict[str, Any]], today: date) -> str:
     """New, regular or experienced, from how many weeks had a run, and how big the biggest month was."""
     monday = today - timedelta(days=today.weekday())
@@ -4323,6 +4352,11 @@ async def _build_inputs(today: date) -> tuple[dict[str, Any], plan_builder.Fitne
         if plan_builder.parse_time(found):
             predictions[{"half_marathon": "half"}.get(key, key)] = plan_builder.parse_time(found)
     lt = fitness.get("lactate_threshold") or {}
+    if not lt and server_mod._on_intervals():
+        # Dec 21: Garmin's threshold isn't there for an Intervals.icu account; its own settings are.
+        icu = await _icu_settings() or {}
+        lt = drop_empty({"pace_per_km": intervals_mod.pace_text(icu.get("threshold_pace_s_per_km")),
+                         "heart_rate_bpm": icu.get("lthr")})
     fit = plan_builder.Fitness(
         predictions=predictions, threshold_pace=plan_builder.parse_time(lt.get("pace_per_km")),
         threshold_hr=int(lt["heart_rate_bpm"]) if lt.get("heart_rate_bpm") else None,
@@ -4377,6 +4411,15 @@ async def _build_inputs(today: date) -> tuple[dict[str, Any], plan_builder.Fitne
         inputs["plan_goal"] = _race_key(goal.get("name"), str(goal["date"])[:10])
     if running and running["labels"]:
         inputs["plan"] = running
+    if running and not running["labels"]:
+        # Dec 21: only runs from somewhere else ahead (another app's plan on the calendar): the new plan
+        # starts after them, as after any plan, and the page says why.
+        inputs["waits"] = {"count": len(running["dates"]), "until": _short_date(date.fromisoformat(running["ends"]))}
+    if not running:
+        # Dec 21: runs that look like another app's plan (Runna on a COROS, say, which Daash can't see).
+        other = _another_plan(runs, today)
+        if other:
+            inputs["other_plan"] = other
     now = time.time()
     # Kept a few minutes for the next step; anyone's older inputs go (Nov 25).
     for key in [k for k, v in list(_BUILD_INPUTS.items()) if now - v[0] > _BUILD_KEPT_SECONDS]:
@@ -4477,7 +4520,36 @@ async def build_plan_payload(body: Any) -> dict[str, Any]:
     if (body or {}).get("preview"):
         out["preview"] = plan_builder.preview(a, fit, today, starts, inputs.get("usual_days") or (),
                                               inputs.get("parkrun_day"))
+        replacing = (inputs.get("plan") or {}).get("labels") if (body or {}).get("replace") else None
+        out["elsewhere"] = await _elsewhere(a, fit, today, starts, inputs, replacing)
+        if not out["elsewhere"] and inputs.get("waits") and not (body or {}).get("replace"):
+            out["waits"] = {**inputs["waits"], "starts": _short_date(starts)}
+        elif not out["elsewhere"] and inputs.get("other_plan"):
+            out["other_plan"] = inputs["other_plan"]
     return out
+
+
+async def _elsewhere(a: Any, fit: Any, today: date, starts: date, inputs: Mapping[str, Any],
+                     replacing: Any) -> dict[str, Any] | None:
+    """Runs already on the calendar on this plan's run days that aren't Daash's (Dec 21): another
+    app's plan, or single workouts. The page asks whether to take them off or keep both; until then
+    both would go to the watch."""
+    try:
+        sessions = plan_builder.create_args(a, fit, today, starts, inputs.get("usual_days") or ())["sessions"]
+        if not sessions:
+            return None
+        calendar = await server_mod._plan_calendar(date.fromisoformat(sessions[0]["date"]),
+                                                  date.fromisoformat(sessions[-1]["date"]))
+    except Exception:  # noqa: BLE001 - the preview stands without it; the send keeps both, as before
+        log.info("plan builder: couldn't read the calendar for runs from elsewhere", exc_info=True)
+        return None
+    gone = set(replacing or ())
+    calendar = [i for i in calendar if training_plan.label_of(i.get("title") or i.get("workoutName") or "") not in gone]
+    doubled = server_mod._doubled_runs(calendar, sessions, "")
+    if not doubled:
+        return None
+    first = doubled[0]
+    return {"count": len(doubled), "first": f"{_short_date(date.fromisoformat(first['date']))}, {first['name']}"}
 
 
 def _free_label(goal: str, taken: set[str]) -> str:
@@ -4517,9 +4589,9 @@ async def _send(who: str, args: dict[str, Any], resume: bool) -> None:
     progress_token = server_mod.plan_progress.set(progress)
     resume_token = server_mod.plan_resume.set(resume)
     try:
-        # The builder already takes off the Daash plan it replaces; runs from
-        # elsewhere stay as before (Nov 18), until it can ask about them.
-        result = await server_mod.create_plan(**{"existing": "keep", **args})
+        # The builder already takes off the Daash plan it replaces; runs from elsewhere on its
+        # days come off first or stay, as the page asked (Dec 21; both stay when it didn't ask).
+        result = await server_mod.create_plan(**{"existing": job.get("existing") or "keep", **args})
     except Exception as exc:  # noqa: BLE001 - shown as Garmin's answer, never a crash
         log.warning("plan builder send failed", exc_info=True)
         result = {"error": f"{type(exc).__name__}: {exc}"}
@@ -4540,6 +4612,32 @@ async def _send(who: str, args: dict[str, Any], resume: bool) -> None:
         job.update(state="done", sent=job["total"])
         _track_built(who, job, resume, None)
         _watch_sent("app_builder", int(job.get("total") or 0), who)
+
+
+def _uses_zones(sessions: list[dict[str, Any]]) -> bool:
+    return any(zones_mod.uses(x.get("steps"), "hr") for x in sessions)
+
+
+async def _icu_zones() -> bool:
+    """Whether an Intervals.icu account has heart-rate zones Daash can read (or make from its threshold)."""
+    try:
+        return bool(await server_mod._call(lambda c: c.get_heart_rate_zones()))
+    except Exception:  # noqa: BLE001 - none to read
+        return False
+
+
+def _without_zones(steps: Any) -> Any:
+    """The steps with every "z4"-style heart-rate target taken off (their effort is in the description)."""
+    if not isinstance(steps, list):
+        return steps
+    out = []
+    for st in steps:
+        if isinstance(st, dict):
+            st = {k: v for k, v in st.items() if not (k == "hr" and zones_mod.is_zone(v))}
+            if isinstance(st.get("steps"), list):
+                st["steps"] = _without_zones(st["steps"])
+        out.append(st)
+    return out
 
 
 def _track_built(who: str, job: Mapping[str, Any], resume: bool, reason: str | None) -> None:
@@ -4590,6 +4688,10 @@ async def build_send(body: Any) -> dict[str, Any]:
     sessions = args["sessions"]
     if not sessions:
         raise plan_builder.BuildError("This plan has no sessions to send.")
+    if server_mod._on_intervals() and _uses_zones(sessions) and not await _icu_zones():
+        # Dec 21: with no heart-rate zones on Intervals.icu either, a "z4" can't become bpm; the
+        # session keeps its effort words ("Comfortably hard.") rather than the whole plan failing.
+        args["sessions"] = sessions = [{**x, "steps": _without_zones(x.get("steps"))} for x in sessions]
     resume = bool((body or {}).get("retry")) and job is not None and job.get("state") == "error" and job.get("label")
     if resume:
         sent = {(c.get("date"), c.get("name")) for c in job.get("created") or []}
@@ -4606,7 +4708,9 @@ async def build_send(body: Any) -> dict[str, Any]:
         job = _SENDS[who] = {"state": "sending", "sent": 0, "total": len(sessions), "label": args["label"],
                              "weeks": weeks, "first": first_row, "created": [], "first_date": sessions[0]["date"],
                              "replace": {"labels": inputs["plan"]["labels"], "from": starts.isoformat()} if replace else None,
-                             "from": _from((body or {}).get("from"))}
+                             "from": _from((body or {}).get("from")),
+                             # Dec 21: runs from elsewhere on its days, as the page asked: off first, or both.
+                             "existing": "replace" if (body or {}).get("existing") == "replace" else "keep"}
     asyncio.create_task(_send(who, args, bool(resume)))
     _BUILD_INPUTS.pop(who, None)
     return _send_status(job)

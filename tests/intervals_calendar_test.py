@@ -333,6 +333,134 @@ async def _async(value):
     return value
 
 
+def builder_checks(who: str) -> None:
+    """Dec 21: the app's plan builder for an Intervals.icu-only account. A COROS runner with no race
+    predictions got a plan in heart-rate zones, and every send was turned away ("give bpm"). Runs
+    from another app's plan on the calendar are now asked about, and runs that only look like
+    another plan's (Runna sends straight to the watch) get a word."""
+    import os
+
+    from garmin_mcp import app
+
+    print("heart-rate zones from Intervals.icu")
+    z = intervals_calendar.garmin_hr_zones
+    shaped = z({"hr_zones": [138, 153, 162, 171, 181], "lthr": 172, "max_hr": 190})
+    row = shaped["zones"][0]
+    check("Intervals.icu's zone tops become Garmin's floors: each the zone below's top plus one",
+          [row[f"zone{i}Floor"] for i in range(1, 6)] == [123, 139, 154, 163, 172] and row["maxHeartRateUsed"] == 190,
+          json.dumps(row))
+    from garmin_mcp import zones as zones_mod
+    hr = zones_mod.heart_rate(shaped, "running")
+    check("zone 4 reads as 163-171 bpm", hr["zones"][3]["bpm"] == [163, 171], json.dumps(hr))
+    by_lthr = z({"lthr": 170})["zones"][0]
+    check("no zones but a threshold: Friel's run zones from it",
+          [by_lthr[f"zone{i}Floor"] for i in range(1, 6)] == [128, 144, 153, 162, 170], json.dumps(by_lthr))
+    check("only a max: percentages of it", z({"max_hr": 200})["zones"][0]["zone4Floor"] == 160)
+    check("nothing to go on: None", z(None) is None and z({"threshold_pace_s_per_km": 270}) is None)
+
+    EVENTS.clear()
+    intervals_calendar._MONTHS.clear()
+    intervals._SETTINGS.clear()
+    day = (base.TODAY + timedelta(days=9)).isoformat()
+    made = as_account(who, lambda: server.create_workout("Tempo", [{"type": "interval", "duration_seconds": 1200,
+                                                                    "hr": "z4"}], date=day))
+    event = next(iter(EVENTS.values()), {})
+    check("a zone 4 step is written in their own bpm, not turned away",
+          "error" not in made and "163-171bpm" in event.get("description", ""), json.dumps(made)[:300] + json.dumps(event)[:300])
+
+    bare = app._without_zones([{"type": "warmup", "duration_seconds": 900},
+                               {"type": "repeat", "times": 3, "steps": [{"type": "interval", "duration_seconds": 480, "hr": "z4"},
+                                                                        {"type": "recovery", "duration_seconds": 120}]},
+                               {"type": "interval", "duration_seconds": 600, "hr": [140, 150]}])
+    check("no zones on Intervals.icu at all: zone targets come off (nested too), bpm targets stay",
+          "hr" not in bare[1]["steps"][0] and bare[2]["hr"] == [140, 150], json.dumps(bare))
+
+    print("runs that look like another app's plan")
+    t = base.TODAY
+    run = lambda d, n: {"day": t - timedelta(days=d), "km": 8.0, "secs": 2400.0, "name": n, "race": False}
+    other = app._another_plan([run(2, "Runna: Tempo 3x8min"), run(5, "Morning Run")], t)
+    check("one run naming Runna is enough, and the app is named",
+          other and other.get("app") == "Runna" and "Tempo" in other.get("name", ""), str(other))
+    check("two session-named runs in three weeks: yes",
+          bool(app._another_plan([run(2, "Tempo Run"), run(6, "Long Run")], t)))
+    check("one session name, or the watch's own names: no",
+          app._another_plan([run(2, "Tempo Run"), run(6, "Wellington Run"), run(8, "Morning Run")], t) is None)
+    check("Daash's own sessions (with a plan code) don't count",
+          app._another_plan([run(2, "Tempo 3x8min · HM"), run(6, "Long run 18k · HM")], t) is None)
+    check("older than three weeks: no", app._another_plan([run(30, "Runna: Easy Run")], t) is None)
+
+    print("the app's plan builder sends, and minds runs from elsewhere")
+    os.environ["GARMIN_MCP_BUILDER"] = "1"
+    race_day = base.TODAY + timedelta(weeks=14)
+    answers = {"avg_km": 26, "longest_km": 12, "level": "regular", "days": 4, "out": [4], "long_day": 6,
+               "amount": "build", "injury": "none", "style": "balanced",
+               "races": [{"name": "Riverside 10K", "date": race_day.isoformat(), "km": 10, "tier": "A"}]}
+
+    def fresh() -> None:
+        EVENTS.clear()
+        intervals_calendar._MONTHS.clear()
+        app._BUILD_INPUTS.clear()
+        app._SENDS.clear()
+        intervals.BUDGET.clear()
+
+    async def send(body):
+        await app.build_send(body)
+        for _ in range(600):
+            job = app._SENDS.get(who) or {}
+            if job.get("state") != "sending":
+                return job
+            await anyio.sleep(0.05)
+        return app._SENDS.get(who)
+
+    fresh()
+    job = as_account(who, lambda: send({"answers": answers}))
+    ours = [e for e in EVENTS.values() if str(e.get("external_id") or "").startswith("daash-")]
+    check("the plan goes onto the Intervals.icu calendar, its zone sessions in their bpm (no 'give bpm' failure)",
+          job.get("state") == "done" and len(ours) == job.get("total") and job.get("total", 0) > 20
+          and not any("Z4" in str(e.get("description")) for e in ours),
+          json.dumps({k: job.get(k) for k in ("state", "said", "total")}))
+
+    # Another app's plan on the calendar for the next two weeks: the new plan starts after it, and says so.
+    fresh()
+    soon = base.TODAY + timedelta(days=1)
+    for k in range(0, 14, 2):
+        d = (soon + timedelta(days=k)).isoformat()
+        EVENTS[900 + k] = {"id": 900 + k, "category": "WORKOUT", "start_date_local": f"{d}T00:00:00",
+                           "type": "Run", "name": "Easy Run", "moving_time": 2400}
+    last_theirs = max(e["start_date_local"][:10] for e in EVENTS.values())
+    preview = as_account(who, lambda: app.build_plan_payload({"answers": answers, "preview": True}))
+    waits = preview.get("waits") or {}
+    check("the preview says the plan waits for the runs already there, and when it starts",
+          waits.get("count") == 7 and waits.get("until") and waits.get("starts") and not preview.get("elsewhere"),
+          json.dumps({k: preview.get(k) for k in ("waits", "elsewhere", "other_plan")}))
+    app._BUILD_INPUTS.clear()
+    job = as_account(who, lambda: send({"answers": answers}))
+    ours = [e for e in EVENTS.values() if str(e.get("external_id") or "").startswith("daash-")]
+    check("sent: nothing of the new plan on or before their last run, theirs untouched",
+          job.get("state") == "done" and ours and min(e["start_date_local"][:10] for e in ours) > last_theirs
+          and len(EVENTS) - len(ours) == 7, json.dumps({k: job.get(k) for k in ("state", "said")}))
+
+    # A run from elsewhere on one of the plan's days: the preview asks, "Take those off" takes it off.
+    fresh()
+    inputs, fit = as_account(who, lambda: app._build_inputs(base.TODAY))
+    starts, _ = app._starts(inputs, False, base.TODAY)
+    a = app._answers({"answers": answers}, inputs)
+    from garmin_mcp import plan_builder
+    run_day = next(x["date"] for x in plan_builder.create_args(a, fit, base.TODAY, starts, ())["sessions"]
+                   if x["date"] > (starts + timedelta(weeks=4)).isoformat() and not x.get("exercises"))
+    EVENTS[990] = {"id": 990, "category": "WORKOUT", "start_date_local": f"{run_day}T00:00:00",
+                   "type": "Run", "name": "Runna Tempo", "moving_time": 2400}
+    intervals_calendar._MONTHS.clear()
+    seen = as_account(who, lambda: app._elsewhere(a, fit, base.TODAY, starts, inputs, None)) or {}
+    check("a run from elsewhere on a plan day: counted and named for the question",
+          seen.get("count") == 1 and "Runna Tempo" in seen.get("first", ""), json.dumps(seen))
+    made = as_account(who, lambda: server.create_plan(goal="10K", sessions=[
+        {"date": run_day, "name": "Easy 8k", "steps": [{"type": "interval", "distance_meters": 8000}]}], existing="replace"))
+    check("existing=\"replace\" on Intervals.icu takes the other run off the calendar first",
+          990 not in EVENTS and "error" not in made, json.dumps(made)[:300])
+    os.environ.pop("GARMIN_MCP_BUILDER", None)
+
+
 def main() -> int:
     text_checks()
     forwarding_checks()
@@ -421,7 +549,8 @@ def main() -> int:
     print("what it can't do")
     zoned = as_account(who, lambda: server.create_workout("Easy", [{"type": "interval", "duration_seconds": 1800,
                                                                      "hr": "z2"}]))
-    check("a zone target: asks for bpm instead", "bpm" in (zoned.get("error") or ""), json.dumps(zoned)[:300])
+    check("a zone target: their own bpm, from their Intervals.icu zones (Dec 21)",
+          "139-153 bpm" in (zoned.get("summary") or ""), json.dumps(zoned)[:300])
     old = store.save_intervals_user("i77", {"access_token": "tok-1", "athlete_id": "i77",
                                             "scope": "ACTIVITY:READ,WELLNESS:READ"})
     STAND_IN.calls.clear()
@@ -461,6 +590,7 @@ def main() -> int:
           "Garmin Connect" in (garmin_made.get("note") or "") and not EVENTS, json.dumps(garmin_made)[:300])
 
     app_checks(who)
+    builder_checks(who)
 
     base.HTTPD.shutdown()
     print()

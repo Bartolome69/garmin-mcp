@@ -4571,7 +4571,7 @@ document.addEventListener("change", (e) => {
   if (document.body.dataset.screen !== "build" || !e.target.matches || !e.target.matches("[data-adult]")) return;
   if (e.target.checked) store.set(ADULT_KEY, "yes"); else store.drop(ADULT_KEY);
   const send = document.querySelector('[data-b="send"]');
-  if (send) send.disabled = !(B.plan?.preview && adult());
+  if (send) send.disabled = !(B.plan?.preview && adult() && (!B.plan.elsewhere || B.existing));
 });
 
 function sendable() {
@@ -4900,10 +4900,32 @@ function step7() {
   const rp = B.replace && B.inputs.replacing;
   return heading(pv.title, pv.sub)
     + (rp ? `<span class="b-replace">Replaces the ${rp.count} sessions of your current plan from ${esc(rp.from)}. Weeks you've already run stay.</span>` : "")
-    + chart(pv) + weekCard(pv)
+    + elsewhereBlock(p) + chart(pv) + weekCard(pv)
     + (desktop() ? "" : whyList(pv))
     + `<span class="b-disclaim">General guidance for healthy adults, not medical advice. If you're unwell or pregnant, check with a doctor first.</span>`
     + `<label class="b-adult"><input type="checkbox" data-adult ${adult() ? "checked" : ""}> I'm 18 or over</label>`;
+}
+
+// Dec 21: runs from somewhere else on the plan's days (another app's plan on the calendar): take them
+// off or keep both, asked before sending. Runs that only look like another plan's (Runna sends straight
+// to the watch, where Daash can't see): a word to pause it there. Shown only when it looks that way.
+function elsewhereBlock(p) {
+  const e = p.elsewhere, o = p.other_plan, w = p.waits;
+  if (e) {
+    const n = e.count === 1 ? "1 of this plan's run days already has a run" : `${e.count} of this plan's run days already have a run`;
+    const pick = (v, l) => `<button type="button" class="pill" data-b="existing" data-v="${v}" aria-pressed="${B.existing === v}">${l}</button>`;
+    return amber(`${n} from somewhere else on ${esc(CAL())} (first ${esc(e.first)}), maybe another app's plan. Both would go to your watch.`)
+      + `<div class="pills b-existing">${pick("replace", "Take those off")}${pick("keep", "Keep both")}</div>`;
+  }
+  if (w) {
+    const n = w.count === 1 ? "a run" : `${w.count} runs`;
+    return amber(`You've ${n} already on ${esc(CAL())} until ${esc(w.until)}, maybe another app's plan, so this one starts after them, on ${esc(w.starts)} and nothing doubles up. To start sooner, take them off there first.`);
+  }
+  if (o) {
+    const said = o.app ? `like it's from your ${esc(o.app)} plan` : "like it's from another plan";
+    return amber(`Your run "${esc(o.name)}" on ${esc(o.on)} looks ${said}. If you're still following it, pause it there before sending this one, or both plans will be on your watch.`);
+  }
+  return "";
 }
 
 function hurtView() {
@@ -4940,7 +4962,7 @@ function footer() {
     : out("That's not right", "edit") + light("Looks right", "next1", 1.2),
     2: light(as > 1 && !a.open ? "Continue anyway" : "Looks right", "next2").replace("<button", blocked ? "<button disabled" : "<button"),
     "2c": light("Continue", "next2c"), 3: light("Looks right", "next3"), 4: light("Continue", "next4"), 5: light("Continue", "next5"),
-    6: light("Continue", "next6"), 7: `<button type="button" class="pill tall red" style="flex:1" data-b="send" ${B.plan?.preview && adult() ? "" : "disabled"}>${B.replace && B.inputs.replacing ? "Replace my plan" : "Put it on my Garmin"}</button>` }[s];
+    6: light("Continue", "next6"), 7: `<button type="button" class="pill tall red" style="flex:1" data-b="send" ${B.plan?.preview && adult() && (!B.plan.elsewhere || B.existing) ? "" : "disabled"}>${B.replace && B.inputs.replacing ? "Replace my plan" : onGarmin() ? "Put it on my Garmin" : "Put it on my calendar"}</button>` }[s];
   if (!buttons) return "";
   return `<div class="b-foot"><div class="b-foot-in"><div class="pills">${buttons}</div>${s === "7" ? `<span class="meta" style="font-size:12.5px;text-align:center">Nothing goes to your watch until you tap this.</span>` : ""}</div></div>`;
 }
@@ -5111,12 +5133,13 @@ function buildAction(act, el) {
     case "prev": case "next": { buildDid("chart", {}, true); const n = B.plan.preview.weeks.length; B.sel = Math.max(0, Math.min(n - 1, (B.sel ?? 0) + (act === "prev" ? -1 : 1)));
       B.keepScroll = true; drawBuild(); document.querySelector(`[data-b="${act}"]`).focus(); return; }
     case "jump": buildDid(el.closest(".b-whyrow") ? "why" : "jump", { to: v }); return go(v);
-    case "send": buildDid("send", { replace: B.replace ? "yes" : "no" }); return sendPlan(false);
+    case "existing": buildDid("existing", { choice: v }); B.existing = v; B.keepScroll = true; return drawBuild();
+    case "send": buildDid("send", { replace: B.replace ? "yes" : "no", existing: B.plan?.elsewhere ? B.existing : undefined }); return sendPlan(false);
     case "retry": buildDid("retry", { step: "error" }); return sendPlan(true);
     case "toPreview": buildDid("back to preview", { step: "error" }); return go("7");
     case "seePlan": { const to = B.landing || "#/plan";
       buildDid("landing", { step: "done", to: to.startsWith("#/today") || to === "#/" ? "today" : to.includes("week=") ? "week" : "plan" });
-      B.inputs = null; B.from = null; B.plan = null; B.job = null; B.replace = false; B.landing = null; B.clock = null; location.hash = to; return; }
+      B.inputs = null; B.from = null; B.plan = null; B.job = null; B.replace = false; B.landing = null; B.clock = null; B.existing = null; location.hash = to; return; }
     default:
   }
 }
@@ -5129,7 +5152,7 @@ document.addEventListener("click", (e) => {
 
 async function sendPlan(retry) {
   try {
-    B.job = await api("build/send", { method: "POST", body: JSON.stringify({ answers: sendable(), retry, replace: !!B.replace, from: B.from }) });
+    B.job = await api("build/send", { method: "POST", body: JSON.stringify({ answers: sendable(), retry, replace: !!B.replace, from: B.from, existing: B.plan?.elsewhere ? B.existing : null }) });
     B.clock = { at: Date.now(), sent: B.job.sent || 0, moved: Date.now() };
   } catch (e) {
     if (e instanceof SignedOut) return route();

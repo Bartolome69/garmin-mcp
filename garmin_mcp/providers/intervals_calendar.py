@@ -209,6 +209,33 @@ def icu_type(payload: Mapping[str, Any]) -> str:
     return ICU_TYPES.get(_key(payload.get("sportType"), "sportTypeKey"), "Workout")
 
 
+# Garmin's zones are five, each from a floor; Intervals.icu keeps each zone's top. With no zones set
+# there, they come from threshold heart rate (Friel's run zones) or max heart rate, as Garmin's do.
+LTHR_FLOORS = (0.75, 0.85, 0.90, 0.95, 1.00)
+MAX_HR_FLOORS = (0.50, 0.60, 0.70, 0.80, 0.90)
+
+
+def garmin_hr_zones(settings: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """intervals.run_settings() as Garmin's heart-rate zones payload for running, or None."""
+    if not settings:
+        return None
+    tops, lthr, top = settings.get("hr_zones") or [], settings.get("lthr"), settings.get("max_hr")
+    if len(tops) >= 2:
+        # Zone 1 starts well below its top: as far under it as zone 2 is wide, at least 15 bpm.
+        floors = [max(60, tops[0] - max(15, tops[1] - tops[0]))] + [t + 1 for t in tops[:-1]]
+        top = top or tops[-1]
+    elif lthr:
+        floors = [round(lthr * f) for f in LTHR_FLOORS]
+    elif top:
+        floors = [round(top * f) for f in MAX_HR_FLOORS]
+    else:
+        return None
+    row: dict[str, Any] = {"sport": "RUNNING", "trainingMethod": "LACTATE_THRESHOLD" if lthr and len(tops) < 2 else "",
+                           "maxHeartRateUsed": top, "lactateThresholdHeartRateUsed": lthr}
+    row.update({f"zone{i}Floor": f for i, f in enumerate(floors, start=1)})
+    return {"zones": [row]}
+
+
 def external_id(workout_id: int, day: str) -> str:
     """The event's id for this app: the same workout on the same day is the same event (upsert)."""
     return f"daash-{int(workout_id)}-{day}"
@@ -289,9 +316,18 @@ class IntervalsCalendar:
     unit_system = "metric"
 
     def get_heart_rate_zones(self) -> Any:
+        """Their running heart-rate zones from Intervals.icu, in Garmin's shape (zones.heart_rate reads
+        it), so a "z4" step becomes their own bpm (Dec 21: the app's plan builder writes zones for
+        anyone without race predictions, and every such plan was turned away)."""
+        shaped = garmin_hr_zones(self.run_settings())
+        if not shaped:
+            raise ZonesNotOnIntervals()
+        return shaped
+
+    def get_power_zones(self) -> Any:
         raise ZonesNotOnIntervals()
 
-    get_power_zones = get_cycling_ftp = get_heart_rate_zones
+    get_cycling_ftp = get_power_zones
 
     # -- the library, kept in Daash --
 
