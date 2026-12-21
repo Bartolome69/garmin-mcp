@@ -5273,10 +5273,10 @@ const CS = { loaded: false, messages: [], starters: [], busy: false, error: null
 
 // -- Daash Pro (Dec 21) -------------------------------------------------------------------------
 // Only when the server sends a pro object (DAASH_PRO on, this account eligible, the web app): Coach's free
-// messages, then £5.99/month or £49/year through Stripe's Payment Links. The MCP connector stays free.
+// messages, then £4.99/month or £49/year through Stripe's Payment Links. The MCP connector stays free.
 // Stripe sends the browser back to /app/?pro=success#/coach; the webhook can land after that, so the pro
 // object is asked for again a few times over about 20 seconds.
-const PRO_PRICES = { monthly: "£5.99/month", yearly: "£49/year" };
+const PRO_PRICES = { monthly: "£4.99/month", yearly: "£49/year" };
 const PRO_PLAN_NAMES = { monthly: "Monthly", yearly: "Yearly" };
 const PRO_RECHECK_MS = [1500, 3000, 5000, 8000, 12000, 20000];
 if (new URLSearchParams(location.search).get("pro") === "success") {

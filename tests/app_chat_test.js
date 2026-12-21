@@ -351,8 +351,8 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
       && card.includes("no free-message limit") && card.includes("Cancel any time") && card.includes("Claude, ChatGPT")
       && !/Runna|Garmin|password/i.test(card), card);
     const buttons = await page.$$eval(".pro-card [data-pro-plan]", (as) => as.map((a) => [a.dataset.proPlan, a.textContent.trim(), a.getAttribute("href")]));
-    check("two buttons, £5.99/month and £49/year, each its own plan's link", JSON.stringify(buttons) === JSON.stringify([
-      ["monthly", "£5.99/month", PRO_LINKS.monthly], ["yearly", "£49/year", PRO_LINKS.yearly]]), JSON.stringify(buttons));
+    check("two buttons, £4.99/month and £49/year, each its own plan's link", JSON.stringify(buttons) === JSON.stringify([
+      ["monthly", "£4.99/month", PRO_LINKS.monthly], ["yearly", "£49/year", PRO_LINKS.yearly]]), JSON.stringify(buttons));
     check("the typed message stays in the composer", (await page.inputValue("#chat-input")) === "Move my long run to Sunday please", await page.inputValue("#chat-input"));
     check("and isn't drawn as sent", !(await page.textContent("#chat-log")).includes("Move my long run to Sunday please"));
     check("pro_paywall_viewed is counted from Coach", seen.events.some((e) => e.name === "pro_paywall_viewed" && e.properties.source === "coach"), JSON.stringify(seen.events));

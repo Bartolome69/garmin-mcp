@@ -3,7 +3,7 @@
 The MCP connector (Claude, ChatGPT and the other chats) stays free and is never
 touched by any of this. Only POST /app/api/chat/send looks here: an eligible
 account gets DAASH_PRO_FREE_MESSAGES Coach messages in all (the taste), then is
-asked to take Daash Pro, £5.99 a month or £49 a year through two Stripe Payment
+asked to take Daash Pro, £4.99 a month or £49 a year through two Stripe Payment
 Links. Pro has the same daily cap as everyone (CHAT_DAILY_MESSAGE_CAP).
 
 Switches, all read on every call so a Fly secret change needs only a restart:

@@ -143,7 +143,7 @@ def stripe(client: TestClient, event: dict):
 
 
 def checkout(event_id: str, ref: str | None, *, plan_meta: str | None = "pro_monthly", sub: str = "sub_pro_1",
-             mode: str = "subscription", amount: int = 599, created: int | None = None) -> dict:
+             mode: str = "subscription", amount: int = 499, created: int | None = None) -> dict:
     session = {"id": "cs_" + event_id, "mode": mode, "payment_status": "paid", "currency": "gbp", "amount_total": amount,
                "client_reference_id": ref, "subscription": sub if mode == "subscription" else None,
                "customer": "cus_" + event_id, "customer_details": {"email": "secret@example.com", "name": "Secret Name"},
