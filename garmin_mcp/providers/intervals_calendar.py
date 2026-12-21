@@ -66,6 +66,7 @@ STROKES = {"free": "Freestyle", "backstroke": "Backstroke", "breaststroke": "Bre
 SAFE_LABEL = re.compile(r"[^\d\n]{1,60}")
 EXTERNAL_ID = re.compile(r"daash-(\d+)-\d{4}-\d{2}-\d{2}")
 MAX_WORKOUTS = 500
+RACE_CATEGORIES = ("RACE_A", "RACE_B", "RACE_C")
 
 CALENDAR_NOT_GRANTED = ("Daash needs your permission to add workouts to your Intervals.icu calendar. Sign in "
                         "with Intervals.icu again from the Daash app and leave the calendar ticked, then ask "
@@ -169,6 +170,52 @@ def _step_line(step: Mapping[str, Any], swim: bool, notes: list[str], number: in
     return "- " + " ".join(words)
 
 
+def _exercise(step: Mapping[str, Any]) -> str | None:
+    """'Squat 8 reps @ 40 kg', 'Plank 45s': one strength step as words, or None for a rest."""
+    if _key(step.get("stepType"), "stepTypeKey") in ("rest", "recovery"):
+        return None
+    name = str(step.get("exerciseName") or step.get("category") or "Exercise").replace("_", " ").strip().capitalize()
+    end, value = _key(step.get("endCondition"), "conditionTypeKey"), step.get("endConditionValue")
+    words = [name]
+    if end == "reps" and isinstance(value, (int, float)) and value > 0:
+        words.append(f"{int(value)} reps")
+    elif end == "time" and isinstance(value, (int, float)) and value > 0:
+        words.append(_duration(value))
+    weight, unit = step.get("weightValue"), step.get("weightUnit") if isinstance(step.get("weightUnit"), Mapping) else {}
+    if isinstance(weight, (int, float)) and weight > 0:
+        factor = float(unit.get("factor") or 1) or 1
+        amount = weight / factor
+        words.append(f"@ {amount:g} {'lb' if 'pound' in str(unit.get('unitKey') or '') else 'kg'}")
+    note = str(step.get("description") or "").strip()
+    return " ".join(words) + (f" ({note})" if note else "")
+
+
+def _strength_text(payload: Mapping[str, Any]) -> str:
+    """A strength workout as plain lines Intervals.icu keeps as they are (Dec 21: as step text it lost
+    every exercise and read "3x Press lap 5m"). Intervals.icu has no exercise steps, so the session is
+    a list to read: "3 sets: Squat 8 reps @ 40 kg, rest 1m30s"."""
+    lines: list[str] = []
+    for segment in payload.get("workoutSegments") or []:
+        for step in (segment or {}).get("workoutSteps") or []:
+            if not isinstance(step, Mapping):
+                continue
+            if step.get("type") == "RepeatGroupDTO" or _key(step.get("stepType"), "stepTypeKey") == "repeat":
+                times = int(step.get("numberOfIterations") or step.get("endConditionValue") or 1)
+                children = [c for c in step.get("workoutSteps") or [] if isinstance(c, Mapping)]
+                work = [w for w in (_exercise(c) for c in children) if w]
+                rests = [c for c in children if _key(c.get("stepType"), "stepTypeKey") in ("rest", "recovery")]
+                rest = rests[0].get("endConditionValue") if rests else None
+                if work:
+                    lines.append(f"{times} sets: {', then '.join(work)}"
+                                 + (f", rest {_duration(rest)}" if isinstance(rest, (int, float)) and rest > 0 else ""))
+            else:
+                one = _exercise(step)
+                if one:
+                    lines.append(one)
+    tail = str(payload.get("description") or "").strip()
+    return "\n".join(lines + ([""] + [tail] if tail else []))
+
+
 def to_icu_text(payload: Mapping[str, Any]) -> str:
     """A Garmin workout payload (workouts.build_workout's to_dict()) as Intervals.icu workout text.
 
@@ -176,6 +223,8 @@ def to_icu_text(payload: Mapping[str, Any]) -> str:
     and the workout's description and any notes follow as plain text, which
     Intervals.icu keeps as it is.
     """
+    if "strength" in _key(payload.get("sportType"), "sportTypeKey"):
+        return _strength_text(payload)
     swim = "swim" in _key(payload.get("sportType"), "sportTypeKey")
     lines: list[str] = []
     notes: list[str] = []
@@ -207,6 +256,33 @@ def to_icu_text(payload: Mapping[str, Any]) -> str:
 
 def icu_type(payload: Mapping[str, Any]) -> str:
     return ICU_TYPES.get(_key(payload.get("sportType"), "sportTypeKey"), "Workout")
+
+
+# Garmin's zones are five, each from a floor; Intervals.icu keeps each zone's top. With no zones set
+# there, they come from threshold heart rate (Friel's run zones) or max heart rate, as Garmin's do.
+LTHR_FLOORS = (0.75, 0.85, 0.90, 0.95, 1.00)
+MAX_HR_FLOORS = (0.50, 0.60, 0.70, 0.80, 0.90)
+
+
+def garmin_hr_zones(settings: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """intervals.run_settings() as Garmin's heart-rate zones payload for running, or None."""
+    if not settings:
+        return None
+    tops, lthr, top = settings.get("hr_zones") or [], settings.get("lthr"), settings.get("max_hr")
+    if len(tops) >= 2:
+        # Zone 1 starts well below its top: as far under it as zone 2 is wide, at least 15 bpm.
+        floors = [max(60, tops[0] - max(15, tops[1] - tops[0]))] + [t + 1 for t in tops[:-1]]
+        top = top or tops[-1]
+    elif lthr:
+        floors = [round(lthr * f) for f in LTHR_FLOORS]
+    elif top:
+        floors = [round(top * f) for f in MAX_HR_FLOORS]
+    else:
+        return None
+    row: dict[str, Any] = {"sport": "RUNNING", "trainingMethod": "LACTATE_THRESHOLD" if lthr and len(tops) < 2 else "",
+                           "maxHeartRateUsed": top, "lactateThresholdHeartRateUsed": lthr}
+    row.update({f"zone{i}Floor": f for i, f in enumerate(floors, start=1)})
+    return {"zones": [row]}
 
 
 def external_id(workout_id: int, day: str) -> str:
@@ -289,9 +365,18 @@ class IntervalsCalendar:
     unit_system = "metric"
 
     def get_heart_rate_zones(self) -> Any:
+        """Their running heart-rate zones from Intervals.icu, in Garmin's shape (zones.heart_rate reads
+        it), so a "z4" step becomes their own bpm (Dec 21: the app's plan builder writes zones for
+        anyone without race predictions, and every such plan was turned away)."""
+        shaped = garmin_hr_zones(self.run_settings())
+        if not shaped:
+            raise ZonesNotOnIntervals()
+        return shaped
+
+    def get_power_zones(self) -> Any:
         raise ZonesNotOnIntervals()
 
-    get_power_zones = get_cycling_ftp = get_heart_rate_zones
+    get_cycling_ftp = get_power_zones
 
     # -- the library, kept in Daash --
 
@@ -499,7 +584,20 @@ class IntervalsCalendar:
             _MONTHS[key] = (self._now(), rows)
         items = []
         for e in rows:
-            if str(e.get("category") or "") != "WORKOUT":
+            category = str(e.get("category") or "")
+            if category in RACE_CATEGORIES:
+                # Dec 21: races on the Intervals.icu calendar, as Garmin's calendar has its events: the
+                # plan builder's races, the plan card's goal and Coach's "a race ahead" read them. An A race
+                # is the main one (Garmin's primary event). No sport here: a race is never a session.
+                metres = e.get("distance") or e.get("distance_target")
+                items.append({k: v for k, v in {
+                    "id": e.get("id"), "itemType": "race", "isRace": True,
+                    "date": str(e.get("start_date_local") or "")[:10], "title": e.get("name") or "Race",
+                    "distance": metres if isinstance(metres, (int, float)) and metres > 0 else None,
+                    "primaryEvent": category == "RACE_A" or None,
+                }.items() if v is not None})
+                continue
+            if category != "WORKOUT":
                 continue
             items.append({k: v for k, v in {
                 "id": e.get("id"), "itemType": "workout", "date": str(e.get("start_date_local") or "")[:10],
