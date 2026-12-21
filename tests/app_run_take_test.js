@@ -119,6 +119,16 @@ async function open(browser, { chat = true, run }) {
       const after = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
       return after(verdict, take) && !!take.querySelector("[data-coach]") && document.querySelectorAll("[data-coach]").length === 1;
     }));
+    // Dec 19: Open in Claude sits beside Ask the coach (or, wrapped, starts at the button's left edge), never centred under it.
+    const lined = await page.evaluate(() => {
+      const b = document.querySelector("#run-feel [data-coach]")?.getBoundingClientRect();
+      const o = document.querySelector("#run-feel .ask-open")?.getBoundingClientRect();
+      if (!b || !o) return "no open link";
+      const beside = o.left >= b.right && Math.abs((o.top + o.bottom) / 2 - (b.top + b.bottom) / 2) < 2;
+      const under = o.top >= b.bottom && Math.abs(o.left - b.left) < 1;
+      return beside || under ? true : JSON.stringify({ b, o });
+    });
+    check(`${name}: Open in Claude lines up with Ask the coach`, lined === true, lined);
     if (SHOTS && name === "sharpener_4x1km") await page.screenshot({ path: path.join(SHOTS, "pwa-run-after.png") });
     check(`${name}: no page threw an error`, !errors.length, errors);
     await ctx.close();
