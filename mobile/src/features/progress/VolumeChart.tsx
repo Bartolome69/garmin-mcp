@@ -1,48 +1,36 @@
-// Weekly volume (design brief): up to 12 weeks of bars, the kilometres run filled, the plan's week as
-// an outline where the plan has one, this week's "so far" in the accent inside its planned outline, the
-// average as a dashed line, each planned week's 80% target as a short dashed mark across its bar (muted:
-// a reference, not a judgement), and an ↑ mark in its own lane above any week more than 10% up on the week
-// before (an observation, never a rule). Gridlines at nice steps, the x-axis by week start. The legend
-// names only what is drawn. Tapping a week (its whole column, so thin bars are easy to hit) shows its km
-// above the chart, like Strava's splits: that week stays bright with a quiet band behind it, the rest dim;
-// tap it again to clear. A screen reader already hears every week's figures in the chart's label.
+// Weekly volume (option D, the owner's pick on 21 Dec): up to 12 weeks of km run as bars, a green band from the base
+// (the last 4 finished weeks' average km run) up to a 10% build, and this week's plan as a dashed outline with its km
+// above it (amber when it is a big step up). No "so far" for a planned week: Plan shows that. Gridlines at nice
+// steps, the x-axis by week start. Tapping a week (its whole column, so thin bars are easy to hit) shows its km
+// above the chart: that week stays bright with a quiet band behind it, the rest dim; tap it again to clear. A screen
+// reader already hears every week's figures in the chart's label.
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Circle, G, Line, Path } from 'react-native-svg';
+import { G, Line, Rect } from 'react-native-svg';
 
 import { perUnit } from '../../domain/units';
 import { useUnits } from '../../ui/useUnits';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AxisText, Bar, ChartFrame, chartTop, Gridlines, gridSteps } from '../../ui/chart';
 import { Text } from '../../ui/Text';
-import { volumeSpoken, volumeTicks, volumeWeekText, weekStartLabel, type VolumeVM } from './model';
+import { km1, volumeSpoken, volumeTicks, volumeWeekText, weekStartLabel, type VolumeVM } from './model';
 
 const H = 164;
-const LANE = 24;      // the ↑ marks' own lane
+const LANE = 24;      // room above the tallest bar for this week's planned km
 const BASE = H - 22;  // the bars' foot; the x labels under it
 const LEFT = 26;      // the y labels
 const DIM = 0.35;     // the other weeks while one is picked
-
-/** The ↑ mark: a warn disc with an arrow in the background colour (the legend and the label say what it means). */
-export function UpMark({ x, y, r = 8 }: { x: number; y: number; r?: number }) {
-  const { colors } = useTheme();
-  return (
-    <>
-      <Circle cx={x} cy={y} r={r} fill={colors.warn} />
-      <Path d={`M ${x} ${y + r * 0.5} L ${x} ${y - r * 0.5} M ${x - r * 0.4} ${y - r * 0.1} L ${x} ${y - r * 0.5} L ${x + r * 0.4} ${y - r * 0.1}`}
-        stroke={colors.bg} strokeWidth={1.6} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-    </>
-  );
-}
 
 export function VolumeChart({ v }: { v: VolumeVM }) {
   useUnits();
   const { colors } = useTheme();
   // Drawn in the runner's unit: the figures are km underneath, the bars and the gridlines read 10, 20, 30 of whichever.
   const per = perUnit();
-  const max = Math.max(...v.weeks.map((w) => Math.max(w.done, w.planned ?? 0)), v.average, 1) / per;
+  const max = Math.max(...v.weeks.map((w) => w.current ? Math.max(w.done, w.planned ?? 0) : w.done), v.build ?? 0, 1) / per;
   const top = chartTop(max);
-  const ticks = volumeTicks(v.weeks);
+  // "This week" is a long label: no other week's label within 3 columns of it.
+  const last = v.weeks.length - 1;
+  const ticks = volumeTicks(v.weeks).filter((i) => !(v.weeks[last]?.current && i !== last && last - i < 4));
   // The picked week, by its start (so a refresh that moves the weeks along never points at the wrong one).
   const [picked, setPicked] = useState<string | null>(null);
   const sel = v.weeks.find((wk) => wk.start === picked) ?? null;
@@ -78,26 +66,38 @@ export function VolumeChart({ v }: { v: VolumeVM }) {
           const yu = (value: number) => BASE - (value / top) * (BASE - LANE - 4);
           const y = (km: number) => yu(km / per);
           const { slot, bar, cx } = geometry(w);
+          const big = v.thisWeek?.tone === 'big';
           return (
             <>
               <Gridlines ys={gridSteps(max).map(yu)} x0={LEFT} x1={w} />
               {gridSteps(max).map((g) => <AxisText key={g} x={0} y={yu(g) + 4} anchor="start">{String(g)}</AxisText>)}
+              {/* The band: the base (last 4 weeks' average km run) up to a 10% build. */}
+              {v.base && v.build ? (
+                <G testID="volume-band">
+                  <Rect x={LEFT} y={y(v.build)} width={w - LEFT} height={y(v.base.km) - y(v.build)} fill={colors.good} opacity={0.2} />
+                  <Line x1={LEFT} x2={w} y1={y(v.base.km)} y2={y(v.base.km)} stroke={colors.good} strokeWidth={1} strokeDasharray="3 3" />
+                </G>
+              ) : null}
               {v.weeks.map((wk, i) => {
                 const x = cx(i) - bar / 2;
                 const on = sel?.start === wk.start;
+                // This week with a plan: the plan as a dashed outline (amber when it's a big step up), never "so far" (Plan shows that).
+                const plannedNow = wk.current && wk.planned != null;
                 return (
                   <G key={wk.start} opacity={sel && !on ? DIM : 1}>
                     {on ? <Bar x={LEFT + i * slot + 1} y={LANE} width={slot - 2} height={BASE - LANE} kind="band" radius={0} /> : null}
-                    {wk.planned != null && (wk.current || wk.planned > wk.done) ? <Bar x={x} y={y(wk.planned)} width={bar} height={BASE - y(wk.planned)} kind="planned" /> : null}
-                    {wk.done > 0 ? <Bar x={x} y={y(wk.done)} width={bar} height={BASE - y(wk.done)} kind={wk.current ? 'now' : 'done'} /> : null}
-                    {wk.target != null ? <Line x1={x - 3} x2={x + bar + 3} y1={y(wk.target)} y2={y(wk.target)} stroke={colors.muted} strokeWidth={1.5} strokeDasharray="3 2" /> : null}
-                    {wk.up ? <UpMark x={cx(i)} y={LANE / 2} /> : null}
+                    {plannedNow ? (
+                      <>
+                        <Rect x={x} y={y(wk.planned as number)} width={bar} height={BASE - y(wk.planned as number)} rx={3} fill="none"
+                          stroke={big ? colors.warn : colors.muted} strokeWidth={1.5} strokeDasharray="4 3" />
+                        <AxisText x={cx(i)} y={y(wk.planned as number) - 6} tone={big ? 'warn' : 'muted'}>{km1(wk.planned as number)}</AxisText>
+                      </>
+                    ) : wk.done > 0 ? <Bar x={x} y={y(wk.done)} width={bar} height={BASE - y(wk.done)} kind={wk.current ? 'now' : 'done'} /> : null}
                   </G>
                 );
               })}
-              <Line x1={LEFT} x2={w} y1={y(v.average)} y2={y(v.average)} stroke={colors.text} strokeWidth={1.5} strokeDasharray="5 4" />
               {ticks.map((i) => (
-                <AxisText key={i} x={cx(i)} y={H - 4} anchor={i === v.weeks.length - 1 && i > 0 ? 'end' : i === 0 ? 'start' : 'middle'}>{weekStartLabel(v.weeks[i].start)}</AxisText>
+                <AxisText key={i} x={cx(i)} y={H - 4} anchor={i === v.weeks.length - 1 && i > 0 ? 'end' : i === 0 ? 'start' : 'middle'}>{i === v.weeks.length - 1 && v.weeks[i].current ? 'This week' : weekStartLabel(v.weeks[i].start)}</AxisText>
               ))}
             </>
           );
@@ -107,43 +107,15 @@ export function VolumeChart({ v }: { v: VolumeVM }) {
   );
 }
 
-function Key({ shape, word }: { shape: 'done' | 'planned' | 'now' | 'avg' | 'up' | 'target'; word: string }) {
-  const { colors } = useTheme();
-  const box = { width: 10, height: 10, borderRadius: 2 };
-  const mark = shape === 'done' ? <View style={[box, { backgroundColor: colors.text }]} />
-    : shape === 'planned' ? <View style={[box, { borderWidth: 1.5, borderColor: colors.muted }]} />
-      : shape === 'now' ? <View style={[box, { backgroundColor: colors.redText }]} />
-        : shape === 'up' ? <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: colors.warn, alignItems: 'center', justifyContent: 'center' }}><Text variant="t12" tone="bg" style={{ lineHeight: 14, fontWeight: '700' }}>↑</Text></View>
-          : shape === 'target' ? <View style={{ width: 14, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: colors.muted }} />
-            : <View style={{ width: 14, borderTopWidth: 1.5, borderStyle: 'dashed', borderColor: colors.text }} />;
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      {mark}
-      <Text variant="t12" tone="text2" numeric>{word}</Text>
-    </View>
-  );
-}
-
-/** The legend under the chart: decoration for a screen reader (the chart's label already says it). */
+/** The one key under the chart: what the green band is (decoration for a screen reader: the chart's label says it). */
 export function VolumeLegend({ v }: { v: VolumeVM }) {
-  const planned = v.weeks.some((w) => w.planned != null);
-  const current = v.weeks.some((w) => w.current && w.done > 0);
-  const up = v.weeks.some((w) => w.up);
-  const target = v.weeks.some((w) => w.target != null);
+  const { colors } = useTheme();
+  if (!v.base || !v.build) return null;
+  const avg = v.base.weeks === 1 ? 'last week' : `${v.base.weeks}-week avg`;
   return (
-    <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ gap: 8 }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6 }}>
-        <Key shape="done" word="Run" />
-        {planned ? <Key shape="planned" word="Planned" /> : null}
-        {current ? <Key shape="now" word="This week so far" /> : null}
-        <Key shape="avg" word={v.span ? `${v.span}-week avg ${v.average} km` : `Avg ${v.average} km`} />
-      </View>
-      {up || target ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6 }}>
-          {target ? <Key shape="target" word="80% target" /> : null}
-          {up ? <Key shape="up" word="+10% on week before" /> : null}
-        </View>
-      ) : null}
+    <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <View style={{ width: 14, height: 10, borderRadius: 2, backgroundColor: colors.good, opacity: 0.45 }} />
+      <Text variant="t12" tone="text2" numeric>{`${Math.round(v.base.km)} km to ${Math.round(v.build)} km: ${avg} to a 10% build`}</Text>
     </View>
   );
 }

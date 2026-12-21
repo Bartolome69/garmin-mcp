@@ -19,7 +19,7 @@ import { CHART_FALLBACK_WIDTH } from '../../ui/chart';
 import { PERSONA_PLAN } from '../../testing/persona/plan';
 import { samplePlanVM } from '../sample/planVM';
 import {
-  against, buildProgress, insightLine, rampLine, type VolumeWeek, consistencyLine, distanceWords, driftLine, easyHeadline, longHeadline, plausibleFinish, qualityHeadline, raceKmOf,
+  against, buildProgress, insightLine, judgeWeek, weekLine, type VolumeWeek, consistencyLine, distanceWords, driftLine, easyHeadline, longHeadline, plausibleFinish, qualityHeadline, raceKmOf,
   volumeWeekText, type PlanWithProgress, type ProgressVM, type RaceEstimate,
 } from './model';
 import { ProgressView } from './ProgressView';
@@ -177,21 +177,41 @@ describe('fitness and volume headlines', () => {
       const now = w.current ? w.planned! : w.done;
       expect(w.up).toBe(now > v.weeks[i - 1].done * 1.1);
     });
-    // The sample is mid-week: progress against this week's plan leads, then the plan against last week's km RUN.
-    expect(v.headline).toMatch(/^You've run \d+(\.\d)? of this week's \d+(\.\d)? km, \d+(\.\d)? km to go\. The plan is \d+% more than the \d+(\.\d)? km you ran last week\.$/);
-    expect(v.changes).toMatch(/^Last 4 weeks, each against the km run the week before: .+, and \+\d+% for this week's plan\. This week's plan is \d+% more than the \d+ km a week you averaged over the last 4 weeks\.$/);
+    // The stats row's spoken form: the 4-week base, the 10% build, and this week's plan against the base (never "so far").
+    expect(v.headline).toMatch(/^You averaged \d+ km a week over the last 4 weeks\. A 10% build is \d+ km\. This week's plan is \d+(\.\d)? km, \d+% more than that average\.$/);
   });
   it('volume headline: this week\'s plan against the km run last week, never last week\'s plan', () => {
     expect(against(75, 44.5, 'the 44.5 km you ran last week')).toBe('69% more than the 44.5 km you ran last week');
     expect(against(40, 44.5, 'the 44.5 km you ran last week')).toBe('10% less than the 44.5 km you ran last week');
     expect(against(44.6, 44.5, 'the 44.5 km you ran last week')).toBe('the same as the 44.5 km you ran last week');
   });
-  it('the ramp check is on km run: over 25% above both last week and the 4-week average', () => {
-    expect(rampLine(75, 44.5, 50)).toBe("A big step up on what you've actually run: this week's plan is 69% more than last week and 50% more than your 4-week average. Keep the easy runs easy, and ease off if your legs say so.");
-    expect(rampLine(60, 50, 52)).toBeNull();          // +20%: an ordinary build
-    expect(rampLine(55, 35, 50)).toBeNull();          // back up after a cutback: against the 4-week average it's +10%
-    expect(rampLine(60, 40, null)).toMatch(/^A big step up on what you've actually run: this week's plan is 50% more than last week\. /);
-    expect(rampLine(60, 0, null)).toBeNull();
+  it('the card (option D): base, 10% build and this week\'s plan on top, the band, one line, and plan reached', async () => {
+    const vm = sample();
+    const v = vm.volume!;
+    const four = v.weeks.filter((w) => !w.current).slice(-4);
+    expect(v.base).toEqual({ km: Math.round(four.reduce((a, w) => a + w.done, 0) / 4 * 10) / 10, weeks: 4 });
+    expect(v.build).toBeCloseTo(v.base!.km * 1.1, 1);
+    expect(v.thisWeek!.planned).toBe(v.weeks.find((w) => w.current)!.planned);
+    expect(v.hits!.marks.length).toBeLessThanOrEqual(6);
+    await draw(vm);
+    for (const id of ['volume-stats', 'volume-line', 'volume-hits']) expect(screen.getByTestId(id)).toBeTruthy();
+    expect(screen.getByText(v.line!.text)).toBeTruthy();
+    expect(screen.queryByText(/so far/)).toBeNull();   // no this-week progress here: Plan shows that
+  });
+  it('this week is judged against the 4-week base: light, steady, over, big, and back toward a recent level', () => {
+    expect(judgeWeek(70, 43.5, 49, 44)).toEqual({ planned: 70, pct: 61, tone: 'big' });
+    expect(judgeWeek(52, 43.5, 49, 44)).toEqual({ planned: 52, pct: 20, tone: 'over' });     // +20%: over a 10% build, not a big step
+    expect(judgeWeek(60, 43.5, 55, 44)).toEqual({ planned: 60, pct: 38, tone: 'over' });     // only 9% on last week's run
+    expect(judgeWeek(47, 43.5, 49, 44)).toEqual({ planned: 47, pct: 8, tone: 'steady' });
+    expect(judgeWeek(32, 43.5, 49, 44)).toEqual({ planned: 32, pct: -26, tone: 'light' });
+    expect(judgeWeek(65, 43.5, 40, 66)).toEqual({ planned: 65, pct: 49, tone: 'return' });   // 66 km weeks earlier in the 12
+    const base = { km: 43.5, weeks: 4 };
+    expect(weekLine(judgeWeek(70, 43.5, 49, 44), base, 44)).toBe('This week\'s plan is 61% above your 4-week average. A 10% build would be about 48 km.');
+    expect(weekLine(judgeWeek(52, 43.5, 49, 44), base, 44)).toBe('This week\'s plan is 20% above your 4-week average, a little more than a 10% build.');
+    expect(weekLine(judgeWeek(47, 43.5, 49, 44), base, 44)).toBe('A steady week: the plan is within 10% of your 4-week average.');
+    expect(weekLine(judgeWeek(32, 43.5, 49, 44), base, 44)).toBe('A lighter week: the plan is 26% under your 4-week average.');
+    expect(weekLine(judgeWeek(65, 43.5, 40, 66), base, 66)).toBe('The plan takes you back toward the 66 km weeks you ran recently.');
+    expect(weekLine(judgeWeek(30, 25, 25, 0), { km: 25, weeks: 1 }, 0)).toBe('This week\'s plan is 20% above last week, a little more than a 10% build.');
   });
   it('the insight line: a run of rises, then a cutback, then a steady stretch', () => {
     const wk = (done: number, i: number): VolumeWeek => ({ start: addDays('2026-11-02', 7 * i), done, planned: null, current: false, up: false, change: null, target: null });

@@ -138,7 +138,7 @@ describe(`Progress for a runner on miles on ${os}`, () => {
     expect(spoken).not.toMatch(/\bkm\b/);
     await render(<ThemeProvider><VolumeLegend v={vm().volume!} /></ThemeProvider>);
     // The legend is hidden from a screen reader: the chart's label already says the average.
-    expect(screen.getByText(/^\d+-week avg \d+(\.\d+)? mi$/, { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText(/^\d+(\.\d+)? mi to \d+(\.\d+)? mi: \d+-week avg to a 10% build$/, { includeHiddenElements: true })).toBeTruthy();
   });
 });
 
