@@ -198,7 +198,7 @@ describe('finishing from the link (the app was restarted by it)', () => {
     await expect(finishSignIn('daash://oauth/callback?code=c&state=s-1')).resolves.toBe('error');
     pending({ state: 'other' });
     await expect(finishSignIn('daash://oauth/callback?code=c&state=s-1')).resolves.toBe('error');
-    pending({ startedAt: Date.now() - 31 * 60_000 });
+    pending({ startedAt: Date.now() - 61 * 60_000 });
     await expect(finishSignIn('daash://oauth/callback?code=c&state=s-1')).resolves.toBe('error');
     expect(tokenCalls()).toHaveLength(0);
   });

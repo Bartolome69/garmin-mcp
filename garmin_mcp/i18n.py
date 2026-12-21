@@ -132,7 +132,7 @@ def t(english: str, **kw: Any) -> str:
 # English sentence (exactly as written in the code, HTML entities and all) -> Korean.
 KO: dict[str, str] = {
     # ------------------------------------------------------------------ the sign-in form
-    "Sign in on Daash": "Daash에서 로그인",
+    "Sign in with your Garmin account": "Garmin 계정으로 로그인",
     "This page is Daash&rsquo;s, not Garmin&rsquo;s. Your Garmin email and password are sent from here to "
     "Garmin, then the password is dropped. It is never stored.":
         "이 페이지는 Garmin이 아니라 Daash의 페이지예요. Garmin 이메일과 비밀번호는 여기서 Garmin으로 "
@@ -172,6 +172,9 @@ KO: dict[str, str] = {
         "비밀번호를 변경하기 전에는 Garmin이 이 계정의 로그인을 허용하지 않아요. Daash가 아니라 Garmin의 "
         "요청이에요. Garmin 페이지에서 비밀번호를 변경한 뒤, 돌아와서 새 비밀번호로 로그인해 주세요.",
     "Change your Garmin password": "Garmin 비밀번호 변경",
+    # Dec 20: after a wrong password, where a password manager keeps it.
+    "Password managers save it under garmin.com, not daash.run, so look there before guessing again.":
+        "비밀번호 관리자에는 daash.run이 아니라 garmin.com으로 저장되어 있어요. 다시 추측하기 전에 거기서 확인해 보세요.",
     "Check that your keyboard is typing English letters and that Caps Lock is off.":
         "키보드가 영어 입력으로 되어 있는지, Caps Lock이 꺼져 있는지 확인해 보세요.",
     # Dec 11: said while typing, when a field gets a letter that isn't English.
@@ -272,6 +275,14 @@ KO: dict[str, str] = {
     # ----------------------------------------------------------------------- expired requests
     "Start again from {app}": "{app}에서 다시 시작하세요",
     "This sign-in timed out": "로그인 시간이 초과되었어요",
+    # Dec 20: the Daash app's own sign-in timed out.
+    "Start sign-in again": "다시 로그인하기",
+    "The sign-in waited too long and has closed. Nothing is wrong with your Garmin account.":
+        "로그인 대기 시간이 너무 길어져 닫혔어요. Garmin 계정에는 아무 문제가 없어요.",
+    "It takes you back to the Daash app, where you can sign in again.":
+        "Daash 앱으로 돌아가서 다시 로그인할 수 있어요.",
+    "It opens the Daash app&rsquo;s sign-in. It only takes a minute.":
+        "Daash 앱의 로그인 화면이 열려요. 1분이면 충분해요.",
     "The request from {app} waited too long and has closed. Nothing is wrong with your Garmin account.":
         "{app}의 요청이 너무 오래 대기해서 종료되었어요. Garmin 계정에는 문제가 없어요.",
     "Go back to {app} and press <strong>Connect</strong> on Daash again. It opens a fresh sign-in, and it only "

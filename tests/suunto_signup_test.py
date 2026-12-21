@@ -143,7 +143,7 @@ def main() -> int:
     c = client()
     flow, _ = start(claude_id, CLAUDE)
     page = c.get(f"/connect?flow={quote(flow)}").text
-    check("off: the Connect page has no Suunto button", "Continue with Suunto" not in page and "Sign in on Daash" in page)
+    check("off: the Connect page has no Suunto button", "Continue with Suunto" not in page and "Sign in with your Garmin account" in page)
     check("off: /suunto/signup is a 404", to_suunto(c, flow)[0] == 404)
     settings("invite", "trail-mix-42")
     check("invite on, but this browser wasn't invited: still nothing",
