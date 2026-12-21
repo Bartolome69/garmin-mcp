@@ -133,10 +133,10 @@ export function VolumeLegend({ v }: { v: VolumeVM }) {
   return (
     <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6 }}>
-        <Key shape="done" word="Done" />
+        <Key shape="done" word="Run" />
         {planned ? <Key shape="planned" word="Planned" /> : null}
-        {current ? <Key shape="now" word="This week" /> : null}
-        <Key shape="avg" word={`Avg ${v.average} km`} />
+        {current ? <Key shape="now" word="This week so far" /> : null}
+        <Key shape="avg" word={v.span ? `${v.span}-week avg ${v.average} km` : `Avg ${v.average} km`} />
       </View>
       {up || target ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6 }}>

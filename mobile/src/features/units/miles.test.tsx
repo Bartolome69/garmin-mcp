@@ -126,19 +126,19 @@ describe(`Progress for a runner on miles on ${os}`, () => {
   });
   it('a tapped week is in miles, and the average the chart speaks is too', async () => {
     // #123: the readout above the chart, and the sentence the chart is named with.
-    const bare = { start: '2026-09-21', done: 52.34, planned: 41, current: false, up: false, target: null };
-    expect(volumeWeekText(bare)).toBe('Week of 21 Sep · 52.3 km of 41 planned');
-    expect(volumeWeekText({ ...bare, planned: null })).toBe('Week of 21 Sep · 52.3 km');
+    const bare = { start: '2026-09-21', done: 52.34, planned: 41, current: false, up: false, change: null, target: null };
+    expect(volumeWeekText(bare)).toBe('Week of 21 Sep · 52.3 km run of 41 planned');
+    expect(volumeWeekText({ ...bare, planned: null })).toBe('Week of 21 Sep · 52.3 km run');
     setUnits('mi');
-    expect(volumeWeekText(bare)).toBe('Week of 21 Sep · 32.5 mi of 25.5 planned');
-    expect(volumeWeekText({ ...bare, current: true, done: 44.5, planned: 49 })).toBe('This week · 27.7 mi so far of 30.4 planned');
+    expect(volumeWeekText(bare)).toBe('Week of 21 Sep · 32.5 mi run of 25.5 planned');
+    expect(volumeWeekText({ ...bare, current: true, done: 44.5, planned: 49, change: 10 })).toBe('This week · 27.7 mi run so far of 30.4 planned · plan +10% on last week');
     const spoken = unitText(volumeSpoken(vm().volume!));
     expect(spoken).toMatch(/Weekly miles/);
-    expect(spoken).toMatch(/Average \d+(\.\d+)? mi\./);
+    expect(spoken).toMatch(/Average \d+(\.\d+)? mi over \d+ weeks\./);
     expect(spoken).not.toMatch(/\bkm\b/);
     await render(<ThemeProvider><VolumeLegend v={vm().volume!} /></ThemeProvider>);
     // The legend is hidden from a screen reader: the chart's label already says the average.
-    expect(screen.getByText(/^Avg \d+(\.\d+)? mi$/, { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText(/^\d+-week avg \d+(\.\d+)? mi$/, { includeHiddenElements: true })).toBeTruthy();
   });
 });
 

@@ -44,6 +44,8 @@ export type ProgressOpen = 'quality' | 'long' | 'easy' | null;
 export type ProgressActions = {
   /** "Trim week N" under the load warning: the watch proposal, as Trends had it. */
   trim?: () => void;
+  /** "Ask the coach about this week" under the ramp line (only with Coach on). */
+  askWeek?: () => void;
   /** The month recap's share icon. */
   shareRecap?: (text: string) => void;
 };
@@ -81,7 +83,7 @@ export function ProgressView({ vm, open = null, actions = {} }: { vm: ProgressVM
       {vm.recap ? <RecapRow recap={vm.recap} onShare={actions.shareRecap} /> : null}
 
       {vm.fitness ? <FitnessCard f={vm.fitness} first={first} open={open} /> : null}
-      {vm.volume ? <VolumeCard v={vm.volume} open={!!open} onTrim={actions.trim} /> : null}
+      {vm.volume ? <VolumeCard v={vm.volume} open={!!open} onTrim={actions.trim} onAsk={actions.askWeek} /> : null}
       {vm.load ? <LoadCard l={vm.load} /> : null}
       {vm.records.length ? <Records rows={vm.records} /> : null}
     </Screen>
@@ -297,7 +299,7 @@ function Chip({ label, on, onPress, testID }: { label: string; on: boolean; onPr
 
 // -- weekly volume and records --------------------------------------------------------------------------------------
 
-function VolumeCard({ v, open, onTrim }: { v: VolumeVM; open: boolean; onTrim?: () => void }) {
+function VolumeCard({ v, open, onTrim, onAsk }: { v: VolumeVM; open: boolean; onTrim?: () => void; onAsk?: () => void }) {
   const [expanded, setExpanded] = useState(open);
   return (
     <Card variant="collapsible" testID="volume" label="Weekly volume" expanded={expanded} onToggle={setExpanded}
@@ -308,9 +310,19 @@ function VolumeCard({ v, open, onTrim }: { v: VolumeVM; open: boolean; onTrim?: 
         </View>
       )}>
       <Text variant="t20" accessibilityRole="header" numeric>{v.headline}</Text>
+      {v.insight ? <Text testID="volume-insight" variant="t15" tone="text2" numeric>{v.insight}</Text> : null}
       <VolumeChart v={v} />
       <VolumeLegend v={v} />
       {v.consistency ? <Text testID="volume-consistency" variant="t15" numeric>{v.consistency}</Text> : null}
+      {v.ramp ? (
+        <View testID="volume-ramp" style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ paddingTop: 3 }}><Mark mark="bang" tone="warn" /></View>
+          <View style={{ flex: 1 }}>
+            <Text variant="t15" numeric>{v.ramp}</Text>
+            {onAsk ? <TextLink testID="volume-ask" label="Ask the coach about this week" onPress={onAsk} /> : null}
+          </View>
+        </View>
+      ) : null}
       {v.warning ? (
         <View testID="load-warning" style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ paddingTop: 3 }}><Mark mark="bang" tone="warn" /></View>
