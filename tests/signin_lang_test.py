@@ -130,9 +130,9 @@ check("English text stays as it was in English",
 print("\n== the sign-in form")
 en = render(hosted._password_form, "en", flow="abc")
 ko = render(hosted._password_form, "ko", flow="abc")
-check("English is as it was", "Sign in on Daash" in en and "Garmin email" in en and "<html lang=en>" in en
+check("English is as it was", "Sign in with your Garmin account" in en and "Garmin email" in en and "<html lang=en>" in en
       and ">Connect</button>" in en and "Forgot your Garmin password?" in en, text_of(en)[:200])
-check("Korean has the form in Korean, in a Korean page", "<html lang=ko>" in ko and "Daash에서 로그인" in ko
+check("Korean has the form in Korean, in a Korean page", "<html lang=ko>" in ko and "Garmin 계정으로 로그인" in ko
       and "Garmin 이메일" in ko and "Garmin 비밀번호" in ko and ">연결</button>" in ko
       and "Garmin 비밀번호를 잊으셨나요?" in ko, text_of(ko)[:300])
 check("no untranslated English sentence is left in it", not ENGLISH_RUN.findall(text_of(ko)), ENGLISH_RUN.findall(text_of(ko)))

@@ -842,8 +842,16 @@ async def main() -> int:
         check("twenty minutes into a sign-in, the request from ChatGPT is still there",
               "Allow access?" in body and "name=consent" in body, body[body.find("<body"):][:400])
 
+        # Dec 20: an hour, for people who go off to reset their Garmin password and come back.
+        check("a sign-in request waits an hour", hosted.oauth.PENDING_TTL == 3600, str(hosted.oauth.PENDING_TTL))
+        reset_trip = await chatgpt_flow()
+        hosted.oauth._PENDING_AUTH[reset_trip]["started"] -= 50 * 60
+        _, body, _ = await run(lambda: http("GET", f"/connect?flow={reset_trip}"))
+        check("fifty minutes in, the request is still there and the form still serves",
+              "name=password" in body and "This sign-in timed out" not in body, body[:200])
+
         gone = await chatgpt_flow()
-        hosted.oauth._PENDING_AUTH[gone]["started"] -= 31 * 60
+        hosted.oauth._PENDING_AUTH[gone]["started"] -= 61 * 60
         _, body, _ = await run(lambda: http("GET", f"/connect?flow={gone}"))
         check("an expired request says so before any password is typed, naming ChatGPT",
               "This sign-in timed out" in body and "Go back to ChatGPT" in body
@@ -858,6 +866,49 @@ async def main() -> int:
               and [p.get("reason") for e, p in late if e == "sign_in_failed"] == ["request_expired"]
               and [p.get("ai_client") for e, p in late if e == "sign_in_failed"] == ["ChatGPT"],
               str(late))
+
+        # Dec 20: the Daash app's own sign-in, timed out. It said "go back to Claude or ChatGPT",
+        # which someone who came from the website's Open app never used. Now: one button back
+        # into the app they came from, the web app's sign-in or the phone app's.
+        hosted.oauth.ensure_app_client()
+
+        async def app_flow(redirect: str) -> str:
+            q = urllib.parse.urlencode({
+                "response_type": "code", "client_id": hosted.oauth.APP_CLIENT_ID, "redirect_uri": redirect,
+                "code_challenge": challenge2, "code_challenge_method": "S256", "state": "s-app",
+            })
+            _, _, h = await run(lambda: http("GET", f"/authorize?{q}"))
+            return urllib.parse.parse_qs(urllib.parse.urlparse(h.get("location", "")).query).get("flow", [""])[0]
+
+        app_flows: dict[str, str] = {}
+        for label, redirect, target in (
+            ("web app", hosted.oauth.app_callback(), 'href="/app/"'),
+            ("phone app", hosted.oauth.NATIVE_CALLBACK, 'href="daash://oauth/callback?error=request_expired"'),
+        ):
+            stale = app_flows[label] = await app_flow(redirect)
+            check(f"the {label}'s sign-in is parked", bool(stale) and stale in hosted.oauth._PENDING_AUTH, stale)
+            hosted.oauth._PENDING_AUTH[stale]["started"] -= 61 * 60
+            _, body, _ = await run(lambda: http("GET", f"/connect?flow={stale}"))
+            check(f"the {label}'s timed-out sign-in has one button to start again, back into the {label}",
+                  "This sign-in timed out" in body and "Start sign-in again</a>" in body and target in body
+                  and "name=password" not in body, body[body.find("<body"):][:400])
+            check(f"and the {label}'s page never sends them to Claude or ChatGPT",
+                  "Claude" not in body and "ChatGPT" not in body and "Connect</strong> on Daash" not in body)
+            before = len(reported)
+            _, body, _ = await run(lambda: http("POST", "/connect", {
+                "email": "late-app@example.com", "password": "pw", "flow": stale,
+            }))
+            late = reported[before:]
+            check(f"a password sent to the {label}'s expired sign-in gets the same page, isn't a connection, "
+                  "and is counted as request_expired for the Daash app",
+                  "Start sign-in again</a>" in body and target in body
+                  and not [e for e, _ in late if e == "connector_connected"]
+                  and [p.get("reason") for e, p in late if e == "sign_in_failed"] == ["request_expired"]
+                  and [p.get("app") for e, p in late if e == "sign_in_failed"] == ["Daash app"],
+                  str(late))
+        check("the phone app's sign-in is remembered as the phone's only, and the web app's isn't",
+              hosted.oauth.native_once(app_flows["phone app"]) and not hosted.oauth.native_once(app_flows["web app"])
+              and not hosted.oauth.native_once(gone))
 
         # Two-step verification inside ChatGPT's sign-in: the code page, a
         # mistyped code, the right one, and then ChatGPT's Allow page.

@@ -3980,8 +3980,35 @@ def _app_words(flow: str) -> str:
     return app if app in ("Claude", "ChatGPT", "Gemini", "Grok", "Gemini CLI") else "Claude or ChatGPT"
 
 
+# Where "Start sign-in again" goes after the Daash app's own sign-in timed out (Dec 20). The web
+# app opens on its sign-in screen; the phone app's sign-in runs in a browser sheet, which closes
+# on its own scheme and hands the app an error, so the app is back on its Sign in screen.
+APP_SIGNIN_AGAIN = "/app/"
+NATIVE_SIGNIN_AGAIN = f"{oauth.NATIVE_CALLBACK}?error=request_expired"
+
+
+def _app_request_expired(flow: str, status: int) -> Response:
+    """The Daash app's own sign-in ran out (Dec 20). Before, it fell back to "go back to Claude or
+    ChatGPT", which made no sense to someone who came from daash.run's Open app: say it timed
+    out, and give the one button that starts a fresh sign-in in the app they came from."""
+    native = OAUTH_ENABLED and oauth.native_once(flow)
+    target = NATIVE_SIGNIN_AGAIN if native else APP_SIGNIN_AGAIN
+    then = (T("It takes you back to the Daash app, where you can sign in again.") if native
+            else T("It opens the Daash app&rsquo;s sign-in. It only takes a minute."))
+    return page(
+        T("Start sign-in again"),
+        f"""<h1>{T("This sign-in timed out")}</h1>
+        <div class=err>{T("The sign-in waited too long and has closed. Nothing is wrong with your Garmin account.")}</div>
+        <p><a class=button id=signin-again href="{html.escape(target, quote=True)}">{T("Start sign-in again")}</a></p>
+        <p class=note>{then}</p>""",
+        status,
+    )
+
+
 def _request_expired(flow: str, status: int = 400) -> Response:
     """The request from the app ran out: say which app, and the one thing to do there."""
+    if OAUTH_ENABLED and flow and oauth.app_once_for(flow) == "Daash app":
+        return _app_request_expired(flow, status)
     app = _app_words(flow)
     shown = html.escape(app)
     return page(
@@ -4296,10 +4323,10 @@ def _password_form(flow: str, *, email: str = "", notice: str = "", status: int 
     focus = " autofocus" if email.strip() else ""
     eye_label = T('Hide password') if reveal else T('Show password')
     return page(
-        T("Sign in on Daash"),
+        T("Sign in with your Garmin account"),
         f"""
         {notice}
-        <h1>{T('Sign in on Daash')}</h1>
+        <h1>{T('Sign in with your Garmin account')}</h1>
         <p class=secure>{_LOCK}<span>{T('This page is Daash&rsquo;s, not Garmin&rsquo;s. Your Garmin email and password are sent from here to Garmin, then the password is dropped. It is never stored.')}</span></p>
         <form method=post action=/connect data-wait="{T('Connecting to Garmin&hellip;')}">
           <input type=hidden name=flow value="{flow}">
@@ -4531,6 +4558,10 @@ def _signin_error(
             reset=_reset_link(T('Reset it here'), 'after_failure', failures))
         # Dec 4: in Korea 48 people had a wrong password in three days, about 1.5 tries each. A keyboard
         # left on another language's input is one likely cause, so it's said once, in every language.
+        # Dec 20: a saved password is filed under garmin.com, so a password manager offering
+        # nothing (or an old one) on daash.run leads to guessing. One short sentence, so the
+        # reset button below stays in view on a phone.
+        warning += " " + T("Password managers save it under garmin.com, not daash.run, so look there before guessing again.")
         warning += " " + T("Check that your keyboard is typing English letters and that Caps Lock is off.")
         if again:
             warning += T(" Garmin locks accounts after several wrong tries. If you&rsquo;re not sure, reset it rather than guessing.")

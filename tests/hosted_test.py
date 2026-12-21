@@ -671,6 +671,12 @@ async def main() -> int:
         # offers the likely address (behaviour checked in a browser by hand).
         check("the sign-in form can suggest a mistyped email domain",
               'id=email-hint' in body and '"gmail.com"' in body and "Did you mean" in body)
+        # Dec 20: people new to Daash (from the website's Open app) tried to make up a Daash password.
+        check("the sign-in form's title and heading say it's the Garmin account",
+              "<title>Sign in with your Garmin account" in body and "<h1>Sign in with your Garmin account</h1>" in body
+              and "Sign in on Daash" not in body, body[:300])
+        check("and it still says the page is Daash's, and the password goes to Garmin and isn't stored",
+              "This page is Daash&rsquo;s, not Garmin&rsquo;s." in body and "It is never stored." in body)
 
         # Both pages ask for a Garmin password, so both have to say what happens
         # to it. These are f-strings interpolating PRIVACY_URL: a stray brace or
@@ -706,6 +712,18 @@ async def main() -> int:
         check("sign-in passes the typed credentials through",
               SIGNIN_CREDS and SIGNIN_CREDS[-1] == ("someone@example.com", "their-own-password"),
               str(SIGNIN_CREDS[-1:]))
+        # Dec 20: a space pasted or autofilled around the email is trimmed before Garmin sees it;
+        # the password goes exactly as typed, spaces and all (a space can be part of a password).
+        SIGNIN_CREDS.clear()
+        req = urllib.request.Request(
+            f"{base}/connect", data=urllib.parse.urlencode(
+                {"email": "  spaced@example.com \t", "password": " pass word "}).encode(),
+            headers={"content-type": "application/x-www-form-urlencoded"},
+        )
+        await anyio_run(post_signin)
+        check("the email reaches Garmin trimmed, the password untouched",
+              SIGNIN_CREDS and SIGNIN_CREDS[-1] == ("spaced@example.com", " pass word "),
+              str([(e, len(p or "")) for e, p in SIGNIN_CREDS[-1:]]))
 
         # ---- everything below was unreachable until the stub grew a .client --
 
@@ -881,6 +899,11 @@ async def main() -> int:
               re.search(r"id=password name=password type=text\b", body) is not None
               and "aria-pressed=true" in body and 'aria-label="Hide password"' in body
               and f'value="{WRONG_PASSWORD_EMAIL}"' in body and 'form.addEventListener("submit"' in body, body[:200])
+        # Dec 20: a saved password is filed under garmin.com, not daash.run.
+        check("a wrong password says a password manager keeps it under garmin.com, beside the reset button",
+              "Password managers save it under garmin.com, not daash.run, so look there before guessing again." in body
+              and body.index("under garmin.com") < body.index("class=button data-tap=reset")
+              < body.index("name=password"), body[:200])
         check("after a wrong password the Apple or Google note is shown, in the message above the form",
               "Signed in to Garmin with Apple or Google?" in body and "id=social-note" in body
               and body.index("id=social-note") < body.index("name=password"), body[:200])

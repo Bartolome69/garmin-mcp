@@ -53,7 +53,10 @@ CODE_TTL = 600
 # past it, and the sign-in that followed ended on "expired": 8 of the 10
 # connections with no app behind them were redone from the start in ChatGPT
 # or Claude. Half an hour covers that, and the request is still one use only.
-PENDING_TTL = 1800
+# Dec 20: an hour. Half an hour still ran out on people who left to reset their
+# Garmin password and came back to a timed-out page. The stores below stay
+# capped by count (BoundedDict), so a longer life can't grow them past that.
+PENDING_TTL = 3600
 # Which app an expired request was for, so the page can say where to start
 # again ("in ChatGPT", not "in Claude"). The app's name only, for a day.
 FLOW_APP_TTL = 86400
@@ -84,6 +87,12 @@ _AWAITING_CONSENT: dict[str, dict[str, Any]] = BoundedDict(20000)
 
 # flow -> (app name, when): outlives the request itself; see FLOW_APP_TTL.
 _FLOW_APPS: dict[str, tuple[str, float]] = BoundedDict(20000)
+
+# flow -> when, for the Daash app's sign-ins that go back to the phone app
+# rather than the web app (Dec 20). Both are "Daash app" in _FLOW_APPS; this
+# is how a timed-out page knows to send the person back to the phone. Same
+# life and the same ceiling as _FLOW_APPS, a float per entry.
+_NATIVE_FLOWS: dict[str, float] = BoundedDict(20000)
 
 # Where a code may be sent without comment. Anything else still works, because
 # refusing an unrecognised client would break ChatGPT and whatever comes next,
@@ -220,6 +229,13 @@ def app_once_for(flow: str) -> str | None:
     return remembered[0] if remembered else None
 
 
+def native_once(flow: str) -> bool:
+    """Whether a request was the phone app's own sign-in, even once it has expired."""
+    if not flow:
+        return False
+    return native_app(_PENDING_AUTH.get(flow)) or flow in _NATIVE_FLOWS
+
+
 def expired(flow: str) -> bool:
     """A request that came from an app and has since run out, rather than one never made."""
     _sweep()
@@ -320,6 +336,9 @@ def _sweep() -> None:
     for key, (_, at) in list(_FLOW_APPS.items()):
         if at < now - FLOW_APP_TTL:
             _FLOW_APPS.pop(key, None)
+    for key, at in list(_NATIVE_FLOWS.items()):
+        if at < now - FLOW_APP_TTL:
+            _NATIVE_FLOWS.pop(key, None)
 
 
 def _issued_for(resource: str | None) -> str | None:
@@ -427,6 +446,8 @@ class GarminOAuthProvider(OAuthAuthorizationServerProvider):
         app = app_for_flow(flow)
         if app:
             _FLOW_APPS[flow] = (app, time.time())
+        if native_app(_PENDING_AUTH[flow]):
+            _NATIVE_FLOWS[flow] = time.time()
         return f"/connect?{urlencode({'flow': flow})}"
 
     def pending(self, flow: str) -> dict[str, Any] | None:

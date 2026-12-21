@@ -22,7 +22,8 @@ import { postToken, setTokens, type TokenAnswer } from './tokens';
 export { REDIRECT_URI } from './base';
 export const PKCE_KEY = 'daash.pkce';
 /** A sign-in started longer ago than this can't finish (the server's codes are short-lived anyway). */
-export const PENDING_TTL_MS = 30 * 60_000;
+// The server keeps a sign-in request for an hour (oauth.PENDING_TTL, Dec 20), so this matches it.
+export const PENDING_TTL_MS = 60 * 60_000;
 
 export type SignInResult = 'ok' | 'cancel' | 'error';
 export const SIGN_IN_WORDS: Record<Exclude<SignInResult, 'ok'>, string> = {
