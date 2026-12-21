@@ -59,7 +59,7 @@ from starlette.responses import Response, StreamingResponse
 from . import app as app_routes
 from . import clock
 from . import coach_followups, coach_memory, coach_offers, coach_review, coach_scope, coach_topics, coach_week, crews
-from . import reply_guard, run_feel
+from . import pro, reply_guard, run_feel
 from . import server as server_mod
 from . import share as share_mod
 from . import store
@@ -3138,7 +3138,14 @@ async def api_chat(request: Request) -> Response:
     shown = [r for r in rows if r["role"] != "assistant" or r.get("content") or r["status"] != "streaming"]
     views = [_view(r) for r in shown]
     await _latest_extras(shown, views, person, lang)
-    return app_routes._json({"messages": views, "starters": coach_followups.starters(STARTERS, _today(), lang)})
+    answer = {"messages": views, "starters": coach_followups.starters(STARTERS, _today(), lang)}
+    # Dec 21: Daash Pro's state, only for the web app (no prices or checkout links in the native apps), only
+    # while Pro is on and this account is eligible.
+    if pro.mode() != "off" and app_routes._platform(request) == "pwa":
+        found = await store.store_async(pro.view, token, person)
+        if found:
+            answer["pro"] = found
+    return app_routes._json(answer)
 
 
 def feel_view(person: str, activity_id: Any) -> dict[str, Any]:
@@ -3190,6 +3197,14 @@ async def api_chat_send(request: Request) -> Response:
                                 "lang": (await store.store_async(store.language_of, token))})
         return app_routes._json({"error": f"That's today's limit of {cfg['daily_cap']} messages. "
                                           "It resets at midnight.", "code": "cap"}, 429)
+    # Dec 21: Daash Pro (pro.py). Off by default; when on, an eligible account past its free messages and
+    # without Pro is answered here, before the model is called. The daily cap above applies to Pro too.
+    refused = await store.store_async(pro.refused, token, person)
+    if refused:
+        platform = app_routes._platform(request)
+        pro.paywall_hit(person, platform, refused["route"])
+        return app_routes._json({"error": pro.REFUSED_WEB if platform == "pwa" else pro.REFUSED_NATIVE,
+                                 "code": "pro_required"}, 402)
     busy = _take_turn(person, cfg)
     if busy:
         _track("chat_busy", {"reason": busy})

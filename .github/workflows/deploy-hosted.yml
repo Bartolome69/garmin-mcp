@@ -176,6 +176,8 @@ jobs:
           python tests/support_test.py
           # Dec 14: supporter payments from Stripe's webhook (signature, idempotency, cancellation).
           python tests/stripe_webhook_test.py
+          # Dec 21: Daash Pro on the in-app Coach (switches, the taste, the gate, Pro's webhook, deletion).
+          python tests/pro_test.py
 
       # The welcome series (garmin_mcp/welcome.py): each email goes to the right people at the
       # right time, once, and nothing goes with the flag off or in a dry run.

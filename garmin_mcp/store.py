@@ -313,6 +313,33 @@ CREATE TABLE IF NOT EXISTS stripe_events (
 );
 """
 
+# Daash Pro (Dec 21, pro.py), keyed by `ref` like the supporter tables: the opaque PostHog id the Pro
+# Payment Links carry as client_reference_id, never an email. pro_subscriptions is a person's Pro
+# subscription as /stripe/webhook last heard it; updated_at is the Stripe event's own time, so an
+# event older than what is kept changes nothing. Stripe's ids stay here and never go to analytics.
+# pro_checkouts keeps each person's last tap on a Pro checkout button and their sign-in route then,
+# so the payment that follows can say which route paid (Stripe's events don't know the account).
+PRO_SCHEMA = """
+CREATE TABLE IF NOT EXISTS pro_subscriptions (
+    ref                 TEXT PRIMARY KEY,
+    stripe_customer     TEXT,
+    subscription        TEXT,
+    price               TEXT,
+    plan                TEXT NOT NULL,
+    status              TEXT NOT NULL,
+    current_period_end  INTEGER,
+    updated_at          INTEGER NOT NULL,
+    created_at          INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS pro_subscriptions_subscription ON pro_subscriptions (subscription);
+CREATE TABLE IF NOT EXISTS pro_checkouts (
+    ref    TEXT PRIMARY KEY,
+    route  TEXT NOT NULL,
+    plan   TEXT NOT NULL,
+    at     INTEGER NOT NULL
+);
+"""
+
 # The Daash app offered on a workout push (Nov 23): the first push, and once
 # more a week or more later for someone who hasn't opened the app. Keyed like
 # watch_sends, so it's once per person, however many sign-ins they've had.
@@ -764,7 +791,7 @@ def _open_db(path: str) -> sqlite3.Connection:
 def _make_schema(conn: sqlite3.Connection) -> None:
     conn.execute("PRAGMA journal_mode=WAL")
     for script in (SCHEMA, OAUTH_SCHEMA, OFFICIAL_SCHEMA, FRIENDS_SCHEMA, NOTICES_SCHEMA, APP_SCHEMA,
-                   RACE_PROMPT_SCHEMA, PUSH_SCHEMA, WATCH_SCHEMA, APP_PUSH_SCHEMA, SUPPORT_SCHEMA, SUPPORTER_SCHEMA,
+                   RACE_PROMPT_SCHEMA, PUSH_SCHEMA, WATCH_SCHEMA, APP_PUSH_SCHEMA, SUPPORT_SCHEMA, SUPPORTER_SCHEMA, PRO_SCHEMA,
                    PLAN_CHOICE_SCHEMA, EMAIL_SENDS_SCHEMA, USAGE_WEEKS_SCHEMA, WEEKLY_SKIPS_SCHEMA,
                    OAUTH_RETIRED_SCHEMA, CUT_OFF_SCHEMA, PROVIDER_SCHEMA, CHAT_SCHEMA, NATIVE_SCHEMA,
                    HEARD_SCHEMA, WELCOME_SCHEMA, FEEDBACK_SCHEMA, COACH_NOTES_SCHEMA, RUN_FEEL_SCHEMA):
@@ -2786,6 +2813,60 @@ def save_supporter(ref: str, kind: str, status: str, since: int, subscription: s
             (ref, kind, status, since, now, subscription))
 
 
+_PRO_KEYS = ("ref", "stripe_customer", "subscription", "price", "plan", "status", "current_period_end",
+             "updated_at", "created_at")
+
+
+def pro_subscription(ref: str | None = None, subscription: str | None = None) -> dict[str, Any] | None:
+    """A person's Daash Pro subscription, by their reference or by its Stripe subscription id."""
+    if not ref and not subscription:
+        return None
+    with _connect() as conn:
+        row = conn.execute(f"SELECT {', '.join(_PRO_KEYS)} FROM pro_subscriptions WHERE "
+                           + ("ref = ?" if ref else "subscription = ?"), (ref or subscription,)).fetchone()
+    return dict(zip(_PRO_KEYS, row)) if row else None
+
+
+def save_pro_subscription(ref: str, *, plan: str, status: str, subscription: str | None, customer: str | None,
+                          price: str | None, current_period_end: int | None, updated_at: int,
+                          now: int | None = None) -> bool:
+    """Write a person's Pro state as of a Stripe event's time. False (nothing written) when what is kept is newer.
+
+    For the same subscription, what an event leaves out (its price, its period end) keeps what was known.
+    """
+    now = int(time.time()) if now is None else now
+    with _connect() as conn:
+        return conn.execute(
+            "INSERT INTO pro_subscriptions (ref, stripe_customer, subscription, price, plan, status, current_period_end, "
+            "updated_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(ref) DO UPDATE SET "
+            "stripe_customer = COALESCE(excluded.stripe_customer, pro_subscriptions.stripe_customer), "
+            "price = CASE WHEN excluded.price IS NULL AND excluded.subscription IS pro_subscriptions.subscription "
+            "THEN pro_subscriptions.price ELSE excluded.price END, "
+            "current_period_end = CASE WHEN excluded.current_period_end IS NULL AND "
+            "excluded.subscription IS pro_subscriptions.subscription THEN pro_subscriptions.current_period_end "
+            "ELSE excluded.current_period_end END, "
+            "subscription = excluded.subscription, plan = excluded.plan, status = excluded.status, "
+            "updated_at = excluded.updated_at "
+            "WHERE excluded.updated_at >= pro_subscriptions.updated_at",
+            (ref, customer, subscription, price, plan, status, current_period_end, updated_at, now)).rowcount > 0
+
+
+def note_pro_checkout(ref: str | None, route: str, plan: str, now: int | None = None) -> None:
+    """Keep a person's last tap on a Pro checkout button, with their sign-in route then."""
+    if not ref:
+        return
+    with _connect() as conn:
+        conn.execute("INSERT OR REPLACE INTO pro_checkouts (ref, route, plan, at) VALUES (?, ?, ?, ?)",
+                     (ref, route, plan, int(now or time.time())))
+
+
+def pro_checkout_route(ref: str) -> str | None:
+    with _connect() as conn:
+        row = conn.execute("SELECT route FROM pro_checkouts WHERE ref = ?", (ref,)).fetchone()
+    return row[0] if row else None
+
+
 PLAN_CHOICES = ("chat", "app")
 
 
@@ -2907,6 +2988,8 @@ def forget_usage(user_token: str, email_hash: str | None) -> None:
         refs = (analytics.distinct_id(user_token), analytics.distinct_id(email_hash or user_token))
         conn.execute("DELETE FROM support_clicks WHERE ref IN (?, ?)", refs)
         conn.execute("DELETE FROM supporters WHERE ref IN (?, ?)", refs)
+        conn.execute("DELETE FROM pro_subscriptions WHERE ref IN (?, ?)", refs)
+        conn.execute("DELETE FROM pro_checkouts WHERE ref IN (?, ?)", refs)
 
 
 def save_heard_from(person: str, answer: str, assistant: str | None = None, where: str = "",
