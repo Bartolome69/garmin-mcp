@@ -4189,6 +4189,12 @@ async def sign_in_event(request: Request) -> Response:
     props = {"variant": variant, "platform": _signin_platform(request)}
     if name == "app_signin_clicked":
         props["method"] = method
+    # Dec 21: the watch the app was opened for (daash.run's brand pages), when known.
+    from . import watch_picker
+
+    watch = request.cookies.get(watch_picker.WATCH_COOKIE, "")
+    if watch in watch_picker.BY_KEY:
+        props["watch"] = watch
     if source:
         props["utm_source"] = source
     if medium:

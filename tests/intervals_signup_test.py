@@ -180,6 +180,45 @@ def main() -> int:
           and client().get(f"/connect/watch/coros?flow={quote(flow)}").status_code == 404)
     check("another browser still sees nothing",
           "Which device do you use?" not in client().get(f"/connect?flow={quote(flow)}").text)
+
+    print("a watch the app already knows (daash_watch cookie from daash.run's ?device=)")
+    from garmin_mcp import watch_picker
+
+    q = quote(flow, safe="")
+    c.cookies.set(watch_picker.WATCH_COOKIE, "coros")
+    before = len(base.SENT)
+    r = c.get(f"/connect?flow={quote(flow)}")
+    check("COROS remembered: straight to the COROS guide, no list",
+          r.status_code == 303 and r.headers.get("location") == f"/connect/watch/coros?flow={q}",
+          f"{r.status_code} {r.headers.get('location')}")
+    check("... counted as watch_remembered with the watch",
+          any(e["event"] == "watch_remembered" and e["properties"].get("watch") == "coros"
+              for e in base.SENT[before:]))
+    guide = c.get(f"/connect/watch/coros?flow={quote(flow)}").text
+    check("the guide's 'Choose another device' asks for the list (pick=1)",
+          f'href="/connect?flow={q}&amp;pick=1"' in guide)
+    page = c.get(f"/connect?flow={quote(flow)}&pick=1").text
+    check("pick=1 shows the list whatever the cookie says", "Which device do you use?" in page)
+    c.cookies.set(watch_picker.WATCH_COOKIE, "garmin")
+    page = c.get(f"/connect?flow={quote(flow)}").text
+    check("Garmin remembered: Garmin's sign-in, no list, a way back to the list",
+          "Which device do you use?" not in page and f"/connect?flow={q}&amp;pick=1" in page, page[-800:])
+    c.cookies.set(watch_picker.WATCH_COOKIE, "suunto")
+    r = c.get(f"/connect?flow={quote(flow)}")
+    check("Suunto remembered but its sign-up isn't on here: the list, as before",
+          r.status_code == 200 and "Which device do you use?" in r.text)
+    c.cookies.set(watch_picker.WATCH_COOKIE, "nokia")
+    r = c.get(f"/connect?flow={quote(flow)}")
+    check("an unknown watch in the cookie is ignored: the list",
+          r.status_code == 200 and "Which device do you use?" in r.text)
+    other = client()
+    other.cookies.set(watch_picker.WATCH_COOKIE, "coros")
+    r = other.get(f"/connect?flow={quote(flow)}")
+    check("COROS remembered in a browser not invited: no jump, Garmin's page as before",
+          r.status_code == 200 and "Which device do you use?" not in r.text)
+    check("no flow: the cookie changes nothing",
+          c.get("/connect").status_code == 200)
+    c.cookies.delete(watch_picker.WATCH_COOKIE)
     check("the Suunto invite word doesn't turn Intervals.icu on (separate cookies)",
           intervals_signup.INVITE_COOKIE != "daash_suunto")
     check("offer shown is counted per provider",

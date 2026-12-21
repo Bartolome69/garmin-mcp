@@ -4101,6 +4101,37 @@ function signInVariant(opts) {
 // SIGNIN_VARIANT_END
 
 const GARMIN_NOTE = "Connects your Garmin account through Garmin’s own sign-in. Daash never sees your password. You can add Claude or ChatGPT later.";
+
+// Dec 21: the watch someone said they use, so sign-in can name it. daash.run's brand pages open the
+// app with ?device=coros (and so on); it's kept here and in the daash_watch cookie, which the
+// Connect page reads to go straight to that watch's way in (watch_picker.shortcut). Keys as
+// watch_picker.BRANDS has them.
+const WATCHES = { garmin: "Garmin", coros: "COROS", wahoo: "Wahoo", polar: "Polar", suunto: "Suunto",
+  amazfit: "Amazfit", huawei: "Huawei" };
+const KNOWN_WATCH = "daash.device";
+function knownWatch() {
+  const asked = (new URLSearchParams(location.search).get("device") || "").toLowerCase();
+  if (WATCHES[asked]) {
+    store.set(KNOWN_WATCH, asked);
+    const secure = location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `daash_watch=${asked}; Path=/; Max-Age=2592000; SameSite=Lax${secure}`;
+    return asked;
+  }
+  const kept = store.get(KNOWN_WATCH);
+  return WATCHES[kept] ? kept : null;
+}
+
+/** The sign-in button and the line under it, for the watch this browser named (or none). */
+function watchSignIn(watch) {
+  if (watch === "garmin") return { label: "Sign in with Garmin Connect™", note: GARMIN_NOTE };
+  if (watch) {
+    const name = WATCHES[watch];
+    return { label: `Connect your ${name}`,
+      note: `Takes you to the right sign-in for your ${name}. Daash never sees your password. Not a ${name}? Choose another watch on the next page.` };
+  }
+  return { label: "Connect your watch",
+    note: "Pick your watch on the next page: Garmin, COROS, Wahoo and more. Daash never sees your password." };
+}
 const HAD_EMAIL = "daash.had_email";
 let signInFrozen = null;
 let signInNoted = false;
@@ -4168,7 +4199,7 @@ function signInView(message, step = "start", email = "", spent = "") {
   base = null;
   const head = `<div class="wordmark"><img src="/app/icons/favicon.svg" width="32" height="32" alt="">Daash</div>`;
   const note = message ? `<div class="card pad meta" role="status">${esc(message)}</div>` : "";
-  const foot = `<p class="small">Daash is independent and not made or endorsed by Garmin.</p>`;
+  const foot = `<p class="small">Daash is independent and not made or endorsed by Garmin or any other watch maker.</p>`;
   // Sent here to build a plan (daash.run's "Just the app"): say that, not the chat.
   const building = location.hash.startsWith("#/build");
   if (step === "pair") {
@@ -4240,13 +4271,17 @@ function signInView(message, step = "start", email = "", spent = "") {
   const visit = signInVisit();
   const garminFirst = building || visit.variant === "new_first";
   if (!signInNoted) { signInNoted = true; postSignIn("app_signin_viewed", visit); }
+  const watch = knownWatch();
+  const signInWords = watchSignIn(watch);
   const headLine = building
     ? `<h1 class="headline">A running plan for your watch, built in two minutes.</h1>
-    <p class="why">Sign in with Garmin Connect™, answer six questions, and Daash puts the plan on your Garmin calendar. No chat needed.</p>`
+    <p class="why">${watch === "garmin"
+      ? "Sign in with Garmin Connect™, answer six questions, and Daash puts the plan on your Garmin calendar."
+      : "Connect your watch, answer six questions, and Daash puts the plan on your calendar."} No chat needed.</p>`
     : `<h1 class="headline">Your plan, from Claude or ChatGPT, on your watch.</h1>
     <p class="why">See today's session, check how a run went, and move or ease a session. The changes reach your watch and the chat.</p>`;
-  const garminBtn = `<button class="pill ${garminFirst ? "red " : ""}tall" id="garmin">Sign in with Garmin Connect™</button>
-    <p class="small">${GARMIN_NOTE}</p>`;
+  const garminBtn = `<button class="pill ${garminFirst ? "red " : ""}tall" id="garmin">${esc(signInWords.label)}</button>
+    <p class="small">${esc(signInWords.note)}</p>`;
   const emailBlock = `<form id="email-form" class="stack"><label class="field-label" for="email">${garminFirst ? "Your email" : "Already use Daash? Your email"}</label>
       <input id="email" class="field" type="email" autocomplete="email" value="${esc(email)}" required>
       <button class="pill ${garminFirst ? "" : "red "}tall" type="submit">Email me a code</button></form>

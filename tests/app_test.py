@@ -1241,6 +1241,14 @@ def api_checks() -> None:
     bad = client.post("/app/api/sign-in/event", json={"name": "app_signin_viewed", "variant": "whatever", "utm_source": "daash.run"})
     check("an unknown order is not recorded", bad.status_code == 200 and bad.json().get("ok") is False
           and len(posted("app_signin_viewed")) == before, bad.text[:120])
+    client.post("/app/api/sign-in/event", json={"name": "app_signin_clicked", "method": "garmin", "variant": "new_first"},
+                headers={"Cookie": "daash_watch=coros"})
+    client.post("/app/api/sign-in/event", json={"name": "app_signin_clicked", "method": "garmin", "variant": "new_first"},
+                headers={"Cookie": "daash_watch=not-a-watch"})
+    clicks = posted("app_signin_clicked")
+    check("a click carries the watch daash.run named (daash_watch), and only a known one",
+          clicks[-2]["properties"].get("watch") == "coros" and "watch" not in clicks[-1]["properties"],
+          str([c["properties"] for c in clicks[-2:]]))
 
     # Signing in with Garmin from the app: Daash's own client goes straight back, no consent page.
     fake_garmin._FakeHttp.dumps = lambda self: '{"di_token": "x"}'
