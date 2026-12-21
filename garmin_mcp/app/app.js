@@ -4723,12 +4723,12 @@ function step1() {
     const set = a.avg_km > 0;
     const typed = [["Weekly distance", "Your usual week", set ? `${D(a.avg_km)} ${U()}` : "Not set"], ["Longest recent run", "Last 6 weeks", set ? `${D(a.longest_km)} ${U()}` : "Not set"],
       ["Running regularly for", "Sets how gently it builds", set ? LEVELS.find((l) => l[0] === a.level)[1] : "Not set"]];
-    return heading("Your running lately", "Garmin hasn't sent any running from you yet. Tell us your usual week and the plan starts from there.")
+    return heading("Your running lately", `${SRC()} hasn't sent any running from you yet. Tell us your usual week and the plan starts from there.`)
       + `<div class="card b-list">${typed.map(([l, sub, v]) => `<button type="button" class="b-row b-rowbtn" data-b="edit"><span class="stack-tight" style="gap:2px;min-width:0"><span class="strong">${esc(l)}</span><span class="meta">${esc(sub)}</span></span><span class="b-val" style="${set ? "" : "color:var(--muted)"}">${esc(v)}</span></button>`).join("")}</div>`
       + (i.predictions ? `<div class="stack-8"><span class="strong">Garmin's race predictions</span><div class="card b-pred">${i.predictions.map((p) => `<div><span class="meta" style="font-size:12px">${esc(p.l)}</span><span>${esc(p.v)}</span></div>`).join("")}</div></div>` : "");
   }
-  return heading("Your running lately", "From Garmin, last 4 weeks. Change anything that looks off.")
-    + (i.thin ? amber("Garmin has only a few weeks of your running so far. Check these numbers before you go on.") : "")
+  return heading("Your running lately", `From ${SRC()}, last 4 weeks. Change anything that looks off.`)
+    + (i.thin ? amber(`${SRC()} has only a few weeks of your running so far. Check these numbers before you go on.`) : "")
     + `<div class="card b-card b-tap" data-b="edit"><div class="b-split"><span class="stack-tight" style="gap:2px"><span class="meta">Weekly distance</span>
         <span class="b-big">${D(a.avg_km)} ${U()}<span class="b-unit"> a week</span></span></span><span class="mono-label" style="font-size:11.5px">LAST 4 WEEKS</span></div>
       <div class="b-weeks4">${i.bars.map((b) => `<div><span>${Math.round(D(b.v))}</span><i style="height:${Math.round(b.v / max * 56)}px"></i></div>`).join("")}</div>
@@ -4741,7 +4741,7 @@ function step1() {
 
 function raceRow(r, n) {
   const d = day(r.date), out = outside(r);
-  const meta = out === "before" ? "Before this block starts" : out === "after" ? "Past Garmin's 30-week calendar" : r.demoted ? "Now a fun run" : r.meta;
+  const meta = out === "before" ? "Before this block starts" : out === "after" ? (onGarmin() ? "Past Garmin's 30-week calendar" : "Past the 30 weeks a plan reaches") : r.demoted ? "Now a fun run" : r.meta;
   return `<div class="b-race ${n ? "" : "first"} ${out ? "out" : ""}"><span class="b-date"><span>${MON[d.getMonth()].toUpperCase()}</span><b>${d.getDate()}</b></span>
     <span class="stack-tight" style="gap:2px;min-width:0"><span class="b-race-name">${esc(r.name)}</span><span class="meta" style="font-size:12.5px;${r.demoted && !out ? "color:var(--hard)" : ""}">${esc(meta)}</span></span>
     ${out ? "" : `<div class="b-tiers" role="radiogroup" aria-label="Priority for ${esc(r.name)}">${["A", "B", "C"].map((t) =>
@@ -4768,7 +4768,7 @@ function step2() {
         return `<button type="button" class="b-chip ${on ? "on" : ""}" aria-pressed="${on}" data-b="goal" data-v="${esc(c)}">${esc(c)}</button>`; }).join("")}</div>
       ${verdict ? `<div class="stack-8" style="gap:6px"><span class="b-verdict" style="background:${VERDICT[verdict.kind][0]};color:${VERDICT[verdict.kind][1]}">${esc(verdict.chip)}</span><span class="b-why">${esc(verdict.why)}</span></div>` : ""}
       ${p.race_note ? amber(esc(p.race_note)) : p.too_close ? amber(`${esc(goal.name)} is too close for a plan. Run easy and enjoy it, or pick a later race.`) : ""}</div>` : "";
-  return heading("Your races", races.length ? "From your Garmin calendar. Mark one A: that's the goal." : "Nothing on your Garmin calendar in the next 6 months. Add one, or pick a goal.")
+  return heading("Your races", races.length ? `From ${CAL()}. Mark one A: that's the goal.` : `Nothing on ${CAL()} in the next 6 months. Add one, or pick a goal.`)
     + `<div class="stack-8">${races.length ? `<div class="card b-list">${races.map(raceRow).join("")}</div>
       <span class="meta" style="line-height:1.45">A: the goal. B: matters, gets a short taper. C: for fun, run through it.</span>` : ""}
       ${B.inputs.window?.said ? `<span class="meta" style="line-height:1.45">${esc(B.inputs.window.said)}</span>` : ""}</div>`
@@ -4830,7 +4830,7 @@ function step5() {
 function fasterNote() {
   const a = B.answers, i = B.inputs;
   if (a.days < 4) return `Needs 4 or more days a week and heart-rate data. You picked ${a.days} days.`;
-  if (!i.faster_ok) return "Needs heart-rate data from your Garmin, which it doesn't have yet.";
+  if (!i.faster_ok) return `Needs heart-rate data from ${SRC()}, which it doesn't have yet.`;
   if (a.level === "new") return "Opens up once you've finished a plan.";
   if (a.injury === "niggle" || a.injury === "back") return "Not while you're easing back.";
   return "";
@@ -5016,7 +5016,7 @@ function editSheet() {
       <span class="stack-tight" style="gap:2px"><span class="strong">${l}</span><span class="meta">${sub}</span></span>
       <div class="b-stepper"><button type="button" aria-label="Less" data-s="${k}" data-d="-1">−</button><span aria-live="polite">${D(draft[k])} ${U()}</span><button type="button" aria-label="More" data-s="${k}" data-d="1">+</button></div></div>`).join("")}
     <div class="stack-8"><span class="strong">Running regularly for</span>${seg(LEVELS, draft.level, "level", "small")}</div>
-    <span class="meta" style="line-height:1.45">${B.inputs.none ? "Only for this plan. Once Garmin has your runs, the next plan starts from those." : "Only changes this plan. Garmin keeps its own numbers."}</span>
+    <span class="meta" style="line-height:1.45">${B.inputs.none ? `Only for this plan. Once ${SRC()} has your runs, the next plan starts from those.` : `Only changes this plan. ${SRC()} keeps its own numbers.`}</span>
     <button type="button" class="pill tall light" data-save>Save</button>`;
   sheet(body(), (holder, close) => {
     const dialog = holder.querySelector(".sheet");
@@ -5187,7 +5187,7 @@ function buildSendView(step) {
   const pct = Math.round((j.sent || 0) / Math.max(1, j.total) * 100);
   let body, foot = "";
   if (step === "sending") {
-    body = `<div class="b-centre"><div class="stack-8"><span class="kicker">Sending to Garmin</span><h1 class="b-h1">Putting it on your Garmin</h1></div>
+    body = `<div class="b-centre"><div class="stack-8"><span class="kicker">Sending to ${esc(SRC())}</span><h1 class="b-h1">${onGarmin() ? "Putting it on your Garmin" : `Putting it on ${esc(CAL())}`}</h1></div>
       <div class="stack-8"><div class="b-track" role="progressbar" aria-valuemin="0" aria-valuemax="${j.total}" aria-valuenow="${j.sent || 0}"><span style="width:${pct}%"></span></div>
       <div class="b-split meta" style="font-size:14px"><span>${j.sent || 0} of ${j.total} sessions</span><span aria-live="polite">${esc(timeLeft(j))}</span></div></div>
       <span class="meta" style="font-size:14px;line-height:1.5">You can leave this screen. It carries on, and Plan shows it when it's done.</span></div>`;
@@ -5199,7 +5199,7 @@ function buildSendView(step) {
       else buildSendView("sending");
     }, 900);
   } else if (step === "done") {
-    body = `<div class="b-centre"><span class="b-done">${ICON.check(26).replace('stroke-width="3.4"', 'stroke-width="3"')}</span><div class="stack-8"><h1 class="b-h1">On your watch at its next sync</h1>
+    body = `<div class="b-centre"><span class="b-done">${ICON.check(26).replace('stroke-width="3.4"', 'stroke-width="3"')}</span><div class="stack-8"><h1 class="b-h1">${onGarmin() ? "On your watch at its next sync" : `On ${esc(CAL())}`}</h1>
       <span class="b-lead">${j.total} sessions over ${j.weeks} weeks. ${esc(j.first || "")}${j.replaced ? " This week's sessions stay as they were." : ""}</span></div></div>`;
     // The first run within the week is what Today shows next; a plan starting later opens on its first week.
     const first = j.first_date ? day(j.first_date) : null;
@@ -5208,9 +5208,9 @@ function buildSendView(step) {
     B.landing = soon ? "#/today" : monday ? `#/plan?week=${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, "0")}-${String(monday.getDate()).padStart(2, "0")}` : "#/plan";
     foot = `<div class="b-foot"><div class="b-foot-in"><div class="pills"><button type="button" class="pill tall light" data-b="seePlan">${soon ? "See your first run" : "See the first week"}</button></div></div></div>`;
   } else {
-    body = `<div class="b-centre"><div class="stack-8"><h1 class="b-h1">Garmin didn't take the plan</h1><span class="b-lead">Nothing changed on your watch, and your answers are saved.</span></div>
-      <div class="card amber b-amber">${WARN}<span class="stack-tight" style="gap:4px"><span style="font-size:14.5px;line-height:1.45">${j.said === "ANOTHER PLAN IS ON THOSE WEEKS" ? "Another plan is already on those weeks, so nothing was sent. Change or remove that plan on Plan first." : j.sent ? `Garmin was busy and turned it away after ${j.sent} of ${j.total} sessions. Trying again sends the rest.` : "Garmin turned it away before any sessions went on. Try again in a moment."}</span>
-      <span class="mono-label" style="font-size:11.5px">${esc(j.said || "GARMIN DIDN'T ANSWER")}</span></span></div></div>`;
+    body = `<div class="b-centre"><div class="stack-8"><h1 class="b-h1">${esc(SRC())} didn't take the plan</h1><span class="b-lead">Nothing changed on ${onGarmin() ? "your watch" : esc(CAL())}, and your answers are saved.</span></div>
+      <div class="card amber b-amber">${WARN}<span class="stack-tight" style="gap:4px"><span style="font-size:14.5px;line-height:1.45">${j.said === "ANOTHER PLAN IS ON THOSE WEEKS" ? "Another plan is already on those weeks, so nothing was sent. Change or remove that plan on Plan first." : j.sent ? `${esc(SRC())} was busy and turned it away after ${j.sent} of ${j.total} sessions. Trying again sends the rest.` : `${esc(SRC())} turned it away before any sessions went on. Try again in a moment.`}</span>
+      <span class="mono-label" style="font-size:11.5px">${esc(j.said || `${SRC().toUpperCase()} DIDN'T ANSWER`)}</span></span></div></div>`;
     foot = `<div class="b-foot"><div class="b-foot-in"><div class="pills"><button type="button" class="pill tall" data-b="toPreview">Back to preview</button><button type="button" class="pill tall light" style="flex:1.2" data-b="retry">Try again</button></div></div></div>`;
   }
   $("screen").innerHTML = `<div class="b-wrap"><div class="b-main"><div class="b-body">${body}</div></div></div>${foot}`;

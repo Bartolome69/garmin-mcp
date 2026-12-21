@@ -14,6 +14,7 @@ section 3), to be reviewed by a coach before everyone gets this.
 from __future__ import annotations
 
 import itertools
+from contextvars import ContextVar
 import math
 import re
 from dataclasses import dataclass, field
@@ -72,6 +73,11 @@ class BuildError(ValueError):
 # -- times and paces -------------------------------------------------------------
 
 DURATION_RE = re.compile(r"^(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:(\d+)s)?$")
+
+
+# Where the runner's runs come from, as the app names it (Dec 21): Garmin, or Intervals.icu for an
+# account signed up with it. Set by the app for each builder request; words below say it.
+SOURCE: ContextVar[str] = ContextVar("daash_builder_source", default="Garmin")
 
 
 def parse_time(text: Any) -> int | None:
@@ -1020,8 +1026,8 @@ def whys(a: Answers, b: Built, fitness: Fitness) -> list[dict[str, str]]:
         out.append({"k": "RACES", "t": text, "step": "2"})
         verdict = goal_verdict(goal_secs(a.goal_time, s.dist), s.dist, s.km, fitness)
         if not a.goal_time:
-            out.append({"k": "GOAL TIME", "t": "No goal time, so sessions are paced from Garmin's predictions." if b.paces.known
-                        else "No goal time, and no paces from Garmin yet, so sessions go by effort.", "step": "2"})
+            out.append({"k": "GOAL TIME", "t": f"No goal time, so sessions are paced from {SOURCE.get()}'s predictions." if b.paces.known
+                        else f"No goal time, and no paces from {SOURCE.get()} yet, so sessions go by effort.", "step": "2"})
         elif verdict:
             said = clock(fitness.predicted(s.dist, s.km) or 0)
             out.append({"k": "GOAL TIME", "t": f"{a.goal_time} is {verdict['chip'].lower()}: "
@@ -1105,7 +1111,7 @@ def checks(a: Answers, b: Built, fitness: Fitness, parkrun_day: int | None = Non
         found.append(f"parkrun on {DAY_NAMES[parkrun_day]} then a long run on {DAY_NAMES[a.long_day]}: "
                      "keep parkrun easy in the peak weeks.")
     if not b.paces.known:
-        found.append("Garmin has no race predictions for you yet, so sessions go by effort and heart-rate zone.")
+        found.append(f"{SOURCE.get()} has no race predictions for you yet, so sessions go by effort and heart-rate zone.")
     return found[:3]
 
 

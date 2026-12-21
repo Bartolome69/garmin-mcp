@@ -4302,7 +4302,7 @@ def _race_meta(e: Mapping[str, Any], primary: bool) -> str:
     km = e.get("distance_km")
     words = {5.0: "5 km", 10.0: "10 km", 21.1: "Half marathon", 42.2: "Marathon"}.get(
         round(km, 1) if km else None, f"{km:g} km" if km else "Distance not set")
-    return f"{words} · Garmin's main race" if primary else words
+    return f"{words} · {plan_builder.SOURCE.get()}'s main race" if primary else words
 
 
 async def _build_inputs(today: date) -> tuple[dict[str, Any], plan_builder.Fitness]:
@@ -4470,6 +4470,7 @@ def _answers(body: Any, inputs: Mapping[str, Any], after: date | None = None) ->
 async def build_payload(replace: bool = False) -> dict[str, Any]:
     if not builder_on():
         raise BuildUnavailable()
+    plan_builder.SOURCE.set(_source_name())
     today = clock.today()
     inputs, _ = await _build_inputs(today)
     fun = _not_goal(inputs.get("races") or [])
@@ -4489,6 +4490,7 @@ async def build_plan_payload(body: Any) -> dict[str, Any]:
     """What a step needs from the answers so far: goal times, the amounts, and the whole preview."""
     if not builder_on():
         raise BuildUnavailable()
+    plan_builder.SOURCE.set(_source_name())
     today = clock.today()
     inputs, fit = await _build_inputs(today)
     starts, after = _starts(inputs, bool((body or {}).get("replace")), today)
@@ -4506,7 +4508,7 @@ async def build_plan_payload(body: Any) -> dict[str, Any]:
         if goal.day < starts and after:
             out["race_note"] = f"The next block starts {_short_date(starts)}, after the plan you're on. Pick a race after that."
         elif goal.day > horizon:
-            out["race_note"] = (f"Garmin takes sessions up to 30 weeks ahead, so a plan can reach races until "
+            out["race_note"] = (f"{_takes_ahead()} up to 30 weeks ahead, so a plan can reach races until "
                                 f"{_short_date(horizon)}. Come back nearer the time for this one.")
     if a.style == "pick":
         out["picked"] = plan_builder.pick_style(a, fit)[1]
@@ -4662,10 +4664,16 @@ def _fail_reason(error: str) -> str:
 
 
 def _garmin_said(error: str) -> str:
+    who = plan_builder.SOURCE.get().upper()  # Dec 21: Intervals.icu's answer is named as its own
     if "429" in error or "Too Many" in error:
-        return "GARMIN · 429 TOO MANY REQUESTS"
+        return f"{who} · 429 TOO MANY REQUESTS"
     found = re.search(r"\b([45]\d\d)\b", error)
-    return f"GARMIN · {found.group(1)}" if found else "GARMIN DIDN'T ANSWER"
+    return f"{who} · {found.group(1)}" if found else f"{who} DIDN'T ANSWER"
+
+
+def _takes_ahead() -> str:
+    """Who keeps sessions only 30 weeks ahead: Garmin's calendar, or Daash's plans (training_plan.MAX_WEEKS_AHEAD)."""
+    return "Garmin takes sessions" if plan_builder.SOURCE.get() == "Garmin" else "Daash plans"
 
 
 async def build_send(body: Any) -> dict[str, Any]:
@@ -4674,6 +4682,7 @@ async def build_send(body: Any) -> dict[str, Any]:
 
     if not builder_on():
         raise BuildUnavailable()
+    plan_builder.SOURCE.set(_source_name())
     who = official.current() or "local"
     job = _SENDS.get(who)
     if job and job.get("state") == "sending":
@@ -4752,7 +4761,7 @@ async def remove_running_plan(body: Any) -> dict[str, Any]:
     _BUILD_INPUTS.pop(official.current() or "local", None)
     _track("app_plan_removed", {"sessions": removed})
     return {"removed": removed, "message": f"Removed {removed} session{'s' if removed != 1 else ''}. "
-            "Your runs so far stay in Garmin."}
+            f"Your runs so far stay in {_source_name()}."}
 
 
 def _send_status(job: Mapping[str, Any]) -> dict[str, Any]:
