@@ -375,6 +375,44 @@ def builder_checks(who: str) -> None:
     check("no zones on Intervals.icu at all: zone targets come off (nested too), bpm targets stay",
           "hr" not in bare[1]["steps"][0] and bare[2]["hr"] == [140, 150], json.dumps(bare))
 
+    print("races on the Intervals.icu calendar, paces from threshold, strength as words")
+    os.environ["GARMIN_MCP_BUILDER"] = "1"
+    fresh_events = lambda: (EVENTS.clear(), intervals_calendar._MONTHS.clear(), app._BUILD_INPUTS.clear(), intervals.BUDGET.clear())
+    fresh_events()
+    race_on = (base.TODAY + timedelta(weeks=10)).isoformat()
+    EVENTS[700] = {"id": 700, "category": "RACE_A", "start_date_local": f"{race_on}T00:00:00", "type": "Run",
+                   "name": "Wellington Half", "distance": 21097}
+    EVENTS[701] = {"id": 701, "category": "NOTE", "start_date_local": f"{race_on}T00:00:00", "name": "Pack gels"}
+    built = as_account(who, lambda: app.build_payload())
+    races = built.get("races") or []
+    check("an A race on Intervals.icu shows in the builder's races: its name, date, distance, as the A race",
+          len(races) == 1 and races[0]["name"] == "Wellington Half" and races[0]["date"] == race_on
+          and races[0]["tier"] == "A" and races[0]["km"] == 21.1, json.dumps(races))
+    check("its meta names Intervals.icu, not Garmin", "Garmin" not in json.dumps(built.get("races")), json.dumps(races))
+    check("a race is never counted as a session: no plan running, the builder starts next Monday",
+          not built.get("after"), str(built.get("after")))
+    plan = as_account(who, lambda: server.get_plan())
+    check("the plan card's read of races ahead has it too", "Wellington Half" in json.dumps(plan), json.dumps(plan)[:300])
+
+    from garmin_mcp import plan_builder as pb
+    guessed = pb.predictions_from_threshold(270)  # 4:30 /km
+    check("threshold 4:30 /km: 10K about 44 min, half about 1:38",
+          2600 <= guessed["10k"] <= 2700 and 5800 <= guessed["half"] <= 5950, json.dumps(guessed))
+    check("no threshold, or a silly one: nothing", pb.predictions_from_threshold(None) == {} and pb.predictions_from_threshold(60) == {})
+    fit_inputs, fit = as_account(who, lambda: app._build_inputs(base.TODAY))
+    check("an Intervals.icu runner with a threshold pace gets paces (predictions from it), not shown as a watch's",
+          fit.predicted("half") and fit.threshold_hr == 172 and not fit_inputs.get("predictions"),
+          json.dumps({"pred": fit.predictions, "hr": fit.threshold_hr}))
+
+    from garmin_mcp import workouts as wk
+    gym = wk.build_strength_workout("Gym", [{"exercise": "squat", "sets": 3, "reps": 8, "weight_kg": 40},
+                                            {"exercise": "lunge", "sets": 3, "reps": 10}], "Slow on the way down.")
+    text = intervals_calendar.to_icu_text((gym[0] if isinstance(gym, tuple) else gym).to_dict())
+    check("a strength session keeps its exercises: sets, reps, weight, rest",
+          text.splitlines()[0] == "3 sets: Squat 8 reps @ 40 kg, rest 1m30s" and "Lunge 10 reps" in text
+          and "Press lap" not in text and text.endswith("Slow on the way down."), text)
+    fresh_events()
+
     print("runs that look like another app's plan")
     t = base.TODAY
     run = lambda d, n: {"day": t - timedelta(days=d), "km": 8.0, "secs": 2400.0, "name": n, "race": False}

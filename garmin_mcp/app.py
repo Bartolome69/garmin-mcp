@@ -4357,8 +4357,14 @@ async def _build_inputs(today: date) -> tuple[dict[str, Any], plan_builder.Fitne
         icu = await _icu_settings() or {}
         lt = drop_empty({"pace_per_km": intervals_mod.pace_text(icu.get("threshold_pace_s_per_km")),
                          "heart_rate_bpm": icu.get("lthr")})
+    paced = predictions
+    if not predictions and server_mod._on_intervals():
+        # Dec 21: no predictions from a COROS (or any watch) through Intervals.icu: worked out from the
+        # threshold pace set there, so the plan has paces, not only heart rate. Step 1 doesn't show them
+        # as a watch's predictions.
+        paced = plan_builder.predictions_from_threshold(plan_builder.parse_time(lt.get("pace_per_km")))
     fit = plan_builder.Fitness(
-        predictions=predictions, threshold_pace=plan_builder.parse_time(lt.get("pace_per_km")),
+        predictions=paced, threshold_pace=plan_builder.parse_time(lt.get("pace_per_km")),
         threshold_hr=int(lt["heart_rate_bpm"]) if lt.get("heart_rate_bpm") else None,
         recent_race={"name": "parkrun" if "parkrun" in raced["name"].lower() else raced["name"][:40] or "Race",
                      "date": raced["day"].isoformat(), "km": round(raced["km"], 2), "secs": raced["secs"]} if raced else None)

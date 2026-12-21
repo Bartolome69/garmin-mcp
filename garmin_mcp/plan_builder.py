@@ -80,6 +80,22 @@ DURATION_RE = re.compile(r"^(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:(\d+)s)?$")
 SOURCE: ContextVar[str] = ContextVar("daash_builder_source", default="Garmin")
 
 
+def whose() -> str:
+    """Whose race predictions the words name: Garmin's, or (Dec 21) the ones Daash works out from an
+    Intervals.icu runner's threshold pace (predictions_from_threshold)."""
+    return "Garmin's" if SOURCE.get() == "Garmin" else "your threshold pace's"
+
+
+def predictions_from_threshold(threshold_secs_per_km: float | None) -> dict[str, int]:
+    """Race predictions from a threshold pace (Dec 21), for runners whose watch sends none (COROS through
+    Intervals.icu). Threshold pace is what someone can hold for about an hour; Riegel carries that hour
+    to each distance."""
+    if not threshold_secs_per_km or not 150 <= threshold_secs_per_km <= 600:
+        return {}
+    hour_km = 3600 / threshold_secs_per_km
+    return {dist: round(riegel(3600, hour_km, km)) for dist, km in DISTANCES.items()}
+
+
 def parse_time(text: Any) -> int | None:
     """Seconds from "24:38", "1:52:03", "4:50 /km" or Daash's own "1h 25m 00s"."""
     text = str(text or "").strip().replace(" /km", "").replace("/km", "").strip()
@@ -326,11 +342,11 @@ def goal_verdict(goal_secs: int | None, dist: str, km: float, fitness: Fitness) 
     said = clock(predicted)
     if under <= 0.03:
         return {"kind": "realistic", "chip": "Realistic",
-                "why": f"Matches Garmin's {said} prediction from your recent runs." if under >= -0.03
-                else f"Slower than Garmin's {said} prediction, so there's room to spare."}
+                "why": f"Matches {whose()} {said} prediction from your recent runs." if under >= -0.03
+                else f"Slower than {whose()} {said} prediction, so there's room to spare."}
     if under <= 0.08:
         return {"kind": "stretch", "chip": "A stretch",
-                "why": f"{gap_words} under Garmin's {said}. Doable with steady building."}
+                "why": f"{gap_words} under {whose()} {said}. Doable with steady building."}
     return {"kind": "ambitious", "chip": "Very ambitious",
             "why": f"{gap_words} under your prediction. The plan trains you from where you are, and we'll check again on the way."}
 
@@ -1026,13 +1042,13 @@ def whys(a: Answers, b: Built, fitness: Fitness) -> list[dict[str, str]]:
         out.append({"k": "RACES", "t": text, "step": "2"})
         verdict = goal_verdict(goal_secs(a.goal_time, s.dist), s.dist, s.km, fitness)
         if not a.goal_time:
-            out.append({"k": "GOAL TIME", "t": f"No goal time, so sessions are paced from {SOURCE.get()}'s predictions." if b.paces.known
+            out.append({"k": "GOAL TIME", "t": f"No goal time, so sessions are paced from {whose()} predictions." if b.paces.known
                         else f"No goal time, and no paces from {SOURCE.get()} yet, so sessions go by effort.", "step": "2"})
         elif verdict:
             said = clock(fitness.predicted(s.dist, s.km) or 0)
             out.append({"k": "GOAL TIME", "t": f"{a.goal_time} is {verdict['chip'].lower()}: "
-                        + ("it matches Garmin's prediction." if verdict["kind"] == "realistic"
-                           else f"quicker than Garmin's {said} prediction."), "step": "2"})
+                        + (f"it matches {whose()} prediction." if verdict["kind"] == "realistic"
+                           else f"quicker than {whose()} {said} prediction."), "step": "2"})
     else:
         goal = {"faster": f"a faster {DISTANCE_NAMES[s.dist]}", "base": "a base for a race plan later", "fit": "general fitness"}[s.kind]
         out.append({"k": "GOAL", "t": f"No race, so it builds {goal} over {s.weeks} weeks.", "step": "2"})
