@@ -217,6 +217,13 @@ def app_checks(who: str) -> None:
               months_read > 0 and not [c for c in STAND_IN.calls if c[1].endswith("/events")], str(STAND_IN.calls))
         rows = {r.get("activity_id") or r.get("name"): r for d in (p.get("week") or {}).get("days") or []
                 for r in d.get("sessions") or []}
+        # Early in the week the missed session (3 days back) and the run off the plan sit in last week's
+        # Plan: read that week too (Dec 21: this check failed every Monday to Wednesday).
+        back = today - timedelta(days=3)
+        if back - timedelta(days=back.weekday()) != today - timedelta(days=today.weekday()):
+            last = as_account(who, lambda: app.plan_payload(back.isoformat()))
+            rows = {**{r.get("activity_id") or r.get("name"): r for d in (last.get("week") or {}).get("days") or []
+                       for r in d.get("sessions") or []}, **rows}
         check("Plan: the done run, the run off the plan as extra, the missed session; none on the watch",
               (rows.get("i1001") or {}).get("state") == "done" and (rows.get("i1002") or {}).get("state") == "extra"
               and (rows.get("Tempo 6 km") or {}).get("state") == "missed"
