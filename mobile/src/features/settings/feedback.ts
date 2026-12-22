@@ -16,7 +16,7 @@ export const FEEDBACK_TYPES = [
 export type FeedbackType = typeof FEEDBACK_TYPES[number]['key'];
 
 export const FEEDBACK_MAX = 2000;
-export const THANKS = 'Thanks. Every note is read.';
+export const THANKS = 'Thanks. I read every note.';
 
 export type FeedbackBody = { type: FeedbackType; text: string; contact_ok: boolean; screen: string; app_version: string };
 

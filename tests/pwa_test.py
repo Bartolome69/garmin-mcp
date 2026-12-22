@@ -272,6 +272,31 @@ check("not twice the same day", "app" not in again)
 check("an answer that already has the app keeps its own", hosted._with_chat_link(
     "create_workout", {"app": {"url": "x"}}, user, token)["app"] == {"url": "x"})
 
+from datetime import timedelta  # noqa: E402
+
+print("\nthe link on a run just looked at")
+today = server_mod.clock.today()
+
+
+def a_run(aid=77, kind="running", days=0, **more):
+    return {"activity_id": aid, "summary": {"type": kind, "start_local": f"{today - timedelta(days=days)} 07:00"}, **more}
+
+
+def with_link(result):
+    return hosted._with_chat_link("get_activity_details", result, user, token)
+
+
+hosted._CHAT_LINKED.clear()
+for why, result in (("a ride", a_run(kind="road_biking")), ("a run from last month", a_run(days=30)),
+                    ("another watch's run", a_run(aid="i77")),
+                    ("a run whose card has the button", a_run(card={"app_url": "https://daash.test/app/#/run/77"}))):
+    check(f"no link on {why}, and the day's link is not spent", "app" not in with_link(result) and not hosted._CHAT_LINKED)
+out = with_link(a_run())
+check("a run from this week: a signed-in link to that run", "/app/#/run/77?login=" in out["app"]["url"]
+      and out["app"]["url"].endswith("source=chat&tool=get_activity_details")
+      and out["app"]["note"] == server_mod.RUN_LINK_NOTE, str(out))
+check("the second run asked about the same day has none", "app" not in with_link(a_run(aid=78)))
+
 print()
 if failures:
     print(f"{len(failures)} check(s) failed: {', '.join(failures)}")

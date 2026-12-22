@@ -72,7 +72,7 @@ describe('a real server with no extras and no run dates: honest states, nothing 
     expect(vm.volume).toBeNull();
     expect(vm.records).toEqual([]);
     expect(vm.recap).toBeNull();
-    expect(vm.tiles.map((t) => t.key)).toEqual(['week', 'sessions', 'longest']);
+    expect(vm.tiles.map((t) => t.key)).toEqual(['longest']);   // the macro tiles need dated runs
   });
   it('says the longest run is from the list’s 12 weeks when the runs cannot be dated', async () => {
     const t = vm.tiles.find((x) => x.key === 'longest')!;
@@ -234,13 +234,15 @@ describe('Progress with sample data', () => {
     }
     expect(screen.queryByTestId('progress-sync')).toBeNull();
   });
-  it('says one "this week" figure: the Snapshot tile is the km run, the same as the Weekly volume chart\'s this-week bar', () => {
-    for (const day of [PINNED_TODAY, addDays(PINNED_TODAY, 2), addDays(PINNED_TODAY, 5)]) {
-      const vm = sample(day);
-      const now = vm.volume!.weeks.find((w) => w.current)!;
-      const tile = vm.tiles.find((t) => t.key === 'week')!;
-      expect(Number(tile.value)).toBeCloseTo(now.done, 1);
-    }
+  it('shows the macro tiles, not this week (Plan shows the week): average run, easy / hard, long run share, longest', async () => {
+    const vm = sample(PINNED_TODAY);
+    expect(vm.tiles.map((t) => t.key).slice(0, 4)).toEqual(['average', 'split', 'share', 'longest']);
+    expect(vm.tiles.find((t) => t.key === 'week' || t.key === 'sessions')).toBeUndefined();
+    await draw(vm);
+    expect(screen.getByTestId('tile-average')).toHaveTextContent(/Your average run\d:\d\d \/kmat \d+ bpm · last 4 weeks/);
+    expect(screen.getByTestId('tile-average-diff')).toHaveTextContent(/^vs the 4 weeks before: \d+ s\/km quicker, same heart rate$/);
+    expect(screen.getByTestId('tile-split')).toHaveTextContent(/Easy \/ hard\d+ \/ \d+/);
+    expect(screen.getByTestId('tile-share-note')).toHaveTextContent(/^In range for 4 runs a week$/);
   });
 
   it('labels every chart with its numbers', async () => {
@@ -323,7 +325,7 @@ describe('first connect (the sample before week 1, 12 weeks imported)', () => {
     expect(model?.kind === 'estimate' && model.headline).toBe('Your first estimate is 3:14, from 12 weeks of runs imported from Garmin Connect.');
     expect(vm.volume!.weeks.length).toBeGreaterThan(0);
     expect(vm.volume!.headline).toMatch(/^You averaged \d+ km a week over the last \d+ weeks\. /);
-    expect(vm.tiles.map((t) => t.label)).toEqual(['This week', 'Runs this week', 'Longest run', 'Best session this month']);
+    expect(vm.tiles.map((t) => t.label)).toEqual(['Your average run', 'Easy / hard', 'Long run share', 'Longest run', 'Best session this month']);
     await draw(vm);
     expect(screen.getByTestId('progress-sync')).toBeTruthy();
     // The imported weeks hold easy runs and threshold/interval reps: the control shows the kinds with data. Long
@@ -335,7 +337,6 @@ describe('first connect (the sample before week 1, 12 weeks imported)', () => {
 
   it('says no share of easy-day time "this week" while this week has no run, and says it once one is in', () => {
     const vm = sample(PLAN_STARTS_LATER);
-    expect(vm.tiles.find((t) => t.key === 'week')!.value).toBe('0');
     expect(vm.fitness!.easy!.easyShare ?? null).toBeNull();
     const d = sampleProgress(PLAN_STARTS_LATER, true);
     const ran = [{ id: 'r', date: PLAN_STARTS_LATER, totalKm: 8, title: 'Run' }, ...d.runs];

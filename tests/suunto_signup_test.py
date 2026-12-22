@@ -159,8 +159,10 @@ def main() -> int:
           and "max-age=31536000" in r.headers.get("set-cookie", "").lower(), r.headers.get("set-cookie", ""))
     page = c.get(f"/connect?flow={quote(flow)}&pick=1").text
     check("in that browser, Use another device shows the list, Suunto going to its own sign-up",
-          "Which device do you use?" in page and f'href="/suunto/signup?flow={quote(flow, safe="")}"' in page
-          and page.index("/suunto/signup") < page.index("</main>"))
+          "Which device do you use?" in page and f'href="/connect/pick/suunto?flow={quote(flow, safe="")}"' in page
+          and page.index("/connect/pick/suunto") < page.index("</main>")
+          and c.get(f"/connect/pick/suunto?flow={quote(flow)}").headers.get("location")
+          == f"/suunto/signup?flow={quote(flow, safe='')}")
     check("Garmin in the list: Garmin's sign-in alone, with the way back",
           (lambda g: "Which device" not in g and "/suunto/signup" not in g and "Use another device" in g)(
               c.get(f"/connect?flow={quote(flow)}&watch=garmin").text))
@@ -261,7 +263,7 @@ def main() -> int:
           "open yet" in r.text and not store.provider_users("suunto", "someone-else") and STAND_IN.deauthorized,
           r.text[-300:])
     settings("open")
-    check("open: everyone sees it", "/suunto/signup?flow=" in client().get(f"/connect?flow={quote(flow)}&pick=1").text)
+    check("open: everyone sees it", "/connect/pick/suunto?flow=" in client().get(f"/connect?flow={quote(flow)}&pick=1").text)
     settings("invite", "trail-mix-42")
 
     print("what a Suunto account reads")
