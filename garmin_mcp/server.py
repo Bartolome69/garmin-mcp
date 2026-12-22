@@ -118,7 +118,8 @@ _INSTRUCTIONS = (
     "one person (\"is anyone running Sunday\") from the crew card already in "
     "the chat, in a line, calling get_crew again only if it isn't there or a "
     "day has passed. To move, swap or ease sessions, make the changes first "
-    "(unschedule_workout and schedule_workout take a date, and unschedule_workout "
+    "(two or more: move_workouts, all in one call; one: unschedule_workout and "
+    "schedule_workout take a date, and unschedule_workout "
     "answers with the workout_id to put back; ids are also in a plan card already in "
     "the chat), then call get_plan once, last, so the card shows the week as it now "
     "stands. Don't call get_session to look up ids: it draws a card of its own. "
@@ -267,7 +268,7 @@ _INTERVALS_INSTRUCTIONS = (
     "records them (get_sleep_data), and whether to go hard today (get_readiness: Daash's own Push, Hold or "
     "Back off from their sleep, HRV and training load against their own range). Writes: structured "
     "workouts (create_workout, update_workout, delete_workout, list_workouts, get_workout) go on their "
-    "Intervals.icu training calendar (schedule_workout, unschedule_workout), and Intervals.icu sends them on "
+    "Intervals.icu training calendar (schedule_workout, unschedule_workout, or move_workouts for several at once), and Intervals.icu sends them on "
     "to their watch where they have turned that on in Intervals.icu (COROS, Garmin and Wahoo can take them). "
     "Give heart rate in bpm and power in watts: Daash can't read their zones or FTP from Intervals.icu. A "
     "whole training block (create_plan) and the plan card aren't available yet: for a block, write it out in "
@@ -278,7 +279,7 @@ _INTERVALS_INSTRUCTIONS = (
 )
 # Dec 17: and the workout tools, which write to their Intervals.icu calendar (providers/intervals_calendar.py).
 INTERVALS_WORKOUT_TOOLS = {"create_workout", "update_workout", "delete_workout", "list_workouts", "get_workout",
-                           "schedule_workout", "unschedule_workout"}
+                           "schedule_workout", "unschedule_workout", "move_workouts"}
 INTERVALS_TOOLS = SUUNTO_TOOLS | INTERVALS_WORKOUT_TOOLS
 # Dec 17: a Polar-only account (signed up with Polar, no Garmin), read live through Polar AccessLink.
 _POLAR_INSTRUCTIONS = (
@@ -352,8 +353,9 @@ def _meta_of(context: Any) -> dict[str, Any]:
     return {**(getattr(meta, "model_extra", None) or {}), **{
         k: v for k, v in (getattr(meta, "__dict__", None) or {}).items() if not k.startswith("_")}}
 # What the coach knows and race targets (Dec 5) are new since the directories' review.
-# Dec 18: the cards' tap-time link tool too, until the directories have seen it.
-_NOT_ON_LISTED = {"get_session", "get_coach_notes", "update_coach_notes", "set_race_target", "card_app_link"} | PASSWORD_ONLY
+# Dec 18: the cards' tap-time link tool too, until the directories have seen it. Dec 22: and move_workouts.
+_NOT_ON_LISTED = {"get_session", "get_coach_notes", "update_coach_notes", "set_race_target", "card_app_link",
+                  "move_workouts"} | PASSWORD_ONLY
 
 
 def use_listed(value: bool):
@@ -1075,7 +1077,7 @@ _TITLES = {"get_plan": "Training plan and progress"}
 # Tools that take something away: a workout, a plan, a date on the calendar,
 # a workout's old steps, or everything a crew kept for the person.
 DESTRUCTIVE = {
-    "delete_workout", "remove_plan", "unschedule_workout", "update_workout", "leave_crew", "update_crew",
+    "delete_workout", "remove_plan", "unschedule_workout", "move_workouts", "update_workout", "leave_crew", "update_crew",
     "garmin_official", "update_coach_notes", "set_race_target",
 }
 # Tools that reach past the person's own account: update_crew can put the
@@ -1114,6 +1116,7 @@ _ANNOTATION_TITLES = {
     "delete_workout": "Delete workout",
     "remove_plan": "Remove training plan",
     "unschedule_workout": "Unschedule workout",
+    "move_workouts": "Move workouts",
     "update_workout": "Update workout",
     "get_health_metrics": "Get health metrics",
     "get_training_status": "Get training status",
@@ -1797,7 +1800,7 @@ async def _read(key: Any, ttl: float, fn: Callable[[Any], Any]) -> Any:
 # nothing remembered can be trusted.
 WRITES = {
     "create_workout", "update_workout", "create_strength_workout", "schedule_workout",
-    "unschedule_workout", "delete_workout", "create_plan", "remove_plan", "update_activity",
+    "unschedule_workout", "move_workouts", "delete_workout", "create_plan", "remove_plan", "update_activity",
     "garmin_official", "update_shoes", "create_course",
 }
 
@@ -4338,6 +4341,225 @@ async def unschedule_workout(
         "workout_id": entry.get("workoutId"),
         "note": "Off the calendar. The workout is kept and can be scheduled again. " + _after_move(),
     }
+
+
+# Dec 22: a chat moved a plan's sessions one call at a time, two calls a move: reshuffling a
+# whole plan could take well over a hundred calls.
+MOVES_AT_MOST = 100
+
+
+def _move_text(item: dict[str, Any]) -> str:
+    return str(first_present(item, "title", "workoutName") or "Workout")
+
+
+@mcp.tool()
+@tool_errors
+async def move_workouts(changes: list[dict[str, Any]]) -> dict[str, Any]:
+    """Move, swap, add or take off any number of calendar workouts in one call.
+
+    Use this for two or more changes instead of a call for each. Everything is checked first:
+    if one can't be found, nothing changes. The workouts themselves are kept.
+
+    Args:
+        changes: One object per change, dates as schedule_workout takes them:
+            - move: {"date": the day it's on, "to": the new day}
+            - take off: {"date": ...} with no "to"
+            - put on: {"workout_id": ..., "to": ...} with no "date"
+            On a day with two workouts add its "name", "workout_id" or "schedule_id".
+            A swap is two moves.
+    """
+    if not isinstance(changes, list) or not changes:
+        return {"error": "Give at least one change, such as {\"date\": \"2026-01-05\", \"to\": \"2026-01-07\"}."}
+    if len(changes) > MOVES_AT_MOST:
+        return {"error": f"That's {len(changes)} changes; {MOVES_AT_MOST} at most in one call. Nothing was changed."}
+
+    problems: list[dict[str, Any]] = []
+    asked: list[dict[str, Any]] = []
+    for at, change in enumerate(changes, start=1):
+        if not isinstance(change, dict):
+            problems.append({"change": at, "problem": "Each change must be an object."})
+            continue
+        try:
+            row = {
+                "change": at,
+                "day": parse_date(change["date"]) if change.get("date") else None,
+                "to": parse_date(change["to"]) if change.get("to") else None,
+                "name": str(change.get("name") or "").strip().lower(),
+                **{k: int(str(change[k]).strip()) if change.get(k) else None for k in ("workout_id", "schedule_id")},
+            }
+        except DateError as exc:
+            problems.append({"change": at, "problem": str(exc)})
+            continue
+        except ValueError:
+            problems.append({"change": at, "problem": "workout_id and schedule_id must be numeric."})
+            continue
+        if not row["day"] and not (row["to"] and row["workout_id"] and not row["schedule_id"]):
+            problems.append({"change": at, "problem": "Say which day it's on (date), or give workout_id and to "
+                                                      "to put a saved workout on a day."})
+            continue
+        asked.append(row)
+    if problems:
+        return _nothing_moved(problems)
+
+    months = sorted({(int(d[:4]), int(d[5:7])) for r in asked for d in (r["day"], r["to"]) if d})
+    calendars = await _together([functools.partial(_call, lambda c, y=y, m=m: c.get_scheduled_workouts(y, m))
+                                 for y, m in months])
+    by_day: dict[str, dict[Any, dict[str, Any]]] = {}
+    for calendar in calendars:
+        if isinstance(calendar, BaseException):
+            raise calendar
+        for item in _scheduled_in_month(calendar):
+            # A month's grid can carry its neighbours' days: each entry once.
+            by_day.setdefault(str(item.get("date"))[:10], {})[first_present(item, "id", "workoutScheduleId")] = item
+
+    def wanted(row: dict[str, Any], day: str) -> list[tuple[Any, dict[str, Any]]]:
+        return [(sid, i) for sid, i in by_day.get(day, {}).items()
+                if (not row["schedule_id"] or str(sid) == str(row["schedule_id"]))
+                and (not row["workout_id"] or str(i.get("workoutId")) == str(row["workout_id"]))
+                and row["name"] in _move_text(i).lower()]
+
+    leaving: dict[Any, dict[str, Any]] = {}
+    arriving: list[dict[str, Any]] = []
+    already = 0
+    for row in asked:
+        if not row["day"]:
+            arriving.append({"change": row["change"], "workout_id": row["workout_id"], "to": row["to"]})
+            continue
+        found = wanted(row, row["day"])
+        if len(found) != 1:
+            there = by_day.get(row["day"], {})
+            if not found and row["to"] and (row["name"] or row["workout_id"]) \
+                    and len(wanted({**row, "schedule_id": None}, row["to"])) == 1:
+                already += 1  # the same call again: it has moved
+                continue
+            problems.append(drop_empty({
+                "change": row["change"], "date": row["day"],
+                "problem": ("More than one workout is on that day: say which." if len(found) > 1 else
+                            "No workout there matches that." if there else "Nothing is scheduled then."),
+                "candidates": [drop_empty({"name": _move_text(i), "schedule_id": sid, "workout_id": i.get("workoutId")})
+                               for sid, i in there.items()] or None,
+            }))
+            continue
+        sid, item = found[0]
+        if sid in leaving:
+            problems.append({"change": row["change"], "date": row["day"], "problem": "That workout is in here twice."})
+            continue
+        if row["to"] == row["day"]:
+            already += 1
+            continue
+        if row["to"] and not item.get("workoutId"):
+            problems.append({"change": row["change"], "date": row["day"],
+                             "problem": "Garmin gives no workout for that entry, so it can't be moved here."})
+            continue
+        leaving[sid] = {"schedule_id": sid, "workout_id": item.get("workoutId"), "date": row["day"],
+                        "name": _move_text(item), "sport": item.get("sportTypeKey") or _sport_key(item)}
+        if row["to"]:
+            arriving.append({"change": row["change"], "workout_id": item["workoutId"], "to": row["to"],
+                             "name": _move_text(item), "sport": leaving[sid]["sport"]})
+
+    # One workout can sit on many dates (a plan's Monday gym session). When one of its dates is
+    # taken by another of its own, that date simply stays: written both ways, a calendar that
+    # keeps one entry per workout and day (Intervals.icu) would lose it.
+    placing: list[dict[str, Any]] = []
+    for new in arriving:
+        stays = next((sid for sid, old in leaving.items()
+                      if str(old["workout_id"]) == str(new["workout_id"]) and old["date"] == new["to"]), None)
+        if stays is not None:
+            leaving.pop(stays)
+            continue
+        twice = any(str(p["workout_id"]) == str(new["workout_id"]) and p["to"] == new["to"] for p in placing)
+        if twice or any(str(i.get("workoutId")) == str(new["workout_id"]) for i in by_day.get(new["to"], {}).values()):
+            problems.append({"change": new["change"], "date": new["to"], "problem": "That workout is already on that day."})
+            continue
+        placing.append(new)
+    if problems:
+        return _nothing_moved(problems)
+
+    # Each new date goes on before the old one comes off, so a failure part way never loses a session.
+    steps: list[tuple[dict[str, Any] | None, dict[str, Any] | None]] = []
+    for new in placing:
+        old = next((o for o in leaving.values() if str(o["workout_id"]) == str(new["workout_id"])), None)
+        steps.append((new, leaving.pop(old["schedule_id"]) if old else None))
+    steps.extend((None, old) for old in leaving.values())
+
+    # Intervals.icu keeps a workout's dates on the workout itself, so its writes go one at a time.
+    limiter = anyio.CapacityLimiter(1 if _on_intervals() else PLAN_WRITES_AT_ONCE)
+    done: list[dict[str, Any]] = []
+    failed: list[dict[str, Any]] = []
+    errors: list[BaseException] = []
+    pushed: list[Any] = []
+
+    async def take_off(sid: Any) -> None:
+        try:
+            await _call(lambda c: c.unschedule_workout(sid))
+        except GarminNotFound:
+            pass  # already off
+
+    async def step(new: dict[str, Any] | None, old: dict[str, Any] | None) -> None:
+        row = drop_empty({"name": (old or new or {}).get("name"), "workout_id": (new or old or {}).get("workout_id"),
+                          "from": (old or {}).get("date"), "to": (new or {}).get("to")})
+        placed: dict[str, Any] = {}
+        async with limiter:
+            try:
+                if new:
+                    placed = await _call(lambda c: c.schedule_workout(new["workout_id"], new["to"])) or {}
+                    pushed.append(placed)
+                    row["schedule_id"] = first_present(placed, "workoutScheduleId", "id")
+                if old:
+                    await take_off(old["schedule_id"])
+            except Exception as exc:  # noqa: BLE001 - reported once every change has finished
+                errors.append(exc)
+                row["problem"] = f"{type(exc).__name__}: {exc}"
+                if new and placed:
+                    # On the new day but still on the old one: put it back as it was.
+                    try:
+                        await take_off(row.pop("schedule_id"))
+                    except Exception:  # noqa: BLE001
+                        row["on_both_days"] = True
+                failed.append(row)
+                return
+        if new:
+            _note_on_watch(new["workout_id"], new.get("sport") or _sport_key(placed.get("workout"))
+                           or _sport_key(session.peek(("workout", new["workout_id"]))))
+        done.append(row)
+
+    async with anyio.create_task_group() as group:
+        for new, old in steps:
+            group.start_soon(step, new, old)
+
+    if errors and not done and not any(r.get("on_both_days") for r in failed):
+        signed_out = next((e for e in errors if isinstance(e, GarminError) and not isinstance(e, GarminNotFound)), None)
+        if signed_out:
+            raise signed_out
+    when = lambda r: (r.get("to") or r.get("from") or "", r.get("name") or "")  # noqa: E731
+    done.sort(key=when)
+    failed.sort(key=when)
+    landed = [r for r in done if r.get("to")]
+    note = ""
+    if landed:
+        note = (await _intervals_send_note(next((p for p in pushed if isinstance(p, dict) and p.get("pushErrors")), pushed[0]))
+                if _on_intervals() else ON_WATCH_NOTE) + " "
+    answer = drop_empty({
+        "changed": len(done), "changes": done, "already_done": already or None,
+        "first_day": min((r["to"] for r in landed), default=None),
+        "failed": failed or None,
+        "note": note + _after_move(),
+    })
+    if failed:
+        both = [r for r in failed if r.get("on_both_days")]
+        answer["error"] = (
+            f"{len(failed)} of {len(steps)} changes didn't go through, first {failed[0].get('from') or failed[0].get('to')}: "
+            f"{failed[0]['problem']}. "
+            + (f"{len(both)} of them are now on both days. " if both else "Those are still where they were. ")
+            + "The rest are done: call again with only the failed ones.")
+    return answer
+
+
+def _nothing_moved(problems: list[dict[str, Any]]) -> dict[str, Any]:
+    problems = sorted(problems, key=lambda p: p["change"])
+    first = problems[0]
+    return {"error": f"Nothing was changed. Change {first['change']} can't be made: {first['problem']}",
+            "problems": problems[:60]}
 
 
 @mcp.tool()

@@ -276,6 +276,91 @@ def test_unschedule() -> None:
           and again.get("already_off") is True, again)
 
 
+def test_move_workouts() -> None:
+    """Dec 22: many calendar changes in one call: checked first, new day on before the old comes off."""
+    base = date.today() + timedelta(days=400)   # clear of the demo plan
+    day = lambda n: (base + timedelta(days=n)).isoformat()  # noqa: E731
+    make = lambda name: FAKE.upload_workout({"workoutName": name, "sportType": {"sportTypeKey": "running"}})["workoutId"]  # noqa: E731
+    easy, tempo, gym, spare = make("Easy 8k"), make("Tempo 6k"), make("Gym A"), make("Spare 5k")
+    FAKE.schedule_workout(easy, day(0))
+    FAKE.schedule_workout(tempo, day(2))
+    strides = FAKE.schedule_workout(gym, day(2))["workoutScheduleId"]
+    for n in (7, 9, 11):
+        FAKE.schedule_workout(gym, day(n))
+    server.session.forget()
+    mine = {easy, tempo, gym, spare}
+    on = lambda: sorted((s["date"], s["workoutId"]) for s in FAKE.scheduled if s["workoutId"] in mine)  # noqa: E731
+    before = on()
+
+    bad = run(server.move_workouts([{"date": day(0), "to": day(1)}, {"date": day(2), "to": day(3)}]))
+    check("move: a day with two workouts stops it all, with its candidates, and nothing has moved",
+          "Nothing was changed" in bad.get("error", "") and bad["problems"][0]["change"] == 2
+          and {c["name"] for c in bad["problems"][0]["candidates"]} == {"Tempo 6k", "Gym A"} and on() == before, bad)
+    for name, changes in (("an empty day", [{"date": day(0), "to": day(1)}, {"date": day(5), "to": day(6)}]),
+                          ("no day at all", [{"to": day(6)}]), ("a bad date", [{"date": "someday", "to": day(6)}]),
+                          ("a bad id", [{"workout_id": "x", "to": day(6)}]), ("not an object", ["Monday"]),
+                          ("the same one twice", [{"date": day(0), "to": day(1)}, {"date": day(0), "to": day(3)}]),
+                          ("a day it's already on", [{"workout_id": gym, "to": day(7)}]), ("nothing", []),
+                          ("too many", [{"date": day(0), "to": day(1)}] * 101)):
+        got = run(server.move_workouts(changes))
+        check(f"move: {name} is an error and changes nothing", "error" in got and on() == before, got)
+
+    # A swap, one off by schedule_id, one put on: one call.
+    got = run(server.move_workouts([
+        {"date": day(0), "to": day(2)}, {"date": day(2), "name": "tempo", "to": day(0)},
+        {"date": day(2), "schedule_id": strides}, {"workout_id": spare, "to": day(4)}]))
+    check("move: a swap, a removal and an addition in one call", "error" not in got and got["changed"] == 4
+          and on() == sorted([(day(0), tempo), (day(2), easy), (day(4), spare), (day(7), gym), (day(9), gym), (day(11), gym)]),
+          (got, on()))
+    check("move: the answer says it's on the watch, once, and asks for the plan once at the end",
+          got["note"].count(server.ON_WATCH) == 1 and "get_plan" in got["note"] and got["first_day"] == day(0), got)
+
+    again = run(server.move_workouts([{"date": day(9), "name": "easy", "to": day(2)}]))
+    check("move: the same move asked again is done, not an error or a second copy",
+          "error" not in again and again.get("already_done") == 1 and again["changed"] == 0, again)
+
+    # One workout on several dates, each moved on to the next one's day: 7, 9, 11 -> 9, 11, 13.
+    writes = len(FAKE.unscheduled)
+    got = run(server.move_workouts([{"date": day(7), "to": day(9)}, {"date": day(9), "to": day(11)},
+                                    {"date": day(11), "to": day(13)}]))
+    check("move: a repeated workout shifted along its own dates ends up on the right ones, with one real change",
+          [d for d, w in on() if w == gym] == [day(9), day(11), day(13)] and len(FAKE.unscheduled) == writes + 1, (got, on()))
+
+    # A plan's worth: four at a time, all there.
+    ids = [make(f"Run {n}") for n in range(40)]
+    for n, wid in enumerate(ids):
+        FAKE.schedule_workout(wid, day(30 + n))
+    server.session.forget()
+    FAKE.delay, FAKE.most_in_flight = 0.01, 0
+    try:
+        got = run(server.move_workouts([{"date": day(30 + n), "to": day(31 + n)} for n in range(40)]))
+    finally:
+        FAKE.delay = 0.0
+    where = {s["workoutId"]: s["date"] for s in FAKE.scheduled}
+    check("move: forty sessions a day later in one call, at most four writes at once",
+          got.get("changed") == 40 and [where[w] for w in ids] == [day(31 + n) for n in range(40)]
+          and 1 < FAKE.most_in_flight <= 4, (got.get("error"), FAKE.most_in_flight))
+
+    # Garmin refuses one removal: that session is put back as it was, the rest go through.
+    real = FAKE.unschedule_workout
+    stuck = next(s["id"] for s in FAKE.scheduled if s["workoutId"] == ids[0])
+
+    def refuse(sid):
+        if int(sid) == stuck:
+            raise RuntimeError("no")
+        return real(sid)
+
+    FAKE.unschedule_workout = refuse
+    try:
+        got = run(server.move_workouts([{"date": day(31), "to": day(90)}, {"date": day(32), "to": day(91)}]))
+    finally:
+        del FAKE.unschedule_workout
+    dates = lambda w: [s["date"] for s in FAKE.scheduled if s["workoutId"] == w]  # noqa: E731
+    check("move: one that fails is where it was, the others have moved, and the answer says which",
+          "1 of 2" in got.get("error", "") and dates(ids[0]) == [day(31)] and dates(ids[1]) == [day(91)]
+          and got["failed"][0]["from"] == day(31) and got["changed"] == 1, (got, dates(ids[0]), dates(ids[1])))
+
+
 def test_session_not_found() -> None:
     calls = []
 
@@ -707,7 +792,7 @@ def test_range_edge_cases() -> None:
 if __name__ == "__main__":
     for test in (test_days_between, test_range_equals_per_day, test_args_shape, test_loop_guard, test_burst_guard, test_day_budget, test_session_retry_errors,
                  test_session_not_found, test_remove_plan_twice, test_remove_plan_after_garmin_app_delete,
-                 test_unschedule, test_create_plan_inputs_and_questions, test_strength_and_update,
+                 test_unschedule, test_move_workouts, test_create_plan_inputs_and_questions, test_strength_and_update,
                  test_previous_failures_now_answer, test_create_plan_speed, test_activity_answer_kept,
                  test_end_to_end, test_one_flag_request_an_hour, test_range_edge_cases):
         try:

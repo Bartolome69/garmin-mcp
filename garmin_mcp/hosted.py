@@ -1521,13 +1521,16 @@ def _sessions_sent(name: str, result: Any) -> int:
         return 1 if result.get("scheduled_for") else 0
     if name == "create_workout":
         return 1 if (result.get("scheduled") or {}).get("scheduled_for") else 0
+    if name == "move_workouts":
+        return sum(1 for c in result.get("changes") or [] if c.get("to"))
     if name == "create_plan":
         made = (result.get("created") or {}).get("sessions_created") or result.get("sessions_created")
         return int(made or 0)
     return 0
 
 
-_WATCH_SOURCE = {"schedule_workout": "chat_schedule", "create_workout": "chat_create", "create_plan": "chat_plan"}
+_WATCH_SOURCE = {"schedule_workout": "chat_schedule", "move_workouts": "chat_schedule",
+                 "create_workout": "chat_create", "create_plan": "chat_plan"}
 
 # A failed call's kind, from a fixed list (Nov 16): which features fail and
 # how, without the message, which can name a workout, a shoe or a date.
@@ -1819,6 +1822,8 @@ def _sent_day(name: str, result: Any) -> str | None:
         days = sorted(str(s.get("date"))[:10] for s in (server_mod.call_args().get("sessions") or [])
                       if isinstance(s, dict) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(s.get("date") or "")[:10]))
         return days[0] if days else None
+    if name == "move_workouts":
+        return result.get("first_day")
     day = result.get("scheduled_for") if name == "schedule_workout" else (
         (result.get("scheduled") or {}).get("scheduled_for") if name == "create_workout" else None)
     return day[:10] if isinstance(day, str) and len(day) >= 10 else None
@@ -1930,6 +1935,8 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
             # How the dates were asked for (Nov 26): a range, or one day at a time.
             **day_ranges.shape(name, server_mod.call_args()),
             "tools_v2": tools_v2.on() or None,
+            # Dec 22: how many calendar changes one move_workouts call made, a count only.
+            "changes": result.get("changed") if name == "move_workouts" and isinstance(result, dict) else None,
             **activity_sports(name, result),
             "login_route": login_route(alone), "client": client, "ai_client": client,
             **surface_of(server_mod.call_meta("openai/userAgent"), _REQUEST_AGENT.get()),
@@ -2187,7 +2194,7 @@ def _with_chat_link(name: str, result: dict, user: store.User, user_token: str) 
 # Dec 12: people who connect Daash in Claude or ChatGPT often never find the
 # app. After a workout or plan reaches the watch, one short line points to it,
 # once a day, unless the same answer already brings the app up.
-APP_LINE_TOOLS = ("create_workout", "schedule_workout", "create_strength_workout", "create_plan")
+APP_LINE_TOOLS = ("create_workout", "schedule_workout", "move_workouts", "create_strength_workout", "create_plan")
 APP_LINE_FALLBACK = "https://daash.run/app"
 # Dec 21: "Also in your Daash app: <long signed-in address>" was opened by 7% of
 # the people it went to. It sat last in the answer, after a whole plan and after

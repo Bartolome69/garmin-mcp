@@ -399,8 +399,8 @@ async def main() -> int:
         # Connect session) on top, which these accounts have; extended_test.py covers who is offered them.
         # Dec 5: and the three for what the coach knows and race targets.
         # Dec 18: and the cards' own tap-time link tool (hidden from the model).
-        check("all 41 tools are served, each titled: 34, and the seven for the password route",
-              len(hints) == 41 and "card_app_link" in hints and garmin_server.PASSWORD_ONLY <= set(hints)
+        check("all 42 tools are served, each titled: 35, and the seven for the password route",
+              len(hints) == 42 and "card_app_link" in hints and garmin_server.PASSWORD_ONLY <= set(hints)
               and all((a.title or "").strip() for a in hints.values()), str(len(hints)))
 
         # Preview features, per account. Alice is on the list (written the way
