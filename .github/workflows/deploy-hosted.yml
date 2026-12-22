@@ -264,6 +264,7 @@ jobs:
           node tests/app_getplan_test.js
           node tests/app_match_test.js
           node tests/app_pwa_test.js
+          node tests/app_updating_test.js
           node tests/app_chat_test.js
           node tests/app_miles_test.js
           node tests/app_signin_test.js

@@ -3,10 +3,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
 import { freshness } from '../../../data/freshness';
+import { sampleData } from '../../../data/sample';
+import { localToday } from '../../../data/today';
 import { coachNote, noteContext } from '../../../features/today/coachNote';
 import { doneFromRun, todayRunId, todayType } from '../../../features/today/todayRun';
 import { useNot100 } from '../../../features/today/Not100Provider';
 import { useToday } from '../../../features/today/TodayProvider';
+import { updatingFor } from '../../../features/today/UpdatingBar';
 import { useTodayRun } from '../../../features/today/useTodayRun';
 import { useRunFeel } from '../../../features/coach/useRunFeel';
 import { TodayEmpty, TodayView, type TodayActions } from '../../../features/today/TodayView';
@@ -46,6 +49,9 @@ export default function TodayScreen() {
   const focused = useIsFocused();
   const { fontScale } = useWindowDimensions();
   const fresh = useStable(freshness(fetchedAt, useNow()));
+
+  // Yesterday's copy, with today's on its way (or not coming): said in a bar over it. Never over sample data, whose day is its own.
+  const updating = useStable(data && !sampleData() ? updatingFor(data.date, localToday(), today.refreshing, today.failure) : null);
 
   // The same actions across renders (each reads the latest day), so TodayView stays memoised.
   const actions = useStableActions<TodayActions>({
@@ -107,6 +113,7 @@ export default function TodayScreen() {
         actions={actions}
         failure={today.failure}
         not100Failed={not100Failed}
+        updating={updating}
         provider={today.provider}
         topInset={insets.top}
         bottomInset={insets.bottom}

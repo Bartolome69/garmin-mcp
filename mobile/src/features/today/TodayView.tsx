@@ -23,6 +23,7 @@ import { NoPlanCard } from '../plan/NoPlanCard';
 import { PlanStartCard } from './PlanStartCard';
 import { ReadinessCard } from './ReadinessStrip';
 import { SessionCard } from './SessionCard';
+import { UpdatingBar, type Updating } from './UpdatingBar';
 import { WeekStrip } from './WeekStrip';
 import { READABLE } from '../../ui/Screen';
 
@@ -59,7 +60,7 @@ export type TodayActions = {
 
 // Memoised: the screen keeps its props the same while nothing Today shows changed (a watch-queue
 // tick for another day's session, a refresh that brought the same day), so it doesn't redraw.
-export const TodayView = memo(function TodayView({ vm, coach = false, note = null, feel = null, brand, fontScale, fresh, error, actions, failure = null, provider = null, not100Failed = null, topInset = 0, bottomInset = 0, os = Platform.OS }: {
+export const TodayView = memo(function TodayView({ vm, coach = false, note = null, feel = null, brand, fontScale, fresh, error, actions, failure = null, provider = null, not100Failed = null, updating = null, topInset = 0, bottomInset = 0, os = Platform.OS }: {
   vm: TodayVM;
   /** The Coach switch: with it on, the coach card (today's note and "Ask the coach"); off, nothing of the Coach's. */
   coach?: boolean;
@@ -79,6 +80,8 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
   provider?: string | null;
   /** A Not feeling 100% change for the next session that Garmin refused (nothing changed): its card says so. */
   not100Failed?: { label: string } | null;
+  /** The day drawn is an earlier one, while today's is fetched or after that failed: the bar over it. */
+  updating?: Updating | null;
   /** Android draws no app bar over Today: the status bar's height, so the header starts under it. */
   topInset?: number;
   /** Android: the gesture bar's height, so the last card clears it. */
@@ -104,6 +107,7 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
     >
       {/* Inside the scroll view, so on iOS the safe area insets it with the rest of the screen. */}
       <FailureBanner failure={failure} provider={provider} style={{ marginHorizontal: 0, marginTop: 0 }} onSignedIn={actions.refresh} />
+      {updating ? <UpdatingBar updating={updating} onRetry={actions.refresh} /> : null}
       <View testID="today-header" style={{ gap: 4 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 8, flexWrap: 'wrap' }}>
           <Text variant="label" testID="kicker" numeric style={{ flexShrink: 1 }}>{kickerText(kickerFor(vm))}</Text>
@@ -112,7 +116,7 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
         <Text variant="t34" accessibilityRole="header" numeric>{vm.title}</Text>
         {vm.watch?.name ? <Text variant="t15" tone="text2" testID="watch-name">{vm.watch.name}</Text> : null}
       </View>
-      {error ? (
+      {error && !updating ? (
         <Text variant="t12" tone="muted" testID="refresh-error">{`Couldn’t refresh just now. ${fresh?.label ?? ''}`.trim()}</Text>
       ) : null}
       {/* With the Coach on, the coach's take on today's run is part of its Done today card (Dec 18): one unit. */}
