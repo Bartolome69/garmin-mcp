@@ -4113,24 +4113,29 @@ function knownWatch() {
   const asked = (new URLSearchParams(location.search).get("device") || "").toLowerCase();
   if (WATCHES[asked]) {
     store.set(KNOWN_WATCH, asked);
-    const secure = location.protocol === "https:" ? "; Secure" : "";
-    document.cookie = `daash_watch=${asked}; Path=/; Max-Age=2592000; SameSite=Lax${secure}`;
+    setWatchCookie(asked, 2592000);
     return asked;
   }
   const kept = store.get(KNOWN_WATCH);
   return WATCHES[kept] ? kept : null;
 }
 
-/** The sign-in button and the line under it, for the watch this browser named (or none). */
+/** The sign-in button and the line under it. Garmin leads (Dec 22, Bart: favour Garmin for now);
+ * a watch named by a daash.run brand page gets its own button instead. Other watches are the
+ * smaller button under it (otherWatch). */
 function watchSignIn(watch) {
-  if (watch === "garmin") return { label: "Sign in with Garmin Connect™", note: GARMIN_NOTE };
-  if (watch) {
+  if (watch && watch !== "garmin") {
     const name = WATCHES[watch];
     return { label: `Connect your ${name}`,
-      note: `Takes you to the right sign-in for your ${name}. Daash never sees your password. Not a ${name}? Choose another watch on the next page.` };
+      note: `Takes you to the right sign-in for your ${name}. Daash never sees your password.` };
   }
-  return { label: "Connect your watch",
-    note: "Pick your watch on the next page: Garmin, COROS, Wahoo and more. Daash never sees your password." };
+  return { label: "Sign in with Garmin Connect™", note: GARMIN_NOTE };
+}
+const OTHER_WATCH_LABEL = "Use another watch (COROS, Wahoo, Polar…)";
+
+function setWatchCookie(value, maxAge) {
+  const secure = location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `daash_watch=${value}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secure}`;
 }
 const HAD_EMAIL = "daash.had_email";
 let signInFrozen = null;
@@ -4275,13 +4280,14 @@ function signInView(message, step = "start", email = "", spent = "") {
   const signInWords = watchSignIn(watch);
   const headLine = building
     ? `<h1 class="headline">A running plan for your watch, built in two minutes.</h1>
-    <p class="why">${watch === "garmin"
-      ? "Sign in with Garmin Connect™, answer six questions, and Daash puts the plan on your Garmin calendar."
-      : "Connect your watch, answer six questions, and Daash puts the plan on your calendar."} No chat needed.</p>`
+    <p class="why">${watch && watch !== "garmin"
+      ? `Connect your ${WATCHES[watch]}, answer six questions, and Daash puts the plan on your calendar.`
+      : "Sign in with Garmin Connect™, answer six questions, and Daash puts the plan on your Garmin calendar."} No chat needed.</p>`
     : `<h1 class="headline">Your plan, from Claude or ChatGPT, on your watch.</h1>
     <p class="why">See today's session, check how a run went, and move or ease a session. The changes reach your watch and the chat.</p>`;
   const garminBtn = `<button class="pill ${garminFirst ? "red " : ""}tall" id="garmin">${esc(signInWords.label)}</button>
-    <p class="small">${esc(signInWords.note)}</p>`;
+    <p class="small">${esc(signInWords.note)}</p>
+    <button class="pill" id="other-watch">${esc(watch && watch !== "garmin" ? "Use another watch" : OTHER_WATCH_LABEL)}</button>`;
   const emailBlock = `<form id="email-form" class="stack"><label class="field-label" for="email">${garminFirst ? "Your email" : "Already use Daash? Your email"}</label>
       <input id="email" class="field" type="email" autocomplete="email" value="${esc(email)}" required>
       <button class="pill ${garminFirst ? "" : "red "}tall" type="submit">Email me a code</button></form>
@@ -4309,7 +4315,20 @@ function signInView(message, step = "start", email = "", spent = "") {
     $("garmin").disabled = true;
     const going = signInVisit();
     stampUtm(going.utmSource, going.utmMedium);
+    // Garmin chosen here: the Connect page goes straight to Garmin's sign-in, no list. Short-lived,
+    // so a later sign-in from a chat still offers the list. A brand page's watch keeps its own cookie.
+    if (!watch || watch === "garmin") setWatchCookie("garmin", 1800);
     try { await postSignIn("app_signin_clicked", going, "garmin"); } catch { /* the sign-in still goes */ }
+    try { await signIn(); } catch (err) { signInView(err.message); }
+  };
+  $("other-watch").onclick = async () => {
+    $("other-watch").disabled = true;
+    const going = signInVisit();
+    stampUtm(going.utmSource, going.utmMedium);
+    // No watch remembered: the Connect page shows "Which device do you use?", Garmin first.
+    store.set(KNOWN_WATCH, "");
+    setWatchCookie("", 0);
+    try { await postSignIn("app_signin_clicked", going, "other_watch"); } catch { /* the sign-in still goes */ }
     try { await signIn(); } catch (err) { signInView(err.message); }
   };
 }

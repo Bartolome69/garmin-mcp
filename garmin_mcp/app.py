@@ -4128,7 +4128,7 @@ async def sign_in_verify(request: Request) -> Response:
 # only; a sentence or an address is dropped rather than trimmed into something
 # that could be sent. A few a minute per address, so the count can't be run up.
 SIGNIN_VARIANTS = ("new_first", "returning_first")
-SIGNIN_METHODS = ("garmin", "email_code")
+SIGNIN_METHODS = ("garmin", "email_code", "other_watch")
 _SIGNIN_HITS: dict[str, list[float]] = BoundedDict(5000)
 
 
