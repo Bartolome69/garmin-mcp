@@ -19,6 +19,7 @@ import Svg, { Circle, Polyline } from 'react-native-svg';
 import { mmss, shortDate } from '../../domain/format';
 import { distance, paceSeconds, unitText } from '../../domain/units';
 import { useUnits } from '../../ui/useUnits';
+import { layout } from '../../theme/calm';
 import { useTheme } from '../../theme/ThemeProvider';
 import { MIN_TOUCH } from '../../ui/Button';
 import { Card } from '../../ui/Card';
@@ -51,6 +52,8 @@ export type ProgressActions = {
   askWeek?: () => void;
   /** The month recap's share icon. */
   shareRecap?: (text: string) => void;
+  /** A tile about one run (Longest run): opens that run's page. */
+  openRun?: (id: string) => void;
 };
 
 const Divider = () => {
@@ -82,7 +85,7 @@ export function ProgressView({ vm, open = null, actions = {} }: { vm: ProgressVM
 
       {vm.plan ? <Card testID="progress-plan"><SectionLabel>Your plan</SectionLabel><PlanStrip p={vm.plan} /></Card> : null}
 
-      {vm.tiles.length ? <Tiles tiles={vm.tiles} /> : null}
+      {vm.tiles.length ? <Tiles tiles={vm.tiles} onOpenRun={actions.openRun} /> : null}
       {vm.recap ? <RecapRow recap={vm.recap} onShare={actions.shareRecap} /> : null}
 
       {vm.fitness ? <FitnessCard f={vm.fitness} first={first} open={open} /> : null}
@@ -186,25 +189,46 @@ function tileFigures(t: Tile, miles: boolean): { value: string; of?: string; uni
   return { value: t.value, of: t.of, unit: t.unit };
 }
 
-function Tiles({ tiles }: { tiles: Tile[] }) {
+function Tiles({ tiles, onOpenRun }: { tiles: Tile[]; onOpenRun?: (id: string) => void }) {
   const miles = useUnits() === 'mi';
+  const { colors, derived } = useTheme();
   return (
     <View testID="snapshot" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
       {tiles.map((t) => {
         const f = tileFigures(t, miles);
-        return (
-          <Card key={t.key} testID={`tile-${t.key}`} style={{ flexGrow: 1, flexBasis: '40%', minWidth: 140, gap: 6 }}>
-            <View accessible accessibilityLabel={unitText(t.spoken)} style={{ gap: 6 }}>
-              <Text variant="t12" tone="text2">{t.label}</Text>
-              <Text variant="t28" tone={t.tone === 'warn' ? 'warn' : 'text'} numeric>
-                {f.value}
-                {f.of || f.unit ? <Text variant="t15" tone="text2" numeric>{` ${[f.of, f.unit].filter(Boolean).join(' ')}`}</Text> : null}
-              </Text>
-              {t.sub ? <Text variant="t12" tone="text2" numeric>{t.sub}</Text> : null}
-              {t.diff ? <Text testID={`tile-${t.key}-diff`} variant="t12" tone="muted" numeric own>{diffWords(t.diff, miles)}</Text> : null}
-              {t.viz ? <TileViz v={t.viz} /> : null}
-              {t.note ? <Text testID={`tile-${t.key}-note`} variant="t12" tone={t.note.tone === 'good' ? 'good' : t.note.tone === 'warn' ? 'warn' : 'text'}>{t.note.text}</Text> : null}
+        const opens = !!(t.runId && onOpenRun);
+        const body = (
+          <View style={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <Text variant="t12" tone="text2" style={{ flexShrink: 1 }}>{t.label}</Text>
+              {opens ? <Icon name="chevronRight" size={16} tone="muted" /> : null}
             </View>
+            <Text variant="t28" tone={t.tone === 'warn' ? 'warn' : 'text'} numeric>
+              {f.value}
+              {f.of || f.unit ? <Text variant="t15" tone="text2" numeric>{` ${[f.of, f.unit].filter(Boolean).join(' ')}`}</Text> : null}
+            </Text>
+            {t.sub ? <Text testID={`tile-${t.key}-sub`} variant="t12" tone="text2" numeric>{t.sub}</Text> : null}
+            {t.diff ? <Text testID={`tile-${t.key}-diff`} variant="t12" tone="muted" numeric own>{diffWords(t.diff, miles)}</Text> : null}
+            {t.viz ? <TileViz v={t.viz} /> : null}
+            {t.note ? <Text testID={`tile-${t.key}-note`} variant="t12" tone={t.note.tone === 'good' ? 'good' : t.note.tone === 'warn' ? 'warn' : 'text'}>{t.note.text}</Text> : null}
+          </View>
+        );
+        const style = { flexGrow: 1, flexBasis: '40%', minWidth: 140 } as const;
+        if (opens) {
+          const id = t.runId!;
+          // The whole tile is the button (well over 44 pt tall); pressed, it takes the card's pressed tint.
+          return (
+            <Pressable key={t.key} testID={`tile-${t.key}`} onPress={() => onOpenRun?.(id)} accessibilityRole="button"
+              accessibilityLabel={unitText(t.spoken)} accessibilityHint="Opens the run"
+              style={({ pressed }) => [{ ...style, backgroundColor: pressed ? derived.pressed : colors.surface, borderRadius: layout.cardRadius,
+                borderWidth: layout.cardBorder, borderColor: colors.line, padding: layout.cardPadding, minHeight: MIN_TOUCH }]}>
+              {body}
+            </Pressable>
+          );
+        }
+        return (
+          <Card key={t.key} testID={`tile-${t.key}`} style={{ ...style, gap: 6 }}>
+            <View accessible accessibilityLabel={unitText(t.spoken)}>{body}</View>
           </Card>
         );
       })}
@@ -221,6 +245,14 @@ function TileViz({ v }: { v: TileVizVM }) {
         <View style={{ flex: v.easy, backgroundColor: t.sessionType.easy }} />
         <View style={{ flex: v.mid, backgroundColor: t.colors.button }} />
         <View style={{ flex: v.hard, backgroundColor: t.sessionType.quality }} />
+      </View>
+    );
+  }
+  if (v.kind === 'goal') {
+    // How far the longest run is toward the plan's longest: the long-run colour on the line colour.
+    return (
+      <View testID="tile-viz-goal" style={{ height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: t.colors.line }}>
+        <View style={{ width: `${Math.round(v.done * 100)}%`, height: 8, backgroundColor: t.sessionType.long }} />
       </View>
     );
   }

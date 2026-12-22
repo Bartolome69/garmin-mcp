@@ -16,7 +16,7 @@ import { addDays } from '../../domain/format';
 import { hasDate, lastMondays, type DatedRun } from './volume';
 
 /** A run as the tiles read it: the runs list's row with the fields a server may add. */
-export type EffortRun = DatedRun & { type?: string | null; seconds?: number | null; avgHr?: number | null; zones?: number[] | null };
+export type EffortRun = DatedRun & { type?: string | null; duration?: string | null; seconds?: number | null; avgHr?: number | null; zones?: number[] | null };
 
 export type TileTone = 'text' | 'good' | 'warn';
 

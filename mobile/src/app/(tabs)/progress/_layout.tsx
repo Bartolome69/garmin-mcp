@@ -1,5 +1,5 @@
-// Progress's stack: the one screen, with its title in the content (the design's 28 pt title and the
-// caps label above it), so no native header is drawn.
+// Progress's stack: the screen, with its title in the content (the design's 28 pt title and the caps label
+// above it), so no native header is drawn; and a run opened from the Longest run tile, with a back header.
 import { Stack } from 'expo-router';
 
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -9,8 +9,13 @@ export const unstable_settings = { anchor: 'index' };
 export default function ProgressLayout() {
   const { colors } = useTheme();
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+    <Stack screenOptions={{
+      headerShown: false, contentStyle: { backgroundColor: colors.bg },
+      headerShadowVisible: false, headerStyle: { backgroundColor: colors.bg }, headerTintColor: colors.text,
+      headerTitleStyle: { color: colors.text },
+    }}>
       <Stack.Screen name="index" options={{ title: 'Progress' }} />
+      <Stack.Screen name="run/[id]" options={{ title: '', headerShown: true, headerBackTitle: 'Progress' }} />
     </Stack>
   );
 }
