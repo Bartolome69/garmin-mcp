@@ -15,6 +15,7 @@ import { planModel } from '../plan/planModel';
 import FIXTURE from './progress.fixture.json';
 import type { DriftRow, LongWeek, PlanWithProgress, ProgressExtras } from './model';
 import { monthOf } from './model';
+import type { EffortRun } from './tiles';
 import type { DatedRun } from './volume';
 
 export type ProgressData = { plan: PlanWithProgress | null; runs: DatedRun[] };
@@ -50,17 +51,30 @@ type RawSet = {
 const RAW = FIXTURE as unknown as { historyKm: number[]; during: RawSet; first: RawSet };
 
 /** A run's share of its week in the synthetic history: Tuesday, Wednesday, Thursday and the Sunday long run. */
-const SPLIT: [number, number][] = [[1, 0.2], [2, 0.17], [3, 0.18], [6, 0.45]];
+const SPLIT: [number, number][] = [[1, 0.22], [2, 0.2], [3, 0.22], [6, 0.36]];
+
+/** The synthetic runs' effort, made up for the sample (Progress's tiles): type, pace (s/km), heart rate, zone shares. */
+const EFFORT: Record<number, { type: string; pace: number; hr: number; zones: number[] }> = {
+  1: { type: 'easy', pace: 345, hr: 140, zones: [0.4, 0.55, 0.05, 0, 0] },
+  2: { type: 'intervals', pace: 300, hr: 156, zones: [0.3, 0.25, 0.2, 0.22, 0.03] },
+  3: { type: 'easy', pace: 342, hr: 141, zones: [0.38, 0.57, 0.05, 0, 0] },
+  6: { type: 'long', pace: 350, hr: 143, zones: [0.3, 0.65, 0.05, 0, 0] },
+};
 
 /** Twelve weeks of synthetic runs ending today: eleven past weeks from historyKm, then this week's sample runs so far. */
-export function sampleHistory(today: string): DatedRun[] {
+export function sampleHistory(today: string): EffortRun[] {
   const monday = mondayOf(today);
-  const out: DatedRun[] = [];
+  const out: EffortRun[] = [];
   RAW.historyKm.forEach((km, i) => {
     const start = addDays(monday, -7 * (RAW.historyKm.length - i));
     for (const [d, share] of SPLIT) {
       const date = addDays(start, d);
-      out.push({ id: `history-${date}`, date, totalKm: Math.round(km * share * 10) / 10, title: d === 6 ? 'Long run' : 'Run' });
+      const totalKm = Math.round(km * share * 10) / 10;
+      const e = EFFORT[d];
+      // Pace a touch quicker each week at the same heart rate: the sample's fitness building.
+      const seconds = Math.round(totalKm * (e.pace + (RAW.historyKm.length - i) * 3));
+      out.push({ id: `history-${date}`, date, totalKm, title: d === 6 ? 'Long run' : 'Run', type: e.type, seconds, avgHr: e.hr,
+        zones: e.zones.map((z) => Math.round(z * seconds)) });
     }
   });
   for (const r of Object.values(sampleRuns(today))) {

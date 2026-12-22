@@ -49,6 +49,7 @@ EXPECTED_TOOLS = PASSWORD_ROUTE_TOOLS | {
     "get_recovery_trends",
     "create_strength_workout",
     "unschedule_workout",
+    "move_workouts",
     "delete_workout",
     "get_progress",
     "get_readiness",
@@ -1520,6 +1521,7 @@ ANNOTATED_TITLES = {
     "delete_workout": "Delete workout",
     "remove_plan": "Remove training plan",
     "unschedule_workout": "Unschedule workout",
+    "move_workouts": "Move workouts",
     "update_workout": "Update workout",
     "leave_crew": "Leave crew",
     "check_plan": "Check training plan",
@@ -1531,7 +1533,7 @@ ANNOTATED_TITLES = {
     "get_devices_gear": "Get devices and gear",
     "garmin_query": "Read other Garmin data",
 }
-ANNOTATED_DESTRUCTIVE = {"delete_workout", "remove_plan", "unschedule_workout", "update_workout", "leave_crew",
+ANNOTATED_DESTRUCTIVE = {"delete_workout", "remove_plan", "unschedule_workout", "move_workouts", "update_workout", "leave_crew",
                          "update_crew"}
 ANNOTATED_WRITES = ANNOTATED_DESTRUCTIVE | {
     "create_plan", "create_strength_workout", "create_workout", "schedule_workout",
@@ -1596,8 +1598,9 @@ async def main() -> int:
                   # A gym hour was saved as a run because the description never said otherwise.
                   # Dec 18: card_app_link is the cards' own (visibility "app"): a chat app
                   # doesn't show it to the model, so it isn't counted against the model's budget.
+                  # Dec 22: move_workouts (about 1,000): one call for what could take over a hundred.
                   and sum(len(json.dumps(d)) for d in listed_json
-                          if d["name"] not in PASSWORD_ROUTE_TOOLS and d["name"] != "card_app_link") < 35600,
+                          if d["name"] not in PASSWORD_ROUTE_TOOLS and d["name"] != "card_app_link") < 36600,
                   str(sum(len(json.dumps(d)) for d in listed_json if d["name"] not in PASSWORD_ROUTE_TOOLS)))
             check("and the seven password-route tools add under 6,500 bytes, to accounts that have them only",
                   sum(len(json.dumps(d)) for d in listed_json if d["name"] in PASSWORD_ROUTE_TOOLS) < 6500,

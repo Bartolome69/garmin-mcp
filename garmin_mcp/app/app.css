@@ -539,7 +539,7 @@ div.n100-choice { cursor: default; }
 /* One width for every desktop screen and the bar above it, so a wide window
    doesn't stretch Today and Crew edge to edge or leave the bar's ends far from
    the page (Nov 11). The bar's line still runs the full width. */
-:root { --desk-max: 1280px; }
+:root { --desk-max: 1280px; --desk-top: 84px; }  /* --desk-top: the bar and the space under it */
 .topbar { position: sticky; top: 0; z-index: 10; height: 60px; display: flex; align-items: center; gap: 28px;
   padding: 0 max(28px, calc((100% - var(--desk-max)) / 2 + 28px));
   border-bottom: 1px solid var(--hairline); background: var(--ground); }
@@ -558,8 +558,10 @@ body.desk[data-screen="you"] main { max-width: 720px; }
 body.desk .toast { left: 50%; right: auto; transform: translateX(-50%); bottom: 28px; max-width: 480px; }
 
 .desk-today { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
-.desk-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.desk-side { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 84px; }
+/* Each column stops under the bar, so the calendar stays put while the longer cards scroll (Dec 22).
+   --stick (holdColumns) is where a column's last row shows: one taller than the window stops there instead. */
+.desk-main, .desk-side { display: flex; flex-direction: column; gap: 14px; position: sticky; top: min(var(--desk-top), var(--stick, 100vh)); }
+.desk-main { min-width: 0; }
 .desk-side .next-title { font-size: 28px; }
 /* On a desktop you drag a session to move it, so the card has no Move. */
 .desk-side [data-act="move"] { display: none; }
@@ -619,6 +621,7 @@ body.desk .toast { left: 50%; right: auto; transform: translateX(-50%); bottom: 
 
 /* 1024 to 1279: the same layout with less room, so names still wrap by word. */
 @media (max-width: 1279px) {
+  :root { --desk-top: 80px; }
   body.desk main { padding: 20px 20px 32px; }
   .topbar { padding: 0 20px; gap: 20px; }
   .desk-today { grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; }
@@ -1084,6 +1087,10 @@ body.kb nav.tabs { display: none; }
 .feel-level[aria-checked="true"] { background: var(--ink); color: var(--ground); border-color: var(--ink); font-weight: 600; }
 .feel-note { width: 100%; }
 .feel .pills > [data-feel-save] { flex: 0 0 auto; padding: 0 22px; }
+/* Dec 22: answered, the question folds to one line: Felt OK, Change, Add a note. */
+.feel-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; margin: -8px 0; }
+.feel-said { font-size: 14px; font-weight: 600; }
+.feel-words { overflow-wrap: anywhere; }
 .chip-starter { height: auto; min-height: 40px; padding: 8px 14px; white-space: normal; text-align: left; font-size: 14px; }
 .chat-bar { position: fixed; left: 0; right: 0; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 6; background: var(--ground);
   border-top: 1px solid var(--hairline); padding: 10px 16px; }
