@@ -282,6 +282,58 @@ def _running_days(plan: Mapping[str, Any], today: date) -> str:
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1] if names else ""
 
 
+# -- the days a runner says they can't run (Dec 22) -------------------------------------------------------------
+
+_DAY_WORD = (r"(?:mon(?:day)?s?|tue(?:s|sday|sdays)?|wed(?:nesday|nesdays)?s?|thu(?:r|rs|rsday|rsdays)?|fri(?:day)?s?|"
+             r"sat(?:urday)?s?|sun(?:day)?s?|weekends?|weekdays?)")
+_DAY_LIST = rf"{_DAY_WORD}(?:(?:\s*(?:,|\band\b|\bor\b|&|/|\+)\s*|\s+)+(?:on\s+)?{_DAY_WORD}\b)*"
+# "can't run Mondays", "no running on Mon or Fri", "never Fridays"; "Mondays off", "rest day: Friday"; "only run Tue, Thu".
+_CANT = re.compile(rf"\b(?:can(?:'|’)?t|cannot|can not|never|don(?:'|’)?t|do not|won(?:'|’)?t|no|not|unable to)\s+"
+                   rf"(?:(?:run|running|runs|train|training|available|free|able to run|on|at)\s+)*({_DAY_LIST})(?=\W|$)", re.I)
+_OFF = re.compile(rf"\b({_DAY_LIST})\s+(?:is |are |as )?(?:always )?(?:off|(?:my |a )?rest(?: days?)?|no running|no runs?)\b|"
+                  rf"\b(?:rest|off)(?: days?)?\s*(?:is|are|on|:|=)?\s*({_DAY_LIST})(?=\W|$)", re.I)
+_ONLY = re.compile(rf"\bonly\s+(?:(?:can|run|running|train|training|available|free|on)\s+)*({_DAY_LIST})(?=\W|$)|"
+                   rf"\b({_DAY_LIST})\s+only\b", re.I)
+# A line with a condition in it ("no long runs on Monday", "not Fridays before 9") is Coach's to weigh, never a plain no.
+_CONDITION = re.compile(r"\b(hard|long|easy|speed|tempo|intervals?|quality|before|after|until|till|unless|except|if|when|"
+                        r"more than|less than|over|under|mornings?|evenings?|afternoons?|nights?|lunch\w*|every other|"
+                        r"alternate|sometimes|usually|prefer\w*|ideally|try|week of|this|next|gym|strength)\b|\d", re.I)
+
+
+def _days_named(text: str) -> set[int]:
+    found: set[int] = set()
+    for word in re.findall(_DAY_WORD, text, re.I):
+        w = word.lower()
+        if w.startswith("weekend"):
+            found |= {5, 6}
+        elif w.startswith("weekday"):
+            found |= {0, 1, 2, 3, 4}
+        else:
+            found.add([d.lower() for d in WEEKDAYS].index(w[:3]))
+    return found
+
+
+def days_out(line: Mapping[str, Any]) -> set[int]:
+    """The weekdays (Monday 0) a line plainly says they don't run on. Empty when it says no such thing, or says it with a
+    condition: better to leave a line to the prompt than to read a limit into it."""
+    said = str(line.get("text") or "")
+    if line.get("kind") not in (None, "", "days", "note", "preferences") or _CONDITION.search(said):
+        return set()
+    out: set[int] = set()
+    only = _ONLY.search(said)
+    if only:
+        return set(range(7)) - _days_named(only.group(0))
+    for rx in (_CANT, _OFF):
+        for m in rx.finditer(said):
+            out |= _days_named(m.group(0))
+    return out if len(out) < 7 else set()
+
+
+def day_limit(person: str | None, day: date) -> str | None:
+    """The runner's own line that rules this day out, in their words, or None."""
+    return next((str(x["text"]) for x in lines(person) if day.weekday() in days_out(x)), None)
+
+
 # -- race targets ---------------------------------------------------------------------------------------------
 
 _TIME = r"\d{1,2}(?::[0-5]\d){1,2}"

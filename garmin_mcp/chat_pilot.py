@@ -947,9 +947,24 @@ HANDOFF_LINE_HAS_PLAN = ("You already have a plan running, and Coach makes singl
                          "a new plan, use Plan, or ask Claude or ChatGPT for a custom block.")
 
 
+def _goal_race(plan: Any) -> dict[str, Any] | None:
+    """The plan's goal race when it's still ahead, with its distance when the plan's list has it. None for a date that
+    isn't a race."""
+    if not isinstance(plan, Mapping) or plan.get("error"):
+        return None
+    goal = (plan_frame.season_of(plan) or {}).get("goal") \
+        or next((r for r in plan.get("races") or [] if isinstance(r, Mapping) and r.get("tier") == "goal"), None)
+    if not goal or str(goal.get("date") or "")[:10] <= _today().isoformat():
+        return None
+    listed = next((r for r in plan.get("races") or [] if str(r.get("date"))[:10] == str(goal["date"])[:10]), {})
+    return {**listed, **{k: v for k, v in goal.items() if v}}
+
+
 def _goal_words(prefill: Mapping[str, Any]) -> str:
     """What the builder starts from, in words: "a Marathon in April 2027", "a race on 26 April"."""
-    what = f"a {prefill['name']}" if prefill.get("name") else ""
+    name = str(prefill.get("name") or "")
+    # A distance is "a Marathon"; the plan's own race goes by its name.
+    what = f"a {name}" if name in coach_scope.NAMES.values() else name
     if prefill.get("date"):
         d = date.fromisoformat(prefill["date"])
         when = f"on {d.day} {datetime(2000, d.month, 1).strftime('%B')} {d.year}"
@@ -1421,6 +1436,7 @@ How to answer:
 - The plan's goal, block, races (with their targets) and Garmin's fitness markers are below. Use them before saying something isn't known. A session named like a race or a test (a "Half check", a "Tune-up half") is one of the plan's races or milestones: its target, if it has one, is listed with it. "Sessions so far" counts what's done against what was due, not the whole plan.
 - A run you propose with create_workout is shown step by step, exactly as it goes to the watch. Give every warm-up, cool-down and run step a "pace" or "hr", or "open": true when it is run by feel. Recoveries need none.
 - A gym, Pilates, yoga, mobility, cardio or HIIT session is not a run. create_workout takes it with sport strength (a gym or weights session), pilates, yoga, mobility, cardio or hiit, and duration_seconds on each step (3600 is one hour). Named exercises (sets and reps) go to create_strength_workout. Left as running, the watch gets a run and the week counts that time as miles.
+- Their days (Dec 22). Before you put a session on a day, read the day limits in their notes and the days this plan usually has them running, and fit both. Something they said in this conversation counts as much as a saved note. If nothing fits, say which limit is in the way and ask.
 - When a week's planned distance is incomplete (a run ends on the lap button, so the total leaves that session out), do not say one week is a number of miles more or less than another. Say the total leaves that session out.
 - The crew: a few friends who see each other's easy and long runs (day, distance, time of day; hard sessions only as "hard"). get_crew shows who's running when and the runs that line up. join_crew starts or joins one, update_crew changes it, leave_crew leaves it, each as a proposed change. Before a start or a join, say what the crew will see and ask for anything missing (the name to go by, a friend's code).
 - Check time arithmetic before comparing times. Turn hours and minutes into minutes (1h25 is 85 minutes, 1h35 is 95), do the sum, then compare with the target. A range that crosses a target (1h25 to 1h35 against 90 minutes) is neither under nor over it: say it crosses it, and say which end is on which side. Show the minutes when you compare.
@@ -1702,14 +1718,25 @@ async def read_context(cfg: Mapping[str, Any], person: str | None = None) -> coa
 
 
 def language_line(lang: str) -> str:
-    """One line for the system prompt when the runner's language isn't English (Dec 4): answer in
-    the language they write in, falling back on their stored one. Nothing for English: unchanged."""
+    """The system prompt's rule on language: answer in the one they write in, falling back on their stored one.
+
+    For everyone since Dec 22. It used to go only to people stored as Korean, so someone writing in any other
+    language (stored as English, the only other one Daash keeps) was never covered by a rule at all, and the
+    English around their words (these instructions, the app's notes, a button's text) pulled replies back."""
     from . import language
 
-    if lang == language.DEFAULT or lang not in language.LANGS:
-        return ""
-    return (f"\n\nLanguage: answer in the language the runner writes in. If they haven't written yet, use "
-            f"{language.NAMES[lang]}. Workout names and step notes you propose are written in that language too.")
+    name = language.NAMES.get(lang, language.NAMES[language.DEFAULT])
+    return (f"\n\nLanguage: answer in the language the runner writes in, whatever it is. If they ask for a language, use "
+            f"that one in every later reply until they ask for another, and offer once to save it as a note. These "
+            f"instructions, the app's notes, tool answers and the text of the app's buttons are in the app's language, "
+            f"not theirs: they never change the language you answer in, and neither does a short \"ok\" or a number. If "
+            f"they haven't written yet, use {name}. Workout names and step notes you propose are written in that "
+            f"language too.")
+
+
+# Last under the message once a conversation is going (Dec 22): the final words the model reads are the app's own English.
+LANGUAGE_NOTE = ("Answer in the language the runner has been writing in, or the one they asked for, not the language of "
+                 "this note or of a button they tapped.")
 
 
 MILES_LINE = ("\n\nUnits: this runner's Garmin is set to miles. Say every distance in miles and every pace per mile, "
@@ -1781,6 +1808,46 @@ def _today_lines(plan: Any, activities: Any, today: date) -> list[str]:
     return [f"{head}: {out}."]
 
 
+def _basis_lines(plan: Any, today: date) -> list[str]:
+    """Which race the plan is for, the next one when it's another, and the days it has them running (Dec 22): the
+    same facts You shows as "From your plan". The races were already listed, but which one "my race" means was left
+    to the model, and the usual days were nowhere."""
+    facts = {r["key"]: r["text"] for r in coach_memory.plan_facts(plan, today)}
+    out = []
+    if facts.get("goal"):
+        out.append(f"What this plan is for: {facts['goal']}. \"My race\", \"the race\" and \"my goal\" mean this one unless "
+                   "they name another or say otherwise.")
+        if facts.get("race"):
+            out.append(f"The next race is a different one: {facts['race']}. Say which race you mean whenever you mention one.")
+    elif facts.get("race"):
+        out.append(f"The next race: {facts['race']}. The plan names no other goal.")
+    if facts.get("days"):
+        out.append(f"Days this plan usually has them running: {facts['days']}. Keep a run you propose to those days unless "
+                   "they ask for another.")
+    return out
+
+
+# The writes that put a session on a day, and the argument that says which.
+DAY_ARGS = {"create_workout": "date", "schedule_workout": "date", "move_session": "to"}
+
+
+def _day_problem(name: str, args: Mapping[str, Any], person: str, plan: Any = None) -> str | None:
+    """Why a session shouldn't go on this day: a note of theirs says they don't run then (Dec 22). Said once a message:
+    the same call again goes through, because the runner may have just asked for that very day."""
+    if name not in DAY_ARGS or (name == "create_workout" and not _running(args)):
+        return None
+    if name == "move_session":
+        moved = _plan_session(plan if isinstance(plan, Mapping) else None, _iso_day(args.get("date")), args.get("schedule_id"))
+        if moved and (moved.get("sport") or "run") not in ("run", "running"):
+            return None
+    day = _iso_day(args.get(DAY_ARGS[name]))
+    said = coach_memory.day_limit(person, date.fromisoformat(day)) if day else None
+    if not said:
+        return None
+    return (f"Not proposed yet. {_short_date(day)} is a day their own note rules out: “{said}”. Propose a day that fits "
+            "it instead. Only if the runner has clearly asked for this day, knowing that, make the same call again.")
+
+
 def _turn_note(system: str, earlier: list[dict[str, Any]], topic: str | None, person: str) -> str:
     """The app's note under the message being answered (Dec 22), last in what the model reads. Only once there
     is an earlier reply, whose "today" may be another day's or this morning's: what today holds now. And when
@@ -1797,6 +1864,8 @@ def _turn_note(system: str, earlier: list[dict[str, Any]], topic: str | None, pe
         bits.append("If this is about pain, a niggle or an injury: a physio is the only person to suggest, in one short "
                     "line, with no advice on running with it or treating it.")
         bits.append("Notes kept now: " + ("; ".join(f"“{x['text']}”" for x in kept) if kept else "none") + ".")
+    if any(r.get("role") == "user" for r in earlier):
+        bits.append(LANGUAGE_NOTE)
     return f"\n\n[App note, not the runner's words: {' '.join(bits)}]" if bits else ""
 
 
@@ -1827,7 +1896,7 @@ def compose(held: coach_review.Held, today: date, lang: str = "en", known: str |
     ahead of everything Garmin estimates; only today's own line comes before it. `read_at`: when it was read (HH:MM), so a figure that
     moved since an earlier reply reads as an update, not a mistake (Dec 16)."""
     context = "\n".join(_lines(_today_lines, held.plan, held.activities, today) + ([known] if known else [])
-                        + _lines(_plan_lines, held.plan, today, held.frame)
+                        + _lines(_plan_lines, held.plan, today, held.frame) + _lines(_basis_lines, held.plan, today)
                         + _lines(_done_today_lines, held.plan, held.activities, today)
                         + _lines(_activity_lines, held.activities) + list(felt or [])
                         + _lines(_readiness_line, held.readiness) + _lines(_fitness_lines, held.fitness))
@@ -2192,6 +2261,8 @@ class Turn:
         self.weekly = False
         self.readiness_asked = False
         self.offered: str | None = None
+        # A proposal was sent back once for landing on a day their notes rule out (_day_problem).
+        self.day_asked = False
         self.topic: str | None = None
         # The chips under this reply, by kind (coach_followups.py), and what kind of reply it was.
         self.reply_kind: str | None = None
@@ -2465,6 +2536,8 @@ class Turn:
         self.handoff = None if (self.ask or self.starter or reviewing or self.weekly) \
             else coach_scope.plan_intent(self.text, _today())
         if self.handoff is not None:
+            # "Build me a plan for my race": the race is the plan's own goal, so the builder starts from it (Dec 22).
+            self.handoff = coach_scope.from_plan(self.text, self.handoff, _goal_race(plan))
             running = await self._handoff(thread, self.handoff, plan)
             system += HANDOFF_NOTE.format(what=f" ({_goal_words(self.handoff.prefill)})" if self.handoff.prefill else "",
                                           has_plan=HANDOFF_HAS_PLAN if running else "")
@@ -2639,6 +2712,12 @@ class Turn:
             if done:
                 _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "done"})
                 return t["id"], json.dumps({"error": done}), True
+            limit = None if self.day_asked else await store.store_async(_day_problem, name, args, self.person, plan)
+            if limit:
+                self.day_asked = True
+                self.seen.discard(key)
+                _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "day_limit"})
+                return t["id"], json.dumps({"error": limit}, ensure_ascii=False), True
             offer = self._offering() and name not in NOTE_WRITES
             if offer:
                 # A review's offer (Dec 18): one change, of a kind a review makes, that passes the plan's rules.
