@@ -399,6 +399,14 @@ def _signin_context(request: Request | None, flow: str) -> dict[str, Any]:
     }
 
 
+def _signup_step(request: Request | None, garmin: bool = True) -> dict[str, str]:
+    """The sign-up id and watch on a step of Garmin's sign-in, so it lines up with the other watches'
+    steps in one funnel (Dec 22, provider_signup.step_props). Whoever signs in to Garmin has a Garmin."""
+    from . import provider_signup
+
+    return provider_signup.step_props(request, "garmin" if garmin else None)
+
+
 # When each person's current run of sign-in attempts began, how many had
 # failed, and how many of those Garmin turned away before checking the
 # password, by email fingerprint: sign_in_succeeded says how long getting in
@@ -428,6 +436,7 @@ def _sign_in_started(request: Request, email: str, flow: str) -> None:
         # Whether this browser came from daash.run, so how often the visit
         # survives the hop through Claude or ChatGPT can be counted.
         "website_visitor": bool(visitor),
+        **_signup_step(request),
     }))  # joined to the visit only once Garmin accepts the address: see _sign_in_succeeded
 
 
@@ -448,7 +457,7 @@ def _sign_in_succeeded(request: Request, email: str, flow: str, *, mfa: bool = F
         # Dec 11: how many of those were Garmin turning the attempt away, to
         # see whether retrying after a refusal gets people in.
         "earlier_refusals": began[2] if began else 0,
-        **_visit_utm(request),
+        **_visit_utm(request), **_signup_step(request),
     }), visitor=_visitor(request), email=account_email or email)
 
 
@@ -470,7 +479,7 @@ def _failed(reason: str, email: str = "", *, request: Request | None = None, flo
         "sign_in_failed",
         fingerprint,
         {"reason": reason, "category": FAILURE_CATEGORY.get(reason, "other"),
-         **_signin_context(request, flow), **who, **extra},
+         **_signin_context(request, flow), **_signup_step(request, extra.get("step") != "form"), **who, **extra},
     )
 
 
@@ -4260,6 +4269,9 @@ async def connect_form(request: Request) -> Response:
     if watch_picker.wanted(request, flow, watch):
         # Dec 17: with another sign-up on, the watch comes first, so Garmin owners sign in with
         # Garmin, Suunto owners with Suunto, and the rest go through Intervals.icu with a guide.
+        # Asked (again), so nothing is picked until they do; except a watch named on daash.run whose
+        # way in isn't on here (Suunto): the list's events say which it was.
+        provider_signup.note_watch(request, watch)
         for name, _ in offered:
             provider_signup.funnel_event(f"{name}_offer_shown", request)
         return provider_signup.keep_funnel_id(request, watch_picker.picker(request, flow))
@@ -4268,6 +4280,13 @@ async def connect_form(request: Request) -> Response:
         suunto_offer = (f'<p class=foot><a href="/connect?flow={quote(flow, safe="")}&amp;pick=1">Not a Garmin? '
                         'Use another device (COROS, Wahoo, Polar&hellip;)</a></p>')
         offered = []
+    if flow:
+        # Dec 22: which watch this sign-up is for, on its events. Shown Garmin's sign-in without
+        # having named a watch isn't a pick, so it says so until they press Connect.
+        if watch == "garmin" and not request.query_params.get("watch"):
+            watch_picker.picked(request, watch_picker.BY_KEY["garmin"], {}, "app")
+        provider_signup.note_watch(request, "garmin" if watch == "garmin" else "")
+        provider_signup.funnel_id(request)
     route, drawn = _signup_route(request)
     if flow and OAUTH_ENABLED and OAUTH_PROVIDER.password_only(flow):
         route, drawn = "password", False  # the password link: whatever the split or cookie says
@@ -4275,7 +4294,8 @@ async def connect_form(request: Request) -> Response:
     if from_directory and not _official_open():
         # The directory address is Garmin's own sign-in only, so while Garmin's
         # cap is on it can't offer a password form: it says when to come back.
-        analytics.capture("sign_in_shown", None, _with_source(request, {"via": "oauth", "route": "paused", "listed": True}))
+        analytics.capture("sign_in_shown", None, _with_source(request, {"via": "oauth", "route": "paused", "listed": True,
+                                                                    **_signup_step(request, False)}))
         # Garmin's cap is on new connections: a Garmin account already linked
         # to Daash still gets through, which is how a directory reviewer with
         # an already-connected test account signs in.
@@ -4291,7 +4311,7 @@ async def connect_form(request: Request) -> Response:
     # sign in. Shown against submitted and connected says who leaves here.
     analytics.capture("sign_in_shown", None, _with_source(request, {
         "via": "oauth" if flow else "direct", "route": "official" if official_route else "password",
-        "listed": listed, **({"password_link": True} if flow and OAUTH_ENABLED and OAUTH_PROVIDER.password_only(flow) else
+        "listed": listed, **(_signup_step(request, False) if flow else {}), **({"password_link": True} if flow and OAUTH_ENABLED and OAUTH_PROVIDER.password_only(flow) else
                              {"split": SPLIT_NAME, "split_arm": route} if SPLIT and flow and not listed else {})}))
     if official_route:
         response = _garmin_intro(flow, usual=not listed)
@@ -4920,6 +4940,8 @@ def _remember_language(user_token: str) -> None:
 def _official_connected(request: Request, user_token: str, parked: dict[str, Any], *,
                         returning: bool, joined: bool = False) -> None:
     """connector_connected, for someone who came in through Garmin's page."""
+    from . import provider_signup
+
     user = store.get_user(user_token)
     destination = str(parked["params"].redirect_uri)
     app = (oauth.app_named(oauth.app_for_redirect(destination), parked.get("client_name"))
@@ -4927,7 +4949,7 @@ def _official_connected(request: Request, user_token: str, parked: dict[str, Any
     # The funnel's sign-in step, for Garmin's page: the approval came back.
     analytics.capture("sign_in_succeeded", (user.email_hash if user else None) or None, _with_source(request, {
         "via": "oauth", "login_route": "official", **({"app": app, "ai_client": app} if app else {}),
-        **_visit_utm(request),
+        **_visit_utm(request), **_signup_step(request),
     }), visitor=_visitor(request), email=store.email_for(user_token))
     analytics.capture("connector_connected", (user.email_hash if user else None) or None, _with_source(request, {
         "account": user.email_masked if user else None,
@@ -4941,7 +4963,9 @@ def _official_connected(request: Request, user_token: str, parked: dict[str, Any
         "listed": bool(parked.get("listed")),
         "workouts": official.can_write(user_token),
         "lang": store.language_of(user_token),
+        **_signup_step(request),
     }))
+    provider_signup.spend(request)
     _watch_pickup(user_token, app, _device(request).get("device"))
 
 
@@ -5085,6 +5109,8 @@ def _finish(
     `took` is how many attempts the sign-in needed and how long it ran, so
     the report shows retries rescuing sign-ins, or not.
     """
+    from . import provider_signup
+
     blob = client.client.dumps()
     fingerprint = store.email_fingerprint(email)
     # Retires any URL this person was given before, so signing in again is also
@@ -5139,8 +5165,10 @@ def _finish(
             # or the same one again. Not a new person (Nov 14).
             "reconnect": bool(previous),
             **(took or {}),
+            **_signup_step(request),
         }),
     )
+    provider_signup.spend(request)
 
     if OAUTH_ENABLED and flow:
         # Came from /authorize. The Garmin session exists now, but the client
@@ -6121,7 +6149,8 @@ async def official_signup(request: Request) -> Response:
             <p class=fine>Connected on Garmin&rsquo;s page before?
             <a href="/official/signup?flow={quote(flow, safe='')}&amp;again=1">Continue with Garmin Connect™</a></p>""")
     via = request.query_params.get("via", "")
-    analytics.capture("garmin_sign_in_started", None, _with_source(request, {"via": via} if via in GARMIN_INSTEAD_WHY else {}))
+    analytics.capture("garmin_sign_in_started", None, _with_source(request, {
+        **({"via": via} if via in GARMIN_INSTEAD_WHY else {}), **_signup_step(request)}))
     if request.query_params.get("again") != "1":
         # A new sign-up: watched until it comes back (signup_guard).
         await anyio.to_thread.run_sync(signup_guard.started, _flow_mark(flow), OFFICIAL_SIGNUPS_SWITCH)
