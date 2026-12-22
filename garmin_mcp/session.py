@@ -297,6 +297,9 @@ class GarminSession:
         self._recall_lock = threading.Lock()
         self._recalled = False
         self._refreshing: set[Any] = set()
+        # When the person last pulled to refresh: what was read before then is only
+        # good for a caller that takes saved copies (pulled).
+        self._pulled_at = float("-inf")
         self._client: Any = None
         self._source: str | None = None
         self._connected_at: float | None = None
@@ -495,9 +498,12 @@ class GarminSession:
         person's answers are never another's.
         """
         hit = self._memo.get(key)
-        if hit is not None and time.monotonic() - hit[0] < ttl:
+        if hit is not None and self._good(hit, ttl):
             return hit[1]
         return self._fetch(key, fn)
+
+    def _good(self, hit: tuple[float, Any], ttl: float) -> bool:
+        return time.monotonic() - hit[0] < ttl and (hit[0] >= self._pulled_at or ttl >= garmin_cache.SAVED_S)
 
     def _fetch(self, key: Any, fn: Callable[[Any], Any]) -> Any:
         """run(fn), its answer kept here and, for a workout or a calendar month, saved."""
@@ -525,9 +531,12 @@ class GarminSession:
 
     def refresh_later(self, key: Any, older_than: float, fn: Callable[[Any], Any]) -> None:
         """Read key again in the background if what's remembered is older than
-        this many seconds: this answer goes out now, the next one is current."""
+        this many seconds, or from before the last pull to refresh: this answer
+        goes out now, the next one is current."""
         hit = self._memo.get(key)
-        if hit is None or time.monotonic() - hit[0] < older_than or key in self._refreshing:
+        if hit is None or key in self._refreshing:
+            return
+        if time.monotonic() - hit[0] < older_than and hit[0] >= self._pulled_at:
             return
         self._refreshing.add(key)
 
@@ -552,11 +561,23 @@ class GarminSession:
     def knows(self, key: Any, ttl: float) -> bool:
         """Whether an answer under key is remembered and still fresh, without fetching it."""
         hit = self._memo.get(key)
-        return hit is not None and time.monotonic() - hit[0] < ttl
+        return hit is not None and self._good(hit, ttl)
+
+    def pulled(self) -> None:
+        """Pull to refresh (Dec 22): drop everything remembered but the plan's
+        workouts and calendar months. Reading all of those again took most of a
+        pull. They stay for a caller that takes saved copies, which reads what is
+        on screen now (server._plan_answer) and the rest behind the answer
+        (refresh_later); for any other caller they are out of date."""
+        self._forgotten += 1  # a read already on its way came before the pull
+        self._pulled_at = time.monotonic()
+        for key in list(self._memo):
+            if garmin_cache.saved_kind(key) is None:
+                self._memo.pop(key, None)
 
     def forget(self) -> None:
         """Drop everything remembered, saved copies too, after anything that
-        writes to Garmin and on a pull to refresh."""
+        writes to Garmin."""
         self._forgotten += 1
         self._recalled = True  # what was saved before now is out of date
         self._memo.clear()
@@ -665,6 +686,9 @@ class _ActiveSession:
 
     def refresh_later(self, key: Any, older_than: float, fn: Callable[[Any], Any]) -> None:
         self._target().refresh_later(key, older_than, fn)
+
+    def pulled(self) -> None:
+        self._target().pulled()
 
     def forget(self) -> None:
         self._target().forget()
