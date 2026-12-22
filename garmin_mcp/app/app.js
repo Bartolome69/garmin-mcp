@@ -1152,7 +1152,7 @@ async function showSession(day, params) {
       return;
     }
     $("screen").innerHTML = d.rest ? restView(d, params.get("from")) : previewView(d, params.get("from"));
-    if (!d.rest) store.set(LOOKED, "1");
+    if (!d.rest) usefulMoment();
     wireHint($("screen"));
     wire($("screen"));
   }, (e) => failed(e.message, () => showSession(day, params)));
@@ -2084,7 +2084,7 @@ async function showRun(id, params) {
   return show(`run/${encodeURIComponent(id)}`, (d) => {
     $("screen").innerHTML = analysisView(d, params.get("from"));
     raceViewed(d, seen);
-    store.set(LOOKED, "1");
+    usefulMoment();
     if ($("run-feel")) takeWire($("run-feel"), d.activity_id);
     const rt = $("race-rows-toggle");
     if (rt) rt.onclick = () => {
@@ -2927,6 +2927,7 @@ async function showPlan(view, params, quiet = false) {
         <div class="pills"><a class="pill tall light" href="#/build?from=next_block" style="flex:1.2">Plan the next block</a>${askLink({ ...d, ask: d.next_block.ask, coach: d.next_block.coach }, "With " + (d.assistant === "ChatGPT" ? "ChatGPT" : "Claude")).html.replace("pill red tall", "pill tall")}</div></div>` : "";
     remember(d);
     base = "plan";
+    if (!quiet && !calm) usefulMoment();
     if (desktop()) {
       $("screen").innerHTML = `<header class="wb-plan-head"><h1 class="headline" style="font-size:28px">Plan</h1>${NEW_WORKOUT}</header>${resumeRow()}${nb}
         <div class="desk-plan"><div class="stack">${weekView(d)}</div><div class="stack">${blockView(d)}</div></div>`;
@@ -3736,7 +3737,8 @@ async function signInPost(path, body) {
 const DAYS_SEEN = "daash.days";
 const HOME_LATER = "daash.home.later";
 const PUSH_LATER = "daash.push.later";
-// Set once a session or run has been opened: the home-screen prompt waits for it.
+// Set once a plan, a session or a run has been seen, or a workout sent: on a first open, the install
+// sheet waits for it (Dec 21).
 const LOOKED = "daash.looked";
 // Added to the home screen from this browser: it isn't asked again here.
 const INSTALLED = "daash.installed";
@@ -4006,6 +4008,12 @@ const SENT_TOOLS = ["create_workout", "schedule_workout", "create_plan"];
 let PWA = store.get(PWA_ON) === "1";
 let pushInfo = null;
 let pwaOpened = false;
+// Whether the flag is known for this open yet: a first open hears it from GET push, after the first screen.
+let pwaKnown = null;
+const pwaHeard = new Promise((resolve) => { pwaKnown = resolve; });
+// The install sheet is shown at most once an open, whichever moment comes first.
+let installAsked = false;
+let usefulSeen = false;
 let openTool = null;
 const platformNow = () => phoneKind() || "desktop";
 
@@ -4036,6 +4044,7 @@ async function pwaOpen() {
   try { pushInfo = await api("push", { ahead: true }); } catch { pushInfo = null; }
   PWA = !!(pushInfo && pushInfo.pwa);
   if (PWA) store.set(PWA_ON, "1"); else store.drop(PWA_ON);
+  pwaKnown();
   if (!PWA) return;
   document.getElementById("nudge")?.remove();
   if (source === "push") {
@@ -4053,11 +4062,16 @@ async function pwaOpen() {
   if (openTool && SENT_TOOLS.includes(openTool)) setTimeout(() => installMoment("watch_send"), 1500);
 }
 
-// A meaningful moment: the plan seen a second time, a workout just sent to the watch, a session moved.
+// A meaningful moment: the plan seen a second time, a workout just sent to the watch, a session moved,
+// or (opened from the website) the first plan, session or run seen.
+// Dec 21: most people open the app once, so a first open may show it too, but only once something
+// useful has been seen (LOOKED) or a workout sent; never on a bare first screen.
 function installMoment(trigger) {
-  if (!PWA || homeScreen() || store.get(INSTALLED) || quiet(PWA_LATER) || openNo < 2 || $("sheet").innerHTML) return;
+  if (!PWA || homeScreen() || store.get(INSTALLED) || quiet(PWA_LATER) || installAsked || $("sheet").innerHTML) return;
+  if (openNo < 2 && !store.get(LOOKED) && !["watch_send", "edit"].includes(trigger)) return;
   const kind = phoneKind();
   if (!kind && !installEvent) return; // a computer only when Chrome offers to install
+  installAsked = true;
   track("pwa_install_prompt_shown", { platform: platformNow(), trigger });
   if (kind === "ios") return iosInstallSheet();
   const steps = installEvent ? "" : `<span class="meta" style="font-size:13.5px;line-height:1.45">${homeSteps()}</span>`;
@@ -4107,6 +4121,16 @@ function wireInstall(holder, close) {
       close();
     };
   });
+}
+
+// Something useful seen (a plan, a session, a run) or a workout sent. Opened from the website, the
+// first such moment of the open is the one to offer the home screen: most web openers never come back.
+function usefulMoment() {
+  store.set(LOOKED, "1");
+  if (usefulSeen) return;
+  usefulSeen = true;
+  if (openSource() !== "web") return;
+  pwaHeard.then(() => setTimeout(() => installMoment("web_first"), 1500));
 }
 
 function planSeen() {
@@ -6029,6 +6053,7 @@ async function wbSend(close) {
   track("workout_built", { source: coach ? "coach" : "plan", edited: !!WB.touched });
   WB = null;
   close();
+  usefulMoment();
   toast(onGarmin() ? `${name} is on your Garmin calendar. The watch gets it at its next sync.` : `${name} is on ${CAL()}, ${TO_WRIST()}.`);
   if (coach) {
     const m = CS.messages.find((x) => x.id === coach && x.role === "action");

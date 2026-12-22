@@ -2942,7 +2942,7 @@ APP_EVENTS = {"ask_clicked", "ask_chosen", "ask_chat_saved", "share_clicked", "s
 _PLATFORMS = ("ios", "android", "desktop")
 _PUSH_TYPES = ("today", "plan", "weekly", "run", "evening", "morning")
 PWA_EVENTS: dict[str, dict[str, Any]] = {
-    "pwa_install_prompt_shown": {"platform": _PLATFORMS, "trigger": ("plan_views", "watch_send", "edit", "remind_me")},
+    "pwa_install_prompt_shown": {"platform": _PLATFORMS, "trigger": ("plan_views", "watch_send", "edit", "remind_me", "web_first")},
     "pwa_install_prompt_result": {"result": ("accepted", "dismissed", "acknowledged"), "platform": _PLATFORMS},
     "pwa_installed": {"platform": _PLATFORMS, "via": ("prompt", "browser", "first_standalone_open")},
     "app_opened": {"source": ("pwa", "chat", "push", "web", "email", "native"), "standalone": bool,

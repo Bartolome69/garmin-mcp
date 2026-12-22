@@ -9,9 +9,10 @@ Everything below is behind the PostHog feature flag `pwa-v2`, on for Bart's acco
 - **Install sheet.** It shows after a meaningful moment:
   - the plan seen a second time;
   - an open from a chat answer that just sent a workout to the watch;
-  - a session moved in the app.
+  - a session moved in the app;
+  - opened from the website (`app_opened` source `web`, e.g. the site's "Open app"): the first plan, session or run seen, or workout sent, in that open (trigger `web_first`, Dec 21).
 
-  It never shows on a first open, in the home-screen app, or within 14 days of "Not now". On a computer it shows only when Chrome offers to install.
+  On a first open it waits until something useful has been seen: a plan, a session or a run, or a workout sent (Dec 21; before, never on a first open, but most people who open the app once never open it again). It shows at most once an open, never in the home-screen app, never once installed from that browser, and not within 14 days of "Not now". On a computer it shows only when Chrome offers to install.
   - Android and desktop Chrome get our button, which opens Chrome's own prompt.
   - iPhone gets the two taps, drawn (Share, then Add to Home Screen).
 - **Notification ask.** Our own words come first, then the phone's question. It shows:
@@ -52,10 +53,10 @@ Everything below is behind the PostHog feature flag `pwa-v2`, on for Bart's acco
 5. Next morning at 7am you get "Today: …". After a run syncs you get "Counted your … km as …". On Sunday at 6pm you get "Your week: …".
 6. Tap one. It opens on that day, with "Stop … notifications" at the bottom.
 
-To test on Android: Chrome, a second visit, Plan twice, Install. Desktop Chrome works the same, once Chrome shows its install icon.
+To test on Android: Chrome, a second visit, Plan twice, Install. Or, from the website's Open app in a fresh browser, open Plan once. Desktop Chrome works the same, once Chrome shows its install icon.
 
 ## Events to watch in the first week
 
-`app_opened` {source, standalone, tool} · `pwa_install_prompt_shown` {platform, trigger} · `pwa_install_prompt_result` {result} · `pwa_installed` {platform, via} · `push_permission_prompt_shown` {trigger} · `push_permission_result` {result} · `push_sent` {type, result} · `push_failed` {status, type} · `push_clicked` {type} · `push_kind_switched` {type, on, where}
+`app_opened` {source, standalone, tool} · `pwa_install_prompt_shown` {platform, trigger: plan_views, watch_send, edit, remind_me, web_first} · `pwa_install_prompt_result` {result} · `pwa_installed` {platform, via} · `push_permission_prompt_shown` {trigger} · `push_permission_result` {result} · `push_sent` {type, result} · `push_failed` {status, type} · `push_clicked` {type} · `push_kind_switched` {type, on, where}
 
 Dashboard: [Daash app: opens, installs, notifications](https://eu.posthog.com/project/127720/dashboard/1155070).
