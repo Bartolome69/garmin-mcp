@@ -271,6 +271,12 @@ function phoneDay(d = new Date()) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+function dayBefore(day) {
+  const d = new Date(`${day}T12:00:00`);
+  d.setDate(d.getDate() - 1);
+  return phoneDay(d);
+}
+
 // The phone's own date and time zone, sent with every call so "today" is the runner's day wherever they are
 // (the server uses it within a day of its own clock, else the stored zone). Never anything else about the person.
 function clockHeaders() {
@@ -387,11 +393,15 @@ function fresh(path, ahead = false) {
     return going.p;
   }
   const asked = epoch;
-  const p = api(path, { ahead }).then((d) => { if (asked === epoch) cache.put(path, d); return d; })
+  // Kept only while it is still the request for this screen: one given up on (giveUpWaiting) never lands over a newer answer.
+  const p = api(path, { ahead }).then((d) => { if (asked === epoch && inflight.get(path)?.p === p) cache.put(path, d); return d; })
     .finally(() => { if (inflight.get(path)?.p === p) inflight.delete(path); });
   inflight.set(path, { p, ahead });
   return p;
 }
+// Dec 22: a phone that slept, or changed networks, can hold a request that never ends, and every later ask joined it,
+// so not even a pull got through. A pull, a Try again and coming back to the app ask anew.
+function giveUpWaiting() { inflight.clear(); }
 // How long someone waited (Nov 15): from opening the app to its first screen
 // drawn, once per open. Opens that went through the sign-in screen aren't
 // counted, as that time is typing. Whether the screen came from the saved copy,
@@ -424,7 +434,8 @@ async function show(path, render, onFail, quiet = false) {
     const d = await fresh(path);
     noteSource(d);
     if (mine !== showing) return;
-    if (hit && JSON.stringify(hit) === JSON.stringify(d)) return;
+    // The same answer needs no redraw, unless the screen says it is still updating (Dec 22).
+    if (hit && !document.querySelector("#screen > .updating") && JSON.stringify(hit) === JSON.stringify(d)) return;
     // Not under a finger mid-drag: the redraw waits for the drop.
     if (dragging) return;
     const y = window.scrollY;
@@ -434,6 +445,7 @@ async function show(path, render, onFail, quiet = false) {
   } catch (e) {
     if (e instanceof SignedOut) return route();
     if (mine !== showing) return;
+    if (updatingFailed()) return;
     if (hit) toast(`Couldn't reach ${SRC()} just now. This is the last copy.`);
     else if (!navigator.onLine && cache.get("plan") && !path.startsWith("plan")) {
       // Offline with nothing saved for this screen: the week as it last loaded (Nov 26).
@@ -940,6 +952,39 @@ function dragToMove(cal) {
   });
 }
 
+// -- "Updating to today" (Dec 22) ----------------------------------------------
+// The first open of a day draws yesterday's Today while today's is fetched, which can take ten seconds. A small grey line
+// said so and was missed: the faded screen looked broken. So a solid bar on top, spinning, says what is happening; it says
+// so when it's slow; and when no answer comes it stops and offers Try again (it used to stay faded for good).
+const UPDATING_SLOW_MS = 8000, UPDATING_GIVE_UP_MS = 30000;
+let updatingTimers = [];
+
+function updatingBar(day) {
+  updatingTimers.forEach(clearTimeout);
+  const from = dayBefore(serverDay()) === day ? "yesterday" : new Date(`${day}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  const bar = document.createElement("div");
+  bar.className = "updating";
+  bar.dataset.from = from;
+  bar.setAttribute("role", "status");
+  bar.innerHTML = `<span class="updating-ring" aria-hidden="true"></span><span class="grow"><span class="updating-t">Updating to today…</span><span class="updating-s">Below is from ${esc(from)}. It changes by itself.</span></span>`;
+  $("screen").prepend(bar);
+  updatingTimers = [
+    setTimeout(() => { if (bar.isConnected && !bar.classList.contains("failed")) bar.querySelector(".updating-s").textContent = "Taking longer than usual. No need to pull down."; }, UPDATING_SLOW_MS),
+    setTimeout(() => { if (bar.isConnected) updatingFailed(); }, UPDATING_GIVE_UP_MS),
+  ];
+}
+
+// The bar says it stopped, with Try again. False when there is no bar: the caller says it its own way.
+function updatingFailed() {
+  const bar = document.querySelector("#screen > .updating");
+  if (!bar) return false;
+  if (bar.classList.contains("failed")) return true;
+  bar.classList.add("failed");
+  bar.innerHTML = `<span class="grow"><span class="updating-t">Couldn't update to today</span><span class="updating-s">${navigator.onLine ? "" : "You're offline. "}Below is from ${esc(bar.dataset.from)}.</span></span><button type="button" class="pill updating-retry">Try again</button>`;
+  bar.querySelector("button").onclick = () => { giveUpWaiting(); showToday(true); };
+  return true;
+}
+
 let base = null;  // the desktop screen under the side panel
 
 // The phone's calendar day. Today's answer is for that day, so a Pacific evening is still
@@ -957,15 +1002,11 @@ async function showToday(quiet = false) {
       $("screen").innerHTML = todayView(d);
       wireNudge($("screen"));
     }
-    // Yesterday's copy, drawn while today's is fetched: said so, and dimmed,
-    // rather than passed off as today (Nov 13).
+    // Yesterday's copy, drawn while today's is fetched: said so in a bar on top, and
+    // dimmed, rather than passed off as today (Nov 13; the bar, Dec 22).
     const old = saved && d.today && d.today !== serverDay();
     $("screen").classList.toggle("stale", !!old);
-    if (old) {
-      // Its date line is yesterday's: say what's happening in its place.
-      const line = $("screen").querySelector(".kicker");
-      if (line) { line.textContent = "Updating to today…"; line.classList.add("updating"); line.setAttribute("role", "status"); }
-    }
+    if (old) updatingBar(d.today);
     base = "today";
     wire($("screen"));
     if (d.empty && d.get_plan) wireGetPlan($("screen"), d, "today");
@@ -6120,7 +6161,7 @@ document.addEventListener("visibilitychange", () => {
   awayAt = 0;
   const screen = document.body.dataset.screen;
   if (!long || dragging || document.querySelector("dialog[open]") || $("sheet").innerHTML) return;
-  if (["today", "plan", "crew", "you"].includes(screen)) route(true);
+  if (["today", "plan", "crew", "you"].includes(screen)) { giveUpWaiting(); route(true); }
 });
 
 // -- pull to refresh (Nov 13) -----------------------------------------------
@@ -6187,6 +6228,7 @@ function pullToRefresh() {
     live.textContent = "Refreshing";
     const began = Date.now();
     pullFresh = document.body.dataset.screen || "today";
+    giveUpWaiting();
     try { await route(true); } catch { /* the screen says what went wrong */ } finally { pullFresh = null; }
     await new Promise((ok) => setTimeout(ok, Math.max(0, PULL_LEAST_MS - (Date.now() - began))));
     ring.classList.add("done");
