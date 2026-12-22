@@ -6469,6 +6469,55 @@ async def openai_apps_challenge(request: Request) -> Response:
     return Response(OPENAI_APPS_CHALLENGE, media_type="text/plain")
 
 
+# Dec 18: links to /app open the native app when it's installed (Android App Links, iOS Universal
+# Links), so a chat card's Open in Daash lands in the app already signed in (mobile/src/app/link.tsx
+# spends the login= code). The phone checks these two files on this host when the app is installed.
+# Both come from the environment, so a new signing key or team needs no code change:
+#   DAASH_ANDROID_CERT_SHA256  the app's signing certificate SHA-256 fingerprints, comma separated
+#                              (EAS's upload key and, once on Google Play, Play's app signing key)
+#   DAASH_IOS_TEAM_ID          the Apple Developer team id (10 characters)
+# Unset, they answer with nothing claimed, and every link opens in the browser as before.
+NATIVE_APP_ID = "run.daash.app"  # mobile/app.json: ios.bundleIdentifier and android.package
+
+
+def _android_fingerprints() -> list[str]:
+    """DAASH_ANDROID_CERT_SHA256 as Google wants it: upper-case hex pairs joined by colons."""
+    out = []
+    for raw in os.environ.get("DAASH_ANDROID_CERT_SHA256", "").split(","):
+        hexed = re.sub(r"[^0-9A-Fa-f]", "", raw).upper()
+        if len(hexed) == 64:
+            out.append(":".join(hexed[i:i + 2] for i in range(0, 64, 2)))
+    return out
+
+
+@mcp.custom_route("/.well-known/assetlinks.json", methods=["GET"])
+async def android_asset_links(request: Request) -> Response:
+    """Android App Links: this host lets run.daash.app open its links."""
+    prints = _android_fingerprints()
+    statements = [{
+        "relation": ["delegate_permission/common.handle_all_urls"],
+        "target": {"namespace": "android_app", "package_name": NATIVE_APP_ID, "sha256_cert_fingerprints": prints},
+    }] if prints else []
+    return JSONResponse(statements, headers={"Cache-Control": "public, max-age=3600"})
+
+
+@mcp.custom_route("/.well-known/apple-app-site-association", methods=["GET"])
+@mcp.custom_route("/apple-app-site-association", methods=["GET"])
+async def apple_app_site_association(request: Request) -> Response:
+    """iOS Universal Links: this host lets the Daash app open /app and nothing else.
+
+    Served as JSON with no redirect (Apple's CDN fetches it, and won't follow one).
+    """
+    team = re.sub(r"[^A-Z0-9]", "", os.environ.get("DAASH_IOS_TEAM_ID", "").upper())
+    if len(team) != 10:
+        return JSONResponse({"applinks": {"details": []}}, headers={"Cache-Control": "public, max-age=3600"})
+    app_id = f"{team}.{NATIVE_APP_ID}"
+    return JSONResponse({"applinks": {"details": [{
+        "appIDs": [app_id],
+        "components": [{"/": "/app"}, {"/": "/app/"}],
+    }]}}, headers={"Cache-Control": "public, max-age=3600"})
+
+
 # Directories (Glama, and others like it) check a server every hour by
 # connecting with no sign-in and listing its tools. The real address answers
 # that with 401, as it must: the 401 is what makes Claude and ChatGPT show the

@@ -3956,7 +3956,9 @@ async def sign_in_handoff(request: Request) -> Response:
     # Nov 16: which link of the weekly email, and that it came from it.
     link = str(asked.get("link") or "")
     came = drop_empty({"source": source, "link": link if _FROM.fullmatch(link) else None,
-                       "utm_source": "weekly_email" if source == "weekly_email" else None})
+                       "utm_source": "weekly_email" if source == "weekly_email" else None,
+                       # Dec 18: the native app opened the link itself (App Links / Universal Links).
+                       "opened_in": "native" if asked.get("app") == "native" else None})
     # Nov 23: a link given in a chat (its card, or the app card on a workout push)
     # is a deep link; one in an email is a magic link.
     method = "magic_link" if source == "weekly_email" else "deep_link"

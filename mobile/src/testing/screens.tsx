@@ -238,6 +238,8 @@ export const SCREENS: ScreenCase[] = [
   // Week 1 confirmed and on the watch: the success screen, listing what was sent (milestone 14).
   { name: 'Onboarding · landed', route: 'onboarding/landed', url: '/onboarding/landed', id: 'ob-landed', primary: 'accent', setup: sendWeekOne },
   { name: 'Sign-in return, not finished', route: 'oauth/callback', url: '/oauth/callback?error=server_error', id: 'oauth-problem', primary: 'accent' },
+  // Open in Daash from a chat card, opened by the app (Dec 18): the code didn't sign in (here the server can't be reached).
+  { name: 'Open in Daash link, not signed in', route: 'link', url: '/link?to=%2Fplan&code=matrixcode1', id: 'app-link-problem', primary: 'accent' },
   { name: 'New week (diff)', route: '(tabs)/plan/new-week', url: '/plan/new-week?id=', id: 'diff', staged: true, primary: 'accent' },
   { name: 'New week from Today (diff)', route: '(tabs)/today/new-week', url: '/today/new-week?id=', id: 'diff', staged: true, primary: 'accent' },
   { name: 'New week from the Coach (diff)', route: '(tabs)/coach/new-week', url: '/coach/new-week?id=', id: 'diff', staged: true, coachOnly: true, primary: 'accent' },
