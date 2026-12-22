@@ -10,12 +10,14 @@ are safe and useful to hand back through a tool.
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import logging
 import os
 import threading
 import time
 import weakref
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, Callable
@@ -28,6 +30,9 @@ log = logging.getLogger(__name__)
 # Remembered answers per session. Past this many the one remembered longest
 # ago goes (Nov 25: least recently written, not the whole lot at once).
 MEMO_LIMIT = 400
+# Reads made after an answer has gone out, so the next one is current (refresh_later).
+# One at a time for the whole server: nobody is waiting on them.
+_refresher = ThreadPoolExecutor(max_workers=1, thread_name_prefix="garmin-refresh")
 
 # Every Garmin client still alive in this process, counted for the heartbeat
 # (garmin_clients_live): sessions dropped from memory should take theirs with
@@ -286,6 +291,12 @@ class GarminSession:
         """
         self._lock = threading.RLock()
         self._memo: "OrderedDict[Any, tuple[float, Any]]" = OrderedDict()
+        # Goes up each time everything is forgotten, so a read that was already
+        # on its way then isn't kept as if it came after.
+        self._forgotten = 0
+        self._recall_lock = threading.Lock()
+        self._recalled = False
+        self._refreshing: set[Any] = set()
         self._client: Any = None
         self._source: str | None = None
         self._connected_at: float | None = None
@@ -369,6 +380,7 @@ class GarminSession:
         For a session dropped from memory (the idle sweep, the cap)."""
         with self._lock:
             client, self._client = self._client, None
+            self._forgotten += 1  # a read still on its way isn't kept
             self._memo.clear()
         if client is not None:
             close_client(client)
@@ -482,13 +494,53 @@ class GarminSession:
         a workout's steps, a month of the calendar. Kept per session, so one
         person's answers are never another's.
         """
-        now = time.monotonic()
         hit = self._memo.get(key)
-        if hit is not None and now - hit[0] < ttl:
+        if hit is not None and time.monotonic() - hit[0] < ttl:
             return hit[1]
+        return self._fetch(key, fn)
+
+    def _fetch(self, key: Any, fn: Callable[[Any], Any]) -> Any:
+        """run(fn), its answer kept here and, for a workout or a calendar month, saved."""
+        now, read_at, forgotten = time.monotonic(), time.time(), self._forgotten
         value = self.run(fn)
-        self._keep(key, (now, value))
+        if forgotten == self._forgotten:
+            self._keep(key, (now, value))
+            garmin_cache.save(self._owner, key, value, read_at)
         return value
+
+    def recall(self) -> None:
+        """Start from what was saved the last time this person was here: their
+        plan's workouts and calendar months (garmin_cache.saved), each as old as
+        it is. Once a session; nothing for a session with no owner."""
+        with self._recall_lock:
+            if self._recalled:
+                return
+            self._recalled = True
+            forgotten, now, wall = self._forgotten, time.monotonic(), time.time()
+            for key, value, read_at in garmin_cache.saved(self._owner):
+                if forgotten != self._forgotten:
+                    return
+                if key not in self._memo:
+                    self._keep(key, (now - max(0.0, wall - read_at), value))
+
+    def refresh_later(self, key: Any, older_than: float, fn: Callable[[Any], Any]) -> None:
+        """Read key again in the background if what's remembered is older than
+        this many seconds: this answer goes out now, the next one is current."""
+        hit = self._memo.get(key)
+        if hit is None or time.monotonic() - hit[0] < older_than or key in self._refreshing:
+            return
+        self._refreshing.add(key)
+
+        def read() -> None:
+            try:
+                if self._client is not None and gate.cooling(self._owner or "local") <= 0:
+                    self._fetch(key, fn)
+            except Exception as exc:  # noqa: BLE001 - what's remembered stands
+                log.info("background refresh failed (%s)", type(exc).__name__)
+            finally:
+                self._refreshing.discard(key)
+
+        _refresher.submit(contextvars.copy_context().run, read)
 
     def _keep(self, key: Any, entry: tuple[float, Any]) -> None:
         with contextlib.suppress(Exception):
@@ -503,8 +555,12 @@ class GarminSession:
         return hit is not None and time.monotonic() - hit[0] < ttl
 
     def forget(self) -> None:
-        """Drop everything remembered, after anything that writes to Garmin."""
+        """Drop everything remembered, saved copies too, after anything that
+        writes to Garmin and on a pull to refresh."""
+        self._forgotten += 1
+        self._recalled = True  # what was saved before now is out of date
         self._memo.clear()
+        garmin_cache.drop_saved(self._owner)
 
     def peek(self, key: Any) -> Any:
         """What's remembered under key, however old, or None: never a read."""
@@ -603,6 +659,12 @@ class _ActiveSession:
 
     def knows(self, key: Any, ttl: float) -> bool:
         return self._target().knows(key, ttl)
+
+    def recall(self) -> None:
+        self._target().recall()
+
+    def refresh_later(self, key: Any, older_than: float, fn: Callable[[Any], Any]) -> None:
+        self._target().refresh_later(key, older_than, fn)
 
     def forget(self) -> None:
         self._target().forget()
