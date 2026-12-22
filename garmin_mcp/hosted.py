@@ -4705,17 +4705,19 @@ def _consent_page(
         opening = T("Garmin approved.") if garmin else T("You started this from {app}.", app=app)
         # Oct 31: after Garmin's page, Claude's phone app often never
         # finished connecting. Said before Allow, so it isn't a surprise.
-        phone_note = (f"<p class=note>If {app} doesn&rsquo;t show Daash as connected after this, connect it "
-                      "from claude.ai on a computer instead. "
-                      f"It then works in the {app} app on your phone too.</p>") if garmin and phone and app == "Claude" else ""
+        phone_note = (f"<p class=note>{T('Not showing as connected in the Claude app? Connect from claude.ai on a computer, and it works on your phone too.')}</p>"
+                      if garmin and phone and app == "Claude" else "")
+        # Dec 22 (Bart: too wordy above "How did you hear"): two short lines before the choices.
+        # The AI line stays before Allow (Garmin's developer agreement 15.10); where access goes
+        # back to moves under the buttons.
         body = f"""
         <h1>{T("Connect Daash to {app}?", app=app)}</h1>
-        <p class=secure>{_TICK if garmin else _LOCK}<span>{T("{opening} {app} will be able to read your Garmin data and add or change workouts on your watch.", opening=opening, app=app)}</span></p>
-        <p class=note>{T("{app} is an AI assistant, made by {maker}. It reads your Garmin data only to answer what you ask it, and Daash never uses your data to train AI.", app=app, maker=oauth.MAKERS[app])}
+        <p class=secure>{_TICK if garmin else _LOCK}<span>{T("{opening} {app} can read your Garmin data and add or change workouts on your watch.", opening=opening, app=app)}</span></p>
+        <p class=note>{T("{app} is an AI assistant, made by {maker}. Daash never uses your data to train AI.", app=app, maker=oauth.MAKERS[app])}
         <a href="{AI_STATEMENT_URL}" target=_blank rel=noopener>{T("AI Transparency Statement")}</a></p>
-        <p class=note>{T("Access goes back to {host} only.", host=html.escape(host))}</p>
         {phone_note}
         {form}
+        <p class=note style="margin-top:8px">{T("Access goes back to {host} only.", host=html.escape(host))}</p>
         """
         response = page(T("Connect Daash to {app}?", app=app), body)
         response.headers["X-Frame-Options"] = "DENY"

@@ -214,7 +214,7 @@ def main() -> int:
     check("the code was swapped with the secret and the PKCE verifier",
           STAND_IN.token_forms[-1].get("client_secret") == "s3cret" and STAND_IN.token_forms[-1].get("code_verifier"))
     check("the Allow page: Intervals.icu approved, names Claude, asks for the email",
-          "Intervals.icu approved. Claude will be able to read your activities" in r.text and "name=email" in r.text,
+          "Intervals.icu approved. Claude can read your activities" in r.text and "name=email" in r.text,
           r.text[-600:])
     consent = consent_of(r.text)
     r = c.post("/intervals/consent", data={"consent": consent, "decision": "allow",

@@ -397,12 +397,12 @@ class ProviderSignup:
             host = html.escape(oauth_host(destination))
             title, body = f"Connect Daash to {app}?", f"""
         <h1>Connect Daash to {html.escape(app)}?</h1>
-        <p class=secure>{hosted._TICK}<span>{label} approved. {html.escape(app)} will be able to read your {self.allow_reads_html}
+        <p class=secure>{hosted._TICK}<span>{label} approved. {html.escape(app)} can read your {self.allow_reads_html}
         through Daash.</span></p>
-        <p class=note>{html.escape(app)} is an AI assistant, made by {html.escape(oauth.MAKERS[app])}. It reads your
-        data only to answer what you ask it, and Daash never uses your data to train AI.</p>
-        <p class=note>Access goes back to {host} only.</p>
-        {form}"""
+        <p class=note>{html.escape(app)} is an AI assistant, made by {html.escape(oauth.MAKERS[app])}. Daash never
+        uses your data to train AI.</p>
+        {form}
+        <p class=note style="margin-top:8px">Access goes back to {host} only.</p>"""
         else:
             name = parked.get("client_name") or parked["client_id"]
             warning = "" if known else ("<div class=err><strong>This is not an app we recognise.</strong> If you did "

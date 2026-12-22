@@ -279,7 +279,7 @@ async def main() -> int:
               "client_name": "Claude", "client_id": "c"}
     claude_page = bytes(hosted._consent_page("tok", parked, garmin=True, ask_email=True).body).decode()
     check("for Claude, the Allow page says Garmin approved and asks for the email above the chips",
-          "Garmin approved. Claude will be able" in claude_page
+          "Garmin approved. Claude can read your Garmin data" in claude_page
           and claude_page.index("name=email") < claude_page.index("name=heard")
           and "formnovalidate>Cancel" in claude_page)
     plain = bytes(hosted._consent_page("tok", parked).body).decode()
@@ -518,7 +518,7 @@ async def main() -> int:
         on_phone = bytes(hosted._consent_page("t", claude_parked, garmin=True, phone=True).body).decode()
         on_computer = bytes(hosted._consent_page("t", claude_parked, garmin=True).body).decode()
         check("on a phone, the Allow page says what to do if Claude doesn't finish connecting; not on a computer",
-              "connect it from claude.ai on a computer" in on_phone and "claude.ai on a computer" not in on_computer)
+              "Connect from claude.ai on a computer" in on_phone and "claude.ai on a computer" not in on_computer)
         stuck_mail = []
         token = new_account.user_token
         picked_up = time.time()

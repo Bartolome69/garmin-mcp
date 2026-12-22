@@ -211,6 +211,10 @@ async def main() -> int:
           "Claude is an AI assistant, made by Anthropic" in claude_page and "never uses your data to train AI" in claude_page
           and "privacy/#ai" in claude_page and claude_page.index("AI Transparency Statement") < claude_page.index(">Allow<"))
     check("and ChatGPT that it's made by OpenAI", "ChatGPT is an AI assistant, made by OpenAI" in chatgpt_page)
+    # Dec 22: two short lines above the choices; where access goes back to sits under the buttons.
+    check("the Allow page is short above the choices: where access goes back to is under the buttons",
+          claude_page.index(">Allow<") < claude_page.index("goes back to claude.ai only")
+          and "only to answer what you ask it" not in claude_page and "will be able to" not in claude_page)
     stranger = consent_body("https://evil.example/cb", "ChatGPT")
     check("an app claiming a familiar name at a strange address is still warned about",
           "not an app we recognise" in stranger and "Connect Daash to" not in stranger

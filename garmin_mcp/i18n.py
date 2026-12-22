@@ -297,12 +297,12 @@ KO: dict[str, str] = {
     "Connect Daash to {app}?": "Daash를 {app}에 연결할까요?",
     "Garmin approved.": "Garmin 승인 완료.",
     "You started this from {app}.": "{app}에서 연결을 시작하셨어요.",
-    "{opening} {app} will be able to read your Garmin data and add or change workouts on your watch.":
-        "{opening} {app} 앱이 회원님의 Garmin 데이터를 읽고 워치의 워크아웃을 추가하거나 변경할 수 있게 돼요.",
-    "{app} is an AI assistant, made by {maker}. It reads your Garmin data only to answer what you ask it, and "
-    "Daash never uses your data to train AI.":
-        "{app}: {maker}에서 만든 AI 어시스턴트예요. 질문에 답하기 위해서만 Garmin 데이터를 읽으며, Daash는 "
-        "회원님의 데이터를 AI 학습에 사용하지 않아요.",
+    "{opening} {app} can read your Garmin data and add or change workouts on your watch.":
+        "{opening} {app} 앱이 Garmin 데이터를 읽고 워치의 워크아웃을 추가하거나 변경할 수 있어요.",
+    "{app} is an AI assistant, made by {maker}. Daash never uses your data to train AI.":
+        "{app}: {maker}에서 만든 AI 어시스턴트예요. Daash는 회원님의 데이터를 AI 학습에 사용하지 않아요.",
+    "Not showing as connected in the Claude app? Connect from claude.ai on a computer, and it works on your phone too.":
+        "Claude 앱에 연결된 것으로 보이지 않나요? 컴퓨터에서 claude.ai로 연결하면 휴대폰에서도 사용할 수 있어요.",
     "AI Transparency Statement": "AI 투명성 성명",
     "Access goes back to {host} only.": "접근 권한은 다음 주소로만 전달돼요: {host}",
     "How did you hear about Daash?": "Daash를 어떻게 알게 되셨나요?",
