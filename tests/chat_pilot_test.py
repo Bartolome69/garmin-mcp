@@ -1016,6 +1016,39 @@ def _several_checks(client: Any, bart: dict[str, str]) -> None:
         {"action": "add", "workout_id": c["workout_id"], "date": soon}, {"action": "add", "workout_id": d["workout_id"], "date": soon}]}))
     check("a list with a workout to add has no such review: the app finishes it in Plan", "proposal" not in card, str(card)[:300])
 
+    # One move is the same (Dec 22): the app reviews and sends it, and the web app's Confirm still runs the stored call.
+    use_script([{"text": "Fine."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "what's on my plan"})
+    rows = {(str(x.get("workout_id")), str(x.get("date"))[:10]): x for w in SEEN_PLAN[-1]["weeks"] for x in w.get("sessions") or []}
+    one = rows[(str(c["workout_id"]), dd)]
+
+    def single(call: tuple) -> dict:
+        use_script([{"text": "", "tools": [call]}, {"text": "", "tools": [call]}, {"text": "Proposed."}])
+        got = events(client.post("/app/api/chat/send", headers=bart, json={"text": "change that one"}).text)
+        cards = [x for k, x in got if k == "pending"]
+        check("one change is one card", len(cards) == 1 and cards[0]["tool"] == call[0], str(got)[:400])
+        return cards[0]
+
+    card = single(("move_session", {"date": dd, "schedule_id": one["schedule_id"], "to": dc}))
+    view = card.get("proposal") or {}
+    check("a single move carries the app's review too", [(o["kind"], o["sessionId"], o["date"]) for o in view.get("ops") or []]
+          == [("remove", f"g{one['schedule_id']}", dd), ("add", f"g{one['schedule_id']}", dc)] and view["title"] == "1 session changes", str(view)[:400])
+    for i, o in enumerate(view["ops"]):
+        client.post("/app/api/v1/watch/ops", headers=bart, json={"id": f"{view['id']}@9:{i}", "kind": o["kind"], "session_id": o["sessionId"], "date": o["date"]})
+    r = client.post("/app/api/chat/action", headers=bart, json={"id": card["id"], "decision": "applied"})
+    now = {(s["date"], s["workoutId"]) for s in DEMO.scheduled}
+    check("sent from the app, it is moved once and the card settles", r.json().get("status") == "done"
+          and r.json()["message"].startswith("Changed from the app.") and (dc, int(c["workout_id"])) in now and len(DEMO.scheduled) == len(before), r.text)
+    use_script([{"text": "Fine."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "what's on my plan"})
+    rows = {(str(x.get("workout_id")), str(x.get("date"))[:10]): x for w in SEEN_PLAN[-1]["weeks"] for x in w.get("sessions") or []}
+    one = rows[(str(c["workout_id"]), dc)]
+    card = single(("unschedule_workout", {"schedule_id": one["schedule_id"], "date": dc}))
+    check("a single removal carries it too", [o["kind"] for o in (card.get("proposal") or {}).get("ops") or []] == ["remove"], str(card)[:400])
+    r = client.post("/app/api/chat/action", headers=bart, json={"id": card["id"], "decision": "confirm"})
+    check("and the web app's Confirm still runs the stored call", r.status_code == 200 and r.json()["status"] == "done"
+          and len(DEMO.scheduled) == len(before) - 1, r.text[:300])
+
 
 def _next_long_run() -> dict:
     """The demo plan's next long run from tomorrow on, as the last turn read it: a session a move can be checked against."""
