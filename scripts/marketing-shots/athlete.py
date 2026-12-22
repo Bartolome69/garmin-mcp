@@ -5,7 +5,7 @@ with a tune-up half marathon at the end of week 4 (1:21:33, 3:50/km, inside its 
 This week: Monday's strength was missed, Tuesday's intervals are done, today is an easy run, and
 Thursday's tempo, Saturday's strides and Sunday's long run are ahead.
 
-It is tests/demo_garmin.py's stand-in for Garmin with a different calendar, so every screen is
+It is garmin_mcp/demo/garmin.py's stand-in for Garmin with a different calendar, so every screen is
 drawn by the real server from workouts its own builder made. Nothing here reaches Garmin.
 """
 

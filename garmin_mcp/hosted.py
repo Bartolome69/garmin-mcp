@@ -45,7 +45,7 @@ from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Re
 from . import analytics, clock, backfill, crews, geo, hooks, i18n, oauth, official, official_data, preview, push, signup_guard, store, support_mail, telemetry, tracing, weekly, welcome
 from . import backupwatch, garmin_cache, drain, gate as _gate_mod, memwatch, providers, stackwatch, uptime
 from . import heard as heard_mod
-from . import day_ranges, support, tools_v2
+from . import day_ranges, review_demo, support, tools_v2
 from . import app as app_routes
 from . import server as server_mod
 from .bounded import BoundedDict, BoundedSet
@@ -5817,6 +5817,17 @@ async def _connect_attempt(request: Request, form: Any, email: str, password: st
             f"<div class=err>{T('Email and password required.')}</div>" + _try_again(flow),
             400,
         )
+
+    if review_demo.is_review_email(email):
+        # The store reviewers' demo account (review_demo.py): never sent to Garmin.
+        if not review_demo.matches(email, password):
+            _failed("bad_credentials", email, request=request, flow=flow, review_demo=True)
+            return page(
+                T("Sign in to Garmin"),
+                f"<div class=err>{T('That password didn&rsquo;t work.')}</div>" + _try_again(flow),
+                401,
+            )
+        return _finish(request, review_demo.client(), email, flow, took={"review_demo": True})
 
     left = _pause_left()
     if left:

@@ -3,8 +3,8 @@
 GARMIN_MCP_FAKE_GARMIN=load makes every Garmin session use this instead of
 Garmin: each read waits a random 1-30 seconds (GARMIN_FAKE_LATENCY="1,30")
 and 2% answer as Garmin's rate limit does (GARMIN_FAKE_429=0.02). Answers
-come from tests/fake_garmin.py when the checkout has it (realistic shapes),
-otherwise a small generic answer. scripts/loadtest.py drives a server running
+come from demo/fake.py (realistic shapes), or failing that
+a small generic answer. scripts/loadtest.py drives a server running
 this.
 
 It refuses to switch on in the production app, whatever the environment says.
@@ -52,7 +52,7 @@ class _Generic:
 
 def build(**_kwargs: Any) -> Any:
     try:
-        from tests.fake_garmin import FakeGarmin  # the checkout's realistic answers
+        from .demo.fake import FakeGarmin  # realistic answers
         inner: Any = FakeGarmin()
     except Exception:  # noqa: BLE001 - not in the image: generic answers
         inner = _Generic()
