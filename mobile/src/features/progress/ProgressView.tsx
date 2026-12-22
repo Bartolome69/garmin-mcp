@@ -14,6 +14,7 @@
 // but the chart's "now" marks.
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import Svg, { Circle, Polyline } from 'react-native-svg';
 
 import { mmss, shortDate } from '../../domain/format';
 import { distance, paceSeconds, unitText } from '../../domain/units';
@@ -35,8 +36,9 @@ import { LoadChart, LoadLegend } from './LoadChart';
 import { PlanStrip } from './PlanStrip';
 import {
   driftLine, easyHeadline, km1, peakKmWords, EMPTY_WORDS, FITNESS_TABS, fitnessTabs, longHeadline, qualityHeadline,
-  type EstimateVM, type Fitness, type FitnessTab, type GarminEstimateVM, type LoadVM, type ProgressVM, type RecordRow, type Tile, type VolumeVM,
+  type EstimateVM, type Fitness, type FitnessTab, type GarminEstimateVM, type LoadVM, type ProgressVM, type RecordRow, type Tile, type TileViz as TileVizVM, type VolumeVM,
 } from './model';
+import { diffWords } from './tiles';
 import { VolumeChart, VolumeLegend } from './VolumeChart';
 
 /** Which sections start open: none, or (a deep link, the "-open" boards) every collapsible one with a Fitness tab chosen. */
@@ -191,19 +193,59 @@ function Tiles({ tiles }: { tiles: Tile[] }) {
       {tiles.map((t) => {
         const f = tileFigures(t, miles);
         return (
-          <Card key={t.key} testID={`tile-${t.key}`} style={{ flexGrow: 1, flexBasis: '40%', minWidth: 140, gap: 4 }}>
-            <View accessible accessibilityLabel={unitText(t.spoken)} style={{ gap: 4 }}>
+          <Card key={t.key} testID={`tile-${t.key}`} style={{ flexGrow: 1, flexBasis: '40%', minWidth: 140, gap: 6 }}>
+            <View accessible accessibilityLabel={unitText(t.spoken)} style={{ gap: 6 }}>
               <Text variant="t12" tone="text2">{t.label}</Text>
-              <Text variant="t20" numeric>
+              <Text variant="t28" tone={t.tone === 'warn' ? 'warn' : 'text'} numeric>
                 {f.value}
                 {f.of || f.unit ? <Text variant="t15" tone="text2" numeric>{` ${[f.of, f.unit].filter(Boolean).join(' ')}`}</Text> : null}
               </Text>
               {t.sub ? <Text variant="t12" tone="text2" numeric>{t.sub}</Text> : null}
+              {t.diff ? <Text testID={`tile-${t.key}-diff`} variant="t12" tone="muted" numeric own>{diffWords(t.diff, miles)}</Text> : null}
+              {t.viz ? <TileViz v={t.viz} /> : null}
+              {t.note ? <Text testID={`tile-${t.key}-note`} variant="t12" tone={t.note.tone === 'good' ? 'good' : t.note.tone === 'warn' ? 'warn' : 'text'}>{t.note.text}</Text> : null}
             </View>
           </Card>
         );
       })}
     </View>
+  );
+}
+
+/** A tile's small picture: decoration, the tile's words say what it shows. */
+function TileViz({ v }: { v: TileVizVM }) {
+  const t = useTheme();
+  if (v.kind === 'split') {
+    return (
+      <View testID="tile-viz-split" style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: t.colors.line }}>
+        <View style={{ flex: v.easy, backgroundColor: t.sessionType.easy }} />
+        <View style={{ flex: v.mid, backgroundColor: t.colors.button }} />
+        <View style={{ flex: v.hard, backgroundColor: t.sessionType.quality }} />
+      </View>
+    );
+  }
+  if (v.kind === 'bars') {
+    const fill = { long: t.sessionType.long, over: t.colors.warn, race: t.colors.button, hard: t.sessionType.quality, none: t.colors.line };
+    return (
+      <View testID="tile-viz-bars" style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 30 }}>
+        {v.bars.map((b, i) => (
+          <View key={i} style={{ flex: 1, height: Math.max(3, Math.round(b.h * 30)), borderRadius: 2, backgroundColor: fill[b.is] }} />
+        ))}
+      </View>
+    );
+  }
+  const w = 140, h = 28;
+  const lo = Math.min(...v.points), hi = Math.max(...v.points);
+  const span = hi - lo || 1;
+  const pts = v.points.map((p, i) => [2 + (i * (w - 4)) / (v.points.length - 1), h - 3 - ((p - lo) / span) * (h - 6)]);
+  const color = v.tone === 'good' ? t.colors.good : v.tone === 'warn' ? t.colors.warn : t.colors.muted;
+  const [lx, ly] = pts[pts.length - 1];
+  return (
+    <Svg testID="tile-viz-spark" width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
+      <Polyline points={pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')} fill="none" stroke={color} strokeWidth={2}
+        strokeLinejoin="round" strokeLinecap="round" />
+      <Circle cx={lx} cy={ly} r={3} fill={color} />
+    </Svg>
   );
 }
 
