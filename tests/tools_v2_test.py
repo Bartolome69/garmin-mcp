@@ -276,6 +276,91 @@ def test_unschedule() -> None:
           and again.get("already_off") is True, again)
 
 
+def test_move_workouts() -> None:
+    """Dec 22: many calendar changes in one call: checked first, new day on before the old comes off."""
+    base = date.today() + timedelta(days=400)   # clear of the demo plan
+    day = lambda n: (base + timedelta(days=n)).isoformat()  # noqa: E731
+    make = lambda name: FAKE.upload_workout({"workoutName": name, "sportType": {"sportTypeKey": "running"}})["workoutId"]  # noqa: E731
+    easy, tempo, gym, spare = make("Easy 8k"), make("Tempo 6k"), make("Gym A"), make("Spare 5k")
+    FAKE.schedule_workout(easy, day(0))
+    FAKE.schedule_workout(tempo, day(2))
+    strides = FAKE.schedule_workout(gym, day(2))["workoutScheduleId"]
+    for n in (7, 9, 11):
+        FAKE.schedule_workout(gym, day(n))
+    server.session.forget()
+    mine = {easy, tempo, gym, spare}
+    on = lambda: sorted((s["date"], s["workoutId"]) for s in FAKE.scheduled if s["workoutId"] in mine)  # noqa: E731
+    before = on()
+
+    bad = run(server.move_workouts([{"date": day(0), "to": day(1)}, {"date": day(2), "to": day(3)}]))
+    check("move: a day with two workouts stops it all, with its candidates, and nothing has moved",
+          "Nothing was changed" in bad.get("error", "") and bad["problems"][0]["change"] == 2
+          and {c["name"] for c in bad["problems"][0]["candidates"]} == {"Tempo 6k", "Gym A"} and on() == before, bad)
+    for name, changes in (("an empty day", [{"date": day(0), "to": day(1)}, {"date": day(5), "to": day(6)}]),
+                          ("no day at all", [{"to": day(6)}]), ("a bad date", [{"date": "someday", "to": day(6)}]),
+                          ("a bad id", [{"workout_id": "x", "to": day(6)}]), ("not an object", ["Monday"]),
+                          ("the same one twice", [{"date": day(0), "to": day(1)}, {"date": day(0), "to": day(3)}]),
+                          ("a day it's already on", [{"workout_id": gym, "to": day(7)}]), ("nothing", []),
+                          ("too many", [{"date": day(0), "to": day(1)}] * 101)):
+        got = run(server.move_workouts(changes))
+        check(f"move: {name} is an error and changes nothing", "error" in got and on() == before, got)
+
+    # A swap, one off by schedule_id, one put on: one call.
+    got = run(server.move_workouts([
+        {"date": day(0), "to": day(2)}, {"date": day(2), "name": "tempo", "to": day(0)},
+        {"date": day(2), "schedule_id": strides}, {"workout_id": spare, "to": day(4)}]))
+    check("move: a swap, a removal and an addition in one call", "error" not in got and got["changed"] == 4
+          and on() == sorted([(day(0), tempo), (day(2), easy), (day(4), spare), (day(7), gym), (day(9), gym), (day(11), gym)]),
+          (got, on()))
+    check("move: the answer says it's on the watch, once, and asks for the plan once at the end",
+          got["note"].count(server.ON_WATCH) == 1 and "get_plan" in got["note"] and got["first_day"] == day(0), got)
+
+    again = run(server.move_workouts([{"date": day(9), "name": "easy", "to": day(2)}]))
+    check("move: the same move asked again is done, not an error or a second copy",
+          "error" not in again and again.get("already_done") == 1 and again["changed"] == 0, again)
+
+    # One workout on several dates, each moved on to the next one's day: 7, 9, 11 -> 9, 11, 13.
+    writes = len(FAKE.unscheduled)
+    got = run(server.move_workouts([{"date": day(7), "to": day(9)}, {"date": day(9), "to": day(11)},
+                                    {"date": day(11), "to": day(13)}]))
+    check("move: a repeated workout shifted along its own dates ends up on the right ones, with one real change",
+          [d for d, w in on() if w == gym] == [day(9), day(11), day(13)] and len(FAKE.unscheduled) == writes + 1, (got, on()))
+
+    # A plan's worth: four at a time, all there.
+    ids = [make(f"Run {n}") for n in range(40)]
+    for n, wid in enumerate(ids):
+        FAKE.schedule_workout(wid, day(30 + n))
+    server.session.forget()
+    FAKE.delay, FAKE.most_in_flight = 0.01, 0
+    try:
+        got = run(server.move_workouts([{"date": day(30 + n), "to": day(31 + n)} for n in range(40)]))
+    finally:
+        FAKE.delay = 0.0
+    where = {s["workoutId"]: s["date"] for s in FAKE.scheduled}
+    check("move: forty sessions a day later in one call, at most four writes at once",
+          got.get("changed") == 40 and [where[w] for w in ids] == [day(31 + n) for n in range(40)]
+          and 1 < FAKE.most_in_flight <= 4, (got.get("error"), FAKE.most_in_flight))
+
+    # Garmin refuses one removal: that session is put back as it was, the rest go through.
+    real = FAKE.unschedule_workout
+    stuck = next(s["id"] for s in FAKE.scheduled if s["workoutId"] == ids[0])
+
+    def refuse(sid):
+        if int(sid) == stuck:
+            raise RuntimeError("no")
+        return real(sid)
+
+    FAKE.unschedule_workout = refuse
+    try:
+        got = run(server.move_workouts([{"date": day(31), "to": day(90)}, {"date": day(32), "to": day(91)}]))
+    finally:
+        del FAKE.unschedule_workout
+    dates = lambda w: [s["date"] for s in FAKE.scheduled if s["workoutId"] == w]  # noqa: E731
+    check("move: one that fails is where it was, the others have moved, and the answer says which",
+          "1 of 2" in got.get("error", "") and dates(ids[0]) == [day(31)] and dates(ids[1]) == [day(91)]
+          and got["failed"][0]["from"] == day(31) and got["changed"] == 1, (got, dates(ids[0]), dates(ids[1])))
+
+
 def test_session_not_found() -> None:
     calls = []
 
@@ -488,6 +573,75 @@ def test_activity_answer_kept() -> None:
           set(trimmed) == {"summary", "splits"}, trimmed)
     fresh = {**old, "summary": {"start_local": date.today().isoformat() + " 07:00"}}
     check("run details: this week's run keeps them", set(server._trimmed(dict(fresh))) == set(fresh))
+
+
+def test_run_reviews_together() -> None:
+    """Dec 22: what surrounds a run is read side by side, and runs reviewed together share one list."""
+    runs = [a for a in run(server.get_activities(limit=20))["activities"] if "run" in str(a.get("type"))][:5]
+    ids = [a["activity_id"] for a in runs]
+    token = _person("reviews@example.com")
+    lists: list[tuple[str, str]] = []
+    now, most = [0], [0]
+    lock = threading.Lock()
+    kept = {n: getattr(FAKE, n) for n in ("get_activities_by_date", "get_activity_weather", "get_activity_gear",
+                                             "get_activity")}
+    spot = {"startLatitude": 51.5, "startLongitude": -0.1, "endLatitude": 51.5, "endLongitude": -0.1}
+
+    def placed(activity_id):
+        """A run with a start on the map, without which no earlier outings are looked for."""
+        found = kept["get_activity"](activity_id)
+        return {**found, "summaryDTO": {**found["summaryDTO"], **spot}}
+
+    def placed_list(*a, **k):
+        """Newest first, as Garmin lists them."""
+        rows = [{**row, **spot} for row in kept["get_activities_by_date"](*a, **k)]
+        return sorted(rows, key=lambda row: row["startTimeLocal"], reverse=True)
+
+    reads = {**kept, "get_activity": placed, "get_activities_by_date": placed_list}
+
+    def slow(name):
+        def read(*a, **k):
+            with lock:
+                now[0] += 1
+                most[0] = max(most[0], now[0])
+                if name == "get_activities_by_date":
+                    lists.append((a[0], a[1]))
+            time.sleep(0.05)
+            try:
+                return reads[name](*a, **k)
+            finally:
+                with lock:
+                    now[0] -= 1
+        return read
+
+    async def all_at_once(wanted):
+        bound = session_mod.use_session(session_mod.GarminSession(tokenstore="x", owner=token))
+        session_mod.current_session()._client = FAKE
+        try:
+            return await asyncio.gather(*(server._activity_details(i, together=True) for i in wanted))
+        finally:
+            session_mod.reset_session(bound)
+
+    for n in kept:
+        setattr(FAKE, n, slow(n))
+    try:
+        answers = run(all_at_once(ids))
+        asked = list(lists)
+        alone = run(server._activity_details(ids[0]))
+    finally:
+        for n, fn in kept.items():
+            setattr(FAKE, n, fn)
+    check("run reviews: five at once all answer", len(answers) == 5
+          and [a.get("activity_id") for a in answers] == ids, [list(a)[:3] for a in answers])
+    check("run reviews: the reads around a run go side by side", most[0] > 1, most)
+    check("run reviews: no stretch of the half year is asked for twice", asked and len(asked) == len(set(asked)),
+          sorted(asked))
+    since = min(date.fromisoformat(a) for a, _ in asked)
+    check("run reviews: the half year is covered", since <= date.today() - server.SAME_ROUTE_LOOKBACK, since)
+    check("run reviews: earlier outings of the route are found", "same_route" in str(answers[0]), list(answers[0]))
+    check("run reviews: the same answer as reading one long list",
+          {k: v for k, v in answers[0].items() if k != "warnings"} == {k: v for k, v in alone.items() if k != "warnings"},
+          [k for k in set(alone) | set(answers[0]) if alone.get(k) != answers[0].get(k)])
 
 
 # --------------------------------------------------------------------------
@@ -707,8 +861,9 @@ def test_range_edge_cases() -> None:
 if __name__ == "__main__":
     for test in (test_days_between, test_range_equals_per_day, test_args_shape, test_loop_guard, test_burst_guard, test_day_budget, test_session_retry_errors,
                  test_session_not_found, test_remove_plan_twice, test_remove_plan_after_garmin_app_delete,
-                 test_unschedule, test_create_plan_inputs_and_questions, test_strength_and_update,
+                 test_unschedule, test_move_workouts, test_create_plan_inputs_and_questions, test_strength_and_update,
                  test_previous_failures_now_answer, test_create_plan_speed, test_activity_answer_kept,
+                 test_run_reviews_together,
                  test_end_to_end, test_one_flag_request_an_hour, test_range_edge_cases):
         try:
             test()

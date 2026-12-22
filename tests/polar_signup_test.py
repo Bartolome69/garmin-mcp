@@ -165,7 +165,8 @@ def main() -> int:
     page = c.get(f"/connect?flow={quote(flow)}&pick=1").text
     f = quote(flow, safe="")
     check("in that browser, the watch list sends Polar straight to Polar's sign-in, says it can't send workouts",
-          "Which device do you use?" in page and f'href="/polar/signup?flow={f}"' in page
+          "Which device do you use?" in page and f'href="/connect/pick/polar?flow={f}"' in page
+          and c.get(f"/connect/pick/polar?flow={quote(flow)}").headers.get("location") == f"/polar/signup?flow={f}"
           and "/connect/watch/polar" not in page and "Daash reads; can&rsquo;t send workouts" in page, page[-1800:])
     check("COROS still says Coming soon here (Intervals.icu not on)", "Coming soon" in page)
     check("another browser still sees nothing", "Which device do you use?" not in client().get(f"/connect?flow={quote(flow)}").text)
@@ -231,7 +232,7 @@ def main() -> int:
     STAND_IN.revoked_tokens.clear()
     settings("open")
     check("open: everyone's watch list offers Polar's sign-in",
-          "/polar/signup" in client().get(f"/connect?flow={quote(flow)}&pick=1").text)
+          "/connect/pick/polar" in client().get(f"/connect?flow={quote(flow)}&pick=1").text)
     settings("invite", "recharge-9")
 
     print("what a Polar account reads")

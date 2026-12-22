@@ -89,6 +89,7 @@ at `python -m garmin_mcp` over stdio.
 | `update_workout(workout_id, name, steps, sport, description)` | Changes a workout in place. Same id, so dates it is scheduled on stay scheduled and the watch gets the new version at the next sync |
 | `schedule_workout(workout_id, date)` | Puts a workout on a date, which is what syncs it to the watch |
 | `unschedule_workout(date, schedule_id)` | Takes a workout off a day. Reversible — the workout itself is kept |
+| `move_workouts(changes)` | Moves, swaps, adds or takes off any number of calendar workouts in one call. Everything is checked first, so a mistake changes nothing |
 | `delete_workout(workout_id, confirm)` | Deletes a workout. The first call only reads its name back; removing it needs a second call quoting that name |
 | `create_plan(goal, sessions, label)` | Builds and schedules a whole training block in one call. Every session is validated first, so a mistake fails the call without leaving half a plan behind. Each workout is named with a short plan code, "Threshold 5x1k · HM", which is how the plan is found again; nothing about it is stored outside Garmin |
 | `get_plan(label)` | The plan week by week, each session done, done on another day, missed, today or ahead, with completion so far, the next session, and what slipped in the last week. In Claude, ChatGPT and VS Code it also opens as an interactive plan view in the chat |

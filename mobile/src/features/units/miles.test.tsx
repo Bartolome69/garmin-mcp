@@ -115,7 +115,10 @@ describe(`Progress for a runner on miles on ${os}`, () => {
     const tile = screen.getByTestId('tile-longest');
     expect(tile).toHaveTextContent(new RegExp(`${(Math.round((km.km! / 1.609344) * 10) / 10)} mi`));
     expect(within(tile).queryByText(/km/)).toBeNull();
-    expect(screen.getByTestId('tile-week')).toHaveTextContent(/ mi/);
+    const avg = screen.getByTestId('tile-average');
+    expect(avg).toHaveTextContent(/\/mi/);
+    expect(screen.getByTestId('tile-average-diff')).toHaveTextContent(/^vs the 4 weeks before: \d+ s\/mi (quicker|slower)/);
+    expect(within(avg).queryByText(/km/)).toBeNull();
   });
   it('the volume chart is spoken in miles, and in km as before', () => {
     const v = vm().volume!;
