@@ -9,7 +9,7 @@
 <meta property="og:description" content="Exactly what the hosted Garmin connector stores, where it lives, who else can see your training data, and how to delete all of it.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://garmin.daash.run/">
-<meta property="og:site_name" content="Garmin for Claude">
+<meta property="og:site_name" content="Daash">
 <!-- Absolute URL: Slack, iMessage and the rest will not resolve a relative one.
      Cache-busted, because every platform caches previews aggressively. -->
 <meta property="og:image" content="https://garmin.daash.run/og.png?v=1">
@@ -303,14 +303,17 @@
       way asks for your Garmin email and password on Daash&rsquo;s own page.
       The other sends you to Garmin&rsquo;s own sign-in page, and Daash never
       sees the password. Here is what each one keeps, and how to delete it.
+      The same goes for the Daash app, on the web, iPhone and Android, and
+      for <a href="#providers">Intervals.icu, Suunto and Polar</a>, which you
+      can connect instead of Garmin.
     </p>
-    <p class="stamp">Last updated 18 November 2026</p>
+    <p class="stamp">Last updated 20 December 2026</p>
 
     <dl class="facts">
       <div><dt>Password</dt><dd>Never stored, anywhere</dd></div>
       <div><dt>Kept</dt><dd>Encrypted session tokens</dd></div>
       <div><dt>Sold or shared</dt><dd>Never, to anyone</dd></div>
-      <div><dt>AI</dt><dd>Only the assistant you choose. Never used to train AI. <a href="#ai">How</a></dd></div>
+      <div><dt>AI</dt><dd>The assistant you choose, and the app&rsquo;s Coach once you agree. Never used to train AI. <a href="#ai">How</a></dd></div>
     </dl>
   </header>
 
@@ -508,14 +511,58 @@
     </div>
   </section>
 
+  <section id="coach">
+    <h2>The Coach in the Daash app</h2>
+    <div class="stack">
+      <p class="small">
+        The Daash app has a Coach you can chat with about your training. It is
+        the one part of Daash that uses an AI model itself, so it asks first.
+        Before your first message, the app says what the Coach sends and who
+        gets it, and nothing is sent until you choose <strong>Agree and
+        continue</strong>. Choose <strong>Not now</strong> and the rest of the
+        app works as before.
+      </p>
+      <p class="small">
+        <strong>What it sends, and to whom.</strong> To answer you, the Coach
+        sends your messages, and the training data it reads to answer them, to
+        <a href="https://www.anthropic.com/legal/privacy">Anthropic</a>,
+        whose Claude model writes the replies. That data is your plan, your
+        recent runs and their splits, heart rate, sleep, readiness and fitness
+        markers, how you said a run felt, and what you asked the Coach to
+        remember. Once you have agreed, the iPhone and Android app also asks it
+        for the one or two sentences it shows on Today, a planned session and a
+        run, from the figures already on that screen. Anthropic handles this
+        under its
+        <a href="https://www.anthropic.com/legal/commercial-terms">commercial terms</a>,
+        which don&rsquo;t allow it to train its models on what Daash sends.
+      </p>
+      <p class="small">
+        <strong>What Daash keeps.</strong> Your conversation (above), kept for 90
+        days. What the Coach knows about you: the lines it saved or you added,
+        such as your goal race or the days you can run, until you remove them
+        in You. How you said a run felt, kept with that run. And your answer to
+        the question above, with its date, so it is asked only once on the web
+        and on your phone.
+      </p>
+      <p class="small">
+        <strong>Turning it off.</strong> In the iPhone or Android app, open You,
+        then Privacy. On the web, open You, then The Coach and AI. Once it&rsquo;s
+        off, nothing more goes to Anthropic, and the Coach asks again before
+        your next message. Deleting your account deletes all of the above.
+      </p>
+    </div>
+  </section>
+
   <section id="ai">
     <h2>AI Transparency Statement</h2>
     <div class="stack">
       <p class="small">
-        <strong>Which AI systems process your Garmin data.</strong> Only the
+        <strong>Which AI systems process your training data.</strong> The
         assistant you connect Daash to: Claude, made by Anthropic; ChatGPT,
-        made by OpenAI; Gemini, made by Google; or Grok, made by xAI. Daash runs
-        no AI model of its own.
+        made by OpenAI; Gemini, made by Google; or Grok, made by xAI. And, only
+        if you agree to it, the Coach in the Daash app, which uses Claude, made
+        by Anthropic (<a href="#coach">above</a>). Daash trains no AI model of
+        its own.
       </p>
       <p class="small">
         <strong>What for, and when.</strong> To answer your questions about your
@@ -535,10 +582,11 @@
         session.
       </p>
       <p class="small">
-        <strong>Nowhere else.</strong> Daash&rsquo;s own features, such as the
-        Daash app, the app&rsquo;s plan builder and the Monday email, work
-        from fixed rules, not AI. Your Garmin data goes to an AI system only
-        when you ask your assistant something.
+        <strong>Nowhere else.</strong> Daash&rsquo;s other features, such as the
+        app&rsquo;s Today, Plan and run screens, the plan builder and the Monday
+        email, work from fixed rules, not AI. Your training data goes to an AI
+        system only when you ask your assistant something, or use the Coach
+        after agreeing to it.
       </p>
       <p class="small">
         <strong>Kept up to date.</strong> This statement changes when the law
@@ -578,6 +626,16 @@
         through, which sees nothing it can read (see above).</span></li>
       <li><span><strong>Anthropic, OpenAI, Google or xAI</strong>, whichever
         assistant you connect, which receives what you ask for in your chat.</span></li>
+      <li><span><strong>Anthropic</strong>, for the Coach in the Daash app, only
+        after you agree, which receives what the Coach sends to answer you
+        (<a href="#coach">above</a>).</span></li>
+      <li><span><strong>Intervals.icu, Suunto or Polar</strong>, only if you
+        connect one, where your data comes from (and, for Intervals.icu, where
+        workouts go).</span></li>
+      <li><span><strong>Expo</strong>, which delivers updates to the iPhone and
+        Android app. Your phone asks it for the latest version of the app,
+        which tells it your phone&rsquo;s address and the app&rsquo;s version,
+        and nothing about you or your training.</span></li>
       <li><span><strong>PostHog</strong>, on its European servers, which
         records the usage moments described below. Your email address is kept
         once, on your profile there, so I can tell who is who; the individual
@@ -590,6 +648,59 @@
         carries each one to your phone, encrypted so that only your phone can
         read it.</span></li>
     </ul>
+  </section>
+
+  <section id="providers">
+    <h2>Connecting Intervals.icu, Suunto or Polar</h2>
+    <div class="stack">
+      <p class="small">
+        You can connect one of these instead of Garmin, or as well as it. Each
+        one is approved on that service&rsquo;s own sign-in page, so Daash
+        never sees your password there. Daash keeps your sign-in to it, encrypted
+        (the tokens it issued, or the API key Intervals.icu gives), your account
+        number there, and whether the connection is working.
+      </p>
+      <p class="small">
+        Intervals.icu and Polar are read when you ask something, and the answer
+        is gone when the request ends, as with a password Garmin connection.
+        The workouts Daash builds for an Intervals.icu account are kept here,
+        and the days they are on go to your Intervals.icu calendar, which sends
+        them to your watch. Suunto sends Daash your workouts, nights and daily
+        totals as your watch syncs, and Daash keeps them encrypted, as the
+        Garmin connection made on Garmin&rsquo;s page does, so reading them
+        costs Suunto nothing.
+      </p>
+      <p class="small">
+        Disconnecting one in the app deletes its sign-in and everything Daash
+        kept from it. Deleting your account does too.
+      </p>
+    </div>
+  </section>
+
+  <section id="phone">
+    <h2>The iPhone and Android app</h2>
+    <div class="stack">
+      <p class="small">
+        The app keeps a copy of your plan, your recent runs and your Coach
+        conversation on the phone, so it opens without a connection. Your
+        sign-in is kept in the phone&rsquo;s own secure storage. Signing out
+        removes all of it from the phone.
+      </p>
+      <p class="small">
+        The app reports a few moments to PostHog, the same way the website
+        does: that it was opened for the first time, a sign-in started and how
+        it ended, each onboarding step reached, which tab or screen was opened,
+        that a workout was sent to your watch and whether it worked, and that a
+        message was sent to the Coach. Never the words, your training data or
+        your location. Until you sign in these carry a random number made by
+        the app, which signing in joins to your account.
+      </p>
+      <p class="small">
+        Delete your account from the app: open You, then Privacy, then
+        <strong>Delete account</strong>. It deletes the same as the web app
+        does (<a href="#delete">below</a>).
+      </p>
+    </div>
   </section>
 
   <section>
@@ -801,11 +912,12 @@
     </div>
   </section>
 
-  <section>
+  <section id="delete">
     <h2>Getting rid of it</h2>
     <div class="stack">
       <p class="small">
-        Delete the account in the Daash app. Open
+        Delete the account in the Daash app. In the iPhone or Android app, open
+        You, then Privacy, then <strong>Delete account</strong>. On the web, open
         <a href="https://mcp.garmin.daash.run/app/#/you">mcp.garmin.daash.run/app/#/you</a>.
         If you are not already signed in, enter the email the account is under
         and the 6-digit code Daash sends. You do not need Claude or ChatGPT
@@ -814,8 +926,10 @@
         That deletes your row (the encrypted Garmin session, your email, the
         fingerprint on that row, timestamps, markers and weekly counts), the
         sign-in tokens held for Claude, ChatGPT and the app, your place in any
-        crew with everything it kept, and the address of any phone it sent
-        notifications to. If the account was connected on Garmin&rsquo;s own
+        crew with everything it kept, the address of any phone it sent
+        notifications to, your Coach conversation, what the Coach knows and
+        your answer about its AI, and any Intervals.icu, Suunto or Polar
+        connection with everything kept from it. If the account was connected on Garmin&rsquo;s own
         page, it also deletes that link and the summaries, workouts and
         schedules Daash kept, and tells Garmin the link is gone. The connection
         stops working immediately.
@@ -899,8 +1013,8 @@
     <div class="stack">
       <p class="small">
         This is a personal project run by Bart Etcheverry, in the UK. It is not
-        affiliated with, endorsed by, or connected to Garmin, Anthropic, OpenAI,
-        Google or xAI. It reaches Garmin through the same private interface the Garmin
+        affiliated with, endorsed by, or connected to Garmin, Intervals.icu,
+        Suunto, Polar, Anthropic, OpenAI, Google or xAI. It reaches Garmin through the same private interface the Garmin
         Connect website uses, which is why it can break when Garmin changes
         something, and is moving onto Garmin&rsquo;s official developer
         programme (above).
