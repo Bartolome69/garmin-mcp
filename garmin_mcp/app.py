@@ -2246,8 +2246,8 @@ async def you_payload() -> dict[str, Any]:
         ]),
         ("Account", [
             row("Email", email or (user.email_masked if user else None)),
-            row("Send feedback", "Tell us what's up", action="feedback",
-                sub="About the app, the Coach, a bug or an idea. We read every message."),
+            row("Send feedback", "Tell me what's up", action="feedback",
+                sub="About the app, the Coach, a bug or an idea. I read every message."),
             row("Home screen app", "Get a code", action="pair",
                 sub="Signed in here but not on the app on your home screen? Type the code there."),
             row("Sign out", action="signout"),
@@ -3513,7 +3513,7 @@ async def api_feedback(request: Request) -> Response:
         return _json({"error": "Write a few words first."}, 400)
     person = user.email_hash or token
     if (await store.store_async(store.feedback_sent_since, person, int(time.time()) - 86400)) >= FEEDBACK_PER_DAY:
-        return _json({"error": "That's five messages today. Thank you, we'll read them. Try again tomorrow."}, 429)
+        return _json({"error": "That's five messages today. Thank you, I'll read them. Try again tomorrow."}, 429)
     screen = str(body.get("screen") or "").strip().lower()
     screen = screen if FEEDBACK_SCREEN.fullmatch(screen) else None
     version = _app_version(request)

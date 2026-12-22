@@ -3582,7 +3582,7 @@ const FEEDBACK_TYPES = [["app", "App"], ["coach", "Coach"], ["bug", "Bug"], ["id
 function feedbackSheet() {
   const screen = screenName();
   sheet(`<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Send feedback</span>
-      <span class="meta" style="line-height:1.5">We read every message. We attach the app version and the screen you're on, and nothing from ${esc(SRC())}.</span></div>
+      <span class="meta" style="line-height:1.5">I read every message. I attach the app version and the screen you're on, and nothing from ${esc(SRC())}.</span></div>
     <div class="pills" role="group" aria-label="What is it about?">${FEEDBACK_TYPES.map(([v, l]) =>
       `<button type="button" class="pill ${v === "app" ? "red" : ""}" data-fb-type="${v}" aria-pressed="${v === "app"}">${l}</button>`).join("")}</div>
     <label class="field-label" for="fb-text">What's on your mind?</label>
@@ -3606,7 +3606,7 @@ function feedbackSheet() {
         await api("feedback", { method: "POST", body: JSON.stringify({ type, text: text.value.trim(), contact_ok: $("fb-contact").checked,
           screen, app_version: (BUILD || "web").slice(0, 20) }) });
         holder.querySelector(".sheet").innerHTML = `<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Thank you</span>
-          <span class="meta" style="line-height:1.5">We've got it, and we'll read it.</span></div><div class="pills"><button type="button" class="pill red" data-close>Close</button></div>`;
+          <span class="meta" style="line-height:1.5">I've got it, and I'll read it.</span></div><div class="pills"><button type="button" class="pill red" data-close>Close</button></div>`;
         holder.querySelectorAll("[data-close]").forEach((b) => { b.onclick = close; });
         const done = holder.querySelector("button"); if (done) done.focus();
       } catch (err) {
