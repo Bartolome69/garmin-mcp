@@ -37,17 +37,34 @@ const FOLLOWS = () => (onGarmin() ? "The watch follows." : `${CAL().replace(/^y/
 // How a session on that calendar reaches the wrist.
 const TO_WRIST = () => (onGarmin() ? "and your watch" : "which sends it on to your device when that's turned on there");
 function noteSource(d) { if (d && typeof d.source_name === "string" && d.source_name) store.set("daash.src", d.source_name); }
+// Dec 21: the browser's storage is the one copy of the sign-in, shared by every tab and the
+// installed window. It used to be read from this tab's memory first, so a tab that had renewed
+// once kept its own pair: when another tab renewed after it, the server retired that pair, and
+// this tab's next renewal was refused and signed every tab out (desktop, where links from the
+// chat open a new tab each time). Memory is only used when storage won't keep a value.
 const token = {
-  get access() { return memory.access || store.get("daash.access"); },
-  get refresh() { return memory.refresh || store.get("daash.refresh"); },
+  get access() { return memory.pinned ? memory.access : store.get("daash.access"); },
+  get refresh() { return memory.pinned ? memory.refresh : store.get("daash.refresh"); },
   save(t) {
-    memory.access = t.access_token; store.set("daash.access", t.access_token);
-    if (t.refresh_token) { memory.refresh = t.refresh_token; store.set("daash.refresh", t.refresh_token); }
+    memory.access = t.access_token;
+    if (t.refresh_token) memory.refresh = t.refresh_token;
+    const kept = keep("daash.access", t.access_token) && (!t.refresh_token || keep("daash.refresh", t.refresh_token));
+    // Storage refused it (private window, or full): this tab carries on from memory alone.
+    memory.pinned = !kept;
     // Survives sign-out, so this device keeps the returning sign-in order.
     store.set("daash.had_session", "1");
   },
-  clear() { delete memory.access; delete memory.refresh; store.drop("daash.access"); store.drop("daash.refresh"); store.drop("daash.pilot"); store.drop("daash.coach_q"); store.drop("daash.src"); cache.clear(); },
+  clear() { delete memory.access; delete memory.refresh; delete memory.pinned; store.drop("daash.access"); store.drop("daash.refresh"); store.drop("daash.pilot"); store.drop("daash.coach_q"); store.drop("daash.src"); cache.clear(); },
 };
+// Write one sign-in value and check it stuck. A full storage (screens kept for a quick open
+// take most of it) used to drop a renewed token silently and leave the old, retired one behind.
+function keep(k, v) {
+  store.set(k, v);
+  if (store.get(k) === v) return true;
+  try { cache.clear(); } catch { /* nothing kept yet */ }
+  store.set(k, v);
+  return store.get(k) === v;
+}
 
 // -- small helpers ------------------------------------------------------------
 
@@ -168,15 +185,53 @@ window.addEventListener("appinstalled", () => {
   if (card) card.remove();
 });
 
-async function refreshed() {
-  if (!token.refresh) return false;
-  const res = await fetch("/token", {
-    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: token.refresh, client_id: CLIENT_ID }),
-  });
-  if (!res.ok) return false;
-  token.save(await res.json());
-  return true;
+// Renew the sign-in after `refused` (the access token a request was turned away with).
+// True: there is a working token to try again with. False: the server refused the renewal for
+// good, so the person has to sign in again. Throws when Daash didn't answer: a restart or a
+// dropped connection is not a reason to sign anyone out (Dec 21: it used to be).
+// One renewal at a time across every tab (Web Locks), and none when another tab has already
+// renewed, so two tabs never spend the same refresh token against each other.
+let renewing = null;
+function refreshed(refused) {
+  if (!renewing) {
+    const run = () => renew(refused);
+    renewing = (navigator.locks ? navigator.locks.request("daash-renew", run) : run())
+      .finally(() => { renewing = null; });
+  }
+  return renewing;
+}
+async function renew(refused) {
+  if (token.access && token.access !== refused) return true;  // renewed already, here or in another tab
+  const spent = token.refresh;
+  if (!spent) return false;
+  let res;
+  try {
+    res = await fetch("/token", {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: spent, client_id: CLIENT_ID }),
+    });
+  } catch {
+    throw new Error("Daash didn't answer. Try again in a moment.");
+  }
+  if (res.ok) {
+    token.save(await res.json());
+    return true;
+  }
+  // Another tab renewed while this one was asking (a browser without Web Locks): use its pair.
+  if (token.refresh && token.refresh !== spent) return true;
+  if (res.status === 400 || res.status === 401) {
+    noteSignedOut("renewal_refused");
+    return false;
+  }
+  throw new Error("Daash didn't answer. Try again in a moment.");
+}
+// The app signing someone out by itself, so it shows up somewhere (Dec 21). No token by then,
+// so it goes the sign-in page's way.
+function noteSignedOut(reason) {
+  try {
+    fetch(API + "sign-in/event", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "app_signed_out", reason, tabs: navigator.locks ? "locked" : "unlocked", visitor: visitId() }) }).catch(() => {});
+  } catch { /* counting only */ }
 }
 
 class SignedOut extends Error {}
@@ -246,9 +301,10 @@ async function apiCall(path, options = {}, retry = true) {
   // One request per pull goes past the server's memory: the pulled screen's own.
   const pulled = !!pullFresh && !options.ahead && path.split(/[/?]/)[0] === pullFresh;
   if (pulled) pullFresh = null;
+  const sent = token.access;
   const res = await fetch(API + path, {
     ...options,
-    headers: { Authorization: `Bearer ${token.access}`, "X-Daash-Layout": desktop() ? "desktop" : "phone", ...clockHeaders(),
+    headers: { Authorization: `Bearer ${sent}`, "X-Daash-Layout": desktop() ? "desktop" : "phone", ...clockHeaders(),
       // Opened from the home screen rather than a browser tab (Nov 10: who keeps it).
       ...(homeScreen() ? { "X-Daash-Home": "1" } : {}),
       // Fetched ahead of a tap: not counted as a screen opened.
@@ -265,7 +321,8 @@ async function apiCall(path, options = {}, retry = true) {
   const units = res.headers.get("X-Daash-Units");
   if (units) setUnits(units === "mi");
   if (res.status === 401) {
-    if (retry && await refreshed()) return api(path, options, false);
+    if (retry && await refreshed(sent)) return api(path, options, false);
+    if (!retry) noteSignedOut("refused_after_renewal");
     token.clear();
     throw new SignedOut();
   }
@@ -5560,11 +5617,13 @@ async function chatReasonSubmit(e) {
 }
 
 async function chatPost(path, body, retry = true) {
+  const sent = token.access;
   const res = await fetch(API + path, { method: "POST", body: JSON.stringify(body),
-    headers: { Authorization: `Bearer ${token.access}`, "Content-Type": "application/json", Accept: "text/event-stream",
+    headers: { Authorization: `Bearer ${sent}`, "Content-Type": "application/json", Accept: "text/event-stream",
       "X-Daash-Layout": desktop() ? "desktop" : "phone", ...clockHeaders() } });
   if (res.status === 401) {
-    if (retry && await refreshed()) return chatPost(path, body, false);
+    if (retry && await refreshed(sent)) return chatPost(path, body, false);
+    if (!retry) noteSignedOut("refused_after_renewal");
     token.clear();
     throw new SignedOut();
   }
