@@ -143,8 +143,13 @@ check("the Korean fresh-link email opens the Daash 앱", "Daash 앱 열기" in w
 check("day 3's prompts are Korean", all(p in welcome.compose("d3_prompts", "Claude", "u", lang="ko")[1] for p in welcome.KO_PROMPTS))
 
 print("\nthe Coach")
-check("English has no language line", chat_pilot.language_line("en") == "" and chat_pilot.language_line("xx") == "")
-check("Korean gets one line: answer in the language they write in, Korean if they haven't written",
+check("everyone gets the language rule: theirs, whatever it is, and English only if they haven't written (Dec 22)",
+      all("in the language the runner writes in, whatever it is" in chat_pilot.language_line(x)
+          and "If they haven't written yet, use English" in chat_pilot.language_line(x) for x in ("en", "xx")))
+check("a language they ask for holds for every later reply, and the app's own English never changes it",
+      "in every later reply until they ask for another" in chat_pilot.language_line("en")
+      and "they never change the language you answer in" in chat_pilot.language_line("en"))
+check("Korean gets the same rule: answer in the language they write in, Korean if they haven't written",
       "language the runner writes in" in chat_pilot.language_line("ko") and "Korean" in chat_pilot.language_line("ko"))
 
 print()

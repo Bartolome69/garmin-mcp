@@ -97,11 +97,44 @@ class Intent:
     prefill: dict[str, Any] = field(default_factory=dict)
 
 
+# A race they've already run ("I finished my half, now build me a marathon plan") is not the one to build for.
+_BEHIND = re.compile(r"\b(?:ran|did|done|finished|completed|raced|after|since|following|from|last|previous)\W+(?:\w+\W+){0,3}$", re.IGNORECASE)
+_TO_PLAN = re.compile(rf"^(?:[- ]marathon)?\W+(?:training\W+)?{_PLAN}\b", re.IGNORECASE)
+_PLAN_TO = re.compile(rf"\b(?:{_PLAN}|train(?:ing)?(?: me)?|ready|prepare me|prep me|coach me|build(?: me)? up)\W+(?:for|to|towards?)\W+(?:\w+\W+){{0,3}}$",
+                      re.IGNORECASE)
+
+
 def _distance(said: str) -> tuple[str, float] | None:
+    """The distance to build for: the one the plan is asked for when several are named, never one already run
+    while another is there. The first in DISTANCES' order otherwise ("half marathon" is a half)."""
+    found: list[tuple[int, int, str, float]] = []
     for key, km, pattern in DISTANCES:
-        if re.search(pattern, said, re.IGNORECASE):
-            return key, km
-    return None
+        for m in re.finditer(pattern, said, re.IGNORECASE):
+            if not any(a < m.end() and m.start() < b for a, b, _, _ in found):
+                found.append((m.start(), m.end(), key, km))
+    if len({f[2] for f in found}) > 1:
+        asked = [f for f in found if _TO_PLAN.search(said[f[1]:]) or _PLAN_TO.search(said[:f[0]])]
+        found = asked or [f for f in found if not _BEHIND.search(said[:f[0]])] or found
+    return (found[0][2], found[0][3]) if found else None
+
+
+_THEIR_RACE = re.compile(r"\b(?:my|the|our) (?:\w+ )?(?:race|goal|event)\b", re.IGNORECASE)
+
+
+def from_plan(text: str, intent: Intent, race: Any) -> Intent:
+    """The same intent, starting from the plan's own goal race when the message says "my race" and names none.
+    `race` is one of the plan's (name, date, distance_km), or None. The words of the message always win."""
+    if intent.prefill or not isinstance(race, dict) or not race.get("date") or not _THEIR_RACE.search(text[:600]):
+        return intent
+    prefill: dict[str, Any] = {"date": str(race["date"])[:10]}
+    if race.get("name"):
+        prefill["name"] = str(race["name"])
+    km = race.get("distance_km")
+    near = next(((key, d) for key, d, _ in DISTANCES if km and key != "ultra" and abs(d - km) <= 0.3), None) \
+        or (("ultra", km) if km and km > 43 else None)
+    if near:
+        prefill.update(dist=near[0], km=near[1])
+    return Intent("race", intent.rule, prefill)
 
 
 def _month_no(word: str) -> int:

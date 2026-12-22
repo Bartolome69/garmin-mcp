@@ -44,6 +44,10 @@ HANDED_ON = [
     ("new goal date is 2027-03-14", "new_goal", {"date": "2027-03-14"}),
     ("my race moved to June 20", "new_goal", {"date": "2027-06-20"}),
     ("swap my plan for a 16 week marathon build", "race", {"dist": "marathon", "km": 42.2, "name": "Marathon"}),
+    # Two distances: the one the plan is for, never the one already run.
+    ("I finished my half, now build me a marathon plan", "race", {"dist": "marathon", "km": 42.2, "name": "Marathon"}),
+    ("After my marathon I want a 10k plan", "race", {"dist": "10k", "km": 10, "name": "10K"}),
+    ("I ran a 5k yesterday, build me a plan for a half marathon", "race", {"dist": "half", "km": 21.1, "name": "Half marathon"}),
     ("마라톤 계획 짜줘", "race", {"dist": "marathon", "km": 42.2, "name": "Marathon"}),
     ("4월 하프 마라톤 훈련 계획 만들어줘", "race", {"dist": "half", "km": 21.1, "name": "Half marathon", "month": "2027-04"}),
 ]
@@ -70,6 +74,19 @@ def main() -> int:
     for text in COACHS:
         got = coach_scope.plan_intent(text, TODAY)
         check(f"Coach's own: {text!r}", got is None, str(got))
+
+    # "My race" is the plan's own goal; a race the message names is never replaced by it.
+    race = {"name": "Harbour Half", "date": "2027-03-14", "distance_km": 21.1}
+    said = "build me a new plan for my race"
+    got = coach_scope.from_plan(said, coach_scope.plan_intent(said, TODAY), race)
+    check("my race: the plan's goal race, with its day and distance",
+          got.prefill == {"date": "2027-03-14", "name": "Harbour Half", "dist": "half", "km": 21.1}, str(got))
+    said = "build me a marathon plan for my race"
+    check("a distance the message names stays", coach_scope.from_plan(said, coach_scope.plan_intent(said, TODAY), race).prefill["dist"] == "marathon")
+    said = "Build me a 12 week block"
+    check("no race mentioned, none filled in", coach_scope.from_plan(said, coach_scope.plan_intent(said, TODAY), race).prefill == {})
+    said = "build me a new plan for my race"
+    check("no goal race in the plan, none filled in", coach_scope.from_plan(said, coach_scope.plan_intent(said, TODAY), None).prefill == {})
 
     # A day already past this year is next year's; a day that isn't one is nothing.
     check("a month already past means next year's", coach_scope.plan_intent("marathon plan for November", TODAY).prefill["month"] == "2027-11")

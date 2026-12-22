@@ -545,6 +545,12 @@ def notes_split_checks() -> None:
     check("no plan, and one that couldn't be read, give nothing",
           coach_memory.plan_facts({"weeks": []}, today) == [] and coach_memory.plan_facts({"error": "x"}, today) == [])
 
+    lines = chat_pilot._basis_lines(plan, today)
+    check("Coach is told which race the plan is for, that the next one is another, and the usual days",
+          len(lines) == 3 and "Spring Half" in lines[0] and '"My race"' in lines[0] and "Harbour 10K" in lines[1]
+          and "Tue, Thu and Sun" in lines[2], str(lines))
+    check("with no plan there is nothing to say", chat_pilot._basis_lines({"error": "x"}, today) == [])
+
     who, now, day = "someone-with-an-old-note", time.time(), 86400
     for text, kind in (("Right knee sore on descents", None), ("Hates cold mornings", None), ("Left calf", "injury"), ("Knee sleeve in the kit bag", "travel")):
         coach_memory.apply_change(who, text, kind=kind)
@@ -845,6 +851,53 @@ def mine(e: dict) -> dict:
 
 
 SEEN_PLAN: list = []
+
+
+def day_limit_checks(client: Any, bart: dict[str, str], bart_token: str) -> None:
+    """Dec 22: a session isn't proposed on a day their own note rules out, unless asked for again."""
+    from garmin_mcp import coach_memory
+
+    out = lambda text, kind=None: sorted(coach_memory.days_out({"text": text, "kind": kind}))
+    for text, days in (("Can't run Mondays or Fridays", [0, 4]), ("No running on Wed", [2]), ("Never weekends", [5, 6]),
+                       ("Mondays off", [0]), ("Rest day: Friday", [4]), ("Only run Tue, Thu and Sat", [0, 2, 4, 6]),
+                       ("I can only run Tue Thu Sat", [0, 2, 4, 6]), ("Don't run on Sundays", [6])):
+        check(f"days ruled out: {text!r}", out(text, "days") == days, str(out(text, "days")))
+    for text in ("No long runs on Monday", "Not Fridays before 9", "Prefers Sunday for the long run", "Runs Tuesday with a club",
+                 "Max 4 days a week", "Usually free on Mondays", "Can't run this Monday", "No problem running Mondays"):
+        check(f"no plain limit read into: {text!r}", out(text, "days") == [], str(out(text, "days")))
+    check("a trip or an injury line is never a day limit", out("Mondays off", "travel") == [] and out("Can't run Mondays", "injury") == [])
+
+    person = chat_pilot._person(bart_token)
+    day = date.today() + timedelta(days=2)
+    name = app_routes.DAY_NAMES[day.weekday()]
+    kept = coach_memory.apply_change(person, f"Can't run on {name}s", kind="days")["line"]
+    steps = [{"type": "interval", "distance_meters": 5000, "open": True}]
+    call = ("create_workout", {"name": "Easy 5 km", "steps": steps, "date": day.isoformat()})
+    try:
+        scripted = use_script([{"text": "", "tools": [call]}, {"text": "That day is out by your note. Would the day after do?"}])
+        got = events(client.post("/app/api/chat/send", headers=bart, json={"text": "add an easy 5 km run this week"}).text)
+        check("a run on a ruled-out day comes back to the model with their note, and no card is shown",
+              not [d for k, d in got if k == "pending"] and scripted.results and scripted.results[0][0][2] is True
+              and f"Can't run on {name}s" in scripted.results[0][0][1], str(scripted.results)[:300])
+        use_script([{"text": "", "tools": [call]}, {"text": "", "tools": [call]}, {"text": "Proposed, waiting for your Confirm."}])
+        got = events(client.post("/app/api/chat/send", headers=bart, json={"text": f"I know, but this {name} is fine"}).text)
+        pending = [d for k, d in got if k == "pending"]
+        check("asked for that day anyway, the same call again goes through", len(pending) == 1, str(got)[:300])
+        if pending:
+            client.post("/app/api/chat/action", headers=bart, json={"id": pending[0]["id"], "decision": "decline"})
+        gym = ("create_workout", {"name": "Gym", "sport": "strength", "steps": [{"type": "interval", "duration_seconds": 1800}], "date": day.isoformat()})
+        use_script([{"text": "", "tools": [gym]}, {"text": "Proposed, waiting for your Confirm."}])
+        got = events(client.post("/app/api/chat/send", headers=bart, json={"text": "add a gym session"}).text)
+        pending = [d for k, d in got if k == "pending"]
+        check("a gym session on a day they can't run is fine", len(pending) == 1, str(got)[:300])
+        if pending:
+            client.post("/app/api/chat/action", headers=bart, json={"id": pending[0]["id"], "decision": "decline"})
+        scripted = use_script([{"text": "Bien."}])
+        client.post("/app/api/chat/send", headers=bart, json={"text": "ok"})
+        check("the last words under a message in a conversation say to keep to their language",
+              chat_pilot.LANGUAGE_NOTE in scripted.history[-1]["text"], scripted.history[-1]["text"][-300:])
+    finally:
+        coach_memory.apply_change(person, line=kept, forget=True)
 
 
 def _next_long_run() -> dict:
@@ -1789,6 +1842,7 @@ def main() -> int:
     check("chat_feedback is counted", posted("chat_feedback")[-1]["properties"].get("value") == "down")
     coach_feedback_checks(client, bart, answer["id"])
     memory_checks(client, bart, bart_token)
+    day_limit_checks(client, bart, bart_token)
     check("nothing personal goes to PostHog: no message text on any chat event",
           not any("Four runs" in json.dumps(e) or "Delete old tempo" in json.dumps(e) for e in SENT))
     with store._connect() as conn:
