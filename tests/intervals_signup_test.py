@@ -348,6 +348,13 @@ def main() -> int:
           "open yet" in r.text and not store.provider_users("intervals", "i99") and STAND_IN.revoked, r.text[-300:])
     settings("open")
     check("open: everyone sees it", "/connect/watch/coros" in client().get(f"/connect?flow={quote(flow)}").text)
+    settings("open", "cadence-77")
+    for word in ("cadence-77", "an-older-word"):
+        r = client().get(f"/connect?intervals={word}")
+        check(f"open: an invite link shared earlier ({word}) still leads to Intervals.icu, not Garmin's sign-in",
+              r.status_code == 200 and "Intervals.icu sign-in is on" in r.text and "Garmin password" not in r.text)
+    check("open: /connect with no word is Garmin's sign-in, as before",
+          "Intervals.icu sign-in is on" not in client().get("/connect").text)
     settings("invite", "cadence-77")
 
     print("what an Intervals.icu account reads")

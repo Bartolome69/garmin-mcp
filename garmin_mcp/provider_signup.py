@@ -175,9 +175,16 @@ class ProviderSignup:
         return False
 
     def invite_asked(self, request: Request) -> bool | None:
-        """/connect?<param>=<word>: True for the right word, False for a wrong one, None when not asked."""
+        """/connect?<param>=<word>: True for the right word, False for a wrong one, None when not asked.
+
+        Open to everyone, any word is right: a link shared while it was invite-only still leads
+        to this provider, not to Garmin's sign-in (Dec 22)."""
         given = request.query_params.get(self.param)
-        if given is None or self.mode() != "invite" or not self._invite_word():
+        if given is None:
+            return None
+        if self.mode() == "open" and self.invited(request):
+            return True
+        if self.mode() != "invite" or not self._invite_word():
             return None
         return hmac.compare_digest(given.strip(), self._invite_word())
 
@@ -193,6 +200,8 @@ class ProviderSignup:
         <p>Next time you connect Daash in this browser, from Claude, ChatGPT or the Daash app, the
         sign-in page shows <strong>Continue with {label}</strong>. You sign in on {self.page_html}:
         no Garmin needed.</p>
+        <p>In the Daash app, tap <strong>Sign in with Garmin Connect&trade;</strong> even without a Garmin:
+        the next page asks which device you use.</p>
         <a class=button href="/app/">Open the Daash app</a>
         <p class=note>Daash reads your {self.reads_html}. {self.cant_html}</p>""")
         response.set_cookie(self.cookie, self._invite_mark(), max_age=INVITE_SECONDS,
