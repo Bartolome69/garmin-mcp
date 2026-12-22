@@ -3048,6 +3048,8 @@ Bart, looking at Today after a run: "Should the insights be attached to the run 
 - **The rule that the phone never confirms through `/action` stands.** Where every change is a move or a removal of a
   session on the plan, the server sends the list as a whole `proposal` (`native.changes_view`): Review opens the shared
   diff, then the watch confirm, then the queue. `applied` settles the card once every operation went.
+- A single move or removal the Coach proposes carries the same `proposal`, so it too is reviewed and sent from the
+  chat. Before, its card sent the runner to Plan.
 - A list that adds or deletes a library workout has no watch operation for it, so the phone finishes it in Plan.
 
 ## Did this help?, and what a question is counted as (Dec 22)
