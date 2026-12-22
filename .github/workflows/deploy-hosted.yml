@@ -266,6 +266,8 @@ jobs:
           node tests/app_match_test.js
           node tests/app_pwa_test.js
           node tests/app_updating_test.js
+          # Dec 22: on a computer, Today's calendar stays put while the cards beside it scroll.
+          node tests/app_desk_scroll_test.js
           node tests/app_chat_test.js
           node tests/app_miles_test.js
           node tests/app_signin_test.js

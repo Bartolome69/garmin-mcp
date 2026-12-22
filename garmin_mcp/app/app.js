@@ -906,6 +906,22 @@ function todayDesk(d) {
     <aside class="desk-side">${[`<div id="race-slot" hidden></div>`, p.done, d.empty ? "" : p.next, coachCard(), p.ready, p.crew, p.verdict].filter(Boolean).join("")}</aside></div>`;
 }
 
+// The calendar and the cards beside it each stop under the top bar while the other scrolls (Dec 22).
+// One taller than the window scrolls until its last row shows and stops there, so nothing is out of reach.
+const DESK_FOOT = 24;
+function holdColumns() {
+  for (const col of document.querySelectorAll(".desk-today > *")) {
+    col.style.setProperty("--stick", `${window.innerHeight - DESK_FOOT - col.offsetHeight}px`);
+  }
+}
+const columnSizes = new ResizeObserver(holdColumns);
+window.addEventListener("resize", holdColumns);
+function watchColumns() {
+  columnSizes.disconnect();
+  document.querySelectorAll(".desk-today > *").forEach((col) => columnSizes.observe(col));
+  holdColumns();
+}
+
 // Drag a session's chip to another day: the same move as the Move button.
 // Done runs can't be dragged, and nothing drops on a day already past.
 function dragToMove(cal) {
@@ -998,6 +1014,7 @@ async function showToday(quiet = false) {
     if (desktop()) {
       $("screen").innerHTML = todayDesk(d);
       dragToMove($("cal"));
+      watchColumns();
     } else {
       $("screen").innerHTML = todayView(d);
       wireNudge($("screen"));
