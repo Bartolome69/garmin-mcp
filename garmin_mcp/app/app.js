@@ -906,6 +906,22 @@ function todayDesk(d) {
     <aside class="desk-side">${[`<div id="race-slot" hidden></div>`, p.done, d.empty ? "" : p.next, coachCard(), p.ready, p.crew, p.verdict].filter(Boolean).join("")}</aside></div>`;
 }
 
+// The calendar and the cards beside it each stop under the top bar while the other scrolls (Dec 22).
+// One taller than the window scrolls until its last row shows and stops there, so nothing is out of reach.
+const DESK_FOOT = 24;
+function holdColumns() {
+  for (const col of document.querySelectorAll(".desk-today > *")) {
+    col.style.setProperty("--stick", `${window.innerHeight - DESK_FOOT - col.offsetHeight}px`);
+  }
+}
+const columnSizes = new ResizeObserver(holdColumns);
+window.addEventListener("resize", holdColumns);
+function watchColumns() {
+  columnSizes.disconnect();
+  document.querySelectorAll(".desk-today > *").forEach((col) => columnSizes.observe(col));
+  holdColumns();
+}
+
 // Drag a session's chip to another day: the same move as the Move button.
 // Done runs can't be dragged, and nothing drops on a day already past.
 function dragToMove(cal) {
@@ -998,6 +1014,7 @@ async function showToday(quiet = false) {
     if (desktop()) {
       $("screen").innerHTML = todayDesk(d);
       dragToMove($("cal"));
+      watchColumns();
     } else {
       $("screen").innerHTML = todayView(d);
       wireNudge($("screen"));
@@ -2109,62 +2126,110 @@ async function showRun(id, params) {
 // The same four words and the 140-character note as the native app (features/coach/FeelInput.tsx).
 const FEEL_LEVELS = [["easy", "Easy"], ["ok", "OK"], ["hard", "Hard"], ["very_hard", "Very hard"]];
 const FEEL_MAX = 140;
-const FEELS = new Map(); // run id -> {saved: {level, note}, level, note, saving, error}
+const FEEL_WORDS = { easy: "easy", ok: "OK", hard: "hard", very_hard: "very hard" };
+// run id -> {saved: {level, note}, level (the pill just tapped), note (the box's words), open: "level" | "note" | "", ready, saving, error}
+const FEELS = new Map();
 
 function feelState(run, seed) {
   const key = String(run);
-  if (!FEELS.has(key)) {
-    const saved = seed && seed.level ? { level: seed.level, note: seed.note || "" } : null;
-    FEELS.set(key, { saved, level: saved ? saved.level : "", note: saved ? saved.note : "", saving: false, error: "" });
+  if (!FEELS.has(key)) FEELS.set(key, { saved: null, level: "", note: "", open: "", ready: false, saving: false, error: "" });
+  const f = FEELS.get(key);
+  if (seed && !f.ready) {
+    f.ready = true;
+    f.saved = seed.level ? { level: seed.level, note: seed.note || "" } : null;
   }
-  return FEELS.get(key);
+  return f;
 }
 
+// One tap (Dec 22): a pill saves and the question folds to "Felt OK · Change · Add a note". The note's box opens only when
+// asked for, and Change brings the pills back. Nothing is drawn until the server has said what was answered before, so
+// an answered run never asks again.
 function feelHtml(run, where, seed, quiet = false) {
   // Feel is kept against Garmin's numeric ids; an Intervals.icu run ("i" and digits) has none yet (Dec 19).
   if (!/^\d+$/.test(String(run))) return "";
   const f = feelState(run, seed);
-  const saved = f.saved && f.saved.level === f.level && (f.saved.note || "") === f.note.trim();
-  return `<div class="feel stack-8" data-feel-run="${esc(String(run))}" data-feel-where="${where}">
-    <span class="${quiet ? "meta feel-q" : "kicker"}" id="feel-h-${esc(String(run))}">How did that feel?</span>
-    <div class="pills" role="radiogroup" aria-labelledby="feel-h-${esc(String(run))}">${FEEL_LEVELS.map(([v, l]) =>
-      `<button type="button" class="pill feel-level" role="radio" data-feel-level="${v}" aria-checked="${f.level === v}">${l}</button>`).join("")}</div>
-    ${f.level ? `<input class="field feel-note" type="text" maxlength="${FEEL_MAX}" placeholder="Anything to add? (optional)" aria-label="A note about how it felt, optional" value="${esc(f.note)}" data-feel-note>
-    <div class="pills" style="align-items:center"><button type="button" class="pill" data-feel-save ${saved || f.saving ? "disabled" : ""}>${saved ? "Saved" : f.saving ? "Saving…" : "Save"}</button>
-      <span class="meta" data-feel-count>${f.note.length}/${FEEL_MAX}</span></div>` : ""}
-    ${f.error ? `<span class="meta" role="alert">${esc(f.error)}</span>` : ""}
-    ${saved ? `<span class="meta">The coach will take this into account.</span>` : ""}</div>`;
+  if (!f.ready) return "";
+  const id = esc(String(run));
+  const error = f.error ? `<span class="meta" role="alert">${esc(f.error)}</span>` : "";
+  const box = (inner) => `<div class="feel stack-8" data-feel-run="${id}" data-feel-where="${where}">${inner}${error}</div>`;
+  if (!f.saved || f.open === "level") {
+    const on = f.level || (f.saved && f.saved.level);
+    return box(`<span class="${quiet ? "meta feel-q" : "kicker"}" id="feel-h-${id}">How did that feel?</span>
+    <div class="pills" role="radiogroup" aria-labelledby="feel-h-${id}">${FEEL_LEVELS.map(([v, l]) =>
+      `<button type="button" class="pill feel-level" role="radio" data-feel-level="${v}" aria-checked="${on === v}">${l}</button>`).join("")}</div>`);
+  }
+  const noting = f.open === "note";
+  return box(`<div class="feel-line"><span class="feel-said" role="status">Felt ${FEEL_WORDS[f.saved.level]}</span>
+    <button type="button" class="link-plain" data-feel-change aria-label="Change how it felt">Change</button>
+    ${noting ? "" : `<button type="button" class="link-plain" data-feel-add>${f.saved.note ? "Edit note" : "Add a note"}</button>`}</div>
+    ${noting ? `<input class="field feel-note" type="text" enterkeyhint="done" maxlength="${FEEL_MAX}" placeholder="Anything to add?" aria-label="A note about how it felt, optional" value="${esc(f.note)}" data-feel-note>
+    <div class="pills" style="align-items:center"><button type="button" class="pill" data-feel-save ${f.saving ? "disabled" : ""}>${f.saving ? "Saving…" : "Save note"}</button>
+      <span class="meta" data-feel-count>${f.note.length}/${FEEL_MAX}</span></div>` : f.saved.note ? `<span class="meta feel-words">${esc(f.saved.note)}</span>` : ""}`);
 }
 
 async function feelLoad(run, redraw) {
-  if (FEELS.has(String(run))) return;
-  try {
-    const r = await api(`chat/feel?activity_id=${encodeURIComponent(run)}`);
-    if (!FEELS.has(String(run))) { feelState(run, r.feel); redraw(); }
-  } catch { /* the empty form stays */ }
+  const f = feelState(run);
+  if (f.ready) return;
+  // One read per run, shared by every place that shows it; a run the server can't answer for still gets the pills.
+  f.loading = f.loading || api(`chat/feel?activity_id=${encodeURIComponent(run)}`).then((r) => r.feel, () => null);
+  const seed = await f.loading;
+  feelState(run, seed || { level: null });
+  redraw();
 }
 
 // One listener for a block that holds feel forms (the run page's section, the chat log); redraw draws them again.
 function feelWire(root, redraw) {
-  const again = redraw || (() => { const box = root.querySelector("[data-feel-run]"); if (box) root.innerHTML = feelHtml(box.dataset.feelRun, box.dataset.feelWhere); });
-  root.addEventListener("click", async (e) => {
+  // Drawing again drops the focus: it goes to what replaced the button that was pressed, but is never taken from
+  // somewhere else (the Coach's box, typed in while the answer was being saved), except for a note just asked for.
+  const again = (focus, asked = false) => {
+    const at = document.activeElement;
+    const free = asked || !at || at === document.body || !!at.closest("[data-feel-run]");
+    redraw();
+    const el = free && root.querySelector(`[data-feel-run] ${focus}`);
+    if (el) el.focus({ preventScroll: true });
+  };
+  const save = async (box, f, level, note, from) => {
+    f.saving = true; f.error = ""; again(from);
+    try {
+      const r = await api("chat/feel", { method: "POST", read: true, body: JSON.stringify({ activity_id: Number(box.dataset.feelRun),
+        level, where: box.dataset.feelWhere === "coach" ? "coach" : "run", ...(note ? { note } : {}) }) });
+      f.saved = { level: r.feel.level, note: r.feel.note || "" };
+      f.open = "";
+    } catch (err) {
+      if (err instanceof SignedOut) { f.saving = false; f.level = ""; return route(); }
+      f.error = err.message || "Couldn't save that. Try again.";
+    }
+    f.saving = false; f.level = "";
+    again(f.error ? from : "[data-feel-change]");
+  };
+  const saveNote = (box, f) => {
+    const note = f.note.trim();
+    if (note === f.saved.note) { f.open = ""; f.error = ""; return again("[data-feel-add]"); }
+    return save(box, f, f.saved.level, note, "[data-feel-note]");
+  };
+  root.addEventListener("click", (e) => {
     const box = e.target.closest("[data-feel-run]");
     if (!box) return;
     const f = feelState(box.dataset.feelRun);
-    const level = e.target.closest("[data-feel-level]");
-    if (level) { f.level = level.dataset.feelLevel; f.error = ""; again(); return; }
-    if (!e.target.closest("[data-feel-save]") || !f.level || f.saving) return;
-    f.saving = true; f.error = ""; again();
-    try {
-      const r = await api("chat/feel", { method: "POST", read: true, body: JSON.stringify({ activity_id: Number(box.dataset.feelRun),
-        level: f.level, where: box.dataset.feelWhere === "coach" ? "coach" : "run", ...(f.note.trim() ? { note: f.note.trim() } : {}) }) });
-      f.saved = { level: r.feel.level, note: r.feel.note || "" };
-      f.note = f.saved.note;
-    } catch (err) {
-      if (err instanceof SignedOut) return route();
-      f.error = err.message || "Couldn't save that. Try again.";
-    }
-    f.saving = false; again();
+    if (f.saving) return;
+    const pill = e.target.closest("[data-feel-level]");
+    if (pill) {
+      const level = pill.dataset.feelLevel;
+      if (f.saved && f.saved.level === level) { f.open = ""; f.error = ""; return again("[data-feel-change]"); }
+      f.level = level;
+      // The note already saved goes with the new level: the server keeps the pair.
+      save(box, f, level, f.saved ? f.saved.note : "", `[data-feel-level="${level}"]`);
+    } else if (e.target.closest("[data-feel-change]")) {
+      f.open = "level"; f.error = ""; again(`[data-feel-level="${f.saved.level}"]`);
+    } else if (e.target.closest("[data-feel-add]")) {
+      f.open = "note"; f.note = f.saved.note; f.error = ""; again("[data-feel-note]", true);
+    } else if (e.target.closest("[data-feel-save]")) saveNote(box, f);
+  });
+  root.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing || !e.target.closest("[data-feel-note]")) return;
+    e.preventDefault();
+    const box = e.target.closest("[data-feel-run]"), f = feelState(box.dataset.feelRun);
+    if (!f.saving) saveNote(box, f);
   });
   root.addEventListener("input", (e) => {
     const t = e.target.closest && e.target.closest("[data-feel-note]");
@@ -2174,8 +2239,6 @@ function feelWire(root, redraw) {
     f.note = t.value.replace(/\s*\n\s*/g, " ");
     const count = box.querySelector("[data-feel-count]");
     if (count) count.textContent = `${f.note.length}/${FEEL_MAX}`;
-    const save = box.querySelector("[data-feel-save]");
-    if (save) { const same = f.saved && f.saved.level === f.level && (f.saved.note || "") === f.note.trim(); save.disabled = !!same; save.textContent = same ? "Saved" : "Save"; }
   });
 }
 
@@ -3583,7 +3646,7 @@ const FEEDBACK_TYPES = [["app", "App"], ["coach", "Coach"], ["bug", "Bug"], ["id
 function feedbackSheet() {
   const screen = screenName();
   sheet(`<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Send feedback</span>
-      <span class="meta" style="line-height:1.5">We read every message. We attach the app version and the screen you're on, and nothing from ${esc(SRC())}.</span></div>
+      <span class="meta" style="line-height:1.5">I read every message. I attach the app version and the screen you're on, and nothing from ${esc(SRC())}.</span></div>
     <div class="pills" role="group" aria-label="What is it about?">${FEEDBACK_TYPES.map(([v, l]) =>
       `<button type="button" class="pill ${v === "app" ? "red" : ""}" data-fb-type="${v}" aria-pressed="${v === "app"}">${l}</button>`).join("")}</div>
     <label class="field-label" for="fb-text">What's on your mind?</label>
@@ -3607,7 +3670,7 @@ function feedbackSheet() {
         await api("feedback", { method: "POST", body: JSON.stringify({ type, text: text.value.trim(), contact_ok: $("fb-contact").checked,
           screen, app_version: (BUILD || "web").slice(0, 20) }) });
         holder.querySelector(".sheet").innerHTML = `<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Thank you</span>
-          <span class="meta" style="line-height:1.5">We've got it, and we'll read it.</span></div><div class="pills"><button type="button" class="pill red" data-close>Close</button></div>`;
+          <span class="meta" style="line-height:1.5">I've got it, and I'll read it.</span></div><div class="pills"><button type="button" class="pill red" data-close>Close</button></div>`;
         holder.querySelectorAll("[data-close]").forEach((b) => { b.onclick = close; });
         const done = holder.querySelector("button"); if (done) done.focus();
       } catch (err) {

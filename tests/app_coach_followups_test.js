@@ -21,7 +21,7 @@ const CHIPS = [{ kind: "tomorrow", text: "What should I do tomorrow?" }, { kind:
   { kind: "review_week", text: "Review my week" }];
 const RUN = { ...JSON.parse(fs.readFileSync(path.join(FIX, fs.readdirSync(FIX).find((f) => f.endsWith(".expected.json"))), "utf8")) };
 
-async function open(browser, { chat = true, history = [], run = null }) {
+async function open(browser, { chat = true, history = [], run = null, felt = null }) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", colorScheme: "dark" });
   await ctx.addInitScript(() => { localStorage.setItem("daash.access", "x"); localStorage.setItem("daash.refresh", "y"); });
   const seen = { sends: [], feels: [] };
@@ -41,7 +41,8 @@ async function open(browser, { chat = true, history = [], run = null }) {
         ["done", { id: n + 2, status: "done", followups: CHIPS.filter((c) => c.kind !== b.followup),
           ...(review ? { feel_for: { activity_id: RUN.activity_id, level: null, note: null } } : {}) }]) });
     }
-    if (u.pathname === "/app/api/chat/feel" && r.request().method() === "GET") return r.fulfill({ json: { feel: { activity_id: RUN.activity_id, level: null, note: null } } });
+    if (u.pathname === "/app/api/chat/feel" && r.request().method() === "GET") return r.fulfill({ json: { feel: { activity_id: RUN.activity_id, level: null, note: null, ...felt } } });
+    if (u.pathname === "/app/api/chat/feel" && seen.refuse) return r.fulfill({ status: 503, json: { error: "Try again in a minute." } });
     if (u.pathname === "/app/api/chat/feel") {
       const b = JSON.parse(body);
       seen.feels.push(b);
@@ -103,15 +104,20 @@ const send = async (page, text) => { await page.fill("#chat-input", text); await
     await openCoach(page);
     await send(page, "How did my run go?");
     check("How did that feel? under the review, with the chips", (await page.$(".chat-feel [data-feel-level]")) !== null && (await page.$$("[data-followup]")).length === 3);
-    check("no Save until a level is chosen", (await page.$(".chat-feel [data-feel-save]")) === null);
+    check("no Save button: a tap is the save", (await page.$(".chat-feel [data-feel-save]")) === null);
     await page.click('.chat-feel [data-feel-level="hard"]');
+    await page.waitForSelector(".chat-feel [data-feel-add]");
+    check("one tap saved the level and folded the question", JSON.stringify(seen.feels) === JSON.stringify([{ activity_id: RUN.activity_id, level: "hard", where: "coach" }])
+      && /Felt hard/.test(await page.textContent(".chat-feel")) && (await page.$(".chat-feel [data-feel-level], .chat-feel [data-feel-note]")) === null, JSON.stringify(seen.feels));
+    await page.click(".chat-feel [data-feel-add]");
     await page.fill(".chat-feel [data-feel-note]", "Legs heavy from Sunday");
     check("the note stops at 140 characters", (await page.getAttribute(".chat-feel [data-feel-note]", "maxlength")) === "140");
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "pwa-coach-run-review-feel.png") });
     await page.click(".chat-feel [data-feel-save]");
     await page.waitForTimeout(400);
-    check("saved with the run, the level, the note and where", JSON.stringify(seen.feels[0]) === JSON.stringify({ activity_id: RUN.activity_id, level: "hard", where: "coach", note: "Legs heavy from Sunday" }), JSON.stringify(seen.feels));
-    check("it says it was saved", /The coach will take this into account/.test(await page.textContent(".chat-feel")));
+    check("saved with the run, the level, the note and where", JSON.stringify(seen.feels[1]) === JSON.stringify({ activity_id: RUN.activity_id, level: "hard", where: "coach", note: "Legs heavy from Sunday" }), JSON.stringify(seen.feels));
+    check("folded again, with the note under it", /Felt hard/.test(await page.textContent(".chat-feel")) && (await page.textContent(".chat-feel .feel-words")) === "Legs heavy from Sunday"
+      && (await page.$(".chat-feel [data-feel-note]")) === null);
     check("no page threw an error", !errors.length, errors);
     await ctx.close();
   }
@@ -125,12 +131,40 @@ const send = async (page, text) => { await page.fill("#chat-input", text); await
     await on.page.waitForTimeout(500);
     check("with the Coach on, the run's page asks how it felt", (await on.page.$("#run-feel [data-feel-level]")) !== null);
     await on.page.click('#run-feel [data-feel-level="very_hard"]');
-    await on.page.click("#run-feel [data-feel-save]");
     await on.page.waitForTimeout(400);
     check("saved from the run's page, where run, no empty note", JSON.stringify(on.seen.feels[0]) === JSON.stringify({ activity_id: RUN.activity_id, level: "very_hard", where: "run" }), JSON.stringify(on.seen.feels));
+    check("folded to one line", /Felt very hard/.test(await on.page.textContent("#run-feel")) && (await on.page.$("#run-feel [data-feel-level]")) === null);
     if (SHOTS) { await on.page.locator("#run-feel").scrollIntoViewIfNeeded(); await on.page.screenshot({ path: path.join(SHOTS, "pwa-run-feel.png") }); }
     check("no page threw an error", !on.errors.length, on.errors);
     await on.ctx.close();
+
+    // Answered before: a fresh open shows the line, never the question again. Change keeps the note; a refusal says so.
+    const back = await open(browser, { run, felt: { level: "ok", note: "Windy" } });
+    await back.page.goto(`http://localhost/app/#/run/${run.activity_id}?from=plan`);
+    await back.page.waitForSelector("#run-feel [data-feel-change]");
+    check("an answered run opens folded, with its note", /Felt OK/.test(await back.page.textContent("#run-feel")) && (await back.page.$("#run-feel [data-feel-level]")) === null);
+    await back.page.click("#run-feel [data-feel-change]");
+    check("Change shows the pills, the saved one lit", (await back.page.getAttribute('#run-feel [data-feel-level="ok"]', "aria-checked")) === "true");
+    await back.page.click('#run-feel [data-feel-level="ok"]');
+    check("the same pill just folds, nothing sent", (await back.page.$("#run-feel [data-feel-change]")) !== null && !back.seen.feels.length);
+    await back.page.click("#run-feel [data-feel-change]");
+    back.seen.refuse = true;
+    await back.page.click('#run-feel [data-feel-level="easy"]');
+    await back.page.waitForSelector("#run-feel [role=alert]");
+    check("a refusal keeps the pills and the saved answer", (await back.page.getAttribute('#run-feel [data-feel-level="ok"]', "aria-checked")) === "true");
+    back.seen.refuse = false;
+    await back.page.click('#run-feel [data-feel-level="easy"]');
+    await back.page.waitForSelector("#run-feel [data-feel-change]");
+    check("a new level keeps the note", JSON.stringify(back.seen.feels) === JSON.stringify([{ activity_id: RUN.activity_id, level: "easy", where: "run", note: "Windy" }]), JSON.stringify(back.seen.feels));
+    await back.page.click("#run-feel [data-feel-add]");
+    check("Edit note puts the cursor in the box", await back.page.evaluate(() => document.activeElement.matches("[data-feel-note]")));
+    await back.page.fill("#run-feel [data-feel-note]", "Windy, then fine");
+    await back.page.keyboard.press("Enter");
+    await back.page.waitForSelector("#run-feel .feel-words");
+    check("Enter saves the note", back.seen.feels[1] && back.seen.feels[1].note === "Windy, then fine", JSON.stringify(back.seen.feels));
+    check("no page threw an error", !back.errors.length, back.errors);
+    await back.ctx.close();
+
     const off = await open(browser, { chat: false, run });
     await off.page.goto(`http://localhost/app/#/run/${run.activity_id}?from=plan`);
     await off.page.waitForSelector(".verdict");

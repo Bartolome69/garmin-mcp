@@ -13,7 +13,7 @@ tab "Coach"
 tab "Bug"
 tab "Idea"
 textfield "Your feedback"
-switch "OK to contact me. Only if we have a question about this note" = off
+switch "OK to contact me. Only if I have a question about this note" = off
 button "Send" [disabled]
 text "Sends your note with the app version and the screen you’re on. No Garmin data."
 
@@ -28,6 +28,6 @@ tab "App" [selected]
 tab "Bug"
 tab "Idea"
 textfield "Your feedback"
-switch "OK to contact me. Only if we have a question about this note" = off
+switch "OK to contact me. Only if I have a question about this note" = off
 button "Send" [disabled]
 text "Sends your note with the app version and the screen you’re on. No Garmin data."

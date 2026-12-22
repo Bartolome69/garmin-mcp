@@ -16,7 +16,9 @@ one route that suits it:
                             connect the watch's app there, tick "Upload planned
                             workouts", then continue.
 
-A route that isn't on for this browser shows as "Coming soon", with no link.
+A route that isn't on for this browser says "Coming soon", with "I want this"
+(Dec 22): the tap records watch_picked with route "coming_soon", so demand for it
+can be counted, and the page says it isn't open yet.
 
 Dec 21: when the watch is already known, the list is skipped. daash.run's
 brand pages open the app with ?device=<brand>, and the app keeps it in the
@@ -29,6 +31,11 @@ Dec 22: Garmin first. With no watch named, the Connect page is Garmin's
 sign-in with "Use another device (COROS, Wahoo, Polar…)" under it (pick=1).
 Garmin and Suunto owners are also turned back at the Intervals.icu callback
 (intervals_signup.refuse_new), since a list can be misread.
+
+Dec 22: each Connect button goes by /connect/pick/<brand>, which records
+watch_picked (watch, route, picked_from "list") and sends the person straight on
+to the same address as before. A watch the app already knew records the same
+event with picked_from "app".
 
 English only for now, like the sign-ups behind it.
 """
@@ -46,6 +53,7 @@ from . import provider_signup
 from .server import mcp
 
 GUIDE_PATH = "/connect/watch/{brand}"
+PICK_PATH = "/connect/pick/{brand}"
 # The watch this browser said it uses (set by the app from daash.run's ?device=), a brand key.
 WATCH_COOKIE = "daash_watch"
 # Its value after the app's "Use another device": no watch named, show the list.
@@ -85,7 +93,7 @@ STYLE = """<style>
   font-size:.92rem; text-decoration:none; color:var(--ink); background:var(--surface); min-height:40px;
   display:inline-flex; align-items:center }
 .watches a.pick:hover { background:var(--ground) }
-.watches .soon { flex:none; font-size:.85rem; color:var(--muted) }
+.watches .who .soon { color:var(--ink); font-weight:600 }
 .guide { margin:14px 0 0; padding-left:22px; line-height:1.55 } .guide li { margin:8px 0 }
 .or { margin:26px 0 6px; font-weight:600; color:var(--ink) }
 </style>"""
@@ -132,6 +140,48 @@ def href_for(b: Brand, on: dict[str, bool], flow: str) -> str:
     return f"/connect/watch/{b.key}?flow={f}" if on.get("intervals") else ""
 
 
+def picked(request: Request, b: Brand, on: dict[str, bool], where: str) -> None:
+    """watch_picked: which watch, the way in it leads to ("coming_soon" when it isn't open here), and
+    where it was picked ("list" or "app")."""
+    provider_signup.note_watch(request, b.key)
+    route = b.direct if b.direct and on.get(b.direct) else b.route
+    if route != "garmin" and not on.get(route):
+        route = "coming_soon"
+    provider_signup.funnel_event("watch_picked", request, {"watch": b.key, "route": route, "picked_from": where})
+
+
+def not_open(b: Brand, flow: str) -> Response:
+    """After "I want this" on a watch whose way in isn't open yet: it's counted, and the way back."""
+    from . import hosted
+
+    name = html.escape(b.label if b.key != "other" else "Your device")
+    return hosted.page(f"{b.label} isn't open yet", f"""
+        <h1>{name} isn&rsquo;t open yet</h1>
+        <p>Thanks for telling me. It&rsquo;s counted, and it helps me decide what to open next.</p>
+        <a class=button href="/connect?flow={quote(flow, safe='')}&amp;pick=1">Choose another device</a>""")
+
+
+async def pick(request: Request) -> Response:
+    """A Connect button on the list: record the watch, then on to its way in. Back to the list if it isn't on."""
+    from starlette.responses import RedirectResponse
+
+    from . import hosted
+
+    flow = request.query_params.get("flow", "")
+    b = BY_KEY.get(request.path_params.get("brand", ""))
+    if b is None or not flow:
+        return hosted.page("Not found", "<div class=err>Unknown page.</div>", 404)
+    on = _signups(request, flow)
+    href = href_for(b, on, flow)
+    if not on:
+        # The request has run out, or no other sign-up is on: the Connect page says which.
+        return RedirectResponse(f"/connect?flow={quote(flow, safe='')}&pick=1", status_code=303)
+    picked(request, b, on, "list")
+    if not href:
+        return provider_signup.keep_funnel_id(request, not_open(b, flow))
+    return provider_signup.keep_funnel_id(request, RedirectResponse(href, status_code=303))
+
+
 def shortcut(request: Request, flow: str, watch: str) -> Response | None:
     """Straight to a known watch's way in (not Garmin, whose sign-in is this page), or None to ask."""
     from starlette.responses import RedirectResponse
@@ -139,9 +189,11 @@ def shortcut(request: Request, flow: str, watch: str) -> Response | None:
     b = BY_KEY.get(watch)
     if b is None or b.route == "garmin":
         return None
-    href = href_for(b, _signups(request, flow), flow)
+    on = _signups(request, flow)
+    href = href_for(b, on, flow)
     if not href:
         return None
+    picked(request, b, on, "app")
     provider_signup.funnel_event("watch_remembered", request, {"watch": b.key})
     return provider_signup.keep_funnel_id(request, RedirectResponse(href, status_code=303))
 
@@ -163,10 +215,12 @@ def picker(request: Request, flow: str) -> Response:
     on = _signups(request, flow)
     rows = []
     for b in BRANDS:
-        href = html.escape(href_for(b, on, flow))
-        action = (f'<a class=pick href="{href}" aria-label="Connect {html.escape(b.label)}">Connect</a>' if href
-                  else "<span class=soon>Coming soon</span>")
-        rows.append(f"<li><div class=who><strong>{html.escape(b.label)}</strong><span>{_subtitle(b, on)}</span></div>"
+        href = html.escape(f"/connect/pick/{b.key}?flow={quote(flow, safe='')}")
+        open_here = bool(href_for(b, on, flow))
+        words, label = ("Connect", f"Connect {b.label}") if open_here else ("I want this", f"I want {b.label}")
+        action = f'<a class=pick href="{href}" aria-label="{html.escape(label)}">{words}</a>'
+        soon = "" if open_here else "<span class=soon>Coming soon</span>"
+        rows.append(f"<li><div class=who><strong>{html.escape(b.label)}</strong><span>{_subtitle(b, on)}</span>{soon}</div>"
                     f"{action}</li>")
     provider_signup.funnel_event("watch_picker_shown", request, {"routes": sorted(on)})
     return hosted.page("Which device do you use?", f"""{STYLE}
@@ -199,6 +253,7 @@ async def guide(request: Request) -> Response:
         where = f"the {html.escape(b.box)} box" if b.box else "the same box"
         tick = (f"<li>In {where}, tick <strong>Upload planned workouts</strong>, so the workouts Daash plans "
                 "reach your watch.</li>")
+    provider_signup.note_watch(request, b.key)
     provider_signup.funnel_event("watch_guide_shown", request, {"watch": b.key})
     return provider_signup.keep_funnel_id(request, hosted.page(f"Connect your {b.label}", f"""{STYLE}
         <h1>Connect your {name} through Intervals.icu</h1>
@@ -218,4 +273,5 @@ async def guide(request: Request) -> Response:
         <p class=foot><a href="/connect?flow={f}&amp;pick=1">Choose another device</a></p>"""))
 
 
-mcp.custom_route("/connect/watch/{brand}", methods=["GET"])(guide)
+mcp.custom_route(GUIDE_PATH, methods=["GET"])(guide)
+mcp.custom_route(PICK_PATH, methods=["GET"])(pick)
