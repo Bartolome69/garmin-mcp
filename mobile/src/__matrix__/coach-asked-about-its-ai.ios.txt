@@ -1,0 +1,16 @@
+# Coach · asked about its AI · ios
+# /coach/consent
+
+## dark · 100% · Coach on | dark · 200% · Coach on
+brand fills: 0 (behind the sheet: 0 on 1 screen)
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Before you use the Coach"
+text "To answer you, the Coach sends your messages and the training data it reads (your plan, runs, heart rate, sleep, readiness and what you’ve asked it to remember) to Anthropic, whose Claude AI writes the replies. Anthropic doesn’t use it to train its models, and Daash never sells it."
+text "You can turn this off any time in You › Privacy."
+link "Privacy policy"
+button "Agree and continue"
+button "Not now"

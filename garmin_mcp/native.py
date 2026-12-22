@@ -899,14 +899,18 @@ HARD_TYPES = ("tempo", "intervals", "long", "race")
 def _coach_on(request: Request, body: Mapping[str, Any] | None = None) -> bool:
     """The app asked for Coach text (?coach=1, or "coach": true in the body), the person has the
     Coach (chat_pilot.enabled_for: everyone signed in, unless CHAT_PILOT_OPEN=0; /app/api/features
-    answers coach_enabled for exactly them) and a provider key is set."""
+    answers coach_enabled for exactly them), a provider key is set and they agreed to the Coach using
+    the provider's AI (chat_pilot.consent_given)."""
     asked = request.query_params.get("coach") in ("1", "true") or (isinstance(body, Mapping) and body.get("coach") is True)
     if not asked:
         return False
     try:
         from . import chat_pilot, official
 
-        return bool(chat_pilot.enabled_for(official.current()) and chat_pilot.env()["api_key"])
+        token = official.current()
+        # Only once they've agreed to the Coach using the provider's AI (chat_pilot.consent_given, Dec 20).
+        return bool(chat_pilot.enabled_for(token) and chat_pilot.env()["api_key"]
+                    and chat_pilot.consent_given(chat_pilot._person(token or "")))
     except Exception:  # noqa: BLE001 - no Coach is the screen without its line
         return False
 

@@ -22,16 +22,22 @@ function check(name, ok, detail) {
 const STARTERS = ["How did this week go?", "I'm short on time tomorrow, adjust", "Move my long run to Saturday"];
 const sse = (...events) => events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join("");
 
-async function open(browser, { chat, device = "iPhone 13", history = [], reply = null, build = null }) {
+async function open(browser, { chat, device = "iPhone 13", history = [], reply = null, build = null, consent = null }) {
   const ctx = await browser.newContext({ ...devices[device], serviceWorkers: "block" });
   await ctx.addInitScript(() => { localStorage.setItem("daash.access", "x"); localStorage.setItem("daash.refresh", "y"); });
-  const seen = { sends: [], actions: [], feedback: [], handoffs: [] };
+  const seen = { sends: [], actions: [], feedback: [], handoffs: [], consents: [] };
   await ctx.route("**/*", (r) => {
     const u = new URL(r.request().url());
     const body = r.request().postData();
     if (u.pathname === "/app/api/features") return r.fulfill({ json: chat ? { chat: true } : {} });
     if (u.pathname === "/app/api/chat") {
-      return chat ? r.fulfill({ json: { messages: history, starters: STARTERS } }) : r.fulfill({ status: 404, json: { error: "Not found" } });
+      return chat ? r.fulfill({ json: { messages: history, starters: STARTERS, ...(consent ? { consent } : {}) } }) : r.fulfill({ status: 404, json: { error: "Not found" } });
+    }
+    if (u.pathname === "/app/api/chat/consent") {
+      const b = JSON.parse(body);
+      seen.consents.push(b);
+      if (consent) consent.given = b.agree;
+      return r.fulfill({ json: { consent: { ...consent, given: b.agree } } });
     }
     if (u.pathname === "/app/api/chat/send") {
       seen.sends.push(JSON.parse(body));
@@ -130,6 +136,41 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
       && (await page.$$eval(".chat-action .kicker", (k) => k.map((x) => x.textContent.trim()))).includes("Cancelled"));
     tabs = await page.$$eval("#tabs a", (as) => as.map((a) => a.textContent.trim()));
     check("five tabs fit on a phone", tabs.length === 5 && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    check("no page threw an error", !errors.length, errors);
+    await ctx.close();
+  }
+
+  // Dec 20, Apple guideline 5.1.2(i): asked once, naming who gets the data, before anything is sent.
+  console.log("asked before the first message reaches the AI");
+  {
+    const consent = { given: false, company: "Anthropic", model: "Claude", version: 1, privacy: "https://garmin.daash.run/privacy/#coach" };
+    const { ctx, page, seen, errors } = await open(browser, { chat: true, consent });
+    await page.goto("http://localhost/app/#/plan");
+    await page.waitForTimeout(1000);
+    await page.click("#tabs a[href='#/chat']");
+    await page.waitForTimeout(600);
+    await page.click(`[data-starter="${STARTERS[0]}"]`);
+    await page.waitForTimeout(400);
+    const words = (await page.textContent("#sheet")) || "";
+    check("a starter opens the question instead of sending", seen.sends.length === 0 && words.includes("Before you use the Coach"), words.slice(0, 120));
+    check("it names Anthropic and Claude, what goes, and links the privacy policy",
+      words.includes("Anthropic") && words.includes("Claude") && words.includes("heart rate")
+      && (await page.getAttribute("#sheet a[href*='privacy']", "href")) === consent.privacy, words);
+    await page.screenshot({ path: path.join(SHOTS, "chat-consent.png") });
+    await page.click("#sheet [data-close]");
+    await page.waitForTimeout(300);
+    check("Not now sends nothing and keeps nothing", seen.sends.length === 0 && seen.consents.length === 0);
+    await page.click(`[data-starter="${STARTERS[0]}"]`);
+    await page.waitForTimeout(300);
+    await page.click("#consent-go");
+    await page.waitForTimeout(800);
+    check("Agree keeps the answer, then sends the message that was waiting",
+      seen.consents.length === 1 && seen.consents[0].agree === true && seen.sends.length === 1 && seen.sends[0].text === STARTERS[0],
+      JSON.stringify([seen.consents, seen.sends]));
+    await page.fill("#chat-input", "And tomorrow?");
+    await page.press("#chat-input", "Enter");
+    await page.waitForTimeout(600);
+    check("and it isn't asked again", seen.sends.length === 2 && seen.consents.length === 1);
     check("no page threw an error", !errors.length, errors);
     await ctx.close();
   }

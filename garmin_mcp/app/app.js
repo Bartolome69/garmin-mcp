@@ -3418,6 +3418,9 @@ function youView(d) {
       <div class="card" style="overflow:hidden">${g.rows.map((r, i) => youRow(r, d, i)).join("")}</div></section>`).join("")}
     ${d.groups.some((g) => g.title === "Account") ? "" : appearanceRow() + pushRow(d)}
     ${CHAT ? `<section class="stack-8" id="you-knows">${knowsView(null)}</section>` : ""}
+    ${CHAT ? `<section class="stack-8"><div class="card" style="overflow:hidden"><button class="you-row first" data-you="coach-ai">
+      <span class="grow"><span style="font-size:15px;font-weight:500">The Coach and AI</span>
+        <span class="meta" style="font-size:12.5px;line-height:1.4">What the Coach sends to its AI, and turning it off</span></span>${ICON.right(16, "var(--muted)")}</button></div></section>` : ""}
     ${d.support ? `<section class="stack-8"><div class="card" style="overflow:hidden"><button class="you-row first" data-you="back">
       <span class="grow"><span style="font-size:15px;font-weight:500">Back Daash 🍺</span>
         <span class="meta" style="font-size:12.5px;line-height:1.4">${esc(d.support.line)}</span></span>${ICON.right(16, "var(--muted)")}</button></div></section>` : ""}
@@ -3702,6 +3705,7 @@ async function showYou() {
           }
           if (b.dataset.you === "feedback") return feedbackSheet();
           if (b.dataset.you === "back") return backSheet(d.support);
+          if (b.dataset.you === "coach-ai") return coachAiSheet();
           if (b.dataset.you === "pair") return pairSheet();
           if (b.dataset.you === "push") {
             if (PWA && !pushIsOn()) return pushAsk("you");
@@ -5372,7 +5376,7 @@ async function askFeatures() {
 // from and what it's about, sent with it; dropped once the box is emptied. focus: put the
 // cursor in the box at the next draw (after Ask the coach).
 const CS = { loaded: false, messages: [], starters: [], busy: false, error: null, last: null, drawn: 0,
-  draft: "", ask: null, focus: false };
+  draft: "", ask: null, focus: false, consent: null };
 
 async function showChat() {
   document.body.dataset.screen = "chat";
@@ -5385,6 +5389,7 @@ async function showChat() {
     const d = await api("chat");
     if (CS.busy) return;
     CS.messages = d.messages || []; CS.starters = d.starters || []; CS.loaded = true;
+    CS.consent = d.consent || null;
     if (document.body.dataset.screen === "chat") drawChat();
   } catch (e) {
     if (e instanceof SignedOut) return route();
@@ -5704,8 +5709,49 @@ function sseEvent(raw) {
   try { return { event, data: JSON.parse(data.join("\n") || "{}") }; } catch { return { event, data: {} }; }
 }
 
+// Apple's guideline 5.1.2(i) (Dec 20): before anything goes to the AI provider, the runner is told what goes and to whom,
+// and says yes. The server keeps the answer for the web and native apps alike (chat/consent) and refuses a send without it
+// (code "consent"). An older server sends no consent: nothing is asked. `then` runs once they agree.
+function consentWords(c) {
+  return `To answer you, the Coach sends your messages and the training data it reads (your plan, runs, heart rate, sleep,
+    readiness and what you've asked it to remember) to ${esc(c.company)}, whose ${esc(c.model)} AI writes the replies.
+    ${esc(c.company)} doesn't use it to train its models, and Daash never sells it.`;
+}
+function consentSheet(c, then) {
+  const on = !!c.given;
+  sheet(`<div class="stack-tight"><span class="strong" id="sheet-title">${on ? "The Coach and AI" : "Before you use the Coach"}</span>
+      <span class="meta" style="line-height:1.5">${consentWords(c)}</span>
+      <span class="meta" style="line-height:1.5">${on ? "Turn this off and the Coach stops answering until you agree again." : "You can turn this off any time in You."}
+        ${c.privacy ? ` <a href="${esc(c.privacy)}" target="_blank" rel="noopener">Privacy policy</a>` : ""}</span></div>
+    <div class="pills"><button class="pill" data-close>${on ? "Keep it on" : "Not now"}</button>
+      <button class="pill ${on ? "red" : "light"}" id="consent-go">${on ? "Turn off" : "Agree and continue"}</button></div>`, (holder, close) => {
+    const go = $("consent-go");
+    go.onclick = async () => {
+      go.disabled = true;
+      try {
+        const r = await api("chat/consent", { method: "POST", body: JSON.stringify({ agree: !on }) });
+        CS.consent = r.consent || { ...c, given: !on };
+        close();
+        if (!on && then) then();
+        else if (on) toast("The Coach is off until you agree again.");
+      } catch (e) { go.disabled = false; if (e instanceof SignedOut) { close(); return route(); } toast(e.message); }
+    };
+  });
+}
+
+// You › The Coach and AI: the answer as the server has it, to see or change.
+async function coachAiSheet() {
+  try {
+    const d = await api("chat");
+    CS.consent = d.consent || null;
+    if (!CS.consent) return toast("Nothing to change here.");
+    consentSheet(CS.consent, null);
+  } catch (e) { if (e instanceof SignedOut) return route(); toast(e.message); }
+}
+
 async function chatSend(text, starter, ask, followup) {
   if (CS.busy) return;
+  if (CS.consent && !CS.consent.given) return consentSheet(CS.consent, () => chatSend(text, starter, ask, followup));
   CS.busy = true; CS.error = null; CS.last = { text, starter, ask, followup };
   const mine = { id: "u" + Date.now(), role: "user", text, local: true };
   const live = { id: "a" + Date.now(), role: "assistant", text: "", status: "streaming", label: "Thinking", local: true };
@@ -5719,7 +5765,7 @@ async function chatSend(text, starter, ask, followup) {
     if (!res.ok || !(res.headers.get("content-type") || "").includes("event-stream") || !res.body) {
       const b = await res.json().catch(() => ({}));
       const err = new Error(b.error || "Daash didn't answer. Try again in a moment.");
-      err.code = b.code;
+      err.code = b.code; err.consent = b.consent;
       throw err;
     }
     const reader = res.body.getReader();
@@ -5754,6 +5800,13 @@ async function chatSend(text, starter, ask, followup) {
     live.local = false;
   } catch (e) {
     if (e instanceof SignedOut) { CS.busy = false; return route(); }
+    if (e.code === "consent" && e.consent) {
+      // Not agreed yet (or taken back on another device): nothing was sent, so the question goes back to being asked.
+      CS.messages = CS.messages.filter((m) => m !== mine && m !== live);
+      CS.consent = e.consent; CS.busy = false;
+      drawLog();
+      return consentSheet(e.consent, () => chatSend(text, starter, ask, followup));
+    }
     live.status = live.text ? "partial" : "failed";
     live.local = typeof live.id !== "number";
     const offline = !navigator.onLine;

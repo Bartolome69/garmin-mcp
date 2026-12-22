@@ -215,6 +215,44 @@ def enabled_for(user_token: str | None) -> bool:
     return bool(ids & allowed)
 
 
+# -- consent to the AI provider (Dec 20) -------------------------------------------
+# Apple's App Review guideline 5.1.2(i) (Nov 2025): an app must say what personal data goes to a
+# third-party AI, name who gets it, and ask permission before sending any. The Coach sends the
+# runner's messages and the training data it reads (plan, runs, heart rate, sleep, readiness, what
+# it was asked to remember) to the provider in env(). So nothing reaches a model for someone until
+# they have agreed: the chat refuses to send (403 {code: "consent"}) and the native app's Coach
+# lines (native._coach_on) stay off. One answer covers the web app and the native app: it is kept
+# with the person's native_prefs row, deleted with their account (store.forget_native). It names
+# the provider it was given for, so switching CHAT_PROVIDER asks again; so does a new CONSENT_VERSION.
+CONSENT_KEY = "coach_ai_consent"
+CONSENT_VERSION = 1
+# Who gets the data, as the consent sheet names them: the company, then its model.
+PROVIDER_NAMES = {"anthropic": ("Anthropic", "Claude"), "openai": ("OpenAI", "GPT"), "gemini": ("Google", "Gemini")}
+CONSENT_NEEDED = "Before the Coach can answer, agree to how it uses AI. Update the app if you don't see the question."
+
+
+def consent_given(person: str) -> bool:
+    """Whether this person agreed to the Coach sending their data to today's provider."""
+    found = store.native_prefs(person).get(CONSENT_KEY) if person else None
+    return (isinstance(found, Mapping) and found.get("version") == CONSENT_VERSION
+            and found.get("provider") == env()["provider"])
+
+
+def consent_view(person: str) -> dict[str, Any]:
+    """What the app needs to ask, or to show the answer: {given, company, model, version}."""
+    company, model = PROVIDER_NAMES.get(env()["provider"], PROVIDER_NAMES["anthropic"])
+    return {"given": consent_given(person), "company": company, "model": model, "version": CONSENT_VERSION,
+            "privacy": app_routes.PRIVACY + "#coach"}
+
+
+def save_consent(person: str, agree: bool, now: int | None = None) -> bool:
+    """Keep (agree) or take back (not agree) the answer. False when the row is over its size cap."""
+    prefs = {k: v for k, v in store.native_prefs(person).items() if k != CONSENT_KEY}
+    if agree:
+        prefs[CONSENT_KEY] = {"version": CONSENT_VERSION, "provider": env()["provider"], "at": int(now or time.time())}
+    return store.save_native_prefs(person, prefs)
+
+
 def _person(user_token: str) -> str:
     user = store.get_user(user_token)
     return (user.email_hash if user and user.email_hash else None) or user_token
@@ -3138,7 +3176,9 @@ async def api_chat(request: Request) -> Response:
     shown = [r for r in rows if r["role"] != "assistant" or r.get("content") or r["status"] != "streaming"]
     views = [_view(r) for r in shown]
     await _latest_extras(shown, views, person, lang)
-    return app_routes._json({"messages": views, "starters": coach_followups.starters(STARTERS, _today(), lang)})
+    consent = await store.store_async(consent_view, person)
+    return app_routes._json({"messages": views, "starters": coach_followups.starters(STARTERS, _today(), lang),
+                             "consent": consent})
 
 
 def feel_view(person: str, activity_id: Any) -> dict[str, Any]:
@@ -3179,6 +3219,10 @@ async def api_chat_send(request: Request) -> Response:
     text = str(body.get("text") or "").strip()[:2000]
     if not text:
         return app_routes._json({"error": "Type a message first.", "code": "empty"}, 400)
+    if not await store.store_async(consent_given, person):
+        _track("coach_consent_needed", {"platform": app_routes._platform(request)})
+        return app_routes._json({"error": CONSENT_NEEDED, "code": "consent",
+                                 "consent": await store.store_async(consent_view, person)}, 403)
     cfg = env()
     with contextlib.suppress(Exception):
         await store.store_async(store.chat_prune_maybe)  # conversations are kept 90 days; at most once an hour, from here
@@ -3207,6 +3251,24 @@ async def api_chat_send(request: Request) -> Response:
     return StreamingResponse(_stream(turn), media_type="text/event-stream",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no",
                                       "X-Daash-Build": app_routes.APP_BUILD})
+
+
+@mcp.custom_route(PREFIX + "/consent", methods=["POST"])
+async def api_chat_consent(request: Request) -> Response:
+    """{agree: true} keeps the runner's yes to the Coach using the provider's AI; {agree: false} takes it back
+    (You, Privacy). Answers the consent as GET /app/api/chat shows it."""
+    gate = _gate()
+    if gate is None:
+        return _not_found()
+    _, person = gate
+    body = await _body(request)
+    if not isinstance(body.get("agree"), bool):
+        return app_routes._json({"error": "Say yes or no.", "code": "agree"}, 400)
+    if not await store.store_async(save_consent, person, body["agree"]):
+        return app_routes._json({"error": "Daash couldn't save that. Try again in a moment.", "code": "full"}, 409)
+    _track("coach_ai_consent", {"agree": body["agree"], "provider": env()["provider"],
+                                "platform": app_routes._platform(request)})
+    return app_routes._json({"consent": await store.store_async(consent_view, person)})
 
 
 @mcp.custom_route(PREFIX + "/action", methods=["POST"])

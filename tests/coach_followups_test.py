@@ -54,6 +54,9 @@ DEMO = DemoGarmin()
 session_mod.build_client = lambda **_: DEMO
 
 import garmin_mcp.hosted as hosted  # noqa: E402
+from garmin_mcp import chat_pilot as _chat_consent  # noqa: E402
+# Everyone here has agreed to the Coach using the provider's AI; asking is chat_pilot_test's consent_checks.
+_chat_consent.consent_given = lambda person: True
 from garmin_mcp import (analytics, chat_pilot, coach_followups, coach_offers, coach_review, coach_week,  # noqa: E402
                         plan_checks, run_feel, share, store)
 from starlette.testclient import TestClient  # noqa: E402

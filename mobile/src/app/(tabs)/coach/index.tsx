@@ -59,6 +59,11 @@ export default function CoachScreen() {
     if (params.entry) router.setParams({ entry: undefined as unknown as string });
   }, [focused]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A message is waiting for the runner's yes to the Coach using its AI (Dec 20): the question opens over the thread.
+  useEffect(() => {
+    if (focused && coach.consentAsked) router.push('/coach/consent');
+  }, [coach.consentAsked, focused]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Opened from Today, a run or a session: the next question carries that tag.
   const paramKey = [params.about, params.run, params.session, params.label].join('|');
   const lastKey = useRef('');

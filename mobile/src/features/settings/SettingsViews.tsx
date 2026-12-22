@@ -136,7 +136,10 @@ export function NotificationsView({ prefs, allowed, onChange }: {
 }
 
 /** What Daash uses, export and deleting the account (the You board's Privacy). */
-export function PrivacyView({ onDelete }: { onDelete?: () => void } = {}) {
+/** The Coach's AI on You › Privacy (Dec 20): on means the runner agreed to it sending their data to `company`'s `model`. */
+export type CoachAiRow = { on: boolean; company: string; model: string; onPress: () => void };
+
+export function PrivacyView({ onDelete, coachAi }: { onDelete?: () => void; coachAi?: CoachAiRow | null } = {}) {
   return (
     <Page testID="privacy">
       <SectionTitle>What Daash uses</SectionTitle>
@@ -144,6 +147,17 @@ export function PrivacyView({ onDelete }: { onDelete?: () => void } = {}) {
         <ListRow title="Runs, sleep and readiness" sub="From Garmin. Nothing is sold or shared." />
         <ListRow title="Kept on this phone" sub="A copy of your plan and recent runs, so Daash opens offline. Sign out removes it." />
       </ListGroup>
+      {coachAi ? (
+        <>
+          <SectionTitle>The Coach and AI</SectionTitle>
+          <ListGroup>
+            <ListRow testID="privacy-coach-ai" title={coachAi.on ? `On: uses ${coachAi.company}’s ${coachAi.model}` : 'Off'}
+              sub={coachAi.on ? 'Your messages and training data go to it to answer you. Tap to turn off.'
+                : `The Coach asks before it sends anything to ${coachAi.company}.`}
+              onPress={coachAi.on ? coachAi.onPress : undefined} chevron={coachAi.on} />
+          </ListGroup>
+        </>
+      ) : null}
       <SectionTitle>Export</SectionTitle>
       <ListGroup>
         <ListRow title="Your runs" sub="They’re in Garmin Connect, which exports them." />

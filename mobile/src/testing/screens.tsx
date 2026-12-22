@@ -221,6 +221,10 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Coach · filter', route: '(tabs)/coach/filter', url: '/coach/filter', id: 'coach-filter-sheet', sheet: true, coachOnly: true },
   { name: 'Coach · clear', route: '(tabs)/coach/clear', url: '/coach/clear', id: 'coach-clear-sheet', sheet: true, coachOnly: true, primary: 'danger' },
   // After a thumbs-down: what was wrong (chips and a note). Send is off until a chip or a word is given, so no fill at rest.
+  // Before the first message (Dec 20): what goes to the AI, and to whom. Agree is the sheet's one primary.
+  { name: 'Coach · asked about its AI', route: '(tabs)/coach/consent', url: '/coach/consent', id: 'coach-consent-sheet', sheet: true, coachOnly: true,
+    primary: 'accent',
+    coachApi: () => new FakeCoach({ messages: [], consent: { given: false, company: 'Anthropic', model: 'Claude', version: 1, privacy: 'https://garmin.daash.run/privacy/#coach' } }) },
   { name: 'Coach · what was wrong', route: '(tabs)/coach/why', url: '/coach/why?id=4', id: 'why-sheet', sheet: true, coachOnly: true },
   // One list, the server's (Dec 6): What the coach knows, or Training preferences with the Coach off.
   { name: 'What the coach knows', route: '(tabs)/you/memory', url: '/you/memory', id: 'memory' },

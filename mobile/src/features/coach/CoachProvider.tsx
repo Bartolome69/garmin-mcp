@@ -12,7 +12,7 @@ import { guardKinds } from '../../domain/replyGuard';
 import { kv } from '../../db/kv';
 import { failureKind, failureProvider, type FailureKind } from '../../data/resource';
 import { useFlags } from '../../flags/FlagsProvider';
-import { CoachUnavailable, type CoachApi, type ReplyFeedback } from './api';
+import { CoachUnavailable, ConsentNeeded, type CoachApi, type Consent, type ReplyFeedback } from './api';
 import { useMemory } from './MemoryProvider';
 import { MEMORY_KINDS, type MemoryKind } from './memory';
 import { mergeThread, retain, type CoachMessage, type ContextTag, type FeelLevel, type HandoffTarget } from './model';
@@ -58,6 +58,19 @@ export type CoachContext = {
   toast: string | null;
   showToast: (words: string) => void;
   dismissToast: () => void;
+  /**
+   * The runner's answer to the Coach sending their data to the AI provider (Dec 20), as the server last said; null when
+   * it said nothing (an older server, a stand-in): then nothing is asked. While it is a no, a message waits and
+   * consentAsked is true, for the Coach screen to open the question.
+   */
+  consent: Consent | null;
+  consentAsked: boolean;
+  /** Yes: kept on the server, then the waiting message is sent. Throws when it couldn't be kept. */
+  agree: () => Promise<void>;
+  /** Not now: the waiting message is dropped and nothing is kept. */
+  notNow: () => void;
+  /** Take the yes back (You › Privacy). Throws when it couldn't be kept. */
+  withdraw: () => Promise<void>;
   /** Clears the thread once the server has; false (and the thread kept) if it couldn't. */
   clear: () => Promise<boolean>;
   /** A proposal card's staged proposal, so the card can follow it through the watch queue. */
@@ -96,6 +109,9 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
   const [filter, setFilter] = useState<ContextTag | null>(null);
   const [showEarlier, setShowEarlier] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [consent, setConsent] = useState<Consent | null>(null);
+  const [consentAsked, setConsentAsked] = useState(false);
+  const waiting = useRef<{ text: string; opts?: { starter?: boolean; followup?: string; context?: ContextTag | null } } | null>(null);
   const local = useRef(0);
   const abort = useRef<AbortController | null>(null);
 
@@ -112,6 +128,7 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
       setProvider(null);
       setError(null);
       if (answer.starters?.length) setStarters(answer.starters);
+      setConsent(answer.consent ?? null);
       const merged = retain(mergeThread(ref.current, answer.messages ?? []), clock());
       ref.current = merged;
       setMessages(merged);
@@ -145,9 +162,16 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
 
   useEffect(() => () => abort.current?.abort(), []);
 
-  const send = useCallback(async (text: string, opts?: { starter?: boolean; followup?: string; context?: ContextTag | null }) => {
+  // agreed: the runner said yes a moment ago, before `consent` here has caught up.
+  const send = useCallback(async (text: string, opts?: { starter?: boolean; followup?: string; context?: ContextTag | null }, agreed = false) => {
     const words = text.trim();
     if (!words || streaming || failure === 'offline') return;
+    if (!agreed && consent && !consent.given) {
+      // Not agreed yet: nothing is sent; the question opens, and the message waits for the answer.
+      waiting.current = { text: words, opts };
+      setConsentAsked(true);
+      return;
+    }
     // The launch funnel (Dec 15): a message went to the Coach. No properties, never the words.
     track('native_coach_message_sent');
     // A follow-up chip (Dec 18) is counted on the server (coach_followup_tapped, its kind only), not here.
@@ -181,6 +205,15 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
       setFailure(null);
     } catch (err) {
       const kind = failureKind(err);
+      if (err instanceof ConsentNeeded) {
+        // Not agreed (or taken back on another device): nothing reached the Coach, so the message goes back to waiting.
+        commit(ref.current.filter((m) => m.id !== turn.replyId && m.id !== turn.userId), false);
+        setContext(tag);
+        setConsent(err.consent);
+        waiting.current = { text: words, opts };
+        setConsentAsked(true);
+        return;
+      }
       if (controller.signal.aborted) {
         // The runner stopped it: what was written stays; nothing is said to have failed.
         commit(ref.current.map((m) => (m.id === turn.replyId && m.status === 'streaming'
@@ -207,11 +240,29 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
       setStreaming(false);
       abort.current = null;
     }
-  }, [api, clock, commit, context, failure, memory, streaming]);
+  }, [api, clock, commit, consent, context, failure, memory, streaming]);
+
+  const answerConsent = useCallback(async (agree: boolean) => {
+    if (!api.consent) return;
+    const kept = await api.consent(agree);
+    setConsent(kept); // counted on the server (coach_ai_consent)
+  }, [api]);
 
   const value = useMemo<CoachContext>(() => ({
     messages, starters, loaded, failure, provider, error, streaming, context, setContext, refresh,
     send: (text, opts) => send(text, opts),
+    consent,
+    consentAsked,
+    agree: async () => {
+      await answerConsent(true);
+      setConsentAsked(false);
+      const next = waiting.current;
+      waiting.current = null;
+      // The waiting message goes now; agree resolves once the yes is kept, not when the reply is written.
+      if (next) void send(next.text, next.opts, true);
+    },
+    notNow: () => { waiting.current = null; setConsentAsked(false); },
+    withdraw: () => answerConsent(false),
     saveFeel: async (replyId, level, note) => {
       const m = ref.current.find((x) => x.id === replyId);
       const run = m?.feelFor?.activity_id;
@@ -275,7 +326,8 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
       commit(ref.current.map((m) => (m.id === messageId ? { ...m, proposalId } : m)));
     },
     searching, setSearching, query, setQuery, filter, setFilter, showEarlier, setShowEarlier,
-  }), [messages, starters, loaded, failure, provider, error, streaming, context, refresh, send, commit, api, searching, query, filter, showEarlier, toast]);
+  }), [messages, starters, loaded, failure, provider, error, streaming, context, refresh, send, commit, api, searching, query, filter, showEarlier, toast,
+    consent, consentAsked, answerConsent]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

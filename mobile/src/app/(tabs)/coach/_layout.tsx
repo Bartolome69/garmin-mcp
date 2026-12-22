@@ -25,6 +25,7 @@ export default function CoachLayout() {
       <Stack.Screen name="filter" options={sheet} />
       <Stack.Screen name="clear" options={sheet} />
       <Stack.Screen name="why" options={sheet} />
+      <Stack.Screen name="consent" options={sheet} />
       <Stack.Screen name="new-week" options={{ title: 'New week', headerBackTitle: 'Coach' }} />
     </Stack>
   );
