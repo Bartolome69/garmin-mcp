@@ -64,7 +64,7 @@ describe('the form', () => {
   it('once sent: a thank-you and Done', async () => {
     const onDone = jest.fn();
     await render(<Harness status="sent" onDone={onDone} />);
-    expect(screen.getByTestId('feedback-thanks')).toHaveTextContent('Thanks. Every note is read.');
+    expect(screen.getByTestId('feedback-thanks')).toHaveTextContent('Thanks. I read every note.');
     await fireEvent.press(screen.getByTestId('button-Done'));
     expect(onDone).toHaveBeenCalled();
   });
