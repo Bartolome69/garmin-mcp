@@ -162,7 +162,7 @@ def main() -> int:
     cookie = r.cookies.get(polar_signup.INVITE_COOKIE, "")
     check("the right word: sets a cookie that isn't the word",
           r.status_code == 200 and cookie and "recharge-9" not in cookie, r.text[-300:])
-    page = c.get(f"/connect?flow={quote(flow)}").text
+    page = c.get(f"/connect?flow={quote(flow)}&pick=1").text
     f = quote(flow, safe="")
     check("in that browser, the watch list sends Polar straight to Polar's sign-in, says it can't send workouts",
           "Which device do you use?" in page and f'href="/polar/signup?flow={f}"' in page
@@ -231,7 +231,7 @@ def main() -> int:
     STAND_IN.revoked_tokens.clear()
     settings("open")
     check("open: everyone's watch list offers Polar's sign-in",
-          "/polar/signup" in client().get(f"/connect?flow={quote(flow)}").text)
+          "/polar/signup" in client().get(f"/connect?flow={quote(flow)}&pick=1").text)
     settings("invite", "recharge-9")
 
     print("what a Polar account reads")
