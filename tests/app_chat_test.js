@@ -134,6 +134,37 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
     await ctx.close();
   }
 
+  // Several changes on one card (Dec 22): one Confirm, and a half-made list never reads as Done. Invented examples only.
+  console.log("several changes on one card");
+  {
+    const text = "Make 2 changes:\n1. Move “Tempo” from Tuesday 8 Dec to Thursday 10 Dec\n2. Move “Easy 8 km” from Thursday 10 Dec to Tuesday 8 Dec";
+    const made = "1 of 2 changes made:\n1. Move “Tempo” from Tuesday 8 Dec to Thursday 10 Dec: done\n2. Move “Easy 8 km” from Thursday 10 Dec to Tuesday 8 Dec: didn't go through";
+    const { ctx, page, seen, errors } = await open(browser, { chat: true, reply: (n) => [["start", { user_id: n + 1, id: n + 2 }], ["delta", { text: "I've proposed swapping them." }],
+      ["pending", { id: n + 3, tool: "change_several", text, status: "pending", diff: [{ date: "2026-12-08", label: "Tuesday 8 Dec", before: ["Tempo"], after: ["Easy 8 km"] }, { date: "2026-12-10", label: "Thursday 10 Dec", before: ["Easy 8 km"], after: ["Tempo"] }] }],
+      ["done", { id: n + 2, status: "done" }]] });
+    await ctx.route("**/app/api/chat/action", (r) => {
+      seen.actions.push(JSON.parse(r.request().postData()));
+      return r.fulfill({ json: { id: 13, status: "done", partial: true, verified: "yes", refresh: true, text: made, message: "1 of 2 changes were made, and I stopped there." } });
+    });
+    await page.goto("http://localhost/app/#/plan");
+    await page.waitForTimeout(1000);
+    await page.click('#tabs a[href="#/chat"]');
+    await page.waitForSelector("#chat-input");
+    await page.fill("#chat-input", "Swap Tuesday and Thursday");
+    await page.press("#chat-input", "Enter");
+    await page.waitForSelector("[data-act=confirm]");
+    check("one card with one Confirm lists both changes, a line each", (await page.$$("[data-act=confirm]")).length === 1 && (await page.innerText(".chat-action-text")).split("\n").length === 3);
+    check("and both days, before and after", (await page.$$(".chat-diff-day")).length === 2);
+    await page.screenshot({ path: path.join(SHOTS, "chat-several.png") });
+    await page.click("[data-act=confirm]");
+    await page.waitForTimeout(600);
+    check("half made says Partly done, and which", (await page.textContent(".chat-action .kicker")).trim() === "Partly done" && (await page.innerText(".chat-action-text")) === made, await page.innerText(".chat-action"));
+    check("the toast doesn't say Done", (await page.textContent("#toast")).startsWith("Some of the changes were made"), await page.textContent("#toast"));
+    await page.screenshot({ path: path.join(SHOTS, "chat-several-partly.png") });
+    check("no page threw an error", !errors.length, errors);
+    await ctx.close();
+  }
+
   // Coach's planning scope (Dec 8): a plan it doesn't build gets two buttons, and a change shows its days
   // before and after. Invented examples only.
   console.log("a plan Coach hands on, and a change's before and after");

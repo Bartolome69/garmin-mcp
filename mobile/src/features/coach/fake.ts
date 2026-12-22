@@ -303,6 +303,13 @@ export class FakeCoach implements CoachApi {
     return decision === 'applied' ? { status: 'done', message: 'Sent from the app.' } : { status: 'declined', message: 'Cancelled. Nothing changed.' };
   }
 
+  async confirm(id: string) {
+    this.decisions.push([id, 'confirm']);
+    const m = this.messages.find((x) => String(x.id) === id);
+    if (m) { m.status = 'done'; m.text = m.text.replace(/^Make (\d+) changes:/, '$1 changes made:').replace(/$/gm, ': done').replace(':: done', ':'); }
+    return { status: 'done', message: 'Done, and I checked every one on Garmin.' };
+  }
+
   async feedback(id: string, value: 'up' | 'down', detail?: ReplyFeedback) {
     this.feedbacks.push([id, value]);
     if (detail && (detail.reason || detail.note)) this.reasons.push([id, detail]);

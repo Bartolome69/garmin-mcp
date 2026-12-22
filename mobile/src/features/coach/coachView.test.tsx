@@ -39,13 +39,13 @@ const THREAD: CoachMessage[] = [
 
 const SHORT_STARTERS = ['Why Back off?', 'How’s my week?', 'Move Sunday'];
 // The live server's starters (garmin_mcp/chat_pilot.py STARTERS): the longest is wider than a 360 dp screen on one line.
-const SERVER_STARTERS = ['Put a 30 min easy run on my watch', 'I’m short on time tomorrow, adjust', 'Move my long run to Saturday',
+const SERVER_STARTERS = ['How did my last run go?', 'Am I on track for my race?', 'Put a 30 min easy run on my watch', 'I’m short on time tomorrow, adjust', 'Move my long run to Saturday',
   'Am I recovered enough for a hard session today?', 'What’s on my plan this weekend?'];
 
 function draw({ messages = THREAD, offline = false, streaming = false, brand = true, starters = SHORT_STARTERS, latest = null as LatestChips,
   showEarlier = false, authFailure = null as 'signedOut' | 'reconnect' | null, cards = { 6: { proposal: EASIER, canReview: true, batch: null } } as Record<string, CardState> } = {}) {
   const actions = Object.fromEntries(['send', 'sendAgain', 'retry', 'removeContext', 'feedback', 'whyDown', 'review', 'decline', 'inPlan', 'resend', 'showEarlier',
-    'editMemory', 'retryLoad', 'endSearch', 'clearFilter', 'openLink', 'newConversation', 'more', 'stop', 'handoff', 'followup', 'saveFeel'].map((k) => [k, jest.fn()])) as unknown as CoachActions;
+    'editMemory', 'retryLoad', 'endSearch', 'clearFilter', 'openLink', 'newConversation', 'more', 'stop', 'handoff', 'followup', 'saveFeel', 'confirm'].map((k) => [k, jest.fn()])) as unknown as CoachActions;
   return render(
     <ThemeProvider>
       <CoachView rows={threadRows(withLinks(messages), NOW, showEarlier)} empty={!messages.length} starters={starters}
@@ -192,6 +192,21 @@ describe(`The Coach's handoff and before-and-after on ${os}`, () => {
     expect(within(screen.getByTestId('proposal-diff-30')).getByLabelText('Thursday 10 Dec: Easy 8 km, becomes Easy 8 km, 6 × 800 m')).toBeTruthy();
     await draw({ messages: [{ ...oneoff, status: 'declined' }], cards: { 30: { proposal: null, canReview: false, batch: null } } });
     expect(screen.queryByTestId('proposal-diff-30')).toBeNull();
+  });
+
+  it('several changes are one card with one Confirm, and a half-made list says so', async () => {
+    const list: CoachMessage = { id: '31', role: 'action', status: 'pending', at: NOW, tool: 'change_several',
+      text: 'Make 2 changes:\n1. Move “Tempo” from Tuesday 8 Dec to Thursday 10 Dec\n2. Move “Easy 8 km” from Thursday 10 Dec to Tuesday 8 Dec',
+      diff: [{ date: '2026-12-08', label: 'Tuesday 8 Dec', before: ['Tempo'], after: ['Easy 8 km'] }, { date: '2026-12-10', label: 'Thursday 10 Dec', before: ['Easy 8 km'], after: ['Tempo'] }] };
+    const cards = { 31: { proposal: null, canReview: false, batch: null } };
+    const { actions } = await draw({ messages: [list], cards });
+    expect(within(screen.getByTestId('proposal-diff-31')).getByLabelText('Tuesday 8 Dec: Tempo, becomes Easy 8 km')).toBeTruthy();
+    expect(screen.queryByTestId('button-Do it in Plan')).toBeNull();
+    await fireEvent.press(screen.getByTestId('button-Confirm'));
+    expect((actions.confirm as jest.Mock).mock.calls).toEqual([['31']]);
+    await draw({ messages: [{ ...list, status: 'done', partial: true, text: '1 of 2 changes made:\n1. Move “Tempo”: done\n2. Move “Easy 8 km”: didn’t go through' }], cards });
+    expect(screen.getByTestId('proposal-status-31').props.children).toBe('Partly done');
+    expect(screen.queryByTestId('button-Confirm')).toBeNull();
   });
 
   it('the box says what Coach is for', async () => {

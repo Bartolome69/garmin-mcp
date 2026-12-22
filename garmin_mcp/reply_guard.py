@@ -62,11 +62,11 @@ for _verbs, _tools in (
     (("saved", "created", "made", "built", "added", "joined", "uploaded"),
      ("create_workout", "create_strength_workout", "create_plan", "join_crew")),
     (("scheduled", "put", "sent", "pushed", "booked", "queued"),
-     ("schedule_workout", "create_workout", "create_plan", "move_session")),
-    (("moved", "rescheduled", "shifted", "swapped"), ("move_session", "schedule_workout")),
-    (("updated", "changed", "edited", "adjusted", "renamed", "replaced"), ("update_workout", "update_crew", "count_run")),
+     ("schedule_workout", "create_workout", "create_plan", "move_session", "change_several")),
+    (("moved", "rescheduled", "shifted", "swapped"), ("move_session", "schedule_workout", "change_several")),
+    (("updated", "changed", "edited", "adjusted", "renamed", "replaced"), ("update_workout", "update_crew", "count_run", "change_several")),
     (("deleted", "removed", "cancelled", "canceled", "unscheduled", "left"),
-     ("delete_workout", "remove_plan", "unschedule_workout", "leave_crew")),
+     ("delete_workout", "remove_plan", "unschedule_workout", "leave_crew", "change_several")),
 ):
     for _v in _verbs:
         VERB_TOOLS[_v] = frozenset(_tools)

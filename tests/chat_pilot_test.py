@@ -171,6 +171,7 @@ async def fake_get_session(date: str = "today") -> dict:
     return {"date": date, "rest": True}
 
 
+REAL_SCHEDULE, REAL_SESSION = server.schedule_workout, server.get_session
 server.schedule_workout = fake_schedule_workout
 server.delete_workout = fake_delete_workout
 server.get_session = fake_get_session
@@ -900,6 +901,87 @@ def day_limit_checks(client: Any, bart: dict[str, str], bart_token: str) -> None
         coach_memory.apply_change(person, line=kept, forget=True)
 
 
+def several_checks(client: Any, bart: dict[str, str]) -> None:
+    """Dec 22: a list of changes on one card, one Confirm, and what happens when one of them fails. Run on the
+    demo calendar itself, through the real scheduling and session reads."""
+    faked = server.schedule_workout, server.get_session
+    server.schedule_workout, server.get_session = REAL_SCHEDULE, REAL_SESSION
+    before = [dict(x) for x in DEMO.scheduled]
+    try:
+        _several_checks(client, bart)
+    finally:
+        server.schedule_workout, server.get_session = faked
+        DEMO.scheduled = before
+        server.session.forget()
+
+
+def _several_checks(client: Any, bart: dict[str, str]) -> None:
+    use_script([{"text": "Fine."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "what's on my plan"})
+    soon = (date.today() + timedelta(days=1)).isoformat()
+    ahead = [x for w in SEEN_PLAN[-1].get("weeks") or [] for x in w.get("sessions") or []
+             if str(x.get("date"))[:10] >= soon and x.get("schedule_id") and x.get("type") != "race"
+             and not str(x.get("status")).startswith("done")]
+    days = [str(x["date"])[:10] for x in ahead]
+    a, b = [x for x in ahead if days.count(str(x["date"])[:10]) == 1][:2]
+    da, db = str(a["date"])[:10], str(b["date"])[:10]
+    swap = ("change_several", {"changes": [{"action": "move", "date": da, "schedule_id": a["schedule_id"], "to": db},
+                                           {"action": "move", "date": db, "schedule_id": b["schedule_id"], "to": da}]})
+
+    def propose(call: tuple) -> dict:
+        # Proposed twice: a week the rules would stop at comes back once, and the runner has asked for exactly this.
+        use_script([{"text": "", "tools": [call]}, {"text": "", "tools": [call]}, {"text": "Proposed, waiting for your Confirm."}])
+        got = events(client.post("/app/api/chat/send", headers=bart, json={"text": "swap those two"}).text)
+        cards = [d for k, d in got if k == "pending"]
+        check("a swap is one card", len(cards) == 1 and cards[0]["tool"] == "change_several", str(got)[:400])
+        return cards[0]
+
+    before = [dict(x) for x in DEMO.scheduled]
+    card = propose(swap)
+    check("the card lists both changes and shows both days before and after",
+          card["text"].startswith("Make 2 changes:\n1. Move ") and "\n2. Move " in card["text"] and [d["date"] for d in card["diff"]] == sorted([da, db]), str(card))
+    check("nothing on Garmin before Confirm", DEMO.scheduled == before)
+    SENT.clear()
+    r = client.post("/app/api/chat/action", headers=bart, json={"id": card["id"], "decision": "confirm"})
+    now = {(s["date"], s["workoutId"]) for s in DEMO.scheduled}
+    check("one Confirm makes both", r.status_code == 200 and (db, int(a["workout_id"])) in now and (da, int(b["workout_id"])) in now
+          and len(DEMO.scheduled) == len(before), r.text[:400])
+    check("and says it was read back", r.json()["status"] == "done" and r.json()["partial"] is False and r.json()["verified"] == "yes"
+          and r.json()["message"].startswith("Done, and I checked all 2"), r.text[:400])
+    sent = [mine(e) for e in posted("chat_write_confirmed")]
+    check("the event counts the steps, with no names", sent and sent[-1].get("steps") == 2 and sent[-1].get("steps_made") == 2
+          and app_routes._display(a["name"]) not in json.dumps(sent), str(sent))
+    check("a second Confirm changes nothing", client.post("/app/api/chat/action", headers=bart, json={"id": card["id"], "decision": "confirm"}).status_code != 200
+          or len(DEMO.scheduled) == len(before))
+
+    # Back again, and this time Garmin refuses the second day: the first stands, the second session is put back.
+    use_script([{"text": "Fine."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "what's on my plan"})
+    rows = {str(x.get("workout_id")) + str(x.get("date"))[:10]: x for w in SEEN_PLAN[-1]["weeks"] for x in w.get("sessions") or []}
+    a2, b2 = rows[str(a["workout_id"]) + db], rows[str(b["workout_id"]) + da]
+    card = propose(("change_several", {"changes": [{"action": "move", "schedule_id": a2["schedule_id"], "to": da},
+                                                   {"action": "move", "schedule_id": b2["schedule_id"], "to": db}]}))
+    real = server.schedule_workout
+
+    async def refuses(workout_id: Any, date: str) -> dict:
+        return {"error": "Garmin said no."} if int(workout_id) == int(b["workout_id"]) and date == db else await real(workout_id, date)
+
+    server.schedule_workout = refuses
+    try:
+        r = client.post("/app/api/chat/action", headers=bart, json={"id": card["id"], "decision": "confirm"})
+    finally:
+        server.schedule_workout = real
+    got = r.json()
+    now = {(s["date"], s["workoutId"]) for s in DEMO.scheduled}
+    check("one refused: the answer says one of two, and which", r.status_code == 200 and got["partial"] is True
+          and got["message"].startswith("1 of 2 changes were made") and "It's back on its old day." in got["message"], r.text[:500])
+    check("the refused session isn't lost: it's back on the day it was on", (da, int(b["workout_id"])) in now and (da, int(a["workout_id"])) in now
+          and len(DEMO.scheduled) == len(before), str(sorted(now))[:300])
+    shown = [m for m in client.get("/app/api/chat", headers=bart).json()["messages"] if m.get("id") == card["id"]][0]
+    check("the card keeps how each ended when the chat is opened again", shown.get("partial") is True and shown["text"].startswith("1 of 2 changes made:")
+          and shown["text"].endswith(": didn't go through") and "diff" not in shown, str(shown))
+
+
 def _next_long_run() -> dict:
     """The demo plan's next long run from tomorrow on, as the last turn read it: a session a move can be checked against."""
     plan = SEEN_PLAN[-1]
@@ -926,6 +1008,7 @@ def scope_checks(client: TestClient, bart: dict, bart_token: str) -> None:
         SEEN_PLAN.append(got)
         return got
 
+    seen_get_plan.__wrapped__ = real_get_plan.__wrapped__   # get_session reads the plan underneath it
     server.get_plan = seen_get_plan
     # Eval 1: "make me a marathon plan for April" -> the handoff, and no workout, even when the model tries.
     scripted = use_script([{"text": "", "tools": [("create_workout", {"name": "Long run 30 km", "steps": [
@@ -1843,6 +1926,7 @@ def main() -> int:
     coach_feedback_checks(client, bart, answer["id"])
     memory_checks(client, bart, bart_token)
     day_limit_checks(client, bart, bart_token)
+    several_checks(client, bart)
     check("nothing personal goes to PostHog: no message text on any chat event",
           not any("Four runs" in json.dumps(e) or "Delete old tempo" in json.dumps(e) for e in SENT))
     with store._connect() as conn:

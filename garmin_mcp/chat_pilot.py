@@ -58,7 +58,7 @@ from starlette.responses import Response, StreamingResponse
 
 from . import app as app_routes
 from . import clock
-from . import coach_followups, coach_memory, coach_offers, coach_review, coach_scope, coach_topics, coach_week, crews
+from . import coach_followups, coach_memory, coach_offers, coach_review, coach_scope, coach_several, coach_topics, coach_week, crews
 from . import reply_guard, run_feel
 from . import server as server_mod
 from . import share as share_mod
@@ -260,6 +260,8 @@ READS = ("get_plan", "get_session", "get_activities", "get_activity_details", "g
          "get_crew")
 WRITES = ("create_workout", "create_strength_workout", "update_workout", "schedule_workout", "unschedule_workout",
           "delete_workout", "create_plan", "remove_plan", "move_session", "count_run",
+          # Dec 22: a list of changes on one card (coach_several.py).
+          coach_several.TOOL,
           # Nov 29: starting, joining, changing and leaving a crew, through the same Confirm card.
           "join_crew", "update_crew", "leave_crew",
           # Dec 5: what the coach knows, and the runner's race targets (coach_memory.py), the same way.
@@ -323,6 +325,7 @@ EXTRA_TOOLS = {
             "schedule_id": {"type": "integer"},
         }, "required": ["activity_id", "action"]},
     },
+    coach_several.TOOL: coach_several.SPEC,
 }
 TOOL_LABELS = {
     "get_plan": "Reading your plan", "get_session": "Reading the session", "get_activities": "Looking at your runs",
@@ -1433,7 +1436,7 @@ How to answer:
 - What you can do: read their Garmin data with the tools, propose one-off sessions and changes to the plan on a Confirm card, save what they tell you as notes, and show the crew. What you can't: see anything the tools don't return (food, weight trends Garmin doesn't have, other apps, other people beyond the crew), change what a run measured, build a whole plan, send messages, or give medical advice. Asked for one of those, say so in a sentence and offer the nearest thing you can do.
 - Tool descriptions mention cards, app links and attribution lines: there are none here, answer in words.
 - Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts; starting, joining, changing or leaving a crew) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim: say what you've proposed and that it's waiting for their confirm. A write tool's answer here is always "proposed": say proposed and that it waits for their Confirm. Say a change is saved, scheduled, updated, moved, deleted or sent to the watch only when the thread has a note that it was confirmed and done, and then say only what that note says. Describing what is already on the plan ("Thursday's tempo is on your calendar") is not a change you made. If you are not sure whether something changed, say so once, briefly, at the end.
-- One change per message where you can. create_workout with a date creates and schedules it in one go. To move a planned session use move_session. Something that needs an id from an earlier change waits until that change is confirmed.
+- One card per message where you can. create_workout with a date creates and schedules it in one go. To move a planned session use move_session. When what they ask takes two or more changes to sessions already there (swap two days, rework the week, clear old sessions), call change_several once with the whole list, never one card each. Something that needs an id from an earlier change waits until that change is confirmed.
 - Race times, in this order of trust: the runner's own targets and what they've told you (below), then recent evidence (tempo and threshold paces, recent races), then Garmin's estimate. Always call it "Garmin's estimate"; it is one input, never the answer on its own. For a race with no target, ask what they think they can run and offer to save it as the target (set_race_target).
 - When the runner tells you something lasting (a pace they trust, a niggle, days they can't run, travel), offer to save it as a line with update_coach_notes, and change or forget a line that's out of date. Both are proposed changes they Save on a card. The goal, the races and the running days come from the plan below: never offer to save those as a line. A target for a race in the plan is set_race_target. If a line says otherwise than the plan about the goal, a race or its target, go by the plan, and say once that the line looks out of date.
 - The plan's goal, block, races (with their targets) and Garmin's fitness markers are below. Use them before saying something isn't known. A session named like a race or a test (a "Half check", a "Tune-up half") is one of the plan's races or milestones: its target, if it has one, is listed with it. "Sessions so far" counts what's done against what was due, not the whole plan.
@@ -2163,6 +2166,8 @@ def _view(row: Mapping[str, Any]) -> dict[str, Any]:
             out["diff"] = diff
         if row["status"] == "done_unverified":
             out["status"] = "done"
+        if isinstance(row.get("args"), Mapping) and row["args"].get("partial") is True:
+            out["partial"] = True   # some of a list of changes were made (Dec 22): the card says which
         if row["status"] == "pending" and row.get("created_at", 0) < time.time() - ACTION_TTL:
             out["status"] = "expired"
         card = _card_workout(row) if out["status"] == "pending" else None
@@ -2717,6 +2722,8 @@ class Turn:
         if name in ONE_OFFS and self.proposed_tools & set(ONE_OFFS):
             _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "one_off"})
             return t["id"], json.dumps({"error": ONE_OFF_LIMIT}), True
+        if name == coach_several.TOOL and not self._offering():
+            return await self._propose_several(thread, t["id"], key, args, plan)
         if name in WRITES:
             done = _done_problem(name, args, plan)
             if done:
@@ -2855,6 +2862,65 @@ class Turn:
         return tid, json.dumps({"status": "proposed", "summary": summary,
                                 "note": "Nothing has changed yet. The runner sees this on a card and taps Confirm or "
                                         "Decline. Tell them briefly what you proposed."}), False
+
+
+    async def _propose_several(self, thread: int, tid: str, key: str, args: Mapping[str, Any], plan: Any) -> tuple[str, str, bool]:
+        """Store a list of changes as one proposed change with one card (Dec 22). Nothing reaches Garmin here."""
+        name, today = coach_several.TOOL, _today()
+
+        def no(why: str, blocked: str | None = None) -> tuple[str, str, bool]:
+            _track("chat_tool_called", {"tool": name, "ok": False, **({"blocked": blocked} if blocked else {})})
+            return tid, json.dumps({"error": why}, ensure_ascii=False), True
+
+        try:
+            steps = coach_several.settle(args, plan, today, app_routes._display)
+            await asyncio.wait_for(_name_steps(steps), max(1.0, min(self.cfg["tool_timeout"], self.left())))
+        except coach_several.Refused as exc:
+            return no(str(exc))
+        except asyncio.TimeoutError:
+            return no("Garmin took too long to read those workouts. Nothing was proposed.")
+        if not self.day_asked:
+            why = coach_several.concern(steps, plan, today)
+            limits = [await store.store_async(_day_problem, n, a, self.person, plan) for n, a in coach_several.calls(steps)]
+            limits = [x for x in limits if x]
+            if why or limits:
+                self.day_asked = True
+                self.seen.discard(key)
+                return no(limits[0] if limits else f"Not proposed yet. {why} Propose a list that avoids it. Only if the runner has "
+                          "clearly asked for exactly this, make the same call again.", "day_limit" if limits else "plan_rules")
+        summary = coach_several.card_text(steps, _day_text)
+        if app_routes._APP_MILES.get():
+            summary = share_mod.miles_text(summary)
+        days = [_diff_day(*d) for d in coach_several.diff(steps, plan, app_routes._display)]
+        action_id = await store.store_async(store.chat_add, thread, self.person, "action", "pending", summary, tool=name,
+                                            args={"steps": steps, DIFF_KEY: days})
+        _track("chat_tool_called", {"tool": name, "ok": True, "proposed": True, "steps": len(steps)})
+        self.proposed_tools.add(name)
+        await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending",
+                                    **({"diff": days} if days else {})})
+        return tid, json.dumps({"status": "proposed", "summary": summary,
+                                "note": "Nothing has changed yet. The runner sees the whole list on one card and taps Confirm "
+                                        "or Decline for all of it. Tell them briefly what you proposed; don't repeat the list."},
+                               ensure_ascii=False), False
+
+
+async def _name_steps(steps: list[dict[str, Any]]) -> None:
+    """Give each added or deleted workout its name, read from Garmin, so the card says what it is."""
+    async def one(step: dict[str, Any]) -> None:
+        if step["action"] == "delete":
+            # Asked without confirm it only reads back what would go (server.delete_workout).
+            got = await _fn("delete_workout")(workout_id=step["workout_id"])
+            if not isinstance(got, Mapping) or got.get("error") or not got.get("name"):
+                raise coach_several.Refused(f"There's no workout {step['workout_id']} to delete. Check list_workouts.")
+            # The exact name is the delete's own yes; the card shows it without the plan's tag.
+            step["confirm"], step["name"] = str(got["name"]), app_routes._display(got["name"])
+        elif step["action"] == "add":
+            name = await _workout_name(step["workout_id"])
+            if name == f"workout {step['workout_id']}":
+                raise coach_several.Refused(f"There's no workout {step['workout_id']} to add. Check list_workouts.")
+            step["name"] = name
+
+    await asyncio.gather(*(one(s) for s in steps))
 
 
 # Replies being written now: person -> when theirs started. One a person, and at most
@@ -3455,6 +3521,50 @@ async def api_chat_action(request: Request) -> Response:
     return await _confirm(row, action_id, person)
 
 
+# A list of changes is started step by step for at most this long, so the app gets its answer while it still waits.
+SEVERAL_SECONDS = 40
+
+
+async def _confirm_several(row: Mapping[str, Any], action_id: int, person: str) -> Response:
+    """Make a card's changes in order, stop at the first that fails, read back what was made, and say how each ended."""
+    steps = (row["args"] or {}).get("steps") or []
+    until = time.monotonic() + SEVERAL_SECONDS
+    made: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
+    results: list[coach_several.Outcome] = []
+    for name, args in coach_several.calls(steps):
+        if len(made) < len(results) or time.monotonic() >= until:
+            results.append(coach_several.Outcome("skipped"))
+            continue
+        try:
+            result = await asyncio.wait_for(execute(name, args), env()["write_timeout"])
+        except asyncio.TimeoutError:
+            result = {"error": "Garmin took too long to answer, so it may still have gone through."}
+        if not isinstance(result, dict) or result.get("error") or result.get("confirmation_required"):
+            results.append(coach_several.Outcome("failed", str((result or {}).get("error") or "Garmin didn't take it.")))
+            continue
+        made.append((name, args, result))
+        results.append(coach_several.Outcome("sent"))
+    checks = await asyncio.gather(*(readback(*m) for m in made))
+    for i, check in enumerate(checks):
+        results[i] = coach_several.Outcome("done") if check.status == "confirmed" else \
+            coach_several.Outcome("sent", check.detail if check.status == "differs" else "")
+    status, card, line = coach_several.outcome(steps, results, _day_text)
+    if app_routes._APP_MILES.get():
+        card = share_mod.miles_text(card)
+    ok, partial = bool(made), 0 < len(made) < len(steps)
+    await store.store_async(store.chat_finish, action_id, status, content=card, args={"steps": steps, "partial": partial})
+    await store.store_async(store.chat_add, (await store.store_async(store.chat_thread, person)), person, "assistant", "done", line)
+    verified = "yes" if status == "done" else "differs" if any(c.status == "differs" for c in checks) else "no"
+    _track("chat_write_confirmed", {"tool": coach_several.TOOL, "ok": ok, "readback": verified if ok else None,
+                                    "steps": len(steps), "steps_made": len(made)})
+    sent = sum(1 for name, _, _ in made if name in ("move_session", "schedule_workout"))
+    if sent:
+        app_routes._watch_sent(f"chat_{coach_several.TOOL}", sent)
+    answer = {"id": action_id, "status": "done" if ok else "failed", "message": line, "text": card, "refresh": ok,
+              "verified": verified, "partial": partial}
+    return app_routes._json(answer if ok else {**answer, "error": line}, 200 if ok else 502)
+
+
 async def _confirm(row: Mapping[str, Any], action_id: int, person: str) -> Response:
     """Run one proposed change, once: Confirm on the web app, or Save on a note card in the native app."""
     fresh_since = int(time.time()) - ACTION_TTL
@@ -3466,6 +3576,8 @@ async def _confirm(row: Mapping[str, Any], action_id: int, person: str) -> Respo
         return _settled(current)
     if row["tool"] in NOTE_WRITES:
         return _confirm_note(row, action_id, person)
+    if row["tool"] == coach_several.TOOL:
+        return await _confirm_several(row, action_id, person)
     try:
         result = await asyncio.wait_for(execute(row["tool"], row["args"] or {}), env()["write_timeout"])
     except asyncio.TimeoutError:

@@ -5603,8 +5603,8 @@ function chatMessage(m) {
   if (m.role === "action") {
     const pending = m.status === "pending";
     const note = NOTE_TOOLS.includes(m.tool);
-    return `<div class="card pad stack chat-action ${pending ? "" : "settled"}" data-status="${esc(m.status)}">
-      <span class="kicker">${pending ? "Proposed change" : esc(ACTION_SAID[m.status] || m.status)}</span>
+    return `<div class="card pad stack chat-action ${pending ? "" : "settled"}" data-status="${esc(m.status)}"${m.partial ? " data-partial" : ""}>
+      <span class="kicker">${pending ? "Proposed change" : esc(m.partial ? "Partly done" : ACTION_SAID[m.status] || m.status)}</span>
       <span class="chat-action-text">${esc(m.text)}</span>
       ${pending ? chatDiff(m.diff) : ""}
       ${pending ? `<div class="pills"><button type="button" class="pill" data-act="decline" data-id="${m.id}">Decline</button>
@@ -5957,12 +5957,16 @@ async function chatAction(id, decision) {
     // Confirm changes the plan, so the app forgets what it showed (a POST does that); Decline changes nothing.
     const r = await api("chat/action", { method: "POST", body: JSON.stringify({ id, decision }), read: decision === "decline" });
     m.status = r.status;
+    // Several changes on one card (Dec 22): the card now says how each one ended.
+    if (r.text) m.text = r.text;
+    m.partial = r.partial === true;
     if (decision === "confirm") {
       CS.messages.push({ id: "r" + id, role: "assistant", text: r.message, status: "done", local: true, at: nowS() });
       // The plan view catches up now, so Today and Plan show the change when opened.
       ["plan", "today"].forEach((p) => fresh(p, true).catch(() => {}));
       // "Done" only when the change was read back and matched (chat_pilot.readback); otherwise what is known.
-      toast(NOTE_TOOLS.includes(m.tool) && r.verified === "yes" ? "Saved."
+      toast(m.partial ? "Some of the changes were made. The card says which."
+        : NOTE_TOOLS.includes(m.tool) && r.verified === "yes" ? "Saved."
         : r.verified === "yes" ? "Done. Your plan is updated."
         : r.verified === "differs" ? "It went through, but it didn't read back the same. Check your plan."
         : `Sent to ${SRC()}. Check your plan to be sure.`);
@@ -5971,6 +5975,7 @@ async function chatAction(id, decision) {
     if (e instanceof SignedOut) return route();
     const status = e.body && e.body.status;
     m.status = status || "pending";
+    if (e.body && e.body.text) m.text = e.body.text;
     if (status === "failed") CS.messages.push({ id: "r" + id, role: "assistant", text: e.message, status: "done", local: true, at: nowS() });
     toast(e.message);
   }

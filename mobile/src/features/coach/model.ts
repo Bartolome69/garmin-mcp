@@ -58,6 +58,8 @@ export type CoachMessage = {
   memoryId?: string | null;
   /** A proposed change's days, before and after (Dec 8): session names, [] for a rest day. */
   diff?: DiffDays | null;
+  /** Some of a list of changes were made and some weren't (Dec 22): the card's words say which. */
+  partial?: boolean;
   /** A plan Coach doesn't build (Dec 8, role handoff): its two buttons. */
   handoff?: Handoff | null;
   /**
@@ -146,6 +148,7 @@ export type ServerMessage = {
   workout?: WorkoutV1 | null;
   date?: string | null;
   diff?: DiffDays | null;
+  partial?: boolean;
   handoff?: Handoff | null;
   /** Dec 18: only on the latest reply, while nothing was written after it. */
   followups?: Followup[];
@@ -177,6 +180,7 @@ export function mergeThread(local: CoachMessage[], server: ServerMessage[]): Coa
       workout: s.workout ?? mine?.workout ?? null,
       date: s.date ?? mine?.date ?? null,
       diff: s.diff ?? (s.status === 'pending' ? mine?.diff : null) ?? null,
+      partial: s.partial === true,
       handoff: s.handoff ?? mine?.handoff ?? null,
       // The server sends chips and the feel only for its latest reply: what it says now stands.
       followups: Array.isArray(s.followups) ? s.followups : [],
@@ -348,6 +352,12 @@ export function addSource(sources: string[] | undefined, tool: string): string[]
  */
 export const NOTE_TOOLS = ['update_coach_notes', 'set_race_target'] as const;
 export const isNoteTool = (tool: string | null | undefined) => !!tool && (NOTE_TOOLS as readonly string[]).includes(tool);
+
+/**
+ * Several changes on one card (Dec 22): the server holds the whole list and makes it on one Confirm, so there is
+ * nothing to stage on the phone. The card lists every change and the days before and after; Confirm is the watch confirm.
+ */
+export const SEVERAL_TOOL = 'change_several';
 
 // -- finishing a proposal in Plan ----------------------------------------------------------
 

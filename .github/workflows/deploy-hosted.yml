@@ -142,6 +142,7 @@ jobs:
           python tests/suunto_signup_test.py
           python tests/chat_pilot_test.py
           python tests/coach_review_test.py
+          python tests/coach_several_test.py
           python tests/coach_followups_test.py
           python scripts/coach_review_eval.py --check
           python tests/extended_test.py

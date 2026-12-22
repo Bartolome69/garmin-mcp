@@ -37,7 +37,7 @@ import { TextLink } from '../../ui/TextLink';
 import type { WatchState } from '../today/model';
 import type { DiffSession, Proposal } from '../watch/model';
 import { MEDICAL } from '../watch/proposals';
-import { inPlanFor, isNoteTool, type CoachLink, type CoachMessage, type ContextTag, type DiffDays, type FeelLevel, type Followup, type HandoffTarget, type RunFeel, type ThreadRow } from './model';
+import { inPlanFor, isNoteTool, SEVERAL_TOOL, type CoachLink, type CoachMessage, type ContextTag, type DiffDays, type FeelLevel, type Followup, type HandoffTarget, type RunFeel, type ThreadRow } from './model';
 import { FeelInput } from './FeelInput';
 import { composerHeight, composerMaxHeight } from './composer';
 import { replyRuns, replyWords } from './words';
@@ -65,6 +65,8 @@ export type CoachActions = {
   decline: (id: string) => void;
   /** Save a proposed line or race target (isNoteTool): kept by Daash, no watch confirm. */
   keep?: (id: string) => void;
+  /** Make every change on a list card (SEVERAL_TOOL): its one Confirm. */
+  confirm?: (id: string) => void;
   /** Finish a proposal in Plan (inPlanFor says where and what to do there). */
   inPlan: (m: CoachMessage) => void;
   resend: (opId: string) => void;
@@ -267,6 +269,14 @@ const ProposalNote = memo(function ProposalNote({ m, card, actions }: { m: Coach
           <Act label="Save" onPress={() => actions.keep?.(m.id)} />
           <Act label="Not now" onPress={() => actions.decline(m.id)} />
         </View>
+      ) : pending && m.tool === SEVERAL_TOOL && actions.confirm ? (
+        <>
+          <Text variant="t12" tone="muted">Nothing changes on Garmin until you confirm.</Text>
+          <View style={{ flexDirection: 'row', columnGap: 20, flexWrap: 'wrap' }}>
+            <Act label="Confirm" onPress={() => actions.confirm?.(m.id)} />
+            <Act label="Not now" onPress={() => actions.decline(m.id)} />
+          </View>
+        </>
       ) : pending ? (
         <>
           {!card.canReview ? <Text variant="t12" tone="muted" testID={`proposal-hint-${m.id}`}>{inPlan.hint}</Text> : null}
@@ -280,7 +290,7 @@ const ProposalNote = memo(function ProposalNote({ m, card, actions }: { m: Coach
       ) : (
         <Text variant="t12" tone="muted" testID={`proposal-status-${m.id}`}>
           {m.status === 'declined' ? 'Not now · nothing changed' : m.status === 'expired' ? 'This proposal expired. Ask again for a new one.'
-            : m.status === 'done' ? (note ? 'Saved' : 'Done') : m.status === 'failed' ? 'Not made. Nothing changed.' : note ? 'Saving' : 'Being made now'}
+            : m.partial ? 'Partly done' : m.status === 'done' ? (note ? 'Saved' : 'Done') : m.status === 'failed' ? 'Not made. Nothing changed.' : note ? 'Saving' : 'Being made now'}
         </Text>
       )}
       {!pending && m.tool === 'update_coach_notes' ? <KnowsLink id={m.id} actions={actions} /> : null}
