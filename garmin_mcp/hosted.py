@@ -4686,6 +4686,40 @@ var a=document.getElementById('ask');if(a)a.className+=' skipped';});})();
 </script>"""
 
 
+def _heard_fields(chosen: str = "", example: str = "") -> str:
+    """"How did you hear about Daash?", optional, for an Allow page's form. Shared by Garmin's page and
+    the other devices' (provider_signup.allow_page, Dec 22). _ASK_SKIP_SCRIPT goes after the form."""
+    return f"""
+          <style>
+            .chips {{ display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; }}
+            .chips .chip {{ display: inline-block; margin: 0; font-weight: 400; }}
+            .chip input {{ position: absolute; opacity: 0; width: 0; height: 0; }}
+            .chip span {{ display: inline-block; padding: 6px 12px; border: 1px solid #D9D7CF; border-radius: 999px;
+              font-size: 13px; color: #4A4944; cursor: pointer; }}
+            .chip input:checked + span {{ border-color: #E0312A; color: #C8261F; background: #FDF4F2; }}
+            .chip input:focus-visible + span {{ outline: 2px solid #E0312A; outline-offset: 2px; }}
+            .where {{ display: none; margin: -8px 0 18px; }}
+            .chips:has(input[value=other]:checked) + .where {{ display: block; }}
+            .ask {{ display: none; margin: -8px 0 18px; }}
+            .ask label {{ display: block; font-size: 13px; color: #4A4944; margin: 0 0 6px; font-weight: 400; }}
+            .ask textarea {{ width: 100%; min-height: 72px; resize: vertical; box-sizing: border-box; font: inherit; font-size: 15px; padding: 10px 12px; border: 1px solid #D9D7CF; border-radius: 10px; background: #fff; color: inherit; }}
+            .ask textarea:focus {{ outline: 2px solid #E0312A; outline-offset: 1px; border-color: transparent; }}
+            .ask .skip {{ background: none; border: 0; padding: 4px 0; margin: 2px 0 0; width: auto; font-size: 13px;
+              color: #6B6A63; text-decoration: underline; cursor: pointer; }}
+            {",".join(f".chips:has(input[value={v}]:checked) ~ .ask" for v in heard_mod.AI_ASSISTANTS)} {{ display: block; }}
+            .ask.skipped {{ display: none !important; }}
+          </style>
+          <p class=note style="margin:0 0 8px">{T('How did you hear about Daash?')} <span style="opacity:.7">{T('Optional')}</span></p>
+          <div class=chips>{"".join(f'<label class=chip><input type=radio name=heard value="{v}"{" checked" if v == chosen else ""}><span>{T(label)}</span></label>' for v, label in HEARD_FROM)}</div>
+          <div class=where><input name=heard_where maxlength={HEARD_WHERE_LONGEST} autocomplete=off placeholder="{T('Where? Optional')}" aria-label="{T('Where did you hear about Daash?')}"></div>
+          <div class=ask id=ask>
+            <label for=ai_prompt>{T('What did you ask it? Paste it if you can, even roughly.')} <span style="opacity:.7">{T('Optional')}</span></label>
+            <textarea id=ai_prompt name=ai_prompt rows=3 maxlength={heard_mod.PROMPT_LONGEST} autocomplete=off placeholder="{html.escape(example or T('e.g. how do I get my Garmin data into ChatGPT'), quote=True)}"></textarea>
+            <button type=button class=skip id=ask-skip>{T('Skip')}</button>
+          </div>
+    """
+
+
 def _consent_page(
     consent_token: str, parked: dict[str, Any], *, ask_email: bool = False, garmin: bool = False,
     email: str = "", email_error: str = "", phone: bool = False, system: str = "",
@@ -4724,33 +4758,7 @@ def _consent_page(
           <input type=hidden name=consent value="{html.escape(consent_token)}">
           {email_field}
           {past_runs}
-          <style>
-            .chips {{ display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; }}
-            .chips .chip {{ display: inline-block; margin: 0; font-weight: 400; }}
-            .chip input {{ position: absolute; opacity: 0; width: 0; height: 0; }}
-            .chip span {{ display: inline-block; padding: 6px 12px; border: 1px solid #D9D7CF; border-radius: 999px;
-              font-size: 13px; color: #4A4944; cursor: pointer; }}
-            .chip input:checked + span {{ border-color: #E0312A; color: #C8261F; background: #FDF4F2; }}
-            .chip input:focus-visible + span {{ outline: 2px solid #E0312A; outline-offset: 2px; }}
-            .where {{ display: none; margin: -8px 0 18px; }}
-            .chips:has(input[value=other]:checked) + .where {{ display: block; }}
-            .ask {{ display: none; margin: -8px 0 18px; }}
-            .ask label {{ display: block; font-size: 13px; color: #4A4944; margin: 0 0 6px; font-weight: 400; }}
-            .ask textarea {{ width: 100%; min-height: 72px; resize: vertical; box-sizing: border-box; font: inherit; font-size: 15px; padding: 10px 12px; border: 1px solid #D9D7CF; border-radius: 10px; background: #fff; color: inherit; }}
-            .ask textarea:focus {{ outline: 2px solid #E0312A; outline-offset: 1px; border-color: transparent; }}
-            .ask .skip {{ background: none; border: 0; padding: 4px 0; margin: 2px 0 0; width: auto; font-size: 13px;
-              color: #6B6A63; text-decoration: underline; cursor: pointer; }}
-            {",".join(f".chips:has(input[value={v}]:checked) ~ .ask" for v in heard_mod.AI_ASSISTANTS)} {{ display: block; }}
-            .ask.skipped {{ display: none !important; }}
-          </style>
-          <p class=note style="margin:0 0 8px">{T('How did you hear about Daash?')} <span style="opacity:.7">{T('Optional')}</span></p>
-          <div class=chips>{"".join(f'<label class=chip><input type=radio name=heard value="{v}"><span>{T(label)}</span></label>' for v, label in HEARD_FROM)}</div>
-          <div class=where><input name=heard_where maxlength={HEARD_WHERE_LONGEST} autocomplete=off placeholder="{T('Where? Optional')}" aria-label="{T('Where did you hear about Daash?')}"></div>
-          <div class=ask id=ask>
-            <label for=ai_prompt>{T('What did you ask it? Paste it if you can, even roughly.')} <span style="opacity:.7">{T('Optional')}</span></label>
-            <textarea id=ai_prompt name=ai_prompt rows=3 maxlength={heard_mod.PROMPT_LONGEST} autocomplete=off placeholder="{T('e.g. how do I get my Garmin data into ChatGPT')}"></textarea>
-            <button type=button class=skip id=ask-skip>{T('Skip')}</button>
-          </div>
+          {_heard_fields()}
           <button name=decision value=allow>{T('Allow')}</button>
           <button name=decision value=deny class=secondary formnovalidate>{T('Cancel')}</button>
         </form>
@@ -4911,7 +4919,8 @@ async def oauth_consent(request: Request) -> Response:
         # same per-person id the connection got, so the two line up.
         if allow and heard:
             person = (await store.store_async(store.email_hash_for, subject)) if subject else None
-            analytics.capture("heard_from", person, _with_source(request, _heard_event(heard, where, prompt)))
+            analytics.capture("heard_from", person, _with_source(request, {
+                **_heard_event(heard, where, prompt), **_signup_step(request)}))
             _record_heard(person or subject, heard, where, prompt)
         return RedirectResponse(destination, status_code=303)
     return _consent_expired()
@@ -5095,7 +5104,8 @@ async def oauth_confirm(request: Request) -> Response:
     if destination is None:
         return _consent_expired()
     if heard:
-        analytics.capture("heard_from", fingerprint, _with_source(request, _heard_event(heard, where, prompt)))
+        analytics.capture("heard_from", fingerprint, _with_source(request, {
+            **_heard_event(heard, where, prompt), **_signup_step(request)}))
         _record_heard(fingerprint, heard, where, prompt)
     return RedirectResponse(destination, status_code=303)
 

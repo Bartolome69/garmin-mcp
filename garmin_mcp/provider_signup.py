@@ -421,7 +421,7 @@ class ProviderSignup:
             return None
 
     def allow_page(self, consent_token: str, parked: dict[str, Any], *, ask_email: bool, email: str = "",
-                   email_error: str = "", step: str | None = None) -> Response:
+                   email_error: str = "", step: str | None = None, heard: str = "") -> Response:
         """The last step: the email (when there's none yet), and for Claude or ChatGPT, Allow by name.
 
         Everything variable is escaped: the client's name and redirect come from an open registration.
@@ -438,7 +438,8 @@ class ProviderSignup:
           <input id=email name=email type=email required autocomplete=email value="{html.escape(email)}">
           {f'<div class=err role=alert>{html.escape(email_error)}</div>' if email_error else ''}
           <p class="note hint" style="margin-bottom:16px">To sign back in to the Daash app, a Monday note on your
-          training week, and the odd Daash update. Easy to stop.</p>""" if ask_email else ""
+          training week, and the odd Daash update. Easy to stop.</p>
+          {hosted._heard_fields(heard, "e.g. how do I get my running data into ChatGPT")}""" if ask_email else ""
         step_html = (f'<p class=note><strong>One step for your device:</strong> {html.escape(step)}</p>'
                      if step else "")
         form = f"""{step_html}
@@ -447,7 +448,7 @@ class ProviderSignup:
           {email_field}
           <button name=decision value=allow>{"Continue" if first_party else "Allow"}</button>
           <button name=decision value=deny class=secondary formnovalidate>Cancel</button>
-        </form>"""
+        </form>{hosted._ASK_SKIP_SCRIPT if ask_email else ""}"""
         if first_party:
             title, body = f"Connected to {self.label}", f"""
         <h1>Connected to {label}</h1>
@@ -494,17 +495,19 @@ class ProviderSignup:
         if staged is None:
             return hosted._consent_expired()
         subject, parked = staged
+        heard, where = hosted._heard_from(form)
+        prompt = hosted._heard_prompt(form, heard, subject)
         if allow:
             returning = True
             if (await store.store_async(store.email_for, subject)) is None:
                 email = str(form.get("email", "")).strip()
                 if not hosted._EMAIL_RE.fullmatch(email) or len(email) > 254:
-                    return self.allow_page(consent_token, parked, ask_email=True, email=email,
+                    return self.allow_page(consent_token, parked, ask_email=True, email=email, heard=heard,
                                            email_error="That doesn't look like an email address.")
                 fingerprint = store.email_fingerprint(email)
                 if [t for t in await store.store_async(store.tokens_for, fingerprint) if t != subject]:
                     # Joining another Daash account to this one isn't built: say so, keep both apart.
-                    return self.allow_page(consent_token, parked, ask_email=True, email=email, email_error=(
+                    return self.allow_page(consent_token, parked, ask_email=True, email=email, heard=heard, email_error=(
                         f"That email already has a Daash account, signed in with Garmin. Use another email here, "
                         f"or sign in to that account and connect {self.label} under You."))
                 await store.store_async(store.set_user_email, subject, email, hosted.mask_email(email) or "hidden")
@@ -512,6 +515,13 @@ class ProviderSignup:
             self._connected(request, subject, parked, returning=returning)
             self._consents.pop(consent_token, None)
             destination = hosted.OAUTH_PROVIDER.approve(consent_token)
+            if destination and heard:
+                # Dec 22: new accounts are asked how they heard about Daash, as Garmin's Allow page asks.
+                person = await store.store_async(store.email_hash_for, subject)
+                analytics.capture("heard_from", person or subject, hosted._with_source(request, {
+                    **hosted._heard_event(heard, where, prompt), **step_props(request),
+                    "account_provider": self.name}))
+                await store.store_async(hosted._record_heard, person or subject, heard, where, prompt)
         else:
             self._consents.pop(consent_token, None)
             destination = hosted.OAUTH_PROVIDER.deny(consent_token)

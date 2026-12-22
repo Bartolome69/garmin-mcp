@@ -101,10 +101,19 @@ def garmin_steps(claude_id: str) -> None:
           and picks[0]["properties"].get("route") == "garmin"
           and props(mark, "sign_in_shown").get("watch") == "garmin", json.dumps(picks)[:300])
 
-    check("an unknown watch is a 404, one that isn't on goes back to the list, and neither counts",
-          c.get(f"/connect/pick/nokia?flow={q}").status_code == 404
-          and c.get(f"/connect/pick/suunto?flow={q}").headers.get("location", "").endswith("&pick=1")
-          and len(since(mark, "watch_picked")) == 1)
+    check("an unknown watch is a 404 and isn't counted",
+          c.get(f"/connect/pick/nokia?flow={q}").status_code == 404 and len(since(mark, "watch_picked")) == 1)
+
+    mark = len(SENT)
+    page = c.get(f"/connect?flow={q}&pick=1").text
+    r = c.get(f"/connect/pick/suunto?flow={q}")
+    p = props(mark, "watch_picked")
+    check("a device that isn't open: I want this on the list, counted as coming_soon, and a page that says so",
+          "I want this" in page and "Coming soon" in page and r.status_code == 200 and "Suunto isn&rsquo;t open yet" in r.text
+          and "&amp;pick=1" in r.text and p.get("watch") == "suunto" and p.get("route") == "coming_soon", json.dumps(p)[:300])
+    check("nothing is counted once the request has run out",
+          su.client().get("/connect/pick/coros?flow=gone").headers.get("location", "").endswith("&pick=1"))
+    c.get(f"/connect/pick/garmin?flow={q}")
 
     real = hosted.build_client
     hosted.build_client = lambda **kw: FakeGarmin(kw.get("password") or "")
@@ -187,9 +196,22 @@ def main() -> int:
           json.dumps(approved)[:300])
     who = (store.provider_users("intervals", "i42") or [""])[0]
     mark = len(SENT)
-    r = c.post("/intervals/consent", data={"consent": su.consent_of(r.text), "decision": "allow", "email": EMAIL})
+    check("a new account is asked how they heard about Daash", "How did you hear about Daash?" in r.text)
+    r = c.post("/intervals/consent", data={"consent": su.consent_of(r.text), "decision": "allow", "email": "nope",
+                                           "heard": "reddit"})
+    check("a mistyped email keeps the answer, and sends none yet",
+          'value="reddit" checked' in r.text and not since(mark, "heard_from"))
+    r = c.post("/intervals/consent", data={"consent": su.consent_of(r.text), "decision": "allow", "email": EMAIL,
+                                           "heard": "chatgpt", "ai_prompt": "coach for my watch"})
     check("Allow: back to Claude", r.status_code == 303 and r.headers.get("location", "").startswith(su.CLAUDE))
     account_id = analytics.distinct_id(store.get_user(who).email_hash)
+    heard = since(mark, "heard_from")
+    check("heard_from: once, under the account, with the device",
+          len(heard) == 1 and heard[0]["distinct_id"] == account_id
+          and {k: heard[0]["properties"].get(k) for k in ("answer", "ai_prompt", "watch", "signup_id")}
+          == {"answer": "chatgpt", "ai_prompt": "coach for my watch", "watch": "coros", "signup_id": signup},
+          json.dumps(heard)[:400])
+    check("... and kept with the other answers", any(row["answer"] == "chatgpt" for row in store.heard_from_rows(0)))
     connected = since(mark, "connector_connected")
     check("connector_connected: the account's own id, the same signup_id, intervals throughout",
           connected and connected[-1]["distinct_id"] == account_id
