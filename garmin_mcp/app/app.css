@@ -1079,6 +1079,10 @@ body.kb nav.tabs { display: none; }
 .feel-level[aria-checked="true"] { background: var(--ink); color: var(--ground); border-color: var(--ink); font-weight: 600; }
 .feel-note { width: 100%; }
 .feel .pills > [data-feel-save] { flex: 0 0 auto; padding: 0 22px; }
+/* Dec 22: answered, the question folds to one line: Felt OK, Change, Add a note. */
+.feel-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; margin: -8px 0; }
+.feel-said { font-size: 14px; font-weight: 600; }
+.feel-words { overflow-wrap: anywhere; }
 .chip-starter { height: auto; min-height: 40px; padding: 8px 14px; white-space: normal; text-align: left; font-size: 14px; }
 .chat-bar { position: fixed; left: 0; right: 0; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 6; background: var(--ground);
   border-top: 1px solid var(--hairline); padding: 10px 16px; }
