@@ -13,7 +13,7 @@ that nearly all of it is pure and runs offline from the fixtures in
 tests/fixtures/coach_review/:
 
     detect(text, ask, starter)   is this message a run review, and which run (pure)
-    resolve_latest(...)          the latest run in a few days, from rows already read (pure)
+    pick(...)                    which run it means: a day, a kind or the latest, from rows already read (pure)
     gather(...)                  the only I/O: the run, its workout, the similar sessions' laps
     build(raw, today)            the block, with the observations worked out by rule (pure)
 
@@ -99,6 +99,36 @@ NOT_A_RUN_REVIEW = re.compile(
 WEEK_WORDS = re.compile(r"\b(this|my|the|last|next) week\b|\btraining going\b|\bam i on track\b|\bhow am i doing\b", re.I)
 
 
+# One past run named another way (Dec 22): "what was my pace on Sunday's long run?", "why was my heart rate so high
+# in my last tempo?". It needs three things: a run, a word that puts it in the past, and a question about what
+# happened. A change, a plan or an app problem that happens to name a past run is none of these.
+_DAY = r"(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?"
+_MONTH = r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+_KIND = r"(?:long run|tempo|intervals?|threshold|parkrun|race|recovery run|easy run)"
+_LONG_PAST = (rf"(?:\b(?:last|latest|previous|most recent)\s+(?:\w+\s+){{0,2}}?(?:{RUN_OBJ}|{WEAK_OBJ}|race)\b"
+              rf"|\byesterday\b|\bthis morning\b|\blast night\b|\b\d+ (?:days|weeks) ago\b"
+              rf"|\blast week(?:end)?(?:'s)?\s+{_KIND}\b|\b{_KIND}\s+(?:from\s+)?last week(?:end)?\b)")
+# A weekday or a date can be ahead ("what's Thursday's session?"), so those need a past verb with them.
+_MAYBE_PAST = (rf"(?:\btoday'?s\b|\b(?:on|last) {_DAY}\b|\b{_DAY}'?s\b"
+               rf"|\b\d{{1,2}}(?:st|nd|rd|th)?(?: of)? {_MONTH}\b|\b{_MONTH} \d{{1,2}}\b)")
+_DID = r"\b(?:was|were|did|went|ran|felt|looked|happened)\b"
+_ASKED = (r"\b(?:how|why|what|did|was|were|compare|review|analy[sz]e|rate|look at|tell me about|thoughts|feedback"
+          r"|talk me through|walk me through|break down)\b")
+PAST_RUN = re.compile(rf"(?=.*(?:{_LONG_PAST}|(?=.*{_DID}).*{_MAYBE_PAST}))"
+                      rf"(?=.*\b(?:{RUN_OBJ}|{WEAK_OBJ}|race)\b)(?=.*{_ASKED})", re.I | re.S)
+NOT_ABOUT_IT = re.compile(
+    r"\b(?:move|swap|shift|switch|resched\w*|postpone|skip|cancel|change|replace|adjust|delete|remove|add|create|build|put"
+    r"|should i|shall i|can i|could i|do i|will i|miss(?:ed)?|didn'?t (?:do|run|go|manage)|next|upcoming|instead"
+    r"|sync\w*|upload\w*|show(?:ing|s)? up|not showing|isn'?t showing|count(?:ed|s)? (?:as|for|towards?)|how many|my coach|watch)\b", re.I)
+# "Last week" about one run ("how did last week's long run go?") is that run, not the week.
+ONE_LAST_WEEK = re.compile(rf"\blast week(?:end)?(?:'s)?\s+{_KIND}\b|\b{_KIND}\s+(?:from\s+)?last week(?:end)?\b", re.I)
+# Korean, the app's other language: a run, and a word that asks how it went or puts it in the past with a question.
+KO_RUN = r"(?:러닝|달리기|런닝|롱런|장거리|템포|인터벌|조깅|파크런|이지런|회복런|역치)"
+KO_REVIEW = re.compile(rf"{KO_RUN}.{{0,20}}(?:어땠|어떘|분석|평가|리뷰|돌아봐|왜 .{{0,20}}(?:높|빨|느|힘들))"
+                       rf"|(?:어제|그저께|지난|최근|마지막|오늘 아침).{{0,20}}{KO_RUN}.{{0,30}}(?:\?|나요|까요|어때|봐)", re.S)
+KO_NOT = re.compile(r"옮겨|바꿔|바꾸|취소|내일|다음|계획|이번 주|이번주|수면|잠|자전거|수영|근력|삭제|추가")
+
+
 _INTERVALS_ID = re.compile(r"i\d{1,15}")
 
 
@@ -116,6 +146,10 @@ def run_id(value: Any) -> int | str | None:
     return text if _INTERVALS_ID.fullmatch(text) else None
 
 
+# The empty conversation's chip that is a review, word for word (chat_pilot.STARTERS).
+LAST_RUN_STARTER = "How did my last run go?"
+
+
 @dataclass(frozen=True)
 class ReviewAsk:
     """What a turn is about, decided before any model call."""
@@ -124,10 +158,15 @@ class ReviewAsk:
     how: str   # "ask" (the run screen's Ask the coach) or "text" (typed)
 
 
+# A long message is a story with a question in it, not a question about one run.
+PAST_RUN_MAX = 300
+
+
 def detect(text: str, ask: Mapping[str, Any] | None, starter: bool) -> ReviewAsk | None:
     """A ReviewAsk when this message is a run review, else None (the usual flow)."""
     if starter:
-        return None
+        # One starter is a review (Dec 22); the others change the plan or ask about it.
+        return ReviewAsk(None, None, "text") if text == LAST_RUN_STARTER else None
     if ask:
         ctx = ask.get("context") or {}
         if run_id(ctx.get("activity_id")) is not None:
@@ -139,9 +178,13 @@ def detect(text: str, ask: Mapping[str, Any] | None, starter: bool) -> ReviewAsk
             return ReviewAsk(run_id(ctx["activity_id"]), day, "ask")
         return None
     said = (text or "").replace("\u2019", "'")
-    if WEEK_WORDS.search(said) or NOT_A_RUN_REVIEW.search(said):
+    if KO_REVIEW.search(said) and not KO_NOT.search(said):
+        return ReviewAsk(None, None, "text")
+    if (WEEK_WORDS.search(said) and not ONE_LAST_WEEK.search(said)) or NOT_A_RUN_REVIEW.search(said):
         return None
     if any(rx.search(said) for rx in REVIEW_PATTERNS):
+        return ReviewAsk(None, None, "text")
+    if len(said) <= PAST_RUN_MAX and PAST_RUN.search(said) and not NOT_ABOUT_IT.search(said):
         return ReviewAsk(None, None, "text")
     return None
 
@@ -150,37 +193,82 @@ def _run_type(kind: Any) -> bool:
     return "run" in str(kind or "").lower()
 
 
-def _day_in(text: str, today: date) -> date | None:
-    """The day a message names ("yesterday", "on Sunday", "1 Dec"), or None when it names none."""
-    low = (text or "").lower()
-    if re.search(r"\byesterday\b", low):
-        return today - timedelta(days=1)
-    if re.search(r"\b(today|this morning|tonight|this evening|just now)\b", low):
-        return today
-    m = re.search(r"\b(\d{1,2})\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)", low)
-    if m:
-        for year in (today.year, today.year - 1):
-            try:
-                d = date(year, MONTHS.index(m.group(2).capitalize()) + 1, int(m.group(1)))
-            except ValueError:
-                continue
-            if d <= today:
-                return d
-    for word, wd in DAY_WORDS.items():
-        if re.search(rf"\b{word}\b", low):
-            # The latest such weekday, today included.
-            return today - timedelta(days=(today.weekday() - wd) % 7)
+_NUMBER_WORDS = {"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
+_KO_DAYS = ("월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일")
+
+
+def _month_day(day: str, month: int, today: date) -> date | None:
+    """The latest such date that isn't ahead."""
+    for year in (today.year, today.year - 1):
+        try:
+            d = date(year, month, int(day))
+        except ValueError:
+            continue
+        if d <= today:
+            return d
     return None
 
 
-def resolve_latest(activities: Any, today: date, text: str = "", max_days: int = 3) -> int | str | None:
-    """The run to review when the message names none: from the activities the chat already read.
+def _day_in(text: str, today: date) -> date | None:
+    """The day a message names ("yesterday", "on Sunday", "1 Dec", "3 days ago"), or None when it names none."""
+    low = (text or "").lower()
+    if re.search(r"\bday before yesterday\b|그저께|그제", low):
+        return today - timedelta(days=2)
+    if re.search(r"\b(?:yesterday|last night)\b|어제", low):
+        return today - timedelta(days=1)
+    if m := re.search(r"\b(\d{1,3}|a|one|two|three|four|five|six) days? ago\b", low):
+        return today - timedelta(days=int(m.group(1)) if m.group(1).isdigit() else _NUMBER_WORDS[m.group(1)])
+    if m := re.search(r"\b(20\d\d)-(\d{2})-(\d{2})\b", low):
+        try:
+            return date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        except ValueError:
+            pass
+    months = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec"
+    if m := re.search(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s*(?:of\s+)?({months})", low):
+        if d := _month_day(m.group(1), MONTHS.index(m.group(2).capitalize()) + 1, today):
+            return d
+    if m := re.search(rf"\b({months})[a-z]*\s+(\d{{1,2}})(?:st|nd|rd|th)?\b", low):
+        if d := _month_day(m.group(2), MONTHS.index(m.group(1).capitalize()) + 1, today):
+            return d
+    if m := re.search(r"(\d{1,2})월\s*(\d{1,2})일", low):
+        if 1 <= int(m.group(1)) <= 12 and (d := _month_day(m.group(2), int(m.group(1)), today)):
+            return d
+    if re.search(r"\b(today|today's|this morning|tonight|this evening|just now)\b|오늘", low):
+        return today
+    for word, wd in [*DAY_WORDS.items(), *((w, n) for n, w in enumerate(_KO_DAYS))]:
+        if re.search(rf"\b{word}(?:'s|s)?\b" if word.isascii() else word, low):
+            # The latest such weekday, today included; "last Sunday" said on a Sunday is a week ago.
+            back = (today.weekday() - wd) % 7
+            return today - timedelta(days=back or (7 if re.search(rf"\blast {word}\b", low) else 0))
+    return None
 
-    Runs from the last `max_days` days only; a day named in the text ("yesterday", "Sunday") picks
-    that day's run, else the most recent. None when no run is that recent.
-    """
+
+# The kind of run a message names, as the plan's types.
+_KINDS = (("long", r"\blong runs?\b|롱런|장거리"), ("threshold", r"\b(?:tempo|threshold)\b|템포|역치"),
+          ("intervals", r"\b(?:intervals?|track session|hill repeats|speed ?work|fartlek)\b|인터벌"),
+          ("race", r"\b(?:race|parkrun)\b|파크런"), ("recovery", r"\brecovery run\b|회복런"), ("easy", r"\beasy run\b|이지런"))
+_LATEST = re.compile(r"\b(?:last|latest|previous|most recent)\b|지난|최근|마지막", re.I)
+
+
+def kind_in(text: str) -> str | None:
+    return next((kind for kind, rx in _KINDS if re.search(rx, text or "", re.I)), None)
+
+
+@dataclass(frozen=True)
+class _Seen:
+    """One recorded run as the chat already knows it."""
+    day: date
+    start: str
+    aid: int | str
+    kind: str | None
+    name: str
+
+
+def _seen(activities: Any, plan: Any, today: date) -> list[_Seen]:
+    """Every recorded run already read, newest first: the recent activities, and the runs the plan's sessions
+    were matched to, which go back to the start of the plan."""
+    out: dict[str, _Seen] = {}
     rows = activities.get("activities") if isinstance(activities, Mapping) else None
-    found: list[tuple[date, str, int | str]] = []
     for a in rows or []:
         if not isinstance(a, Mapping) or not _run_type(a.get("type")) or run_id(a.get("activity_id")) is None:
             continue
@@ -188,16 +276,80 @@ def resolve_latest(activities: Any, today: date, text: str = "", max_days: int =
             day = date.fromisoformat(str(a.get("start_local"))[:10])
         except ValueError:
             continue
-        if 0 <= (today - day).days <= max_days:
-            found.append((day, str(a.get("start_local")), run_id(a["activity_id"])))
-    if not found:
-        return None
+        row = find_row(plan, a["activity_id"])
+        out[str(a["activity_id"])] = _Seen(day, str(a.get("start_local")), run_id(a["activity_id"]),
+                                           (row or {}).get("type"), str(a.get("name") or ""))
+    for s in _sessions(plan):
+        aid, day = run_id(s.get("activity_id")), _row_day(s)
+        if aid is None or day is None or str(aid) in out or not str(s.get("status") or "").startswith("done") \
+                or str(s.get("sport") or "run") not in ("run", "running"):
+            continue
+        out[str(aid)] = _Seen(day, day.isoformat(), aid, s.get("type"), str(s.get("name") or ""))
+    return sorted((r for r in out.values() if r.day <= today), key=lambda r: r.start, reverse=True)
+
+
+def _is_kind(r: _Seen, kind: str) -> bool:
+    return r.kind == kind or kind_in(r.name) == kind
+
+
+# Several runs, or one from longer ago than a day or a "last" can name: the usual flow, where Coach looks them up.
+_NOT_ONE = re.compile(r"\b(?:last|past|previous) (?:\d+|two|three|four|five|few|couple)\b|\bweeks? ago\b|\bmonths? ago\b"
+                      r"|\blast (?:month|year)\b|\bbefore last\b|\bsecond (?:to )?last\b|\bruns before\b|지난달|주 전", re.I)
+# With no day named and no "last", the run meant is a recent one.
+RECENT_DAYS = 14
+
+
+@dataclass(frozen=True)
+class Pick:
+    """The run a message means: its id, or the day to read when it isn't among the runs already held."""
+    activity_id: int | str | None = None
+    read_day: date | None = None
+
+
+def pick(text: str, activities: Any, plan: Any, today: date) -> Pick:
+    """The run to review when the message gives no id (Dec 22: however old, not only the last three days).
+
+    A day named ("yesterday", "on 1 Dec") is that day's run or none, never another day's: when it isn't held,
+    read_day says to read it. A kind named ("my last long run") is the latest of that kind. Else the latest run."""
+    runs = _seen(activities, plan, today)
+    kind = kind_in(text)
     named = _day_in(text, today)
+    if named is None and _NOT_ONE.search(text or ""):
+        return Pick()
     if named is not None:
-        # A day was named: that day's run, or none (not another day's).
-        same = sorted((f for f in found if f[0] == named), key=lambda f: f[1], reverse=True)
-        return same[0][2] if same else None
-    return max(found, key=lambda f: f[1])[2]
+        if named > today:
+            return Pick()
+        same = [r for r in runs if r.day == named]
+        if not same:
+            return Pick(read_day=named)
+        return Pick(next((r.aid for r in same if kind and _is_kind(r, kind)), same[0].aid))
+    if ONE_LAST_WEEK.search(text or ""):
+        monday = today - timedelta(days=today.weekday())
+        runs = [r for r in runs if monday - timedelta(days=7) <= r.day < monday]
+        return Pick(next((r.aid for r in runs if kind and _is_kind(r, kind)), None))
+    if not _LATEST.search(text or ""):
+        runs = [r for r in runs if (today - r.day).days <= RECENT_DAYS]
+    if not runs:
+        return Pick()
+    if kind and (_LATEST.search(text or "") or not (runs[0].day == today and runs[0].kind is None)):
+        # A run from today the plan didn't match may be the very one they mean; an older one is taken at its kind.
+        found = next((r.aid for r in runs if _is_kind(r, kind)), None)
+        if found is not None:
+            return Pick(found)
+    return Pick(runs[0].aid)
+
+
+def on_day(activities: Any, day: date, text: str = "") -> int | str | None:
+    """The run in a day's own read (Pick.read_day): the kind named, else the longest."""
+    rows = activities.get("activities") if isinstance(activities, Mapping) else None
+    runs = [a for a in rows or [] if isinstance(a, Mapping) and _run_type(a.get("type"))
+            and run_id(a.get("activity_id")) is not None and str(a.get("start_local"))[:10] == day.isoformat()]
+    if not runs:
+        return None
+    kind = kind_in(text)
+    best = next((a for a in runs if kind and kind_in(str(a.get("name") or "")) == kind), None) \
+        or max(runs, key=lambda a: _num(a.get("distance_km")) or 0)
+    return run_id(best["activity_id"])
 
 
 # -- what was read ------------------------------------------------------------------------------
@@ -604,7 +756,12 @@ class _Block:
             name = _name(row.get("name"))
         else:
             what, name = "not on the plan (an extra run)", _name(self.summary.get("name"))
-        return [f'Run: "{name}", {_dt(self.run_day)}, {what}.']
+        out = [f'Run: "{name}", {_dt(self.run_day)}, {what}.']
+        ago = (self.today - self.run_day).days if self.run_day else 0
+        if ago > 3:
+            # An older run (Dec 22): said, so it isn't answered as if it were just done.
+            out.append(f"It was {ago} days ago: name its day on line 1, and what comes next is from today.")
+        return out
 
     def planned_line(self) -> str:
         row = self.row
@@ -1084,6 +1241,25 @@ def build(raw: Mapping[str, Any], today: date | None = None, *, miles: bool = Fa
                   similar_calls=int(raw.get("similar_calls") or 0), lean=b.lean_key(), flags=frozenset(b.flags),
                   low_readiness=b._low_readiness(), notable=bool(b.parts.get("conditions")),
                   race_name=b.race_name)
+
+
+def run_part(raw: Mapping[str, Any], today: date) -> str:
+    """The block's part about the run itself, for a run the model read on its own: what was planned, what was run,
+    what the numbers show and the last sessions like it. The goal, the week ahead and readiness are in the chat's
+    own context. "" when it can't be read or isn't a run."""
+    b = _Block({**raw, "today": today})
+    if not b.details or (b.summary.get("type") and not _run_type(b.summary.get("type"))):
+        return ""
+    lines = ["Daash's reading of this run (answer from this first; its reps leave out the warm-up and cool-down, which "
+             "the whole-run average includes)"]
+    lines += b.run_lines()[:1]
+    lines.append(b.planned_line())
+    lines += b.actual_lines()
+    if obs := b.observations():
+        lines.append("What the numbers show: " + " ".join(obs))
+    lines.append(b.conditions_line())
+    lines += b.similar_lines(per_rep=False)
+    return "\n".join(lines)
 
 
 def _assemble(b: _Block, race_day: date | None, goal_line: str, togo: int | None, level: int) -> str:

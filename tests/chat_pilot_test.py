@@ -1050,9 +1050,9 @@ def scope_checks(client: TestClient, bart: dict, bart_token: str) -> None:
 
     # The starters and the tools.
     opened = client.get("/app/api/chat", headers=bart).json()
-    # Dec 18: on a Sunday or Monday "Review my week" comes first (coach_followups.starters); the five follow.
-    check("the empty-state chips are the five in the spec",
-          [x for x in opened["starters"] if x != "Review my week"] == ["Put a 30 min easy run on my watch", "I'm short on time tomorrow, adjust",
+    # Dec 18: on a Sunday or Monday "Review my week" comes first (coach_followups.starters); the usual ones follow.
+    check("the empty-state chips are the ones in the spec",
+          [x for x in opened["starters"] if x != "Review my week"] == ["How did my last run go?", "Am I on track for my race?", "Put a 30 min easy run on my watch", "I'm short on time tomorrow, adjust",
                                  "Move my long run to Saturday", "Am I recovered enough for a hard session today?",
                                  "What's on my plan this weekend?"], str(opened["starters"]))
     check("create_plan is never offered to Coach", "create_plan" not in [t["name"] for t in chat_pilot.tool_specs(bart_token)])

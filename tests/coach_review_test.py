@@ -27,7 +27,7 @@ import re
 import secrets
 import sys
 import time
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -297,6 +297,23 @@ def detect_checks() -> None:
         ("How was my workout today?", None, False, True, "my workout today: the latest run, if there is one"),
         ("Thoughts on my tempo today", None, False, True, "thoughts on my tempo"),
         ("Review my run", None, False, True, "review my run"),
+        # Dec 22: the ways people ask about a run they did, not only "how was my run".
+        ("How did my last run go?", None, True, True, "the starter that is a review"),
+        ("What was my pace on Sunday's long run?", None, False, True, "a figure of a named run"),
+        ("Why was my heart rate so high in my last tempo?", None, False, True, "a why about the last tempo"),
+        ("Did I run yesterday's intervals too fast?", None, False, True, "too fast, about yesterday"),
+        ("How did last week's long run go?", None, False, True, "last week's long run is one run"),
+        ("Can you analyse my run from 3 days ago", None, False, True, "an analysis of a run three days ago"),
+        ("What did you think of my run on December 5?", None, False, True, "a date the American way"),
+        ("어제 러닝 어땠어요?", None, False, True, "Korean: how was yesterday's run"),
+        ("마지막 롱런 분석해 줘", None, False, True, "Korean: analyse my last long run"),
+        ("내일 러닝을 토요일로 옮겨 줘", None, False, False, "Korean: move tomorrow's run"),
+        ("Move yesterday's run to Thursday", None, False, False, "a change that names a past run"),
+        ("I missed my long run on Sunday, what now?", None, False, False, "a missed run wasn't run"),
+        ("Should I run today after yesterday's long run?", None, False, False, "advice on today"),
+        ("Why isn't yesterday's run showing up?", None, False, False, "a sync problem"),
+        ("What's Thursday's session?", None, False, False, "a session ahead"),
+        ("What should my pace be for Sunday's long run?", None, False, False, "a run ahead"),
     ]
     for text, a, starter, expected, why in table:
         got = coach_review.detect(text, a, starter)
@@ -313,15 +330,46 @@ def detect_checks() -> None:
         {"activity_id": 4, "type": "strength_training", "start_local": "2026-12-02 12:00:00"},
         {"activity_id": 5, "type": "running", "start_local": "2026-12-01 08:00:00"},
         {"activity_id": 6, "type": "running", "start_local": "2026-11-20 08:00:00"}]}
-    r = coach_review.resolve_latest
-    check("the latest run within three days, ignoring a ride and a gym session", r(acts, today, "how was my run?") == 1)
-    check("a ride is not a run, even when it is the newest", r({"activities": acts["activities"][1:]}, today) == 3)
-    check("yesterday picks yesterday's run", r(acts, today, "how was my run yesterday?") == 3)
-    check("a weekday picks that day's run", r(acts, today, "how was Tuesday's run?") == 5)
-    check("a date picks that day's run", r(acts, today, "how was my run on 1 Dec?") == 5)
-    check("a day with no run picks none, not another day's", r(acts, today, "how was my run on Monday?") is None)
-    check("nothing within three days: none", r({"activities": acts["activities"][5:]}, today) is None)
-    check("nothing readable: none", r({"error": "Timeout"}, today) is None and r(None, today) is None)
+    plan = {"weeks": [{"sessions": [
+        {"date": "2026-11-01", "type": "long", "status": "done", "activity_id": 70, "name": "Long 18k"},
+        {"date": "2026-11-22", "type": "long", "status": "done, moved", "done_on": "2026-11-21", "activity_id": 71, "name": "Long 20k"},
+        {"date": "2026-11-25", "type": "threshold", "status": "done", "activity_id": 72, "name": "Tempo"},
+        {"date": "2026-12-01", "type": "easy", "status": "done", "activity_id": 5, "name": "Easy run"},
+        {"date": "2026-12-06", "type": "long", "status": "ahead", "name": "Long 22k"}]}]}
+
+    def r(rows, text="how was my run?", p=None):
+        return coach_review.pick(text, rows, p, today)
+
+    check("the latest run, ignoring a ride and a gym session", r(acts).activity_id == 1)
+    check("a ride is not a run, even when it is the newest", r({"activities": acts["activities"][1:]}).activity_id == 3)
+    check("yesterday picks yesterday's run", r(acts, "how was my run yesterday?").activity_id == 3)
+    check("a weekday picks that day's run", r(acts, "how was Tuesday's run?").activity_id == 5)
+    check("a date picks that day's run", r(acts, "how was my run on 1 Dec?").activity_id == 5
+          and r(acts, "how was my run on December 1st?").activity_id == 5 and r(acts, "how was my run 2 days ago?").activity_id == 5)
+    gone = r(acts, "how was my run on Monday?")
+    check("a day not among the runs held is read, never another day's run", gone.activity_id is None and gone.read_day == date(2026, 11, 30))
+    old = r(acts, "how did my long run on 1 Nov go?", plan)
+    check("an old run is found through the plan it was matched to", old.activity_id == 70, str(old))
+    check("a moved run is on the day it was run", r(acts, "how was my run on 21 Nov?", plan).activity_id == 71)
+    check("my last long run is the last long run, not the last run", r(acts, "how did my last long run go?", plan).activity_id == 71)
+    check("last week's tempo", r(acts, "how did last week's tempo go?", plan).activity_id == 72)
+    check("a kind with none recorded is the latest run, as before", r(acts, "how did my tempo go?").activity_id == 1)
+    today_free = {"activities": [{"activity_id": 9, "type": "running", "start_local": "2026-12-03 07:00:00", "name": "Morning Run"}]}
+    check("a run from today the plan didn't match is taken for the one just done", r(today_free, "how did my long run go?", plan).activity_id == 9)
+    lone = {"activities": acts["activities"][5:]}
+    check("a run from two weeks ago is still the latest one", r(lone).activity_id == 6)
+    stale = {"activities": [{"activity_id": 8, "type": "running", "start_local": "2026-10-20 08:00:00"}]}
+    check("an old run is only taken when they say last", r(stale).activity_id is None and r(stale, "how did my last run go?").activity_id == 8)
+    check("several runs, or weeks ago, are left to Coach to look up",
+          r(acts, "compare my last three long runs", plan) == coach_review.Pick() and r(acts, "how was my run two weeks ago?") == coach_review.Pick())
+    check("nothing readable: none", r({"error": "Timeout"}) == coach_review.Pick() and r(None) == coach_review.Pick())
+    check("last Sunday said on a Sunday is a week ago", coach_review._day_in("last sunday", date(2026, 12, 6)) == date(2026, 11, 29)
+          and coach_review._day_in("on sunday", date(2026, 12, 6)) == date(2026, 12, 6))
+    day = {"activities": [{"activity_id": 20, "type": "running", "start_local": "2026-11-30 07:00:00", "distance_km": 2.0},
+                          {"activity_id": 21, "type": "running", "start_local": "2026-11-30 18:00:00", "distance_km": 9.0},
+                          {"activity_id": 22, "type": "running", "start_local": "2026-11-29 18:00:00", "distance_km": 30.0}]}
+    check("a day's own read gives its longest run", coach_review.on_day(day, date(2026, 11, 30)) == 21
+          and coach_review.on_day({"activities": []}, date(2026, 11, 30)) is None)
 
 
 # -- 3. the validator, on strings written here (examples of the rules, not snapshots) ---------------------------
@@ -659,6 +707,7 @@ def deltas(r) -> str:
 
 
 def flow_checks() -> None:
+    chat_pilot._read_at = lambda: "12:00"   # two prompts are compared whole: a minute passing between them isn't a difference
     client = TestClient(hosted.build_app(), base_url="http://localhost")
     _, runner = person(client, "runner@example.com")
     os.environ["CHAT_PILOT_USER_IDS"] = analytics.distinct_id(store.email_fingerprint("runner@example.com"))
@@ -725,6 +774,49 @@ def flow_checks() -> None:
           "The run to review" not in scripted.system and "get_activity_details takes the id" in scripted.history[-1]["text"],
           scripted.history[-1]["text"])
     check("the review event says it did not apply", posted("coach_run_review")[-1]["properties"].get("applied") is False)
+
+    # Dec 22. The model reads a run itself (words no rule knows, any language): the run's own reading goes under it.
+    install_fixture(fx)
+    scripted = use_script([{"text": "", "tools": [("get_activity_details", {"activity_id": 910000001})]}, {"text": "Fine."}])
+    send({"text": "Wie lief das Training letzten Dienstag?"})
+    told = scripted.results[0][0]
+    check("a run the model looks up comes with its reps, its planned session and the last ones like it",
+          "The run to review" not in scripted.system and "Daash's reading of this run" in told[1] and "Planned: " in told[1]
+          and "Reps: " in told[1] and "Last 3 threshold sessions" in told[1] and "Readiness" not in told[1], told[1][-900:])
+    install_fixture(ride)
+    scripted = use_script([{"text": "", "tools": [("get_activity_details", {"activity_id": 910000001})]}, {"text": "Fine."}])
+    send({"text": "Und die Radtour?"})
+    check("a ride looked up is as it was", "Daash's reading" not in scripted.results[0][0][1])
+
+    # An older run, by its day: that day is read once, and the run in it is reviewed.
+    install_fixture(fx)
+    first, asked = fx["tools"]["get_activity_details"]["summary"]["start_local"][:10], []
+
+    async def by_day(limit: int = 10, start_date: str | None = None, end_date: str | None = None) -> dict:
+        if not start_date:
+            return {"activities": []}
+        asked.append((start_date, end_date))
+        return {"activities": [{"activity_id": 910000001, "type": "running", "start_local": first + " 07:00:00", "distance_km": 10.0}]}
+
+    server.get_activities = by_day
+    real_plan = server.get_plan
+
+    async def no_plan(label: str | None = None) -> dict:
+        return {"weeks": []}
+
+    server.get_plan = no_plan
+    scripted = use_script([{"text": "Fine."}])
+    send({"text": f"How did my run on {date.fromisoformat(first).day} {coach_review.MONTHS[date.fromisoformat(first).month - 1]} go?"})
+    check("a run on a day further back is read by its day and reviewed", asked == [(first, first)] and "The run to review" in scripted.system,
+          f"{asked} {scripted.system[-200:]}")
+    server.get_plan = real_plan
+    install_fixture(fx)
+    chat_pilot._today = lambda: date.fromisoformat(fx["today"]) + timedelta(days=9)
+    scripted = use_script([{"text": "Fine."}])
+    send({"text": "How did my last run go?", "starter": True})
+    check("the last-run chip is a review, and an older run says how long ago it was",
+          "The run to review" in scripted.system and "days ago: name its day" in scripted.system, scripted.system[-300:])
+    install_fixture(fx)
 
     # Free text, no id: the latest run is found from what the system prompt read.
     thin = next(f for f in FIXTURES if f["id"] == "extra_run_thin")
