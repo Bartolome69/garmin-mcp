@@ -13,6 +13,7 @@ import { phaseOfWeek, planModel, planSourceOf, weekLabel, type PlanModel } from 
 import { distanceWords, predictedText, raceKmOf, targetText } from '../plan/summary';
 
 export { distanceWords, raceKmOf };
+import { avgRun, easyHard, longShare, type AvgRunVM, type EffortRun, type TileTone } from './tiles';
 import { hasDate, lastMondays, weeklyDoneKm, withDates, type DatedRun } from './volume';
 
 // -- the extras (all optional; what a server would send as `progress` on GET /plan) --------------------------------
@@ -71,7 +72,16 @@ export type PlanWithProgress = PlanVM & { progress?: ProgressExtras | null };
 /** One snapshot tile. value, of and unit are in km; where one is a distance or a pace, the figure it comes from rides
  *  along (km, ofKm, paceKm: km, or seconds per km) so the view can draw it in the runner's unit. */
 export type Tile = { key: string; label: string; value: string; unit?: string; of?: string; sub: string | null; spoken: string;
-  km?: number; ofKm?: number; paceKm?: number };
+  km?: number; ofKm?: number; paceKm?: number;
+  /** The macro tiles (tiles.ts): the value's tone, a closing line, the change on the 4 weeks before, and a small picture. */
+  tone?: TileTone; note?: { text: string; tone: TileTone } | null; diff?: AvgRunVM['diff']; viz?: TileViz | null };
+
+/** A tile's picture: a pace-per-heartbeat line, the easy / steady / hard bar, or a bar a week (the long run's share,
+ *  hard sessions). A week's bar: its height (0 to 1) and what it is. */
+export type TileViz =
+  | { kind: 'spark'; points: number[]; tone: TileTone }
+  | { kind: 'split'; easy: number; mid: number; hard: number }
+  | { kind: 'bars'; bars: { h: number; is: 'long' | 'over' | 'race' | 'hard' | 'none' }[] };
 
 export type EstimateVM = {
   kind: 'estimate';
@@ -198,7 +208,7 @@ export function buildProgress(i: { plan: PlanWithProgress | null; runs: readonly
   const vm: ProgressVM = {
     label, sync, raceLabel,
     estimate: estimateOf(plan, m, extras, before),
-    tiles: tilesOf(plan, m, runs, today, extras, before, startDay),
+    tiles: tilesOf(m, runs, today, extras),
     recap: extras?.recap ?? null,
     fitness: fitnessOf(extras?.fitness, ranThisWeek(runs, today)),
     volume: volumeOf(plan, m, runs, today, before),
@@ -318,36 +328,11 @@ export function goalBarSpoken(e: EstimateVM): string {
 
 // -- snapshot -------------------------------------------------------------------------------------------------------
 
-function tilesOf(plan: PlanWithProgress | null, m: PlanModel | null, runs: readonly DatedRun[], today: string,
-  extras: ProgressExtras | null, before: boolean, startDay: string | null): Tile[] {
+function tilesOf(m: PlanModel | null, runs: readonly DatedRun[], today: string, extras: ProgressExtras | null): Tile[] {
   const tiles: Tile[] = [];
-  const thisMonday = mondayOf(today);
-  const week = plan?.weeks.find((w) => w.start === (plan.currentWeek || thisMonday));
+  // Dec 22: the macro tiles replace This week and Sessions (Plan shows the week). Each is left out without the data it needs.
+  tiles.push(...macroTiles(runs as readonly EffortRun[], today));
   const dated = runs.filter(hasDate);
-  if (m?.state === 'during' && week) {
-    const sessions = week.days.flatMap((d) => d.sessions).filter((s) => s.type !== 'rest');
-    // One "this week" figure on the screen: the km actually run, from the dated runs (the same sum as the Weekly
-    // volume chart's this-week bar); the plan's done sessions' distances only when no run carries a date.
-    const ran = weeklyDoneKm(runs, [thisMonday], today);
-    const doneKm = ran ? ran[0] : sessions.filter((s) => s.done).reduce((a, s) => a + (s.distanceKm ?? 0), 0);
-    const planned = m.weekList[m.currentWeek - 1]?.km ?? null;
-    if (planned != null) {
-      tiles.push({ key: 'week', label: 'This week', value: km1(doneKm), of: `of ${km1(planned)}`, unit: 'km', km: doneKm, ofKm: planned, sub: 'done of planned',
-        spoken: `This week, ${km1(doneKm)} of ${km1(planned)} kilometres done of planned` });
-    }
-    if (sessions.length) {
-      const done = sessions.filter((s) => s.done).length;
-      tiles.push({ key: 'sessions', label: 'Sessions', value: String(done), of: `of ${sessions.length}`, sub: 'done of planned',
-        spoken: `Sessions, ${done} of ${sessions.length} done of planned` });
-    }
-  } else if (dated.length) {
-    const mine = dated.filter((r) => mondayOf(r.date) === thisMonday && r.date <= today);
-    const kmNow = mine.reduce((a, r) => a + r.totalKm, 0);
-    const sub = before && startDay ? `from Garmin · plan starts ${startDay}` : 'from Garmin';
-    tiles.push({ key: 'week', label: 'This week', value: km1(kmNow), unit: 'km', km: kmNow, sub, spoken: `This week, ${km1(kmNow)} kilometres, ${sub.replace(' · ', ', ')}` });
-    tiles.push({ key: 'sessions', label: 'Runs this week', value: String(mine.length), sub: m ? null : 'no plan yet',
-      spoken: `Runs this week, ${mine.length}` });
-  }
   // Longest run: inside the block when the runs carry dates and the block has begun, else the list's 12 weeks.
   const inBlock = m?.state === 'during' && m.start && dated.length === runs.length ? dated.filter((r) => r.date >= m.start!) : null;
   const pool = inBlock && inBlock.length ? inBlock : runs;
@@ -365,6 +350,39 @@ function tilesOf(plan: PlanWithProgress | null, m: PlanModel | null, runs: reado
       spoken: `Best session this month, ${mmss(best.paceSeconds)} per kilometre, ${sub.replace(' · ', ', ')}` });
   }
   return tiles;
+}
+
+function macroTiles(runs: readonly EffortRun[], today: string): Tile[] {
+  const out: Tile[] = [];
+  const avg = avgRun(runs, today);
+  if (avg) {
+    const sub = `${avg.hr != null ? `at ${avg.hr} bpm` : 'no heart rate'} · last 4 weeks`;
+    out.push({ key: 'average', label: 'Your average run', value: mmss(avg.paceKm), unit: '/km', paceKm: avg.paceKm, sub,
+      diff: avg.diff, tone: 'text', note: avg.note ? { text: avg.note, tone: avg.tone } : null,
+      viz: avg.trend.length ? { kind: 'spark', points: avg.trend, tone: avg.tone } : null,
+      spoken: `Your average run, ${mmss(avg.paceKm)} per kilometre, ${sub.replace(' · ', ', ')}${avg.note ? `. ${avg.note}` : ''}` });
+  }
+  const split = easyHard(runs, today);
+  if (split?.kind === 'zones') {
+    out.push({ key: 'split', label: 'Easy / hard', value: String(split.easy), of: `/ ${100 - split.easy}`, sub: '% of running time, last 4 weeks',
+      tone: split.tone, note: { text: split.note, tone: 'text' }, viz: { kind: 'split', easy: split.easy, mid: split.mid, hard: split.hard },
+      spoken: `Easy and hard, ${split.easy}% easy and ${100 - split.easy}% harder, of running time over the last 4 weeks. ${split.note}` });
+  } else if (split) {
+    const most = Math.max(1, ...split.weeks);
+    out.push({ key: 'split', label: 'Hard sessions', value: String(split.perWeek), unit: 'a week', sub: 'last 4 weeks, by session type',
+      note: { text: split.note, tone: 'text' }, viz: { kind: 'bars', bars: split.weeks.map((n) => ({ h: n / most, is: n ? 'hard' : 'none' })) },
+      spoken: `Hard sessions, ${split.perWeek} a week over the last 4 weeks. ${split.note}` });
+  }
+  const share = longShare(runs, today);
+  if (share) {
+    const top = Math.max(share.limit / 100, ...share.weeks.map((w) => w.share ?? 0));
+    out.push({ key: 'share', label: 'Long run share', value: String(share.pct), unit: '%', sub: 'of the week, last 4 weeks', tone: share.tone,
+      note: { text: share.note, tone: 'text' },
+      viz: { kind: 'bars', bars: share.weeks.map((w) => ({ h: (w.share ?? 0) / top,
+        is: w.share == null ? 'none' : w.race ? 'race' : w.share * 100 > share.limit ? 'over' : 'long' })) },
+      spoken: `Long run share, ${share.pct}% of the week over the last 4 weeks. ${share.note}` });
+  }
+  return out;
 }
 
 // -- fitness --------------------------------------------------------------------------------------------------------
