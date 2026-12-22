@@ -780,6 +780,39 @@ def phantom_card_checks(client: TestClient, bart: dict) -> None:
     check("a real proposal is said as it was, with no nudge",
           not scripted.notes and last["text"] == "I've proposed saving that. It's waiting for your Save.", [scripted.notes, last])
 
+    more = ["The card is ready below.", "Tap Confirm to put it on your watch.", "It's ready for you to confirm."]
+    check("a card said to be there, or to tap, with nothing proposed is held back",
+          all((c := g.claim_in(t)) and c.kind == "phantom" for t in more), more)
+    more_offers = ["Say yes and I'll put it on a card to confirm.", "You then tap Confirm and it's on your watch."]
+    check("how a card works is not a claim", not any(g.claim_in(t) for t in more_offers), more_offers)
+    # Dec 22: a change said to be made, not only proposed, is sent back once too.
+    client.post("/app/api/chat/new", headers=bart)
+    before = len(posted("coach_claim_nudged"))
+    scripted = use_script([{"text": "Your knee is worth noting. I've saved that to your profile."},
+                           {"text": "", "tools": [("update_coach_notes", {"note": "Left knee sore on descents"})]},
+                           {"text": "I've proposed saving it. Tap Save on the card to keep it."}])
+    r = client.post("/app/api/chat/send", headers=bart, json={"text": "Remember my knee is sore on descents"})
+    got = events(r.text)
+    shown = "".join(d["text"] for k, d in got if k == "delta")
+    check("a change said to be made with no card: told once, and then a real card",
+          scripted.notes == [chat_pilot.CLAIM_NUDGE] and len([1 for k, _ in got if k == "pending"]) == 1, [scripted.notes, got])
+    check("the made-up line never shows, and no correction is needed", "I've saved" not in shown
+          and "To be clear" not in shown and "Tap Save on the card" in shown, shown)
+    nudges = posted("coach_claim_nudged")
+    check("whether telling it worked is counted", len(nudges) == before + 1 and nudges[-1]["properties"]["proposed"] is True
+          and nudges[-1]["properties"]["again"] is False, nudges[-1:])
+    # Told, and it says so again: the honest line, once, and no second nudge.
+    client.post("/app/api/chat/new", headers=bart)
+    scripted = use_script([{"text": "I've saved that."}, {"text": "I've saved it now."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "Save it"})
+    last = client.get("/app/api/chat", headers=bart).json()["messages"][-1]
+    check("claimed again: the plain line says nothing changed, after one nudge only",
+          last["text"] == "To be clear, I haven't changed anything on your Garmin." and len(scripted.notes) == 1,
+          [last, scripted.notes])
+    told = chat_pilot._history([{"role": "user", "content": "Move it"}, {"role": "action", "content": "Move it to Friday.",
+                                 "status": "done", "tool": "move_session"}], 10)
+    check("an earlier proposal reads as a tool call in the conversation", "Made by calling move_session." in told[-1]["text"], told)
+
 
 def workout_card_checks(client: TestClient, bart: dict, future: str) -> None:
     """A run the Coach proposes: structured daash.workout.v1 steps, checked whole, for the app to show
