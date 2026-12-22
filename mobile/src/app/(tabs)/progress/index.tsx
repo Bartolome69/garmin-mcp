@@ -43,6 +43,7 @@ export default function ProgressScreen() {
       <FailureBanner failure={r.failure} provider={r.provider} onSignedIn={r.refresh} />
       <ProgressView vm={vm} open={open} actions={{
         shareRecap: (message) => { Share.share({ message }).catch(() => {}); },
+        askWeek: flags.coach_enabled ? () => router.push({ pathname: '/coach', params: { draft: 'This week\'s plan is a big step up on what I ran lately. Should I trim it? ', entry: 'plan' } }) : undefined,
         trim: async () => {
           const week = r.data?.plan ? trimWeek(r.data.plan.trends.load.weeks) : null;
           if (!week) return;

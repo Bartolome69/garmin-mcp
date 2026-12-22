@@ -19,7 +19,7 @@ import { CHART_FALLBACK_WIDTH } from '../../ui/chart';
 import { PERSONA_PLAN } from '../../testing/persona/plan';
 import { samplePlanVM } from '../sample/planVM';
 import {
-  buildProgress, consistencyLine, distanceWords, driftLine, easyHeadline, longHeadline, plausibleFinish, qualityHeadline, raceKmOf,
+  against, buildProgress, insightLine, judgeWeek, weekLine, type VolumeWeek, consistencyLine, distanceWords, driftLine, easyHeadline, longHeadline, plausibleFinish, qualityHeadline, raceKmOf,
   volumeWeekText, type PlanWithProgress, type ProgressVM, type RaceEstimate,
 } from './model';
 import { ProgressView } from './ProgressView';
@@ -177,8 +177,50 @@ describe('fitness and volume headlines', () => {
       const now = w.current ? w.planned! : w.done;
       expect(w.up).toBe(now > v.weeks[i - 1].done * 1.1);
     });
-    expect(v.headline).toMatch(/^You average \d+ km a week\. This week is planned at \d+ km, \d+% up on last week\.$/);
-    expect(v.changes).toMatch(/^Last 4 weeks: .+ planned\. Against your 4-week average of \d+ km, this week is \+\d+%\.$/);
+    // The stats row's spoken form: the 4-week base, the 10% build, and this week's plan against the base (never "so far").
+    expect(v.headline).toMatch(/^You averaged \d+ km a week over the last 4 weeks\. A 10% build is \d+ km\. This week's plan is \d+(\.\d)? km, \d+% more than that average\.$/);
+  });
+  it('volume headline: this week\'s plan against the km run last week, never last week\'s plan', () => {
+    expect(against(75, 44.5, 'the 44.5 km you ran last week')).toBe('69% more than the 44.5 km you ran last week');
+    expect(against(40, 44.5, 'the 44.5 km you ran last week')).toBe('10% less than the 44.5 km you ran last week');
+    expect(against(44.6, 44.5, 'the 44.5 km you ran last week')).toBe('the same as the 44.5 km you ran last week');
+  });
+  it('the card (option D): base, 10% build and this week\'s plan on top, the band, one line, and plan reached', async () => {
+    const vm = sample();
+    const v = vm.volume!;
+    const four = v.weeks.filter((w) => !w.current).slice(-4);
+    expect(v.base).toEqual({ km: Math.round(four.reduce((a, w) => a + w.done, 0) / 4 * 10) / 10, weeks: 4 });
+    expect(v.build).toBeCloseTo(v.base!.km * 1.1, 1);
+    expect(v.thisWeek!.planned).toBe(v.weeks.find((w) => w.current)!.planned);
+    expect(v.hits!.marks.length).toBeLessThanOrEqual(6);
+    await draw(vm);
+    for (const id of ['volume-stats', 'volume-line', 'volume-hits']) expect(screen.getByTestId(id)).toBeTruthy();
+    expect(screen.getByText(v.line!.text)).toBeTruthy();
+    expect(screen.queryByText(/so far/)).toBeNull();   // no this-week progress here: Plan shows that
+  });
+  it('this week is judged against the 4-week base: light, steady, over, big, and back toward a recent level', () => {
+    expect(judgeWeek(70, 43.5, 49, 44)).toEqual({ planned: 70, pct: 61, tone: 'big' });
+    expect(judgeWeek(52, 43.5, 49, 44)).toEqual({ planned: 52, pct: 20, tone: 'over' });     // +20%: over a 10% build, not a big step
+    expect(judgeWeek(60, 43.5, 55, 44)).toEqual({ planned: 60, pct: 38, tone: 'over' });     // only 9% on last week's run
+    expect(judgeWeek(47, 43.5, 49, 44)).toEqual({ planned: 47, pct: 8, tone: 'steady' });
+    expect(judgeWeek(32, 43.5, 49, 44)).toEqual({ planned: 32, pct: -26, tone: 'light' });
+    expect(judgeWeek(65, 43.5, 40, 66)).toEqual({ planned: 65, pct: 49, tone: 'return' });   // 66 km weeks earlier in the 12
+    const base = { km: 43.5, weeks: 4 };
+    expect(weekLine(judgeWeek(70, 43.5, 49, 44), base, 44)).toBe('This week\'s plan is 61% above your 4-week average. A 10% build would be about 48 km.');
+    expect(weekLine(judgeWeek(52, 43.5, 49, 44), base, 44)).toBe('This week\'s plan is 20% above your 4-week average, a little more than a 10% build.');
+    expect(weekLine(judgeWeek(47, 43.5, 49, 44), base, 44)).toBe('A steady week: the plan is within 10% of your 4-week average.');
+    expect(weekLine(judgeWeek(32, 43.5, 49, 44), base, 44)).toBe('A lighter week: the plan is 26% under your 4-week average.');
+    expect(weekLine(judgeWeek(65, 43.5, 40, 66), base, 66)).toBe('The plan takes you back toward the 66 km weeks you ran recently.');
+    expect(weekLine(judgeWeek(30, 25, 25, 0), { km: 25, weeks: 1 }, 0)).toBe('This week\'s plan is 20% above last week, a little more than a 10% build.');
+  });
+  it('the insight line: a run of rises, then a cutback, then a steady stretch', () => {
+    const wk = (done: number, i: number): VolumeWeek => ({ start: addDays('2026-11-02', 7 * i), done, planned: null, current: false, up: false, change: null, target: null });
+    const weeks = (...km: number[]) => km.map(wk);
+    expect(insightLine(weeks(40, 44, 48, 53))).toBe('Up 3 weeks in a row, about 10% a week. A lighter week soon would let it sink in.');
+    expect(insightLine(weeks(40, 44, 48, 38))).toBe('Last week was a lighter week, 21% down on the one before.');
+    expect(insightLine(weeks(50, 48, 52, 49))).toBe('Steady: your last 4 weeks were all within 10% of 50 km.');
+    expect(insightLine(weeks(30, 50, 40, 46))).toBeNull();
+    expect(insightLine(weeks(30))).toBeNull();
   });
 });
 
@@ -204,7 +246,7 @@ describe('Progress with sample data', () => {
   it('labels every chart with its numbers', async () => {
     await draw(sample(PINNED_TODAY, true));
     expect(screen.getByTestId('goal-bar').props.accessibilityLabel).toMatch(/^Estimate 3:13, likely range 3:08 to 3:20, goal 3:15\.$/);
-    expect(screen.getByTestId('volume-chart').props.accessibilityLabel).toMatch(/^Weekly kilometres, 12 weeks: .+ Average \d+ km\. (All \d+|\d+ of the \d+) weeks you had a plan for reached 80% of their planned km\.$/);
+    expect(screen.getByTestId('volume-chart').props.accessibilityLabel).toMatch(/^Weekly kilometres, 12 weeks: .+ Average \d+ km over \d+ weeks\. (All \d+|\d+ of the \d+) weeks you had a plan for reached 80% of their planned km\.$/);
     expect(screen.getByTestId('easy-chart').props.accessibilityLabel).toMatch(/^Easy pace at 142 beats per minute/);
   });
   it('easy days actually easy: a bar with a subtle dashed 80% target line, in line and muted only, named with the target', async () => {
@@ -280,7 +322,7 @@ describe('first connect (the sample before week 1, 12 weeks imported)', () => {
     const model = sample(PLAN_STARTS_LATER, true).estimate;
     expect(model?.kind === 'estimate' && model.headline).toBe('Your first estimate is 3:14, from 12 weeks of runs imported from Garmin Connect.');
     expect(vm.volume!.weeks.length).toBeGreaterThan(0);
-    expect(vm.volume!.headline).toMatch(/^You averaged \d+ km a week\. /);
+    expect(vm.volume!.headline).toMatch(/^You averaged \d+ km a week over the last \d+ weeks\. /);
     expect(vm.tiles.map((t) => t.label)).toEqual(['This week', 'Runs this week', 'Longest run', 'Best session this month']);
     await draw(vm);
     expect(screen.getByTestId('progress-sync')).toBeTruthy();
@@ -426,15 +468,16 @@ describe('weekly volume consistency, the plan strip and training load', () => {
     const wk = v.weeks[i];
     await tap(i);
     expect(screen.getByTestId('volume-readout', { includeHiddenElements: true })).toHaveTextContent(volumeWeekText(wk));
-    expect(volumeWeekText(wk)).toMatch(/^Week of \d{1,2} [A-Z][a-z]{2} · [\d.]+ km of [\d.]+ planned$/);
+    expect(volumeWeekText(wk)).toMatch(/^Week of \d{1,2} [A-Z][a-z]{2} · [\d.]+ km run of [\d.]+ planned · [+−]\d+% on the week before$/);
     const now = v.weeks.findIndex((w) => w.current);
     await tap(now);
-    expect(screen.getByTestId('volume-readout', { includeHiddenElements: true })).toHaveTextContent(/^This week · [\d.]+ km so far/);
+    expect(screen.getByTestId('volume-readout', { includeHiddenElements: true })).toHaveTextContent(/^This week · [\d.]+ km run so far of [\d.]+ planned · plan [+−]\d+% on last week$/);
     await tap(now);
     expect(screen.getByTestId('volume-readout', { includeHiddenElements: true })).toHaveTextContent('Tap a bar to see that week');
   });
   it('a week with no plan reads its km alone', () => {
-    expect(volumeWeekText({ start: '2026-09-21', done: 52.34, planned: null, current: false, up: false, target: null })).toBe('Week of 21 Sep · 52.3 km');
+    expect(volumeWeekText({ start: '2026-09-21', done: 52.34, planned: null, current: false, up: false, change: null, target: null })).toBe('Week of 21 Sep · 52.3 km run');
+    expect(volumeWeekText({ start: '2026-09-28', done: 47.6, planned: null, current: false, up: false, change: -9, target: null })).toBe('Week of 28 Sep · 47.6 km run · −9% on the week before');
   });
   it('no week with a plan: no target and no consistency line', async () => {
     const runs: DatedRun[] = [{ id: '1', totalKm: 10, date: '2027-01-12' }, { id: '2', totalKm: 12, date: '2027-01-19' }];

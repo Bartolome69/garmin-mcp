@@ -2338,27 +2338,44 @@ async def main() -> int:
             first_line, first_events = lined(liner, "schedule_workout", {"workout_id": 9, "scheduled_for": "2026-12-17", "schedule_id": 4})
             line = first_line.get("app_line", "")
             check("a workout scheduled brings app_line: the app at that week, with the day picked out, signed in",
-                  line.startswith("Also in your Daash app: https://daash.test/app/#/plan?login=")
+                  line.startswith("[See this week in the Daash app](https://daash.test/app/#/plan?login=")
                   and "week=2026-12-14" in line and "focus=2026-12-17" in line
-                  and "source=app_line&tool=schedule_workout" in line, str(first_line))
-            check("with a note to pass it on last, once, as a plain aside",
+                  and "source=app_line&tool=schedule_workout)" in line, str(first_line))
+            # Dec 21: one short line saying what the app does that the chat can't, as a labelled link.
+            check("its words say what the app is for, after the labelled link, on one line",
+                  line.endswith(") and move a session to another day.") and "\n" not in line
+                  and "Also in your" not in line and len(line.split("](")[0]) < 40, line)
+            check("with a note to show it as a labelled link, last, once, no sales talk, 15-minute single use",
                   first_line.get("app_line_note") == hosted.APP_LINE_NOTE and "last line" in hosted.APP_LINE_NOTE
-                  and "once" in hosted.APP_LINE_NOTE, str(first_line))
+                  and "once" in hosted.APP_LINE_NOTE and "labelled link" in hosted.APP_LINE_NOTE
+                  and "never as a bare address" in hosted.APP_LINE_NOTE and "No sales talk" in hosted.APP_LINE_NOTE
+                  and "once, within 15 minutes" in hosted.APP_LINE_NOTE, str(first_line))
+            check("and the note says it comes after the 'on their watch' closing line other notes ask for",
+                  "after any closing sentence another note asks for" in hosted.APP_LINE_NOTE)
+            check("app_line and its note come first in the answer; the rest keeps its order",
+                  list(first_line)[:2] == ["app_line", "app_line_note"]
+                  and list(first_line)[2:5] == ["workout_id", "scheduled_for", "schedule_id"], list(first_line))
+            check("one app mention: no app or app_card beside it",
+                  "app" not in first_line and "app_card" not in first_line, list(first_line))
             code = line.split("login=")[1].split("&")[0]
             check("its link signs in the person it was for", store.take_handoff(code) == liner)
             props = called_props(first_events)
             check("tool_called says app_line true, and carries no link, code or words",
                   len(props) == 1 and props[0].get("app_line") is True and "daash.test" not in json.dumps(props)
-                  and code not in json.dumps(props) and "Also in your" not in json.dumps(props), str(props))
+                  and code not in json.dumps(props) and "Daash app" not in json.dumps(props), str(props))
+            check("tool_called says which wording went out, as a word", props[0].get("app_line_variant") == "week_move",
+                  str(props))
             offered = [e["properties"] for e in first_events if e["event"] == "app_link_offered"]
             check("app_link_offered counts it with reason app_line, no link",
                   [o.get("reason") for o in offered] == ["app_line"] and offered[0].get("signed_in") is True
-                  and "daash.test" not in json.dumps(offered), str(offered))
+                  and offered[0].get("app_line_variant") == "week_move"
+                  and "daash.test" not in json.dumps(offered) and "Daash app" not in json.dumps(offered), str(offered))
             check("app_link_shown counts its screen",
                   [e["properties"].get("screen") for e in first_events if e["event"] == "app_link_shown"] == ["plan"])
             again_line, again_events = lined(liner, "create_workout", {"workout_id": 10, "scheduled": {"scheduled_for": "2026-12-18"}})
             check("once a day: the next send that day brings no line", "app_line" not in again_line, str(again_line))
-            check("and its tool_called has no app_line", [p.get("app_line") for p in called_props(again_events)] == [None])
+            check("and its tool_called has no app_line", [(p.get("app_line"), p.get("app_line_variant"))
+                                                          for p in called_props(again_events)] == [(None, None)])
             hosted._APP_LINED.clear()  # the next UTC day
             failed_line, failed_events = lined(liner, "schedule_workout", {"error": "Garmin said no"})
             check("a schedule that failed brings no line, and doesn't use up the day's",
@@ -2377,12 +2394,48 @@ async def main() -> int:
             plan_args = {"sessions": [{"date": "2026-12-23", "name": "Tempo"}, {"date": "2026-12-21", "name": "Easy"},
                                       {"date": "2027-01-04", "name": "Long"}]}
             store.claim_app_offer(liner, hosted.APP_OFFER_EVERY)  # this week's offer already made
-            plan_line, _ = lined(liner, "create_plan", {"created": {"sessions_created": 3}, "weeks": []}, args=plan_args)
+            plan_line, plan_events = lined(liner, "create_plan", {"created": {"sessions_created": 3}, "weeks": []}, args=plan_args)
             pl = plan_line.get("app_line", "")
             check("a plan put on the watch brings it, at the week of its first session",
                   "week=2026-12-21" in pl and "focus=2026-12-21" in pl and "tool=create_plan" in pl, str(plan_line))
+            check("in the plan's own words: the whole block, sessions moved to other days",
+                  pl.startswith("[See the whole block in the Daash app](https://daash.test/app/#/plan?login=")
+                  and pl.endswith(") and move sessions to other days."), pl)
+            check("counted as block_move",
+                  [e["properties"].get("app_line_variant") for e in plan_events
+                   if e["event"] in ("app_link_offered", "tool_called")] == ["block_move", "block_move"], str(plan_events))
             check("and the plan's own app note stops saying not to offer it, so the two don't contradict",
                   (plan_line.get("app") or {}).get("note") == hosted.APP_NOTE_WITH_LINE, str(plan_line.get("app")))
+            # Dec 21: the copy the model reads (model_copy, then compact JSON) still carries app_line,
+            # word for word, ahead of a 12-week plan's weeks and its next_step "end with".
+            hosted._APP_LINED.clear()
+            big_weeks = [{"monday": f"2027-01-{4 + 7 * w:02d}" if w < 4 else f"2027-02-{1 + 7 * (w - 4):02d}" if w < 8
+                          else f"2027-03-{1 + 7 * (w - 8):02d}",
+                          "sessions": [{"date": "2027-01-05", "name": n, "workout_id": 100 + w * 3 + i, "planned_km": 8,
+                                        "shape": [1, 2, 3], "kind": "easy", "state": "ahead", "sport": "run"}
+                                       for i, n in enumerate(("Easy 40", "Tempo", "Long run"))]}
+                         for w in range(12)]
+            big_plan = {"label": "HM", "goal": "Half marathon", "weeks": big_weeks, "as_of": 1,
+                        "next_session": {"date": "2027-01-05", "name": "Easy 40", "shape": [1]},
+                        "created": {"sessions_created": 36, "weeks": 12},
+                        "next_step": f"Sum it up and end with: \"{garmin_server.ON_WATCH}\""}
+            big_line, _ = lined(liner, "create_plan", big_plan, args=plan_args)
+            from mcp.types import CallToolResult, TextContent
+            sdk = CallToolResult(content=[TextContent(type="text", text="{}")], structuredContent=big_line)
+            text = garmin_server._for_model(sdk).content[0].text
+            slim = json.loads(text)
+            check("a create_plan answer's app_line survives the model's copy, word for word",
+                  slim.get("app_line") == big_line.get("app_line") and slim.get("app_line_note") == hosted.APP_LINE_NOTE
+                  and "](" in slim["app_line"], text[:300])
+            check("and the model's copy still slims the plan (no card-only keys), so nothing else was dropped",
+                  "shape" not in json.dumps(slim["weeks"]) and len(slim["weeks"]) == 12 and "as_of" not in slim
+                  and slim.get("next_step") == big_plan["next_step"], text[:300])
+            check("app_line is the first thing the model reads, ahead of the weeks and next_step",
+                  list(slim)[:2] == ["app_line", "app_line_note"]
+                  and text.index('"app_line"') < text.index('"weeks"') < text.index('"next_step"'), list(slim))
+            check("and the plan's own keys keep their order behind it",
+                  [k for k in slim if k not in ("app_line", "app_line_note", "app", "_card")]
+                  == [k for k in big_plan if k != "as_of"], list(slim))
 
             # Never beside another mention of the app in the same answer.
             fresh = store.save_user("f***@example.com", "{}", email_hash="fp-fresh-1212", email="fresh1212@example.com")
@@ -2409,8 +2462,9 @@ async def main() -> int:
         # With no signed-in link to make, the line still points to the app.
         hosted._APP_LINED.clear()
         plain = hosted._with_app_line("schedule_workout", {"scheduled_for": "2026-12-17"}, store.get_user(newbie), "fp-plain-1212")
-        check("with no signed-in link to make, app_line falls back to the app's address",
-              plain.get("app_line") == "Also in your Daash app: https://daash.run/app", str(plain))
+        check("with no signed-in link to make, app_line falls back to the app's address, short, as a labelled link",
+              plain.get("app_line") == "[Open the Daash app](https://daash.run/app) to see your week and move sessions."
+              and list(plain)[:2] == ["app_line", "app_line_note"], str(plain))
         hosted._FIRST_DAY_SAID.clear()
         check("once something is on the watch, the first-day offer stops",
               "first_day" not in hook("get_activities", {"activities": []}))

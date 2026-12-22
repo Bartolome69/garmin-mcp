@@ -100,6 +100,8 @@ export type GarminEstimateVM = {
 
 export type VolumeWeek = {
   start: string; done: number; planned: number | null; current: boolean; up: boolean;
+  /** Per cent against the km run the week before (this week: its plan's); null for the first week or after a week with none. */
+  change: number | null;
   /** 80% of the week's planned km (the consistency target, drawn as a dashed mark); null for a week with no plan. */
   target: number | null;
 };
@@ -107,7 +109,20 @@ export type VolumeVM = {
   headline: string;
   weeks: VolumeWeek[];
   average: number;
-  changes: string | null;
+  /** How many finished weeks the average covers (0: only this week has runs). */
+  span: number;
+  /** One sentence on the shape of the last weeks: a run of rises, a cutback, a steady stretch. */
+  insight: string | null;
+  /** The base: the average km run over the last (up to) 4 finished weeks; null before a week has finished. */
+  base: { km: number; weeks: number } | null;
+  /** A 10% build on the base (the band's top). */
+  build: number | null;
+  /** This week's plan against the base; null without a plan this week. tone 'big': over RAMP on both the base and last week. */
+  thisWeek: { planned: number; pct: number; tone: 'light' | 'steady' | 'over' | 'big' | 'return' } | null;
+  /** The card's one sentence: this week's plan against the base (or, without a plan, the insight). */
+  line: { text: string; warn: boolean } | null;
+  /** The last (up to) 6 finished weeks that had a plan, oldest first: true where the runner reached 80% of it. */
+  hits: { marks: boolean[]; hit: number } | null;
   /** The load warning and its "Trim week N" (from the plan's trends), when the runner changed a week over its band. */
   warning: string | null;
   trim: string | null;
@@ -458,7 +473,7 @@ function volumeOf(plan: PlanWithProgress | null, m: PlanModel | null, runs: read
   const from = Math.max(0, mondays.findIndex((d) => d >= mondayOf(firstRun)));
   const plannedAt = (monday: string): number | null => m?.weekList.find((w) => w.start === monday)?.km ?? null;
   const weeks: VolumeWeek[] = mondays.slice(from).map((start, i) => ({
-    start, done: done[from + i], planned: plannedAt(start), current: start === mondayOf(today), up: false, target: null,
+    start, done: done[from + i], planned: plannedAt(start), current: start === mondayOf(today), up: false, change: null, target: null,
   }));
   for (const w of weeks) w.target = w.planned != null && w.planned > 0 ? Math.round(w.planned * CONSISTENCY * 10) / 10 : null;
   // ↑: a finished week more than 10% up on the week before it; this week by its plan when it has one.
@@ -467,39 +482,21 @@ function volumeOf(plan: PlanWithProgress | null, m: PlanModel | null, runs: read
     const prev = weeks[i - 1];
     const now = size(w);
     if (prev && now != null && prev.done > 0 && now > prev.done * 1.1) w.up = true;
+    if (prev && now != null && prev.done > 0) w.change = Math.round((now / prev.done - 1) * 100);
   });
   const finished = weeks.filter((w) => !w.current);
   const average = finished.length ? Math.round(finished.reduce((a, w) => a + w.done, 0) / finished.length) : Math.round(weeks[0].done);
   const cur = weeks.find((w) => w.current) ?? null;
   const prev = cur ? weeks[weeks.indexOf(cur) - 1] : undefined;
+  const span = finished.length;
+  const avgWords = span ? `${average} km a week over the last ${plural(span, 'week')}` : `${average} km this week`;
   let headline: string;
-  if (cur?.planned != null && !before) {
-    const up = prev && prev.done > 0 ? Math.round((cur.planned / prev.done - 1) * 100) : null;
-    const rel = up == null ? '' : up === 0 ? ', the same as last week' : `, ${Math.abs(up)}% ${up > 0 ? 'up on' : 'down on'} last week`;
-    headline = `You average ${average} km a week. This week is planned at ${km1(cur.planned)} km${rel}.`;
-  } else {
+  {
     const ups = finished.filter((w) => w.up);
     const upWords = ups.length === 0 ? 'No week was more than 10% up on the week before.'
-      : ups.length === 1 ? `One week, ${shortDate(ups[0].start)}, was ${Math.round((ups[0].done / weeks[weeks.indexOf(ups[0]) - 1].done - 1) * 100)}% up on the week before.`
+      : ups.length === 1 ? `One week, ${shortDate(ups[0].start)}, was ${ups[0].change}% up on the week before.`
         : `${ups.length} weeks were more than 10% up on the week before.`;
-    headline = `You averaged ${average} km a week. ${upWords}`;
-  }
-  // Week on week, the last four, then this week against the 4-week average.
-  const recent = weeks.slice(-5);
-  const steps = recent.slice(1).map((w, i) => {
-    const a = recent[i].done, b = size(w);
-    if (!(a > 0) || b == null) return null;
-    const p = (b / a - 1) * 100;
-    return `${pct(p)}${p < -10 ? ' (cutback)' : ''}${w.current ? ' planned' : ''}`;
-  });
-  let changes: string | null = null;
-  if (steps.length && steps.every(Boolean)) {
-    changes = `Last ${plural(steps.length, 'week')}: ${steps.join(', ')}.`;
-    const four = finished.slice(-4);
-    if (cur?.planned != null && four.length === 4 && !before) {
-      const avg4 = Math.round(four.reduce((a, w) => a + w.done, 0) / 4);
-      changes += ` Against your 4-week average of ${avg4} km, this week is ${pct((cur.planned / avg4 - 1) * 100)}.`;
-    }
+    headline = `You averaged ${avgWords}. ${upWords}`;
   }
   const load = plan?.trends?.load;
   const over = load ? trimWeek(load.weeks) : null;
@@ -507,7 +504,87 @@ function volumeOf(plan: PlanWithProgress | null, m: PlanModel | null, runs: read
   const planned = finished.filter((w) => w.target != null);
   const hit = planned.filter((w) => w.done >= (w.target as number)).length;
   const consistency = consistencyLine(hit, planned.length);
-  return { headline, weeks, average, changes, warning, trim: warning ? over?.trim ?? null : null, consistency };
+  // Option D (owner's pick, 21 Dec): the base is the last 4 finished weeks' km RUN (fewer early on), the band runs from
+  // it to a 10% build, and this week's plan is judged against it. A runner coming back to a level they held in the
+  // last 12 weeks (their best 4-week stretch) is "back toward" it, not warned.
+  const lastFour = finished.slice(-4);
+  const base = lastFour.length ? { km: round1(lastFour.reduce((a, w) => a + w.done, 0) / lastFour.length), weeks: lastFour.length } : null;
+  const build = base ? round1(base.km * 1.1) : null;
+  let best = 0;
+  for (let i = 3; i < finished.length; i++) best = Math.max(best, finished.slice(i - 3, i + 1).reduce((a, w) => a + w.done, 0) / 4);
+  const thisWeek = base && base.km > 0 && cur?.planned != null && !before
+    ? judgeWeek(cur.planned, base.km, prev?.done ?? 0, round1(best)) : null;
+  const insight = insightLine(finished);
+  if (base) {
+    // The stats row's spoken form (and the screen reader's header for the card).
+    const avg = base.weeks === 1 ? 'last week' : `over the last ${base.weeks} weeks`;
+    headline = `You averaged ${Math.round(base.km)} km a week ${avg}. A 10% build is ${Math.round(base.km * 1.1)} km.`
+      + (thisWeek ? ` This week's plan is ${km1(thisWeek.planned)} km, ${against(thisWeek.planned, base.km, 'that average')}.` : '');
+  }
+  const line = thisWeek && base ? { text: weekLine(thisWeek, base, round1(best)), warn: thisWeek.tone === 'big' && !warning }
+    : insight ? { text: insight, warn: false } : null;
+  const withPlan = finished.filter((w) => w.target != null).slice(-6);
+  const hits = withPlan.length ? { marks: withPlan.map((w) => w.done >= (w.target as number)), hit: withPlan.filter((w) => w.done >= (w.target as number)).length } : null;
+  return { headline, weeks, average, span, insight, base, build, thisWeek, line, hits, warning, trim: warning ? over?.trim ?? null : null, consistency };
+}
+
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+/** This week's plan against the base: its % and how to read it (big = over RAMP on the base AND on last week's run). */
+export function judgeWeek(planned: number, base: number, lastRun: number, best: number): NonNullable<VolumeVM['thisWeek']> {
+  const pct = Math.round((planned / base - 1) * 100);
+  const tone = pct < -10 ? 'light'
+    : pct <= 10 ? 'steady'
+      : best >= base * (1 + RAMP) && planned <= best * 1.1 ? 'return'
+        : pct > RAMP * 100 && planned > lastRun * (1 + RAMP) ? 'big' : 'over';
+  return { planned, pct, tone };
+}
+
+/** The card's one sentence for this week's plan, by its tone. */
+export function weekLine(w: NonNullable<VolumeVM['thisWeek']>, base: { km: number; weeks: number }, best: number): string {
+  const avg = base.weeks === 1 ? 'last week' : `your ${base.weeks}-week average`;
+  switch (w.tone) {
+    case 'light': return `A lighter week: the plan is ${-w.pct}% under ${avg}.`;
+    case 'steady': return `A steady week: the plan is within 10% of ${avg}.`;
+    case 'return': return `The plan takes you back toward the ${km1(best)} km weeks you ran recently.`;
+    case 'big': return `This week's plan is ${w.pct}% above ${avg}. A 10% build would be about ${Math.round(base.km * 1.1)} km.`;
+    default: return `This week's plan is ${w.pct}% above ${avg}, a little more than a 10% build.`;
+  }
+}
+
+/** A planned week this far above both last week's run and the 4-week average is "a big step up". */
+export const RAMP = 0.25;
+
+/**
+ * One sentence on the shape of the finished weeks (km run): a run of rises, a cutback just taken, or a steady
+ * stretch. Observations, never rules; null when none fits.
+ */
+export function insightLine(finished: readonly VolumeWeek[]): string | null {
+  const f = finished.filter((w) => w.done > 0);
+  if (f.length < 2) return null;
+  const last = f[f.length - 1], before = f[f.length - 2];
+  let streak = 0;
+  for (let i = f.length - 1; i > 0 && f[i].done > f[i - 1].done * 1.05; i--) streak++;
+  if (streak >= 3) {
+    const from = f[f.length - 1 - streak].done;
+    const step = Math.round((Math.pow(last.done / from, 1 / streak) - 1) * 100);
+    return `Up ${streak} weeks in a row, about ${step}% a week. A lighter week soon would let it sink in.`;
+  }
+  if (last.done < before.done * 0.9) {
+    return `Last week was a lighter week, ${Math.round((1 - last.done / before.done) * 100)}% down on the one before.`;
+  }
+  const four = f.slice(-4);
+  if (four.length === 4) {
+    const mean = four.reduce((a, w) => a + w.done, 0) / 4;
+    if (four.every((w) => Math.abs(w.done / mean - 1) <= 0.1)) return `Steady: your last 4 weeks were all within 10% of ${Math.round(mean)} km.`;
+  }
+  return null;
+}
+
+/** "69% more than the 44.5 km you ran last week", "12% less than …", "the same as …": a figure against another, in words. */
+export function against(now: number, base: number, what: string): string {
+  const p = Math.round((now / base - 1) * 100);
+  return p === 0 ? `the same as ${what}` : `${Math.abs(p)}% ${p > 0 ? 'more' : 'less'} than ${what}`;
 }
 
 /** A week counts as consistent at this share of its planned km (the dashed "80% target" mark). */
@@ -525,19 +602,21 @@ export function consistencyLine(hit: number, of: number): string | null {
   return `${hit} of the ${of} weeks you had a plan for reached ${share} of their planned km.`;
 }
 
-/** The tapped bar's readout: "Week of 16 Nov · 35.2 of 41 km planned", "This week · 44.5 km so far of 49 planned". */
+/** The tapped bar's readout: "Week of 16 Nov · 35.2 km run of 41 planned · −9% on the week before", "This week · 44.5 km run so far of 49 planned · plan +12% on last week". */
 export function volumeWeekText(w: VolumeWeek): string {
   const u = (n: number) => km1(distance(n));
   const unit = unitWord() === 'km' ? 'km' : 'mi';
   const when = w.current ? 'This week' : `Week of ${shortDate(w.start)}`;
-  const done = `${u(w.done)} ${unit}${w.current ? ' so far' : ''}`;
-  return `${when} · ${done}${w.planned != null ? ` of ${u(w.planned)} planned` : ''}`;
+  const done = `${u(w.done)} ${unit} run${w.current ? ' so far' : ''}`;
+  const change = w.change == null ? '' : w.current ? (w.planned != null ? ` · plan ${pct(w.change)} on last week` : '')
+    : ` · ${pct(w.change)} on the week before`;
+  return `${when} · ${done}${w.planned != null ? ` of ${u(w.planned)} planned` : ''}${change}`;
 }
 
 export function volumeSpoken(v: VolumeVM): string {
   const u = (n: number) => km1(distance(n));  // bare figures: in the runner's unit, with the unit said in words
-  const rows = v.weeks.map((w) => `${shortDate(w.start)} ${u(w.done)}${w.current ? ' so far' : ''}${w.planned != null ? ` of ${u(w.planned)} planned` : ''}${w.up ? ', more than 10% up' : ''}`);
-  return `Weekly ${unitWord() === 'km' ? 'kilometres' : 'miles'}, ${plural(v.weeks.length, 'week')}: ${rows.join('; ')}. Average ${v.average} km.${v.consistency ? ` ${v.consistency}` : ''}`;
+  const rows = v.weeks.map((w) => `${shortDate(w.start)} ${u(w.done)} run${w.current ? ' so far' : ''}${w.planned != null ? ` of ${u(w.planned)} planned` : ''}`);
+  return `Weekly ${unitWord() === 'km' ? 'kilometres' : 'miles'}, ${plural(v.weeks.length, 'week')}: ${rows.join('; ')}. Average ${v.average} km${v.span ? ` over ${plural(v.span, 'week')}` : ''}.${v.consistency ? ` ${v.consistency}` : ''}`;
 }
 
 /** The x-axis labels a volume chart writes: the first week, then every fourth, and this week ("14 Sep", "12 Oct", …). */
