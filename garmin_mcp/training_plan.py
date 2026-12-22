@@ -1930,7 +1930,8 @@ def summarise(
             "weeks": ordered_weeks,
             "how_to_adapt": (
                 "To move a session: unschedule_workout with its schedule_id, then "
-                "schedule_workout with its workout_id on the new date. To change "
+                "schedule_workout with its workout_id on the new date. For two or "
+                "more, move_workouts does them all in one call. To change "
                 "paces or structure: update_workout with its workout_id; the plan "
                 "code in the name is kept. A session counts as done if it was run "
                 "within a day either side of its date, or any day that week if started "
