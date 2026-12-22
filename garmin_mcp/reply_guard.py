@@ -125,6 +125,7 @@ HEDGE = re.compile(
     r"|\bsuggest|\bwould\b|\bcould\b"
     r"|\bcan\b|\bwill\b|'ll\b|\bonce you\b|\bif you\b|\bwhen you\b|\bafter you\b"
     r"|\bconfirm\b|\btap\b|\bwaiting\b|\?|\bwant me to\b|\bshall i\b|\bnot yet\b|\bnothing has\b|\bhaven't\b|\bhasn't\b"
+    r"|\btr(?:y|ied|ying) to\b|\b(?:may|might) (?:already )?have\b"
     r"|\bdidn't\b|\bwon't\b|\bunless\b|\bnot\b|\bnever\b|\bcan't\b|\bcouldn't\b|\bno change\b|\bnothing\b", re.I)
 
 # A clause ends at a comma, semicolon, dash or one of these joining words.

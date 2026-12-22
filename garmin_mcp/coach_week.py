@@ -122,7 +122,8 @@ def _session_line(s: Mapping[str, Any], feel: Mapping[str, Any] | None) -> str:
         bits = ["done" + (", moved from " + _when(_d(s['date'])) if status == "done, moved" and _d(s.get("date")) else "")]
         if s.get("actual_km"):
             bits.append(f"{_km(s['actual_km'])} km")
-        if s.get("actual_pace"):
+        # Not for a session of reps: its whole-run average has the warm-up in it.
+        if s.get("actual_pace") and s.get("type") not in ("threshold", "intervals"):
             bits.append(f"average {s['actual_pace']}")
         if s.get("actual_bpm"):
             bits.append(f"average heart rate {s['actual_bpm']}")
