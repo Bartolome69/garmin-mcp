@@ -4214,10 +4214,10 @@ async def connect_form(request: Request) -> Response:
         for name, _ in offered:
             provider_signup.funnel_event(f"{name}_offer_shown", request)
         return provider_signup.keep_funnel_id(request, watch_picker.picker(request, flow))
-    if watch == "garmin":
-        # Chose Garmin in the list (or said so before): Garmin's sign-in alone, with the way back to the list.
+    if flow and offered:
+        # Dec 22: Garmin first (most people), with the way to the list of other watches under it.
         suunto_offer = (f'<p class=foot><a href="/connect?flow={quote(flow, safe="")}&amp;pick=1">Not a Garmin? '
-                        'Choose another device</a></p>') if offered else ""
+                        'Use another watch (COROS, Wahoo, Polar&hellip;)</a></p>')
         offered = []
     route, drawn = _signup_route(request)
     if flow and OAUTH_ENABLED and OAUTH_PROVIDER.password_only(flow):

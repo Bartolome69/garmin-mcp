@@ -24,6 +24,9 @@ daash_watch cookie (WATCH_COOKIE); the Connect page then goes straight to
 that watch's way in (shortcut), if it's on for this browser, else shows the
 list as before. "Choose another device" links carry pick=1, which shows the
 list whatever the cookie says.
+
+Dec 22: Garmin first. With no watch named, the Connect page is Garmin's
+sign-in with "Use another watch (COROS, Wahoo, Polar…)" under it (pick=1).
 Garmin and Suunto owners are also turned back at the Intervals.icu callback
 (intervals_signup.refuse_new), since a list can be misread.
 
@@ -106,9 +109,13 @@ def chosen(request: Request, flow: str) -> str:
 
 
 def wanted(request: Request, flow: str, watch: str | None = None) -> bool:
-    """Whether the Connect page should ask for the watch first: another sign-up is on, Garmin not chosen."""
+    """Whether the Connect page shows the list of watches: another sign-up is on, and the person asked
+    for it (pick=1, "Use another watch") or named a watch whose way in isn't on here. Dec 22 (Bart:
+    favour Garmin for now): otherwise Garmin's sign-in comes first, with "Use another watch" under it."""
     watch = request.query_params.get("watch", "") if watch is None else watch
-    return bool(flow) and watch != "garmin" and bool(_signups(request, flow))
+    if not flow or watch == "garmin" or not _signups(request, flow):
+        return False
+    return bool(request.query_params.get("pick")) or bool(watch)
 
 
 def href_for(b: Brand, on: dict[str, bool], flow: str) -> str:
