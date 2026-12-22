@@ -4128,7 +4128,7 @@ async def sign_in_verify(request: Request) -> Response:
 # only; a sentence or an address is dropped rather than trimmed into something
 # that could be sent. A few a minute per address, so the count can't be run up.
 SIGNIN_VARIANTS = ("new_first", "returning_first")
-SIGNIN_METHODS = ("garmin", "email_code")
+SIGNIN_METHODS = ("garmin", "email_code", "other_watch")
 # Dec 21: the app signing someone out by itself. renewal_refused: /token turned the refresh token
 # away; refused_after_renewal: a request failed again with the token just renewed. tabs says
 # whether the browser could keep renewals to one tab at a time (Web Locks).
@@ -4203,6 +4203,12 @@ async def sign_in_event(request: Request) -> Response:
     props = {"variant": variant, "platform": _signin_platform(request)}
     if name == "app_signin_clicked":
         props["method"] = method
+    # Dec 21: the watch the app was opened for (daash.run's brand pages), when known.
+    from . import watch_picker
+
+    watch = request.cookies.get(watch_picker.WATCH_COOKIE, "")
+    if watch in watch_picker.BY_KEY:
+        props["watch"] = watch
     if source:
         props["utm_source"] = source
     if medium:

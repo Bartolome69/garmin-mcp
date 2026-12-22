@@ -1254,6 +1254,17 @@ def api_checks() -> None:
     before = len(posted("app_signed_out"))
     odd = client.post("/app/api/sign-in/event", json={"name": "app_signed_out", "reason": "because", "tabs": "locked"})
     check("an unknown reason is not recorded", odd.json().get("ok") is False and len(posted("app_signed_out")) == before)
+    client.post("/app/api/sign-in/event", json={"name": "app_signin_clicked", "method": "garmin", "variant": "new_first"},
+                headers={"Cookie": "daash_watch=coros"})
+    client.post("/app/api/sign-in/event", json={"name": "app_signin_clicked", "method": "garmin", "variant": "new_first"},
+                headers={"Cookie": "daash_watch=not-a-watch"})
+    clicks = posted("app_signin_clicked")
+    check("a click carries the watch daash.run named (daash_watch), and only a known one",
+          clicks[-2]["properties"].get("watch") == "coros" and "watch" not in clicks[-1]["properties"],
+          str([c["properties"] for c in clicks[-2:]]))
+    r = client.post("/app/api/sign-in/event", json={"name": "app_signin_clicked", "method": "other_watch", "variant": "new_first"})
+    check("Use another watch is recorded as other_watch",
+          r.json().get("ok") is True and posted("app_signin_clicked")[-1]["properties"].get("method") == "other_watch", r.text[:120])
 
     # Signing in with Garmin from the app: Daash's own client goes straight back, no consent page.
     fake_garmin._FakeHttp.dumps = lambda self: '{"di_token": "x"}'

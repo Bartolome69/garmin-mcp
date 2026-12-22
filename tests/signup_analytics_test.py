@@ -66,7 +66,7 @@ def main() -> int:
 
     flow, verifier = su.start(claude_id, su.CLAUDE)
     mark = len(SENT)
-    c.get(f"/connect?flow={quote(flow)}")
+    c.get(f"/connect?flow={quote(flow)}&pick=1")
     c.get(f"/connect/watch/coros?flow={quote(flow)}")
     code, state = su.to_intervals(c, flow)
     steps = {e["event"]: e for e in since(mark)}
@@ -108,7 +108,7 @@ def main() -> int:
 
     print("a second sign-up in that browser starts afresh")
     flow2, _ = su.start(claude_id, su.CLAUDE)
-    r = c.get(f"/connect?flow={quote(flow2)}")
+    r = c.get(f"/connect?flow={quote(flow2)}&pick=1")
     fresh = r.cookies.get(provider_signup.FUNNEL_COOKIE, "")
     check("a new sign-up id, not the spent one", bool(SIGNUP_ID.fullmatch(fresh)) and fresh != signup, fresh)
 

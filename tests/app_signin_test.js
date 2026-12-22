@@ -11,6 +11,8 @@ const { chromium } = require("playwright");
 const DIR = path.join(__dirname, "..", "garmin_mcp", "app");
 const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".webmanifest": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
 const NOTE = "Connects your Garmin account through Garmin’s own sign-in. Daash never sees your password. You can add Claude or ChatGPT later.";
+// Dec 22: Garmin leads; other watches are the smaller button under it.
+const OTHER = "Use another watch (COROS, Wahoo, Polar…)";
 const SHOT = process.env.SHOT || "";
 let failed = 0;
 function check(name, ok, detail) {
@@ -86,8 +88,11 @@ async function layout(page) {
       garminRed: garmin.classList.contains("red"),
       emailRed: !!form.querySelector("button.red"),
       label: form.querySelector("label").textContent,
+      button: garmin.textContent,
       divider: (document.querySelector(".or span") || {}).textContent || "",
       note: note ? note.textContent : "",
+      other: (document.getElementById("other-watch") || {}).textContent || "",
+      otherAfterNote: !!(note && note.nextElementSibling && note.nextElementSibling.id === "other-watch"),
       text: document.querySelector(".signin").innerText,
       wide: box.width > 300,
     };
@@ -102,11 +107,13 @@ async function layout(page) {
     let lay = await layout(p.page);
     check("Garmin's button is first and red", lay.garminFirst && lay.garminRed && !lay.emailRed, JSON.stringify(lay));
     check("the email code sits under Already use Daash?", lay.label === "Your email" && lay.divider === "Already use Daash?");
-    check("the note is Garmin's own sign-in, and nothing else", lay.note === NOTE, lay.note);
+    check("no watch known: Garmin's own button and note, other watches the smaller button under it",
+      lay.button === "Sign in with Garmin Connect™" && lay.note === NOTE && lay.other === OTHER && lay.otherAfterNote,
+      lay.button + " / " + lay.note + " / " + lay.other);
     check("the page does not describe typing a Garmin password here",
       !/type your Garmin email|sent to Garmin|either Daash|Garmin email and password/i.test(lay.text)
       && (lay.text.match(/password/gi) || []).length === 1, lay.text);
-    check("Daash stays independent of Garmin", /Daash is independent and not made or endorsed by Garmin\./.test(lay.text));
+    check("Daash stays independent of Garmin", /Daash is independent and not made or endorsed by Garmin or any other watch maker\./.test(lay.text));
     check("the button is the width of the page", lay.wide);
     if (SHOT) await p.page.screenshot({ path: path.join(SHOT, "signin-after-new.png"), fullPage: true });
     const viewed = p.events.find((e) => e.name === "app_signin_viewed");
@@ -124,6 +131,8 @@ async function layout(page) {
       clicked && clicked.method === "garmin" && clicked.variant === "new_first"
       && clicked.utm_source === "daash.run" && clicked.utm_medium === "home_app"
       && !JSON.stringify(clicked).includes("@"), JSON.stringify(clicked));
+    check("... and tells the Connect page Garmin, so there's no list to pass",
+      /(?:^|; )daash_watch=garmin/.test(await p.page.evaluate(() => document.cookie)));
     check("the page threw nothing", p.errors.length === 0, p.errors.join("; "));
     await p.ctx.close();
 
@@ -134,8 +143,8 @@ async function layout(page) {
     });
     lay = await layout(p.page);
     check("the email code is first and red", !lay.garminFirst && !lay.garminRed && lay.emailRed, JSON.stringify(lay));
-    check("Garmin sits under New to Daash?, with the same official note",
-      lay.label === "Already use Daash? Your email" && lay.divider === "New to Daash?" && lay.note === NOTE);
+    check("Garmin's button sits under New to Daash?, with the same note and the other-watch button",
+      lay.label === "Already use Daash? Your email" && lay.divider === "New to Daash?" && lay.note === NOTE && lay.other === OTHER);
     check("this visit is recorded as returning_first, with no campaign",
       p.events[0] && p.events[0].name === "app_signin_viewed" && p.events[0].variant === "returning_first"
       && !p.events[0].utm_source && !p.events[0].utm_medium, JSON.stringify(p.events[0]));
@@ -160,6 +169,39 @@ async function layout(page) {
     });
     lay = await layout(p.page);
     check("Garmin still leads", lay.garminFirst && lay.garminRed && p.events[0] && p.events[0].variant === "new_first");
+    await p.ctx.close();
+
+    console.log("a watch named by daash.run (?device=)");
+    p = await open(browser, { url: "http://localhost/app/?device=coros&utm_source=daash.run&utm_medium=coros" });
+    lay = await layout(p.page);
+    check("COROS: the button names it, and says Daash never sees the password",
+      lay.button === "Connect your COROS" && /right sign-in for your COROS/.test(lay.note) && /never sees your password/.test(lay.note)
+      && lay.other === "Use another watch", lay.button + " / " + lay.note + " / " + lay.other);
+    check("COROS is kept on the device and in the cookie the Connect page reads",
+      await p.page.evaluate(() => localStorage.getItem("daash.device")) === "coros"
+      && /(?:^|; )daash_watch=coros/.test(await p.page.evaluate(() => document.cookie)));
+    check("the page threw nothing", p.errors.length === 0, p.errors.join("; "));
+    await p.page.click("#other-watch");
+    await p.page.waitForTimeout(300);
+    const other = p.events.find((e) => e.name === "app_signin_clicked");
+    check("Use another watch records other_watch and forgets COROS, so the Connect page asks",
+      other && other.method === "other_watch" && await p.page.evaluate(() => localStorage.getItem("daash.device")) === ""
+      && /(?:^|; )daash_watch=list/.test(await p.page.evaluate(() => document.cookie)), JSON.stringify(other));
+    await p.ctx.close();
+    p = await open(browser, { url: "http://localhost/app/", storage: [["daash.device", "wahoo"]] });
+    lay = await layout(p.page);
+    check("a later visit remembers it", lay.button === "Connect your Wahoo", lay.button);
+    await p.ctx.close();
+    p = await open(browser, { url: "http://localhost/app/?device=garmin" });
+    lay = await layout(p.page);
+    check("Garmin: Garmin's own button and note, as before", lay.button === "Sign in with Garmin Connect™" && lay.note === NOTE,
+      lay.button + " / " + lay.note);
+    await p.ctx.close();
+    p = await open(browser, { url: "http://localhost/app/?device=%3Cb%3Ex" });
+    lay = await layout(p.page);
+    check("anything else is ignored, and nothing is kept",
+      lay.button === "Sign in with Garmin Connect™" && await p.page.evaluate(() => localStorage.getItem("daash.device")) === null
+      && !/daash_watch/.test(await p.page.evaluate(() => document.cookie)));
     await p.ctx.close();
 
     console.log("building a plan still leads with Garmin, and says which visit it was");

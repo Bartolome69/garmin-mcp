@@ -17,6 +17,16 @@ one route that suits it:
                             workouts", then continue.
 
 A route that isn't on for this browser shows as "Coming soon", with no link.
+
+Dec 21: when the watch is already known, the list is skipped. daash.run's
+brand pages open the app with ?device=<brand>, and the app keeps it in the
+daash_watch cookie (WATCH_COOKIE); the Connect page then goes straight to
+that watch's way in (shortcut), if it's on for this browser, else shows the
+list as before. "Choose another device" links carry pick=1, which shows the
+list whatever the cookie says.
+
+Dec 22: Garmin first. With no watch named, the Connect page is Garmin's
+sign-in with "Use another watch (COROS, Wahoo, Polar…)" under it (pick=1).
 Garmin and Suunto owners are also turned back at the Intervals.icu callback
 (intervals_signup.refuse_new), since a list can be misread.
 
@@ -36,6 +46,10 @@ from . import provider_signup
 from .server import mcp
 
 GUIDE_PATH = "/connect/watch/{brand}"
+# The watch this browser said it uses (set by the app from daash.run's ?device=), a brand key.
+WATCH_COOKIE = "daash_watch"
+# Its value after the app's "Use another watch": no watch named, show the list.
+SHOW_LIST = "list"
 
 
 @dataclass(frozen=True)
@@ -84,9 +98,52 @@ def _signups(request: Request, flow: str) -> dict[str, bool]:
     return {name: True for name, _ in provider_signup.offers(request, flow)}
 
 
-def wanted(request: Request, flow: str) -> bool:
-    """Whether the Connect page should ask for the watch first: another sign-up is on, none chosen yet."""
-    return bool(flow) and not request.query_params.get("watch") and bool(_signups(request, flow))
+def chosen(request: Request, flow: str) -> str:
+    """The watch already picked for this sign-in: ?watch= on the address, else (with a flow, and unless
+    the person asked for the list with pick=1) the remembered daash_watch cookie. "" when none."""
+    asked = request.query_params.get("watch", "")
+    if asked:
+        return asked
+    if not flow or request.query_params.get("pick"):
+        return ""
+    kept = request.cookies.get(WATCH_COOKIE, "")
+    return kept if kept in BY_KEY or kept == SHOW_LIST else ""
+
+
+def wanted(request: Request, flow: str, watch: str | None = None) -> bool:
+    """Whether the Connect page shows the list of watches: another sign-up is on, and the person asked
+    for it (pick=1, "Use another watch") or named a watch whose way in isn't on here. Dec 22 (Bart:
+    favour Garmin for now): otherwise Garmin's sign-in comes first, with "Use another watch" under it."""
+    watch = request.query_params.get("watch", "") if watch is None else watch
+    if not flow or watch == "garmin" or not _signups(request, flow):
+        return False
+    return bool(request.query_params.get("pick")) or bool(watch)
+
+
+def href_for(b: Brand, on: dict[str, bool], flow: str) -> str:
+    """Where a watch's way in starts for this browser (an unescaped path), or "" when it isn't on."""
+    f = quote(flow, safe="")
+    if b.route == "garmin":
+        return f"/connect?flow={f}&watch=garmin"
+    if b.route == "suunto":
+        return f"/suunto/signup?flow={f}" if on.get("suunto") else ""
+    if b.direct and on.get(b.direct):
+        return f"/{b.direct}/signup?flow={f}"
+    return f"/connect/watch/{b.key}?flow={f}" if on.get("intervals") else ""
+
+
+def shortcut(request: Request, flow: str, watch: str) -> Response | None:
+    """Straight to a known watch's way in (not Garmin, whose sign-in is this page), or None to ask."""
+    from starlette.responses import RedirectResponse
+
+    b = BY_KEY.get(watch)
+    if b is None or b.route == "garmin":
+        return None
+    href = href_for(b, _signups(request, flow), flow)
+    if not href:
+        return None
+    provider_signup.funnel_event("watch_remembered", request, {"watch": b.key})
+    return provider_signup.keep_funnel_id(request, RedirectResponse(href, status_code=303))
 
 
 def _subtitle(b: Brand, on: dict[str, bool] | None = None) -> str:
@@ -104,17 +161,9 @@ def picker(request: Request, flow: str) -> Response:
     from . import hosted
 
     on = _signups(request, flow)
-    f = quote(flow, safe="")
     rows = []
     for b in BRANDS:
-        if b.route == "garmin":
-            href = f"/connect?flow={f}&amp;watch=garmin"
-        elif b.route == "suunto":
-            href = f"/suunto/signup?flow={f}" if on.get("suunto") else ""
-        elif b.direct and on.get(b.direct):
-            href = f"/{b.direct}/signup?flow={f}"
-        else:
-            href = f"/connect/watch/{b.key}?flow={f}" if on.get("intervals") else ""
+        href = html.escape(href_for(b, on, flow))
         action = (f'<a class=pick href="{href}" aria-label="Connect {html.escape(b.label)}">Connect</a>' if href
                   else "<span class=soon>Coming soon</span>")
         rows.append(f"<li><div class=who><strong>{html.escape(b.label)}</strong><span>{_subtitle(b, on)}</span></div>"
@@ -166,7 +215,7 @@ async def guide(request: Request) -> Response:
         <p class=note>Connect your {name}&rsquo;s own app, not Strava: Intervals.icu can&rsquo;t pass on runs it
         got from Strava. New runs arrive as your watch syncs.</p>
         <a class=button href="/intervals/signup?flow={f}">Continue with Intervals.icu</a>
-        <p class=foot><a href="/connect?flow={f}">Choose another device</a></p>"""))
+        <p class=foot><a href="/connect?flow={f}&amp;pick=1">Choose another device</a></p>"""))
 
 
 mcp.custom_route("/connect/watch/{brand}", methods=["GET"])(guide)
