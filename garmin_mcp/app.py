@@ -788,6 +788,12 @@ async def _provider_ready(source: str) -> dict[str, Any] | None:
     return ready
 
 
+async def _readiness_read() -> Any:
+    """get_readiness without the extra read for the load focus, which Today doesn't show."""
+    server_mod.without_load_focus.set(True)  # this task's own context: gather gives each its copy
+    return await server_mod.get_readiness()
+
+
 async def today_payload() -> dict[str, Any]:
     today = clock.today()
     if server_mod._on_suunto():
@@ -805,9 +811,12 @@ async def today_payload() -> dict[str, Any]:
             return await _suunto_today(today, "Intervals.icu", INTERVALS_ASK)
         readiness, full_name = None, None
     else:
-        plan, readiness, full_name = await asyncio.gather(
-            server_mod.get_plan(), server_mod.get_readiness(),
-            server_mod._call(lambda c: getattr(c, "full_name", None)), return_exceptions=True)
+        # The watch's name, for the credit (_credited), is read beside the rest and remembered, not
+        # after it all (Dec 22).
+        plan, readiness, full_name, _ = await asyncio.gather(
+            server_mod.get_plan(), _readiness_read(),
+            server_mod._call(lambda c: getattr(c, "full_name", None)), server_mod._last_device(),
+            return_exceptions=True)
     # Nothing scheduled and nothing run lately (source "none") is a new runner, not Garmin
     # failing: Today offers a plan, as Plan does, instead of an error and Try again (Dec 8).
     starting = isinstance(plan, dict) and plan.get("source") in ("none", "waiting")
@@ -2237,8 +2246,8 @@ async def you_payload() -> dict[str, Any]:
         ]),
         ("Account", [
             row("Email", email or (user.email_masked if user else None)),
-            row("Send feedback", "Tell us what's up", action="feedback",
-                sub="About the app, the Coach, a bug or an idea. We read every message."),
+            row("Send feedback", "Tell me what's up", action="feedback",
+                sub="About the app, the Coach, a bug or an idea. I read every message."),
             row("Home screen app", "Get a code", action="pair",
                 sub="Signed in here but not on the app on your home screen? Type the code there."),
             row("Sign out", action="signout"),
@@ -2396,7 +2405,10 @@ async def move(day: str, to: str, schedule_id: int | None = None) -> dict[str, A
         raise EditError(_error(gone))
     placed = await server_mod.schedule_workout(chosen["workout_id"], target.isoformat())
     if _error(placed):
-        raise EditError(_error(placed))
+        # Off its old day and not on the new one: put it back, so a refused move never loses the session (Dec 22).
+        back = await server_mod.schedule_workout(chosen["workout_id"], day)
+        raise EditError(f"{_error(placed)} " + ("It's off your calendar for now: add it again from Plan." if _error(back)
+                                                else "It's back on its old day."))
     return {"date": target.isoformat(), "schedule_id": placed.get("schedule_id"),
             "message": f"Moved to {_when(target, clock.today())}. The watch follows at its next sync."}
 
@@ -2933,7 +2945,7 @@ APP_EVENTS = {"ask_clicked", "ask_chosen", "ask_chat_saved", "share_clicked", "s
 _PLATFORMS = ("ios", "android", "desktop")
 _PUSH_TYPES = ("today", "plan", "weekly", "run", "evening", "morning")
 PWA_EVENTS: dict[str, dict[str, Any]] = {
-    "pwa_install_prompt_shown": {"platform": _PLATFORMS, "trigger": ("plan_views", "watch_send", "edit", "remind_me")},
+    "pwa_install_prompt_shown": {"platform": _PLATFORMS, "trigger": ("plan_views", "watch_send", "edit", "remind_me", "web_first")},
     "pwa_install_prompt_result": {"result": ("accepted", "dismissed", "acknowledged"), "platform": _PLATFORMS},
     "pwa_installed": {"platform": _PLATFORMS, "via": ("prompt", "browser", "first_standalone_open")},
     "app_opened": {"source": ("pwa", "chat", "push", "web", "email", "native"), "standalone": bool,
@@ -3178,6 +3190,7 @@ def _schedule_id(request: Request, body: Mapping[str, Any] | None = None) -> int
 @mcp.custom_route(API_PREFIX + "today", methods=["GET"])
 @_safe
 async def api_today(request: Request) -> Response:
+    await server_mod.one_screen()
     return _json(await _credited(await today_payload()))
 
 
@@ -3541,7 +3554,7 @@ async def api_feedback(request: Request) -> Response:
         return _json({"error": "Write a few words first."}, 400)
     person = user.email_hash or token
     if (await store.store_async(store.feedback_sent_since, person, int(time.time()) - 86400)) >= FEEDBACK_PER_DAY:
-        return _json({"error": "That's five messages today. Thank you, we'll read them. Try again tomorrow."}, 429)
+        return _json({"error": "That's five messages today. Thank you, I'll read them. Try again tomorrow."}, 429)
     screen = str(body.get("screen") or "").strip().lower()
     screen = screen if FEEDBACK_SCREEN.fullmatch(screen) else None
     version = _app_version(request)
@@ -4166,7 +4179,12 @@ async def sign_in_verify(request: Request) -> Response:
 # only; a sentence or an address is dropped rather than trimmed into something
 # that could be sent. A few a minute per address, so the count can't be run up.
 SIGNIN_VARIANTS = ("new_first", "returning_first")
-SIGNIN_METHODS = ("garmin", "email_code")
+SIGNIN_METHODS = ("garmin", "email_code", "other_watch")
+# Dec 21: the app signing someone out by itself. renewal_refused: /token turned the refresh token
+# away; refused_after_renewal: a request failed again with the token just renewed. tabs says
+# whether the browser could keep renewals to one tab at a time (Web Locks).
+SIGNED_OUT_REASONS = ("renewal_refused", "refused_after_renewal")
+SIGNED_OUT_TABS = ("locked", "unlocked")
 _SIGNIN_HITS: dict[str, list[float]] = BoundedDict(5000)
 
 
@@ -4205,7 +4223,8 @@ def _stamp_visit(response: JSONResponse, request: Request, name: str, value: str
 
 @mcp.custom_route(SIGN_IN_PREFIX + "event", methods=["POST"])
 async def sign_in_event(request: Request) -> Response:
-    """app_signin_viewed and app_signin_clicked, from the page, with no token yet."""
+    """app_signin_viewed and app_signin_clicked, from the page, with no token yet; and
+    app_signed_out, when the app has just lost its sign-in on its own."""
     from . import analytics, hosted
 
     try:
@@ -4214,6 +4233,14 @@ async def sign_in_event(request: Request) -> Response:
         body = {}
     body = body if isinstance(body, dict) else {}
     name = str(body.get("name") or "")
+    if name == "app_signed_out":
+        reason, tabs = body.get("reason"), body.get("tabs")
+        ok = reason in SIGNED_OUT_REASONS and tabs in SIGNED_OUT_TABS and _signin_room(request)
+        if ok:
+            visitor = (analytics.visitor_id(request.cookies.get(hosted.VISITOR_COOKIE, ""))
+                       or analytics.visitor_id(str(body.get("visitor") or "")))
+            analytics.capture_as(name, visitor, {"reason": reason, "tabs": tabs, "platform": _signin_platform(request)})
+        return _json({"ok": ok})
     variant = body.get("variant")
     method = body.get("method")
     ok = (name in ("app_signin_viewed", "app_signin_clicked") and variant in SIGNIN_VARIANTS
@@ -4227,6 +4254,12 @@ async def sign_in_event(request: Request) -> Response:
     props = {"variant": variant, "platform": _signin_platform(request)}
     if name == "app_signin_clicked":
         props["method"] = method
+    # Dec 21: the watch the app was opened for (daash.run's brand pages), when known.
+    from . import watch_picker
+
+    watch = request.cookies.get(watch_picker.WATCH_COOKIE, "")
+    if watch in watch_picker.BY_KEY:
+        props["watch"] = watch
     if source:
         props["utm_source"] = source
     if medium:

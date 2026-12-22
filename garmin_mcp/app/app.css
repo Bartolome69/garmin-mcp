@@ -539,7 +539,7 @@ div.n100-choice { cursor: default; }
 /* One width for every desktop screen and the bar above it, so a wide window
    doesn't stretch Today and Crew edge to edge or leave the bar's ends far from
    the page (Nov 11). The bar's line still runs the full width. */
-:root { --desk-max: 1280px; }
+:root { --desk-max: 1280px; --desk-top: 84px; }  /* --desk-top: the bar and the space under it */
 .topbar { position: sticky; top: 0; z-index: 10; height: 60px; display: flex; align-items: center; gap: 28px;
   padding: 0 max(28px, calc((100% - var(--desk-max)) / 2 + 28px));
   border-bottom: 1px solid var(--hairline); background: var(--ground); }
@@ -558,8 +558,10 @@ body.desk[data-screen="you"] main { max-width: 720px; }
 body.desk .toast { left: 50%; right: auto; transform: translateX(-50%); bottom: 28px; max-width: 480px; }
 
 .desk-today { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
-.desk-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.desk-side { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 84px; }
+/* Each column stops under the bar, so the calendar stays put while the longer cards scroll (Dec 22).
+   --stick (holdColumns) is where a column's last row shows: one taller than the window stops there instead. */
+.desk-main, .desk-side { display: flex; flex-direction: column; gap: 14px; position: sticky; top: min(var(--desk-top), var(--stick, 100vh)); }
+.desk-main { min-width: 0; }
 .desk-side .next-title { font-size: 28px; }
 /* On a desktop you drag a session to move it, so the card has no Move. */
 .desk-side [data-act="move"] { display: none; }
@@ -619,6 +621,7 @@ body.desk .toast { left: 50%; right: auto; transform: translateX(-50%); bottom: 
 
 /* 1024 to 1279: the same layout with less room, so names still wrap by word. */
 @media (max-width: 1279px) {
+  :root { --desk-top: 80px; }
   body.desk main { padding: 20px 20px 32px; }
   .topbar { padding: 0 20px; gap: 20px; }
   .desk-today { grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; }
@@ -887,10 +890,20 @@ body.desk .b-grip { display: none; }
 .drag-hint { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); padding: 0 2px; margin-bottom: -6px; }
 .drag-hint svg { flex-shrink: 0; }
 
-/* Yesterday's Today, shown while today's arrives (Nov 13). */
-#screen.stale > * { opacity: 0.45; transition: opacity 0.2s; }
-#screen.stale > :first-child { opacity: 1; }
-#screen.stale > :first-child > :not(.updating) { opacity: 0.45; }
+/* Yesterday's Today, shown while today's arrives (Nov 13), under a bar that says so (Dec 22): the inverse
+   fill, so it is the one thing on the faded screen that isn't, and it stays put as the page scrolls. */
+#screen.stale > :not(.updating) { opacity: 0.45; transition: opacity 0.2s; }
+.updating { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 8px); z-index: 30; display: flex; align-items: center; gap: 12px;
+  min-height: 56px; padding: 10px 14px; border-radius: var(--radius); background: var(--ink); color: var(--ground); box-shadow: 0 6px 20px var(--shadow-2); }
+.updating .grow { min-width: 0; }
+.updating-t, .updating-s { display: block; }
+.updating-t { font-size: 16px; font-weight: 600; line-height: 1.3; }
+.updating-s { font-size: 13.5px; line-height: 1.35; }
+.updating-ring { flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent;
+  animation: ptr-spin .75s linear infinite; }
+.updating-retry { flex: 0 0 auto; background: var(--ground); border-color: var(--ground); color: var(--ink); }
+body.desk .updating { top: 80px; width: 100%; max-width: 480px; }
+@media (prefers-reduced-motion: reduce) { .updating-ring { animation-duration: 2.4s; } }
 
 /* Pull to refresh (Nov 13): the browser's own pull is held off, ours takes it. */
 html, body { overscroll-behavior-y: contain; }
@@ -1033,6 +1046,8 @@ body:not(.desk) .chat-wrap .chat-bar .field { max-height: min(140px, calc(var(--
 /* Any screen: while the keyboard is up the tabs step aside, so what you're typing into sits on it. */
 body.kb nav.tabs { display: none; }
 .msg { max-width: 88%; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.chat-day { align-self: center; font-size: 12.5px; color: var(--muted); padding: 6px 0 2px; }
+.chat-link { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .msg p { margin: 0; }
 .msg p + p { margin-top: 8px; }
 .msg.me { align-self: flex-end; background: var(--sunken); border: 1px solid var(--hairline); border-radius: 16px 16px 4px 16px; padding: 10px 14px; }
@@ -1040,6 +1055,8 @@ body.kb nav.tabs { display: none; }
 .msg.ai.busy { flex-direction: row; align-items: center; gap: 10px; }
 .msg-tools { display: flex; gap: 2px; margin-left: -8px; }
 .thumb { all: unset; cursor: pointer; width: 34px; height: 34px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
+.msg-tools.asks { align-items: center; gap: 8px; margin-left: 0; flex-wrap: wrap; }
+.asks .thumb { width: auto; height: auto; min-height: 44px; box-sizing: border-box; padding: 0 14px; gap: 6px; border: 1px solid var(--button); color: var(--ink); font-size: 14px; }
 .thumb:hover { background: var(--hover); color: var(--ink); }
 .thumb[aria-pressed="true"] { color: var(--ink); background: var(--button); }
 .thumb:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
@@ -1051,9 +1068,9 @@ body.kb nav.tabs { display: none; }
 @media (prefers-reduced-motion: reduce) { .dots i { animation: none; } }
 .chat-action { border-color: var(--button); }
 .chat-action.settled { background: transparent; }
-.chat-action-text { font-size: 15px; line-height: 1.45; }
+.chat-action-text { font-size: 15px; line-height: 1.45; white-space: pre-line; }
 .chat-action[data-status="done"] .kicker { color: var(--easy); }
-.chat-action[data-status="failed"] .kicker { color: var(--amber); }
+.chat-action[data-partial] .kicker, .chat-action[data-status="failed"] .kicker { color: var(--amber); }
 /* A change's days, before and after (Dec 8). */
 .chat-diff-day { display: grid; grid-template-columns: 6.5em 1fr auto 1fr; gap: 8px; align-items: baseline; font-size: 14px; }
 .chat-diff-before { color: var(--ink-2); text-decoration: line-through; }
@@ -1061,6 +1078,9 @@ body.kb nav.tabs { display: none; }
 /* A plan Coach hands on: Build it in Plan, Ask Claude or ChatGPT. */
 .chat-handoff { align-self: stretch; }
 .chat-handoff .pills { flex-wrap: wrap; }
+/* Dec 22: adding or editing a line of What the coach knows. Each kind is as wide as its words. */
+.knows-kinds { display: flex; flex-wrap: wrap; gap: 8px; }
+.field.knows-text { height: auto; min-height: 88px; padding: 12px 16px; line-height: 1.4; resize: none; }
 .chat-empty .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 /* Dec 18: follow-up chips under the latest reply, and How did that feel? (in Coach and on a run's page). */
 .chat-followups { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -1069,6 +1089,10 @@ body.kb nav.tabs { display: none; }
 .feel-level[aria-checked="true"] { background: var(--ink); color: var(--ground); border-color: var(--ink); font-weight: 600; }
 .feel-note { width: 100%; }
 .feel .pills > [data-feel-save] { flex: 0 0 auto; padding: 0 22px; }
+/* Dec 22: answered, the question folds to one line: Felt OK, Change, Add a note. */
+.feel-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; margin: -8px 0; }
+.feel-said { font-size: 14px; font-weight: 600; }
+.feel-words { overflow-wrap: anywhere; }
 .chip-starter { height: auto; min-height: 40px; padding: 8px 14px; white-space: normal; text-align: left; font-size: 14px; }
 .chat-bar { position: fixed; left: 0; right: 0; bottom: calc(70px + env(safe-area-inset-bottom)); z-index: 6; background: var(--ground);
   border-top: 1px solid var(--hairline); padding: 10px 16px; }

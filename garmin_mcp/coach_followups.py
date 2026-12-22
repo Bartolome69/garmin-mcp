@@ -54,7 +54,7 @@ WEEK_DAYS = (6, 0)
 PLAN_TOPICS = ("plan_change", "race_prep", "workout_explain")
 PLAN_READS = ("get_plan", "get_session", "get_workout", "get_progress")
 PLAN_WRITES = ("move_session", "unschedule_workout", "schedule_workout", "create_workout", "update_workout",
-               "create_strength_workout", "delete_workout", "count_run")
+               "create_strength_workout", "delete_workout", "count_run", "change_several")
 
 
 def reply_kind(*, status: str, handoff: bool = False, weekly: bool = False, review: Any = None,

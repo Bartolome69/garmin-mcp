@@ -3040,3 +3040,21 @@ Bart, looking at Today after a run: "Should the insights be attached to the run 
 - **Both apps, same words.** The PWA draws the same block in its Done today card (from the run's own analysis, fetched
   and cached as the run page's) and at the top of the run's page. `mobile/src/features/today/runTake.expected.json`
   holds the native app's take for every run-detail fixture; tests/app_run_take_test.js holds the PWA to it.
+
+## Several Coach changes on one card (Dec 22)
+
+- `change_several` is one card for a list of moves, removals, library workouts put on a day and deletions. The web
+  app's Confirm runs the list on the server.
+- **The rule that the phone never confirms through `/action` stands.** Where every change is a move or a removal of a
+  session on the plan, the server sends the list as a whole `proposal` (`native.changes_view`): Review opens the shared
+  diff, then the watch confirm, then the queue. `applied` settles the card once every operation went.
+- A single move or removal the Coach proposes carries the same `proposal`, so it too is reviewed and sent from the
+  chat. Before, its card sent the runner to Plan.
+- A list that adds or deletes a library workout has no watch operation for it, so the phone finishes it in Plan.
+
+## Did this help?, and what a question is counted as (Dec 22)
+
+- The latest finished reply asks "Did this help?" with Yes and No until it is rated or the runner writes again. They
+  are the same two thumbs, with words. Older replies keep the plain icons. Same on the web app.
+- `coach_topics.label` is what is counted (`category` on the Coach's events, from Dec 22): more kinds of question, and
+  what the turn did. `coach_topics.category` is unchanged, because the Coach acts on it.

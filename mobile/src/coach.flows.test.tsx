@@ -57,6 +57,7 @@ import { PERSONA_TODAY } from './testing/persona/today';
 import type { ServerMessage } from './features/coach/model';
 import { CoachApiContext } from './features/coach/source';
 import PROPOSALS from './features/watch/proposals.fixture.json';
+import type { Proposal } from './features/watch/model';
 import { memoryStore } from './features/watch/store';
 import { personaKnown } from './features/coach/memory';
 import { FakeGarmin } from './features/watch/transport';
@@ -248,6 +249,30 @@ describe('3. A proposal', () => {
     expect(sent.getByTestId(/^watch-(changed_pending_sync|on_watch)$/)).toBeTruthy();
     // The pilot's Confirm (which writes to Garmin itself) is never called.
     expect(fake.decisions).toEqual([]);
+  });
+  it('a move the server describes is reviewed, confirmed and sent from the chat, then the card is settled on the server', async () => {
+    const s = { id: 'g501', type: 'long', typeLabel: 'Long', title: 'Long 18 km easy', sub: 'Long · 18 km', distanceKm: 18 } as const;
+    const before = { ...s, date: '2026-11-29' }, after = { ...s, date: '2026-11-28' };
+    const proposal: Proposal = { load: null, disclaimer: null, id: 'swap:coach-ab12', source: 'swap', kicker: 'From the coach', title: '1 session changes',
+      subtitle: '1 moved.', rule: 'Checked: no hard running too close together.',
+      days: [{ date: after.date, label: 'SAT 28', before: null, after, changed: true }, { date: before.date, label: 'SUN 29', before, after: null, changed: true }],
+      ops: [{ kind: 'remove', sessionId: s.id, date: before.date, dayLabel: 'Sun 29', what: s.title, withWhat: null, before, after: null },
+        { kind: 'add', sessionId: s.id, date: after.date, dayLabel: 'Sat 28', what: s.title, withWhat: null, before: null, after }] };
+    const fake = new FakeCoach({ messages: [
+      { id: 1, role: 'user', text: 'Move my long run', status: 'sent', at: nowS() },
+      { id: 2, role: 'action', text: 'Move “Long 18 km easy” from Sun 29 Nov to Sat 28 Nov.', status: 'pending', tool: 'move_session', at: nowS(), proposal },
+    ] });
+    const garmin = new FakeGarmin();
+    await openCoach(fake, garmin);
+    const card = within(await screen.findByTestId('proposal-2'));
+    await fireEvent.press(card.getByTestId('button-Review 2 watch changes'));
+    await fireEvent.press(await screen.findByTestId('button-Review watch changes'));
+    expect(garmin.sent).toHaveLength(0);
+    await fireEvent.press(await screen.findByTestId('button-Confirm and send 2 changes'));
+    await act(async () => { await queue!.pump(); });
+    await act(async () => { await queue!.pump(); });
+    expect(garmin.sent.map((o) => [o.kind, o.date])).toEqual([['remove', '2026-11-29'], ['add', '2026-11-28']]);
+    await waitFor(() => expect(fake.decisions).toEqual([['2', 'applied']]));
   });
   it('the card’s Review is the screen’s one brand fill; a proposal the server can’t describe is finished in Plan', async () => {
     const fake = new FakeCoach({ messages: [
@@ -504,7 +529,7 @@ describe('9. The ⋯ menu', () => {
     expect(await screen.findByTestId('coach-empty')).toBeTruthy();
     expect(fake.cleared).toBe(1);
     await act(async () => { router.push('/you/memory'); });
-    expect(within(await screen.findByTestId('memory-list')).getByText('London Marathon · Sun 25 Apr · 3:15')).toBeTruthy();
+    expect(within(await screen.findByTestId('memory-list')).getByText('No runs on Fridays')).toBeTruthy();
     expect(fake.known).toHaveLength(5);
   });
   it('a clear the server couldn’t make keeps the thread and says so', async () => {
@@ -535,7 +560,7 @@ describe('10. Saved to memory from the chat', () => {
 });
 
 describe('11. You: one list, the server’s', () => {
-  it('Coach on: one row, What the coach knows, by kind with tone; forget, add, clear', async () => {
+  it('Coach on: one row, What the coach knows, by kind, and the plan’s facts; forget, add, clear', async () => {
     const fake = new FakeCoach({ known: personaKnown() });
     await renderRouter(app(fake), { initialUrl: '/you' });
     expect(await screen.findByTestId('row-memory')).toHaveTextContent(/What the coach knows/);
@@ -543,10 +568,19 @@ describe('11. You: one list, the server’s', () => {
     await fireEvent.press(screen.getByTestId('row-memory'));
     const list = within(await screen.findByTestId('memory-list'));
     expect(list.getByLabelText('Injuries you mentioned: Left achilles · 12 Nov')).toBeTruthy();
-    expect(list.getByLabelText('Tone: Short answers, numbers first')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Forget Tone: Short answers, numbers first'));
-    await waitFor(() => expect(screen.queryByLabelText(/^Tone:/)).toBeNull());
-    expect(fake.known.some((l) => l.kind === 'tone')).toBe(false);
+    expect(await screen.findByLabelText(/^Goal: London Marathon, /)).toBeTruthy();
+    // Edit (Dec 22): the sheet opens with the line's words and kind, and saves over it.
+    await fireEvent.press(screen.getByLabelText('Edit Injuries you mentioned: Left achilles · 12 Nov'));
+    expect((await screen.findByTestId('memory-text')).props.value).toBe('Left achilles · 12 Nov');
+    expect(screen.getByTestId('kind-injury').props.accessibilityState).toEqual({ checked: true });
+    await fireEvent.changeText(screen.getByTestId('memory-text'), 'Right knee, on and off');
+    await fireEvent.press(screen.getByTestId('button-Save'));
+    expect(await screen.findByLabelText('Injuries you mentioned: Right knee, on and off')).toBeTruthy();
+    expect(screen.queryByLabelText('Injuries you mentioned: Left achilles · 12 Nov')).toBeNull();
+    expect(fake.known).toHaveLength(5);
+    await fireEvent.press(screen.getByLabelText('Forget Travel: Works away one week a month'));
+    await waitFor(() => expect(screen.queryByLabelText(/^Travel:/)).toBeNull());
+    expect(fake.known.some((l) => l.kind === 'travel')).toBe(false);
     await fireEvent.press(screen.getByTestId('button-Add something to remember'));
     await fireEvent.press(await screen.findByTestId('kind-travel'));
     await fireEvent.changeText(screen.getByTestId('memory-text'), '1 to 3 Dec · treadmill only');
@@ -563,6 +597,12 @@ describe('11. You: one list, the server’s', () => {
     await fireEvent.press(await screen.findByTestId('button-Clear memory'));
     expect(await screen.findByTestId('memory-empty')).toBeTruthy();
     expect(fake.known).toEqual([]);
+    // An example opens the sheet with its words; nothing is kept until Save.
+    await fireEvent.press(screen.getByText('I can’t run on Fridays'));
+    expect((await screen.findByTestId('memory-text')).props.value).toBe('I can’t run on Fridays');
+    expect(fake.known).toEqual([]);
+    await fireEvent.press(screen.getByTestId('button-Save'));
+    expect(await screen.findByLabelText('Day limits: I can’t run on Fridays')).toBeTruthy();
   });
   it('Coach off: the same lines as Training preferences; niggles, no tone, no Clear memory, no Coach anywhere', async () => {
     await renderRouter(app(new FakeCoach({ known: personaKnown() }), undefined, DEFAULT_FLAGS), { initialUrl: '/you' });
@@ -796,13 +836,15 @@ describe('14. Follow-ups and how a run felt (Dec 18)', () => {
     await ask('Why did rep 6 feel harder?');
     const feel = within(await screen.findByTestId('coach-feel'));
     expect(feel.getByText('How did that feel?')).toBeTruthy();
-    expect(feel.queryByTestId('coach-feel-save')).toBeNull(); // nothing to save until a level is chosen
+    expect(feel.queryByTestId('coach-feel-save')).toBeNull(); // a tap is the save: no button for it
     await fireEvent.press(feel.getByTestId('coach-feel-hard'));
-    await fireEvent.changeText(feel.getByTestId('coach-feel-note'), 'Legs heavy from Sunday');
-    await fireEvent.press(feel.getByTestId('coach-feel-save'));
-    await waitFor(() => expect(fake.feelSaves).toEqual([['2026-11-25-intervals', 'hard', 'Legs heavy from Sunday', 'coach']]));
-    expect(await screen.findByTestId('coach-feel-saved')).toBeTruthy();
-    expect(screen.getByTestId('coach-feel-hard').props.accessibilityState).toMatchObject({ selected: true });
+    expect(await screen.findByTestId('coach-feel-saved')).toHaveTextContent('Felt hard');
+    await fireEvent.press(screen.getByTestId('coach-feel-add-note'));
+    await fireEvent.changeText(screen.getByTestId('coach-feel-note'), 'Legs heavy from Sunday');
+    await fireEvent.press(screen.getByTestId('coach-feel-save'));
+    await waitFor(() => expect(fake.feelSaves).toEqual([['2026-11-25-intervals', 'hard', '', 'coach'],
+      ['2026-11-25-intervals', 'hard', 'Legs heavy from Sunday', 'coach']]));
+    expect(await screen.findByTestId('coach-feel-words')).toHaveTextContent('Legs heavy from Sunday');
   });
   it('the note stops at 140 characters', async () => {
     const fake = new FakeCoach({ followups: true });
@@ -813,6 +855,7 @@ describe('14. Follow-ups and how a run felt (Dec 18)', () => {
     await screen.findByTestId('coach');
     await ask('Why did rep 6 feel harder?');
     await fireEvent.press(await screen.findByTestId('coach-feel-ok'));
+    await fireEvent.press(await screen.findByTestId('coach-feel-add-note'));
     expect(screen.getByTestId('coach-feel-note').props.maxLength).toBe(140);
   });
 });

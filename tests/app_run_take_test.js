@@ -81,9 +81,11 @@ async function open(browser, { chat = true, run }) {
     check("How did that feel? is in the card", (await page.$(".done-unit [data-feel-level]")) !== null);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "pwa-today-after.png") });
     await page.click('.done-unit [data-feel-level="ok"]');
+    await page.waitForSelector(".done-unit [data-feel-change]");
+    check("one tap folds the question to a line, with no box and no Save", /Felt OK/.test(await page.textContent(".done-unit .feel"))
+      && (await page.$(".done-unit [data-feel-level], .done-unit [data-feel-note], .done-unit [data-feel-save]")) === null);
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "pwa-today-felt.png") });
     check("choosing a level keeps the take's words", said(await page.textContent(".done-unit .take-text")) === TAKES.easy_run);
-    await page.click(".done-unit [data-feel-save]");
-    await page.waitForTimeout(400);
     check("saved with the run, where run", JSON.stringify(seen.feels[0]) === JSON.stringify({ activity_id: run.activity_id, level: "ok", where: "run" }), JSON.stringify(seen.feels));
     check("no page threw an error", !errors.length, errors);
     await ctx.close();

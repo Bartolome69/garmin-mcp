@@ -37,17 +37,34 @@ const FOLLOWS = () => (onGarmin() ? "The watch follows." : `${CAL().replace(/^y/
 // How a session on that calendar reaches the wrist.
 const TO_WRIST = () => (onGarmin() ? "and your watch" : "which sends it on to your device when that's turned on there");
 function noteSource(d) { if (d && typeof d.source_name === "string" && d.source_name) store.set("daash.src", d.source_name); }
+// Dec 21: the browser's storage is the one copy of the sign-in, shared by every tab and the
+// installed window. It used to be read from this tab's memory first, so a tab that had renewed
+// once kept its own pair: when another tab renewed after it, the server retired that pair, and
+// this tab's next renewal was refused and signed every tab out (desktop, where links from the
+// chat open a new tab each time). Memory is only used when storage won't keep a value.
 const token = {
-  get access() { return memory.access || store.get("daash.access"); },
-  get refresh() { return memory.refresh || store.get("daash.refresh"); },
+  get access() { return memory.pinned ? memory.access : store.get("daash.access"); },
+  get refresh() { return memory.pinned ? memory.refresh : store.get("daash.refresh"); },
   save(t) {
-    memory.access = t.access_token; store.set("daash.access", t.access_token);
-    if (t.refresh_token) { memory.refresh = t.refresh_token; store.set("daash.refresh", t.refresh_token); }
+    memory.access = t.access_token;
+    if (t.refresh_token) memory.refresh = t.refresh_token;
+    const kept = keep("daash.access", t.access_token) && (!t.refresh_token || keep("daash.refresh", t.refresh_token));
+    // Storage refused it (private window, or full): this tab carries on from memory alone.
+    memory.pinned = !kept;
     // Survives sign-out, so this device keeps the returning sign-in order.
     store.set("daash.had_session", "1");
   },
-  clear() { delete memory.access; delete memory.refresh; store.drop("daash.access"); store.drop("daash.refresh"); store.drop("daash.pilot"); store.drop("daash.coach_q"); store.drop("daash.src"); cache.clear(); },
+  clear() { delete memory.access; delete memory.refresh; delete memory.pinned; store.drop("daash.access"); store.drop("daash.refresh"); store.drop("daash.pilot"); store.drop("daash.coach_q"); store.drop("daash.src"); cache.clear(); },
 };
+// Write one sign-in value and check it stuck. A full storage (screens kept for a quick open
+// take most of it) used to drop a renewed token silently and leave the old, retired one behind.
+function keep(k, v) {
+  store.set(k, v);
+  if (store.get(k) === v) return true;
+  try { cache.clear(); } catch { /* nothing kept yet */ }
+  store.set(k, v);
+  return store.get(k) === v;
+}
 
 // -- small helpers ------------------------------------------------------------
 
@@ -168,15 +185,53 @@ window.addEventListener("appinstalled", () => {
   if (card) card.remove();
 });
 
-async function refreshed() {
-  if (!token.refresh) return false;
-  const res = await fetch("/token", {
-    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: token.refresh, client_id: CLIENT_ID }),
-  });
-  if (!res.ok) return false;
-  token.save(await res.json());
-  return true;
+// Renew the sign-in after `refused` (the access token a request was turned away with).
+// True: there is a working token to try again with. False: the server refused the renewal for
+// good, so the person has to sign in again. Throws when Daash didn't answer: a restart or a
+// dropped connection is not a reason to sign anyone out (Dec 21: it used to be).
+// One renewal at a time across every tab (Web Locks), and none when another tab has already
+// renewed, so two tabs never spend the same refresh token against each other.
+let renewing = null;
+function refreshed(refused) {
+  if (!renewing) {
+    const run = () => renew(refused);
+    renewing = (navigator.locks ? navigator.locks.request("daash-renew", run) : run())
+      .finally(() => { renewing = null; });
+  }
+  return renewing;
+}
+async function renew(refused) {
+  if (token.access && token.access !== refused) return true;  // renewed already, here or in another tab
+  const spent = token.refresh;
+  if (!spent) return false;
+  let res;
+  try {
+    res = await fetch("/token", {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: spent, client_id: CLIENT_ID }),
+    });
+  } catch {
+    throw new Error("Daash didn't answer. Try again in a moment.");
+  }
+  if (res.ok) {
+    token.save(await res.json());
+    return true;
+  }
+  // Another tab renewed while this one was asking (a browser without Web Locks): use its pair.
+  if (token.refresh && token.refresh !== spent) return true;
+  if (res.status === 400 || res.status === 401) {
+    noteSignedOut("renewal_refused");
+    return false;
+  }
+  throw new Error("Daash didn't answer. Try again in a moment.");
+}
+// The app signing someone out by itself, so it shows up somewhere (Dec 21). No token by then,
+// so it goes the sign-in page's way.
+function noteSignedOut(reason) {
+  try {
+    fetch(API + "sign-in/event", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "app_signed_out", reason, tabs: navigator.locks ? "locked" : "unlocked", visitor: visitId() }) }).catch(() => {});
+  } catch { /* counting only */ }
 }
 
 class SignedOut extends Error {}
@@ -216,6 +271,12 @@ function phoneDay(d = new Date()) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+function dayBefore(day) {
+  const d = new Date(`${day}T12:00:00`);
+  d.setDate(d.getDate() - 1);
+  return phoneDay(d);
+}
+
 // The phone's own date and time zone, sent with every call so "today" is the runner's day wherever they are
 // (the server uses it within a day of its own clock, else the stored zone). Never anything else about the person.
 function clockHeaders() {
@@ -246,9 +307,10 @@ async function apiCall(path, options = {}, retry = true) {
   // One request per pull goes past the server's memory: the pulled screen's own.
   const pulled = !!pullFresh && !options.ahead && path.split(/[/?]/)[0] === pullFresh;
   if (pulled) pullFresh = null;
+  const sent = token.access;
   const res = await fetch(API + path, {
     ...options,
-    headers: { Authorization: `Bearer ${token.access}`, "X-Daash-Layout": desktop() ? "desktop" : "phone", ...clockHeaders(),
+    headers: { Authorization: `Bearer ${sent}`, "X-Daash-Layout": desktop() ? "desktop" : "phone", ...clockHeaders(),
       // Opened from the home screen rather than a browser tab (Nov 10: who keeps it).
       ...(homeScreen() ? { "X-Daash-Home": "1" } : {}),
       // Fetched ahead of a tap: not counted as a screen opened.
@@ -265,7 +327,8 @@ async function apiCall(path, options = {}, retry = true) {
   const units = res.headers.get("X-Daash-Units");
   if (units) setUnits(units === "mi");
   if (res.status === 401) {
-    if (retry && await refreshed()) return api(path, options, false);
+    if (retry && await refreshed(sent)) return api(path, options, false);
+    if (!retry) noteSignedOut("refused_after_renewal");
     token.clear();
     throw new SignedOut();
   }
@@ -330,11 +393,15 @@ function fresh(path, ahead = false) {
     return going.p;
   }
   const asked = epoch;
-  const p = api(path, { ahead }).then((d) => { if (asked === epoch) cache.put(path, d); return d; })
+  // Kept only while it is still the request for this screen: one given up on (giveUpWaiting) never lands over a newer answer.
+  const p = api(path, { ahead }).then((d) => { if (asked === epoch && inflight.get(path)?.p === p) cache.put(path, d); return d; })
     .finally(() => { if (inflight.get(path)?.p === p) inflight.delete(path); });
   inflight.set(path, { p, ahead });
   return p;
 }
+// Dec 22: a phone that slept, or changed networks, can hold a request that never ends, and every later ask joined it,
+// so not even a pull got through. A pull, a Try again and coming back to the app ask anew.
+function giveUpWaiting() { inflight.clear(); }
 // How long someone waited (Nov 15): from opening the app to its first screen
 // drawn, once per open. Opens that went through the sign-in screen aren't
 // counted, as that time is typing. Whether the screen came from the saved copy,
@@ -367,7 +434,8 @@ async function show(path, render, onFail, quiet = false) {
     const d = await fresh(path);
     noteSource(d);
     if (mine !== showing) return;
-    if (hit && JSON.stringify(hit) === JSON.stringify(d)) return;
+    // The same answer needs no redraw, unless the screen says it is still updating (Dec 22).
+    if (hit && !document.querySelector("#screen > .updating") && JSON.stringify(hit) === JSON.stringify(d)) return;
     // Not under a finger mid-drag: the redraw waits for the drop.
     if (dragging) return;
     const y = window.scrollY;
@@ -377,6 +445,7 @@ async function show(path, render, onFail, quiet = false) {
   } catch (e) {
     if (e instanceof SignedOut) return route();
     if (mine !== showing) return;
+    if (updatingFailed()) return;
     if (hit) toast(`Couldn't reach ${SRC()} just now. This is the last copy.`);
     else if (!navigator.onLine && cache.get("plan") && !path.startsWith("plan")) {
       // Offline with nothing saved for this screen: the week as it last loaded (Nov 26).
@@ -837,6 +906,22 @@ function todayDesk(d) {
     <aside class="desk-side">${[`<div id="race-slot" hidden></div>`, p.done, d.empty ? "" : p.next, coachCard(), p.ready, p.crew, p.verdict].filter(Boolean).join("")}</aside></div>`;
 }
 
+// The calendar and the cards beside it each stop under the top bar while the other scrolls (Dec 22).
+// One taller than the window scrolls until its last row shows and stops there, so nothing is out of reach.
+const DESK_FOOT = 24;
+function holdColumns() {
+  for (const col of document.querySelectorAll(".desk-today > *")) {
+    col.style.setProperty("--stick", `${window.innerHeight - DESK_FOOT - col.offsetHeight}px`);
+  }
+}
+const columnSizes = new ResizeObserver(holdColumns);
+window.addEventListener("resize", holdColumns);
+function watchColumns() {
+  columnSizes.disconnect();
+  document.querySelectorAll(".desk-today > *").forEach((col) => columnSizes.observe(col));
+  holdColumns();
+}
+
 // Drag a session's chip to another day: the same move as the Move button.
 // Done runs can't be dragged, and nothing drops on a day already past.
 function dragToMove(cal) {
@@ -883,6 +968,39 @@ function dragToMove(cal) {
   });
 }
 
+// -- "Updating to today" (Dec 22) ----------------------------------------------
+// The first open of a day draws yesterday's Today while today's is fetched, which can take ten seconds. A small grey line
+// said so and was missed: the faded screen looked broken. So a solid bar on top, spinning, says what is happening; it says
+// so when it's slow; and when no answer comes it stops and offers Try again (it used to stay faded for good).
+const UPDATING_SLOW_MS = 8000, UPDATING_GIVE_UP_MS = 30000;
+let updatingTimers = [];
+
+function updatingBar(day) {
+  updatingTimers.forEach(clearTimeout);
+  const from = dayBefore(serverDay()) === day ? "yesterday" : new Date(`${day}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  const bar = document.createElement("div");
+  bar.className = "updating";
+  bar.dataset.from = from;
+  bar.setAttribute("role", "status");
+  bar.innerHTML = `<span class="updating-ring" aria-hidden="true"></span><span class="grow"><span class="updating-t">Updating to today…</span><span class="updating-s">Below is from ${esc(from)}. It changes by itself.</span></span>`;
+  $("screen").prepend(bar);
+  updatingTimers = [
+    setTimeout(() => { if (bar.isConnected && !bar.classList.contains("failed")) bar.querySelector(".updating-s").textContent = "Taking longer than usual. No need to pull down."; }, UPDATING_SLOW_MS),
+    setTimeout(() => { if (bar.isConnected) updatingFailed(); }, UPDATING_GIVE_UP_MS),
+  ];
+}
+
+// The bar says it stopped, with Try again. False when there is no bar: the caller says it its own way.
+function updatingFailed() {
+  const bar = document.querySelector("#screen > .updating");
+  if (!bar) return false;
+  if (bar.classList.contains("failed")) return true;
+  bar.classList.add("failed");
+  bar.innerHTML = `<span class="grow"><span class="updating-t">Couldn't update to today</span><span class="updating-s">${navigator.onLine ? "" : "You're offline. "}Below is from ${esc(bar.dataset.from)}.</span></span><button type="button" class="pill updating-retry">Try again</button>`;
+  bar.querySelector("button").onclick = () => { giveUpWaiting(); showToday(true); };
+  return true;
+}
+
 let base = null;  // the desktop screen under the side panel
 
 // The phone's calendar day. Today's answer is for that day, so a Pacific evening is still
@@ -896,19 +1014,16 @@ async function showToday(quiet = false) {
     if (desktop()) {
       $("screen").innerHTML = todayDesk(d);
       dragToMove($("cal"));
+      watchColumns();
     } else {
       $("screen").innerHTML = todayView(d);
       wireNudge($("screen"));
     }
-    // Yesterday's copy, drawn while today's is fetched: said so, and dimmed,
-    // rather than passed off as today (Nov 13).
+    // Yesterday's copy, drawn while today's is fetched: said so in a bar on top, and
+    // dimmed, rather than passed off as today (Nov 13; the bar, Dec 22).
     const old = saved && d.today && d.today !== serverDay();
     $("screen").classList.toggle("stale", !!old);
-    if (old) {
-      // Its date line is yesterday's: say what's happening in its place.
-      const line = $("screen").querySelector(".kicker");
-      if (line) { line.textContent = "Updating to today…"; line.classList.add("updating"); line.setAttribute("role", "status"); }
-    }
+    if (old) updatingBar(d.today);
     base = "today";
     wire($("screen"));
     if (d.empty && d.get_plan) wireGetPlan($("screen"), d, "today");
@@ -1054,7 +1169,7 @@ async function showSession(day, params) {
       return;
     }
     $("screen").innerHTML = d.rest ? restView(d, params.get("from")) : previewView(d, params.get("from"));
-    if (!d.rest) store.set(LOOKED, "1");
+    if (!d.rest) usefulMoment();
     wireHint($("screen"));
     wire($("screen"));
   }, (e) => failed(e.message, () => showSession(day, params)));
@@ -1986,7 +2101,7 @@ async function showRun(id, params) {
   return show(`run/${encodeURIComponent(id)}`, (d) => {
     $("screen").innerHTML = analysisView(d, params.get("from"));
     raceViewed(d, seen);
-    store.set(LOOKED, "1");
+    usefulMoment();
     if ($("run-feel")) takeWire($("run-feel"), d.activity_id);
     const rt = $("race-rows-toggle");
     if (rt) rt.onclick = () => {
@@ -2011,62 +2126,110 @@ async function showRun(id, params) {
 // The same four words and the 140-character note as the native app (features/coach/FeelInput.tsx).
 const FEEL_LEVELS = [["easy", "Easy"], ["ok", "OK"], ["hard", "Hard"], ["very_hard", "Very hard"]];
 const FEEL_MAX = 140;
-const FEELS = new Map(); // run id -> {saved: {level, note}, level, note, saving, error}
+const FEEL_WORDS = { easy: "easy", ok: "OK", hard: "hard", very_hard: "very hard" };
+// run id -> {saved: {level, note}, level (the pill just tapped), note (the box's words), open: "level" | "note" | "", ready, saving, error}
+const FEELS = new Map();
 
 function feelState(run, seed) {
   const key = String(run);
-  if (!FEELS.has(key)) {
-    const saved = seed && seed.level ? { level: seed.level, note: seed.note || "" } : null;
-    FEELS.set(key, { saved, level: saved ? saved.level : "", note: saved ? saved.note : "", saving: false, error: "" });
+  if (!FEELS.has(key)) FEELS.set(key, { saved: null, level: "", note: "", open: "", ready: false, saving: false, error: "" });
+  const f = FEELS.get(key);
+  if (seed && !f.ready) {
+    f.ready = true;
+    f.saved = seed.level ? { level: seed.level, note: seed.note || "" } : null;
   }
-  return FEELS.get(key);
+  return f;
 }
 
+// One tap (Dec 22): a pill saves and the question folds to "Felt OK · Change · Add a note". The note's box opens only when
+// asked for, and Change brings the pills back. Nothing is drawn until the server has said what was answered before, so
+// an answered run never asks again.
 function feelHtml(run, where, seed, quiet = false) {
   // Feel is kept against Garmin's numeric ids; an Intervals.icu run ("i" and digits) has none yet (Dec 19).
   if (!/^\d+$/.test(String(run))) return "";
   const f = feelState(run, seed);
-  const saved = f.saved && f.saved.level === f.level && (f.saved.note || "") === f.note.trim();
-  return `<div class="feel stack-8" data-feel-run="${esc(String(run))}" data-feel-where="${where}">
-    <span class="${quiet ? "meta feel-q" : "kicker"}" id="feel-h-${esc(String(run))}">How did that feel?</span>
-    <div class="pills" role="radiogroup" aria-labelledby="feel-h-${esc(String(run))}">${FEEL_LEVELS.map(([v, l]) =>
-      `<button type="button" class="pill feel-level" role="radio" data-feel-level="${v}" aria-checked="${f.level === v}">${l}</button>`).join("")}</div>
-    ${f.level ? `<input class="field feel-note" type="text" maxlength="${FEEL_MAX}" placeholder="Anything to add? (optional)" aria-label="A note about how it felt, optional" value="${esc(f.note)}" data-feel-note>
-    <div class="pills" style="align-items:center"><button type="button" class="pill" data-feel-save ${saved || f.saving ? "disabled" : ""}>${saved ? "Saved" : f.saving ? "Saving…" : "Save"}</button>
-      <span class="meta" data-feel-count>${f.note.length}/${FEEL_MAX}</span></div>` : ""}
-    ${f.error ? `<span class="meta" role="alert">${esc(f.error)}</span>` : ""}
-    ${saved ? `<span class="meta">The coach will take this into account.</span>` : ""}</div>`;
+  if (!f.ready) return "";
+  const id = esc(String(run));
+  const error = f.error ? `<span class="meta" role="alert">${esc(f.error)}</span>` : "";
+  const box = (inner) => `<div class="feel stack-8" data-feel-run="${id}" data-feel-where="${where}">${inner}${error}</div>`;
+  if (!f.saved || f.open === "level") {
+    const on = f.level || (f.saved && f.saved.level);
+    return box(`<span class="${quiet ? "meta feel-q" : "kicker"}" id="feel-h-${id}">How did that feel?</span>
+    <div class="pills" role="radiogroup" aria-labelledby="feel-h-${id}">${FEEL_LEVELS.map(([v, l]) =>
+      `<button type="button" class="pill feel-level" role="radio" data-feel-level="${v}" aria-checked="${on === v}">${l}</button>`).join("")}</div>`);
+  }
+  const noting = f.open === "note";
+  return box(`<div class="feel-line"><span class="feel-said" role="status">Felt ${FEEL_WORDS[f.saved.level]}</span>
+    <button type="button" class="link-plain" data-feel-change aria-label="Change how it felt">Change</button>
+    ${noting ? "" : `<button type="button" class="link-plain" data-feel-add>${f.saved.note ? "Edit note" : "Add a note"}</button>`}</div>
+    ${noting ? `<input class="field feel-note" type="text" enterkeyhint="done" maxlength="${FEEL_MAX}" placeholder="Anything to add?" aria-label="A note about how it felt, optional" value="${esc(f.note)}" data-feel-note>
+    <div class="pills" style="align-items:center"><button type="button" class="pill" data-feel-save ${f.saving ? "disabled" : ""}>${f.saving ? "Saving…" : "Save note"}</button>
+      <span class="meta" data-feel-count>${f.note.length}/${FEEL_MAX}</span></div>` : f.saved.note ? `<span class="meta feel-words">${esc(f.saved.note)}</span>` : ""}`);
 }
 
 async function feelLoad(run, redraw) {
-  if (FEELS.has(String(run))) return;
-  try {
-    const r = await api(`chat/feel?activity_id=${encodeURIComponent(run)}`);
-    if (!FEELS.has(String(run))) { feelState(run, r.feel); redraw(); }
-  } catch { /* the empty form stays */ }
+  const f = feelState(run);
+  if (f.ready) return;
+  // One read per run, shared by every place that shows it; a run the server can't answer for still gets the pills.
+  f.loading = f.loading || api(`chat/feel?activity_id=${encodeURIComponent(run)}`).then((r) => r.feel, () => null);
+  const seed = await f.loading;
+  feelState(run, seed || { level: null });
+  redraw();
 }
 
 // One listener for a block that holds feel forms (the run page's section, the chat log); redraw draws them again.
 function feelWire(root, redraw) {
-  const again = redraw || (() => { const box = root.querySelector("[data-feel-run]"); if (box) root.innerHTML = feelHtml(box.dataset.feelRun, box.dataset.feelWhere); });
-  root.addEventListener("click", async (e) => {
+  // Drawing again drops the focus: it goes to what replaced the button that was pressed, but is never taken from
+  // somewhere else (the Coach's box, typed in while the answer was being saved), except for a note just asked for.
+  const again = (focus, asked = false) => {
+    const at = document.activeElement;
+    const free = asked || !at || at === document.body || !!at.closest("[data-feel-run]");
+    redraw();
+    const el = free && root.querySelector(`[data-feel-run] ${focus}`);
+    if (el) el.focus({ preventScroll: true });
+  };
+  const save = async (box, f, level, note, from) => {
+    f.saving = true; f.error = ""; again(from);
+    try {
+      const r = await api("chat/feel", { method: "POST", read: true, body: JSON.stringify({ activity_id: Number(box.dataset.feelRun),
+        level, where: box.dataset.feelWhere === "coach" ? "coach" : "run", ...(note ? { note } : {}) }) });
+      f.saved = { level: r.feel.level, note: r.feel.note || "" };
+      f.open = "";
+    } catch (err) {
+      if (err instanceof SignedOut) { f.saving = false; f.level = ""; return route(); }
+      f.error = err.message || "Couldn't save that. Try again.";
+    }
+    f.saving = false; f.level = "";
+    again(f.error ? from : "[data-feel-change]");
+  };
+  const saveNote = (box, f) => {
+    const note = f.note.trim();
+    if (note === f.saved.note) { f.open = ""; f.error = ""; return again("[data-feel-add]"); }
+    return save(box, f, f.saved.level, note, "[data-feel-note]");
+  };
+  root.addEventListener("click", (e) => {
     const box = e.target.closest("[data-feel-run]");
     if (!box) return;
     const f = feelState(box.dataset.feelRun);
-    const level = e.target.closest("[data-feel-level]");
-    if (level) { f.level = level.dataset.feelLevel; f.error = ""; again(); return; }
-    if (!e.target.closest("[data-feel-save]") || !f.level || f.saving) return;
-    f.saving = true; f.error = ""; again();
-    try {
-      const r = await api("chat/feel", { method: "POST", read: true, body: JSON.stringify({ activity_id: Number(box.dataset.feelRun),
-        level: f.level, where: box.dataset.feelWhere === "coach" ? "coach" : "run", ...(f.note.trim() ? { note: f.note.trim() } : {}) }) });
-      f.saved = { level: r.feel.level, note: r.feel.note || "" };
-      f.note = f.saved.note;
-    } catch (err) {
-      if (err instanceof SignedOut) return route();
-      f.error = err.message || "Couldn't save that. Try again.";
-    }
-    f.saving = false; again();
+    if (f.saving) return;
+    const pill = e.target.closest("[data-feel-level]");
+    if (pill) {
+      const level = pill.dataset.feelLevel;
+      if (f.saved && f.saved.level === level) { f.open = ""; f.error = ""; return again("[data-feel-change]"); }
+      f.level = level;
+      // The note already saved goes with the new level: the server keeps the pair.
+      save(box, f, level, f.saved ? f.saved.note : "", `[data-feel-level="${level}"]`);
+    } else if (e.target.closest("[data-feel-change]")) {
+      f.open = "level"; f.error = ""; again(`[data-feel-level="${f.saved.level}"]`);
+    } else if (e.target.closest("[data-feel-add]")) {
+      f.open = "note"; f.note = f.saved.note; f.error = ""; again("[data-feel-note]", true);
+    } else if (e.target.closest("[data-feel-save]")) saveNote(box, f);
+  });
+  root.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing || !e.target.closest("[data-feel-note]")) return;
+    e.preventDefault();
+    const box = e.target.closest("[data-feel-run]"), f = feelState(box.dataset.feelRun);
+    if (!f.saving) saveNote(box, f);
   });
   root.addEventListener("input", (e) => {
     const t = e.target.closest && e.target.closest("[data-feel-note]");
@@ -2076,8 +2239,6 @@ function feelWire(root, redraw) {
     f.note = t.value.replace(/\s*\n\s*/g, " ");
     const count = box.querySelector("[data-feel-count]");
     if (count) count.textContent = `${f.note.length}/${FEEL_MAX}`;
-    const save = box.querySelector("[data-feel-save]");
-    if (save) { const same = f.saved && f.saved.level === f.level && (f.saved.note || "") === f.note.trim(); save.disabled = !!same; save.textContent = same ? "Saved" : "Save"; }
   });
 }
 
@@ -2829,6 +2990,7 @@ async function showPlan(view, params, quiet = false) {
         <div class="pills"><a class="pill tall light" href="#/build?from=next_block" style="flex:1.2">Plan the next block</a>${askLink({ ...d, ask: d.next_block.ask, coach: d.next_block.coach }, "With " + (d.assistant === "ChatGPT" ? "ChatGPT" : "Claude")).html.replace("pill red tall", "pill tall")}</div></div>` : "";
     remember(d);
     base = "plan";
+    if (!quiet && !calm) usefulMoment();
     if (desktop()) {
       $("screen").innerHTML = `<header class="wb-plan-head"><h1 class="headline" style="font-size:28px">Plan</h1>${NEW_WORKOUT}</header>${resumeRow()}${nb}
         <div class="desk-plan"><div class="stack">${weekView(d)}</div><div class="stack">${blockView(d)}</div></div>`;
@@ -3335,7 +3497,8 @@ function youView(d) {
       .map((g) => `${g.title === "Account" ? appearanceRow() + pushRow(d) : ""}<section class="stack-8"><span class="kicker" style="font-size:11.5px;letter-spacing:0.08em;padding-left:2px">${esc(g.title.toUpperCase())}</span>
       <div class="card" style="overflow:hidden">${g.rows.map((r, i) => youRow(r, d, i)).join("")}</div></section>`).join("")}
     ${d.groups.some((g) => g.title === "Account") ? "" : appearanceRow() + pushRow(d)}
-    ${CHAT ? `<section class="stack-8" id="you-knows">${knowsView(null)}</section>` : ""}
+    ${CHAT ? `<section class="stack" id="you-knows" style="gap:14px" aria-label="What the coach knows"><h2 class="section-title" style="margin:0">What the coach knows</h2>
+      <div class="stack-8" id="you-knows-plan">${knowsPlanView(null)}</div><div class="stack-8" id="you-knows-told">${knowsView(null)}</div></section>` : ""}
     ${proYouRow(d.pro)}
     ${d.support ? `<section class="stack-8"><div class="card" style="overflow:hidden"><button class="you-row first" data-you="back">
       <span class="grow"><span style="font-size:15px;font-weight:500">Back Daash 🍺</span>
@@ -3501,7 +3664,7 @@ const FEEDBACK_TYPES = [["app", "App"], ["coach", "Coach"], ["bug", "Bug"], ["id
 function feedbackSheet() {
   const screen = screenName();
   sheet(`<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Send feedback</span>
-      <span class="meta" style="line-height:1.5">We read every message. We attach the app version and the screen you're on, and nothing from ${esc(SRC())}.</span></div>
+      <span class="meta" style="line-height:1.5">I read every message. I attach the app version and the screen you're on, and nothing from ${esc(SRC())}.</span></div>
     <div class="pills" role="group" aria-label="What is it about?">${FEEDBACK_TYPES.map(([v, l]) =>
       `<button type="button" class="pill ${v === "app" ? "red" : ""}" data-fb-type="${v}" aria-pressed="${v === "app"}">${l}</button>`).join("")}</div>
     <label class="field-label" for="fb-text">What's on your mind?</label>
@@ -3525,7 +3688,7 @@ function feedbackSheet() {
         await api("feedback", { method: "POST", body: JSON.stringify({ type, text: text.value.trim(), contact_ok: $("fb-contact").checked,
           screen, app_version: (BUILD || "web").slice(0, 20) }) });
         holder.querySelector(".sheet").innerHTML = `<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Thank you</span>
-          <span class="meta" style="line-height:1.5">We've got it, and we'll read it.</span></div><div class="pills"><button type="button" class="pill red" data-close>Close</button></div>`;
+          <span class="meta" style="line-height:1.5">I've got it, and I'll read it.</span></div><div class="pills"><button type="button" class="pill red" data-close>Close</button></div>`;
         holder.querySelectorAll("[data-close]").forEach((b) => { b.onclick = close; });
         const done = holder.querySelector("button"); if (done) done.focus();
       } catch (err) {
@@ -3571,27 +3734,84 @@ async function signOut() {
 }
 
 // What the coach knows (Dec 5), for the Coach pilot's people: the short lines they agreed to keep,
-// from the Coach or from Claude on the connector, each with Forget. The server keeps them.
+// from the Coach or from Claude on the connector, each with Edit and Forget, and Add for one typed here
+// (Dec 22). The server keeps them. The Coach sends people here by name, so its replies link to it (chatText).
 // A line may say what it's about (the native app's kinds, Dec 6): shown as a small muted label.
-const KNOWS_EMPTY = "Nothing yet. When you tell the coach something worth keeping, like a goal time or a pace you trust, it asks before saving it here.";
-const KNOWS_KINDS = { goal: "Goal", days: "Training days", injury: "Injuries you mentioned", preferences: "Preferences",
+const KNOWS_EMPTY = "Nothing yet. Add what your plan can't know, or tell the coach and it asks before saving it here. For example:";
+// Tapped, each opens the sheet with its words, to change and save: nothing is kept by the tap (Dec 22).
+const KNOWS_EXAMPLES = [["days", "I can't run on Fridays"], ["preferences", "I prefer to run in the mornings"], ["travel", "Away next week, treadmill only"]];
+const KNOWS_MAX = 12, KNOWS_CHARS = 140; // the server's limits (coach_memory.py)
+const KNOWS_HREF = "#/you?at=knows";
+// Goal and tone are no longer offered (Dec 22): the goal is the plan's, and how the coach answers is the same for
+// everyone. A line kept under one still shows it.
+const KNOWS_OFFERED = ["days", "injury", "preferences", "travel", "note"];
+const KNOWS_KINDS = { goal: "Goal", days: "Day limits", injury: "Injuries you mentioned", preferences: "Preferences",
   travel: "Travel", tone: "Tone", note: "Added by you" };
+const KNOWS_KICKER = (id, words) => `<span class="kicker" id="${id}" style="font-size:11.5px;letter-spacing:0.08em;padding-left:2px">${words}</span>`;
+// What the coach takes from the plan: read only here, changed in Plan. null while it loads.
+function knowsPlanView(p) {
+  const words = !p ? "Reading your plan." : p.failed ? "Couldn't read your plan just now. Open You again to retry."
+    : "No plan yet. Your goal, races and running days come from it once you have one.";
+  const body = p && !p.failed && p.rows.length
+    ? p.rows.map((r, i) => `<div class="you-row ${i ? "" : "first"}"><span class="grow" style="font-size:15px"><span class="meta" style="display:block;font-size:12.5px">${esc(r.label)}</span>${esc(r.text)}</span></div>`).join("")
+    : `<div class="you-row first"><span class="grow meta" style="font-size:14px;line-height:1.45">${words}</span></div>`;
+  return `${KNOWS_KICKER("knows-plan-title", "FROM YOUR PLAN")}
+    <div class="card" role="group" aria-labelledby="knows-plan-title" style="overflow:hidden">${body}
+      <a class="you-row" href="#/plan"><span class="grow" style="font-size:15px;font-weight:500">${p && !p.failed && p.rows.length ? "Change it in Plan" : "Open Plan"}</span>${ICON.right(16, "var(--muted)")}</a></div>`;
+}
 function knowsView(lines, failed) {
   const body = lines && lines.length
     ? lines.map((l, i) => `<div class="you-row ${i ? "" : "first"}"><span class="grow" style="font-size:15px">${KNOWS_KINDS[l.kind]
-        ? `<span class="meta" style="display:block;font-size:12.5px">${esc(KNOWS_KINDS[l.kind])}</span>` : ""}${esc(l.text)}</span>
+        ? `<span class="meta" style="display:block;font-size:12.5px">${esc(KNOWS_KINDS[l.kind])}</span>` : ""}${esc(l.text)}
+        ${l.updated_at ? `<span class="meta" style="display:block;font-size:12.5px">Saved ${esc(savedOn(l.updated_at))}${l.check ? ". Still the case?" : ""}</span>` : ""}
+        ${l.check ? `<button type="button" class="mini-btn" data-keep="${esc(String(l.id))}" style="margin-top:6px;width:fit-content" aria-label="Yes, keep ${esc(l.text)}">Yes, keep it</button>` : ""}</span>
+        <button type="button" class="mini-btn" data-edit="${esc(String(l.id))}" aria-label="Edit ${esc(l.text)}">Edit</button>
         <button type="button" class="mini-btn" data-forget="${esc(String(l.id))}" aria-label="Forget ${esc(l.text)}">Forget</button></div>`).join("")
     : `<div class="you-row first"><span class="grow meta" style="font-size:14px;line-height:1.45">${esc(lines ? KNOWS_EMPTY
         : failed ? "Couldn't load this just now. Open You again to retry." : "Loading what the coach knows.")}</span></div>`;
-  return `<span class="kicker" style="font-size:11.5px;letter-spacing:0.08em;padding-left:2px">WHAT THE COACH KNOWS</span>
-    <div class="card" style="overflow:hidden">${body}</div>
+  const full = !!lines && lines.length >= KNOWS_MAX;
+  const empty = !!lines && !lines.length;
+  return `${KNOWS_KICKER("knows-told-title", "WHAT YOU'VE TOLD THE COACH")}
+    <div class="card" role="group" aria-labelledby="knows-told-title" style="overflow:hidden">${body}</div>
+    ${empty ? `<div class="knows-kinds">${KNOWS_EXAMPLES.map(([, words], i) => `<button type="button" class="pill" data-example="${i}">${esc(words)}</button>`).join("")}</div>` : ""}
+    ${lines && !full ? `<button type="button" class="pill" data-knows-add style="align-self:flex-start">Add something to remember</button>` : ""}
+    ${full ? `<span class="meta" style="font-size:12.5px;padding-left:2px">That's ${KNOWS_MAX} lines, the most kept. Forget one to add another.</span>` : ""}
     ${lines && lines.length ? `<span class="meta" style="font-size:12.5px;padding-left:2px">The coach reads these before every answer, ahead of Garmin's estimates.</span>` : ""}`;
 }
-async function loadKnows() {
-  const holder = document.getElementById("you-knows");
+// "8 Dec", with the year when it isn't this one.
+function savedOn(seconds) {
+  const d = new Date(seconds * 1000);
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
+}
+async function loadKnowsPlan() {
+  const holder = document.getElementById("you-knows-plan");
   if (!holder) return;
+  try { const p = await api("chat/memory/plan"); holder.innerHTML = knowsPlanView({ rows: p.rows || [], failed: !!p.failed }); }
+  catch { holder.innerHTML = knowsPlanView({ rows: [], failed: true }); }
+}
+async function loadKnows() {
+  const section = document.getElementById("you-knows"), holder = document.getElementById("you-knows-told");
+  if (!holder) return;
+  loadKnowsPlan();
   const draw = (lines, failed) => {
     holder.innerHTML = knowsView(lines, failed);
+    holder.querySelectorAll("[data-edit]").forEach((b) => {
+      b.onclick = () => knowsSheet(lines.find((l) => String(l.id) === b.dataset.edit), draw);
+    });
+    const add = holder.querySelector("[data-knows-add]");
+    if (add) add.onclick = () => knowsSheet(null, draw);
+    holder.querySelectorAll("[data-example]").forEach((b) => {
+      b.onclick = () => { const [kind, text] = KNOWS_EXAMPLES[+b.dataset.example]; knowsSheet(null, draw, { kind, text }); };
+    });
+    // The same words saved again: its date is today's, so it isn't asked about for another four weeks.
+    holder.querySelectorAll("[data-keep]").forEach((b) => {
+      b.onclick = async () => {
+        b.disabled = true;
+        const line = lines.find((l) => String(l.id) === b.dataset.keep);
+        try { draw((await api(`chat/memory/${line.id}`, { method: "POST", body: JSON.stringify({ text: line.text }) })).lines); toast("Kept."); }
+        catch (e) { b.disabled = false; toast(e.message); }
+      };
+    });
     holder.querySelectorAll("[data-forget]").forEach((b) => {
       b.onclick = async () => {
         b.disabled = true;
@@ -3601,6 +3821,52 @@ async function loadKnows() {
     });
   };
   try { draw((await api("chat/memory")).lines); } catch { draw(null, true); }
+  // Sent here from the Coach: the list in view, once.
+  if (new URLSearchParams(location.hash.split("?")[1] || "").get("at") === "knows" && holder.isConnected) {
+    history.replaceState(null, "", "#/you");
+    section.scrollIntoView({ block: "start" });
+  }
+}
+
+// One line, typed by the runner: a new one, or the words (and what it's about) of one that's kept. Saved
+// straight away, no card: it's theirs. The server's words say why one isn't kept.
+function knowsSheet(line, draw, start = {}) {
+  let kind = line ? (KNOWS_OFFERED.includes(line.kind) ? line.kind : null) : start.kind || "note";
+  sheet(`<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">${line ? "Edit what the coach knows" : "Add something to remember"}</span>
+      <span class="meta" style="line-height:1.5">One short line. The coach reads it before every answer.</span></div>
+    <div class="knows-kinds" role="group" aria-label="What is it about?">${KNOWS_OFFERED.map((v) => [v, KNOWS_KINDS[v]]).map(([v, l]) =>
+      `<button type="button" class="pill ${v === kind ? "red" : ""}" data-knows-kind="${v}" aria-pressed="${v === kind}">${l}</button>`).join("")}</div>
+    <label class="field-label" for="knows-text">In your words</label>
+    <textarea id="knows-text" class="field knows-text" rows="3" maxlength="${KNOWS_CHARS}">${esc(line ? line.text : start.text || "")}</textarea>
+    <div class="pills"><button type="button" class="pill" data-close>Cancel</button><button type="button" class="pill red" id="knows-save">Save</button></div>
+    <span class="meta" id="knows-msg" role="status"></span>`, (holder, close) => {
+    const text = $("knows-text"), save = $("knows-save");
+    const ready = () => { save.disabled = !text.value.trim(); };
+    holder.querySelectorAll("[data-knows-kind]").forEach((b) => {
+      b.onclick = () => {
+        kind = b.dataset.knowsKind;
+        holder.querySelectorAll("[data-knows-kind]").forEach((x) => { const on = x === b; x.classList.toggle("red", on); x.setAttribute("aria-pressed", String(on)); });
+      };
+    });
+    text.oninput = () => { ready(); $("knows-msg").textContent = ""; };
+    ready();
+    text.focus();
+    text.setSelectionRange(text.value.length, text.value.length);
+    save.onclick = async () => {
+      save.disabled = true;
+      try {
+        const kept = await api(line ? `chat/memory/${line.id}` : "chat/memory/add",
+          { method: "POST", body: JSON.stringify({ text: text.value.trim(), ...(kind ? { kind } : {}) }), read: true });
+        close();
+        draw(kept.lines);
+        toast("Saved. The coach reads it from now on.");
+      } catch (err) {
+        if (err instanceof SignedOut) { close(); return route(); }
+        ready();
+        $("knows-msg").textContent = err.message;
+      }
+    };
+  });
 }
 
 async function showYou() {
@@ -3657,7 +3923,8 @@ async function signInPost(path, body) {
 const DAYS_SEEN = "daash.days";
 const HOME_LATER = "daash.home.later";
 const PUSH_LATER = "daash.push.later";
-// Set once a session or run has been opened: the home-screen prompt waits for it.
+// Set once a plan, a session or a run has been seen, or a workout sent: on a first open, the install
+// sheet waits for it (Dec 21).
 const LOOKED = "daash.looked";
 // Added to the home screen from this browser: it isn't asked again here.
 const INSTALLED = "daash.installed";
@@ -3927,6 +4194,12 @@ const SENT_TOOLS = ["create_workout", "schedule_workout", "create_plan"];
 let PWA = store.get(PWA_ON) === "1";
 let pushInfo = null;
 let pwaOpened = false;
+// Whether the flag is known for this open yet: a first open hears it from GET push, after the first screen.
+let pwaKnown = null;
+const pwaHeard = new Promise((resolve) => { pwaKnown = resolve; });
+// The install sheet is shown at most once an open, whichever moment comes first.
+let installAsked = false;
+let usefulSeen = false;
 let openTool = null;
 const platformNow = () => phoneKind() || "desktop";
 
@@ -3957,6 +4230,7 @@ async function pwaOpen() {
   try { pushInfo = await api("push", { ahead: true }); } catch { pushInfo = null; }
   PWA = !!(pushInfo && pushInfo.pwa);
   if (PWA) store.set(PWA_ON, "1"); else store.drop(PWA_ON);
+  pwaKnown();
   if (!PWA) return;
   document.getElementById("nudge")?.remove();
   if (source === "push") {
@@ -3974,11 +4248,16 @@ async function pwaOpen() {
   if (openTool && SENT_TOOLS.includes(openTool)) setTimeout(() => installMoment("watch_send"), 1500);
 }
 
-// A meaningful moment: the plan seen a second time, a workout just sent to the watch, a session moved.
+// A meaningful moment: the plan seen a second time, a workout just sent to the watch, a session moved,
+// or (opened from the website) the first plan, session or run seen.
+// Dec 21: most people open the app once, so a first open may show it too, but only once something
+// useful has been seen (LOOKED) or a workout sent; never on a bare first screen.
 function installMoment(trigger) {
-  if (!PWA || homeScreen() || store.get(INSTALLED) || quiet(PWA_LATER) || openNo < 2 || $("sheet").innerHTML) return;
+  if (!PWA || homeScreen() || store.get(INSTALLED) || quiet(PWA_LATER) || installAsked || $("sheet").innerHTML) return;
+  if (openNo < 2 && !store.get(LOOKED) && !["watch_send", "edit"].includes(trigger)) return;
   const kind = phoneKind();
   if (!kind && !installEvent) return; // a computer only when Chrome offers to install
+  installAsked = true;
   track("pwa_install_prompt_shown", { platform: platformNow(), trigger });
   if (kind === "ios") return iosInstallSheet();
   const steps = installEvent ? "" : `<span class="meta" style="font-size:13.5px;line-height:1.45">${homeSteps()}</span>`;
@@ -4028,6 +4307,16 @@ function wireInstall(holder, close) {
       close();
     };
   });
+}
+
+// Something useful seen (a plan, a session, a run) or a workout sent. Opened from the website, the
+// first such moment of the open is the one to offer the home screen: most web openers never come back.
+function usefulMoment() {
+  store.set(LOOKED, "1");
+  if (usefulSeen) return;
+  usefulSeen = true;
+  if (openSource() !== "web") return;
+  pwaHeard.then(() => setTimeout(() => installMoment("web_first"), 1500));
 }
 
 function planSeen() {
@@ -4120,6 +4409,42 @@ function signInVariant(opts) {
 // SIGNIN_VARIANT_END
 
 const GARMIN_NOTE = "Connects your Garmin account through Garmin’s own sign-in. Daash never sees your password. You can add Claude or ChatGPT later.";
+
+// Dec 21: the watch someone said they use, so sign-in can name it. daash.run's brand pages open the
+// app with ?device=coros (and so on); it's kept here and in the daash_watch cookie, which the
+// Connect page reads to go straight to that watch's way in (watch_picker.shortcut). Keys as
+// watch_picker.BRANDS has them.
+const WATCHES = { garmin: "Garmin", coros: "COROS", wahoo: "Wahoo", polar: "Polar", suunto: "Suunto",
+  amazfit: "Amazfit", huawei: "Huawei" };
+const KNOWN_WATCH = "daash.device";
+function knownWatch() {
+  const asked = (new URLSearchParams(location.search).get("device") || "").toLowerCase();
+  if (WATCHES[asked]) {
+    store.set(KNOWN_WATCH, asked);
+    setWatchCookie(asked, 2592000);
+    return asked;
+  }
+  const kept = store.get(KNOWN_WATCH);
+  return WATCHES[kept] ? kept : null;
+}
+
+/** The sign-in button and the line under it. Garmin leads (Dec 22, Bart: favour Garmin for now);
+ * a watch named by a daash.run brand page gets its own button instead. Other watches are the
+ * smaller button under it (otherWatch). */
+function watchSignIn(watch) {
+  if (watch && watch !== "garmin") {
+    const name = WATCHES[watch];
+    return { label: `Connect your ${name}`,
+      note: `Takes you to the right sign-in for your ${name}. Daash never sees your password.` };
+  }
+  return { label: "Sign in with Garmin Connect™", note: GARMIN_NOTE };
+}
+const OTHER_WATCH_LABEL = "Use another device (COROS, Wahoo, Polar…)";
+
+function setWatchCookie(value, maxAge) {
+  const secure = location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `daash_watch=${value}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secure}`;
+}
 const HAD_EMAIL = "daash.had_email";
 let signInFrozen = null;
 let signInNoted = false;
@@ -4187,7 +4512,7 @@ function signInView(message, step = "start", email = "", spent = "") {
   base = null;
   const head = `<div class="wordmark"><img src="/app/icons/favicon.svg" width="32" height="32" alt="">Daash</div>`;
   const note = message ? `<div class="card pad meta" role="status">${esc(message)}</div>` : "";
-  const foot = `<p class="small">Daash is independent and not made or endorsed by Garmin.</p>`;
+  const foot = `<p class="small">Daash is independent and not made or endorsed by Garmin or any other device maker.</p>`;
   // Sent here to build a plan (daash.run's "Just the app"): say that, not the chat.
   const building = location.hash.startsWith("#/build");
   if (step === "pair") {
@@ -4259,13 +4584,18 @@ function signInView(message, step = "start", email = "", spent = "") {
   const visit = signInVisit();
   const garminFirst = building || visit.variant === "new_first";
   if (!signInNoted) { signInNoted = true; postSignIn("app_signin_viewed", visit); }
+  const watch = knownWatch();
+  const signInWords = watchSignIn(watch);
   const headLine = building
     ? `<h1 class="headline">A running plan for your watch, built in two minutes.</h1>
-    <p class="why">Sign in with Garmin Connect™, answer six questions, and Daash puts the plan on your Garmin calendar. No chat needed.</p>`
+    <p class="why">${watch && watch !== "garmin"
+      ? `Connect your ${WATCHES[watch]}, answer six questions, and Daash puts the plan on your calendar.`
+      : "Sign in with Garmin Connect™, answer six questions, and Daash puts the plan on your Garmin calendar."} No chat needed.</p>`
     : `<h1 class="headline">Your plan, from Claude or ChatGPT, on your watch.</h1>
     <p class="why">See today's session, check how a run went, and move or ease a session. The changes reach your watch and the chat.</p>`;
-  const garminBtn = `<button class="pill ${garminFirst ? "red " : ""}tall" id="garmin">Sign in with Garmin Connect™</button>
-    <p class="small">${GARMIN_NOTE}</p>`;
+  const garminBtn = `<button class="pill ${garminFirst ? "red " : ""}tall" id="garmin">${esc(signInWords.label)}</button>
+    <p class="small">${esc(signInWords.note)}</p>
+    <button class="pill" id="other-watch">${esc(watch && watch !== "garmin" ? "Use another device" : OTHER_WATCH_LABEL)}</button>`;
   const emailBlock = `<form id="email-form" class="stack"><label class="field-label" for="email">${garminFirst ? "Your email" : "Already use Daash? Your email"}</label>
       <input id="email" class="field" type="email" autocomplete="email" value="${esc(email)}" required>
       <button class="pill ${garminFirst ? "" : "red "}tall" type="submit">Email me a code</button></form>
@@ -4293,7 +4623,21 @@ function signInView(message, step = "start", email = "", spent = "") {
     $("garmin").disabled = true;
     const going = signInVisit();
     stampUtm(going.utmSource, going.utmMedium);
+    // Garmin chosen here: the Connect page goes straight to Garmin's sign-in, no list. Short-lived,
+    // so a later sign-in from a chat still offers the list. A brand page's watch keeps its own cookie.
+    if (!watch || watch === "garmin") setWatchCookie("garmin", 1800);
     try { await postSignIn("app_signin_clicked", going, "garmin"); } catch { /* the sign-in still goes */ }
+    try { await signIn(); } catch (err) { signInView(err.message); }
+  };
+  $("other-watch").onclick = async () => {
+    $("other-watch").disabled = true;
+    const going = signInVisit();
+    stampUtm(going.utmSource, going.utmMedium);
+    // No watch remembered: "list" has the Connect page open on "Which device do you use?"
+    // (watch_picker.chosen). Short-lived, so a later sign-in from a chat is Garmin first again.
+    store.set(KNOWN_WATCH, "");
+    setWatchCookie("list", 300);
+    try { await postSignIn("app_signin_clicked", going, "other_watch"); } catch { /* the sign-in still goes */ }
     try { await signIn(); } catch (err) { signInView(err.message); }
   };
 }
@@ -5403,6 +5747,12 @@ function chatText(t) {
     .map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
 }
 
+// A reply's words, with the list it may point to as a link: the Coach is told its exact name (chat_pilot.PROMPT).
+const replyText = (t) => chatText(t).replace(/what the coach knows/gi, (w) => `<a class="chat-link" href="${KNOWS_HREF}">${w}</a>`);
+
+// Kept by Daash itself, nothing goes to Garmin (chat_pilot.NOTE_WRITES): Save, not Confirm.
+const NOTE_TOOLS = ["update_coach_notes", "set_race_target"];
+
 const ACTION_SAID = { pending: "Waiting for you", running: "Making the change…", done: "Done", failed: "Didn't go through",
   declined: "Cancelled", expired: "Expired, nothing changed" };
 
@@ -5435,19 +5785,21 @@ function chatHandoff(m) {
     ${h.secondary.note ? `<span class="meta">${esc(h.secondary.note)}</span>` : ""}</div>`;
 }
 
-function chatMessage(m) {
+function chatMessage(m, ask) {
   if (m.role === "user") return `<div class="msg me">${chatText(m.text)}</div>`;
   if (m.role === "handoff") return chatHandoff(m);
   if (m.role === "action") {
     const pending = m.status === "pending";
-    return `<div class="card pad stack chat-action ${pending ? "" : "settled"}" data-status="${esc(m.status)}">
-      <span class="kicker">${pending ? "Proposed change" : esc(ACTION_SAID[m.status] || m.status)}</span>
+    const note = NOTE_TOOLS.includes(m.tool);
+    return `<div class="card pad stack chat-action ${pending ? "" : "settled"}" data-status="${esc(m.status)}"${m.partial ? " data-partial" : ""}>
+      <span class="kicker">${pending ? "Proposed change" : esc(m.partial ? "Partly done" : ACTION_SAID[m.status] || m.status)}</span>
       <span class="chat-action-text">${esc(m.text)}</span>
       ${pending ? chatDiff(m.diff) : ""}
       ${pending ? `<div class="pills"><button type="button" class="pill" data-act="decline" data-id="${m.id}">Decline</button>
         ${m.workout ? `<button type="button" class="pill" data-act="review" data-id="${m.id}">Edit first</button>` : ""}
-        <button type="button" class="pill light" data-act="confirm" data-id="${m.id}">Confirm</button></div>
-        <span class="meta">Nothing changes on Garmin until you confirm.</span>` : ""}
+        <button type="button" class="pill light" data-act="confirm" data-id="${m.id}">${note ? "Save" : "Confirm"}</button></div>
+        <span class="meta">${note ? "Kept by Daash. Nothing changes on Garmin." : "Nothing changes on Garmin until you confirm."}</span>` : ""}
+      ${m.tool === "update_coach_notes" ? `<a class="chat-link meta" href="${KNOWS_HREF}">See what the coach knows</a>` : ""}
       ${m.status === "running" ? `<span class="meta">${esc(ACTION_SAID.running)}</span>` : ""}</div>`;
   }
   if (m.status === "streaming" && !m.text) {
@@ -5455,9 +5807,11 @@ function chatMessage(m) {
   }
   if (m.status === "failed" && !m.text) return `<div class="msg ai"><span class="meta">No answer came back.</span></div>`;
   const rated = (v) => (m.feedback === v ? 'aria-pressed="true"' : 'aria-pressed="false"');
+  // The latest reply asks in words until it is rated (Dec 22): two small icons were easy to miss. The rest keep the icons.
+  const asks = ask && !m.feedback;
   const thumbs = typeof m.id === "number" && !m.local && m.status !== "streaming"
-    ? `<div class="msg-tools"><button type="button" class="thumb" data-fb="up" data-id="${m.id}" ${rated("up")} aria-label="Helpful">${svg('<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>', 15)}</button>
-       <button type="button" class="thumb" data-fb="down" data-id="${m.id}" ${rated("down")} aria-label="Not helpful">${svg('<path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/>', 15)}</button></div>` : "";
+    ? `<div class="msg-tools${asks ? " asks" : ""}">${asks ? '<span class="meta">Did this help?</span>' : ""}<button type="button" class="thumb" data-fb="up" data-id="${m.id}" ${rated("up")} aria-label="Helpful">${svg('<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>', 15)}${asks ? "<span>Yes</span>" : ""}</button>
+       <button type="button" class="thumb" data-fb="down" data-id="${m.id}" ${rated("down")} aria-label="Not helpful">${svg('<path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/>', 15)}${asks ? "<span>No</span>" : ""}</button></div>` : "";
   const reason = m.reasonOpen ? `<form class="reason" data-reason="${m.id}"><span class="meta" id="reason-h-${m.id}">What was wrong? (optional)</span>
       <div class="pills reason-chips" role="group" aria-labelledby="reason-h-${m.id}">${REPLY_REASONS.map(([v, l]) =>
         `<button type="button" class="pill ${m.reasonCode === v ? "red" : ""}" data-reason-code="${v}" data-id="${m.id}" aria-pressed="${m.reasonCode === v}">${l}</button>`).join("")}</div>
@@ -5465,7 +5819,7 @@ function chatMessage(m) {
       <textarea id="reason-${m.id}" class="field" rows="2" maxlength="1000" data-reason-text="${m.id}">${esc(m.reasonDraft || "")}</textarea>
       <div class="pills"><button type="button" class="pill" data-reason-skip="${m.id}">Skip</button><button type="submit" class="pill red">Send</button></div></form>`
     : m.reasonSent ? `<span class="meta">Thanks, that helps.</span>` : "";
-  return `<div class="msg ai">${chatText(m.text)}${m.status === "partial" ? '<span class="meta">(cut off)</span>' : ""}${m.status === "streaming" && m.label ? `<span class="meta">${esc(m.label)}…</span>` : ""}${thumbs}${reason}</div>`;
+  return `<div class="msg ai">${replyText(m.text)}${m.status === "partial" ? '<span class="meta">(cut off)</span>' : ""}${m.status === "streaming" && m.label ? `<span class="meta">${esc(m.label)}…</span>` : ""}${thumbs}${reason}</div>`;
 }
 
 // The latest reply's follow-up chips and run feel (Dec 18): only while it is the last thing the runner hasn't answered
@@ -5482,6 +5836,17 @@ function chatLatest() {
   return null;
 }
 
+// The reply that asks "Did this help?": the last one, once finished, until the runner writes again.
+function chatAsks() {
+  if (CS.busy) return null;
+  for (let i = CS.messages.length - 1; i >= 0; i--) {
+    const m = CS.messages[i];
+    if (m.role === "user") return null;
+    if (m.role === "assistant" && !m.local) return m.status === "done" ? m : null;   // a "Done" line drawn here can't be rated
+  }
+  return null;
+}
+
 function chatFollowups() {
   const l = chatLatest();
   if (!l) return "";
@@ -5491,8 +5856,25 @@ function chatFollowups() {
   return `<div class="chat-after stack">${feel}${chips}</div>`;
 }
 
+// The day over each day's messages (Dec 22), once the thread holds more than today: a reply from Saturday that says
+// "today" read as if it were about today. Messages say when they were written in seconds (at).
+const nowS = () => Math.floor(Date.now() / 1000);
+function chatDays() {
+  const dayOf = (m) => (m.at ? phoneDay(new Date(m.at * 1000)) : "");
+  const today = phoneDay();
+  const older = CS.messages.some((m) => dayOf(m) && dayOf(m) !== today);
+  const asks = chatAsks();
+  let last = "";
+  return CS.messages.map((m) => {
+    const d = dayOf(m);
+    const head = older && d && d !== last ? `<div class="chat-day" role="separator">${d === today ? "Today" : esc(shShort(d))}</div>` : "";
+    if (d) last = d;
+    return head + chatMessage(m, m === asks);
+  }).join("");
+}
+
 function chatLog() {
-  const items = CS.messages.map(chatMessage).join("") + chatFollowups();
+  const items = chatDays() + chatFollowups();
   const chips = !CS.messages.length && CS.starters.length
     ? `<div class="chat-empty stack"><span class="meta">Ask Coach about your training, or start with one of these.</span>
        <div class="chips">${CS.starters.map((s) => `<button type="button" class="pill chip-starter" data-starter="${esc(s)}">${esc(s)}</button>`).join("")}</div></div>` : "";
@@ -5687,11 +6069,13 @@ async function chatReasonSubmit(e) {
 }
 
 async function chatPost(path, body, retry = true) {
+  const sent = token.access;
   const res = await fetch(API + path, { method: "POST", body: JSON.stringify(body),
-    headers: { Authorization: `Bearer ${token.access}`, "Content-Type": "application/json", Accept: "text/event-stream",
+    headers: { Authorization: `Bearer ${sent}`, "Content-Type": "application/json", Accept: "text/event-stream",
       "X-Daash-Layout": desktop() ? "desktop" : "phone", ...clockHeaders() } });
   if (res.status === 401) {
-    if (retry && await refreshed()) return chatPost(path, body, false);
+    if (retry && await refreshed(sent)) return chatPost(path, body, false);
+    if (!retry) noteSignedOut("refused_after_renewal");
     token.clear();
     throw new SignedOut();
   }
@@ -5710,8 +6094,8 @@ function sseEvent(raw) {
 async function chatSend(text, starter, ask, followup) {
   if (CS.busy) return;
   CS.busy = true; CS.error = null; CS.paywall = false; CS.last = { text, starter, ask, followup };
-  const mine = { id: "u" + Date.now(), role: "user", text, local: true };
-  const live = { id: "a" + Date.now(), role: "assistant", text: "", status: "streaming", label: "Thinking", local: true };
+  const mine = { id: "u" + Date.now(), role: "user", text, local: true, at: nowS() };
+  const live = { id: "a" + Date.now(), role: "assistant", text: "", status: "streaming", label: "Thinking", local: true, at: nowS() };
   CS.messages.push(mine, live);
   drawLog(); scrollChat();
   try {
@@ -5746,8 +6130,8 @@ async function chatSend(text, starter, ask, followup) {
         }
         else if (event === "delta") { live.text += data.text || ""; live.label = null; }
         else if (event === "tool") live.label = data.label;
-        else if (event === "pending") CS.messages.push({ id: data.id, role: "action", text: data.text, status: "pending", tool: data.tool, diff: data.diff, workout: data.workout, date: data.date });
-        else if (event === "handoff") CS.messages.push({ id: data.id, role: "handoff", text: "", status: "shown", handoff: data });
+        else if (event === "pending") CS.messages.push({ id: data.id, role: "action", at: nowS(), text: data.text, status: "pending", tool: data.tool, diff: data.diff, workout: data.workout, date: data.date });
+        else if (event === "handoff") CS.messages.push({ id: data.id, role: "handoff", at: nowS(), text: "", status: "shown", handoff: data });
         else if (event === "done") {
           live.status = data.status || "done"; live.text = live.text.trim();
           live.followups = Array.isArray(data.followups) ? data.followups : [];
@@ -5799,12 +6183,17 @@ async function chatAction(id, decision) {
     // Confirm changes the plan, so the app forgets what it showed (a POST does that); Decline changes nothing.
     const r = await api("chat/action", { method: "POST", body: JSON.stringify({ id, decision }), read: decision === "decline" });
     m.status = r.status;
+    // Several changes on one card (Dec 22): the card now says how each one ended.
+    if (r.text) m.text = r.text;
+    m.partial = r.partial === true;
     if (decision === "confirm") {
-      CS.messages.push({ id: "r" + id, role: "assistant", text: r.message, status: "done", local: true });
+      CS.messages.push({ id: "r" + id, role: "assistant", text: r.message, status: "done", local: true, at: nowS() });
       // The plan view catches up now, so Today and Plan show the change when opened.
       ["plan", "today"].forEach((p) => fresh(p, true).catch(() => {}));
       // "Done" only when the change was read back and matched (chat_pilot.readback); otherwise what is known.
-      toast(r.verified === "yes" ? "Done. Your plan is updated."
+      toast(m.partial ? "Some of the changes were made. The card says which."
+        : NOTE_TOOLS.includes(m.tool) && r.verified === "yes" ? "Saved."
+        : r.verified === "yes" ? "Done. Your plan is updated."
         : r.verified === "differs" ? "It went through, but it didn't read back the same. Check your plan."
         : `Sent to ${SRC()}. Check your plan to be sure.`);
     } else toast(r.message || "Cancelled.");
@@ -5812,7 +6201,8 @@ async function chatAction(id, decision) {
     if (e instanceof SignedOut) return route();
     const status = e.body && e.body.status;
     m.status = status || "pending";
-    if (status === "failed") CS.messages.push({ id: "r" + id, role: "assistant", text: e.message, status: "done", local: true });
+    if (e.body && e.body.text) m.text = e.body.text;
+    if (status === "failed") CS.messages.push({ id: "r" + id, role: "assistant", text: e.message, status: "done", local: true, at: nowS() });
     toast(e.message);
   }
   drawLog();
@@ -6078,13 +6468,14 @@ async function wbSend(close) {
   track("workout_built", { source: coach ? "coach" : "plan", edited: !!WB.touched });
   WB = null;
   close();
+  usefulMoment();
   toast(onGarmin() ? `${name} is on your Garmin calendar. The watch gets it at its next sync.` : `${name} is on ${CAL()}, ${TO_WRIST()}.`);
   if (coach) {
     const m = CS.messages.find((x) => x.id === coach && x.role === "action");
     if (m) { m.status = "done"; drawLog(); }
     try {
       const r = await api("chat/action", { method: "POST", body: JSON.stringify({ id: coach, decision: "applied" }) });
-      if (r.message) CS.messages.push({ id: "r" + coach, role: "assistant", text: r.message, status: "done", local: true });
+      if (r.message) CS.messages.push({ id: "r" + coach, role: "assistant", text: r.message, status: "done", local: true, at: nowS() });
       drawLog();
     } catch (e) { /* an older server: the workout is on Garmin all the same */ }
   }
@@ -6210,7 +6601,7 @@ document.addEventListener("visibilitychange", () => {
   awayAt = 0;
   const screen = document.body.dataset.screen;
   if (!long || dragging || document.querySelector("dialog[open]") || $("sheet").innerHTML) return;
-  if (["today", "plan", "crew", "you"].includes(screen)) route(true);
+  if (["today", "plan", "crew", "you"].includes(screen)) { giveUpWaiting(); route(true); }
 });
 
 // -- pull to refresh (Nov 13) -----------------------------------------------
@@ -6277,6 +6668,7 @@ function pullToRefresh() {
     live.textContent = "Refreshing";
     const began = Date.now();
     pullFresh = document.body.dataset.screen || "today";
+    giveUpWaiting();
     try { await route(true); } catch { /* the screen says what went wrong */ } finally { pullFresh = null; }
     await new Promise((ok) => setTimeout(ok, Math.max(0, PULL_LEAST_MS - (Date.now() - began))));
     ring.classList.add("done");

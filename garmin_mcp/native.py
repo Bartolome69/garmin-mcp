@@ -53,7 +53,7 @@ from starlette.responses import JSONResponse, Response
 
 from . import app as app_mod
 from . import gate as gate_mod
-from . import clock, coach_memory, language, plan_builder, race_result, recovery, store, stream, training_plan, units
+from . import clock, coach_memory, language, metrics, plan_builder, race_result, recovery, store, stream, training_plan, units
 from . import run_detail as run_detail_mod
 from . import server as server_mod
 from . import share as share_mod
@@ -334,8 +334,16 @@ def _seconds_of(text: Any) -> float | None:
 async def _activities(start: date, end: date) -> list[dict[str, Any]]:
     """Every activity in the dates, remembered for five minutes (pull to refresh forgets)."""
     s, e = start.isoformat(), end.isoformat()
-    found = await server_mod._read(("native_activities", s, e), ACTIVITY_MEMORY,
-                                   lambda c: c.get_activities_by_date(s, e))
+    key = ("native_activities", s, e)
+    if server_mod._saves():
+        # In pieces at once, not page after page (server._activities_from).
+        held = server_mod.session
+        found = held.peek(key) if held.knows(key, ACTIVITY_MEMORY) else None
+        if found is None:
+            found = await server_mod._activities_from(start, end)
+            held.remember(key, found)
+    else:
+        found = await server_mod._read(key, ACTIVITY_MEMORY, lambda c: c.get_activities_by_date(s, e))
     return [a for a in found or [] if isinstance(a, Mapping)]
 
 
@@ -1249,7 +1257,7 @@ def _missing(sig: Any, label: str, series: list) -> dict[str, Any]:
 
 
 async def _readiness_view(today: date, fresh: bool) -> dict[str, Any]:
-    inputs, garmin = await asyncio.gather(_readiness_inputs(today, fresh), server_mod.get_readiness(),
+    inputs, garmin = await asyncio.gather(_readiness_inputs(today, fresh), app_mod._readiness_read(),
                                           return_exceptions=True)
     if isinstance(inputs, BaseException):
         _raise_for(inputs)
@@ -1588,13 +1596,21 @@ def _near_day(a: Any, b: Any) -> bool:
         return False
 
 
+PREDICTION_MEMORY = 3600
+
+
 async def _garmin_prediction(km: float) -> int | None:
     """Garmin's own race prediction for a distance it predicts, in seconds."""
     key = min(PREDICTION_KEYS, key=lambda k: abs(k - km))
     if abs(key - km) > 0.5:
         return None
     try:
-        fitness = await server_mod.get_fitness()
+        if server_mod._saves():
+            # Only the predictions, not get_fitness's ten reads (Dec 22): Today and Plan wait on this.
+            raw = await server_mod._read(("race_predictions",), PREDICTION_MEMORY, lambda c: c.get_race_predictions())
+            fitness = metrics.shape_fitness(None, raw, None, None, None, None, [])
+        else:
+            fitness = await server_mod.get_fitness()
     except Exception:  # noqa: BLE001 - no prediction is a plan without one
         return None
     found = ((fitness if isinstance(fitness, dict) else {}).get("race_predictions") or {}).get(PREDICTION_KEYS[key][0]) or {}
@@ -2131,6 +2147,33 @@ async def propose(body: Mapping[str, Any], today: date, coach: bool = False) -> 
         # After _keep: what a confirmed replace is checked against is the proposal as the engine made it.
         view = {**view, "coachNote": await _coach_line("proposal", _proposal_coach_inputs(view))}
     return view
+
+
+async def changes_view(steps: Sequence[Mapping[str, Any]], today: date, concern: str | None = None) -> dict[str, Any] | None:
+    """The Coach's list of changes (coach_several.py) as a proposal the app can review and send through its own watch
+    confirm and queue, or None where that can't make all of it: only sessions on the plan, moved or taken off.
+
+    The id starts "swap:" because each move is a remove and an add of one session, which the queue and _carry_out hold
+    together by that prefix: a failed step never leaves a session on both days. `concern` is what the plan's rules
+    say about the finished week (coach_several.concern), shown on the review."""
+    if any(s["action"] not in ("move", "remove") for s in steps):
+        return None
+    sessions = (await _plan(today)).domain()
+    by_id = {s.id: s for s in sessions}
+    ops: list[adjust.DayOp] = []
+    for step in steps:
+        s = by_id.get(f"g{step['schedule_id']}")
+        if s is None or s.date.isoformat() != step["date"]:
+            return None
+        ops.append(adjust.DayOp("remove", s.date, s, None))
+        if step["action"] == "move":
+            to = date.fromisoformat(step["to"])
+            ops.append(adjust.DayOp("add", to, None, s.with_(date=to)))
+    moved = sum(1 for s in steps if s["action"] == "move")
+    said = [f"{moved} moved" if moved else "", f"{len(steps) - moved} taken off" if moved < len(steps) else ""]
+    change = adjust.Adjustment("swap", concern or "Checked: no hard running too close together.", tuple(ops), 0, 0, "", None)
+    return {**proposal.view(change, sessions, today, focus=_monday(min(o.date for o in ops)), id=f"swap:coach-{secrets.token_hex(4)}"),
+            "kicker": "From the coach", "subtitle": ", ".join(x for x in said if x) + "."}
 
 
 # -- the watch ------------------------------------------------------------------------------
@@ -2788,7 +2831,25 @@ async def run_list(today: date) -> list[dict[str, Any]]:
                     "typeLabel": postrun.TYPE_LABELS.get(kind, "Run"), "type": kind,
                     "title": app_mod._display(a.get("activityName") or "Run"),
                     "totalKm": round(float(a.get("distance") or 0) / 1000, 1),
-                    "duration": mmss(float(a.get("duration") or 0))})
+                    "duration": mmss(float(a.get("duration") or 0)),
+                    **_run_effort(a)})
+    return out
+
+
+def _run_effort(a: Mapping[str, Any]) -> dict[str, Any]:
+    """Progress's tiles (Dec 22, additive): the run's moving seconds, its average heart rate, and its time in
+    each of the five heart-rate zones, each only when the source gives it. Garmin's list rows carry all three;
+    Intervals.icu gives the average heart rate; a manual run gives none. The app leaves out what isn't sent."""
+    out: dict[str, Any] = {}
+    seconds = a.get("movingDuration") or a.get("duration")
+    if isinstance(seconds, (int, float)) and seconds > 0:
+        out["seconds"] = round(float(seconds))
+    hr = a.get("averageHR")
+    if isinstance(hr, (int, float)) and 60 <= hr <= 230:
+        out["avgHr"] = round(float(hr))
+    zones = [a.get(f"hrTimeInZone_{n}") for n in range(1, 6)]
+    if all(isinstance(z, (int, float)) and z >= 0 for z in zones) and sum(zones) > 0:
+        out["zones"] = [round(float(z)) for z in zones]
     return out
 
 
@@ -3045,6 +3106,7 @@ def _fresh(request: Request) -> bool:
 @app_mod._safe
 @_typed
 async def api_today(request: Request) -> Response:
+    await server_mod.one_screen()
     return _json(_sourced(await today_payload(_today(request), _fresh(request), _coach_on(request))))
 
 

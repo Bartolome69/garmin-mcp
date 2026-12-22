@@ -14,11 +14,13 @@ import { CoachView, type CardState, type CoachActions } from './CoachView';
 import { setKeyboardForTests } from '../../ui/keyboard';
 import { memoryItemsStore, type MemoryItem } from './memory';
 import { MemoryProvider, useMemory, type MemoryContext } from './MemoryProvider';
+import { localToday } from '../../data/today';
+import type { KnownLine, PlanKnown } from './api';
 import { MemoryView } from './MemoryView';
 import { FakeCoach } from './fake';
 import { CoachApiContext } from './source';
 import { MIN_TOUCH } from '../../ui/Button';
-import { latestChips, threadRows, withLinks, type CoachMessage } from './model';
+import { askingReply, latestChips, threadRows, withLinks, type CoachMessage } from './model';
 type LatestChips = ReturnType<typeof latestChips>;
 
 const os = Platform.OS;
@@ -37,7 +39,7 @@ const THREAD: CoachMessage[] = [
 
 const SHORT_STARTERS = ['Why Back off?', 'How’s my week?', 'Move Sunday'];
 // The live server's starters (garmin_mcp/chat_pilot.py STARTERS): the longest is wider than a 360 dp screen on one line.
-const SERVER_STARTERS = ['Put a 30 min easy run on my watch', 'I’m short on time tomorrow, adjust', 'Move my long run to Saturday',
+const SERVER_STARTERS = ['How did my last run go?', 'Am I on track for my race?', 'Put a 30 min easy run on my watch', 'I’m short on time tomorrow, adjust', 'Move my long run to Saturday',
   'Am I recovered enough for a hard session today?', 'What’s on my plan this weekend?'];
 
 function draw({ messages = THREAD, offline = false, streaming = false, brand = true, starters = SHORT_STARTERS, latest = null as LatestChips,
@@ -159,6 +161,36 @@ describe(`A thumbs-down on ${os}`, () => {
   });
 });
 
+// Dec 22: the latest reply asks "Did this help?" in words until it is rated; the others keep the plain icons.
+describe(`Did this help? on ${os}`, () => {
+  const TWO: CoachMessage[] = [
+    { id: '1', role: 'user', text: 'What is on tomorrow?', status: 'sent', at: NOW - 60_000 },
+    { id: '2', role: 'assistant', text: 'An easy 8 km.', status: 'done', at: NOW - 60_000 },
+    { id: '3', role: 'user', text: 'And Friday?', status: 'sent', at: NOW - 50_000 },
+    { id: '4', role: 'assistant', text: 'A rest day.', status: 'done', at: NOW - 50_000 },
+  ];
+  it('only the latest reply asks, with Yes and No as full targets that send the same rating', async () => {
+    const { actions } = await draw({ messages: TWO, showEarlier: true, cards: {} });
+    expect(screen.getAllByText('Did this help?')).toHaveLength(1);
+    const last = within(screen.getByTestId('coach-reply-4'));
+    expect(last.getByText('Yes')).toBeTruthy();
+    expect(last.getByText('No')).toBeTruthy();
+    expect(StyleSheet.flatten(last.getByTestId('thumb-up').props.style).minHeight).toBeGreaterThanOrEqual(MIN_TOUCH);
+    expect(within(screen.getByTestId('coach-reply-2')).getByTestId('thumb-up')).toBeTruthy();
+    await fireEvent.press(last.getByTestId('thumb-up'));
+    expect(actions.feedback).toHaveBeenCalledWith('4', 'up');
+  });
+  it('stops asking once rated, once the runner writes again, and while a reply streams', async () => {
+    const rows = (m: CoachMessage[]) => threadRows(m, NOW, true);
+    expect(askingReply(rows(TWO))).toBe('4');
+    expect(askingReply(rows([...TWO.slice(0, 3), { ...TWO[3], feedback: 'down' }]))).toBeNull();
+    expect(askingReply(rows(TWO.slice(0, 3)))).toBeNull();
+    expect(askingReply(rows([...TWO.slice(0, 3), { ...TWO[3], status: 'streaming' }]))).toBeNull();
+    await draw({ messages: TWO, showEarlier: true, streaming: true, cards: {} });
+    expect(screen.queryByText('Did this help?')).toBeNull();
+  });
+});
+
 // Coach's planning scope (Dec 8): a plan it doesn't build is two buttons under a short reply; a one-off or a move
 // shows its days before and after. Invented examples only.
 describe(`The Coach's handoff and before-and-after on ${os}`, () => {
@@ -190,6 +222,25 @@ describe(`The Coach's handoff and before-and-after on ${os}`, () => {
     expect(within(screen.getByTestId('proposal-diff-30')).getByLabelText('Thursday 10 Dec: Easy 8 km, becomes Easy 8 km, 6 × 800 m')).toBeTruthy();
     await draw({ messages: [{ ...oneoff, status: 'declined' }], cards: { 30: { proposal: null, canReview: false, batch: null } } });
     expect(screen.queryByTestId('proposal-diff-30')).toBeNull();
+  });
+
+  it('several changes are one card that opens the shared review, never a Confirm of its own; a half-made list says so', async () => {
+    const list: CoachMessage = { id: '31', role: 'action', status: 'pending', at: NOW, tool: 'change_several',
+      text: 'Make 2 changes:\n1. Move “Tempo” from Tuesday 8 Dec to Thursday 10 Dec\n2. Move “Easy 8 km” from Thursday 10 Dec to Tuesday 8 Dec',
+      diff: [{ date: '2026-12-08', label: 'Tuesday 8 Dec', before: ['Tempo'], after: ['Easy 8 km'] }, { date: '2026-12-10', label: 'Thursday 10 Dec', before: ['Easy 8 km'], after: ['Tempo'] }] };
+    // The server described it (native.changes_view): Review opens the diff, then the watch confirm.
+    const { actions } = await draw({ messages: [list], cards: { 31: { proposal: null, canReview: true, batch: null } } });
+    expect(within(screen.getByTestId('proposal-diff-31')).getByLabelText('Tuesday 8 Dec: Tempo, becomes Easy 8 km')).toBeTruthy();
+    expect(screen.queryByTestId('button-Confirm')).toBeNull();
+    await fireEvent.press(screen.getByTestId('button-Review the change'));
+    expect(actions.review as jest.Mock).toHaveBeenCalledTimes(1);
+    // One with a workout to add or delete has no such description: it is finished in Plan.
+    const cards = { 31: { proposal: null, canReview: false, batch: null } };
+    await draw({ messages: [list], cards });
+    expect(screen.getByTestId('button-Do it in Plan')).toBeTruthy();
+    await draw({ messages: [{ ...list, status: 'done', partial: true, text: '1 of 2 changes made:\n1. Move “Tempo”: done\n2. Move “Easy 8 km”: didn’t go through' }], cards });
+    expect(screen.getByTestId('proposal-status-31').props.children).toBe('Partly done');
+    expect(screen.queryByTestId('button-Confirm')).toBeNull();
   });
 
   it('the box says what Coach is for', async () => {
@@ -360,6 +411,19 @@ describe(`The Coach's states on ${os}`, () => {
   });
 });
 
+describe('where the notes are (Dec 22)', () => {
+  it('a reply that names What the coach knows, and a settled note, link to it; other replies don’t', async () => {
+    const { actions } = await draw({ messages: [
+      { id: '40', role: 'assistant', text: 'They are in You, under What the coach knows.', status: 'done', at: NOW - H },
+      { id: '41', role: 'assistant', text: 'Easy 8 km tomorrow.', status: 'done', at: NOW - H },
+      { id: '42', role: 'action', text: 'Save to what the coach knows: “Right knee”', status: 'done', tool: 'update_coach_notes', at: NOW - H }] });
+    expect(screen.queryByTestId('knows-link-41')).toBeNull();
+    expect(screen.getByTestId('knows-link-42')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('knows-link-40'));
+    expect(actions.editMemory).toHaveBeenCalledWith('40');
+  });
+});
+
 describe('a reply is words only', () => {
   it('draws no chart, even when an old message still carries one', async () => {
     const old = { ...THREAD[3], chart: { kind: 'line', values: [1, 2] } } as unknown as CoachMessage;
@@ -420,6 +484,13 @@ describe('memory', () => {
     expect(get().lines).toEqual([expect.objectContaining({ text: 'Left achilles', kind: 'injury' })]);
     await act(async () => { said = await get().add('note', 'left achilles'); });
     expect(said).toEqual({ ok: false, message: 'That line is already kept.', code: 'duplicate' });
+    // Edited (Dec 22): new words, its kind kept unless another is picked; a line that says the same as another is refused.
+    const id = get().lines![0].id;
+    await act(async () => { said = await get().change(id, null, 'Left achilles, better now'); });
+    expect(said).toEqual({ ok: true });
+    expect(get().lines).toMatchObject([{ id, text: 'Left achilles, better now', kind: 'injury' }]);
+    await act(async () => { await get().add('note', 'Mornings'); said = await get().change(id, 'note', 'mornings'); });
+    expect(said).toEqual({ ok: false, message: 'That line is already kept.', code: 'duplicate' });
     await act(async () => { await get().clear(); });
     expect(get().lines).toEqual([]);
     expect(fake.known).toEqual([]);
@@ -429,18 +500,40 @@ describe('memory', () => {
     const known = [{ id: 'k1', text: 'London · 3:15', kind: 'goal' as const }, { id: 'k2', text: 'Short answers', kind: 'tone' as const },
       { id: 'k3', text: 'Strides on Tuesdays', kind: null }];
     const left = [{ item: phone()[0], reason: 'full' as const }];
-    const actions = { forget: jest.fn(), forgetLeft: jest.fn(), add: jest.fn(), clear: jest.fn() };
+    const actions = { openPlan: jest.fn(), keep: jest.fn(), example: jest.fn(), edit: jest.fn(), forget: jest.fn(), forgetLeft: jest.fn(), add: jest.fn(), clear: jest.fn() };
     const { rerender } = await render(<ThemeProvider><MemoryView lines={known} failed={false} left={left} coach actions={actions} /></ThemeProvider>);
     expect(screen.getByTestId('memory-group-goal')).toHaveTextContent(/Goal/i);
     expect(screen.getByTestId('memory-group-none')).toHaveTextContent(/From your conversations/i);
     expect(screen.getByTestId('memory-left-full')).toHaveTextContent(/Not saved yet: over the 12-line limit/i);
     await fireEvent.press(screen.getByLabelText('Forget Goal: London · 3:15'));
     await fireEvent.press(screen.getByLabelText('Forget Travel, not saved yet: Away 1 to 3 Dec'));
+    await fireEvent.press(screen.getByLabelText('Edit Goal: London · 3:15'));
+    expect(actions.edit).toHaveBeenCalledWith('k1');
+    expect(screen.queryByLabelText(/^Edit Travel, not saved yet/)).toBeNull();
     expect(actions.forget).toHaveBeenCalledWith('k1');
     expect(actions.forgetLeft).toHaveBeenCalledWith('p1');
-    // Coach off: Training preferences' words, no tone, no Clear memory.
+    // From the plan (Dec 22): read only, changed in Plan; no plan and a failed read say so. An old injury line asks.
+    expect(screen.getByTestId('memory-plan')).toHaveTextContent(/Reading your plan/);
+    const old = [{ id: 'k4', text: 'Left knee', kind: 'injury' as const, savedAt: new Date(Number(localToday().slice(0, 4)), 0, 2, 12).getTime() / 1000, check: true }];
+    const view = (plan: PlanKnown, these: KnownLine[]) => <ThemeProvider><MemoryView lines={these} failed={false} left={[]} plan={plan} coach actions={actions} /></ThemeProvider>;
+    await rerender(view({ failed: false, rows: [{ key: 'goal', label: 'Goal', text: 'Spring half, Sun 28 Mar, no target set' }] }, old));
+    expect(screen.getByLabelText('Goal: Spring half, Sun 28 Mar, no target set')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Change it in Plan'));
+    expect(actions.openPlan).toHaveBeenCalled();
+    expect(screen.getByText('Saved 2 Jan. Still the case?')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Yes, keep Injuries you mentioned: Left knee'));
+    expect(actions.keep).toHaveBeenCalledWith(old[0]);
+    await rerender(view({ failed: false, rows: [] }, []));
+    expect(screen.getByTestId('memory-plan')).toHaveTextContent(/No plan yet.*Open Plan/);
+    await fireEvent.press(screen.getByText('I can’t run on Fridays'));
+    expect(actions.example).toHaveBeenCalledWith('days', 'I can’t run on Fridays');
+    await rerender(view({ failed: true, rows: [] }, []));
+    expect(screen.getByTestId('memory-plan')).toHaveTextContent(/Couldn’t read your plan just now/);
+    // Coach off: Training preferences' words, no tone, no Clear memory; the plan's facts all the same.
     await rerender(<ThemeProvider><MemoryView lines={known} failed={false} left={left} coach={false} actions={actions} /></ThemeProvider>);
     expect(screen.queryByTestId('memory-group-tone')).toBeNull();
+    expect(screen.getByTestId('memory-plan')).toBeTruthy();
+    expect(screen.getByText('What you’ve added')).toBeTruthy();
     expect(screen.queryByTestId('memory-clear')).toBeNull();
     // The server unreachable: the failure, not an empty list.
     await rerender(<ThemeProvider><MemoryView lines={null} failed left={[]} coach actions={actions} /></ThemeProvider>);

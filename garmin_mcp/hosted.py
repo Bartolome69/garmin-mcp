@@ -399,6 +399,14 @@ def _signin_context(request: Request | None, flow: str) -> dict[str, Any]:
     }
 
 
+def _signup_step(request: Request | None, garmin: bool = True) -> dict[str, str]:
+    """The sign-up id and watch on a step of Garmin's sign-in, so it lines up with the other watches'
+    steps in one funnel (Dec 22, provider_signup.step_props). Whoever signs in to Garmin has a Garmin."""
+    from . import provider_signup
+
+    return provider_signup.step_props(request, "garmin" if garmin else None)
+
+
 # When each person's current run of sign-in attempts began, how many had
 # failed, and how many of those Garmin turned away before checking the
 # password, by email fingerprint: sign_in_succeeded says how long getting in
@@ -428,6 +436,7 @@ def _sign_in_started(request: Request, email: str, flow: str) -> None:
         # Whether this browser came from daash.run, so how often the visit
         # survives the hop through Claude or ChatGPT can be counted.
         "website_visitor": bool(visitor),
+        **_signup_step(request),
     }))  # joined to the visit only once Garmin accepts the address: see _sign_in_succeeded
 
 
@@ -448,7 +457,7 @@ def _sign_in_succeeded(request: Request, email: str, flow: str, *, mfa: bool = F
         # Dec 11: how many of those were Garmin turning the attempt away, to
         # see whether retrying after a refusal gets people in.
         "earlier_refusals": began[2] if began else 0,
-        **_visit_utm(request),
+        **_visit_utm(request), **_signup_step(request),
     }), visitor=_visitor(request), email=account_email or email)
 
 
@@ -470,7 +479,7 @@ def _failed(reason: str, email: str = "", *, request: Request | None = None, flo
         "sign_in_failed",
         fingerprint,
         {"reason": reason, "category": FAILURE_CATEGORY.get(reason, "other"),
-         **_signin_context(request, flow), **who, **extra},
+         **_signin_context(request, flow), **_signup_step(request, extra.get("step") != "form"), **who, **extra},
     )
 
 
@@ -1057,31 +1066,25 @@ def _first_prompts_shown(person: str | None, surface: str) -> None:
 
 # Dec 12: people who connect Daash in Claude or ChatGPT often never find the web app (a tester
 # connected and couldn't find how to sign in at daash.run). The pages right after Garmin's sign-in
-# say it exists, under Allow so it never competes with it, opening in a new tab so Allow still works.
+# said it exists. Dec 21: nobody who opened the app in their first week came from the Allow page's
+# button (PostHog, 12-16 Dec): right after connecting, people want to get back to their chat and
+# try a first prompt. So the Allow page no longer shows it; the official "Connected to Garmin" page
+# keeps one quiet line under the first prompts, and the app is offered after the first workout
+# reaches the watch (app_card, then app_line). "consent" stays a known surface: pages already
+# open in someone's browser may still send its beacon.
 APP_LINK_SURFACES = ("consent", "official_page")
 APP_LINK_URL = "https://daash.run/app?utm_source=connect&utm_medium={surface}"
 
 
-def _app_link_block(surface: str, system: str = "") -> str:
+def _app_link_block(surface: str, system: str = "", quiet: bool = False) -> str:
     """'Open your plan in the Daash app', and how to add it to the home screen on this device.
 
     `system` is _device()'s os: an iPhone or iPad gets the Safari steps, Android the Chrome ones,
-    anything else (a computer, an unknown browser) both. Taps are counted as connect_app_clicked
-    with the page and its language only.
+    anything else (a computer, an unknown browser) both. `quiet` (Dec 21) is one plain line with
+    an inline link instead: no button, no steps, so nothing competes with going back to the chat.
+    Taps are counted as connect_app_clicked with the page and its language only, either way.
     """
-    ios = T("On iPhone or iPad, open it in Safari, tap Share, then Add to Home Screen.")
-    android = T("On Android, open it in Chrome, tap the menu, then Add to Home screen (or Install app).")
-    steps = [ios] if system == "ios" else [android] if system == "android" else [ios, android]
-    lines = "".join(f"<p class=note style=\"margin:6px 0 0\">{s}</p>" for s in steps)
-    return f"""
-        <div class=app-link-block style="margin:26px 0 0;padding:16px 0 0;border-top:1px solid var(--line)">
-          <p class=note style="margin:0 0 10px">{T("Daash has its own app too, with your plan, today&rsquo;s session and the Coach.")}</p>
-          <a class=app-link href="{html.escape(APP_LINK_URL.format(surface=surface))}" target=_blank rel=noopener
-             style="display:block;padding:11px;border:1px solid var(--line);border-radius:999px;text-align:center;
-             font-weight:600;font-size:0.95rem;text-decoration:none;color:var(--ink);background:var(--surface)"
-             >{T("Open your plan in the Daash app")}</a>
-          {lines}
-        </div>
+    beacon = f"""
         <script>
         (function () {{
           var a = document.querySelector(".app-link");
@@ -1091,6 +1094,24 @@ def _app_link_block(surface: str, system: str = "") -> str:
           }});
         }})();
         </script>"""
+    href = html.escape(APP_LINK_URL.format(surface=surface))
+    if quiet:
+        return f"""
+        <p class="note app-link-block" style="margin:18px 0 0">{T("Your plan is in the Daash app too.")}
+          <a class=app-link href="{href}" target=_blank rel=noopener>{T("Open the Daash app")}</a></p>{beacon}"""
+    ios = T("On iPhone or iPad, open it in Safari, tap Share, then Add to Home Screen.")
+    android = T("On Android, open it in Chrome, tap the menu, then Add to Home screen (or Install app).")
+    steps = [ios] if system == "ios" else [android] if system == "android" else [ios, android]
+    lines = "".join(f"<p class=note style=\"margin:6px 0 0\">{s}</p>" for s in steps)
+    return f"""
+        <div class=app-link-block style="margin:26px 0 0;padding:16px 0 0;border-top:1px solid var(--line)">
+          <p class=note style="margin:0 0 10px">{T("Daash has its own app too, with your plan, today&rsquo;s session and the Coach.")}</p>
+          <a class=app-link href="{href}" target=_blank rel=noopener
+             style="display:block;padding:11px;border:1px solid var(--line);border-radius:999px;text-align:center;
+             font-weight:600;font-size:0.95rem;text-decoration:none;color:var(--ink);background:var(--surface)"
+             >{T("Open your plan in the Daash app")}</a>
+          {lines}
+        </div>{beacon}"""
 
 
 WELCOME = (
@@ -1500,13 +1521,16 @@ def _sessions_sent(name: str, result: Any) -> int:
         return 1 if result.get("scheduled_for") else 0
     if name == "create_workout":
         return 1 if (result.get("scheduled") or {}).get("scheduled_for") else 0
+    if name == "move_workouts":
+        return sum(1 for c in result.get("changes") or [] if c.get("to"))
     if name == "create_plan":
         made = (result.get("created") or {}).get("sessions_created") or result.get("sessions_created")
         return int(made or 0)
     return 0
 
 
-_WATCH_SOURCE = {"schedule_workout": "chat_schedule", "create_workout": "chat_create", "create_plan": "chat_plan"}
+_WATCH_SOURCE = {"schedule_workout": "chat_schedule", "move_workouts": "chat_schedule",
+                 "create_workout": "chat_create", "create_plan": "chat_plan"}
 
 # A failed call's kind, from a fixed list (Nov 16): which features fail and
 # how, without the message, which can name a workout, a shoe or a date.
@@ -1798,6 +1822,8 @@ def _sent_day(name: str, result: Any) -> str | None:
         days = sorted(str(s.get("date"))[:10] for s in (server_mod.call_args().get("sessions") or [])
                       if isinstance(s, dict) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(s.get("date") or "")[:10]))
         return days[0] if days else None
+    if name == "move_workouts":
+        return result.get("first_day")
     day = result.get("scheduled_for") if name == "schedule_workout" else (
         (result.get("scheduled") or {}).get("scheduled_for") if name == "create_workout" else None)
     return day[:10] if isinstance(day, str) and len(day) >= 10 else None
@@ -1909,6 +1935,8 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
             # How the dates were asked for (Nov 26): a range, or one day at a time.
             **day_ranges.shape(name, server_mod.call_args()),
             "tools_v2": tools_v2.on() or None,
+            # Dec 22: how many calendar changes one move_workouts call made, a count only.
+            "changes": result.get("changed") if name == "move_workouts" and isinstance(result, dict) else None,
             **activity_sports(name, result),
             "login_route": login_route(alone), "client": client, "ai_client": client,
             **surface_of(server_mod.call_meta("openai/userAgent"), _REQUEST_AGENT.get()),
@@ -1954,7 +1982,8 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
             if called:
                 # Whether the answer carried the app's line: a flag, never the link or its words.
                 line = isinstance(answer, dict) and bool(answer.get("app_line"))
-                analytics.capture("tool_called", person, {**called, **({"app_line": True} if line else {})})
+                analytics.capture("tool_called", person, {
+                    **called, **({"app_line": True, "app_line_variant": app_line_variant(name)} if line else {})})
 
     def _after(name: str, result: Any, called: dict[str, Any]) -> Any:
         if name == "get_plan" and user_token in _PLAN_CALLS and not _card_refresh():
@@ -2024,7 +2053,7 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
             result = _with_app_link(name, result, user_token, user)
         if sent and isinstance(result, dict) and "error" not in result:
             result = _with_app_card(name, result, user_token, user, person)
-        if (sent or name == "get_progress") and isinstance(result, dict) and "error" not in result:
+        if (sent or name in ("get_progress", "get_activity_details")) and isinstance(result, dict) and "error" not in result:
             result = _with_chat_link(name, result, user, user_token)
         if (sent and name in APP_LINE_TOOLS and isinstance(result, dict)
                 and not any(result.get(k) for k in _TROUBLE_KEYS)):
@@ -2147,13 +2176,32 @@ def _chat_link_due(person: str) -> bool:
     return True
 
 
+def _run_to_open(result: dict) -> int | None:
+    """A Garmin run of the last week, to open in the app (Dec 22). Not a ride, a swim or another watch's run."""
+    summary = result.get("summary") if isinstance(result.get("summary"), dict) else {}
+    aid = result.get("activity_id")
+    if not isinstance(aid, int) or sport_group(summary.get("type")) != "run":
+        return None
+    if isinstance(result.get("card"), dict) and result["card"].get("app_url"):
+        return None  # the card has its own button to the run
+    return aid if server_mod._recent(summary.get("start_local")) else None
+
+
 def _with_chat_link(name: str, result: dict, user: store.User, user_token: str) -> dict:
-    """A workout sent to the watch, or the week summed up: the app at that week, once a day (pwa-v2)."""
+    """A workout sent to the watch, or the week summed up: the app at that week. A run just looked at:
+    that run in the app. Once a day in all (pwa-v2)."""
     if result.get("app") or not server_mod.app_link_available():
         return result
     person = user.email_hash or user_token
-    if not _chat_link_due(person):
+    run = _run_to_open(result) if name == "get_activity_details" else None
+    if (name == "get_activity_details" and not run) or not _chat_link_due(person):
         return result
+    if run:
+        link = server_mod.app_link(f"run/{run}", "chat", tool=name)
+        if not link:
+            return result
+        analytics.capture("app_link_offered", person, {"tool": name, "account": user.email_masked, "reason": "daily_chat"})
+        return {**result, "app": {"url": link, "note": server_mod.RUN_LINK_NOTE}}
     day = _sent_day(name, result) if name != "get_progress" else None
     link = server_mod.app_link("plan", "chat", week=server_mod.monday_of(day) if day else None, focus=day, tool=name)
     if not link:
@@ -2165,11 +2213,29 @@ def _with_chat_link(name: str, result: dict, user: store.User, user_token: str) 
 # Dec 12: people who connect Daash in Claude or ChatGPT often never find the
 # app. After a workout or plan reaches the watch, one short line points to it,
 # once a day, unless the same answer already brings the app up.
-APP_LINE_TOOLS = ("create_workout", "schedule_workout", "create_strength_workout", "create_plan")
+APP_LINE_TOOLS = ("create_workout", "schedule_workout", "move_workouts", "create_strength_workout", "create_plan")
 APP_LINE_FALLBACK = "https://daash.run/app"
+# Dec 21: "Also in your Daash app: <long signed-in address>" was opened by 7% of
+# the people it went to. It sat last in the answer, after a whole plan and after
+# next_step's own "end with", and read as a bare address. Now it says what the
+# app does that the chat can't (the week laid out, a session moved to another day),
+# as a labelled markdown link, and it comes first in the answer.
+# Which wording went out, for app_link_offered and tool_called: a word, never the line.
+APP_LINE_VARIANTS = {"create_plan": "block_move"}
+APP_LINE_VARIANT = "week_move"
+_APP_LINE_WORDS = {
+    "week_move": ("See this week in the Daash app", "and move a session to another day."),
+    "block_move": ("See the whole block in the Daash app", "and move sessions to other days."),
+}
+# No link to the week to make (no app link on this server): the app's own short
+# address, still as a labelled link. Its variant stays the tool's; signed_in says which.
+APP_LINE_FALLBACK_WORDS = ("Open the Daash app", "to see your week and move sessions.")
 APP_LINE_NOTE = (
-    "Pass app_line on as the last line of your reply, once, as written and as a plain aside: no sales talk, "
-    "and don't bring the app up again in this answer. Its link opens the app signed in (once, within 15 minutes)."
+    "app_line is a markdown link to the Daash app. End your reply with it as its own last line, once, "
+    "after any closing sentence another note asks for (such as the one saying it's on their watch). "
+    "Show it as a labelled link, as written, never as a bare address; keep the link exactly as it is, "
+    "and put the words in the language of the chat if it isn't English. No sales talk, and don't bring "
+    "the app up again in this answer. The link opens the app signed in (once, within 15 minutes)."
 )
 # The plan's own app note, when the line already brings the app up in the same answer.
 APP_NOTE_WITH_LINE = (
@@ -2189,11 +2255,25 @@ def _app_line_due(person: str) -> bool:
     return True
 
 
+def app_line_variant(name: str) -> str:
+    """Which wording a tool's app_line has: "block_move" for a plan, "week_move" otherwise."""
+    return APP_LINE_VARIANTS.get(name, APP_LINE_VARIANT)
+
+
+def app_line_text(name: str, link: str, at_week: bool = True) -> str:
+    """The line itself: a labelled markdown link, then what the app lets them do.
+
+    ``at_week`` False: the app's plain address, which opens on no week in particular."""
+    label, rest = _APP_LINE_WORDS[app_line_variant(name)] if at_week else APP_LINE_FALLBACK_WORDS
+    return f"[{label}]({link}) {rest}"
+
+
 def _with_app_line(name: str, result: dict, user: store.User, person: str) -> dict:
     """A workout or plan just put on the watch: one line pointing to that week in the app.
 
     Not when the answer already brings the app up (its card, the weekly offer
-    or the daily link), and at most once a day for each person."""
+    or the daily link), and at most once a day for each person. The line and
+    its note go first in the answer, ahead of a plan's weeks; nothing else moves."""
     app = result.get("app") if isinstance(result.get("app"), dict) else {}
     if "app_card" in result or app.get("note") in (server_mod.APP_OFFER_NOTE, server_mod.CHAT_LINK_NOTE):
         return result
@@ -2202,12 +2282,15 @@ def _with_app_line(name: str, result: dict, user: store.User, person: str) -> di
     day = _sent_day(name, result)
     link = server_mod.app_link("plan", "app_line", week=server_mod.monday_of(day) if day else None,
                                focus=day, tool=name)
+    at_week = bool(link)
     if not link:
         base = os.environ.get("GARMIN_MCP_BASE_URL", "").strip().rstrip("/")
         link = f"{base}/app" if base else APP_LINE_FALLBACK
     analytics.capture("app_link_offered", person, {"tool": name, "account": user.email_masked, "reason": "app_line",
-                                                   "signed_in": "login=" in link})
-    out = {**result, "app_line": f"Also in your Daash app: {link}", "app_line_note": APP_LINE_NOTE}
+                                                   "signed_in": "login=" in link,
+                                                   "app_line_variant": app_line_variant(name)})
+    out = {"app_line": app_line_text(name, link, at_week), "app_line_note": APP_LINE_NOTE,
+           **{k: v for k, v in result.items() if k not in ("app_line", "app_line_note")}}
     if app.get("note") == server_mod.APP_NOTE:
         out["app"] = {**app, "note": APP_NOTE_WITH_LINE}
     return out
@@ -2509,8 +2592,9 @@ def weekly_email_once(today: date | None = None, send: Callable[..., None] | Non
     base = os.environ.get("GARMIN_MCP_BASE_URL", "").strip().rstrip("/")
     counts = {"sent": 0, "nothing_to_say": 0, "failed": 0, "held": 0}
     # BAR-69: with the welcome series on, it has someone's first 14 days (not just the first 7),
-    # and after that the Monday email goes only to people with a plan on the go.
-    series = welcome_enabled()
+    # and after that the Monday email goes only to people with a plan on the go. Not in a dry run
+    # (Dec 21): that sends no welcome email, so new people would otherwise get no email at all.
+    series = welcome_enabled() and not welcome_dry_run()
     first_weeks = WEEKLY_QUIET_SECONDS if series else WEEKLY_FIRST_WEEK_SECONDS
     room = weekly_room(now) if room is None else room
     standing = store.weekly_standing()
@@ -4201,17 +4285,34 @@ async def connect_form(request: Request) -> Response:
         return _request_expired(flow, 200)
     from . import watch_picker
 
-    if watch_picker.wanted(request, flow):
+    # Dec 21: the watch may already be known (?watch=, or the app's daash_watch cookie from a
+    # daash.run brand page): go straight to its way in when that's on for this browser.
+    watch = watch_picker.chosen(request, flow)
+    if flow and watch and watch != "garmin":
+        jump = watch_picker.shortcut(request, flow, watch)
+        if jump is not None:
+            return jump
+    if watch_picker.wanted(request, flow, watch):
         # Dec 17: with another sign-up on, the watch comes first, so Garmin owners sign in with
         # Garmin, Suunto owners with Suunto, and the rest go through Intervals.icu with a guide.
+        # Asked (again), so nothing is picked until they do; except a watch named on daash.run whose
+        # way in isn't on here (Suunto): the list's events say which it was.
+        provider_signup.note_watch(request, watch)
         for name, _ in offered:
             provider_signup.funnel_event(f"{name}_offer_shown", request)
         return provider_signup.keep_funnel_id(request, watch_picker.picker(request, flow))
-    if request.query_params.get("watch") == "garmin":
-        # Chose Garmin in the list: Garmin's sign-in alone, with the way back to the list.
-        suunto_offer = (f'<p class=foot><a href="/connect?flow={quote(flow, safe="")}">Not a Garmin? Choose '
-                        'another device</a></p>') if offered else ""
+    if flow and offered:
+        # Dec 22: Garmin first (most people), with the way to the list of other watches under it.
+        suunto_offer = (f'<p class=foot><a href="/connect?flow={quote(flow, safe="")}&amp;pick=1">Not a Garmin? '
+                        'Use another device (COROS, Wahoo, Polar&hellip;)</a></p>')
         offered = []
+    if flow:
+        # Dec 22: which watch this sign-up is for, on its events. Shown Garmin's sign-in without
+        # having named a watch isn't a pick, so it says so until they press Connect.
+        if watch == "garmin" and not request.query_params.get("watch"):
+            watch_picker.picked(request, watch_picker.BY_KEY["garmin"], {}, "app")
+        provider_signup.note_watch(request, "garmin" if watch == "garmin" else "")
+        provider_signup.funnel_id(request)
     route, drawn = _signup_route(request)
     if flow and OAUTH_ENABLED and OAUTH_PROVIDER.password_only(flow):
         route, drawn = "password", False  # the password link: whatever the split or cookie says
@@ -4219,7 +4320,8 @@ async def connect_form(request: Request) -> Response:
     if from_directory and not _official_open():
         # The directory address is Garmin's own sign-in only, so while Garmin's
         # cap is on it can't offer a password form: it says when to come back.
-        analytics.capture("sign_in_shown", None, _with_source(request, {"via": "oauth", "route": "paused", "listed": True}))
+        analytics.capture("sign_in_shown", None, _with_source(request, {"via": "oauth", "route": "paused", "listed": True,
+                                                                    **_signup_step(request, False)}))
         # Garmin's cap is on new connections: a Garmin account already linked
         # to Daash still gets through, which is how a directory reviewer with
         # an already-connected test account signs in.
@@ -4235,7 +4337,7 @@ async def connect_form(request: Request) -> Response:
     # sign in. Shown against submitted and connected says who leaves here.
     analytics.capture("sign_in_shown", None, _with_source(request, {
         "via": "oauth" if flow else "direct", "route": "official" if official_route else "password",
-        "listed": listed, **({"password_link": True} if flow and OAUTH_ENABLED and OAUTH_PROVIDER.password_only(flow) else
+        "listed": listed, **(_signup_step(request, False) if flow else {}), **({"password_link": True} if flow and OAUTH_ENABLED and OAUTH_PROVIDER.password_only(flow) else
                              {"split": SPLIT_NAME, "split_arm": route} if SPLIT and flow and not listed else {})}))
     if official_route:
         response = _garmin_intro(flow, usual=not listed)
@@ -4610,6 +4712,40 @@ var a=document.getElementById('ask');if(a)a.className+=' skipped';});})();
 </script>"""
 
 
+def _heard_fields(chosen: str = "", example: str = "") -> str:
+    """"How did you hear about Daash?", optional, for an Allow page's form. Shared by Garmin's page and
+    the other devices' (provider_signup.allow_page, Dec 22). _ASK_SKIP_SCRIPT goes after the form."""
+    return f"""
+          <style>
+            .chips {{ display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; }}
+            .chips .chip {{ display: inline-block; margin: 0; font-weight: 400; }}
+            .chip input {{ position: absolute; opacity: 0; width: 0; height: 0; }}
+            .chip span {{ display: inline-block; padding: 6px 12px; border: 1px solid #D9D7CF; border-radius: 999px;
+              font-size: 13px; color: #4A4944; cursor: pointer; }}
+            .chip input:checked + span {{ border-color: #E0312A; color: #C8261F; background: #FDF4F2; }}
+            .chip input:focus-visible + span {{ outline: 2px solid #E0312A; outline-offset: 2px; }}
+            .where {{ display: none; margin: -8px 0 18px; }}
+            .chips:has(input[value=other]:checked) + .where {{ display: block; }}
+            .ask {{ display: none; margin: -8px 0 18px; }}
+            .ask label {{ display: block; font-size: 13px; color: #4A4944; margin: 0 0 6px; font-weight: 400; }}
+            .ask textarea {{ width: 100%; min-height: 72px; resize: vertical; box-sizing: border-box; font: inherit; font-size: 15px; padding: 10px 12px; border: 1px solid #D9D7CF; border-radius: 10px; background: #fff; color: inherit; }}
+            .ask textarea:focus {{ outline: 2px solid #E0312A; outline-offset: 1px; border-color: transparent; }}
+            .ask .skip {{ background: none; border: 0; padding: 4px 0; margin: 2px 0 0; width: auto; font-size: 13px;
+              color: #6B6A63; text-decoration: underline; cursor: pointer; }}
+            {",".join(f".chips:has(input[value={v}]:checked) ~ .ask" for v in heard_mod.AI_ASSISTANTS)} {{ display: block; }}
+            .ask.skipped {{ display: none !important; }}
+          </style>
+          <p class=note style="margin:0 0 8px">{T('How did you hear about Daash?')} <span style="opacity:.7">{T('Optional')}</span></p>
+          <div class=chips>{"".join(f'<label class=chip><input type=radio name=heard value="{v}"{" checked" if v == chosen else ""}><span>{T(label)}</span></label>' for v, label in HEARD_FROM)}</div>
+          <div class=where><input name=heard_where maxlength={HEARD_WHERE_LONGEST} autocomplete=off placeholder="{T('Where? Optional')}" aria-label="{T('Where did you hear about Daash?')}"></div>
+          <div class=ask id=ask>
+            <label for=ai_prompt>{T('What did you ask it? Paste it if you can, even roughly.')} <span style="opacity:.7">{T('Optional')}</span></label>
+            <textarea id=ai_prompt name=ai_prompt rows=3 maxlength={heard_mod.PROMPT_LONGEST} autocomplete=off placeholder="{html.escape(example or T('e.g. how do I get my Garmin data into ChatGPT'), quote=True)}"></textarea>
+            <button type=button class=skip id=ask-skip>{T('Skip')}</button>
+          </div>
+    """
+
+
 def _consent_page(
     consent_token: str, parked: dict[str, Any], *, ask_email: bool = False, garmin: bool = False,
     email: str = "", email_error: str = "", phone: bool = False, system: str = "",
@@ -4648,33 +4784,7 @@ def _consent_page(
           <input type=hidden name=consent value="{html.escape(consent_token)}">
           {email_field}
           {past_runs}
-          <style>
-            .chips {{ display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; }}
-            .chips .chip {{ display: inline-block; margin: 0; font-weight: 400; }}
-            .chip input {{ position: absolute; opacity: 0; width: 0; height: 0; }}
-            .chip span {{ display: inline-block; padding: 6px 12px; border: 1px solid #D9D7CF; border-radius: 999px;
-              font-size: 13px; color: #4A4944; cursor: pointer; }}
-            .chip input:checked + span {{ border-color: #E0312A; color: #C8261F; background: #FDF4F2; }}
-            .chip input:focus-visible + span {{ outline: 2px solid #E0312A; outline-offset: 2px; }}
-            .where {{ display: none; margin: -8px 0 18px; }}
-            .chips:has(input[value=other]:checked) + .where {{ display: block; }}
-            .ask {{ display: none; margin: -8px 0 18px; }}
-            .ask label {{ display: block; font-size: 13px; color: #4A4944; margin: 0 0 6px; font-weight: 400; }}
-            .ask textarea {{ width: 100%; min-height: 72px; resize: vertical; box-sizing: border-box; font: inherit; font-size: 15px; padding: 10px 12px; border: 1px solid #D9D7CF; border-radius: 10px; background: #fff; color: inherit; }}
-            .ask textarea:focus {{ outline: 2px solid #E0312A; outline-offset: 1px; border-color: transparent; }}
-            .ask .skip {{ background: none; border: 0; padding: 4px 0; margin: 2px 0 0; width: auto; font-size: 13px;
-              color: #6B6A63; text-decoration: underline; cursor: pointer; }}
-            {",".join(f".chips:has(input[value={v}]:checked) ~ .ask" for v in heard_mod.AI_ASSISTANTS)} {{ display: block; }}
-            .ask.skipped {{ display: none !important; }}
-          </style>
-          <p class=note style="margin:0 0 8px">{T('How did you hear about Daash?')} <span style="opacity:.7">{T('Optional')}</span></p>
-          <div class=chips>{"".join(f'<label class=chip><input type=radio name=heard value="{v}"><span>{T(label)}</span></label>' for v, label in HEARD_FROM)}</div>
-          <div class=where><input name=heard_where maxlength={HEARD_WHERE_LONGEST} autocomplete=off placeholder="{T('Where? Optional')}" aria-label="{T('Where did you hear about Daash?')}"></div>
-          <div class=ask id=ask>
-            <label for=ai_prompt>{T('What did you ask it? Paste it if you can, even roughly.')} <span style="opacity:.7">{T('Optional')}</span></label>
-            <textarea id=ai_prompt name=ai_prompt rows=3 maxlength={heard_mod.PROMPT_LONGEST} autocomplete=off placeholder="{T('e.g. how do I get my Garmin data into ChatGPT')}"></textarea>
-            <button type=button class=skip id=ask-skip>{T('Skip')}</button>
-          </div>
+          {_heard_fields()}
           <button name=decision value=allow>{T('Allow')}</button>
           <button name=decision value=deny class=secondary formnovalidate>{T('Cancel')}</button>
         </form>
@@ -4692,18 +4802,19 @@ def _consent_page(
         opening = T("Garmin approved.") if garmin else T("You started this from {app}.", app=app)
         # Oct 31: after Garmin's page, Claude's phone app often never
         # finished connecting. Said before Allow, so it isn't a surprise.
-        phone_note = (f"<p class=note>If {app} doesn&rsquo;t show Daash as connected after this, connect it "
-                      "from claude.ai on a computer instead. "
-                      f"It then works in the {app} app on your phone too.</p>") if garmin and phone and app == "Claude" else ""
+        phone_note = (f"<p class=note>{T('Not showing as connected in the Claude app? Connect from claude.ai on a computer, and it works on your phone too.')}</p>"
+                      if garmin and phone and app == "Claude" else "")
+        # Dec 22 (Bart: too wordy above "How did you hear"): two short lines before the choices.
+        # The AI line stays before Allow (Garmin's developer agreement 15.10); where access goes
+        # back to moves under the buttons.
         body = f"""
         <h1>{T("Connect Daash to {app}?", app=app)}</h1>
-        <p class=secure>{_TICK if garmin else _LOCK}<span>{T("{opening} {app} will be able to read your Garmin data and add or change workouts on your watch.", opening=opening, app=app)}</span></p>
-        <p class=note>{T("{app} is an AI assistant, made by {maker}. It reads your Garmin data only to answer what you ask it, and Daash never uses your data to train AI.", app=app, maker=oauth.MAKERS[app])}
+        <p class=secure>{_TICK if garmin else _LOCK}<span>{T("{opening} {app} can read your Garmin data and add or change workouts on your watch.", opening=opening, app=app)}</span></p>
+        <p class=note>{T("{app} is an AI assistant, made by {maker}. Daash never uses your data to train AI.", app=app, maker=oauth.MAKERS[app])}
         <a href="{AI_STATEMENT_URL}" target=_blank rel=noopener>{T("AI Transparency Statement")}</a></p>
-        <p class=note>{T("Access goes back to {host} only.", host=html.escape(host))}</p>
         {phone_note}
         {form}
-        {_app_link_block("consent", system) if garmin and app in ("Claude", "ChatGPT") else ""}
+        <p class=note style="margin-top:8px">{T("Access goes back to {host} only.", host=html.escape(host))}</p>
         """
         response = page(T("Connect Daash to {app}?", app=app), body)
         response.headers["X-Frame-Options"] = "DENY"
@@ -4834,7 +4945,8 @@ async def oauth_consent(request: Request) -> Response:
         # same per-person id the connection got, so the two line up.
         if allow and heard:
             person = (await store.store_async(store.email_hash_for, subject)) if subject else None
-            analytics.capture("heard_from", person, _with_source(request, _heard_event(heard, where, prompt)))
+            analytics.capture("heard_from", person, _with_source(request, {
+                **_heard_event(heard, where, prompt), **_signup_step(request)}))
             _record_heard(person or subject, heard, where, prompt)
         return RedirectResponse(destination, status_code=303)
     return _consent_expired()
@@ -4863,6 +4975,8 @@ def _remember_language(user_token: str) -> None:
 def _official_connected(request: Request, user_token: str, parked: dict[str, Any], *,
                         returning: bool, joined: bool = False) -> None:
     """connector_connected, for someone who came in through Garmin's page."""
+    from . import provider_signup
+
     user = store.get_user(user_token)
     destination = str(parked["params"].redirect_uri)
     app = (oauth.app_named(oauth.app_for_redirect(destination), parked.get("client_name"))
@@ -4870,7 +4984,7 @@ def _official_connected(request: Request, user_token: str, parked: dict[str, Any
     # The funnel's sign-in step, for Garmin's page: the approval came back.
     analytics.capture("sign_in_succeeded", (user.email_hash if user else None) or None, _with_source(request, {
         "via": "oauth", "login_route": "official", **({"app": app, "ai_client": app} if app else {}),
-        **_visit_utm(request),
+        **_visit_utm(request), **_signup_step(request),
     }), visitor=_visitor(request), email=store.email_for(user_token))
     analytics.capture("connector_connected", (user.email_hash if user else None) or None, _with_source(request, {
         "account": user.email_masked if user else None,
@@ -4884,7 +4998,9 @@ def _official_connected(request: Request, user_token: str, parked: dict[str, Any
         "listed": bool(parked.get("listed")),
         "workouts": official.can_write(user_token),
         "lang": store.language_of(user_token),
+        **_signup_step(request),
     }))
+    provider_signup.spend(request)
     _watch_pickup(user_token, app, _device(request).get("device"))
 
 
@@ -5014,7 +5130,8 @@ async def oauth_confirm(request: Request) -> Response:
     if destination is None:
         return _consent_expired()
     if heard:
-        analytics.capture("heard_from", fingerprint, _with_source(request, _heard_event(heard, where, prompt)))
+        analytics.capture("heard_from", fingerprint, _with_source(request, {
+            **_heard_event(heard, where, prompt), **_signup_step(request)}))
         _record_heard(fingerprint, heard, where, prompt)
     return RedirectResponse(destination, status_code=303)
 
@@ -5028,6 +5145,8 @@ def _finish(
     `took` is how many attempts the sign-in needed and how long it ran, so
     the report shows retries rescuing sign-ins, or not.
     """
+    from . import provider_signup
+
     blob = client.client.dumps()
     fingerprint = store.email_fingerprint(email)
     # Retires any URL this person was given before, so signing in again is also
@@ -5082,8 +5201,10 @@ def _finish(
             # or the same one again. Not a new person (Nov 14).
             "reconnect": bool(previous),
             **(took or {}),
+            **_signup_step(request),
         }),
     )
+    provider_signup.spend(request)
 
     if OAUTH_ENABLED and flow:
         # Came from /authorize. The Garmin session exists now, but the client
@@ -6067,7 +6188,8 @@ async def official_signup(request: Request) -> Response:
             <p class=fine>Connected on Garmin&rsquo;s page before?
             <a href="/official/signup?flow={quote(flow, safe='')}&amp;again=1">Continue with Garmin Connect™</a></p>""")
     via = request.query_params.get("via", "")
-    analytics.capture("garmin_sign_in_started", None, _with_source(request, {"via": via} if via in GARMIN_INSTEAD_WHY else {}))
+    analytics.capture("garmin_sign_in_started", None, _with_source(request, {
+        **({"via": via} if via in GARMIN_INSTEAD_WHY else {}), **_signup_step(request)}))
     if request.query_params.get("again") != "1":
         # A new sign-up: watched until it comes back (signup_guard).
         await anyio.to_thread.run_sync(signup_guard.started, _flow_mark(flow), OFFICIAL_SIGNUPS_SWITCH)
@@ -6151,12 +6273,12 @@ async def official_callback(request: Request) -> Response:
         return page("Not connected", "<div class=err>Garmin couldn't be reached to finish connecting. "
                     "Ask Claude for a new link and try again.</div>")
     _first_prompts_shown(None, "official_page")
-    # The language for the app block only: no switch here, as its links would replay Garmin's one-use code.
+    # The language for the app line only: no switch here, as its links would replay Garmin's one-use code.
     i18n.follow(request)
     return page(T("Connected"), f"<h1>{T('Connected to Garmin')}</h1><p>"
                 + T("Daash is linked to Garmin's official API. You can close this page and go back to your chat.")
                 + "</p>" + _first_prompts_card("official_page")
-                + _app_link_block("official_page", _device(request).get("os", "")))
+                + _app_link_block("official_page", quiet=True))
 
 
 @mcp.custom_route("/official/push/{key}", methods=["POST"])

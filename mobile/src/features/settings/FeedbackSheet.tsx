@@ -41,12 +41,12 @@ export function FeedbackSheet({ type, onType, text, onText, contactOk, onContact
       <Segmented testID="feedback-type" options={FEEDBACK_TYPES.filter((t) => coach || t.key !== 'coach').map((t) => ({ key: t.key, label: t.label, testID: `feedback-type-${t.key}` }))}
         value={type} onChange={onType} />
       <TextInput testID="feedback-text" accessibilityLabel="Your feedback" value={text} onChangeText={onText} multiline maxLength={FEEDBACK_MAX}
-        placeholder={type === 'bug' ? 'What happened, and what did you expect?' : 'What would you like to tell us?'} placeholderTextColor={colors.muted}
+        placeholder={type === 'bug' ? 'What happened, and what did you expect?' : 'What would you like to tell me?'} placeholderTextColor={colors.muted}
         editable={!sending}
         style={{ color: colors.text, fontSize: 15, fontFamily: BODY_FONT, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, minHeight: 120, maxHeight: 240,
           textAlignVertical: 'top', borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }} />
       <ListGroup>
-        <SwitchRow testID="feedback-contact" title="OK to contact me" sub="Only if we have a question about this note" value={contactOk} onChange={onContactOk} disabled={sending} minHeight={MIN_TOUCH + 8} />
+        <SwitchRow testID="feedback-contact" title="OK to contact me" sub="Only if I have a question about this note" value={contactOk} onChange={onContactOk} disabled={sending} minHeight={MIN_TOUCH + 8} />
       </ListGroup>
       {error ? <Text testID="feedback-error" variant="t12" tone="warn" accessibilityLiveRegion="polite">{error}</Text> : null}
       <Button label={sending ? 'Sending' : 'Send'} kind="primary" disabled={sending || !text.trim()} testID="feedback-send" onPress={onSend} />

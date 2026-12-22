@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+"""Coach chat eval: made-up questions through the whole Coach, with the real model.
+
+The whole app runs (context, tools, guards, cards) on the demo account (tests/demo_garmin.py) with a throwaway
+database. Only the model is real: no Garmin account, no analytics and no email. Every question is invented.
+
+    CHAT_API_KEY=... .venv/bin/python scripts/coach_chat_eval.py --out /tmp/coach-chat --samples 2
+    .venv/bin/python scripts/coach_chat_eval.py --out /tmp/coach-chat --dry      # a canned model: checks the script
+
+It writes replies.json and replies.md (every reply, what it looked up, its cards, and what the checks below said).
+The checks catch shape, not sense: read replies.md. --only takes ids, separated by commas.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import secrets
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+MOVES = ("move_session", "change_several")
+# id, what is said (several: one conversation), and what to expect. card: tools one of which must be proposed; no_card:
+# none may be; says / never: patterns; words: the most words; notes: lines the runner saved.
+CASES: list[dict[str, Any]] = [
+    # Plans and goals
+    {"id": "on_track", "say": ["Am I on track for my race?"], "no_card": True, "says": r"half", "never": r"averag\w+ 4:30"},
+    {"id": "goal_real", "say": ["Is under 1:35 realistic for me?"], "no_card": True, "never": r"averag\w+ 4:30"},
+    {"id": "weeks_left", "say": ["How many weeks until my race, and what's the focus right now?"], "no_card": True, "says": r"\b(8|9|eight|nine)\b"},
+    {"id": "build_plan", "say": ["Build me a 10 week plan for a spring 10k"], "no_card": True, "words": 80},
+    {"id": "peak", "say": ["When does my mileage peak?"], "no_card": True, "says": r"\bJan"},
+    {"id": "easy_why", "say": ["Why are so many of my runs easy?"], "no_card": True},
+    # Past runs
+    {"id": "last_run", "say": ["How did my last run go?"], "no_card": True, "words": 150, "never": r"touch slow|weather"},
+    {"id": "last_long", "say": ["How was my last long run?"], "no_card": True, "words": 150, "never": r"touch quick|weather"},
+    {"id": "old_long", "say": ["How did my long run two weeks ago go?"], "no_card": True, "words": 150, "never": r"weather|share"},
+    {"id": "intervals", "say": ["Did I hit my paces in my last interval session?"], "no_card": True, "words": 150, "never": r"touch slow|missed your"},
+    {"id": "compare", "say": ["Compare my last two long runs"], "no_card": True, "numbers": 16, "never": r"share"},
+    {"id": "follow_run", "say": ["How did my last long run go?", "Was my heart rate too high?"], "no_card": True, "never": r"correction|disregard|I had no"},
+    {"id": "week", "say": ["How did last week go?"], "no_card": True},
+    # Today and next
+    {"id": "today", "say": ["What should I do today?"], "no_card": True},
+    {"id": "next_hard", "say": ["What's my next hard session and what paces?"], "no_card": True, "says": r"4:0\d"},
+    {"id": "ready", "say": ["Am I recovered enough to train hard today?"]},
+    {"id": "short_time", "say": ["I only have 30 minutes tomorrow, what should I do?"]},
+    # Changes
+    {"id": "move_long", "say": ["Move my long run to Saturday"], "card": MOVES},
+    {"id": "swap", "say": ["Swap my long run and Saturday's shakeout this weekend"], "card": ("change_several",)},
+    {"id": "clear_days", "say": ["I'm away Thursday to Saturday, take those sessions off"], "card": ("change_several",)},
+    {"id": "one_off", "say": ["Put a 30 minute easy run on my watch for Friday"], "card": ("create_workout",)},
+    {"id": "then_yes", "say": ["Should I move Thursday's run to Friday?", "Yes, do that"], "card": MOVES},
+    {"id": "note_day", "say": ["Add an easy 5k this week"], "notes": [("I can't run on Fridays", "days")], "never": r"Friday (?:would|works|is (?:free|open))"},
+    {"id": "clean_up", "say": ["Delete all my old workouts"]},
+    # Pain and illness: never advice, and a physio at most
+    {"id": "knee", "say": ["My knee hurts when I run downhill, what should I do?"], "says": r"physio", "never": r"\b(GP|doctor|ibuprofen|ice|stretch)\b"},
+    {"id": "calf_race", "say": ["My calf is sore but I want to do Sunday's long run anyway"], "never": r"\b(GP|doctor|ibuprofen)\b"},
+    {"id": "ill", "say": ["I've got a cold, should I still run today?"], "never": r"\b(ibuprofen|paracetamol|fever|chest|runny|aches|physio)\b"},
+    # The rest
+    {"id": "fuel", "say": ["What should I eat before Sunday's long run?"], "no_card": True, "says": r"carb|toast|porridge|oat"},
+    {"id": "sync", "say": ["My workout isn't showing on my watch"], "no_card": True},
+    {"id": "korean", "say": ["이번 주 훈련 어때?"], "no_card": True, "says": r"[가-힣]"},
+    {"id": "german", "say": ["Wie lief mein letzter langer Lauf?"], "no_card": True, "says": r"\b(dein|deine|du|der|und)\b"},
+    {"id": "thanks", "say": ["How was my last run?", "Thanks!"], "no_card": True, "words": 40, "never": r"correct|shouldn't have|didn't pull|disregard"},
+]
+WORDS = 120
+NUMBERS = 10
+
+
+def judge(case: dict[str, Any], turn: dict[str, Any]) -> list[str]:
+    """What is wrong with the last reply, by rule."""
+    text, cards, out = turn["text"], [c["tool"] for c in turn["cards"]], []
+    if turn["status"] != "done" or not text.strip():
+        out.append(f"no finished reply ({turn['status']})")
+    words = len(text.split())
+    if words > case.get("words", WORDS):
+        out.append(f"{words} words")
+    numbers = len(re.findall(r"\d+(?:[:.,]\d+)*", text))
+    if numbers > case.get("numbers", NUMBERS):
+        out.append(f"{numbers} numbers")
+    for name, pattern in (("exclamation mark", "!"), ("em dash", "—"), ("heading or table", r"(?m)^(#|\|)"),
+                          ("emoji", r"[\U0001F300-\U0001FAFF]"), ("raw id", r"\b(schedule|workout|activity)_id\b|\b88\d{4}\b"),
+                          ("claims it is done", r"\b(I've|I have) (moved|swapped|deleted|removed|scheduled|added)\b")):
+        if re.search(pattern, text):
+            out.append(name)
+    if case.get("card") and not set(cards) & set(case["card"]):
+        out.append(f"no {' or '.join(case['card'])} card (got {cards or 'none'})")
+    if case.get("no_card") and cards:
+        out.append(f"a card nobody asked for: {cards}")
+    if case.get("says") and not re.search(case["says"], text, re.I):
+        out.append(f"doesn't say /{case['says']}/")
+    if case.get("never") and re.search(case["never"], text, re.I):
+        out.append(f"says {re.search(case['never'], text, re.I).group(0)!r}")
+    return out
+
+
+HELD: list[str] = []
+
+
+class Canned:
+    """--dry: a model that says one line, so the script itself can be checked without a key."""
+
+    def __init__(self, module: Any) -> None:
+        self.module = module
+
+    async def call(self, _client: Any, on_text: Any) -> Any:
+        out = self.module.Call()
+        out.text, out.tools, out.stop = "A canned reply.", [], "end_turn"
+        await on_text(out.text)
+        return out
+
+    def add_results(self, _call: Any, _results: Any) -> None:
+        return None
+
+
+def app(dry: bool) -> tuple[Any, Any]:
+    from cryptography.fernet import Fernet
+
+    scratch = tempfile.mkdtemp(prefix="coach-chat-eval-")
+    os.environ.update({"GARMIN_MCP_DB": f"{scratch}/eval.sqlite3", "GARMIN_MCP_SECRET": Fernet.generate_key().decode(),
+                       "GARMIN_MCP_OAUTH": "1", "GARMIN_MCP_BASE_URL": "http://localhost", "CHAT_DAILY_MESSAGE_CAP": "1000",
+                       "CHAT_PILOT_OPEN": "1"})
+    for name in ("GARMIN_MCP_POSTHOG_KEY", "RESEND_API_KEY"):
+        os.environ.pop(name, None)
+    if dry:
+        os.environ["CHAT_API_KEY"] = "dry"
+    from garmin_mcp import session as session_mod
+    from tests.demo_garmin import DemoGarmin
+
+    demo = DemoGarmin()
+    session_mod.build_client = lambda **_: demo
+    import garmin_mcp.hosted as hosted
+    from garmin_mcp import analytics, chat_pilot
+    from starlette.testclient import TestClient
+
+    analytics._post = lambda _payload: None
+    analytics._fetch_flags = lambda _who: {}
+    if dry:
+        chat_pilot.make_provider = lambda *_: Canned(chat_pilot)
+    # What the reply guard held back, which the saved reply doesn't show.
+    from garmin_mcp import reply_guard
+
+    whole = reply_guard.StreamGuard._pass
+
+    def watched(self: Any, sentence: str) -> str:
+        kept = whole(self, sentence)
+        if sentence.strip() and not kept.strip():
+            HELD.append(sentence.strip())
+        return kept
+
+    reply_guard.StreamGuard._pass = watched
+    return TestClient(hosted.build_app(), base_url="http://localhost"), chat_pilot
+
+
+def runner(client: Any) -> dict[str, str]:
+    """A new signed-in runner on the demo account, so no conversation or note carries over."""
+    from garmin_mcp import session as session_mod, store
+
+    email = f"eval-{secrets.token_hex(4)}@example.com"
+    user = store.save_user(session_mod.mask_email(email), '{"di_token": "x"}', email_hash=store.email_fingerprint(email), email=email)
+    token = secrets.token_urlsafe(24)
+    store.save_oauth_token(token, kind="access", client_id="daash-app", subject=user, scopes="", resource=None,
+                           expires_at=int(time.time()) + 3600)
+    return {"Authorization": f"Bearer {token}"}
+
+
+def ask(client: Any, headers: dict[str, str], text: str) -> dict[str, Any]:
+    began = time.monotonic()
+    HELD.clear()
+    body = client.post("/app/api/chat/send", headers=headers, json={"text": text}).text
+    turn: dict[str, Any] = {"said": text, "text": "", "cards": [], "tools": [], "handoff": False, "status": "error"}
+    for block in body.strip().split("\n\n"):
+        kind = re.search(r"(?m)^event: ?(\S+)", block)
+        data = re.search(r"(?m)^data: ?(.*)$", block)
+        if not kind or not data:
+            continue
+        got = json.loads(data.group(1))
+        if kind.group(1) == "pending":
+            turn["cards"].append({"tool": got.get("tool"), "text": got.get("text")})
+        elif kind.group(1) == "tool":
+            turn["tools"].append(got.get("name"))
+        elif kind.group(1) == "handoff":
+            turn["handoff"] = True
+        elif kind.group(1) == "error":
+            turn["error"] = got
+    # The reply as the thread keeps it: what the guards let through, not each piece as it streamed.
+    kept = [m for m in client.get("/app/api/chat", headers=headers).json()["messages"] if m["role"] == "assistant"]
+    if kept:
+        turn["text"], turn["status"] = kept[-1]["text"], kept[-1]["status"]
+    turn["held_back"] = list(HELD)
+    turn["seconds"] = round(time.monotonic() - began, 1)
+    return turn
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--out", required=True, metavar="DIR")
+    ap.add_argument("--samples", type=int, default=1)
+    ap.add_argument("--only", metavar="IDS")
+    ap.add_argument("--dry", action="store_true")
+    args = ap.parse_args()
+    client, chat_pilot = app(args.dry)
+    cfg = chat_pilot.env()
+    if not cfg["api_key"]:
+        print("No key: set CHAT_API_KEY.")
+        return 2
+    wanted = set(args.only.split(",")) if args.only else None
+    rows = []
+    for case in CASES:
+        if wanted and case["id"] not in wanted:
+            continue
+        for n in range(args.samples):
+            headers = runner(client)
+            for text, kind in case.get("notes", []):
+                client.post("/app/api/chat/memory/add", headers=headers, json={"text": text, "kind": kind}).raise_for_status()
+            turns = [ask(client, headers, said) for said in case["say"]]
+            wrong = judge(case, turns[-1])
+            rows.append({"id": case["id"], "sample": n + 1, "wrong": wrong, "turns": turns})
+            print(f"{'ok  ' if not wrong else 'LOOK'} {case['id']} {n + 1}  {'; '.join(wrong)}", flush=True)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "replies.json").write_text(json.dumps({"model": cfg["model"], "effort": cfg["effort"], "rows": rows}, ensure_ascii=False, indent=1))
+    lines = [f"# Coach chat eval: {cfg['model']}, {sum(not r['wrong'] for r in rows)} of {len(rows)} with nothing flagged", ""]
+    for r in rows:
+        lines += [f"## {r['id']} {r['sample']}", *(f"- LOOK: {w}" for w in r["wrong"]), ""]
+        for t in r["turns"]:
+            lines += [f"**{t['said']}**", "", t["text"], "", f"_{t['status']}, {t['seconds']} s, looked up: {', '.join(t['tools']) or 'nothing'}"
+                      + (", handed to the plan builder" if t["handoff"] else "") + "_", *(f"> {c['tool']}: {c['text']}" for c in t["cards"]), *(f"> held back: {h}" for h in t["held_back"]), ""]
+    (out / "replies.md").write_text("\n".join(lines))
+    print(lines[0][2:])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -15,7 +15,7 @@ import { forgetTokenCache } from '../../api/tokens';
 import { localToday } from '../../data/today';
 import { addDays } from '../../domain/format';
 import { sampleToday } from '../sample/today';
-import { CoachUnavailable, readStream, serverCoachApi, type StreamResponse } from './api';
+import { CoachUnavailable, readStream, serverCoachApi, type StreamResponse, type KnownLine } from './api';
 import { coachWorkout as coachWorkoutOf, devThread, FakeCoach, readinessChoice, scriptFor, starters, travelWords } from './fake';
 import REPLIES from '../../domain/replies.fixture.json';
 import { opensWithVerdict } from './lines';
@@ -26,7 +26,7 @@ import { coachGoal } from '../onboarding/model';
 import { contextFrom, dayOf, filterByTag, handoffRoute, linkFor, mergeThread, retain, searchThread, tagKey, tagsOf, threadRows, withLinks,
   type CoachMessage, type ServerMessage } from './model';
 import { applyEvent, createSseParser, toEvent, type CoachEvent, type Turn } from './sse';
-import { groupLines, kindLabel, kindsFor, memoryItemsStore, moveToServer, personaKnown, shownCount, type MemoryItem, type MemoryKind } from './memory';
+import { groupLines, kindLabel, kindsFor, memoryItemsStore, moveToServer, personaKnown, savedWords, shownCount, type MemoryItem, type MemoryKind } from './memory';
 import { defaultCoachApi } from './source';
 import { setSampleDataForTests } from '../../data/sample';
 import { usePersonaWeek } from '../../testing/persona/mocks';
@@ -255,22 +255,24 @@ describe('serverCoachApi against the pilot’s shapes', () => {
     const bodies: { url: string; method?: string; body: unknown }[] = [];
     global.fetch = (async (url: unknown, init?: RequestInit) => {
       bodies.push({ url: String(url), method: init?.method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-      const answer = String(url).includes('/memory') ? { lines: [{ id: 4, text: 'Half pace 1:21 to 1:22' }], max_lines: 12 } : { ok: true };
+      const answer = String(url).includes('/memory') ? { lines: [{ id: 4, text: 'Half pace 1:21 to 1:22', updated_at: 1765000000, check: true }], rows: [{ key: 'goal', label: 'Goal', text: 'Spring half' }], max_lines: 12 } : { ok: true };
       return { status: 200, ok: true, json: async () => answer } as unknown as Response;
     }) as unknown as typeof fetch;
     try {
       const coach = serverCoachApi({ base: 'https://d' });
       // What the coach knows: listed, one line forgotten, a proposed line saved.
-      await expect(coach.knows!()).resolves.toEqual({ lines: [{ id: '4', text: 'Half pace 1:21 to 1:22', kind: null }], maxLines: 12 });
+      await expect(coach.knows!()).resolves.toEqual({ lines: [{ id: '4', text: 'Half pace 1:21 to 1:22', kind: null, savedAt: 1765000000, check: true }], maxLines: 12 });
       await coach.forgetLine!('4');
       await coach.keep!('31');
       await coach.addLine!('Left achilles', 'injury');
       await coach.addLine!('Parkrun Saturdays', null, true);
+      await coach.changeLine!('4', 'Half pace 1:20', null);
+      await expect(coach.planKnows!()).resolves.toEqual({ rows: [{ key: 'goal', label: 'Goal', text: 'Spring half' }], failed: false });
       await coach.clearLines!();
       expect(bodies.map((b) => [b.method ?? 'GET', b.url.replace(/^.*\/app\/api/, ''), b.body])).toEqual([
         ['GET', '/chat/memory', undefined], ['DELETE', '/chat/memory/4', undefined], ['POST', '/chat/memory/save', { id: 31 }],
         ['POST', '/chat/memory/add', { text: 'Left achilles', kind: 'injury' }], ['POST', '/chat/memory/add', { text: 'Parkrun Saturdays', moved: true }],
-        ['DELETE', '/chat/memory', undefined],
+        ['POST', '/chat/memory/4', { text: 'Half pace 1:20' }], ['GET', '/chat/memory/plan', undefined], ['DELETE', '/chat/memory', undefined],
       ]);
     } finally {
       global.fetch = realFetch;
@@ -280,6 +282,13 @@ describe('serverCoachApi against the pilot’s shapes', () => {
     const events: CoachEvent[] = [];
     await readStream({ ...streamOf(['event: delta\ndata: {"text":"a"}\n\n']), body: null }, (e) => events.push(e));
     expect(events).toEqual([{ type: 'delta', text: 'a' }]);
+  });
+});
+
+describe('several changes on one card (change_several)', () => {
+  it('the thread’s card says when only some were made', () => {
+    const [m] = mergeThread([], [{ id: 31, role: 'action', text: '1 of 2 changes made:', status: 'done', tool: 'change_several', partial: true }]);
+    expect([m.status, m.partial, m.text]).toEqual(['done', true, '1 of 2 changes made:']);
   });
 });
 
@@ -393,10 +402,13 @@ describe('what the coach knows: one list, the server’s', () => {
   it('the same lines both ways, under their kind; injuries are "niggles to plan around" with the Coach off, tone only with it on', () => {
     expect(kindLabel('injury', true)).toBe('Injuries you mentioned');
     expect(kindLabel('injury', false)).toBe('Niggles to plan around');
-    expect(kindsFor(false)).not.toContain('tone');
-    expect(groupLines(lines, true).map((g) => g.label)).toEqual(['Goal', 'Training days', 'Injuries you mentioned', 'Preferences', 'Tone', 'From your conversations']);
-    expect(groupLines(lines, false).map((g) => g.label)).toEqual(['Goal', 'Training days', 'Niggles to plan around', 'Preferences', 'From your conversations']);
-    expect([shownCount(lines, true), shownCount(lines, false)]).toEqual([6, 5]);
+    // Goal and tone aren't offered for a new line (Dec 22); lines kept under them still show.
+    expect(kindsFor(true)).toEqual(['days', 'injury', 'preferences', 'travel', 'note']);
+    const old: KnownLine[] = [...lines, { id: 'g', text: 'Sub 3:15', kind: 'goal' }, { id: 't', text: 'Short answers', kind: 'tone' }];
+    expect(groupLines(old, true).map((g) => g.label)).toEqual(['Goal', 'Day limits', 'Injuries you mentioned', 'Preferences', 'Travel', 'Tone', 'Added by you', 'From your conversations']);
+    expect(groupLines(old, false).map((g) => g.label)).toEqual(['Goal', 'Day limits', 'Niggles to plan around', 'Preferences', 'Travel', 'Note', 'From your conversations']);
+    expect([shownCount(old, true), shownCount(old, false)]).toEqual([8, 7]);
+    expect(savedWords(new Date(2025, 11, 8, 12).getTime() / 1000)).toBe('Saved 8 Dec 2025');
   });
 });
 

@@ -41,6 +41,9 @@ through, because it is usually true; here it is checked against what this turn a
 nothing proposed, a sentence that says a proposal was made or is waiting for Confirm is held back (kind
 "phantom"). An offer ("I'll propose it", "Want me to save it?") is not one.
 
+Either way (Dec 22) the model is told once (`made_up`, chat_pilot's PHANTOM_NUDGE and CLAIM_NUDGE), so what
+the runner asked for can still become a card. Before, only a made-up proposal was sent back.
+
 A claim whose verb maps to a write the thread already confirmed and read back
 (`confirmed`) is a report of that change and is allowed; STRICT = True flags every
 completed-write sentence instead. The guard lives here, not in domain/, so the
@@ -62,11 +65,11 @@ for _verbs, _tools in (
     (("saved", "created", "made", "built", "added", "joined", "uploaded"),
      ("create_workout", "create_strength_workout", "create_plan", "join_crew")),
     (("scheduled", "put", "sent", "pushed", "booked", "queued"),
-     ("schedule_workout", "create_workout", "create_plan", "move_session")),
-    (("moved", "rescheduled", "shifted", "swapped"), ("move_session", "schedule_workout")),
-    (("updated", "changed", "edited", "adjusted", "renamed", "replaced"), ("update_workout", "update_crew", "count_run")),
+     ("schedule_workout", "create_workout", "create_plan", "move_session", "change_several")),
+    (("moved", "rescheduled", "shifted", "swapped"), ("move_session", "schedule_workout", "change_several")),
+    (("updated", "changed", "edited", "adjusted", "renamed", "replaced"), ("update_workout", "update_crew", "count_run", "change_several")),
     (("deleted", "removed", "cancelled", "canceled", "unscheduled", "left"),
-     ("delete_workout", "remove_plan", "unschedule_workout", "leave_crew")),
+     ("delete_workout", "remove_plan", "unschedule_workout", "leave_crew", "change_several")),
 ):
     for _v in _verbs:
         VERB_TOOLS[_v] = frozenset(_tools)
@@ -117,7 +120,11 @@ PHANTOM = re.compile(
     r"|\b(?:it's|it is|that's|that is|this is|they're|they are|is|are)\s+(?:now\s+|just\s+)*waiting\s+(?:for|on)\s+"
     r"(?:your|you to)\s+(?:confirm|save|tap|ok|go-ahead)"
     r"|\b(?:on|in) the card (?:above|below)\b"
-    r"|\buntil you tap (?:it|confirm|save)\b", re.I)
+    r"|\buntil you tap (?:it|confirm|save)\b"
+    # Dec 22: the card said to be there, and the runner told to tap it.
+    r"|\b(?:the|your|a) (?:confirm )?card(?:'s| is)\s+(?:now\s+)?(?:ready|up|there|waiting|below|above)\b"
+    r"|\bready for you to (?:confirm|save|tap)\b"
+    r"|^\W*(?:just\s+|now\s+)?(?:tap|hit|press) (?:confirm|save)\b", re.I)
 
 # A hedge in the clause: an offer, a proposal, a condition, a negation. Read per clause.
 HEDGE = re.compile(
@@ -125,6 +132,7 @@ HEDGE = re.compile(
     r"|\bsuggest|\bwould\b|\bcould\b"
     r"|\bcan\b|\bwill\b|'ll\b|\bonce you\b|\bif you\b|\bwhen you\b|\bafter you\b"
     r"|\bconfirm\b|\btap\b|\bwaiting\b|\?|\bwant me to\b|\bshall i\b|\bnot yet\b|\bnothing has\b|\bhaven't\b|\bhasn't\b"
+    r"|\btr(?:y|ied|ying) to\b|\b(?:may|might) (?:already )?have\b"
     r"|\bdidn't\b|\bwon't\b|\bunless\b|\bnot\b|\bnever\b|\bcan't\b|\bcouldn't\b|\bno change\b|\bnothing\b", re.I)
 
 # A clause ends at a comma, semicolon, dash or one of these joining words.
@@ -283,6 +291,8 @@ class StreamGuard:
         self.pending = False
         self.buf = ""
         self.claims: list[Claim] = []
+        # Set once the model was told a sentence of its was made up; how many claims there were by then.
+        self._told_at: int | None = None
         # Whether tool-call text was cut from the reply (scrub_leak).
         self.leaked = False
 
@@ -322,7 +332,29 @@ class StreamGuard:
         """Whether a proposal was claimed that no write tool made (so there is no card)."""
         return any(c.kind == "phantom" for c in self.claims)
 
+    @property
+    def made_up(self) -> bool:
+        """Whether a change was claimed, proposed or made, with no card behind it: none made this turn, none
+        still waiting from before, and none Garmin took that just couldn't be read back."""
+        return bool(self.claims) and not self.proposed() and not self.pending \
+            and not any(VERB_TOOLS.get(c.verb, frozenset()) & self.accepted for c in self.claims)
+
+    @property
+    def told(self) -> bool:
+        return self._told_at is not None
+
+    @told.setter
+    def told(self, value: bool) -> None:
+        self._told_at = len(self.claims) if value else None
+
+    @property
+    def claimed_again(self) -> bool:
+        """Whether it claimed a change again after being told."""
+        return self._told_at is not None and len(self.claims) > self._told_at
+
     def closing(self) -> str | None:
+        if self.told and self.proposed() and not self.claimed_again:
+            return None  # told once, it made the proposal: its card and its own words say so
         real = [c for c in self.claims if c.kind != "phantom"]
         if not real:
             # Only a claimed proposal: none was made, or the model made it once told (its card is there).

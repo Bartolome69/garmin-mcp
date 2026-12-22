@@ -15,6 +15,9 @@ What has to hold:
   holds, Intervals.icu unreachable; a cancel records the provider's error word;
 - the account's first use and its deletion say intervals, not a Garmin route,
   and carry account_provider; Garmin accounts keep their labels;
+- every step says which watch it is for (watch), or "not_picked": the list's Connect
+  buttons send watch_picked, the last pick wins, and Garmin's own sign-in carries
+  the same signup_id and watch, so one funnel covers every device;
 - no email, athlete id or provider words in any of it.
 
     .venv/bin/python tests/signup_analytics_test.py
@@ -35,7 +38,9 @@ sys.path.insert(0, str(ROOT))
 
 from tests import intervals_signup_test as su  # noqa: E402  (the stand-in, the app and the sign-up helpers)
 
-from garmin_mcp import analytics, hosted, provider_signup, store  # noqa: E402
+from garminconnect import GarminConnectAuthenticationError  # noqa: E402
+
+from garmin_mcp import analytics, hosted, provider_signup, store, watch_picker  # noqa: E402
 from garmin_mcp.providers import intervals  # noqa: E402
 
 base, check, failures = su.base, su.check, su.failures
@@ -47,6 +52,104 @@ EMAIL = "funnel-runner@example.com"
 def since(mark: int, event: str | None = None) -> list[dict]:
     time.sleep(0.3)  # events go out on threads
     return [e for e in SENT[mark:] if event is None or e["event"] == event]
+
+
+class FakeGarmin:
+    """Garmin's sign-in for the password form: "wrong" is refused, anything else gets in."""
+
+    def __init__(self, password: str) -> None:
+        self.password, self.client = password, self
+
+    def login(self, tokenstore=None):
+        if self.password == "wrong":
+            raise GarminConnectAuthenticationError("Authentication failed (401 Unauthorized).")
+        return None, None
+
+    def dumps(self) -> str:
+        return json.dumps({"di_token": "t"})
+
+
+def garmin_steps(claude_id: str) -> None:
+    """Garmin first with no pick, a change of mind, a password sign-in, and a watch the app knew."""
+    def props(mark: int, event: str) -> dict:
+        found = since(mark, event)
+        return found[-1]["properties"] if found else {}
+
+    c = su.client()
+    c.get("/connect?intervals=cadence-77")
+    flow, _ = su.start(claude_id, su.CLAUDE)
+    q = quote(flow)
+    mark = len(SENT)
+    c.get(f"/connect?flow={q}")
+    signup = c.cookies.get(provider_signup.FUNNEL_COOKIE, "")
+    shown = since(mark, "sign_in_shown")
+    check("Garmin's sign-in shown first: not_picked, the sign-up id as a property only, no pick counted",
+          shown and shown[-1]["distinct_id"] == "anonymous" and shown[-1]["properties"].get("signup_id") == signup
+          and shown[-1]["properties"].get("watch") == "not_picked" and not since(mark, "watch_picked"),
+          json.dumps(shown)[:400])
+
+    c.get(f"/connect/pick/coros?flow={q}")
+    mark = len(SENT)
+    c.get(f"/connect?flow={q}&pick=1")
+    check("back to the list after COROS: not_picked again", props(mark, "watch_picker_shown").get("watch") == "not_picked")
+    mark = len(SENT)
+    r = c.get(f"/connect/pick/garmin?flow={q}")
+    c.get(r.headers["location"])
+    picks = since(mark, "watch_picked")
+    check("Garmin picked instead: one watch_picked, and Garmin's sign-in shown for garmin",
+          len(picks) == 1 and picks[0]["properties"].get("watch") == "garmin"
+          and picks[0]["properties"].get("route") == "garmin"
+          and props(mark, "sign_in_shown").get("watch") == "garmin", json.dumps(picks)[:300])
+
+    check("an unknown watch is a 404 and isn't counted",
+          c.get(f"/connect/pick/nokia?flow={q}").status_code == 404 and len(since(mark, "watch_picked")) == 1)
+
+    mark = len(SENT)
+    page = c.get(f"/connect?flow={q}&pick=1").text
+    r = c.get(f"/connect/pick/suunto?flow={q}")
+    p = props(mark, "watch_picked")
+    check("a device that isn't open: I want this on the list, counted as coming_soon, and a page that says so",
+          "I want this" in page and "Coming soon" in page and r.status_code == 200 and "Suunto isn&rsquo;t open yet" in r.text
+          and "&amp;pick=1" in r.text and p.get("watch") == "suunto" and p.get("route") == "coming_soon", json.dumps(p)[:300])
+    check("nothing is counted once the request has run out",
+          su.client().get("/connect/pick/coros?flow=gone").headers.get("location", "").endswith("&pick=1"))
+    c.get(f"/connect/pick/garmin?flow={q}")
+
+    real = hosted.build_client
+    hosted.build_client = lambda **kw: FakeGarmin(kw.get("password") or "")
+    try:
+        mark = len(SENT)
+        c.post("/connect", data={"flow": flow, "email": "garmin-funnel@example.com", "password": "wrong"})
+        c.post("/connect", data={"flow": flow, "email": "garmin-funnel@example.com", "password": "right"})
+    finally:
+        hosted.build_client = real
+    for event in ("sign_in_started", "sign_in_failed", "sign_in_succeeded", "connector_connected"):
+        p = props(mark, event)
+        check(f"{event} (Garmin): same signup_id, watch garmin",
+              p.get("signup_id") == signup and p.get("watch") == "garmin", json.dumps(p)[:300])
+    joined = [e for e in since(mark, "$identify") if e["properties"].get("$anon_distinct_id") == signup]
+    check("no $identify of the sign-up id on Garmin's path (it keeps its website visitor's)", not joined)
+    flow2, _ = su.start(claude_id, su.CLAUDE)
+    mark = len(SENT)
+    c.get(f"/connect?flow={quote(flow2)}")
+    check("the next sign-up in that browser gets a new id",
+          SIGNUP_ID.fullmatch(props(mark, "sign_in_shown").get("signup_id", "")) is not None
+          and props(mark, "sign_in_shown")["signup_id"] != signup)
+
+    for watch in ("coros", "garmin"):
+        known = su.client()
+        known.get("/connect?intervals=cadence-77")
+        known.cookies.set(watch_picker.WATCH_COOKIE, watch)
+        mark = len(SENT)
+        known.get(f"/connect?flow={quote(flow2)}")
+        p = props(mark, "watch_picked")
+        check(f"{watch} already known to the app: watch_picked from the app",
+              p.get("watch") == watch and p.get("picked_from") == "app", json.dumps(p)[:300])
+    known.cookies.set(watch_picker.WATCH_COOKIE, "suunto")
+    mark = len(SENT)
+    known.get(f"/connect?flow={quote(flow2)}")
+    check("a Suunto owner shown the list because Suunto isn't on: the list says suunto, no pick",
+          props(mark, "watch_picker_shown").get("watch") == "suunto" and not since(mark, "watch_picked"))
 
 
 def main() -> int:
@@ -66,8 +169,9 @@ def main() -> int:
 
     flow, verifier = su.start(claude_id, su.CLAUDE)
     mark = len(SENT)
-    c.get(f"/connect?flow={quote(flow)}")
-    c.get(f"/connect/watch/coros?flow={quote(flow)}")
+    c.get(f"/connect?flow={quote(flow)}&pick=1")
+    r = c.get(f"/connect/pick/coros?flow={quote(flow)}")
+    c.get(r.headers["location"])
     code, state = su.to_intervals(c, flow)
     steps = {e["event"]: e for e in since(mark)}
     wanted = ("intervals_offer_shown", "watch_picker_shown", "watch_guide_shown", "intervals_sign_in_started")
@@ -75,6 +179,14 @@ def main() -> int:
           all(steps.get(n, {}).get("distinct_id") == signup and steps[n]["properties"].get("signup_id") == signup
               for n in wanted), {n: steps.get(n, {}).get("distinct_id") for n in wanted})
     check("the guide still says which watch", steps.get("watch_guide_shown", {}).get("properties", {}).get("watch") == "coros")
+
+    check("the list itself is not_picked; the pick says coros, through intervals, from the list",
+          steps["watch_picker_shown"]["properties"].get("watch") == "not_picked"
+          and steps.get("watch_picked", {}).get("distinct_id") == signup
+          and {k: steps["watch_picked"]["properties"].get(k) for k in ("watch", "route", "picked_from", "signup_id")}
+          == {"watch": "coros", "route": "intervals", "picked_from": "list", "signup_id": signup},
+          json.dumps(steps.get("watch_picked"))[:400])
+    check("sign-in started carries the pick", steps["intervals_sign_in_started"]["properties"].get("watch") == "coros")
 
     mark = len(SENT)
     r = su.back(c, state)
@@ -84,14 +196,28 @@ def main() -> int:
           json.dumps(approved)[:300])
     who = (store.provider_users("intervals", "i42") or [""])[0]
     mark = len(SENT)
-    r = c.post("/intervals/consent", data={"consent": su.consent_of(r.text), "decision": "allow", "email": EMAIL})
+    check("a new account is asked how they heard about Daash", "How did you hear about Daash?" in r.text)
+    r = c.post("/intervals/consent", data={"consent": su.consent_of(r.text), "decision": "allow", "email": "nope",
+                                           "heard": "reddit"})
+    check("a mistyped email keeps the answer, and sends none yet",
+          'value="reddit" checked' in r.text and not since(mark, "heard_from"))
+    r = c.post("/intervals/consent", data={"consent": su.consent_of(r.text), "decision": "allow", "email": EMAIL,
+                                           "heard": "chatgpt", "ai_prompt": "coach for my watch"})
     check("Allow: back to Claude", r.status_code == 303 and r.headers.get("location", "").startswith(su.CLAUDE))
     account_id = analytics.distinct_id(store.get_user(who).email_hash)
+    heard = since(mark, "heard_from")
+    check("heard_from: once, under the account, with the device",
+          len(heard) == 1 and heard[0]["distinct_id"] == account_id
+          and {k: heard[0]["properties"].get(k) for k in ("answer", "ai_prompt", "watch", "signup_id")}
+          == {"answer": "chatgpt", "ai_prompt": "coach for my watch", "watch": "coros", "signup_id": signup},
+          json.dumps(heard)[:400])
+    check("... and kept with the other answers", any(row["answer"] == "chatgpt" for row in store.heard_from_rows(0)))
     connected = since(mark, "connector_connected")
     check("connector_connected: the account's own id, the same signup_id, intervals throughout",
           connected and connected[-1]["distinct_id"] == account_id
           and connected[-1]["properties"].get("signup_id") == signup
           and connected[-1]["properties"].get("login_route") == "intervals"
+          and connected[-1]["properties"].get("watch") == "coros"
           and connected[-1]["properties"].get("account_provider") == "intervals", json.dumps(connected)[:400])
     identify = [e for e in since(mark, "$identify") if e["distinct_id"] == account_id]
     check("one $identify joins the sign-up id to the account, with no email",
@@ -102,13 +228,15 @@ def main() -> int:
     check("the sign-up id cookie is cleared once connected",
           f'{provider_signup.FUNNEL_COOKIE}=""' in set_cookie or f"{provider_signup.FUNNEL_COOKIE}=;" in set_cookie,
           set_cookie)
+    check("... and the pick's cookie with it", f'{provider_signup.PICKED_COOKIE}=""' in set_cookie, set_cookie)
     c.cookies.delete(provider_signup.FUNNEL_COOKIE)
+    c.cookies.delete(provider_signup.PICKED_COOKIE)
     access = su.token_for(r.headers["location"], claude_id, su.CLAUDE, verifier)
     check("the account works (Claude's token is its)", su.subject_of(access) == who)
 
     print("a second sign-up in that browser starts afresh")
     flow2, _ = su.start(claude_id, su.CLAUDE)
-    r = c.get(f"/connect?flow={quote(flow2)}")
+    r = c.get(f"/connect?flow={quote(flow2)}&pick=1")
     fresh = r.cookies.get(provider_signup.FUNNEL_COOKIE, "")
     check("a new sign-up id, not the spent one", bool(SIGNUP_ID.fullmatch(fresh)) and fresh != signup, fresh)
 
@@ -162,6 +290,9 @@ def main() -> int:
           and declined[-1]["distinct_id"] == other_id, json.dumps(declined)[:300])
     check("an odd error word is not passed on as it is",
           provider_signup._code("You said <b>no</b>", "other") == "other")
+
+    print("which watch, step by step (Dec 22)")
+    garmin_steps(claude_id)
 
     print("first use and deletion are labelled intervals")
     app_token = secrets.token_urlsafe(24)

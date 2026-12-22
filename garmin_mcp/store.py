@@ -3843,10 +3843,12 @@ def add_coach_note(person: str, text: str, source: str, cap: int, kind: str | No
                                 "VALUES (?, ?, ?, ?, ?, ?)", (person, _seal(text), source, now, now, kind)).lastrowid)
 
 
-def change_coach_note(person: str, note_id: int, text: str, source: str) -> bool:
+def change_coach_note(person: str, note_id: int, text: str, source: str, kind: str | None = None) -> bool:
+    """One line's new words; its kind too when one is given, else it keeps its own."""
     with _connect() as conn:
-        return conn.execute("UPDATE coach_notes SET text_enc = ?, source = ?, updated_at = ? WHERE id = ? AND person = ?",
-                            (_seal(text), source, int(time.time()), note_id, person)).rowcount > 0
+        return conn.execute("UPDATE coach_notes SET text_enc = ?, source = ?, updated_at = ?, kind = COALESCE(?, kind) "
+                            "WHERE id = ? AND person = ?",
+                            (_seal(text), source, int(time.time()), kind, note_id, person)).rowcount > 0
 
 
 def delete_coach_note(person: str, note_id: int) -> bool:

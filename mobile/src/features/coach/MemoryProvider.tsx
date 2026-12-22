@@ -6,12 +6,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { sampleData } from '../../data/sample';
 import { useDb } from '../../db/DbContext';
-import type { KnownAnswer, KnownLine } from './api';
+import type { KnownAnswer, KnownLine, PlanKnown } from './api';
 import { memoryItemsStore, moveToServer, oneLine, sqlMemoryStore, type LeftItem, type MemoryKind, type MemoryStore } from './memory';
 import { phoneLeftovers, simulatedMemoryFull } from './simMemory';
 import { CoachApiContext, defaultCoachApi } from './source';
 
-/** What an Add came to: kept, or the server's words for why not. */
+/** What an Add or an Edit came to: kept, or the server's words for why not. */
 export type AddOutcome = { ok: true } | { ok: false; message: string; code?: string };
 
 export type MemoryContext = {
@@ -21,9 +21,15 @@ export type MemoryContext = {
   failed: boolean;
   /** The phone's older items that didn't fit, and why. */
   left: LeftItem[];
+  /** What the coach takes from the plan (Dec 22); null until read. */
+  plan: PlanKnown | null;
   /** Read the list again (You's screen, on open). */
   refresh: () => Promise<void>;
+  /** Read the plan's facts: You's screen, never at launch (it reads the plan). */
+  refreshPlan: () => Promise<void>;
   add: (kind: MemoryKind | null, text: string, moved?: boolean) => Promise<AddOutcome>;
+  /** A line's new words, typed by the runner (Dec 22); its kind too when one is given. */
+  change: (id: string, kind: MemoryKind | null, text: string) => Promise<AddOutcome>;
   forget: (id: string) => Promise<void>;
   forgetLeft: (id: string) => Promise<void>;
   /** Clear memory: true when the server cleared it. */
@@ -46,6 +52,7 @@ export function MemoryProvider({ children, store: given, clock = Date.now }: {
     [given, db]); // eslint-disable-line react-hooks/exhaustive-deps
   const [lines, setLines] = useState<KnownLine[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [plan, setPlan] = useState<PlanKnown | null>(null);
   const [left, setLeft] = useState<LeftItem[]>([]);
   const live = useRef(true);
   useEffect(() => () => { live.current = false; }, []);
@@ -55,6 +62,12 @@ export function MemoryProvider({ children, store: given, clock = Date.now }: {
     if (!api.knows) return;
     try { took(await api.knows()); } catch { if (live.current) setFailed(true); }
   }, [api, took]);
+
+  const refreshPlan = useCallback(async () => {
+    const read = api.planKnows ? await api.planKnows().catch(() => null) : null;
+    // What was read before stands when this read fails.
+    if (live.current) setPlan((was) => (read && !read.failed ? read : was && !was.failed ? was : { rows: [], failed: true }));
+  }, [api]);
 
   // Launch: the phone's older items up first (once each; offline, next launch), then the list.
   useEffect(() => {
@@ -68,12 +81,23 @@ export function MemoryProvider({ children, store: given, clock = Date.now }: {
   }, [api, store]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const value = useMemo<MemoryContext>(() => ({
-    lines, failed, left, refresh,
+    lines, failed, left, plan, refresh, refreshPlan,
     add: async (kind, text, moved) => {
       const words = oneLine(text);
       if (!words || !api.addLine) return { ok: false, message: 'Say what to remember, in one short line.', code: 'empty' };
       try {
         took(await api.addLine(words, kind, moved));
+        return { ok: true };
+      } catch (err) {
+        const e = err as { code?: string; message?: string };
+        return e.code ? { ok: false, message: e.message ?? TROUBLE, code: e.code } : { ok: false, message: TROUBLE };
+      }
+    },
+    change: async (id, kind, text) => {
+      const words = oneLine(text);
+      if (!words || !api.changeLine) return { ok: false, message: 'Say what to remember, in one short line.', code: 'empty' };
+      try {
+        took(await api.changeLine(id, words, kind));
         return { ok: true };
       } catch (err) {
         const e = err as { code?: string; message?: string };
@@ -98,7 +122,7 @@ export function MemoryProvider({ children, store: given, clock = Date.now }: {
       await store.clear().catch(() => {});
       return true;
     },
-  }), [lines, failed, left, refresh, api, store, took]);
+  }), [lines, failed, left, plan, refresh, refreshPlan, api, store, took]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -617,12 +617,29 @@ exports[`Follow-up chips and the run's feel under the latest reply (Dec 18) on i
           <View
             style={
               {
+                "alignItems": "center",
                 "flexDirection": "row",
+                "flexWrap": "wrap",
                 "gap": 8,
-                "marginLeft": -10,
+                "marginLeft": 0,
               }
             }
           >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                {
+                  "color": "#A6A59F",
+                  "fontFamily": "Geist-Medium",
+                  "fontSize": 12,
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
+              }
+            >
+              Did this help?
+            </Text>
             <View
               accessibilityLabel="Helpful"
               accessibilityRole="button"
@@ -659,10 +676,15 @@ exports[`Follow-up chips and the run's feel under the latest reply (Dec 18) on i
                 {
                   "alignItems": "center",
                   "backgroundColor": "transparent",
+                  "borderColor": "#3A3936",
                   "borderRadius": 22,
-                  "height": 44,
+                  "borderWidth": 1,
+                  "flexDirection": "row",
+                  "gap": 6,
                   "justifyContent": "center",
-                  "width": 44,
+                  "minHeight": 44,
+                  "minWidth": 44,
+                  "paddingHorizontal": 14,
                 }
               }
               testID="thumb-up"
@@ -680,10 +702,24 @@ exports[`Follow-up chips and the run's feel under the latest reply (Dec 18) on i
                     "width": 17,
                   }
                 }
-                tint={4293059035}
-                tintColor="#E2E1DB"
+                tint={4294243310}
+                tintColor="#F4F3EE"
                 type="monochrome"
               />
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  {
+                    "color": "#F4F3EE",
+                    "fontFamily": "Geist-Regular",
+                    "fontSize": 15,
+                    "fontWeight": "normal",
+                    "lineHeight": 21,
+                  }
+                }
+              >
+                Yes
+              </Text>
             </View>
             <View
               accessibilityLabel="Not helpful"
@@ -721,10 +757,15 @@ exports[`Follow-up chips and the run's feel under the latest reply (Dec 18) on i
                 {
                   "alignItems": "center",
                   "backgroundColor": "transparent",
+                  "borderColor": "#3A3936",
                   "borderRadius": 22,
-                  "height": 44,
+                  "borderWidth": 1,
+                  "flexDirection": "row",
+                  "gap": 6,
                   "justifyContent": "center",
-                  "width": 44,
+                  "minHeight": 44,
+                  "minWidth": 44,
+                  "paddingHorizontal": 14,
                 }
               }
               testID="thumb-down"
@@ -742,10 +783,24 @@ exports[`Follow-up chips and the run's feel under the latest reply (Dec 18) on i
                     "width": 17,
                   }
                 }
-                tint={4293059035}
-                tintColor="#E2E1DB"
+                tint={4294243310}
+                tintColor="#F4F3EE"
                 type="monochrome"
               />
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  {
+                    "color": "#F4F3EE",
+                    "fontFamily": "Geist-Regular",
+                    "fontSize": 15,
+                    "fontWeight": "normal",
+                    "lineHeight": 21,
+                  }
+                }
+              >
+                No
+              </Text>
             </View>
           </View>
         </View>
@@ -2041,7 +2096,9 @@ exports[`The Coach on ios, dark one thread: older days collapsed, today with its
           <View
             style={
               {
+                "alignItems": "center",
                 "flexDirection": "row",
+                "flexWrap": "wrap",
                 "gap": 8,
                 "marginLeft": -10,
               }

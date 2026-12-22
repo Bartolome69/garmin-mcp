@@ -15,8 +15,11 @@
 //   GET  /app/api/chat/memory     what the coach knows: {lines: [{id, text, kind, source, updated_at}], max_lines, max_chars}
 //                                 (kind: goal, days, injury, preferences, travel, tone, note, or null). The list,
 //                                 Add, Forget and Clear answer with the Coach off too (Training preferences).
+//   GET  /app/api/chat/memory/plan  what the coach takes from the plan (Dec 22): {rows: [{key, label, text}], failed}
 //   POST /app/api/chat/memory/add {text, kind?, moved?}: a line the runner typed (or the phone's older memory
 //                                 moved up); refused 400/409 with {code: empty | too_long | duplicate | full | kind}
+//   POST /app/api/chat/memory/{id}  {text, kind?}: a line's new words (Dec 22), no kind keeps the line's own; refused
+//                                 like add, or 404 {code: missing} when it has gone
 //   DELETE /app/api/chat/memory/{id}   forget one line (You); answers the lines left
 //   DELETE /app/api/chat/memory   Clear memory: every line goes
 //   POST /app/api/chat/memory/save     {id}: Save a proposed line or race target (tool update_coach_notes or
@@ -51,10 +54,18 @@ export type ThreadAnswer = { messages: ServerMessage[]; starters: string[] };
 export type SendBody = { text: string; starter?: boolean; followup?: string; context?: ContextTag | null };
 export type Decision = 'decline' | 'applied';
 /** One line of what the coach knows, with what it's about when it says (the coach's own lines have no kind). */
-export type KnownLine = { id: string; text: string; kind?: MemoryKind | null };
+export type KnownLine = {
+  id: string; text: string; kind?: MemoryKind | null;
+  /** When it was last saved, in seconds. */
+  savedAt?: number;
+  /** An injury line over four weeks old: asked about until it's kept again or forgotten (Dec 22). */
+  check?: boolean;
+};
+/** What the coach takes from the plan (Dec 22): the goal, the next race, the running days, in the server's words. No rows and not failed is no plan. */
+export type PlanKnown = { rows: { key: string; label: string; text: string }[]; failed: boolean };
 export type KnownAnswer = { lines: KnownLine[]; maxLines: number };
 /** Why the server refused a line (POST /memory/add). */
-export type LineRefusal = 'empty' | 'too_long' | 'duplicate' | 'full' | 'kind';
+export type LineRefusal = 'empty' | 'too_long' | 'duplicate' | 'full' | 'kind' | 'missing';
 
 /** Why a reply was marked down: the four words the server keeps, and what the runner reads on each chip. */
 export type ReplyReason = 'wrong' | 'too_generic' | 'too_long' | 'didnt_answer';
@@ -84,6 +95,10 @@ export interface CoachApi {
    * a refusal throws an ApiError whose `code` is a LineRefusal.
    */
   addLine?(text: string, kind: MemoryKind | null, moved?: boolean): Promise<KnownAnswer>;
+  /** Change a line's words, and what it's about when `kind` is given (Dec 22). Refused like addLine. */
+  changeLine?(id: string, text: string, kind: MemoryKind | null): Promise<KnownAnswer>;
+  /** What the coach takes from the plan (Dec 22), read apart from the lines: it reads the plan. */
+  planKnows?(): Promise<PlanKnown>;
   /** Clear memory: every line goes. */
   clearLines?(): Promise<KnownAnswer>;
   /** Save a proposed line or race target (isNoteTool): Daash keeps it, nothing goes to the watch. */
@@ -95,10 +110,11 @@ export interface CoachApi {
   saveFeel?(activityId: string, level: FeelLevel, note: string, where: 'run' | 'coach'): Promise<RunFeel>;
 }
 
-type ServerLines = { lines?: { id: number | string; text: string; kind?: string | null }[]; max_lines?: number };
+type ServerLines = { lines?: { id: number | string; text: string; kind?: string | null; updated_at?: number; check?: boolean }[]; max_lines?: number };
 const kindOf = (k: unknown): MemoryKind | null => (MEMORY_KINDS as string[]).includes(k as string) ? k as MemoryKind : null;
 const known = (a: ServerLines): KnownAnswer => ({
-  lines: (a.lines ?? []).filter((l) => typeof l.text === 'string').map((l) => ({ id: String(l.id), text: l.text, kind: kindOf(l.kind) })),
+  lines: (a.lines ?? []).filter((l) => typeof l.text === 'string').map((l) => ({ id: String(l.id), text: l.text, kind: kindOf(l.kind),
+    ...(l.updated_at ? { savedAt: l.updated_at } : {}), ...(l.check ? { check: true } : {}) })),
   maxLines: a.max_lines ?? 12,
 });
 
@@ -184,6 +200,11 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
     knows: async () => known(await getJson<ServerLines>(`${CHAT}/memory`)),
     forgetLine: async (id) => known(await deleteJson<ServerLines>(`${CHAT}/memory/${encodeURIComponent(id)}`)),
     addLine: async (text, kind, moved) => known(await postJson<ServerLines>(`${CHAT}/memory/add`, { text, ...(kind ? { kind } : {}), ...(moved ? { moved: true } : {}) })),
+    changeLine: async (id, text, kind) => known(await postJson<ServerLines>(`${CHAT}/memory/${encodeURIComponent(id)}`, { text, ...(kind ? { kind } : {}) })),
+    planKnows: async () => {
+      const a = await getJson<Partial<PlanKnown>>(`${CHAT}/memory/plan`);
+      return { rows: a.rows ?? [], failed: !!a.failed };
+    },
     clearLines: async () => known(await deleteJson<ServerLines>(`${CHAT}/memory`)),
     keep: (id) => postJson(`${CHAT}/memory/save`, { id: Number(id) }),
     handoff: async (id, target) => { await postJson(`${CHAT}/handoff`, { id: Number(id), target }); },

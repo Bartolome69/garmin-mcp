@@ -37,7 +37,7 @@ import { TextLink } from '../../ui/TextLink';
 import type { WatchState } from '../today/model';
 import type { DiffSession, Proposal } from '../watch/model';
 import { MEDICAL } from '../watch/proposals';
-import { inPlanFor, isNoteTool, type CoachLink, type CoachMessage, type ContextTag, type DiffDays, type FeelLevel, type Followup, type HandoffTarget, type RunFeel, type ThreadRow } from './model';
+import { askingReply, inPlanFor, isNoteTool, type CoachLink, type CoachMessage, type ContextTag, type DiffDays, type FeelLevel, type Followup, type HandoffTarget, type RunFeel, type ThreadRow } from './model';
 import { FeelInput } from './FeelInput';
 import { composerHeight, composerMaxHeight } from './composer';
 import { replyRuns, replyWords } from './words';
@@ -106,19 +106,28 @@ function Tag({ tag }: { tag: ContextTag }) {
 }
 
 /** Thumbs: plain 44 pt icons, no ring; the chosen one is drawn in the text colour on a quiet tile. */
-function Thumb({ up, on, onPress }: { up: boolean; on: boolean; onPress: () => void }) {
-  const { derived } = useTheme();
+function Thumb({ up, on, words, onPress }: { up: boolean; on: boolean; words?: string; onPress: () => void }) {
+  const { colors, derived } = useTheme();
+  // With words it is a pill, on the reply that asks "Did this help?"; without, the plain icon.
+  const pill = { minWidth: MIN_TOUCH, minHeight: MIN_TOUCH, flexDirection: 'row', gap: 6, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.line } as const;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={up ? 'Helpful' : 'Not helpful'} accessibilityState={{ selected: on }}
       testID={up ? 'thumb-up' : 'thumb-down'} onPress={onPress}
-      style={{ width: MIN_TOUCH, height: MIN_TOUCH, borderRadius: MIN_TOUCH / 2, alignItems: 'center', justifyContent: 'center',
+      style={{ ...(words ? pill : { width: MIN_TOUCH, height: MIN_TOUCH }), borderRadius: MIN_TOUCH / 2, alignItems: 'center', justifyContent: 'center',
         backgroundColor: on ? derived.band : 'transparent' }}>
-      <Icon name={up ? 'thumbUp' : 'thumbDown'} tone={on ? 'text' : 'text2'} />
+      <Icon name={up ? 'thumbUp' : 'thumbDown'} tone={on || words ? 'text' : 'text2'} />
+      {words ? <Text variant="t15">{words}</Text> : null}
     </Pressable>
   );
 }
 
-const Reply = memo(function Reply({ m, actions }: { m: CoachMessage; actions: CoachActions }) {
+/** The list the Coach points to by name (chat_pilot.PROMPT, Dec 22): a reply or a settled note that names it links to it. */
+const KNOWS = 'What the coach knows';
+const KnowsLink = ({ id, actions }: { id: string; actions: CoachActions }) => (
+  <TextLink label={KNOWS} testID={`knows-link-${id}`} hint="Opens the list, to see and edit it" onPress={() => actions.editMemory(id)} />
+);
+
+const Reply = memo(function Reply({ m, asks, actions }: { m: CoachMessage; asks: boolean; actions: CoachActions }) {
   const { colors } = useTheme();
   const streaming = m.status === 'streaming';
   const note = flagWords(m.flags ?? []);
@@ -153,6 +162,7 @@ const Reply = memo(function Reply({ m, actions }: { m: CoachMessage; actions: Co
           ))}
         </View>
       ) : null}
+      {!streaming && m.text.toLowerCase().includes(KNOWS.toLowerCase()) ? <KnowsLink id={m.id} actions={actions} /> : null}
       {m.error ? (
         <View style={{ gap: 6 }}>
           <View accessible accessibilityLabel={m.error} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
@@ -165,9 +175,11 @@ const Reply = memo(function Reply({ m, actions }: { m: CoachMessage; actions: Co
       {(m.status === 'done' || m.status === 'partial') && !/^local:/.test(m.id) ? (
         // Thumbs on every reply. The chosen one stays lit (kept with the thread, and the server's rating wins once it sends one).
         // A thumbs-down is sent at once, then asks what was wrong in a small sheet (chips and a note), which can be skipped.
-        <View style={{ flexDirection: 'row', gap: 8, marginLeft: -10 }}>
-          <Thumb up on={m.feedback === 'up'} onPress={() => actions.feedback(m.id, 'up')} />
-          <Thumb up={false} on={m.feedback === 'down'} onPress={() => { actions.feedback(m.id, 'down'); actions.whyDown?.(m.id); }} />
+        // The latest reply asks in words until it is rated (Dec 22), as on the web; the rest keep the plain icons.
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginLeft: asks ? 0 : -10 }}>
+          {asks ? <Text variant="t12" tone="muted">Did this help?</Text> : null}
+          <Thumb up on={m.feedback === 'up'} words={asks ? 'Yes' : undefined} onPress={() => actions.feedback(m.id, 'up')} />
+          <Thumb up={false} on={m.feedback === 'down'} words={asks ? 'No' : undefined} onPress={() => { actions.feedback(m.id, 'down'); actions.whyDown?.(m.id); }} />
         </View>
       ) : null}
     </View>
@@ -273,9 +285,10 @@ const ProposalNote = memo(function ProposalNote({ m, card, actions }: { m: Coach
       ) : (
         <Text variant="t12" tone="muted" testID={`proposal-status-${m.id}`}>
           {m.status === 'declined' ? 'Not now · nothing changed' : m.status === 'expired' ? 'This proposal expired. Ask again for a new one.'
-            : m.status === 'done' ? (note ? 'Saved' : 'Done') : m.status === 'failed' ? 'Not made. Nothing changed.' : note ? 'Saving' : 'Being made now'}
+            : m.partial ? 'Partly done' : m.status === 'done' ? (note ? 'Saved' : 'Done') : m.status === 'failed' ? 'Not made. Nothing changed.' : note ? 'Saving' : 'Being made now'}
         </Text>
       )}
+      {!pending && m.tool === 'update_coach_notes' ? <KnowsLink id={m.id} actions={actions} /> : null}
     </View>
   );
 }, (a, b) => a.m === b.m && a.actions === b.actions && sameCard(a.card, b.card));
@@ -446,6 +459,8 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
     if (!starter) setText('');
   };
 
+  const asking = streaming || searching || filter ? null : askingReply(rows);
+
   const renderRow = ({ item: r }: { item: ThreadRow }) => {
     if (r.kind === 'earlier') {
       return (
@@ -460,7 +475,7 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
     if (r.kind === 'day') return <Text testID="coach-day" variant="label" accessibilityRole="header" style={{ alignSelf: 'center', paddingVertical: 4 }} numeric>{r.label}</Text>;
     const m = r.m;
     if (m.role === 'user') return <Question m={m} actions={actions} blocked={blocked} />;
-    if (m.role === 'assistant') return <Reply m={m} actions={actions} />;
+    if (m.role === 'assistant') return <Reply m={m} asks={m.id === asking} actions={actions} />;
     if (m.role === 'memory') return <MemoryNote m={m} actions={actions} />;
     if (m.role === 'handoff') return <HandoffNote m={m} actions={actions} />;
     return <ProposalNote m={m} card={cards[m.id] ?? NO_CARD} actions={actions} />;

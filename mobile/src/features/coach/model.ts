@@ -58,6 +58,8 @@ export type CoachMessage = {
   memoryId?: string | null;
   /** A proposed change's days, before and after (Dec 8): session names, [] for a rest day. */
   diff?: DiffDays | null;
+  /** Some of a list of changes were made and some weren't (Dec 22): the card's words say which. */
+  partial?: boolean;
   /** A plan Coach doesn't build (Dec 8, role handoff): its two buttons. */
   handoff?: Handoff | null;
   /**
@@ -83,6 +85,17 @@ export const FEEL_LEVELS: readonly { level: FeelLevel; label: string }[] = [
   { level: 'very_hard', label: 'Very hard' },
 ];
 export const FEEL_NOTE_MAX = 140;
+
+/** The reply that asks "Did this help?": the last one, finished and not rated yet, until the runner writes again. */
+export function askingReply(rows: ThreadRow[]): string | null {
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const r = rows[i];
+    if (r.kind !== 'message') continue;
+    if (r.m.role === 'user') return null;
+    if (r.m.role === 'assistant' && !/^local:/.test(r.m.id)) return r.m.status === 'done' && !r.m.feedback ? r.m.id : null;
+  }
+  return null;
+}
 
 /**
  * The latest reply's chips, and where: only when the last thing in the thread is that finished reply (or a card
@@ -146,6 +159,7 @@ export type ServerMessage = {
   workout?: WorkoutV1 | null;
   date?: string | null;
   diff?: DiffDays | null;
+  partial?: boolean;
   handoff?: Handoff | null;
   /** Dec 18: only on the latest reply, while nothing was written after it. */
   followups?: Followup[];
@@ -177,6 +191,7 @@ export function mergeThread(local: CoachMessage[], server: ServerMessage[]): Coa
       workout: s.workout ?? mine?.workout ?? null,
       date: s.date ?? mine?.date ?? null,
       diff: s.diff ?? (s.status === 'pending' ? mine?.diff : null) ?? null,
+      partial: s.partial === true,
       handoff: s.handoff ?? mine?.handoff ?? null,
       // The server sends chips and the feel only for its latest reply: what it says now stands.
       followups: Array.isArray(s.followups) ? s.followups : [],

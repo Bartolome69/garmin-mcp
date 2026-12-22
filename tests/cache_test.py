@@ -312,17 +312,122 @@ cache.clear()
 now = time.time()
 cache.put("r", "activities", "2026-12-15|2026-12-17", [{"activityId": 1}], cache.TODAY_S, now=now)
 cache.put("r", "activities", "2026-12-10|2026-12-16", [{"activityId": 1}], cache.YESTERDAY_S, now=now)
-cache.put("r", "activities", "2026-11-01|2026-11-30", [{"activityId": 0}], cache.OLDER_S, now=now)
+def back(days: int) -> str:
+    return (date.today() - timedelta(days=days)).isoformat()
+
+
+# The plan's weeks before last week, a list of their own kept a week: a run can sync that late (Dec 22).
+cache.put("r", "activities", f"{back(40)}|{back(13)}", [{"activityId": 2}], cache.OLDER_S, now=now)
+OLD = f"{back(80)}|{back(50)}"
+cache.put("r", "activities", OLD, [{"activityId": 0}], cache.OLDER_S, now=now)
 cache.put("r", "sleep", "2026-12-17", {"x": 1}, cache.TODAY_S, now=now)
 cache.put("r", "activity_splits", "1", {"x": 1}, None, now=now)
 cache.put("other", "activities", "2026-12-15|2026-12-17", [{"activityId": 9}], cache.TODAY_S, now=now)
 gone = cache.forget_recent("r")
 with cache._conn() as conn:
     left = {(u, k, key) for u, k, key in conn.execute("SELECT user_id, kind, key FROM garmin_cache")}
-check("today's and yesterday's activity lists go; older lists, other kinds and other people stay",
-      gone == 2 and left == {("r", "activities", "2026-11-01|2026-11-30"), ("r", "sleep", "2026-12-17"),
+check("the last weeks' activity lists go; older lists, other kinds and other people stay",
+      gone == 3 and left == {("r", "activities", OLD), ("r", "sleep", "2026-12-17"),
                              ("r", "activity_splits", "1"), ("other", "activities", "2026-12-15|2026-12-17")}, f"{gone} {left}")
 check("nobody to forget for is a no-op", cache.forget_recent(None) == 0)
+
+print("\nwhat a session remembers of a plan, saved between visits (Dec 22)")
+from garmin_mcp import session as session_mod  # noqa: E402
+
+cache.clear()
+
+
+class PlanGarmin:
+    def __init__(self) -> None:
+        self.reads: list = []
+        self.name = "Easy 8k"
+        self.client = self
+
+    def dumps(self) -> str:
+        return "{}"
+
+    def get_workout_by_id(self, wid):
+        self.reads.append(wid)
+        return {"workoutId": wid, "workoutName": self.name}
+
+    def get_scheduled_workouts(self, year, month):
+        self.reads.append((year, month))
+        return {"calendarItems": []}
+
+
+plan_garmin = PlanGarmin()
+
+
+def visit(owner: str = "s") -> session_mod.GarminSession:
+    s = session_mod.GarminSession(tokenstore="{}", owner=owner)
+    s._client = plan_garmin
+    return s
+
+
+def workout(s, ttl=cache.SAVED_S, wid=5):
+    return s.remembered(("workout", wid), ttl, lambda c: c.get_workout_by_id(wid))
+
+
+def older(seconds: int) -> None:
+    cache.settle()
+    with cache._conn() as conn:
+        conn.execute("UPDATE garmin_cache SET fetched_at = fetched_at - ?", (seconds,))
+
+
+first = visit()
+workout(first)
+this = date.today().replace(day=1)
+far = (this - timedelta(days=70))
+for day in (this, far):
+    first.remembered(("calendar", day.year, day.month), 60, lambda c, d=day: c.get_scheduled_workouts(d.year, d.month))
+older(12 * 3600)
+kept = {key for key, _, _ in cache.saved("s")}
+check("a workout and a past month are saved; this month, always read again, isn't",
+      kept == {("workout", 5), ("calendar", far.year, far.month)}, str(kept))
+plan_garmin.reads.clear()
+second = visit()
+check("a new session knows nothing until it recalls", not second.knows(("workout", 5), cache.SAVED_S))
+second.recall()
+check("then the plan's workouts cost no read", workout(second)["workoutName"] == "Easy 8k" and not plan_garmin.reads)
+check("and they are as old as they are: a caller wanting a fresh one still asks Garmin",
+      not second.knows(("workout", 5), 3600) and workout(second, 600) and plan_garmin.reads == [5], str(plan_garmin.reads))
+check("someone else's session recalls none of it", (lambda s: (s.recall(), s.peek(("workout", 5)))[1])(visit("t")) is None)
+
+older(12 * 3600)
+third = visit()
+third.recall()
+plan_garmin.name = "Easy 10k"  # edited in the Garmin app
+plan_garmin.reads.clear()
+third.refresh_later(("workout", 5), 86400, lambda c: c.get_workout_by_id(5))
+session_mod._refresher.submit(lambda: None).result()
+check("one read within the limit isn't refreshed", not plan_garmin.reads)
+check("an old one answers as it was", workout(third)["workoutName"] == "Easy 8k")
+third.refresh_later(("workout", 5), 3600, lambda c: c.get_workout_by_id(5))
+session_mod._refresher.submit(lambda: None).result()
+check("and is current by the next look", workout(third)["workoutName"] == "Easy 10k" and plan_garmin.reads == [5])
+
+third.forget()
+cache.settle()
+check("a write or a pull drops the saved copies too", cache.saved("s") == [] and third.peek(("workout", 5)) is None)
+workout(third)
+fourth = visit()
+fourth.forget()
+fourth.recall()
+check("a pull on a new session starts from Garmin, not from what was saved", fourth.peek(("workout", 5)) is None)
+
+
+def meanwhile(c):
+    fourth.forget()  # a write lands while this read is on its way
+    return c.get_workout_by_id(5)
+
+
+fourth.remembered(("workout", 5), 600, meanwhile)
+cache.settle()
+check("a read overtaken by a write isn't kept", fourth.peek(("workout", 5)) is None and cache.saved("s") == [])
+workout(fourth)
+cache.forget("s")
+cache.settle()
+check("deleting the account leaves nothing, a save on its way included", cache.saved("s") == [])
 
 print("\nthe disk watch")
 from garmin_mcp import memwatch  # noqa: E402

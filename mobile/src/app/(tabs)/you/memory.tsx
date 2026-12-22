@@ -15,12 +15,18 @@ export default function YouMemory() {
   const focused = useIsFocused();
   const coach = flags.coach_enabled;
   const insets = useScreenInsets();
-  const { refresh } = memory;
+  const { refresh, refreshPlan } = memory;
   useEffect(() => { if (focused) refresh(); }, [focused, refresh]);
+  useEffect(() => { if (focused) refreshPlan(); }, [focused, refreshPlan]);
   return (
     <>
       <Stack.Screen options={{ title: coach ? 'What the coach knows' : 'Training preferences' }} />
-      <MemoryView bottomInset={insets.bottom} lines={memory.lines} failed={memory.failed} left={memory.left} coach={coach} actions={{
+      <MemoryView bottomInset={insets.bottom} lines={memory.lines} failed={memory.failed} left={memory.left} plan={memory.plan} coach={coach} actions={{
+        openPlan: () => router.navigate('/plan'),
+        // The same words saved again: today's date, so it isn't asked about for another four weeks.
+        keep: (line) => { memory.change(line.id, null, line.text); },
+        example: (kind, text) => router.push({ pathname: '/you/memory-edit', params: { kind, text } }),
+        edit: (id) => router.push({ pathname: '/you/memory-edit', params: { id } }),
         forget: (id) => { memory.forget(id); },
         forgetLeft: (id) => { memory.forgetLeft(id); },
         add: () => router.push('/you/memory-edit'),

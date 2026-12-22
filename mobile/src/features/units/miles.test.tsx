@@ -115,7 +115,10 @@ describe(`Progress for a runner on miles on ${os}`, () => {
     const tile = screen.getByTestId('tile-longest');
     expect(tile).toHaveTextContent(new RegExp(`${(Math.round((km.km! / 1.609344) * 10) / 10)} mi`));
     expect(within(tile).queryByText(/km/)).toBeNull();
-    expect(screen.getByTestId('tile-week')).toHaveTextContent(/ mi/);
+    const avg = screen.getByTestId('tile-average');
+    expect(avg).toHaveTextContent(/\/mi/);
+    expect(screen.getByTestId('tile-average-diff')).toHaveTextContent(/^vs the 4 weeks before: \d+ s\/mi (quicker|slower)/);
+    expect(within(avg).queryByText(/km/)).toBeNull();
   });
   it('the volume chart is spoken in miles, and in km as before', () => {
     const v = vm().volume!;
@@ -126,19 +129,19 @@ describe(`Progress for a runner on miles on ${os}`, () => {
   });
   it('a tapped week is in miles, and the average the chart speaks is too', async () => {
     // #123: the readout above the chart, and the sentence the chart is named with.
-    const bare = { start: '2026-09-21', done: 52.34, planned: 41, current: false, up: false, target: null };
-    expect(volumeWeekText(bare)).toBe('Week of 21 Sep · 52.3 km of 41 planned');
-    expect(volumeWeekText({ ...bare, planned: null })).toBe('Week of 21 Sep · 52.3 km');
+    const bare = { start: '2026-09-21', done: 52.34, planned: 41, current: false, up: false, change: null, target: null };
+    expect(volumeWeekText(bare)).toBe('Week of 21 Sep · 52.3 km run of 41 planned');
+    expect(volumeWeekText({ ...bare, planned: null })).toBe('Week of 21 Sep · 52.3 km run');
     setUnits('mi');
-    expect(volumeWeekText(bare)).toBe('Week of 21 Sep · 32.5 mi of 25.5 planned');
-    expect(volumeWeekText({ ...bare, current: true, done: 44.5, planned: 49 })).toBe('This week · 27.7 mi so far of 30.4 planned');
+    expect(volumeWeekText(bare)).toBe('Week of 21 Sep · 32.5 mi run of 25.5 planned');
+    expect(volumeWeekText({ ...bare, current: true, done: 44.5, planned: 49, change: 10 })).toBe('This week · 27.7 mi run so far of 30.4 planned · plan +10% on last week');
     const spoken = unitText(volumeSpoken(vm().volume!));
     expect(spoken).toMatch(/Weekly miles/);
-    expect(spoken).toMatch(/Average \d+(\.\d+)? mi\./);
+    expect(spoken).toMatch(/Average \d+(\.\d+)? mi over \d+ weeks\./);
     expect(spoken).not.toMatch(/\bkm\b/);
     await render(<ThemeProvider><VolumeLegend v={vm().volume!} /></ThemeProvider>);
     // The legend is hidden from a screen reader: the chart's label already says the average.
-    expect(screen.getByText(/^Avg \d+(\.\d+)? mi$/, { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText(/^\d+(\.\d+)? mi to \d+(\.\d+)? mi: \d+-week avg to a 10% build$/, { includeHiddenElements: true })).toBeTruthy();
   });
 });
 

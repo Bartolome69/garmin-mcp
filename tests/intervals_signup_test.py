@@ -163,9 +163,16 @@ def main() -> int:
     check("the right word: says so, sets a cookie that isn't the word",
           r.status_code == 200 and "Intervals.icu sign-in is on" in r.text and cookie and "cadence-77" not in cookie)
     page = c.get(f"/connect?flow={quote(flow)}").text
-    check("in that browser, the Connect page asks for the watch: COROS to a guide, Garmin to Garmin, Suunto not on",
-          "Which device do you use?" in page and f'href="/connect/watch/coros?flow={quote(flow, safe="")}"' in page
-          and "watch=garmin" in page and "/intervals/signup" not in page and "Coming soon" in page, page[-1500:])
+    check("in that browser, Garmin's sign-in still comes first, with Use another device under it (pick=1)",
+          "Which device do you use?" not in page and "Use another device (COROS, Wahoo, Polar&hellip;)" in page
+          and f'/connect?flow={quote(flow, safe="")}&amp;pick=1' in page and "/intervals/signup" not in page, page[-1500:])
+    page = c.get(f"/connect?flow={quote(flow)}&pick=1").text
+    check("Use another device: the list, COROS to a guide, Garmin to Garmin, Suunto not on",
+          "Which device do you use?" in page and f'href="/connect/pick/coros?flow={quote(flow, safe="")}"' in page
+          and c.get(f"/connect/pick/coros?flow={quote(flow)}").headers.get("location")
+          == f"/connect/watch/coros?flow={quote(flow, safe='')}"
+          and c.get(f"/connect/pick/garmin?flow={quote(flow)}").headers.get("location")
+          == f"/connect?flow={quote(flow, safe='')}&watch=garmin" and "/intervals/signup" not in page and "Coming soon" in page, page[-1500:])
     guide = c.get(f"/connect/watch/coros?flow={quote(flow)}").text
     check("the COROS guide: continue, or make an account, connect COROS, tick Upload planned workouts; not Strava",
           f'href="/intervals/signup?flow={quote(flow, safe="")}"' in guide and "Connect your COROS" in guide
@@ -180,6 +187,45 @@ def main() -> int:
           and client().get(f"/connect/watch/coros?flow={quote(flow)}").status_code == 404)
     check("another browser still sees nothing",
           "Which device do you use?" not in client().get(f"/connect?flow={quote(flow)}").text)
+
+    print("a watch the app already knows (daash_watch cookie from daash.run's ?device=)")
+    from garmin_mcp import watch_picker
+
+    q = quote(flow, safe="")
+    c.cookies.set(watch_picker.WATCH_COOKIE, "coros")
+    before = len(base.SENT)
+    r = c.get(f"/connect?flow={quote(flow)}")
+    check("COROS remembered: straight to the COROS guide, no list",
+          r.status_code == 303 and r.headers.get("location") == f"/connect/watch/coros?flow={q}",
+          f"{r.status_code} {r.headers.get('location')}")
+    check("... counted as watch_remembered with the watch",
+          any(e["event"] == "watch_remembered" and e["properties"].get("watch") == "coros"
+              for e in base.SENT[before:]))
+    guide = c.get(f"/connect/watch/coros?flow={quote(flow)}").text
+    check("the guide's 'Choose another device' asks for the list (pick=1)",
+          f'href="/connect?flow={q}&amp;pick=1"' in guide)
+    page = c.get(f"/connect?flow={quote(flow)}&pick=1").text
+    check("pick=1 shows the list whatever the cookie says", "Which device do you use?" in page)
+    c.cookies.set(watch_picker.WATCH_COOKIE, "garmin")
+    page = c.get(f"/connect?flow={quote(flow)}").text
+    check("Garmin remembered: Garmin's sign-in, no list, a way back to the list",
+          "Which device do you use?" not in page and f"/connect?flow={q}&amp;pick=1" in page, page[-800:])
+    c.cookies.set(watch_picker.WATCH_COOKIE, "suunto")
+    r = c.get(f"/connect?flow={quote(flow)}")
+    check("Suunto remembered but its sign-up isn't on here: the list, as before",
+          r.status_code == 200 and "Which device do you use?" in r.text)
+    c.cookies.set(watch_picker.WATCH_COOKIE, "nokia")
+    r = c.get(f"/connect?flow={quote(flow)}")
+    check("an unknown watch in the cookie is ignored: Garmin first, as with none",
+          r.status_code == 200 and "Which device do you use?" not in r.text and "Use another device" in r.text)
+    other = client()
+    other.cookies.set(watch_picker.WATCH_COOKIE, "coros")
+    r = other.get(f"/connect?flow={quote(flow)}")
+    check("COROS remembered in a browser not invited: no jump, Garmin's page as before",
+          r.status_code == 200 and "Which device do you use?" not in r.text)
+    check("no flow: the cookie changes nothing",
+          c.get("/connect").status_code == 200)
+    c.cookies.delete(watch_picker.WATCH_COOKIE)
     check("the Suunto invite word doesn't turn Intervals.icu on (separate cookies)",
           intervals_signup.INVITE_COOKIE != "daash_suunto")
     check("offer shown is counted per provider",
@@ -214,7 +260,7 @@ def main() -> int:
     check("the code was swapped with the secret and the PKCE verifier",
           STAND_IN.token_forms[-1].get("client_secret") == "s3cret" and STAND_IN.token_forms[-1].get("code_verifier"))
     check("the Allow page: Intervals.icu approved, names Claude, asks for the email",
-          "Intervals.icu approved. Claude will be able to read your activities" in r.text and "name=email" in r.text,
+          "Intervals.icu approved. Claude can read your activities" in r.text and "name=email" in r.text,
           r.text[-600:])
     consent = consent_of(r.text)
     r = c.post("/intervals/consent", data={"consent": consent, "decision": "allow",
@@ -347,7 +393,18 @@ def main() -> int:
     check("a new athlete from a browser no longer invited: nothing made, revoked at Intervals.icu",
           "open yet" in r.text and not store.provider_users("intervals", "i99") and STAND_IN.revoked, r.text[-300:])
     settings("open")
-    check("open: everyone sees it", "/connect/watch/coros" in client().get(f"/connect?flow={quote(flow)}").text)
+    check("open: everyone sees it", "/connect/pick/coros" in client().get(f"/connect?flow={quote(flow)}&pick=1").text)
+    settings("open", "cadence-77")
+    for word in ("cadence-77", "an-older-word"):
+        r = client().get(f"/connect?intervals={word}")
+        check(f"open: an invite link shared earlier ({word}) still leads to Intervals.icu, not Garmin's sign-in",
+              r.status_code == 200 and "Intervals.icu sign-in is on" in r.text and "Garmin password" not in r.text
+              and "Use another device" in r.text)
+    asked = client().get(f"/connect?flow={quote(flow)}", headers={"Cookie": "daash_watch=list"}).text
+    check("the app's Use another device (daash_watch=list): the list at once, not Garmin's sign-in again",
+          "Which device do you use?" in asked and "Garmin password" not in asked)
+    check("open: /connect with no word is Garmin's sign-in, as before",
+          "Intervals.icu sign-in is on" not in client().get("/connect").text)
     settings("invite", "cadence-77")
 
     print("what an Intervals.icu account reads")
