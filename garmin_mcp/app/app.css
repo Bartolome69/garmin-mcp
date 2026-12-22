@@ -1100,6 +1100,14 @@ body.kb nav.tabs { display: none; }
 .chat-bar .field { flex: 1; min-width: 0; height: auto; min-height: 44px; max-height: 140px; padding: 11px 14px; resize: none; font: inherit; font-size: 16px; line-height: 1.35; }
 .chat-bar .pill { flex-shrink: 0; }
 body.desk .chat-bar { bottom: 0; padding-bottom: 16px; }
+/* Daash Pro (Dec 21): the free messages left, a quiet line over the box; and the card in the refusal's place. */
+.chat-left { max-width: 528px; margin: 0 auto 8px; font-size: 13px; text-align: center; }
+.chat-left[hidden] { display: none; }
+body.desk .chat-left { max-width: 720px; }
+.pro-card .stack-8 > .pill { width: 100%; justify-content: center; }
+.pro-benefits { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14.5px; line-height: 1.4; }
+.pro-quiet { font-size: 12.5px; }
+.pro-row .mini-btn { flex-shrink: 0; text-decoration: none; }
 body.desk .chat-bar-in, body.desk .chat-wrap { max-width: 720px; margin-left: auto; margin-right: auto; width: 100%; }
 body.desk[data-screen="chat"] main { padding-bottom: 120px; }
 

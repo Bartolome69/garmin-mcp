@@ -5318,8 +5318,11 @@ async def stripe_webhook(request: Request) -> Response:
     """
     from . import stripe_hook
 
-    secret = os.environ.get(stripe_hook.SECRET_ENV, "").strip()
-    if not secret:
+    # Dec 21: optionally a second endpoint's secret too (STRIPE_WEBHOOK_SECRET_TEST), Stripe test mode's endpoint
+    # for the same address, so a Daash Pro test-card run needs no swap of the live secret.
+    secrets_ = [s for s in (os.environ.get(stripe_hook.SECRET_ENV, "").strip(),
+                            os.environ.get(stripe_hook.TEST_SECRET_ENV, "").strip()) if s]
+    if not secrets_:
         return JSONResponse({"error": "Not set up."}, status_code=503)
     try:
         length = int(request.headers.get("content-length") or 0)
@@ -5330,7 +5333,7 @@ async def stripe_webhook(request: Request) -> Response:
     body = await request.body()
     if len(body) > stripe_hook.MAX_BODY:
         return JSONResponse({"error": "Too large."}, status_code=413)
-    if not stripe_hook.verify(body, request.headers.get("stripe-signature"), secret):
+    if not any(stripe_hook.verify(body, request.headers.get("stripe-signature"), secret) for secret in secrets_):
         return JSONResponse({"error": "Bad signature."}, status_code=400)
     try:
         event = json.loads(body)

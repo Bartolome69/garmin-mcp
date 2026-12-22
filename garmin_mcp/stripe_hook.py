@@ -23,6 +23,13 @@ address or message. Only the fields read below are ever looked at.
 
 A checkout without a reference (a signed-out tap) is still counted, under
 the anonymous id, with nothing set on anyone.
+
+Dec 21: Daash Pro (pro.py) shares this endpoint. A checkout whose Payment Link
+metadata says plan=pro_monthly / pro_yearly is Pro: it goes to
+pro_subscriptions and sends pro_subscribed, never to supporters. A
+subscription event whose id is a Pro subscription's is handled as Pro before
+anything here looks at supporters, and one whose price is a Pro price never
+touches supporters. Back Daash is otherwise exactly as it was.
 """
 
 from __future__ import annotations
@@ -34,11 +41,13 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Mapping
 
-from . import analytics, store, support
+from . import analytics, pro, store, support
 
 log = logging.getLogger(__name__)
 
 SECRET_ENV = "STRIPE_WEBHOOK_SECRET"
+# Optional: Stripe test mode's own endpoint for the same address (a Daash Pro test-card run).
+TEST_SECRET_ENV = "STRIPE_WEBHOOK_SECRET_TEST"
 # Stripe's own default: a signature older (or newer) than this is refused, so a captured
 # delivery can't be replayed later.
 TOLERANCE = 300
@@ -120,7 +129,7 @@ def handle(event: Mapping[str, Any], now: int | None = None) -> str:
         created = event.get("created") if isinstance(event.get("created"), int) else now
         if kind_of in PAID_EVENTS:
             return _paid(obj, created, now)
-        return _subscription(kind_of, obj, now)
+        return _subscription(kind_of, obj, now, created)
     except Exception:
         # Let Stripe retry: forget the id, and say nothing of the payload in the log.
         store.release_stripe_event(event_id)
@@ -132,6 +141,9 @@ def _paid(session: Mapping[str, Any], created: int, now: int) -> str:
     if session.get("payment_status") == "unpaid":
         # A payment that clears later sends checkout.session.async_payment_succeeded then.
         return "unpaid"
+    pro_plan = pro.checkout_plan(session)
+    if pro_plan:
+        return pro.paid(session, pro_plan, created, now)
     mode = session.get("mode")
     kind = {"payment": "beer", "subscription": "monthly"}.get(mode)
     if kind is None:
@@ -162,8 +174,14 @@ def _paid(session: Mapping[str, Any], created: int, now: int) -> str:
     return "paid"
 
 
-def _subscription(kind_of: str, sub: Mapping[str, Any], now: int) -> str:
+def _subscription(kind_of: str, sub: Mapping[str, Any], now: int, created: int | None = None) -> str:
     sub_id = sub.get("id") if isinstance(sub.get("id"), str) else None
+    pro_row = store.pro_subscription(subscription=sub_id) if sub_id else None
+    if pro_row is not None:
+        return pro.subscription_changed(kind_of, sub, pro_row, now if created is None else created, now)
+    if pro.plan_for_price(pro.subscription_price(sub)):
+        # A Pro subscription we haven't seen the checkout for (yet): never a supporter's.
+        return "unknown"
     before = store.supporter(subscription=sub_id) if sub_id else None
     if before is None:
         # A subscription we never saw a checkout for (no reference, or bought before this existed).

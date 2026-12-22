@@ -240,6 +240,9 @@ describe('serverCoachApi against the pilot’s shapes', () => {
   it('maps the pilot’s answers: 401 signed out, 429 an ordinary error with the server’s words (there is no limit state), 404 no Coach, 400 its words', async () => {
     await expect(api(streamOf([], 401)).send({ text: 'Hi' }, () => {})).rejects.toBeInstanceOf(NotSignedIn);
     await expect(api(streamOf([], 429, { error: 'x', code: 'cap' })).send({ text: 'Hi' }, () => {})).rejects.toEqual(new ApiError('x', 429, false));
+    // Daash Pro (Dec 21): the server's 402 pro_required is the same ordinary error, its words shown as they are.
+    const used = 'You’ve used your free Coach messages. Your earlier conversations are still here, and Daash in Claude and ChatGPT stays free.';
+    await expect(api(streamOf([], 402, { error: used, code: 'pro_required' })).send({ text: 'Hi' }, () => {})).rejects.toEqual(new ApiError(used, 402, false));
     await expect(api(streamOf([], 404, { error: 'Not found' })).send({ text: 'Hi' }, () => {})).rejects.toBeInstanceOf(CoachUnavailable);
     const empty = api(streamOf([], 400, { error: 'Type a message first.', code: 'empty' })).send({ text: '' }, () => {});
     await expect(empty).rejects.toEqual(new ApiError('Type a message first.', 400, false));

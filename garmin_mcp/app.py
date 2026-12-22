@@ -2964,7 +2964,12 @@ PWA_EVENTS: dict[str, dict[str, Any]] = {
     # Dec 9: a workout sent from the web builder, from Plan's New workout or a Coach card's Edit first,
     # and whether anything was changed in it. Nothing about the workout itself.
     "workout_built": {"source": ("plan", "coach"), "edited": bool},
+    # Dec 21: Daash Pro (pro.py). The Pro card drawn, on Coach or from the You row; a checkout button tapped.
+    "pro_paywall_viewed": {"source": ("coach", "you")},
+    "pro_checkout_started": {"plan": ("monthly", "yearly"), "source": ("coach", "you")},
 }
+# Daash Pro's two: only while Pro is on, under the person's opaque id alone (no masked account on them).
+PRO_EVENTS = ("pro_paywall_viewed", "pro_checkout_started")
 # Dec 15 (BAR-75): the native app's launch funnel. Every property is required and must be one of
 # its known words; an unknown event, a missing word or an unknown one is refused (400), never
 # trimmed into something sendable. Nothing a runner typed or picked, no workout, no health value.
@@ -2998,6 +3003,26 @@ def _track(event: str, properties: Mapping[str, Any] | None = None, user_token: 
         return
     analytics.capture(event, user.email_hash or token, {
         "account": user.email_masked, **dict(properties or {})})
+
+
+async def _pro_event(name: str, said: Mapping[str, Any]) -> Response:
+    """pro_paywall_viewed / pro_checkout_started: known words only, and nothing at all while Pro is off."""
+    from . import analytics, official, pro
+
+    keep = {key: said.get(key) for key, allowed in PWA_EVENTS[name].items() if said.get(key) in allowed}
+    if len(keep) != len(PWA_EVENTS[name]):
+        return _json({"error": "Unknown value."}, 400)
+    token = official.current()
+    if pro.mode() == "off" or not token:
+        return _json({"ok": True})
+    user = await store.store_async(store.get_user, token)
+    if user is None:
+        return _json({"ok": True})
+    person = user.email_hash or token
+    analytics.capture(name, person, keep)
+    if name == "pro_checkout_started":
+        await store.store_async(pro.note_checkout, token, person, keep["plan"])
+    return _json({"ok": True})
 
 
 def _note_support_click(token: str | None, kind: str, placement: str) -> None:
@@ -3250,7 +3275,18 @@ async def api_crew(request: Request) -> Response:
 @mcp.custom_route(API_PREFIX + "you", methods=["GET"])
 @_safe
 async def api_you(request: Request) -> Response:
-    return _json(await you_payload())
+    payload = await you_payload()
+    # Dec 21: Daash Pro's row, in the web app only (no prices or checkout links in the native apps), and only
+    # while Pro is on and this account is eligible.
+    from . import official, pro
+
+    token = official.current() or ""
+    if token and pro.mode() != "off" and _platform(request) == "pwa":
+        user = await store.store_async(store.get_user, token)
+        found = await store.store_async(pro.view, token, (user.email_hash if user and user.email_hash else None) or token)
+        if found:
+            payload["pro"] = found
+    return _json(payload)
 
 
 @mcp.custom_route(API_PREFIX + "you/times", methods=["POST"])
@@ -3382,6 +3418,8 @@ async def api_event(request: Request) -> Response:
             _track("plan_handoff_opened", drop_empty({"assistant": to, "screen": screen,
                                                       "race": said.get("race") if said.get("race") in (*RACE_WORDS, "other", "none") else None}))
         return _json({"ok": True})
+    if name in PRO_EVENTS:
+        return await _pro_event(name, said)
     if name in PWA_EVENTS:
         # Nov 26 (pwa-v2): install, permission, opens and notification taps, in known words only.
         keep = {}

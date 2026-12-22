@@ -3463,6 +3463,23 @@ function youRow(r, d, i) {
   return `<div class="${cls}">${inner}</div>`;
 }
 
+// Daash Pro's row (Dec 21): the plan and Manage subscription for Pro; for an eligible free account, a row that
+// opens the Pro card. Only when the server sent a pro object.
+function proYouRow(p) {
+  if (!p) return "";
+  if (p.status === "pro") {
+    return `<section class="stack-8"><div class="card" style="overflow:hidden"><div class="you-row first pro-row">
+      <span class="grow"><span style="font-size:15px;font-weight:500">Daash Pro</span>
+        <span class="meta" style="font-size:12.5px;line-height:1.4">${esc(PRO_PLAN_NAMES[p.plan] || "Active")}${p.plan ? ` · ${PRO_PRICES[p.plan] || ""}` : ""}</span></span>
+      ${p.portal ? `<a class="mini-btn" href="${esc(p.portal)}" target="_blank" rel="noopener" data-pro-manage>Manage subscription</a>` : ""}</div></div></section>`;
+  }
+  const said = p.status === "taste" && typeof p.left === "number"
+    ? `${p.left} free Coach message${p.left === 1 ? "" : "s"} left` : "Coach chat with no free-message limit";
+  return `<section class="stack-8"><div class="card" style="overflow:hidden"><button class="you-row first" data-you="pro">
+      <span class="grow"><span style="font-size:15px;font-weight:500">Daash Pro</span>
+        <span class="meta" style="font-size:12.5px;line-height:1.4">${esc(said)}</span></span>${ICON.right(16, "var(--muted)")}</button></div></section>`;
+}
+
 function youView(d) {
   return `<header style="display:flex;align-items:center;gap:12px"><span class="avatar">${esc(d.initial)}</span>
       <span class="stack-tight" style="gap:2px;min-width:0"><h1 class="headline">${esc(d.name)}</h1>${d.since ? `<span class="meta">${esc(d.since)}</span>` : ""}</span></header>
@@ -3482,6 +3499,7 @@ function youView(d) {
     ${d.groups.some((g) => g.title === "Account") ? "" : appearanceRow() + pushRow(d)}
     ${CHAT ? `<section class="stack" id="you-knows" style="gap:14px" aria-label="What the coach knows"><h2 class="section-title" style="margin:0">What the coach knows</h2>
       <div class="stack-8" id="you-knows-plan">${knowsPlanView(null)}</div><div class="stack-8" id="you-knows-told">${knowsView(null)}</div></section>` : ""}
+    ${proYouRow(d.pro)}
     ${d.support ? `<section class="stack-8"><div class="card" style="overflow:hidden"><button class="you-row first" data-you="back">
       <span class="grow"><span style="font-size:15px;font-weight:500">Back Daash 🍺</span>
         <span class="meta" style="font-size:12.5px;line-height:1.4">${esc(d.support.line)}</span></span>${ICON.right(16, "var(--muted)")}</button></div></section>` : ""}
@@ -3869,6 +3887,7 @@ async function showYou() {
           }
           if (b.dataset.you === "feedback") return feedbackSheet();
           if (b.dataset.you === "back") return backSheet(d.support);
+          if (b.dataset.you === "pro") return proSheet(d.pro);
           if (b.dataset.you === "pair") return pairSheet();
           if (b.dataset.you === "push") {
             if (PWA && !pushIsOn()) return pushAsk("you");
@@ -5594,7 +5613,106 @@ async function askFeatures() {
 // from and what it's about, sent with it; dropped once the box is emptied. focus: put the
 // cursor in the box at the next draw (after Ask the coach).
 const CS = { loaded: false, messages: [], starters: [], busy: false, error: null, last: null, drawn: 0,
-  draft: "", ask: null, focus: false };
+  draft: "", ask: null, focus: false, pro: null, paywall: false, proWait: null };
+
+// -- Daash Pro (Dec 21) -------------------------------------------------------------------------
+// Only when the server sends a pro object (DAASH_PRO on, this account eligible, the web app): Coach's free
+// messages, then £4.99/month or £49/year through Stripe's Payment Links. The MCP connector stays free.
+// Stripe sends the browser back to /app/?pro=success#/coach; the webhook can land after that, so the pro
+// object is asked for again a few times over about 20 seconds.
+const PRO_PRICES = { monthly: "£4.99/month", yearly: "£49/year" };
+// The checkout buttons. £49 a year is a little over 2 months' worth less than 12 at £4.99 (£59.88).
+const PRO_LABELS = { monthly: "£4.99/month", yearly: "£49/year · 2 months free" };
+const PRO_PLAN_NAMES = { monthly: "Monthly", yearly: "Yearly" };
+const PRO_RECHECK_MS = [1500, 3000, 5000, 8000, 12000, 20000];
+if (new URLSearchParams(location.search).get("pro") === "success") {
+  CS.proWait = "waiting";
+  history.replaceState(null, "", location.pathname + (location.hash || "#/coach"));
+}
+
+function proLeftText() {
+  const p = CS.pro;
+  if (!p || p.status !== "taste" || typeof p.left !== "number" || p.left > 3) return "";
+  return `${p.left} free Coach message${p.left === 1 ? "" : "s"} left`;
+}
+
+// The Pro card: on Coach in place of the refusal, and in a sheet from the You row. Only what is true of Pro.
+// What Pro gives, as three short lines, true for the account's own source (Dec 22): workouts reach a Garmin watch,
+// go on an Intervals.icu calendar, or (Suunto, Polar) can't be sent to a watch at all.
+function proBenefits(p) {
+  const src = (p && p.source) || "";
+  const reads = src === "intervals" ? "Reads your runs, sleep, HRV and training load from Intervals.icu automatically"
+    : src === "suunto" ? "Reads your live Suunto runs, sleep and training load automatically"
+    : src === "polar" ? "Reads your live Polar runs, sleep and Nightly Recharge automatically"
+    : "Reads your live Garmin runs, sleep, HRV, and training load automatically";
+  const acts = src === "intervals" ? "Adjusts your week and puts workouts on your Intervals.icu calendar"
+    : src === "suunto" || src === "polar" ? "Adjusts your week around how you're really doing"
+    : "Adjusts your week and sends workouts straight to your watch";
+  return [reads, acts, "Keeps your full coaching history in one place (up to 30 messages a day)"];
+}
+
+function proCardBody(p, source) {
+  const links = (p && p.links) || {};
+  const buttons = ["monthly", "yearly"].filter((plan) => links[plan]).map((plan, i) =>
+    `<a class="pill tall ${i ? "" : "light"}" href="${esc(links[plan])}" rel="noopener" data-pro-plan="${plan}" data-pro-source="${source}">${PRO_LABELS[plan]}</a>`).join("");
+  return `<span class="kicker">Daash Pro</span>
+    <span class="strong" id="${source === "you" ? "sheet-title" : "pro-title"}" style="font-size:17px;font-weight:700">${source === "coach" ? "You've used your free Coach messages" : "Coach with Daash Pro"}</span>
+    <ul class="pro-benefits">${proBenefits(p).map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
+    ${source === "coach" ? '<span class="meta pro-quiet">Your earlier conversations stay here.</span>' : ""}
+    ${buttons ? `<div class="stack-8">${buttons}</div>` : ""}
+    <span class="meta">Cancel any time.</span>`;
+}
+
+function proCard() {
+  return `<div class="card pad stack pro-card" role="region" aria-labelledby="pro-title">${proCardBody(CS.pro, "coach")}</div>`;
+}
+
+function proWaitCard() {
+  if (!CS.proWait) return "";
+  const said = CS.proWait === "waiting" ? "Thanks, setting up Pro…"
+    : CS.proWait === "done" ? "You're on Daash Pro. Thanks for backing Daash."
+    : "Thanks. Your payment went through, and Pro can take a minute to show. Open Coach again shortly.";
+  return `<div class="card pad stack-8 pro-wait" role="status"><span class="strong">${esc(said)}</span></div>`;
+}
+
+function proWire(root) {
+  root.querySelectorAll("[data-pro-plan]").forEach((a) => {
+    a.addEventListener("click", () => track("pro_checkout_started", { plan: a.dataset.proPlan, source: a.dataset.proSource }));
+  });
+}
+
+// Back from Stripe: ask again until the webhook has made them Pro, for about 20 seconds.
+async function proRecheck() {
+  const started = Date.now();
+  for (const at of PRO_RECHECK_MS) {
+    await new Promise((r) => setTimeout(r, Math.max(0, at - (Date.now() - started))));
+    let d;
+    try { d = await api("chat"); } catch (e) { continue; }
+    if (d.pro) CS.pro = d.pro;
+    if (d.pro && d.pro.status === "pro") {
+      CS.proWait = "done"; CS.paywall = false; CS.error = null;
+      cache.drop((k) => k === "you");
+      drawLog(); proLeftDraw();
+      return;
+    }
+  }
+  CS.proWait = "slow";
+  drawLog();
+}
+
+function proLeftDraw() {
+  const el = $("chat-left");
+  if (!el) return;
+  const t = proLeftText();
+  el.textContent = t;
+  el.hidden = !t;
+}
+
+function proSheet(p) {
+  track("pro_paywall_viewed", { source: "you" });
+  sheet(`<div class="stack pro-card">${proCardBody(p, "you")}</div>
+    <div class="pills"><button class="pill" data-close>Close</button></div>`, (holder) => proWire(holder));
+}
 
 async function showChat() {
   document.body.dataset.screen = "chat";
@@ -5607,7 +5725,14 @@ async function showChat() {
     const d = await api("chat");
     if (CS.busy) return;
     CS.messages = d.messages || []; CS.starters = d.starters || []; CS.loaded = true;
+    CS.pro = d.pro || null;
+    if (CS.pro && CS.pro.status === "pro") CS.paywall = false;
     if (document.body.dataset.screen === "chat") drawChat();
+    if (CS.proWait === "waiting" && !CS.proRechecking) {
+      CS.proRechecking = true;
+      if (CS.pro && CS.pro.status === "pro") { CS.proWait = "done"; cache.drop((k) => k === "you"); drawLog(); }
+      else proRecheck();
+    }
   } catch (e) {
     if (e instanceof SignedOut) return route();
     if (!CS.loaded) failed(e.message, showChat);
@@ -5753,9 +5878,9 @@ function chatLog() {
   const chips = !CS.messages.length && CS.starters.length
     ? `<div class="chat-empty stack"><span class="meta">Ask Coach about your training, or start with one of these.</span>
        <div class="chips">${CS.starters.map((s) => `<button type="button" class="pill chip-starter" data-starter="${esc(s)}">${esc(s)}</button>`).join("")}</div></div>` : "";
-  const error = CS.error ? `<div class="card amber pad stack-8 chat-error" role="alert"><span>${esc(CS.error.message)}</span>
+  const error = CS.paywall ? proCard() : CS.error ? `<div class="card amber pad stack-8 chat-error" role="alert"><span>${esc(CS.error.message)}</span>
     ${CS.error.retry ? '<button type="button" class="pill amber-line" data-act="retry">Try again</button>' : ""}</div>` : "";
-  return chips + items + error;
+  return chips + items + error + proWaitCard();
 }
 
 function drawChat() {
@@ -5765,7 +5890,7 @@ function drawChat() {
     <header class="section-head" style="align-items:center"><h1 class="headline">Coach</h1>
       <button type="button" class="pill" id="chat-new" style="height:36px;font-size:13.5px" ${CS.busy ? "disabled" : ""}>New conversation</button></header>
     <div class="chat-log" id="chat-log">${chatLog()}</div>
-    <form class="chat-bar" id="chat-form" autocomplete="off"><div class="chat-bar-in">
+    <form class="chat-bar" id="chat-form" autocomplete="off"><p class="chat-left meta" id="chat-left" ${proLeftText() ? "" : "hidden"}>${esc(proLeftText())}</p><div class="chat-bar-in">
       <textarea id="chat-input" class="field" rows="1" maxlength="2000" placeholder="Move a session, add a one-off, or check your data" aria-label="Message to Coach"></textarea>
       <button type="submit" class="pill light" id="chat-send" ${CS.busy ? "disabled" : ""}>${CS.busy ? "…" : "Send"}</button></div></form></div>`;
   const input = $("chat-input");
@@ -5822,6 +5947,8 @@ function drawLog() {
     const send = $("chat-send"), fresh_ = $("chat-new");
     if (send) { send.disabled = CS.busy; send.textContent = CS.busy ? "…" : "Send"; }
     if (fresh_) fresh_.disabled = CS.busy;
+    proLeftDraw();
+    if (CS.paywall) proWire(log);
     if (near) scrollChat();
   });
 }
@@ -5966,7 +6093,7 @@ function sseEvent(raw) {
 
 async function chatSend(text, starter, ask, followup) {
   if (CS.busy) return;
-  CS.busy = true; CS.error = null; CS.last = { text, starter, ask, followup };
+  CS.busy = true; CS.error = null; CS.paywall = false; CS.last = { text, starter, ask, followup };
   const mine = { id: "u" + Date.now(), role: "user", text, local: true, at: nowS() };
   const live = { id: "a" + Date.now(), role: "assistant", text: "", status: "streaming", label: "Thinking", local: true, at: nowS() };
   CS.messages.push(mine, live);
@@ -5993,7 +6120,14 @@ async function chatSend(text, starter, ask, followup) {
       while ((cut = buffer.indexOf("\n\n")) >= 0) {
         const { event, data } = sseEvent(buffer.slice(0, cut));
         buffer = buffer.slice(cut + 2);
-        if (event === "start") { mine.id = data.user_id; live.id = data.id; }
+        if (event === "start") {
+          mine.id = data.user_id; live.id = data.id;
+          // One of the free messages used (the server counted it as it saved it).
+          if (CS.pro && CS.pro.status === "taste" && typeof CS.pro.left === "number") {
+            CS.pro.left = Math.max(0, CS.pro.left - 1);
+            if (!CS.pro.left) CS.pro.status = "free";
+          }
+        }
         else if (event === "delta") { live.text += data.text || ""; live.label = null; }
         else if (event === "tool") live.label = data.label;
         else if (event === "pending") CS.messages.push({ id: data.id, role: "action", at: nowS(), text: data.text, status: "pending", tool: data.tool, diff: data.diff, workout: data.workout, date: data.date });
@@ -6014,6 +6148,21 @@ async function chatSend(text, starter, ask, followup) {
     live.local = false;
   } catch (e) {
     if (e instanceof SignedOut) { CS.busy = false; return route(); }
+    if (e.code === "pro_required") {
+      // Daash Pro (Dec 21): not sent. The message goes back in the box, and the Pro card takes the error's place.
+      CS.messages = CS.messages.filter((m) => m !== mine && m !== live);
+      CS.paywall = true;
+      if (CS.pro) { CS.pro.status = "free"; CS.pro.left = 0; }
+      else { try { CS.pro = (await api("chat")).pro || null; } catch (err) { /* the card still draws, without buttons */ } }
+      if (!starter) {
+        CS.draft = text;
+        const input = $("chat-input");
+        // Sized once the log has been drawn again, so the box grows to the whole message.
+        if (input && !input.value) { input.value = text; requestAnimationFrame(() => requestAnimationFrame(() => input.dispatchEvent(new Event("input")))); }
+      }
+      track("pro_paywall_viewed", { source: "coach" });
+      return;
+    }
     live.status = live.text ? "partial" : "failed";
     live.local = typeof live.id !== "number";
     const offline = !navigator.onLine;
