@@ -1,6 +1,6 @@
 // What the coach knows (Coach on) or Training preferences (Coach off) in You (build prompt, section 5.11;
 // boards P1-You-memory-on-ios, P1-You-prefs-off-ios; merged with the server's list Dec 6): the server's
-// lines under small headings by kind, each with Forget, a line added by hand, and with the Coach on
+// lines under small headings by kind, each with Edit (Dec 22) and Forget, a line added by hand, and with the Coach on
 // "Clear memory". The phone's older items that didn't fit the 12 lines are listed last as "Not saved yet",
 // each with Forget, so the runner chooses. Also its add sheet and Clear memory's confirm.
 import { useState } from 'react';
@@ -25,19 +25,29 @@ function List({ children, testID }: { children: React.ReactNode; testID?: string
   return <View testID={testID} style={{ borderRadius: layout.cardRadius, borderWidth: layout.cardBorder, borderColor: colors.line, backgroundColor: colors.surface, overflow: 'hidden' }}>{children}</View>;
 }
 
-/** One line with its Forget: the words take the width and wrap, never cut. */
-function LineRow({ id, text, label, first, muted, onForget }: {
-  id: string; text: string; label: string; first: boolean; muted?: boolean; onForget: () => void;
+/** A line's action, in words: at least 44 pt square. */
+function LineAct({ word, id, of, onPress }: { word: 'Edit' | 'Forget'; id: string; of: string; onPress: () => void }) {
+  return (
+    <Pressable testID={`memory-${word.toLowerCase()}-${id}`} accessibilityRole="button" accessibilityLabel={`${word} ${of}`} onPress={onPress}
+      style={({ pressed }) => ({ minHeight: MIN_TOUCH, minWidth: MIN_TOUCH, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+      <Text variant="t15" weight="semibold">{word}</Text>
+    </Pressable>
+  );
+}
+
+/** One line with its Edit and Forget: the words take the width and wrap, never cut. */
+function LineRow({ id, text, label, first, muted, onEdit, onForget }: {
+  id: string; text: string; label: string; first: boolean; muted?: boolean; onEdit?: () => void; onForget: () => void;
 }) {
   const { colors } = useTheme();
   return (
     <View testID={`memory-${id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 16, paddingRight: 8, paddingVertical: 6,
       minHeight: 56, borderTopWidth: first ? 0 : 1, borderTopColor: colors.line }}>
       <Text variant="t15" tone={muted ? 'text2' : 'text'} numeric style={{ flex: 1, minWidth: 0 }} accessibilityLabel={`${label}: ${text}`}>{text}</Text>
-      <Pressable testID={`memory-forget-${id}`} accessibilityRole="button" accessibilityLabel={`Forget ${label}: ${text}`} onPress={onForget}
-        style={({ pressed }) => ({ minHeight: MIN_TOUCH, minWidth: MIN_TOUCH, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
-        <Text variant="t15" weight="semibold">Forget</Text>
-      </Pressable>
+      <View style={{ flexDirection: 'row' }}>
+        {onEdit ? <LineAct word="Edit" id={id} of={`${label}: ${text}`} onPress={onEdit} /> : null}
+        <LineAct word="Forget" id={id} of={`${label}: ${text}`} onPress={onForget} />
+      </View>
     </View>
   );
 }
@@ -47,7 +57,7 @@ export function MemoryView({ lines, failed, left, coach, actions, bottomInset = 
   failed: boolean;
   left: LeftItem[];
   coach: boolean;
-  actions: { forget: (id: string) => void; forgetLeft: (id: string) => void; add: () => void; clear: () => void };
+  actions: { edit: (id: string) => void; forget: (id: string) => void; forgetLeft: (id: string) => void; add: () => void; clear: () => void };
   /** Android: the gesture bar's height, so the last row clears it. */
   bottomInset?: number;
 }) {
@@ -59,8 +69,8 @@ export function MemoryView({ lines, failed, left, coach, actions, bottomInset = 
     <ScrollView testID="memory" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: 16, paddingBottom: 16 + bottomInset, gap: layout.cardGap }}>
       <Text variant="t15" tone="muted">
-        {coach ? 'The coach reads these before every answer, ahead of Garmin’s estimates. Forget anything; nothing here changes your numbers.'
-          : 'Kept with your account. Forget anything; nothing here changes your numbers.'}
+        {coach ? 'The coach reads these before every answer, ahead of Garmin’s estimates. Edit or forget anything; nothing here changes your numbers.'
+          : 'Kept with your account. Edit or forget anything; nothing here changes your numbers.'}
       </Text>
       {!lines ? (
         <Text variant="t15" tone="text2" testID={failed ? 'memory-failed' : 'memory-loading'}>{failed ? KNOWS_FAILED : 'Loading.'}</Text>
@@ -70,7 +80,8 @@ export function MemoryView({ lines, failed, left, coach, actions, bottomInset = 
             <View key={g.key} testID={`memory-group-${g.key}`} style={{ gap: 8 }}>
               <View style={{ paddingHorizontal: 4 }}><SectionLabel>{g.label}</SectionLabel></View>
               <List>
-                {g.lines.map((l, n) => <LineRow key={l.id} id={l.id} text={l.text} label={g.label} first={!n} onForget={() => actions.forget(l.id)} />)}
+                {g.lines.map((l, n) => <LineRow key={l.id} id={l.id} text={l.text} label={g.label} first={!n}
+                  onEdit={() => actions.edit(l.id)} onForget={() => actions.forget(l.id)} />)}
               </List>
             </View>
           ))}
@@ -111,19 +122,22 @@ export function MemoryView({ lines, failed, left, coach, actions, bottomInset = 
   );
 }
 
-/** Add a line by hand: pick what it's about, say it in one line. The server's words say why one isn't kept. */
-export function MemoryEditSheet({ coach, defaultKind, onSave, onCancel }: {
+/** Add a line by hand, or edit one that's kept (`line`): pick what it's about, say it in one line. The server's words say why one isn't kept. */
+export function MemoryEditSheet({ coach, line, defaultKind, onSave, onCancel }: {
   coach: boolean;
+  /** The line being edited; none for a new one. */
+  line?: KnownLine | null;
   defaultKind?: MemoryKind;
-  onSave: (kind: MemoryKind, text: string) => Promise<string | null>;
+  /** kind null: the line has none and none was picked, so it stays as it is. */
+  onSave: (kind: MemoryKind | null, text: string) => Promise<string | null>;
   onCancel: () => void;
 }) {
   const { colors } = useTheme();
-  const [kind, setKind] = useState<MemoryKind>(defaultKind && kindLabel(defaultKind, coach) ? defaultKind : 'note');
-  const [text, setText] = useState('');
+  const [kind, setKind] = useState<MemoryKind | null>(line ? line.kind ?? null : defaultKind && kindLabel(defaultKind, coach) ? defaultKind : 'note');
+  const [text, setText] = useState(line?.text ?? '');
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const label = kindLabel(kind, coach) ?? 'Note';
+  const label = (kind && kindLabel(kind, coach)) ?? 'Note';
   const save = async () => {
     setBusy(true);
     const said = await onSave(kind, text);
@@ -132,7 +146,7 @@ export function MemoryEditSheet({ coach, defaultKind, onSave, onCancel }: {
   };
   return (
     <ScrollView testID="memory-edit" style={{ backgroundColor: colors.surface }} contentContainerStyle={{ ...READABLE, padding: 20, gap: 12 }} keyboardShouldPersistTaps="handled">
-      <Text variant="t20" accessibilityRole="header">{coach ? 'Add something to remember' : 'Add a preference'}</Text>
+      <Text variant="t20" accessibilityRole="header">{line ? (coach ? 'Edit what the coach knows' : 'Edit this preference') : coach ? 'Add something to remember' : 'Add a preference'}</Text>
       <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {kindsFor(coach).map((k) => {
           const on = k === kind;

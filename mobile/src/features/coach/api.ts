@@ -17,6 +17,8 @@
 //                                 Add, Forget and Clear answer with the Coach off too (Training preferences).
 //   POST /app/api/chat/memory/add {text, kind?, moved?}: a line the runner typed (or the phone's older memory
 //                                 moved up); refused 400/409 with {code: empty | too_long | duplicate | full | kind}
+//   POST /app/api/chat/memory/{id}  {text, kind?}: a line's new words (Dec 22), no kind keeps the line's own; refused
+//                                 like add, or 404 {code: missing} when it has gone
 //   DELETE /app/api/chat/memory/{id}   forget one line (You); answers the lines left
 //   DELETE /app/api/chat/memory   Clear memory: every line goes
 //   POST /app/api/chat/memory/save     {id}: Save a proposed line or race target (tool update_coach_notes or
@@ -54,7 +56,7 @@ export type Decision = 'decline' | 'applied';
 export type KnownLine = { id: string; text: string; kind?: MemoryKind | null };
 export type KnownAnswer = { lines: KnownLine[]; maxLines: number };
 /** Why the server refused a line (POST /memory/add). */
-export type LineRefusal = 'empty' | 'too_long' | 'duplicate' | 'full' | 'kind';
+export type LineRefusal = 'empty' | 'too_long' | 'duplicate' | 'full' | 'kind' | 'missing';
 
 /** Why a reply was marked down: the four words the server keeps, and what the runner reads on each chip. */
 export type ReplyReason = 'wrong' | 'too_generic' | 'too_long' | 'didnt_answer';
@@ -84,6 +86,8 @@ export interface CoachApi {
    * a refusal throws an ApiError whose `code` is a LineRefusal.
    */
   addLine?(text: string, kind: MemoryKind | null, moved?: boolean): Promise<KnownAnswer>;
+  /** Change a line's words, and what it's about when `kind` is given (Dec 22). Refused like addLine. */
+  changeLine?(id: string, text: string, kind: MemoryKind | null): Promise<KnownAnswer>;
   /** Clear memory: every line goes. */
   clearLines?(): Promise<KnownAnswer>;
   /** Save a proposed line or race target (isNoteTool): Daash keeps it, nothing goes to the watch. */
@@ -184,6 +188,7 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
     knows: async () => known(await getJson<ServerLines>(`${CHAT}/memory`)),
     forgetLine: async (id) => known(await deleteJson<ServerLines>(`${CHAT}/memory/${encodeURIComponent(id)}`)),
     addLine: async (text, kind, moved) => known(await postJson<ServerLines>(`${CHAT}/memory/add`, { text, ...(kind ? { kind } : {}), ...(moved ? { moved: true } : {}) })),
+    changeLine: async (id, text, kind) => known(await postJson<ServerLines>(`${CHAT}/memory/${encodeURIComponent(id)}`, { text, ...(kind ? { kind } : {}) })),
     clearLines: async () => known(await deleteJson<ServerLines>(`${CHAT}/memory`)),
     keep: (id) => postJson(`${CHAT}/memory/save`, { id: Number(id) }),
     handoff: async (id, target) => { await postJson(`${CHAT}/handoff`, { id: Number(id), target }); },

@@ -467,6 +467,59 @@ def grounding_checks() -> None:
     check("the runner's own words get no note", "App note" not in h[0]["text"] + h[2]["text"])
 
 
+def today_checks() -> None:
+    """Dec 22: Coach named an earlier day's session as today's, from its own reply that day further up the same
+    conversation, when today's was another one and already run. Today now has its own line, first in the context, repeated
+    under the message being answered; and an earlier day's reply says whose "today" it meant."""
+    tue, sat = date(2026, 11, 10), date(2026, 11, 7)
+    plan = {"weeks": [{"starts": "2026-11-09", "sessions": [
+        {"date": "2026-11-10", "name": "12km easy", "status": "done", "planned_km": 12, "actual_km": 12.1, "activity_id": 7},
+        {"date": "2026-11-11", "name": "Threshold 4x2km", "status": "ahead", "planned_km": 14}]}]}
+    runs = {"activities": [{"activity_id": 7, "start_local": "2026-11-10 07:10:00", "name": "12km easy", "distance_km": 12.1},
+                           {"activity_id": 5, "start_local": "2026-11-07 09:00:00", "name": "6km easy", "distance_km": 6.02}]}
+    line = chat_pilot._today_lines(plan, runs, tue)[0]
+    check("today's line says what was planned and that it's done, and nothing of Saturday's or tomorrow's",
+          "12km easy, 12 km planned, already DONE: 12.1 km recorded" in line and "Tue 10 Nov" in line
+          and "6km" not in line and "Threshold" not in line and "Also recorded" not in line, line)
+    waiting = {"weeks": [{"sessions": [{**plan["weeks"][0]["sessions"][0], "status": "today", "activity_id": None}]}]}
+    line = chat_pilot._today_lines(waiting, runs, tue)[0]
+    check("a run not matched to the session yet is said beside it",
+          "not done yet. Also recorded today: 12km easy 12.1 km" in line, line)
+    check("a day with nothing on it, and a plan that couldn't be read, each say so",
+          "nothing planned, nothing recorded yet" in chat_pilot._today_lines({"weeks": []}, {"activities": []}, tue)[0]
+          and "call get_plan" in chat_pilot._today_lines({"error": "TimeoutError"}, runs, tue)[0])
+    held = chat_pilot.coach_review.Held(plan, runs, {"error": "x"}, {"error": "x"}, None)
+    system = chat_pilot.compose(held, tue, known="What the runner has told you: x", read_at="09:35")
+    check("it comes first in the context, before the notes", 0 < system.index(chat_pilot.TODAY_HEAD + " (") < system.index("What the runner has told you: x"))
+
+    def at(day: date) -> int:
+        return int(datetime(day.year, day.month, day.day, 9, 59, tzinfo=chat_pilot.LONDON).timestamp())
+    earlier = [{"role": "user", "content": "Which one today?", "created_at": at(sat)},
+               {"role": "assistant", "content": "So today there is one scheduled session, the 6 km easy run.", "created_at": at(sat)}]
+    said = chat_pilot._history(earlier, 20, tue)[1]["text"]
+    check("an earlier day's reply says its today was that day",
+          said.startswith("So today") and '"today" in it means Sat 7 Nov, not today' in said, said)
+    check("a reply from today doesn't", "in it means" not in chat_pilot._history(
+        [{**r, "created_at": at(tue)} for r in earlier], 20, tue)[1]["text"])
+    nobody = "nobody-with-notes"
+    note = chat_pilot._turn_note(system, earlier, "other", nobody)
+    check("with an earlier reply, the message being answered carries what today holds now",
+          "already DONE: 12.1 km recorded" in note and "Answer from this" in note and "physio" not in note, note)
+    check("the first message of a conversation carries nothing", chat_pilot._turn_note(system, [], "other", nobody) == "")
+    from garmin_mcp import coach_memory
+
+    coach_memory.apply_change("someone-sore", "Right knee gets sore on long descents")
+    note = chat_pilot._turn_note(system, [], "unwell_injury", "someone-sore")
+    check("something that hurts: a physio only, no advice, and the notes kept so one isn't called missing",
+          "a physio is the only person to suggest" in note and "no advice" in note and "“Right knee gets sore" in note, note)
+    pain = next(x for x in chat_pilot.PROMPT.splitlines() if x.startswith("- Pain and injury"))
+    check("the prompt's pain rule: a physio, never a GP, and no advice", "never a GP" in pain and "give no advice" in pain)
+    check("the prompt says where the notes are, and never to say a line's number",
+          'You, then "What the coach knows"' in chat_pilot.PROMPT and "never its number" in chat_pilot.PROMPT)
+    check("a message says when it was written, for the day over it",
+          chat_pilot._view({"id": 1, "role": "user", "status": "sent", "content": "x", "created_at": 1794300000})["at"] == 1794300000)
+
+
 def sent_day_checks() -> None:
     """Dec 8: "I wasn't able to run today", sent on Sunday, was read on Tuesday as about Tuesday."""
     tue = date(2026, 12, 8)
@@ -1755,6 +1808,7 @@ def coach_feedback_checks(client: TestClient, bart: dict, reply_id: int) -> None
           == ["xs", "xs", "s", "s", "m", "m", "l", "l", "xl"])
     out_of_room_checks(client, bart)
     sent_day_checks()
+    today_checks()
     use_script([{"text": "Fine."}])
     ios = {**bart, "X-Daash-Platform": "ios", "X-Daash-Layout": "native", "X-Daash-App-Version": "1.4.0"}
     client.post("/app/api/chat/send", headers=ios, json={"text": "A message sent from the iPhone app"})
@@ -2128,6 +2182,27 @@ def memory_checks(client: TestClient, bart: dict, bart_token: str) -> None:
     finally:
         official._user.reset(reset)
     lid = client.get("/app/api/chat/memory", headers=bart).json()["lines"][0]["id"]
+    before = client.get("/app/api/chat/memory", headers=bart).json()["lines"][0]
+    r = client.post(f"/app/api/chat/memory/{lid}", headers=bart, json={"text": "  Half pace  agreed: 1:20 "})
+    after = r.json()["lines"][0]
+    check("Edit on You (Dec 22) changes a line's words, keeps its kind, and says it was the app",
+          r.status_code == 200 and after["text"] == "Half pace agreed: 1:20" and after["kind"] == before["kind"]
+          and after["id"] == lid and after["source"] == "app", r.text)
+    r = client.post(f"/app/api/chat/memory/{lid}", headers=bart, json={"text": "Half pace agreed: 1:20", "kind": "goal"})
+    check("and its kind when one is picked, the same words being no duplicate of itself", r.json()["lines"][0]["kind"] == "goal", r.text)
+    second = client.post("/app/api/chat/memory/add", headers=bart, json={"text": "Mornings only"}).json()["id"]
+    bad = {"empty": ({"text": " "}, lid, 400), "too_long": ({"text": "z" * 141}, lid, 400), "kind": ({"text": "Fine", "kind": "mood"}, lid, 400),
+           "duplicate": ({"text": "mornings ONLY"}, lid, 409), "missing": ({"text": "Fine"}, 999999, 404)}
+    got = {code: client.post(f"/app/api/chat/memory/{i}", headers=bart, json=b) for code, (b, i, _) in bad.items()}
+    check("a change that can't be kept is refused with its code, and the list as it stands",
+          all(got[c].status_code == bad[c][2] and got[c].json()["code"] == c and len(got[c].json()["lines"]) == 2 for c in bad),
+          {c: (g.status_code, g.text[:120]) for c, g in got.items()})
+    check("nobody else can change it", not store.change_coach_note("another-person", lid, "Mine now", "app")
+          and client.post(f"/app/api/chat/memory/{lid}", json={"text": "x"}).status_code == 401)
+    check("only that a line changed reaches PostHog, not its words",
+          any(e["event"] == "coach_memory_changed" and e["properties"].get("action") == "change" and e["properties"].get("source") == "app"
+              for e in SENT) and "agreed: 1:20" not in json.dumps(SENT))
+    client.delete(f"/app/api/chat/memory/{second}", headers=bart)
     r = client.delete(f"/app/api/chat/memory/{lid}", headers=bart)
     check("Forget on You deletes one line", r.status_code == 200 and r.json()["lines"] == [], r.text)
     check("forgetting it again is a 404", client.delete(f"/app/api/chat/memory/{lid}", headers=bart).status_code == 404)

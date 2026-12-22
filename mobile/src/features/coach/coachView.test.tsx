@@ -360,6 +360,19 @@ describe(`The Coach's states on ${os}`, () => {
   });
 });
 
+describe('where the notes are (Dec 22)', () => {
+  it('a reply that names What the coach knows, and a settled note, link to it; other replies don’t', async () => {
+    const { actions } = await draw({ messages: [
+      { id: '40', role: 'assistant', text: 'They are in You, under What the coach knows.', status: 'done', at: NOW - H },
+      { id: '41', role: 'assistant', text: 'Easy 8 km tomorrow.', status: 'done', at: NOW - H },
+      { id: '42', role: 'action', text: 'Save to what the coach knows: “Right knee”', status: 'done', tool: 'update_coach_notes', at: NOW - H }] });
+    expect(screen.queryByTestId('knows-link-41')).toBeNull();
+    expect(screen.getByTestId('knows-link-42')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('knows-link-40'));
+    expect(actions.editMemory).toHaveBeenCalledWith('40');
+  });
+});
+
 describe('a reply is words only', () => {
   it('draws no chart, even when an old message still carries one', async () => {
     const old = { ...THREAD[3], chart: { kind: 'line', values: [1, 2] } } as unknown as CoachMessage;
@@ -420,6 +433,13 @@ describe('memory', () => {
     expect(get().lines).toEqual([expect.objectContaining({ text: 'Left achilles', kind: 'injury' })]);
     await act(async () => { said = await get().add('note', 'left achilles'); });
     expect(said).toEqual({ ok: false, message: 'That line is already kept.', code: 'duplicate' });
+    // Edited (Dec 22): new words, its kind kept unless another is picked; a line that says the same as another is refused.
+    const id = get().lines![0].id;
+    await act(async () => { said = await get().change(id, null, 'Left achilles, better now'); });
+    expect(said).toEqual({ ok: true });
+    expect(get().lines).toEqual([{ id, text: 'Left achilles, better now', kind: 'injury' }]);
+    await act(async () => { await get().add('note', 'Mornings'); said = await get().change(id, 'note', 'mornings'); });
+    expect(said).toEqual({ ok: false, message: 'That line is already kept.', code: 'duplicate' });
     await act(async () => { await get().clear(); });
     expect(get().lines).toEqual([]);
     expect(fake.known).toEqual([]);
@@ -429,13 +449,16 @@ describe('memory', () => {
     const known = [{ id: 'k1', text: 'London · 3:15', kind: 'goal' as const }, { id: 'k2', text: 'Short answers', kind: 'tone' as const },
       { id: 'k3', text: 'Strides on Tuesdays', kind: null }];
     const left = [{ item: phone()[0], reason: 'full' as const }];
-    const actions = { forget: jest.fn(), forgetLeft: jest.fn(), add: jest.fn(), clear: jest.fn() };
+    const actions = { edit: jest.fn(), forget: jest.fn(), forgetLeft: jest.fn(), add: jest.fn(), clear: jest.fn() };
     const { rerender } = await render(<ThemeProvider><MemoryView lines={known} failed={false} left={left} coach actions={actions} /></ThemeProvider>);
     expect(screen.getByTestId('memory-group-goal')).toHaveTextContent(/Goal/i);
     expect(screen.getByTestId('memory-group-none')).toHaveTextContent(/From your conversations/i);
     expect(screen.getByTestId('memory-left-full')).toHaveTextContent(/Not saved yet: over the 12-line limit/i);
     await fireEvent.press(screen.getByLabelText('Forget Goal: London · 3:15'));
     await fireEvent.press(screen.getByLabelText('Forget Travel, not saved yet: Away 1 to 3 Dec'));
+    await fireEvent.press(screen.getByLabelText('Edit Goal: London · 3:15'));
+    expect(actions.edit).toHaveBeenCalledWith('k1');
+    expect(screen.queryByLabelText(/^Edit Travel, not saved yet/)).toBeNull();
     expect(actions.forget).toHaveBeenCalledWith('k1');
     expect(actions.forgetLeft).toHaveBeenCalledWith('p1');
     // Coach off: Training preferences' words, no tone, no Clear memory.

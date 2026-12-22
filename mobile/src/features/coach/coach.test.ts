@@ -263,11 +263,12 @@ describe('serverCoachApi against the pilot’s shapes', () => {
       await coach.keep!('31');
       await coach.addLine!('Left achilles', 'injury');
       await coach.addLine!('Parkrun Saturdays', null, true);
+      await coach.changeLine!('4', 'Half pace 1:20', null);
       await coach.clearLines!();
       expect(bodies.map((b) => [b.method ?? 'GET', b.url.replace(/^.*\/app\/api/, ''), b.body])).toEqual([
         ['GET', '/chat/memory', undefined], ['DELETE', '/chat/memory/4', undefined], ['POST', '/chat/memory/save', { id: 31 }],
         ['POST', '/chat/memory/add', { text: 'Left achilles', kind: 'injury' }], ['POST', '/chat/memory/add', { text: 'Parkrun Saturdays', moved: true }],
-        ['DELETE', '/chat/memory', undefined],
+        ['POST', '/chat/memory/4', { text: 'Half pace 1:20' }], ['DELETE', '/chat/memory', undefined],
       ]);
     } finally {
       global.fetch = realFetch;

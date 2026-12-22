@@ -330,6 +330,17 @@ export class FakeCoach implements CoachApi {
     return this.knows();
   }
 
+  async changeLine(id: string, text: string, kind: MemoryKind | null): Promise<KnownAnswer> {
+    if (this.memoryOffline) throw new Offline();
+    const said = oneLine(text);
+    const refuse = (code: string, words: string, status = 400) => { throw new ApiError(words, status, false, code); };
+    if (!said) refuse('empty', 'Say what to remember, in one short line.');
+    if (!this.known.some((l) => l.id === id)) refuse('missing', 'That line isn’t there any more.', 404);
+    if (this.known.some((l) => l.id !== id && l.text.toLowerCase() === said.toLowerCase())) refuse('duplicate', 'That line is already kept.', 409);
+    this.known = this.known.map((l) => (l.id === id ? { ...l, text: said, kind: kind ?? l.kind } : l));
+    return this.knows();
+  }
+
   async clearLines(): Promise<KnownAnswer> {
     if (this.memoryOffline) throw new Offline();
     this.known = [];

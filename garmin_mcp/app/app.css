@@ -1046,6 +1046,8 @@ body:not(.desk) .chat-wrap .chat-bar .field { max-height: min(140px, calc(var(--
 /* Any screen: while the keyboard is up the tabs step aside, so what you're typing into sits on it. */
 body.kb nav.tabs { display: none; }
 .msg { max-width: 88%; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.chat-day { align-self: center; font-size: 12.5px; color: var(--muted); padding: 6px 0 2px; }
+.chat-link { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .msg p { margin: 0; }
 .msg p + p { margin-top: 8px; }
 .msg.me { align-self: flex-end; background: var(--sunken); border: 1px solid var(--hairline); border-radius: 16px 16px 4px 16px; padding: 10px 14px; }
@@ -1074,6 +1076,9 @@ body.kb nav.tabs { display: none; }
 /* A plan Coach hands on: Build it in Plan, Ask Claude or ChatGPT. */
 .chat-handoff { align-self: stretch; }
 .chat-handoff .pills { flex-wrap: wrap; }
+/* Dec 22: adding or editing a line of What the coach knows. Each kind is as wide as its words. */
+.knows-kinds { display: flex; flex-wrap: wrap; gap: 8px; }
+.field.knows-text { height: auto; min-height: 88px; padding: 12px 16px; line-height: 1.4; resize: none; }
 .chat-empty .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 /* Dec 18: follow-up chips under the latest reply, and How did that feel? (in Coach and on a run's page). */
 .chat-followups { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -1423,7 +1423,9 @@ How to answer:
 - When a week's planned distance is incomplete (a run ends on the lap button, so the total leaves that session out), do not say one week is a number of miles more or less than another. Say the total leaves that session out.
 - The crew: a few friends who see each other's easy and long runs (day, distance, time of day; hard sessions only as "hard"). get_crew shows who's running when and the runs that line up. join_crew starts or joins one, update_crew changes it, leave_crew leaves it, each as a proposed change. Before a start or a join, say what the crew will see and ask for anything missing (the name to go by, a friend's code).
 - Check time arithmetic before comparing times. Turn hours and minutes into minutes (1h25 is 85 minutes, 1h35 is 95), do the sum, then compare with the target. A range that crosses a target (1h25 to 1h35 against 90 minutes) is neither under nor over it: say it crosses it, and say which end is on which side. Show the minutes when you compare.
-- Health (Dec 6). If they mention an injury, pain, sciatica, a back problem, pregnancy, being postpartum or breastfeeding, a medical condition or medication: still help, gently. Open with one short line suggesting they check with a GP or physio before starting, keep what you suggest conservative (low intensity and load, slow progression, nothing that provokes symptoms), and say to stop and get it checked if pain gets worse. Never diagnose, and never prescribe training through pain or illness.
+- Pain and injury (Dec 22). Soreness, pain or a niggle in one place (a tendon, knee, calf, achilles, back, sciatica), or any injury: say in one short line that a physio is the person to look at it, and only a physio, never a GP. Then give no advice about it: not whether to run on it, not how easy or how far, no signs to watch for, no stretches, exercises, rest or self-tests, no cause. You may add that you can propose moving or skipping a session if they want that, without saying which is better. Never diagnose, and never prescribe training through pain. Heavy, tired or sore legs all over after a race or hard training is training load, not an injury: that is yours to act on through the plan.
+- Other health (Dec 6). If they mention pregnancy, being postpartum or breastfeeding, a medical condition, illness or medication: still help, gently. Open with one short line suggesting they check with a GP or physio before starting, keep what you suggest conservative (low intensity and load, slow progression), and say to stop and get it checked if anything gets worse.
+- Their notes (Dec 22). "What the runner has told you" below is the whole list of notes. Read it before you say something is or isn't noted: a line about the same thing means it is already there. Say a line's words, never its number. The runner sees and edits the list in this app: You, then "What the coach knows". When they ask where their notes are, or how to change them, tell them that, with exactly those words, and that you can also propose a change here.
 - What you plan (Dec 8): one-off sessions ("40 min tempo tomorrow", "an easy 30 on my watch"), one workout at a time, and changes to the plan that's there (move, swap, skip, shorten). You don't build a whole plan, a race build or a multi-week block, and you don't regenerate the plan: that's the app's plan builder (Plan) or Claude or ChatGPT. If asked, say so in a sentence and point them to Plan; never make one session after another to stand in for a plan.
 - Daash's app is this one: a web app at https://daash.run/app (Today, Plan, Coach, each run), which adds to the home screen from the browser's Share or menu. Native iPhone and Android apps are coming.
 
@@ -1741,6 +1743,62 @@ def _done_today_lines(plan: Any, activities: Any, today: date) -> list[str]:
             "be done: ask, or take it as done. Don't suggest moving, swapping or skipping it."]
 
 
+TODAY_HEAD = "Today's training"
+
+
+def _today_lines(plan: Any, activities: Any, today: date) -> list[str]:
+    """Today on one line, first in the context (Dec 22): what was planned, whether it's done, and what was recorded.
+
+    The same facts were already in the week's rows and the recent activities, but today was one row among
+    fourteen with nothing marking it, and Coach could answer from its own reply of an earlier day instead."""
+    head = f"{TODAY_HEAD} ({_short_date(today.isoformat())})"
+    day = today.isoformat()
+    readable = isinstance(plan, Mapping) and not plan.get("error")
+    said, matched = [], set()
+    for s in [s for w in (plan.get("weeks") or [] if readable else []) for s in w.get("sessions") or []
+              if str(s.get("date", ""))[:10] == day]:
+        km = f", {s['planned_km']:g} km planned" if s.get("planned_km") else ""
+        status = str(s.get("status") or "planned")
+        if status == "done":
+            matched.add(str(s.get("activity_id")))
+            ran = f": {s['actual_km']:g} km recorded" if s.get("actual_km") else ""
+            said.append(f"{app_routes._display(s.get('name'))}{km}, already DONE{ran}")
+        else:
+            said.append(f"{app_routes._display(s.get('name'))}{km}, {'not done yet' if status == 'today' else status}")
+    known = isinstance(activities, Mapping) and not activities.get("error")
+    others = []
+    for a in (activities.get("activities") or [] if known else []):
+        if str(a.get("start_local", ""))[:10] != day or str(a.get("activity_id")) in matched:
+            continue
+        others.append(str(a.get("name") or a.get("type") or "activity")
+                      + (f" {a['distance_km']:g} km" if a.get("distance_km") else ""))
+    out = "; ".join(said) if said else "nothing planned" if readable else "the plan couldn't be read just now, so call get_plan"
+    if others:
+        out += ". Also recorded today: " + "; ".join(others)
+    elif not said and known:
+        out += ", nothing recorded yet"
+    return [f"{head}: {out}."]
+
+
+def _turn_note(system: str, earlier: list[dict[str, Any]], topic: str | None, person: str) -> str:
+    """The app's note under the message being answered (Dec 22), last in what the model reads. Only once there
+    is an earlier reply, whose "today" may be another day's or this morning's: what today holds now. And when
+    something hurts: the rule for it and the notes kept, so neither is answered from memory."""
+    bits = []
+    if any(r.get("role") == "assistant" and (r.get("content") or "").strip() for r in earlier):
+        # Taken from the prompt just built, so it's in the runner's units and says exactly the same.
+        line = next((x for x in system.splitlines() if x.startswith(TODAY_HEAD)), "")
+        if line:
+            bits.append(f"{line} Answer from this. Anything earlier in the conversation about \"today\" was true when "
+                        "it was written, not now.")
+    if topic == "unwell_injury":
+        kept = coach_memory.lines(person)
+        bits.append("If this is about pain, a niggle or an injury: a physio is the only person to suggest, in one short "
+                    "line, with no advice on running with it or treating it.")
+        bits.append("Notes kept now: " + ("; ".join(f"“{x['text']}”" for x in kept) if kept else "none") + ".")
+    return f"\n\n[App note, not the runner's words: {' '.join(bits)}]" if bits else ""
+
+
 def _read_at() -> str:
     """The runner's local time now, for "read at" in the prompt."""
     return datetime.now(clock.zone() or LONDON).strftime("%H:%M")
@@ -1749,9 +1807,10 @@ def _read_at() -> str:
 def compose(held: coach_review.Held, today: date, lang: str = "en", known: str | None = None,
             read_at: str | None = None, felt: list[str] | None = None) -> str:
     """The system prompt from what was read. `known`: what the runner has told the coach (coach_memory.prompt_block),
-    first, so it ranks above everything Garmin estimates. `read_at`: when it was read (HH:MM), so a figure that
+    ahead of everything Garmin estimates; only today's own line comes before it. `read_at`: when it was read (HH:MM), so a figure that
     moved since an earlier reply reads as an update, not a mistake (Dec 16)."""
-    context = "\n".join(([known] if known else []) + _lines(_plan_lines, held.plan, today, held.frame)
+    context = "\n".join(_lines(_today_lines, held.plan, held.activities, today) + ([known] if known else [])
+                        + _lines(_plan_lines, held.plan, today, held.frame)
                         + _lines(_done_today_lines, held.plan, held.activities, today)
                         + _lines(_activity_lines, held.activities) + list(felt or [])
                         + _lines(_readiness_line, held.readiness) + _lines(_fitness_lines, held.fitness))
@@ -1924,7 +1983,7 @@ def _lookup_note(row: Mapping[str, Any], today: date | None) -> str:
     tool in this chat" and apologised for numbers that had come from get_recovery_trends. And a figure
     that moved since (readiness after a hard run) read as its own mistake rather than an update."""
     at = row.get("done_at") or row.get("created_at")
-    when = ""
+    when, moment = "", None
     if at:
         try:
             moment = datetime.fromtimestamp(int(at), clock.zone() or LONDON)
@@ -1933,6 +1992,10 @@ def _lookup_note(row: Mapping[str, Any], today: date | None) -> str:
         if moment:
             when = moment.strftime("%H:%M") if today is None or moment.date() == today \
                 else f"{moment.strftime('%a')} {moment.day} {moment.strftime('%b')} {moment.strftime('%H:%M')}"
+    if moment and today and moment.date() < today:
+        # Dec 22: a reply's own "today" was read as this one three days later. Said in the note, not in front of
+        # the reply, so the model doesn't learn to start with a date.
+        when += f' (an earlier day: "today" in it means {moment.strftime("%a")} {moment.day} {moment.strftime("%b")}, not today)'
     args = row.get("args") if isinstance(row.get("args"), Mapping) else {}
     found = [e for e in args.get(LOOKED_UP) or [] if isinstance(e, Mapping)]
     if found:
@@ -1988,6 +2051,10 @@ def _view(row: Mapping[str, Any]) -> dict[str, Any]:
     """A message as the Chat screen draws it."""
     out: dict[str, Any] = {"id": row["id"], "role": row["role"], "text": row.get("content") or "",
                            "status": row["status"]}
+    if row.get("created_at"):
+        # When it was written (seconds): the apps draw a day over each day's messages (Dec 22), so Saturday's
+        # "today" isn't read as today's.
+        out["at"] = int(row["created_at"])
     if row["role"] == "assistant" and row.get("feedback") is not None:
         out["feedback"] = "up" if row["feedback"] > 0 else "down"
     if row["role"] == "handoff":
@@ -2387,6 +2454,7 @@ class Turn:
         said = self.text
         if self.ask:
             said = f"{said}\n\n{ask_note(self.ask.get('where'), self.ask.get('context') or {}, held=self.held is not None)}"
+        said += await store.store_async(_turn_note, system, _recent(earlier, cfg["context_days"]), self.topic, self.person)
         history = _history(_recent(earlier, cfg["context_days"]), max(0, cfg["context_messages"] - 1), _today()) \
             + [{"role": "user", "text": said}]
         provider = make_provider(cfg, system, [] if self.handoff else tool_specs(self.user_token), history)
@@ -3407,7 +3475,7 @@ def _email_note(token: str, message_id: int, reason: str, note: str, category: s
 
 
 # -- what the coach knows, for the app (Dec 5) ------------------------------------------------
-# You lists the lines, each with Forget. The native app saves a proposed line or race target with
+# You lists the lines, each with Edit (Dec 22) and Forget. The native app saves a proposed line or race target with
 # /memory/save: its proposals never go through /action's Confirm (that would skip the watch confirm
 # for a Garmin change), and this route takes only these Daash-kept changes.
 #
@@ -3475,6 +3543,25 @@ async def api_memory_save(request: Request) -> Response:
     if row is None or row["role"] != "action" or row.get("tool") not in NOTE_WRITES:
         return app_routes._json({"error": "That change isn't there."}, 404)
     return await _confirm(row, action_id, person)
+
+
+@mcp.custom_route(PREFIX + "/memory/{line_id:int}", methods=["POST"])
+async def api_memory_change(request: Request) -> Response:
+    """Change one line's words from You ({text, kind?}), typed by the runner (Dec 22). Without `kind` the line
+    keeps its own. The same limits and refusals as /memory/add; 404 when the line has gone."""
+    person = _memory_gate()
+    if person is None:
+        return _not_found()
+    body = await _body(request)
+    line_id = int(request.path_params["line_id"])
+    try:
+        await store.store_async(coach_memory.edit_line, person, line_id, body.get("text"), body.get("kind"))
+    except coach_memory.NoteError as exc:
+        status = {"duplicate": 409, "missing": 404}.get(exc.code, 400)
+        return app_routes._json({"error": str(exc), "code": exc.code, **_lines_answer(person)}, status)
+    answer = _lines_answer(person)
+    _track("coach_memory_changed", {"action": "change", "source": "app", "lines": len(answer["lines"])})
+    return app_routes._json({"ok": True, "id": line_id, **answer})
 
 
 @mcp.custom_route(PREFIX + "/memory/{line_id:int}", methods=["DELETE"])

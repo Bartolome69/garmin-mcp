@@ -21,6 +21,7 @@ export default function YouMemory() {
     <>
       <Stack.Screen options={{ title: coach ? 'What the coach knows' : 'Training preferences' }} />
       <MemoryView bottomInset={insets.bottom} lines={memory.lines} failed={memory.failed} left={memory.left} coach={coach} actions={{
+        edit: (id) => router.push({ pathname: '/you/memory-edit', params: { id } }),
         forget: (id) => { memory.forget(id); },
         forgetLeft: (id) => { memory.forgetLeft(id); },
         add: () => router.push('/you/memory-edit'),
