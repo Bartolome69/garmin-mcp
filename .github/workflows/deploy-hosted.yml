@@ -120,6 +120,7 @@ jobs:
           python tests/plan_checks_test.py
           python tests/gate_test.py
           python tests/cache_test.py
+          python tests/today_first_load_test.py
           python tests/restart_test.py
           python tests/worker_test.py
           python tests/startup_wait_test.py

@@ -53,7 +53,7 @@ from starlette.responses import JSONResponse, Response
 
 from . import app as app_mod
 from . import gate as gate_mod
-from . import clock, coach_memory, language, plan_builder, race_result, recovery, store, stream, training_plan, units
+from . import clock, coach_memory, language, metrics, plan_builder, race_result, recovery, store, stream, training_plan, units
 from . import run_detail as run_detail_mod
 from . import server as server_mod
 from . import share as share_mod
@@ -334,8 +334,16 @@ def _seconds_of(text: Any) -> float | None:
 async def _activities(start: date, end: date) -> list[dict[str, Any]]:
     """Every activity in the dates, remembered for five minutes (pull to refresh forgets)."""
     s, e = start.isoformat(), end.isoformat()
-    found = await server_mod._read(("native_activities", s, e), ACTIVITY_MEMORY,
-                                   lambda c: c.get_activities_by_date(s, e))
+    key = ("native_activities", s, e)
+    if server_mod._saves():
+        # In pieces at once, not page after page (server._activities_from).
+        held = server_mod.session
+        found = held.peek(key) if held.knows(key, ACTIVITY_MEMORY) else None
+        if found is None:
+            found = await server_mod._activities_from(start, end)
+            held.remember(key, found)
+    else:
+        found = await server_mod._read(key, ACTIVITY_MEMORY, lambda c: c.get_activities_by_date(s, e))
     return [a for a in found or [] if isinstance(a, Mapping)]
 
 
@@ -1249,7 +1257,7 @@ def _missing(sig: Any, label: str, series: list) -> dict[str, Any]:
 
 
 async def _readiness_view(today: date, fresh: bool) -> dict[str, Any]:
-    inputs, garmin = await asyncio.gather(_readiness_inputs(today, fresh), server_mod.get_readiness(),
+    inputs, garmin = await asyncio.gather(_readiness_inputs(today, fresh), app_mod._readiness_read(),
                                           return_exceptions=True)
     if isinstance(inputs, BaseException):
         _raise_for(inputs)
@@ -1588,13 +1596,21 @@ def _near_day(a: Any, b: Any) -> bool:
         return False
 
 
+PREDICTION_MEMORY = 3600
+
+
 async def _garmin_prediction(km: float) -> int | None:
     """Garmin's own race prediction for a distance it predicts, in seconds."""
     key = min(PREDICTION_KEYS, key=lambda k: abs(k - km))
     if abs(key - km) > 0.5:
         return None
     try:
-        fitness = await server_mod.get_fitness()
+        if server_mod._saves():
+            # Only the predictions, not get_fitness's ten reads (Dec 22): Today and Plan wait on this.
+            raw = await server_mod._read(("race_predictions",), PREDICTION_MEMORY, lambda c: c.get_race_predictions())
+            fitness = metrics.shape_fitness(None, raw, None, None, None, None, [])
+        else:
+            fitness = await server_mod.get_fitness()
     except Exception:  # noqa: BLE001 - no prediction is a plan without one
         return None
     found = ((fitness if isinstance(fitness, dict) else {}).get("race_predictions") or {}).get(PREDICTION_KEYS[key][0]) or {}
@@ -3045,6 +3061,7 @@ def _fresh(request: Request) -> bool:
 @app_mod._safe
 @_typed
 async def api_today(request: Request) -> Response:
+    await server_mod.one_screen()
     return _json(_sourced(await today_payload(_today(request), _fresh(request), _coach_on(request))))
 
 

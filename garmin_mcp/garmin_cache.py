@@ -14,6 +14,10 @@ table when it's fresh enough, and only goes to Garmin on a miss:
   days. The latest few activities by count (get_activities) aren't kept: that
   is how a newly synced run is noticed.
 
+- a plan's workouts and the calendar's months, for a week (Dec 22, see
+  "saved" below): what the plan is drawn from, so the first look of a day
+  doesn't read them all from Garmin again.
+
 A night that isn't there yet (sleep or HRV for today or yesterday, or a range
 ending then whose last night is missing) isn't kept at all (Dec 8, BAR-121).
 Garmin answers "no sleep" until the watch syncs, so a read made before the
@@ -42,6 +46,7 @@ import os
 import threading
 import time
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
 
@@ -125,6 +130,9 @@ AFTER_ACTIVITY_EDIT = {"activity", "activities"}
 # 15 minutes, so a run that synced just after a read stayed off Today (and its
 # session stayed "next") until the copy expired, pull to refresh or not.
 AFTER_NEW_RUN = {"activities"}
+# How far back a list can end and still be one a late sync or an edit changes (Dec 22:
+# the plan reads its older weeks as a list of their own, which is kept a week).
+RECENT_DAYS = 35
 
 _local = threading.local()
 _schema_done: dict[str, bool] = {}
@@ -306,6 +314,9 @@ def put(user_id: str, kind: str, key: str, value: Any, ttl: int | None, now: flo
 
 def forget(user_id: str, kinds: set[str] | None = None) -> int:
     """Drop a person's entries (of these kinds, or all of them)."""
+    if kinds is None and user_id:
+        # An account going: a save still waiting its turn mustn't put anything back.
+        _writer.submit(forget, user_id, set(_SAVED_KINDS.values()))
     try:
         with _conn() as conn:
             if kinds is None:
@@ -319,17 +330,20 @@ def forget(user_id: str, kinds: set[str] | None = None) -> int:
 
 
 def forget_recent(user_id: str | None, kinds: set[str] = AFTER_NEW_RUN) -> int:
-    """Drop a person's entries of these kinds that cover today or yesterday: a run just
-    synced, or pull to refresh. Older ranges (kept 7 days) can't have changed and stay."""
+    """Drop a person's entries of these kinds that end in the last RECENT_DAYS: a run just
+    synced (perhaps days late), or pull to refresh. Older ranges stay."""
     if not user_id:
         return 0
     try:
         with _conn() as conn:
             marks = ",".join("?" * len(kinds))
+            since = (date.today() - timedelta(days=RECENT_DAYS)).isoformat()
+            # A range's key is "start|end".
             return conn.execute(
                 f"DELETE FROM garmin_cache WHERE user_id = ? AND kind IN ({marks}) "
-                "AND expires_at IS NOT NULL AND expires_at - fetched_at <= ?",
-                (user_id, *sorted(kinds), YESTERDAY_S)).rowcount
+                "AND expires_at IS NOT NULL AND (expires_at - fetched_at <= ? "
+                "OR (instr(key, '|') > 0 AND substr(key, instr(key, '|') + 1, 10) >= ?))",
+                (user_id, *sorted(kinds), YESTERDAY_S, since)).rowcount
     except Exception:  # noqa: BLE001
         log.warning("cache forget failed", exc_info=True)
         return 0
@@ -390,6 +404,72 @@ def stats() -> dict[str, int]:
         return {"rows": rows, "bytes": size}
     except Exception:  # noqa: BLE001
         return {"rows": 0, "bytes": 0}
+
+
+# -- saved: what a session remembers, kept past the session (Dec 22) -----------
+#
+# A session's memory (session.remembered) goes with the session: after 30 idle
+# minutes, and at every restart. So everyone's first look of the day read the
+# calendar's dozen months and up to 40 workouts from Garmin again, 5-11 s for a
+# long plan. Those two are now saved here as they are read, and a new session
+# starts from them (session.recall). They carry the time they were read, so a
+# caller that needs a fresh answer still asks Garmin (server._saved_for).
+# Anything written through Daash, and a pull to refresh, drops them.
+
+SAVED_S = 7 * 86400
+_SAVED_KINDS = {"workout": "plan", "calendar": "calendar"}
+# One thread, so a drop and the saves around it land in the order they were
+# made, and no answer waits on the disk.
+_writer = ThreadPoolExecutor(max_workers=1, thread_name_prefix="garmin-saved")
+
+
+def saved_kind(key: Any) -> str | None:
+    return _SAVED_KINDS.get(key[0]) if isinstance(key, tuple) and key else None
+
+
+def _this_or_next_month(key: Any) -> bool:
+    today = date.today()
+    return (key[1] - today.year) * 12 + (key[2] - today.month) in (0, 1)
+
+
+def save(user_id: str | None, key: Any, value: Any, fetched_at: float) -> None:
+    """Keep one of a session's answers. Returns at once; the write follows."""
+    kind = saved_kind(key)
+    if not ENABLED or not user_id or kind is None or not value:
+        return
+    if kind == "calendar" and _this_or_next_month(key):
+        return  # always asked for again within minutes, so a copy would never be used
+    name = json.dumps(key)
+    # Up to two days short of the week, by key, so a plan's workouts don't all run out on one morning.
+    ttl = SAVED_S - zlib.crc32(name.encode()) % (2 * 86400)
+    _writer.submit(put, user_id, kind, name, value, ttl, fetched_at)
+
+
+def drop_saved(user_id: str | None) -> None:
+    """Drop a person's saved answers. Returns at once; the write follows, before any later save."""
+    if ENABLED and user_id:
+        _writer.submit(forget, user_id, set(_SAVED_KINDS.values()))
+
+
+def saved(user_id: str | None, now: float | None = None) -> list[tuple[Any, Any, int]]:
+    """(key, value, when it was read) for everything saved for this person and still in date."""
+    if not ENABLED or not user_id:
+        return []
+    now = int(time.time() if now is None else now)
+    kinds = sorted(set(_SAVED_KINDS.values()))
+    try:
+        rows = _conn().execute(
+            f"SELECT key, payload, fetched_at FROM garmin_cache WHERE user_id = ? "
+            f"AND kind IN ({','.join('?' * len(kinds))}) AND expires_at > ?", (user_id, *kinds, now)).fetchall()
+        return [(tuple(json.loads(key)), _open(blob), at) for key, blob, at in rows]
+    except Exception:  # noqa: BLE001 - Garmin answers instead
+        log.warning("saved answers could not be read", exc_info=True)
+        return []
+
+
+def settle() -> None:
+    """Wait for the writes asked for so far (tests)."""
+    _writer.submit(lambda: None).result()
 
 
 class CachedClient:

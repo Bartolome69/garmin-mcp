@@ -95,6 +95,9 @@ def _rate_message(seconds: float) -> str:
 # The tool call in progress, set by server.tool_errors, so the reads one tool
 # makes side by side count as one of the person's requests.
 REQUEST: contextvars.ContextVar[str | None] = contextvars.ContextVar("garmin_request", default=None)
+# The app screen being opened, set by server.one_screen (Dec 22): Today asks several tools at once, and
+# as requests of their own they queued behind each other for the person's two slots. One screen, one request.
+SCREEN: contextvars.ContextVar[str | None] = contextvars.ContextVar("garmin_screen", default=None)
 
 
 class GateError(RuntimeError):

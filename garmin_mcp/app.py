@@ -788,6 +788,12 @@ async def _provider_ready(source: str) -> dict[str, Any] | None:
     return ready
 
 
+async def _readiness_read() -> Any:
+    """get_readiness without the extra read for the load focus, which Today doesn't show."""
+    server_mod.without_load_focus.set(True)  # this task's own context: gather gives each its copy
+    return await server_mod.get_readiness()
+
+
 async def today_payload() -> dict[str, Any]:
     today = clock.today()
     if server_mod._on_suunto():
@@ -805,9 +811,12 @@ async def today_payload() -> dict[str, Any]:
             return await _suunto_today(today, "Intervals.icu", INTERVALS_ASK)
         readiness, full_name = None, None
     else:
-        plan, readiness, full_name = await asyncio.gather(
-            server_mod.get_plan(), server_mod.get_readiness(),
-            server_mod._call(lambda c: getattr(c, "full_name", None)), return_exceptions=True)
+        # The watch's name, for the credit (_credited), is read beside the rest and remembered, not
+        # after it all (Dec 22).
+        plan, readiness, full_name, _ = await asyncio.gather(
+            server_mod.get_plan(), _readiness_read(),
+            server_mod._call(lambda c: getattr(c, "full_name", None)), server_mod._last_device(),
+            return_exceptions=True)
     # Nothing scheduled and nothing run lately (source "none") is a new runner, not Garmin
     # failing: Today offers a plan, as Plan does, instead of an error and Try again (Dec 8).
     starting = isinstance(plan, dict) and plan.get("source") in ("none", "waiting")
@@ -3153,6 +3162,7 @@ def _schedule_id(request: Request, body: Mapping[str, Any] | None = None) -> int
 @mcp.custom_route(API_PREFIX + "today", methods=["GET"])
 @_safe
 async def api_today(request: Request) -> Response:
+    await server_mod.one_screen()
     return _json(await _credited(await today_payload()))
 
 
