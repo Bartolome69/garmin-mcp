@@ -4,7 +4,7 @@
 //   GET  /app/api/chat            {messages: [{id, role, text, status, feedback?, tool?}], starters}
 //   POST /app/api/chat/send       {text, starter?, context?}: a server-sent event stream (sse.ts);
 //                                 400 {code: "empty"}, 404 off
-//   POST /app/api/chat/action     {id, decision: "decline" | "applied"} (see below)
+//   POST /app/api/chat/action     {id, decision: "decline" | "applied" | "undo"} (see below)
 //   POST /app/api/chat/feedback   {id, value: "up" | "down", reason?, note?}  (only with "down": reason is one of wrong,
 //                                 too_generic, too_long, didnt_answer; note is the runner's own words, at most 1000 characters)
 //   POST /app/api/chat/new        the pilot's fresh thread: the app's "Clear conversation"
@@ -38,6 +38,10 @@
 // sent a workout the Coach proposed, it says so with {decision: "applied"}: the server settles
 // the proposal as done without running it and the thread records "Sent from the app" (an older
 // server answers 404, which the app ignores).
+//
+// One kind of change needs no confirm (Dec 22, garmin_mcp/coach_direct.py): a move or swap inside one week that the
+// runner asked for. A send says `direct: true`, so the server knows this app can show it; the server makes the change
+// itself, sends a `made` event, and {decision: "undo"} puts it back. Like a drag in Plan, it goes at once with an Undo.
 import { ApiError, API_BASE, deleteJson, getJson, NotSignedIn, Offline, postJson, TimedOut, zoneHeader } from '../../api/client';
 import { identityHeaders } from '../../api/identity';
 import { getFreshToken, recoverFrom401 } from '../../api/tokens';
@@ -52,7 +56,7 @@ export const CHAT = '/app/api/chat';
 export type ThreadAnswer = { messages: ServerMessage[]; starters: string[] };
 /** followup: the kind of the chip tapped (Dec 18), sent with starter true; the server checks it against the words. */
 export type SendBody = { text: string; starter?: boolean; followup?: string; context?: ContextTag | null };
-export type Decision = 'decline' | 'applied';
+export type Decision = 'decline' | 'applied' | 'undo';
 /** One line of what the coach knows, with what it's about when it says (the coach's own lines have no kind). */
 export type KnownLine = {
   id: string; text: string; kind?: MemoryKind | null;
@@ -82,7 +86,7 @@ export interface CoachApi {
   thread(): Promise<ThreadAnswer>;
   /** One try. Events arrive as the reply is written; resolves when the stream ends. */
   send(body: SendBody, onEvent: (e: CoachEvent) => void, signal?: AbortSignal): Promise<void>;
-  decide(id: string, decision: Decision): Promise<{ status: string; message?: string }>;
+  decide(id: string, decision: Decision): Promise<{ status: string; message?: string; undone?: boolean; undo?: boolean; partial?: boolean }>;
   /** A thumb; a thumbs-down may carry a reason chip and the runner's own words (the server stores them with the reply's id). */
   feedback(id: string, value: 'up' | 'down', detail?: ReplyFeedback): Promise<void>;
   clear(): Promise<void>;
@@ -161,7 +165,7 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
       const post = async (token: string, controller: AbortController) => fetch(`${base}${CHAT}/send`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'text/event-stream', 'X-Daash-Layout': 'native', 'X-Daash-Today': localToday(), ...zoneHeader(), ...identityHeaders() },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...body, direct: true }),
         signal: controller.signal,
       }).catch(() => { throw controller.signal.aborted ? new TimedOut() : new Offline(); });
       let token = await getFreshToken();

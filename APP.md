@@ -337,9 +337,9 @@ signed-in person (never a self-hosted `local` runner). Code in
   `/app/api/` path gives.
 - **Routes** (signed in like the rest of `/app/api/`): `GET /app/api/chat`
   (the thread and the starter chips), `POST /app/api/chat/send` (the answer as
-  server-sent events: `start`, `tool`, `delta`, `pending`, then `done` or
-  `error`), `POST /app/api/chat/action` (`confirm` or `decline` one proposed
-  change), `POST /app/api/chat/feedback` (`up` or `down`), `POST
+  server-sent events: `start`, `tool`, `delta`, `pending`, `made`, then `done`
+  or `error`), `POST /app/api/chat/action` (`confirm` or `decline` one proposed
+  change, `undo` one made straight away), `POST /app/api/chat/feedback` (`up` or `down`), `POST
   /app/api/chat/new` (a fresh thread; the old one is kept, anything it still
   proposes expires).
 - **Reads** are the MCP tool functions themselves (`server.get_plan`,
@@ -348,7 +348,7 @@ signed-in person (never a self-hosted `local` runner). Code in
   tool, so MCP clients see no change. A tool's answer is cut to what the model
   needs (no card fields, a plan cut to last week through three weeks ahead,
   at most `CHAT_TOOL_RESULT_CHARS`) and never stored.
-- **Writes never run while the model answers.** A write the model asks for is
+- **Writes wait for Confirm, except a quick reschedule** (next point). A write the model asks for is
   stored as a proposed change (a `chat_messages` row, `pending`) with a
   plain-English summary worked out by rule from the stored call, and shown as
   a card. Only Confirm runs it: one UPDATE moves it from pending to running, so
@@ -357,6 +357,18 @@ signed-in person (never a self-hosted `local` runner). Code in
   MCP preview: the first call (a read) names what would go, and the stored call
   carries the confirm it asked for. Moving a session is `app.move`, counting a
   run is `app.match_apply` (the Match buttons' own code).
+- **A quick reschedule is made straight away, with Undo (Dec 22,
+  `coach_direct.py`).** Only when the app sends `direct: true` (an older app
+  keeps the card) and every rule holds: moves only, at most 4, every day in one
+  Monday to Sunday week and none in the past, nothing done and no race, no new
+  day with two runs, no plan rule or day limit touched, and the runner told
+  Coach to make exactly that change (the model's `asked`, and words that aren't
+  a "should I"). Anything else is a card with Confirm, and `coach_change_carded`
+  says why. The rules decide, not the model. The same code as Confirm makes it
+  and reads it back; `made` is sent as it starts and as it ends (one id). Undo
+  is offered for 24 hours while the days it goes back to haven't passed, reads
+  the plan again first, and refuses if a session has changed since. An older app
+  reads an undone change as cancelled. `CHAT_DIRECT_MOVES=0` turns it off.
 - **The crew (Nov 29)**: `get_crew` is a read, and `join_crew`, `update_crew`
   and `leave_crew` are writes like the rest, offered only where crews exist
   (the hosted server). `get_crew`'s answer reaches the model as named fields
@@ -601,7 +613,7 @@ and `chat_message_sent` with `source` (`ask`, `starter` or `typed`) and `where`.
 
 Counted in PostHog: `chat_opened`, `chat_message_sent` (`starter_used`,
 `matched_tool`: the first tool the model called, to set beside MCP's
-`tool_called`; from Nov 29 `source` and, for an ask, `where`), `chat_tool_called` (`tool`, `ok`), `coach_moves_joined` (`steps`), `chat_write_confirmed`,
+`tool_called`; from Nov 29 `source` and, for an ask, `where`), `chat_tool_called` (`tool`, `ok`), `coach_moves_joined` (`steps`), `coach_change_applied` (`tool`, `steps`, `steps_made`, `readback`), `coach_change_undone` (`steps`, `steps_made`, `readback`, `blocked`), `coach_change_carded` (`why`, `steps`), `chat_write_confirmed`,
 `chat_write_declined`, `chat_response` (`latency_ms`, `input_tokens`,
 `output_tokens`, `est_cost_usd`, `model`), `chat_feedback` (`value`). Never
 what was said. The same tokens, model, cost and time are logged on the server

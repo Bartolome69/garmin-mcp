@@ -177,6 +177,59 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
     await ctx.close();
   }
 
+  // A quick reschedule inside the week (Dec 22): made straight away, with Undo instead of Confirm. Invented examples only.
+  console.log("a quick reschedule made straight away");
+  {
+    const text = "Moved “Tempo” from Tuesday 8 Dec to Thursday 10 Dec\nMoved “Easy 8 km” from Thursday 10 Dec to Tuesday 8 Dec";
+    const made = (n, more) => ["made", { id: n + 3, tool: "change_several", text, direct: true, ...more }];
+    const { ctx, page, seen, errors } = await open(browser, { chat: true, reply: (n) => n === 20
+      ? [["start", { user_id: n + 1, id: n + 2 }], made(n, { status: "running" })]
+      : [["start", { user_id: n + 1, id: n + 2 }], made(n, { status: "running" }), made(n, { status: "done", undo: true }), ["delta", { text: "Swapped." }], ["done", { id: n + 2, status: "done" }]] });
+    let plans = 0;
+    page.on("request", (r) => { if (new URL(r.url()).pathname === "/app/api/plan") plans += 1; });
+    let refuse = true;
+    await ctx.route("**/app/api/chat/action", (r) => {
+      const b = JSON.parse(r.request().postData());
+      seen.actions.push(b);
+      if (refuse) return r.fulfill({ status: 502, json: { error: "Garmin didn't take that. Try Undo again.", status: "done", undo: true } });
+      return r.fulfill({ json: { id: b.id, status: "declined", undone: true, undo: false, partial: false, message: "Undone. Your plan is back as it was.", refresh: true } });
+    });
+    await page.goto("http://localhost/app/#/plan");
+    await page.waitForTimeout(1000);
+    await page.click('#tabs a[href="#/chat"]');
+    await page.waitForSelector("#chat-input");
+    const before = plans;
+    await page.fill("#chat-input", "Swap Tuesday and Thursday");
+    await page.press("#chat-input", "Enter");
+    await page.waitForSelector("[data-act=undo]");
+    check("the app says it can show a change already made", seen.sends[0].direct === true);
+    check("one card, made, with Undo and no Confirm", (await page.$$(".chat-action")).length === 1 && (await page.$("[data-act=confirm]")) === null
+      && (await page.textContent(".chat-action .kicker")).trim() === "Change made" && (await page.innerText(".chat-action-text")).split("\n").length === 2, await page.innerText("#chat-log"));
+    check("Undo is big enough to tap", (await page.$eval("[data-act=undo]", (b) => b.getBoundingClientRect().height)) >= 44);
+    await page.waitForTimeout(300);
+    check("the plan is asked for again", plans > before, plans);
+    await page.screenshot({ path: path.join(SHOTS, "chat-made.png") });
+    await page.click("[data-act=undo]");
+    await page.waitForTimeout(400);
+    check("a refused Undo says why and stays", (await page.textContent("#toast")).startsWith("Garmin didn't take that") && (await page.$("[data-act=undo]")) !== null, await page.textContent("#toast"));
+    refuse = false;
+    await page.click("[data-act=undo]");
+    await page.waitForTimeout(400);
+    check("Undo sends that change's id", seen.actions[1].id === 13 && seen.actions[1].decision === "undo", JSON.stringify(seen.actions));
+    check("the card says Undone, the button is gone, and what happened follows", (await page.textContent(".chat-action .kicker")).trim() === "Undone"
+      && (await page.$("[data-act=undo]")) === null && (await page.textContent("#chat-log")).includes("back as it was"));
+    await page.screenshot({ path: path.join(SHOTS, "chat-undone.png") });
+
+    // The stream ends while a change is still being made: the thread is asked how it ended.
+    await ctx.route("**/app/api/chat", (r) => r.fulfill({ json: { messages: [{ id: 23, role: "action", tool: "change_several", text, status: "done", direct: true, undo: true }], starters: [] } }));
+    await page.fill("#chat-input", "Swap them again");
+    await page.press("#chat-input", "Enter");
+    await page.waitForSelector("[data-act=undo]", { timeout: 9000 }).catch(() => {});
+    check("a cut-off stream still ends with how the change went", (await page.$$("[data-act=undo]")).length === 1, await page.innerText("#chat-log"));
+    check("no page threw an error", !errors.length, errors);
+    await ctx.close();
+  }
+
   // Coach's planning scope (Dec 8): a plan it doesn't build gets two buttons, and a change shows its days
   // before and after. Invented examples only.
   console.log("a plan Coach hands on, and a change's before and after");
