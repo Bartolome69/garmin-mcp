@@ -642,10 +642,10 @@ SHARE_KEYS = ("share_image", "strava_caption")
 
 
 def _no_average(s: Any) -> Any:
-    """A planned session without its run's whole-run pace and heart rate when it has reps or a work block: that average
+    """A planned session without its run's whole-run time, pace and heart rate when it has reps or a work block: that average
     has the warm-up in it, and was given as the session's pace. get_activity_details has the work itself."""
     if isinstance(s, Mapping) and s.get("type") in coach_review.WORK_TYPES:
-        return {k: v for k, v in s.items() if k not in ("actual_pace", "actual_bpm")}
+        return {k: v for k, v in s.items() if k not in ("actual", "actual_pace", "actual_bpm")}
     return s
 
 
@@ -1718,10 +1718,11 @@ def _activity_lines(found: Any, plan: Any = None) -> list[str]:
         bits = [str(a.get("start_local", ""))[:10], str(a.get("name") or a.get("type") or "activity")]
         if a.get("distance_km"):
             bits.append(f"{a['distance_km']:g} km")
-        if a.get("duration"):
+        worked = (coach_review.find_row(plan, a.get("activity_id")) or {}).get("type") in coach_review.WORK_TYPES
+        if a.get("duration") and not worked:
             bits.append(str(a["duration"]))
         hr = (a.get("heart_rate") or {}).get("average_bpm")
-        if (coach_review.find_row(plan, a.get("activity_id")) or {}).get("type") in coach_review.WORK_TYPES:
+        if worked:
             # Told not to, Coach still gave a session's whole-run average as its pace: it isn't here to give (Dec 22).
             bits.append("the pace and heart rate of its reps are in get_activity_details")
             hr = None
