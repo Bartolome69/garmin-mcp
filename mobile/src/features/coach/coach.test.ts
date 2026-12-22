@@ -283,20 +283,6 @@ describe('serverCoachApi against the pilot’s shapes', () => {
 });
 
 describe('several changes on one card (change_several)', () => {
-  it('Confirm asks the server to make the list', async () => {
-    const realFetch = global.fetch;
-    const bodies: unknown[] = [];
-    global.fetch = (async (_url: unknown, init?: RequestInit) => {
-      bodies.push(JSON.parse(String(init?.body)));
-      return { status: 200, ok: true, json: async () => ({ status: 'done' }) } as unknown as Response;
-    }) as unknown as typeof fetch;
-    try {
-      await serverCoachApi({ base: 'https://d' }).confirm!('31');
-      expect(bodies).toEqual([{ id: 31, decision: 'confirm' }]);
-    } finally {
-      global.fetch = realFetch;
-    }
-  });
   it('the thread’s card says when only some were made', () => {
     const [m] = mergeThread([], [{ id: 31, role: 'action', text: '1 of 2 changes made:', status: 'done', tool: 'change_several', partial: true }]);
     expect([m.status, m.partial, m.text]).toEqual(['done', true, '1 of 2 changes made:']);

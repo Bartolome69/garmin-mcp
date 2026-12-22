@@ -149,7 +149,6 @@ export default function CoachScreen() {
           review: (m) => { review(m); },
           decline: (id) => { coach.decline(id); },
           keep: (id) => { coach.keep(id); },
-          confirm: (id) => { coach.confirm(id); },
           inPlan: (m) => router.push(inPlanFor(m.tool).href),
           resend: (opId) => watch.resend(opId),
           showEarlier: () => coach.setShowEarlier(true),

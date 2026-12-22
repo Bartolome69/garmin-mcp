@@ -10,7 +10,6 @@ import { Offline, TimedOut } from '../../api/client';
 import { useDb } from '../../db/DbContext';
 import { guardKinds } from '../../domain/replyGuard';
 import { kv } from '../../db/kv';
-import { planChanged } from '../../data/planChanged';
 import { failureKind, failureProvider, type FailureKind } from '../../data/resource';
 import { useFlags } from '../../flags/FlagsProvider';
 import { CoachUnavailable, type CoachApi, type ReplyFeedback } from './api';
@@ -51,8 +50,6 @@ export type CoachContext = {
   applied: (id: string) => Promise<void>;
   /** Save a proposed line or race target (isNoteTool): Daash keeps it, nothing goes to the watch. */
   keep: (id: string) => Promise<void>;
-  /** Make every change on a list card (Dec 22). */
-  confirm: (id: string) => Promise<void>;
   /** A handoff's button was tapped (Dec 8): counted on the server, nothing else. Never throws. */
   handoff: (id: string, target: HandoffTarget) => void;
   /** A thumb on a reply; a thumbs-down may carry a reason chip and the runner's words for what was wrong (sent a second time, same thumb). */
@@ -239,15 +236,6 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
       commit(ref.current.map((m) => (m.id === id ? { ...m, status: 'done' } : m)));
       // An older server answers 404 for this: the card is settled on the phone either way.
       try { await api.decide(id, 'applied'); } catch { /* nothing to undo */ }
-    },
-    confirm: async (id) => {
-      if (!api.confirm || ref.current.find((m) => m.id === id)?.status !== 'pending') return;
-      commit(ref.current.map((m) => (m.id === id ? { ...m, status: 'running' } : m)));
-      // However the call ends, the thread says what was made: an answer that never came back may still have gone through,
-      // so the card is never put back to Confirm by the phone alone.
-      try { await api.confirm(id); } catch { /* the thread's own line says it */ }
-      await refresh().catch(() => {});
-      planChanged();
     },
     keep: async (id) => {
       const before = ref.current;

@@ -2164,6 +2164,8 @@ def _view(row: Mapping[str, Any]) -> dict[str, Any]:
         diff = (row.get("args") or {}).get(DIFF_KEY) if isinstance(row.get("args"), Mapping) else None
         if diff and out["status"] == "pending":
             out["diff"] = diff
+        if row.get("tool") == coach_several.TOOL and out["status"] == "pending" and (row.get("args") or {}).get("proposal"):
+            out["proposal"] = row["args"]["proposal"]
         if row["status"] == "done_unverified":
             out["status"] = "done"
         if isinstance(row.get("args"), Mapping) and row["args"].get("partial") is True:
@@ -2892,12 +2894,18 @@ class Turn:
         if app_routes._APP_MILES.get():
             summary = share_mod.miles_text(summary)
         days = [_diff_day(*d) for d in coach_several.diff(steps, plan, app_routes._display)]
+        # For the native app, which makes changes only through its own review and watch confirm. The web app doesn't need it.
+        view = None
+        with contextlib.suppress(Exception):
+            from . import native
+
+            view = await asyncio.wait_for(native.changes_view(steps, today, coach_several.concern(steps, plan, today)), max(1.0, min(self.cfg["tool_timeout"], self.left())))
         action_id = await store.store_async(store.chat_add, thread, self.person, "action", "pending", summary, tool=name,
-                                            args={"steps": steps, DIFF_KEY: days})
+                                            args={"steps": steps, DIFF_KEY: days, **({"proposal": view} if view else {})})
         _track("chat_tool_called", {"tool": name, "ok": True, "proposed": True, "steps": len(steps)})
         self.proposed_tools.add(name)
         await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending",
-                                    **({"diff": days} if days else {})})
+                                    **({"diff": days} if days else {}), **({"proposal": view} if view else {})})
         return tid, json.dumps({"status": "proposed", "summary": summary,
                                 "note": "Nothing has changed yet. The runner sees the whole list on one card and taps Confirm "
                                         "or Decline for all of it. Tell them briefly what you proposed; don't repeat the list."},
@@ -3502,16 +3510,20 @@ async def api_chat_action(request: Request) -> Response:
     if decision == "applied":
         # The app sent this workout itself, through its own confirm sheet (/app/api/v1/watch/ops):
         # the proposal is settled without running it again, and the thread is told.
-        if row["tool"] != "create_workout":
-            return app_routes._json({"error": "Only a workout can be sent from the app."}, 400)
+        listed = row["tool"] == coach_several.TOOL and (row["args"] or {}).get("proposal")
+        if row["tool"] != "create_workout" and not listed:
+            return app_routes._json({"error": "That change can't be sent from the app."}, 400)
         if not (await store.store_async(store.chat_claim_action, action_id, person, "done")):
             return _settled((await store.store_async(store.chat_message, action_id, person)))
         args = row["args"] or {}
         line = f"Sent from the app: {args.get('name') or 'the workout'}" + (
             f" on {_day_text(args['date'])}." if args.get("date") else ".")
+        if listed:
+            line = f"Sent from the app: all {len(args['steps'])} changes. Your watch follows at its next sync."
         await store.store_async(store.chat_add, (await store.store_async(store.chat_thread, person)), person, "assistant", "done", line)
         _track("chat_write_applied", {"tool": row["tool"]})
-        _oneoff_created(row, "app_confirm")
+        if not listed:
+            _oneoff_created(row, "app_confirm")
         return app_routes._json({"id": action_id, "status": "done", "message": line, "refresh": True})
     if decision == "decline":
         if not (await store.store_async(store.chat_claim_action, action_id, person, "declined")):

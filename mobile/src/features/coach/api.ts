@@ -83,8 +83,6 @@ export interface CoachApi {
   /** One try. Events arrive as the reply is written; resolves when the stream ends. */
   send(body: SendBody, onEvent: (e: CoachEvent) => void, signal?: AbortSignal): Promise<void>;
   decide(id: string, decision: Decision): Promise<{ status: string; message?: string }>;
-  /** Make every change on a list card (SEVERAL_TOOL), in order. Slow: it writes to Garmin and reads it back. */
-  confirm?(id: string): Promise<{ status: string; message?: string }>;
   /** A thumb; a thumbs-down may carry a reason chip and the runner's own words (the server stores them with the reply's id). */
   feedback(id: string, value: 'up' | 'down', detail?: ReplyFeedback): Promise<void>;
   clear(): Promise<void>;
@@ -192,7 +190,6 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
       }
     },
     decide: (id, decision) => postJson(`${CHAT}/action`, { id: Number(id), decision }),
-    confirm: (id) => postJson(`${CHAT}/action`, { id: Number(id), decision: 'confirm' }, { timeoutMs: 90_000 }),
     feedback: async (id, value, detail) => {
       const down = value === 'down';
       const reason = down && detail?.reason && REPLY_REASONS.some((r) => r.code === detail.reason) ? detail.reason : '';

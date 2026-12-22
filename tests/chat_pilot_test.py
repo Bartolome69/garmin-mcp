@@ -981,6 +981,41 @@ def _several_checks(client: Any, bart: dict[str, str]) -> None:
     check("the card keeps how each ended when the chat is opened again", shown.get("partial") is True and shown["text"].startswith("1 of 2 changes made:")
           and shown["text"].endswith(": didn't go through") and "diff" not in shown, str(shown))
 
+    # The native app makes changes only through its own review and watch confirm (Dec 22): the card carries the list as a
+    # proposal, its queue sends each step, and the server is told once all of it went.
+    use_script([{"text": "Fine."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "what's on my plan"})
+    ahead = [x for w in SEEN_PLAN[-1]["weeks"] for x in w.get("sessions") or [] if str(x.get("date"))[:10] >= soon and x.get("schedule_id")
+             and x.get("type") != "race" and not str(x.get("status")).startswith("done")]
+    days = [str(x["date"])[:10] for x in ahead]
+    c, d = [x for x in ahead if days.count(str(x["date"])[:10]) == 1][:2]
+    dc, dd = str(c["date"])[:10], str(d["date"])[:10]
+    card = propose(("change_several", {"changes": [{"action": "move", "schedule_id": c["schedule_id"], "to": dd},
+                                                   {"action": "move", "schedule_id": d["schedule_id"], "to": dc}]}))
+    view = card.get("proposal") or {}
+    check("the card carries the list for the app's own review: each move a remove then an add of one session",
+          [(o["kind"], o["sessionId"], o["date"]) for o in view.get("ops") or []]
+          == [("remove", f"g{c['schedule_id']}", dc), ("add", f"g{c['schedule_id']}", dd),
+              ("remove", f"g{d['schedule_id']}", dd), ("add", f"g{d['schedule_id']}", dc)]
+          and view["id"].startswith("swap:") and view["title"] == "2 sessions change" and view["subtitle"] == "2 moved.", str(view)[:600])
+    check("and it is there when the chat is opened again", [m for m in client.get("/app/api/chat", headers=bart).json()["messages"]
+                                                            if m.get("id") == card["id"]][0].get("proposal") == view)
+    sent_ops = [client.post("/app/api/v1/watch/ops", headers=bart, json={"id": f"{view['id']}@9:{i}", "kind": o["kind"],
+                                                                         "session_id": o["sessionId"], "date": o["date"]})
+                for i, o in enumerate(view["ops"])]
+    now = {(s["date"], s["workoutId"]) for s in DEMO.scheduled}
+    check("the app's queue makes the swap with those steps, and nothing is on two days", all(r.status_code == 200 for r in sent_ops)
+          and (dd, int(c["workout_id"])) in now and (dc, int(d["workout_id"])) in now and len(DEMO.scheduled) == len(before),
+          str([r.text for r in sent_ops])[:400])
+    r = client.post("/app/api/chat/action", headers=bart, json={"id": card["id"], "decision": "applied"})
+    check("told it was sent, the card settles without running again", r.status_code == 200 and r.json()["status"] == "done"
+          and r.json()["message"].startswith("Sent from the app: all 2 changes.") and len(DEMO.scheduled) == len(before), r.text)
+    r = client.post("/app/api/chat/action", headers=bart, json={"id": card["id"], "decision": "confirm"})
+    check("and a Confirm after it changes nothing", {(s["date"], s["workoutId"]) for s in DEMO.scheduled} == now, r.text[:200])
+    card = propose(("change_several", {"changes": [
+        {"action": "add", "workout_id": c["workout_id"], "date": soon}, {"action": "add", "workout_id": d["workout_id"], "date": soon}]}))
+    check("a list with a workout to add has no such review: the app finishes it in Plan", "proposal" not in card, str(card)[:300])
+
 
 def _next_long_run() -> dict:
     """The demo plan's next long run from tomorrow on, as the last turn read it: a session a move can be checked against."""
