@@ -575,6 +575,75 @@ def test_activity_answer_kept() -> None:
     check("run details: this week's run keeps them", set(server._trimmed(dict(fresh))) == set(fresh))
 
 
+def test_run_reviews_together() -> None:
+    """Dec 22: what surrounds a run is read side by side, and runs reviewed together share one list."""
+    runs = [a for a in run(server.get_activities(limit=20))["activities"] if "run" in str(a.get("type"))][:5]
+    ids = [a["activity_id"] for a in runs]
+    token = _person("reviews@example.com")
+    lists: list[tuple[str, str]] = []
+    now, most = [0], [0]
+    lock = threading.Lock()
+    kept = {n: getattr(FAKE, n) for n in ("get_activities_by_date", "get_activity_weather", "get_activity_gear",
+                                             "get_activity")}
+    spot = {"startLatitude": 51.5, "startLongitude": -0.1, "endLatitude": 51.5, "endLongitude": -0.1}
+
+    def placed(activity_id):
+        """A run with a start on the map, without which no earlier outings are looked for."""
+        found = kept["get_activity"](activity_id)
+        return {**found, "summaryDTO": {**found["summaryDTO"], **spot}}
+
+    def placed_list(*a, **k):
+        """Newest first, as Garmin lists them."""
+        rows = [{**row, **spot} for row in kept["get_activities_by_date"](*a, **k)]
+        return sorted(rows, key=lambda row: row["startTimeLocal"], reverse=True)
+
+    reads = {**kept, "get_activity": placed, "get_activities_by_date": placed_list}
+
+    def slow(name):
+        def read(*a, **k):
+            with lock:
+                now[0] += 1
+                most[0] = max(most[0], now[0])
+                if name == "get_activities_by_date":
+                    lists.append((a[0], a[1]))
+            time.sleep(0.05)
+            try:
+                return reads[name](*a, **k)
+            finally:
+                with lock:
+                    now[0] -= 1
+        return read
+
+    async def all_at_once(wanted):
+        bound = session_mod.use_session(session_mod.GarminSession(tokenstore="x", owner=token))
+        session_mod.current_session()._client = FAKE
+        try:
+            return await asyncio.gather(*(server._activity_details(i, together=True) for i in wanted))
+        finally:
+            session_mod.reset_session(bound)
+
+    for n in kept:
+        setattr(FAKE, n, slow(n))
+    try:
+        answers = run(all_at_once(ids))
+        asked = list(lists)
+        alone = run(server._activity_details(ids[0]))
+    finally:
+        for n, fn in kept.items():
+            setattr(FAKE, n, fn)
+    check("run reviews: five at once all answer", len(answers) == 5
+          and [a.get("activity_id") for a in answers] == ids, [list(a)[:3] for a in answers])
+    check("run reviews: the reads around a run go side by side", most[0] > 1, most)
+    check("run reviews: no stretch of the half year is asked for twice", asked and len(asked) == len(set(asked)),
+          sorted(asked))
+    since = min(date.fromisoformat(a) for a, _ in asked)
+    check("run reviews: the half year is covered", since <= date.today() - server.SAME_ROUTE_LOOKBACK, since)
+    check("run reviews: earlier outings of the route are found", "same_route" in str(answers[0]), list(answers[0]))
+    check("run reviews: the same answer as reading one long list",
+          {k: v for k, v in answers[0].items() if k != "warnings"} == {k: v for k, v in alone.items() if k != "warnings"},
+          [k for k in set(alone) | set(answers[0]) if alone.get(k) != answers[0].get(k)])
+
+
 # --------------------------------------------------------------------------
 # 5. End to end: a signed-in person, the flag as PostHog answers it, the hooks
 # --------------------------------------------------------------------------
@@ -794,6 +863,7 @@ if __name__ == "__main__":
                  test_session_not_found, test_remove_plan_twice, test_remove_plan_after_garmin_app_delete,
                  test_unschedule, test_move_workouts, test_create_plan_inputs_and_questions, test_strength_and_update,
                  test_previous_failures_now_answer, test_create_plan_speed, test_activity_answer_kept,
+                 test_run_reviews_together,
                  test_end_to_end, test_one_flag_request_an_hour, test_range_edge_cases):
         try:
             test()

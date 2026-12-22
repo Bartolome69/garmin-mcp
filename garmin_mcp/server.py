@@ -19,6 +19,7 @@ import os
 import re
 import time
 import uuid
+import weakref
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
 from datetime import date as date_cls, datetime, timedelta, timezone
@@ -3233,13 +3234,20 @@ async def _activity_details(activity_id: int, together: bool = False) -> dict[st
         inside = None
         warnings.append(f"recording could not be analysed ({type(exc).__name__})")
 
-    around = await _around_the_run(activity_id, flat, recording, _optional, warnings)
+    # Dec 22: these were asked for one after another, which was most of a run review's wait.
+    async def _no_plan() -> tuple[None, None]:
+        return None, None
+
+    around, session_was, device = await _all_of([
+        lambda: _around_the_run(activity_id, flat, recording, _optional, warnings),
+        _no_plan if ride else lambda: _planned_and_workout(activity_id),
+        lambda: _device_name(dict(flat)),
+    ])
+    planned, workout = session_was
     if ride:
         around.setdefault("first", {}).update(await _ride_power(activity_id, flat, _optional))
 
     lap_rows = [_summarise_lap(lap, i, ride) for i, lap in enumerate(laps, start=1)]
-    planned, workout = (None, None) if ride else await _planned_and_workout(activity_id)
-    device = await _device_name(flat)
     miles = await _in_miles()
     return _with_share_image(drop_empty(
         {
@@ -3443,28 +3451,37 @@ async def _ride_power(activity_id: int, flat: dict[str, Any], optional: Callable
     })
 
 
+async def _route_runs(day: date_cls) -> list[dict[str, Any]]:
+    """The activities of the half year up to a day, that day's own included.
+
+    Garmin lists 20 at a time, page after page: for someone active most days that is a dozen reads in
+    a row. In pieces at once instead (_activities_from), and up to today for a recent run, so runs
+    reviewed together, and the plan, share the pieces garmin_cache keeps."""
+    today = clock.today()
+    until = today if 0 <= (today - day).days <= SHARED_LIST_DAYS else day
+    rows = await _activities_from(day - SAME_ROUTE_LOOKBACK, until)
+    return [r for r in rows if isinstance(r, dict) and str(r.get("startTimeLocal") or "")[:10] <= day.isoformat()]
+
+
+# How old a run can be and still have its half year read up to today: beyond this the weeks
+# since would cost more than sharing them saves.
+SHARED_LIST_DAYS = 56
+
+
+async def _all_of(calls: list[Callable[[], Any]]) -> list[Any]:
+    """_together, for calls that must all answer: the first error is raised."""
+    answers = await _together(calls)
+    for answer in answers:
+        if isinstance(answer, BaseException):
+            raise answer
+    return answers
+
+
 async def _around_the_run(activity_id: int, flat: dict[str, Any], recording: Any,
                           optional: Callable[..., Any], warnings: list[str]) -> dict[str, dict[str, Any]]:
-    """Weather, shoes, terrain and earlier outings of the same route."""
-    found = await optional(
-        "weather",
-        lambda c: (c.get_activity_weather(activity_id), getattr(c, "unit_system", None)),
-    )
-    weather = conditions.shape_weather(*found) if found else None
-
-    worn = await optional("shoes", lambda c: c.get_activity_gear(activity_id))
-    shoes = [gear.name_of(g) for g in (worn or []) if isinstance(g, Mapping) and gear.is_shoe(g)]
-
+    """Weather, shoes, terrain and earlier outings of the same route, read side by side."""
     # Parsing the recording is CPU work: on the pool's threads, never the event loop (Dec 13).
     columns = await gate_mod.gate.cpu(stream.parse_stream, recording)
-    try:
-        ride = cycling.is_ride((flat.get("activityType") or {}).get("typeKey"))
-        ground = await gate_mod.gate.cpu(terrain.analyse, columns, ride=ride) if columns else None
-    except Exception as exc:  # noqa: BLE001 - an odd recording must not lose the rest
-        ground = None
-        warnings.append(f"terrain could not be analysed ({type(exc).__name__})")
-
-    same = None
     day = str(flat.get("startTimeLocal") or "")[:10]
     this = dict(flat, activityId=activity_id)
     if this.get("startLatitude") is None:
@@ -3473,22 +3490,42 @@ async def _around_the_run(activity_id: int, flat: dict[str, Any], recording: Any
         if track:
             this.update(startLatitude=track[0][0], startLongitude=track[0][1],
                         endLatitude=track[-1][0], endLongitude=track[-1][1])
-    if day and this.get("startLatitude") is not None:
+
+    async def runs_before() -> list[dict[str, Any]]:
+        if not day or this.get("startLatitude") is None:
+            return []
         try:
-            until = date_cls.fromisoformat(day)
-        except ValueError:
-            until = None
-        if until:
-            since = (until - SAME_ROUTE_LOOKBACK).isoformat()
-            earlier = await optional(
-                "earlier runs", lambda c: c.get_activities_by_date(since, until.isoformat())
-            )
-            # The list row carries what the detail endpoint leaves out, such as
-            # a ride's best efforts and 20-minute power.
-            own = next((r for r in earlier or [] if r.get("activityId") == activity_id), None)
-            for key, value in (own or {}).items():
-                flat.setdefault(key, value)
-            same = terrain.same_route(this, [r for r in earlier or [] if str(r.get("startTimeLocal") or "")[:10] < day])
+            return await _route_runs(date_cls.fromisoformat(day))
+        except (GarminError, ValueError) as exc:
+            if isinstance(exc, GarminError):
+                raise
+            return []
+        except Exception as exc:  # noqa: BLE001 - as optional() does for a single read
+            warnings.append(f"earlier runs unavailable ({type(exc).__name__})")
+            return []
+
+    found, worn, earlier = await _all_of([
+        lambda: optional("weather", lambda c: (c.get_activity_weather(activity_id), getattr(c, "unit_system", None))),
+        lambda: optional("shoes", lambda c: c.get_activity_gear(activity_id)),
+        runs_before,
+    ])
+    weather = conditions.shape_weather(*found) if found else None
+    shoes = [gear.name_of(g) for g in (worn or []) if isinstance(g, Mapping) and gear.is_shoe(g)]
+
+    try:
+        ride = cycling.is_ride((flat.get("activityType") or {}).get("typeKey"))
+        ground = await gate_mod.gate.cpu(terrain.analyse, columns, ride=ride) if columns else None
+    except Exception as exc:  # noqa: BLE001 - an odd recording must not lose the rest
+        ground = None
+        warnings.append(f"terrain could not be analysed ({type(exc).__name__})")
+
+    # The list row carries what the detail endpoint leaves out, such as
+    # a ride's best efforts and 20-minute power.
+    own = next((r for r in earlier if r.get("activityId") == activity_id), None)
+    for key, value in (own or {}).items():
+        flat.setdefault(key, value)
+    same = terrain.same_route(this, [r for r in earlier if str(r.get("startTimeLocal") or "")[:10] < day]) \
+        if earlier else None
 
     return {
         "first": drop_empty({"weather": weather, "shoes": ", ".join(s for s in shoes if s) or None}),
@@ -3761,6 +3798,12 @@ CHAT_LINK_NOTE = (
     "After answering, end with one short line of your own linking to this in the Daash app, such as "
     "'See it in the Daash app' with this link. This link only, once, as a plain aside: no sales talk. "
     "It opens the app signed in (once, within 15 minutes)."
+)
+# Dec 22: the same, on a run's answer: that run's own screen in the app.
+RUN_LINK_NOTE = (
+    "After answering, end with one short line of your own linking to this run in the Daash app, such as "
+    "'See this run in the Daash app' with this link. If they asked about several runs, only this one has a "
+    "link. Once, as a plain aside: no sales talk. It opens the app signed in (once, within 15 minutes)."
 )
 
 
@@ -4786,6 +4829,22 @@ async def _plan_events(today: date_cls, saved: bool = False) -> list[dict[str, A
         months, today - PLAN_SCAN_BACK, today + timedelta(weeks=training_plan.RACE_WEEKS_AHEAD))
 
 
+# One read of a piece of someone's activities at a time (Dec 22): a chat comparing five runs asks for
+# them together, and each review, and the plan it reads, wanted the same half year. The first asks
+# Garmin; the rest wait for it, then find it kept.
+_PIECE_LOCKS: "weakref.WeakValueDictionary[Any, anyio.Lock]" = weakref.WeakValueDictionary()
+
+
+async def _activities_piece(start: date_cls, end: date_cls) -> Any:
+    a, b = start.isoformat(), end.isoformat()
+    key = (session_mod.current_session().owner, a, b)
+    lock = _PIECE_LOCKS.get(key)
+    if lock is None:
+        lock = _PIECE_LOCKS[key] = anyio.Lock()
+    async with lock:
+        return await _call(lambda c: c.get_activities_by_date(a, b))
+
+
 async def _activities_from(since: date_cls, today: date_cls) -> list[dict[str, Any]]:
     """Every activity from a day to today, newest first, read in pieces at once.
 
@@ -4805,10 +4864,7 @@ async def _activities_from(since: date_cls, today: date_cls) -> list[dict[str, A
         start = end - timedelta(days=(end - ACTIVITY_BLOCKS_FROM).days % 28)
         pieces.append((start, end))
         end = start - timedelta(days=1)
-    answers = await _together([
-        functools.partial(_call, lambda c, a=a, b=b: c.get_activities_by_date(a.isoformat(), b.isoformat()))
-        for a, b in pieces
-    ])
+    answers = await _together([functools.partial(_activities_piece, a, b) for a, b in pieces])
     found: list[dict[str, Any]] = []
     for answer in answers:
         if isinstance(answer, Exception):

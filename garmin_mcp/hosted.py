@@ -2053,7 +2053,7 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
             result = _with_app_link(name, result, user_token, user)
         if sent and isinstance(result, dict) and "error" not in result:
             result = _with_app_card(name, result, user_token, user, person)
-        if (sent or name == "get_progress") and isinstance(result, dict) and "error" not in result:
+        if (sent or name in ("get_progress", "get_activity_details")) and isinstance(result, dict) and "error" not in result:
             result = _with_chat_link(name, result, user, user_token)
         if (sent and name in APP_LINE_TOOLS and isinstance(result, dict)
                 and not any(result.get(k) for k in _TROUBLE_KEYS)):
@@ -2176,13 +2176,32 @@ def _chat_link_due(person: str) -> bool:
     return True
 
 
+def _run_to_open(result: dict) -> int | None:
+    """A Garmin run of the last week, to open in the app (Dec 22). Not a ride, a swim or another watch's run."""
+    summary = result.get("summary") if isinstance(result.get("summary"), dict) else {}
+    aid = result.get("activity_id")
+    if not isinstance(aid, int) or sport_group(summary.get("type")) != "run":
+        return None
+    if isinstance(result.get("card"), dict) and result["card"].get("app_url"):
+        return None  # the card has its own button to the run
+    return aid if server_mod._recent(summary.get("start_local")) else None
+
+
 def _with_chat_link(name: str, result: dict, user: store.User, user_token: str) -> dict:
-    """A workout sent to the watch, or the week summed up: the app at that week, once a day (pwa-v2)."""
+    """A workout sent to the watch, or the week summed up: the app at that week. A run just looked at:
+    that run in the app. Once a day in all (pwa-v2)."""
     if result.get("app") or not server_mod.app_link_available():
         return result
     person = user.email_hash or user_token
-    if not _chat_link_due(person):
+    run = _run_to_open(result) if name == "get_activity_details" else None
+    if (name == "get_activity_details" and not run) or not _chat_link_due(person):
         return result
+    if run:
+        link = server_mod.app_link(f"run/{run}", "chat", tool=name)
+        if not link:
+            return result
+        analytics.capture("app_link_offered", person, {"tool": name, "account": user.email_masked, "reason": "daily_chat"})
+        return {**result, "app": {"url": link, "note": server_mod.RUN_LINK_NOTE}}
     day = _sent_day(name, result) if name != "get_progress" else None
     link = server_mod.app_link("plan", "chat", week=server_mod.monday_of(day) if day else None, focus=day, tool=name)
     if not link:
