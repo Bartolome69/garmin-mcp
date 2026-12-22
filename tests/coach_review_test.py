@@ -257,6 +257,72 @@ def cache_checks() -> None:
           keys and keys[0][0] == ("today_splits", 910000010) and keys[0][1] >= 6 * 3600, str(keys))
 
 
+def _lap(km: float, pace: str, hr: int, mark: str | None = None) -> dict:
+    return {"distance_km": km, "pace_per_km": pace + " /km", "avg_hr": hr, **({"intensity": mark} if mark else {})}
+
+
+def paced_checks() -> None:
+    """A run is held to the paces of its own work (Dec 22): a session of reps run on target was called slow, and a long
+    run with a quick finish too quick, because the whole-run average was compared with one range."""
+    around = [_lap(2, "5:24", 134, "warmup")], [_lap(2, "5:30", 141, "cooldown")]
+    jog = _lap(0.3, "5:00", 148, "recovery")
+    unmarked = [*around[0], _lap(3, "4:02", 159), jog, _lap(3, "4:00", 162), jog, _lap(3, "4:05", 168), jog, *around[1]]
+    reps = coach_review.reps_from_splits(unmarked)
+    check("reps the watch left unmarked are found between the recoveries", [r["pace"] for r in reps] == [242, 240, 245]
+          and [r["km"] for r in reps] == [3, 3, 3], str(reps))
+    by_km = [*around[0], *[_lap(1, "4:00", 160)] * 3, jog, *[_lap(1, "4:10", 165)] * 3, *around[1]]
+    check("a watch lapping every km doesn't split a rep", [(r["km"], r["pace"]) for r in coach_review.reps_from_splits(by_km)] == [(3, 240), (3, 250)])
+    tempo = [*around[0], *[_lap(1, "4:10", 160)] * 5, *around[1]]
+    check("a tempo between a warm-up and a cool-down is one work block", [(r["km"], r["pace"]) for r in coach_review.reps_from_splits(tempo)] == [(5, 250)])
+    strides = [_lap(8, "5:30", 139), _lap(0.1, "3:40", 150), _lap(0.1, "6:00", 145, "recovery"), _lap(0.1, "3:40", 150), _lap(0.1, "6:00", 145, "recovery")]
+    check("an easy run with strides has no reps", coach_review.reps_from_splits(strides) == [], str(coach_review.reps_from_splits(strides)))
+    check("nor has an easy run with a warm-up lap", coach_review.reps_from_splits([*around[0], _lap(6, "5:30", 139)], hard=False) == [])
+
+    steps = [{"kind": "warmup", "amount": "2 km", "target": "120\u2013145 bpm"},
+             {"kind": "repeat", "times": 3, "steps": [{"kind": "interval", "amount": "3 km", "target": "3:59\u20134:09/km"},
+                                                     {"kind": "recovery", "amount": "90 s"}]},
+             {"kind": "cooldown", "amount": "2 km", "target": "120\u2013145 bpm"}]
+    today = date(2026, 12, 3)
+
+    def review(kind: str, splits: list, steps: list, main: str, pace: str, km: float) -> coach_review.Review:
+        row = {"date": "2026-12-02", "type": kind, "status": "done", "activity_id": 5, "name": "Session", "planned_km": km}
+        return coach_review.build({"plan": {"weeks": [{"sessions": [row]}]}, "today": today, "readiness": None,
+                                   "workout": {"steps": steps, "main_target": main},
+                                   "details": {"activity_id": 5, "splits": splits, "summary": {
+                                       "type": "running", "start_local": "2026-12-02 07:00:00", "distance_km": km,
+                                       "pace_per_km": pace + " /km", "heart_rate": {"average_bpm": 150}}}})
+
+    hit = review("threshold", unmarked, steps, "3:59\u20134:09/km", "4:30", 13.9)
+    check("a session of reps on target is on target, whatever the whole run averaged",
+          hit.lean == "inside" and "All 3 reps were inside the target range" in hit.text and "slower than the range" not in hit.text, hit.text)
+    unread = review("threshold", [_lap(1, "4:30", 150)] * 13, steps, "3:59\u20134:09/km", "4:30", 13.9)
+    check("with laps that don't show the reps, the whole-run average is not judged",
+          unread.lean == "none" and "isn't judged against a range" in unread.text, unread.text)
+    finish = [{"kind": "interval", "amount": "11 km", "target": "5:05\u20135:30/km"}, {"kind": "interval", "amount": "3 km", "target": "4:17\u20134:27/km"}]
+    long = review("long", [_lap(11, "5:17", 139), _lap(3, "4:20", 159)], finish, "5:05\u20135:30/km", "5:04", 14)
+    check("a long run with a quick finish is held to each part's own range", long.lean == "inside"
+          and "the first 11 km inside the range; the last 3 km inside the range" in long.text and "3 km at 4:20 /km" in long.text, long.text)
+    keen = review("long", [*[_lap(1, "4:50", 150)] * 11, *[_lap(1, "4:20", 165)] * 3], finish, "5:05\u20135:30/km", "4:44", 14)
+    check("and one whose easy part was too quick says which part", keen.lean == "quick"
+          and "the first 11 km 15 s/km quicker than the range; the last 3 km inside" in keen.text, keen.text)
+    plain = review("easy", [_lap(8, "5:04", 139)], [{"kind": "interval", "amount": "8 km", "target": "5:05\u20135:30/km"}], "5:05\u20135:30/km", "5:04", 8)
+    check("an average a second off its range is inside it", plain.lean == "inside", plain.text)
+
+    two = {"current_plan": {"starts": "2026-11-02", "ends": "2027-01-24", "weeks_total": 12, "goal": "A half"},
+           "upcoming_plan": {"starts": "2027-01-25", "ends": "2027-05-16", "name": "Marathon build",
+                             "milestones": [{"label": "Spring Marathon", "date": "2027-05-16", "tier": "goal", "target": "3:10"}]},
+           "phases": [{"label": "Base", "from_week": 1, "to_week": 10}, {"label": "Taper", "from_week": 11, "to_week": 12}],
+           "phase_map": {"starts": "2026-11-02", "phases": [{"label": "Base", "from_week": 1, "to_week": 10}, {"label": "Taper", "from_week": 11, "to_week": 12}]},
+           "races": [{"name": "Tune-up 10K", "date": "2026-12-13", "tier": "tune"}, {"name": "Winter Half", "date": "2027-01-24", "tier": "key", "target": "1:30"}],
+           "weeks": [{"week": 5, "starts": "2026-11-30", "planned_km": 40, "sessions": [{"date": "2026-12-05", "name": "Easy", "status": "ahead"}]}]}
+    check("the race of the block running now, not its tune-up or the next block's", coach_review.block_race(two, today)[1]["name"] == "Winter Half")
+    said = "\n".join(chat_pilot._plan_lines(two, today) + chat_pilot._basis_lines(two, today))
+    check("Coach takes my race for this block's, and names the one after", "training for now: Winter Half" in said and "Spring Marathon" in said
+          and "Before it comes Tune-up 10K" in said, said)
+    check("phases have their dates, and the taper stops where its block does", "Taper 11 to 12" in said
+          and "Taper 11 to 24 Jan" in said and "Then the next block, Marathon build: 25 Jan to 16 May." in said, said)
+
+
 # -- 2. is it a run review, and which run ----------------------------------------------------------------
 
 def detect_checks() -> None:
@@ -362,6 +428,12 @@ def detect_checks() -> None:
     check("an old run is only taken when they say last", r(stale).activity_id is None and r(stale, "how did my last run go?").activity_id == 8)
     check("several runs, or weeks ago, are left to Coach to look up",
           r(acts, "compare my last three long runs", plan) == coach_review.Pick() and r(acts, "how was my run two weeks ago?") == coach_review.Pick())
+    weeks = {"activities": [{"activity_id": 30 + i, "type": "running", "start_local": f"{d} 08:00:00", "name": "Long run"}
+                            for i, d in enumerate(("2026-11-29", "2026-11-21", "2026-11-15"))]}
+    check("my long run two weeks ago is the long run nearest that day", r(weeks, "how did my long run two weeks ago go?").activity_id == 31
+          and coach_review.detect("How did my long run two weeks ago go?", None, False) is not None)
+    check("and none when there wasn't one around then", r(weeks, "how did my tempo two weeks ago go?") == coach_review.Pick()
+          and r(weeks, "how did my long run six weeks ago go?") == coach_review.Pick())
     check("nothing readable: none", r({"error": "Timeout"}) == coach_review.Pick() and r(None) == coach_review.Pick())
     check("last Sunday said on a Sunday is a week ago", coach_review._day_in("last sunday", date(2026, 12, 6)) == date(2026, 11, 29)
           and coach_review._day_in("on sunday", date(2026, 12, 6)) == date(2026, 12, 6))
@@ -1065,6 +1137,7 @@ def main() -> int:
     context_checks()
     budget_checks()
     basis_checks()
+    paced_checks()
     cache_checks()
     detect_checks()
     validator_checks()

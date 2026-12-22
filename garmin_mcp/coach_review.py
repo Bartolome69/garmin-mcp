@@ -65,6 +65,8 @@ NEXT_MAX = 5
 # A first rep this much quicker than the last is a pattern worth naming; a drift this big likewise.
 QUICK_FIRST_S = 4
 DRIFT_BPM = 4
+# An average this close to its range is inside it: a second or two a km is the watch, not the runner.
+NEAR_S = 2
 # Earlier sessions do not change: their laps are kept a day, and a session with no laps (or none readable)
 # is remembered too, for a day or, when the read failed, five minutes, so a review never re-reads them.
 SIMILAR_TTL = 24 * 3600
@@ -106,7 +108,7 @@ _DAY = r"(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?"
 _MONTH = r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
 _KIND = r"(?:long run|tempo|intervals?|threshold|parkrun|race|recovery run|easy run)"
 _LONG_PAST = (rf"(?:\b(?:last|latest|previous|most recent)\s+(?:\w+\s+){{0,2}}?(?:{RUN_OBJ}|{WEAK_OBJ}|race)\b"
-              rf"|\byesterday\b|\bthis morning\b|\blast night\b|\b\d+ (?:days|weeks) ago\b"
+              rf"|\byesterday\b|\bthis morning\b|\blast night\b|\b(?:\d+|a|one|two|three|four|five|six) (?:days?|weeks?) ago\b"
               rf"|\blast week(?:end)?(?:'s)?\s+{_KIND}\b|\b{_KIND}\s+(?:from\s+)?last week(?:end)?\b)")
 # A weekday or a date can be ahead ("what's Thursday's session?"), so those need a past verb with them.
 _MAYBE_PAST = (rf"(?:\btoday'?s\b|\b(?:on|last) {_DAY}\b|\b{_DAY}'?s\b"
@@ -297,6 +299,20 @@ _NOT_ONE = re.compile(r"\b(?:last|past|previous) (?:\d+|two|three|four|five|few|
                       r"|\blast (?:month|year)\b|\bbefore last\b|\bsecond (?:to )?last\b|\bruns before\b|지난달|주 전", re.I)
 # With no day named and no "last", the run meant is a recent one.
 RECENT_DAYS = 14
+# "My long run two weeks ago" names one run when it names the kind: the one nearest that day.
+_WEEKS_AGO = re.compile(r"\b(\d{1,2}|a|one|two|three|four|five|six) weeks? ago\b", re.I)
+WEEKS_AGO_WITHIN = 4
+
+
+def _weeks_ago(text: str, kind: str | None, runs: Sequence["_Seen"], today: date) -> int | str | None:
+    """The run of the kind named nearest to that many weeks ago (the newer of two as near), or None."""
+    m = _WEEKS_AGO.search(text or "")
+    if not m or not kind or re.search(r"\bruns\b|\bsince\b|\bcompare", text, re.I):
+        return None
+    n = int(m.group(1)) if m.group(1).isdigit() else _NUMBER_WORDS[m.group(1).lower()]
+    day = today - timedelta(weeks=n)
+    near = [r for r in runs if _is_kind(r, kind) and abs((r.day - day).days) <= WEEKS_AGO_WITHIN]
+    return min(near, key=lambda r: abs((r.day - day).days)).aid if near else None
 
 
 @dataclass(frozen=True)
@@ -315,7 +331,7 @@ def pick(text: str, activities: Any, plan: Any, today: date) -> Pick:
     kind = kind_in(text)
     named = _day_in(text, today)
     if named is None and _NOT_ONE.search(text or ""):
-        return Pick()
+        return Pick(_weeks_ago(text, kind, runs, today))
     if named is not None:
         if named > today:
             return Pick()
@@ -467,6 +483,32 @@ def similar_rows(plan: Any, row: Mapping[str, Any] | None, activity_id: Any, bef
     return out[:limit]
 
 
+def block_race(plan: Any, today: date) -> tuple[date, Mapping[str, Any]] | None:
+    """The race the block running now ends on, or None. With a second block after it (a half, then the build to a
+    marathon) this is the race the runner is training for now; a tune-up inside a block is not."""
+    cur = plan.get("current_plan") if isinstance(plan, Mapping) else None
+    ends = plan_frame.race_day((cur or {}).get("ends"))
+    if not ends:
+        return None
+    found = [(d, r) for r in plan.get("races") or [] if isinstance(r, Mapping) and r.get("tier") in ("goal", "key")
+             and (d := plan_frame.race_day(r.get("date"))) and d >= today and abs((d - ends).days) <= 7]
+    return min(found, key=lambda x: abs((x[0] - ends).days)) if found else None
+
+
+def block_phases(plan: Any, frame: Any) -> tuple[list[tuple[str, int, int, date, date]], Mapping[str, Any] | None]:
+    """The frame's phases as (name, from week, to week, first day, last day), and the block after this one.
+
+    The frame counts a second block's weeks into the plan, and until that block has phases of its own the last one here
+    is stretched over it (a two week taper read as eighteen): the phases stop where their own block does."""
+    phases = [(p.name, p.from_week, p.to_week, p.starts, p.ends) for p in (frame.phases if frame else ())]
+    after = plan.get("upcoming_plan") if isinstance(plan, Mapping) and plan.get("current_plan") else None
+    ends = plan_frame.race_day(((plan or {}).get("current_plan") or {}).get("ends")) if after else None
+    if not ends or not phases or not phases[-1][3] <= ends < phases[-1][4]:
+        return phases, after
+    name, first, _, starts, _ = phases[-1]
+    return phases[:-1] + [(name, first, first + (ends - starts).days // 7, starts, ends)], after
+
+
 # -- numbers ------------------------------------------------------------------------------------
 
 def _pace_s(text: Any) -> int | None:
@@ -520,18 +562,97 @@ def _is_stride(km: float | None, secs: float | None) -> bool:
 Rep = dict[str, Any]
 
 
-def reps_from_splits(splits: Any) -> list[Rep]:
-    """The work reps of this run's own splits (server._summarise_lap rows marked interval)."""
+# One lap, however it was read: what the watch marked it as, km, seconds and average heart rate.
+_Lap = tuple[str | None, float, float, float | None]
+_EASED = ("recovery", "rest")
+_AROUND = ("warmup", "cooldown")
+
+
+def _reps(laps: Sequence[_Lap], hard: bool) -> list[Rep]:
+    """The work reps among a run's laps.
+
+    Marked "interval" by the watch, those. Often it leaves the work unmarked and marks only what is around it (as
+    server._reps found): then the unmarked laps between recoveries are the reps, and in a hard session the unmarked
+    laps after a warm-up are its work block. Until Dec 22 only marked ones counted here, so a session of reps run on
+    target was held to its whole-run average, warm-up and all, and called slow. Laps of one rep are one rep."""
+    kept: list[_Lap] = []
+    stride = False
+    for lap in laps:
+        if stride and lap[0] in _EASED:
+            continue    # the jog after a stride
+        stride = lap[0] in (None, "interval") and _is_stride(lap[1], lap[2])
+        if not stride:
+            kept.append(lap)
+    marks = [lap[0] for lap in kept]
+    marked = "interval" in marks
+    if marked:
+        work = [m == "interval" for m in marks]
+    elif hard and any(m in _EASED + _AROUND for m in marks):
+        work = [m is None for m in marks]
+    else:
+        return []
+    groups: list[list[_Lap]] = []
+    before = False
+    for lap, w in zip(kept, work):
+        if w and before:
+            groups[-1].append(lap)
+        elif w:
+            groups.append([lap])
+        before = w
+    if marked and len(groups) == 1:
+        groups = [[lap] for lap in groups[0]]   # one long stretch of marked work keeps its laps
     out: list[Rep] = []
+    for group in groups:
+        km, secs = sum(g[1] for g in group), sum(g[2] for g in group)
+        timed = [(g[3], g[2]) for g in group if g[3]]
+        hr = sum(h * t for h, t in timed) / sum(t for _, t in timed) if timed else None
+        out.append({"km": round(km, 2), "pace": round(secs / km), "hr": round(hr) if hr else None})
+    return out
+
+
+def _split_laps(splits: Any) -> list[_Lap]:
+    """The run's own splits (server._summarise_lap rows) as laps."""
+    out: list[_Lap] = []
     for row in splits or []:
-        if not isinstance(row, Mapping) or row.get("intensity") != "interval":
+        if not isinstance(row, Mapping):
             continue
         pace, km = _pace_s(row.get("pace_per_km")), _num(row.get("distance_km"))
-        if pace is None or not km:
-            continue
-        if _is_stride(km, pace * km):
-            continue
-        out.append({"km": km, "pace": pace, "hr": _num(row.get("avg_hr"))})
+        if pace is not None and km:
+            out.append((row.get("intensity"), km, pace * km, _num(row.get("avg_hr"))))
+    return out
+
+
+def reps_from_splits(splits: Any, hard: bool = True) -> list[Rep]:
+    """The work reps of this run's own splits. `hard`: the session is one with work in it, not an easy or long run."""
+    return _reps(_split_laps(splits), hard)
+
+
+def _step_km(amount: Any) -> float | None:
+    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*(km|m|mi)\s*", str(amount or ""))
+    return float(m.group(1)) * {"km": 1, "m": 0.001, "mi": 1.609344}[m.group(2)] if m else None
+
+
+def parts_from_splits(steps: Any, splits: Any) -> list[dict[str, Any]]:
+    """A run planned in parts with different targets (a long run with a quick finish): each part as it was run.
+    [] when it has one target, when a part isn't a distance, or when the laps don't fall where the parts do."""
+    rows = [s for s in steps or [] if isinstance(s, Mapping)]
+    if len(rows) < 2 or len({str(s.get("target")) for s in rows if s.get("target")}) < 2:
+        return []
+    laps, out, i = _split_laps(splits), [], 0
+    for step in rows:
+        want = _step_km(step.get("amount")) if step.get("kind") != "repeat" else None
+        if want is None:
+            return []
+        slack, km, secs, timed = max(0.1, 0.03 * want), 0.0, 0.0, []
+        while i < len(laps) and km < want - slack:
+            _, lap_km, lap_s, hr = laps[i]
+            km, secs, i = km + lap_km, secs + lap_s, i + 1
+            if hr:
+                timed.append((hr, lap_s))
+        if not km or abs(km - want) > slack:
+            return []
+        out.append({"km": round(km, 1), "pace": round(secs / km), "target": step.get("target"), "kind": step.get("kind"),
+                    "hr": round(sum(h * t for h, t in timed) / sum(t for _, t in timed)) if timed else None})
     return out
 
 
@@ -561,12 +682,12 @@ def drift_of(rows: Sequence[tuple[float, float | None, float]]) -> dict[str, flo
     return {"bpm": round(_mean(r[1] for r in second) - _mean(r[1] for r in first)), "pace": round(_mean([p1, p2]))}
 
 
-def lap_summary(raw: Any) -> dict[str, Any] | None:
+def lap_summary(raw: Any, hard: bool = True) -> dict[str, Any] | None:
     """What an earlier session's raw laps (Garmin's lapDTOs) say: its reps and its drift. Small enough to keep."""
     laps = raw.get("lapDTOs") if isinstance(raw, Mapping) else None
     if not isinstance(laps, list) or not laps:
         return None
-    reps: list[Rep] = []
+    rows: list[_Lap] = []
     plain: list[tuple[float, float | None, float]] = []
     for lap in laps:
         if not isinstance(lap, Mapping):
@@ -576,15 +697,14 @@ def lap_summary(raw: Any) -> dict[str, Any] | None:
         if not metres or not secs:
             continue
         kind = str(lap.get("intensityType") or "").lower()
-        pace, hr = secs / (metres / 1000.0), _num(lap.get("averageHR"))
-        if kind == "interval":
-            if not _is_stride(metres / 1000.0, secs):
-                reps.append({"km": round(metres / 1000.0, 2), "pace": round(pace), "hr": round(hr) if hr else None})
-        elif kind not in ("recovery", "rest", "warmup", "cooldown") and metres >= 500:
-            plain.append((pace, hr, metres / 1000.0))
-    drift = drift_of(plain)
-    out = {"reps": reps[:16], "drift": drift["bpm"] if drift else None}
-    return out if out["reps"] or out["drift"] is not None else {"reps": [], "drift": None}
+        mark = kind if kind in ("interval", *_EASED, *_AROUND) else None
+        km, hr = metres / 1000.0, _num(lap.get("averageHR"))
+        rows.append((mark, km, secs, hr))
+        if mark is None and metres >= 500:
+            plain.append((secs / km, hr, km))
+    reps = _reps(rows, hard)
+    drift = drift_of(plain) if not reps else None
+    return {"reps": reps[:16], "drift": drift["bpm"] if drift else None}
 
 
 # -- gather: the only I/O ---------------------------------------------------------------------------
@@ -643,7 +763,7 @@ async def gather(rv: ReviewAsk, held: Held, *, person: str | None = None, today:
             laps = done.get(f"s{sid}")
             if _ok(laps):
                 # Read fine: its summary, or an empty one when it has no laps (kept all the same).
-                summary_ = lap_summary(laps) or {"reps": [], "drift": None}
+                summary_ = lap_summary(laps, _hard(row)) or {"reps": [], "drift": None}
                 raw["similar"][sid] = summary_
                 if person:
                     _SIMILAR[(person, sid)] = (time.monotonic(), summary_, SIMILAR_TTL)
@@ -654,6 +774,11 @@ async def gather(rv: ReviewAsk, held: Held, *, person: str | None = None, today:
 
 
 # -- build: the block ---------------------------------------------------------------------------------
+
+def _hard(row: Mapping[str, Any] | None) -> bool:
+    """Whether a session has work in it to tell apart: not an easy, recovery or long run. A run off the plan may have."""
+    return (row or {}).get("type") not in ("easy", "recovery", "long")
+
 
 def _steps_text(steps: Any) -> str:
     kinds = {"warmup": "warm-up", "cooldown": "cool-down", "recovery": "recovery", "rest": "rest",
@@ -726,7 +851,9 @@ class _Block:
             self.run_day: date | None = date.fromisoformat(str(self.summary.get("start_local"))[:10])
         except ValueError:
             self.run_day = None
-        self.reps = reps_from_splits((details or {}).get("splits"))
+        splits = (details or {}).get("splits")
+        self.reps = reps_from_splits(splits, _hard(self.row))
+        self.run_parts = parts_from_splits(self.steps, splits) if not self.reps else []
         self.drift = drift_of(plain_rows((details or {}).get("splits"))) if not self.reps else None
         self.sims = similar_rows(raw.get("plan"), self.row, self.aid, self.run_day)
 
@@ -740,6 +867,12 @@ class _Block:
                         and step.get("target"):
                     return step["target"]
         return main
+
+    def _mixed(self) -> bool:
+        """Whether the whole-run average mixes parts asked for at different efforts, so no one target judges it."""
+        steps = [s for s in self.steps or [] if isinstance(s, Mapping)]
+        plain = {str(s["target"]) for s in steps if s.get("kind") not in ("repeat", *_AROUND, *_EASED) and s.get("target")}
+        return len(plain) > 1 or (_hard(self.row) and any(s.get("kind") in ("repeat", *_AROUND) for s in steps))
 
     # -- the run -----------------------------------------------------------------------------------
     def run_lines(self) -> list[str]:
@@ -794,6 +927,9 @@ class _Block:
             bits.append(f"average heart rate {hr:g}")
         lines = ["Ran: " + ", ".join(bits) + "." if bits else "Ran: the figures were not recorded."]
         reps = self.reps
+        if self.run_parts:
+            lines.append("In parts: " + ", then ".join(
+                f"{p['km']:g} km at {_pace_text(p['pace'])}" + (f" and {p['hr']} bpm" if p["hr"] else "") for p in self.run_parts) + ".")
         if len(reps) >= 2:
             avg = _mean(r["pace"] for r in reps)
             hrs = [r["hr"] for r in reps if r["hr"]]
@@ -813,6 +949,8 @@ class _Block:
                 lines.append(f"Reps: {n} x about {_num(agg.get('total_km')) / n:.1f} km averaging {agg.get('avg_pace_per_km')}"
                              + (f" at {agg['avg_hr']:g} bpm" if agg.get("avg_hr") else "")
                              + " (per-rep paces were not marked).")
+        if len(reps) >= 1 or self.run_parts:
+            lines.append("The whole-run average has every part in it: never give it as the pace of the reps or of one part.")
         return lines
 
     # -- what the numbers show: by rule, never a cause ---------------------------------------------------
@@ -833,13 +971,14 @@ class _Block:
         hr_window = _hr_target(self.target)
         if window and self.reps:
             out.append(self._reps_vs(window))
+        elif self.run_parts:
+            out += self._parts_vs()
+        elif (window or hr_window) and not self.reps and self._mixed():
+            out.append("The whole-run average mixes parts asked for at different efforts, so it isn't judged against a range.")
         elif window and _pace_s(s.get("pace_per_km")):
-            p = _pace_s(s.get("pace_per_km"))
-            lo, hi = window
-            word = (f"{lo - p} s/km quicker than the range" if p < lo else f"{p - hi} s/km slower than the range"
-                    if p > hi else "inside the range")
+            word, flag = self._pace_vs(_pace_s(s.get("pace_per_km")), window)
             out.append(f"Average pace was {word}.")
-            self.flags.add("quick" if p < lo else "slow" if p > hi else "inside")
+            self.flags.add(flag)
         elif hr_window and not self.reps:
             hr = _num((s.get("heart_rate") or {}).get("average_bpm"))
             low, top = hr_window
@@ -928,6 +1067,34 @@ class _Block:
                 or (rd.get("score") is not None and float(rd["score"]) < 40))
 
     @staticmethod
+    def _pace_vs(pace: int, window: tuple[int, int]) -> tuple[str, str]:
+        """A stretch's average pace against its range, in words, and the flag it sets."""
+        lo, hi = window
+        if pace < lo - NEAR_S:
+            return f"{lo - pace} s/km quicker than the range", "quick"
+        if pace > hi + NEAR_S:
+            return f"{pace - hi} s/km slower than the range", "slow"
+        return "inside the range", "inside"
+
+    def _parts_vs(self) -> list[str]:
+        """Each part of the run against its own target."""
+        said, flags = [], set()
+        for i, p in enumerate(self.run_parts):
+            window, hr_window = _target_window(p["target"]), _hr_target(p["target"])
+            if window:
+                word, flag = self._pace_vs(p["pace"], window)
+            elif hr_window and p["hr"]:
+                over = p["hr"] - hr_window[1]
+                word, flag = (f"{over} bpm over its heart rate target", "quick") if over > 0 else ("inside its heart rate target", "inside")
+            else:
+                continue
+            where = "first" if i == 0 else "last" if i == len(self.run_parts) - 1 else "next"
+            said.append(f"the {where} {p['km']:g} km {word}")
+            flags.add(flag)
+        self.flags |= {"inside"} if flags == {"inside"} else flags - {"inside"}
+        return ["Against each part's own target: " + "; ".join(said) + "."] if said else []
+
+    @staticmethod
     def _hr_range(window: tuple[int, int]) -> str:
         return f"{window[1]} bpm cap" if window[0] == 0 else f"{window[0]}-{window[1]} bpm"
 
@@ -1001,6 +1168,9 @@ class _Block:
                 upcoming.append((d, r))
         upcoming.sort(key=lambda x: x[0])
         goal = next(((d, r) for d, r in upcoming if r.get("tier") == "goal"), None)
+        first = block_race(plan, self.today)
+        if first and (goal is None or first[0] < goal[0]):
+            goal = first
         if goal:
             d, r = goal
             togo = (d - self.today).days
@@ -1034,7 +1204,7 @@ class _Block:
         if frame:
             week_no, total = frame.number(monday), frame.total
             label = frame.phase_of(monday)
-            phases = [(p.name, p.from_week, p.to_week) for p in frame.phases]
+            phases = [p[:3] for p in block_phases(plan, frame)[0]]
         else:
             week_no = next((w.get("week") for w in plan.get("weeks") or [] if isinstance(w, Mapping)
                             and w.get("starts") == monday.isoformat()), None) or cur.get("week")
@@ -1299,7 +1469,7 @@ The number rule matters most. The whole reply may hold at most five numbers: cou
 Plain, warm, confident, and short: 90 to 140 words in all, never more than 150. No exclamation marks, no emoji, no comparing with other runners.
 Say what the data shows, not why a body did something: heat, humidity and wind are conditions you can name ("it was warm and humid"), but never say sleep, HRV, readiness, stress or load caused or explains anything, never say what a fade or a rise "looks like", and don't use "because of", "due to" or "that's why" about the runner's body. No medical or injury advice; if they mention pain or a niggle, say in one short line that a physio is the person to look at it, and nothing more about it; if they mention illness, suggest easing off and checking with a doctor.
 A review changes nothing by itself. Never say you saved, scheduled, updated, moved or deleted anything; a change you propose waits on a card for the runner to confirm, so say it is proposed.
-If the block lacks something that would change your read (no similar sessions, no weather, no readiness, the run wasn't on the plan), say so once, in one short sentence at the very end. Never make it the main point.
+If a missing part (similar sessions, readiness, a planned session) would change your read, say so once, in one short sentence at the very end. Never mention weather that wasn't recorded.
 
 The shape. Square brackets are placeholders to fill from this run's block; no wording is to be copied from it:
 [Verdict in two or three words], [why it matters in this phase of the plan, naming the phase or the days to go].

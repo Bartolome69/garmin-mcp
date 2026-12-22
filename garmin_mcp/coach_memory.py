@@ -232,6 +232,11 @@ def _dated(name: Any, day: date, target: Any = None) -> str:
     return said if target is None else f"{said}, {f'target {target}' if target else 'no target set'}"
 
 
+def dated_race(race: Mapping[str, Any]) -> str:
+    """A race in the words plan_facts uses: "Harbour 10K, Sun 6 Dec, target 42:00"."""
+    return _dated(race.get("name"), _day(race.get("date")), race.get("target") or "")
+
+
 def plan_facts(plan: Any, today: date) -> list[dict[str, str]]:
     """What the coach takes from the plan, so nobody types it as a note: the goal, the next race when it's another
     one, and the days the plan has them running. [{key, label, text}], in words both apps draw; [] with no plan."""

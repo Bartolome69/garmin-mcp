@@ -552,6 +552,18 @@ def notes_split_checks() -> None:
           and "Tue, Thu and Sun" in lines[2], str(lines))
     check("with no plan there is nothing to say", chat_pilot._basis_lines({"error": "x"}, today) == [])
 
+    run = {"activity_id": 1, "summary": {"distance_km": 8}, "share_image": {"url": "https://example.com/#x"}, "strava_caption": {"text": "8 km"}}
+    seen = chat_pilot._compact("get_activity_details", run, 6000, today)
+    check("Coach sees the share link only when they ask to share", "share_image" not in seen and "strava_caption" not in seen and "distance_km" in seen
+          and "share_image" in chat_pilot._compact("get_activity_details", run, 6000, today, True))
+    check("asking to share is told from asking about a run", bool(chat_pilot.SHARING.search("Can I post this on Strava?"))
+          and not chat_pilot.SHARING.search("How was my last run?"))
+    was = {"weeks": [{"current": True, "missed": ["Easy", "Tempo"]}], "missed": [
+        {"date": (today - timedelta(days=1)).isoformat(), "name": "Tempo"}, {"date": today.isoformat(), "name": "Easy"}]}
+    due = chat_pilot._due_today(was, today)
+    check("today's session is still to do, not missed", due["still_to_do_today"] == ["Easy"] and due["weeks"][0]["missed"] == ["Tempo"]
+          and [s["name"] for s in due["missed"]] == ["Tempo"] and len(was["missed"]) == 2, str(due))
+
     who, now, day = "someone-with-an-old-note", time.time(), 86400
     for text, kind in (("Right knee sore on descents", None), ("Hates cold mornings", None), ("Left calf", "injury"), ("Knee sleeve in the kit bag", "travel")):
         coach_memory.apply_change(who, text, kind=kind)

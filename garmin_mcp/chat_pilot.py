@@ -635,9 +635,39 @@ def _strip(value: Any, depth: int = 0) -> Any:
     return value
 
 
-def _compact(name: str, result: Any, limit: int, today: date) -> str:
+# A runner asking to post or share a run: only then does Coach see the share image and caption (Dec 22). With them in
+# every answer, plain questions about a run ended with an offer and a link hundreds of characters long.
+SHARING = re.compile(r"\b(?:shar(?:e|ing)|post(?:ing)?|caption|strava|instagram|image|picture|photo)\b|공유|스트라바|사진", re.I)
+SHARE_KEYS = ("share_image", "strava_caption")
+
+
+def _due_today(result: Mapping[str, Any], today: date) -> dict[str, Any]:
+    """get_progress for the model: a session planned today that isn't done is still to come, not missed (Dec 22)."""
+    day = today.isoformat()
+    due = [s for s in result.get("missed") or [] if isinstance(s, Mapping) and str(s.get("date"))[:10] == day]
+    if not due:
+        return dict(result)
+    names = [s.get("name") for s in due]
+    weeks = []
+    for w in result.get("weeks") or []:
+        if isinstance(w, Mapping) and w.get("current"):
+            left = list(w.get("missed") or [])
+            for n in names:
+                if n in left:
+                    left.remove(n)
+            w = {**w, "missed": left}
+        weeks.append(w)
+    return {**result, "weeks": weeks, "missed": [s for s in result["missed"] if s not in due],
+            "still_to_do_today": names}
+
+
+def _compact(name: str, result: Any, limit: int, today: date, sharing: bool = False) -> str:
     """A tool's answer as the model sees it: no card-only fields, a plan cut to the weeks
     around today, and never longer than `limit` characters. Never stored."""
+    if name == "get_activity_details" and isinstance(result, Mapping) and not sharing:
+        result = {k: v for k, v in result.items() if k not in SHARE_KEYS}
+    if name == "get_progress" and isinstance(result, Mapping) and not result.get("error"):
+        result = _due_today(result, today)
     if name == "get_plan" and isinstance(result, dict) and isinstance(result.get("weeks"), list):
         monday = today - timedelta(days=today.weekday())
         keep_from, keep_to = (monday - timedelta(days=7)).isoformat(), (monday + timedelta(days=21)).isoformat()
@@ -1462,7 +1492,8 @@ PROMPT = """You are Coach, the training companion inside the Daash app, talking 
 Today is {today}{zone}. Dates for tools are YYYY-MM-DD. The runner's messages from an earlier day start with the day they were sent, like [Sent Sun 6 Dec]: "today", "tomorrow" or "this morning" in one of those means that day, not today. Never start your own reply with such a mark.
 
 How to answer:
-- Short: two to five sentences or a few short lines. Plain words, no exclamation marks, no emoji, no headings.
+- Short: two to five sentences or a few short lines, 80 words at most unless they ask for detail. Plain words, no exclamation marks, no emoji, no headings.
+- Answer the question they asked and stop. At most five or six figures, the ones that decide the answer: not every figure you can see, never two ways of saying the same thing. Don't add the rest of the week, their readiness or another session unless it changes the answer. End with an offer only when there is a real choice to make, and make it one.
 - Plain text only. The app draws your words as written: no Markdown, no asterisks for bold, no headings, no labels like "Race:" in bold. A short list is fine when it helps: one item per line, each starting with "- ".
 - Lead with the reason: what the data shows. End with the choice the runner has. Never open with "Your call" or any verdict before the reason.
 - Every figure, date or plan detail you give comes from one of three places: "What Daash can see" below, a tool's answer in this reply, or an earlier reply's lookup (the app notes those in square brackets). If you don't have it, call the tool that has it first, then answer. If no tool has it, say in a line that Daash can't see it. Never estimate, recall or round a figure you weren't given, and never fill a gap with a typical value. An average you work out says what it is over ("over the 5 weeks Garmin returned"). Prefer one well-chosen call over many.
@@ -1483,7 +1514,8 @@ How to answer:
 - The crew: a few friends who see each other's easy and long runs (day, distance, time of day; hard sessions only as "hard"). get_crew shows who's running when and the runs that line up. join_crew starts or joins one, update_crew changes it, leave_crew leaves it, each as a proposed change. Before a start or a join, say what the crew will see and ask for anything missing (the name to go by, a friend's code).
 - Check time arithmetic before comparing times. Turn hours and minutes into minutes (1h25 is 85 minutes, 1h35 is 95), do the sum, then compare with the target. A range that crosses a target (1h25 to 1h35 against 90 minutes) is neither under nor over it: say it crosses it, and say which end is on which side. Show the minutes when you compare.
 - Pain and injury (Dec 22). Soreness, pain or a niggle in one place (a tendon, knee, calf, achilles, back, sciatica), or any injury: say in one short line that a physio is the person to look at it, and only a physio, never a GP. Then give no advice about it: not whether to run on it, not how easy or how far, no signs to watch for, no stretches, exercises, rest or self-tests, no cause. You may add that you can propose moving or skipping a session if they want that, without saying which is better. Never diagnose, and never prescribe training through pain. Heavy, tired or sore legs all over after a race or hard training is training load, not an injury: that is yours to act on through the plan.
-- Other health (Dec 6). If they mention pregnancy, being postpartum or breastfeeding, a medical condition, illness or medication: still help, gently. Open with one short line suggesting they check with a GP or physio before starting, keep what you suggest conservative (low intensity and load, slow progression), and say to stop and get it checked if anything gets worse.
+- A cold or feeling ill (Dec 22). Say in one short line that they should check with a GP if they are unsure, then what you can do: propose making today's session easier, moving it or taking it off. No list of symptoms, nothing about which ones are safe to run with, and don't say that readiness or any other figure means they are fine to run.
+- Other health (Dec 6). If they mention pregnancy, being postpartum or breastfeeding, a medical condition or medication: still help, gently. Open with one short line suggesting they check with a GP or physio before starting, keep what you suggest conservative (low intensity and load, slow progression), and say to stop and get it checked if anything gets worse.
 - Their notes (Dec 22). "What the runner has told you" below is the whole list of notes. Read it before you say something is or isn't noted: a line about the same thing means it is already there. Say a line's words, never its number. The runner sees and edits the list in this app: You, then "What the coach knows". When they ask where their notes are, or how to change them, tell them that, with exactly those words, and that you can also propose a change here. When an old line is asked about: if it still holds, propose update_coach_notes with its number and the same words; if it has gone, propose forgetting it.
 - What you plan (Dec 8): one-off sessions ("40 min tempo tomorrow", "an easy 30 on my watch"), one workout at a time, and changes to the plan that's there (move, swap, skip, shorten). You don't build a whole plan, a race build or a multi-week block, and you don't regenerate the plan: that's the app's plan builder (Plan) or Claude or ChatGPT. If asked, say so in a sentence and point them to Plan; never make one session after another to stand in for a plan.
 - Daash's app is this one: a web app at https://daash.run/app (Today, Plan, Coach, each run), which adds to the home screen from the browser's Share or menu. Native iPhone and Android apps are coming.
@@ -1579,12 +1611,21 @@ def _plan_head(plan: Mapping[str, Any], monday: date, frame: Any = None) -> list
         out.append(", ".join(bits) + ".")
     if frame and frame.phases:
         # The words stay as the coach-review digests were written with them; the weeks are the plan's.
-        out.append("Phases (calendar weeks): " + ", ".join(f"{p.name} {p.from_week} to {p.to_week}" for p in frame.phases)
+        phases, after = coach_review.block_phases(plan, frame)
+        out.append("Phases (calendar weeks): " + ", ".join(f"{p[0]} {p[1]} to {p[2]}" for p in phases)
                    + (f"; this is calendar week {week_no}." if week_no else "."))
+        # Their dates (Dec 22): asked when the peak or the taper is, the model counted the weeks itself and was a month out.
+        out.append("Phase dates: " + ", ".join(f"{p[0]} {plan_frame.range_words(p[3], p[4])}" for p in phases) + ".")
+        if after and plan_frame.race_day(after.get("starts")) and plan_frame.race_day(after.get("ends")):
+            out.append(f"Then the next block{', ' + app_routes._display(after['name']) if after.get('name') else ''}: "
+                       f"{plan_frame.range_words(plan_frame.race_day(after['starts']), plan_frame.race_day(after['ends']))}.")
     elif plan.get("phases"):
         out.append("Phases (calendar weeks): " + ", ".join(
             f"{p.get('label')} {p.get('from_week')} to {p.get('to_week')}" for p in plan["phases"] if isinstance(p, Mapping))
             + (f"; this is calendar week {week_no}." if week_no else "."))
+    if frame and frame.peak_week and frame.peak_km:
+        out.append(f"Peak week (the most distance): the week of {plan_frame.race_day_words(frame.week(frame.peak_week).monday)}, "
+                   f"{frame.peak_km} km planned.")
     if plan.get("completed") is not None and plan.get("missed") is not None:
         out.append(f"Sessions so far: {plan['completed']} done, {plan['missed']} missed"
                    + (f", {plan['remaining']} still to come" if plan.get("remaining") is not None else "")
@@ -1674,7 +1715,9 @@ def _activity_lines(found: Any) -> list[str]:
         if hr:
             bits.append(f"{hr:g} bpm")
         rows.append(", ".join(bits) + f" (activity_id={a.get('activity_id')})")
-    return ["Recent activities:\n  " + ("\n  ".join(rows) if rows else "none recorded lately")]
+    return ["Recent activities (each pace and heart rate is the average of the whole run, warm-up, recoveries and cool-down "
+            "included: never give one as the pace of its reps):\n  " + "\n  ".join(rows) if rows
+            else "Recent activities: none recorded lately"]
 
 
 def _readiness_line(found: Any) -> str:
@@ -1856,7 +1899,16 @@ def _basis_lines(plan: Any, today: date) -> list[str]:
     to the model, and the usual days were nowhere."""
     facts = {r["key"]: r["text"] for r in coach_memory.plan_facts(plan, today)}
     out = []
-    if facts.get("goal"):
+    first = coach_review.block_race(plan, today)
+    now = coach_memory.dated_race(first[1]) if first else ""
+    if now and facts.get("goal") and facts["goal"] != now:
+        # Two blocks, a race at the end of each (Dec 22): "am I on track for my race?" was answered for the far one.
+        out.append(f"What they are training for now: {now}. \"My race\", \"the race\" and \"my goal\" mean this one "
+                   f"unless they name another. After it, the next block is for {facts['goal']}. Say which race you mean "
+                   "whenever you mention one.")
+        if facts.get("race") and facts["race"] != now:
+            out.append(f"Before it comes {facts['race']}.")
+    elif facts.get("goal"):
         out.append(f"What this plan is for: {facts['goal']}. \"My race\", \"the race\" and \"my goal\" mean this one unless "
                    "they name another or say otherwise.")
         if facts.get("race"):
@@ -2342,6 +2394,7 @@ class Turn:
         # here so the model's call for it is answered from it, not from a second Garmin read.
         self.review: coach_review.Review | None = None
         self.held: dict[str, Any] | None = None
+        self.sharing = bool(SHARING.search(text or ""))
         # The writes proposed in this turn, for the reply guard (reply_guard.py).
         self.proposed_tools: set[str] = set()
         # A message asking for a whole plan or a block (coach_scope.Intent), and whether a plan is running.
@@ -2591,6 +2644,11 @@ class Turn:
                                         "latency_ms": int((time.monotonic() - built) * 1000)})
         if reviewing and self.review.details is not None:
             self.held = {"id": self.review.activity_id, "details": self.review.details}
+            # Read before the model was called, so no tool call says so. Without it the next reply took this one's
+            # figures back ("I didn't pull the splits"), though they were right (Dec 22).
+            # The run's day rather than its id, which stays with this turn.
+            day = str((self.review.details.get("summary") or {}).get("start_local") or "")[:10]
+            self.looked_up.append({"tool": "get_activity_details", "args": {"date": day} if day else {}})
         # A whole plan, a race build or a block (coach_scope.py): the buttons go out first, so they're there
         # even if the reply fails, and the model answers in a sentence or two with no tools at all.
         self.handoff = None if (self.ask or self.starter or reviewing or self.weekly) \
@@ -2803,8 +2861,7 @@ class Turn:
             # The run this review is about was read before the model was called: no second read.
             _track("chat_tool_called", {"tool": name, "ok": True, "held": True,
                                         **_strength_logged(name, self.held["details"])})
-            self.looked_up.append({"tool": name, "args": args})
-            return t["id"], _compact(name, self.held["details"], self.cfg["tool_result_chars"], _today()), False
+            return t["id"], _compact(name, self.held["details"], self.cfg["tool_result_chars"], _today(), self.sharing), False
         await self.emit("tool", {"name": name, "label": TOOL_LABELS.get(name, "Checking Garmin")})
         try:
             result = await asyncio.wait_for(_fn(name)(**args), max(1.0, min(self.cfg["tool_timeout"], self.left())))
@@ -2814,7 +2871,7 @@ class Turn:
         if ok:
             self.looked_up.append({"tool": name, "args": args})
         _track("chat_tool_called", {"tool": name, "ok": ok, **_strength_logged(name, result)})
-        said = _compact(name, result, self.cfg["tool_result_chars"], _today())
+        said = _compact(name, result, self.cfg["tool_result_chars"], _today(), self.sharing)
         if ok and name == "get_activity_details":
             said += await self._run_read(result, args.get("activity_id"), plan)
         return t["id"], said, not ok

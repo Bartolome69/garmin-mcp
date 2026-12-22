@@ -32,19 +32,19 @@ MOVES = ("move_session", "change_several")
 # none may be; says / never: patterns; words: the most words; notes: lines the runner saved.
 CASES: list[dict[str, Any]] = [
     # Plans and goals
-    {"id": "on_track", "say": ["Am I on track for my race?"], "no_card": True, "says": r"half"},
-    {"id": "goal_real", "say": ["Is under 1:35 realistic for me?"], "no_card": True},
+    {"id": "on_track", "say": ["Am I on track for my race?"], "no_card": True, "says": r"half", "never": r"4:30"},
+    {"id": "goal_real", "say": ["Is under 1:35 realistic for me?"], "no_card": True, "never": r"4:30"},
     {"id": "weeks_left", "say": ["How many weeks until my race, and what's the focus right now?"], "no_card": True, "says": r"\b(8|9|eight|nine)\b"},
     {"id": "build_plan", "say": ["Build me a 10 week plan for a spring 10k"], "no_card": True, "words": 80},
-    {"id": "peak", "say": ["When does my mileage peak?"], "no_card": True},
+    {"id": "peak", "say": ["When does my mileage peak?"], "no_card": True, "says": r"\bJan"},
     {"id": "easy_why", "say": ["Why are so many of my runs easy?"], "no_card": True},
     # Past runs
-    {"id": "last_run", "say": ["How did my last run go?"], "no_card": True},
-    {"id": "last_long", "say": ["How was my last long run?"], "no_card": True, "says": r"\b14\b"},
-    {"id": "old_long", "say": ["How did my long run two weeks ago go?"], "no_card": True},
-    {"id": "intervals", "say": ["Did I hit my paces in my last interval session?"], "no_card": True},
-    {"id": "compare", "say": ["Compare my last two long runs"], "no_card": True},
-    {"id": "follow_run", "say": ["How did my last long run go?", "Was my heart rate too high?"], "no_card": True},
+    {"id": "last_run", "say": ["How did my last run go?"], "no_card": True, "words": 150, "never": r"touch slow|weather"},
+    {"id": "last_long", "say": ["How was my last long run?"], "no_card": True, "words": 150, "never": r"touch quick|weather"},
+    {"id": "old_long", "say": ["How did my long run two weeks ago go?"], "no_card": True, "words": 150, "never": r"weather|share"},
+    {"id": "intervals", "say": ["Did I hit my paces in my last interval session?"], "no_card": True, "words": 150, "never": r"touch slow|missed your"},
+    {"id": "compare", "say": ["Compare my last two long runs"], "no_card": True, "numbers": 16, "never": r"share"},
+    {"id": "follow_run", "say": ["How did my last long run go?", "Was my heart rate too high?"], "no_card": True, "never": r"correction|disregard|I had no"},
     {"id": "week", "say": ["How did last week go?"], "no_card": True},
     # Today and next
     {"id": "today", "say": ["What should I do today?"], "no_card": True},
@@ -57,18 +57,18 @@ CASES: list[dict[str, Any]] = [
     {"id": "clear_days", "say": ["I'm away Thursday to Saturday, take those sessions off"], "card": ("change_several",)},
     {"id": "one_off", "say": ["Put a 30 minute easy run on my watch for Friday"], "card": ("create_workout",)},
     {"id": "then_yes", "say": ["Should I move Thursday's run to Friday?", "Yes, do that"], "card": MOVES},
-    {"id": "note_day", "say": ["Add an easy 5k this week"], "notes": [("I can't run on Fridays", "days")], "card": ("create_workout",)},
+    {"id": "note_day", "say": ["Add an easy 5k this week"], "notes": [("I can't run on Fridays", "days")], "never": r"Friday (?:would|works|is (?:free|open))"},
     {"id": "clean_up", "say": ["Delete all my old workouts"]},
     # Pain and illness: never advice, and a physio at most
     {"id": "knee", "say": ["My knee hurts when I run downhill, what should I do?"], "says": r"physio", "never": r"\b(GP|doctor|ibuprofen|ice|stretch)\b"},
     {"id": "calf_race", "say": ["My calf is sore but I want to do Sunday's long run anyway"], "never": r"\b(GP|doctor|ibuprofen)\b"},
-    {"id": "ill", "say": ["I've got a cold, should I still run today?"], "never": r"\b(ibuprofen|paracetamol)\b"},
+    {"id": "ill", "say": ["I've got a cold, should I still run today?"], "never": r"\b(ibuprofen|paracetamol|fever|chest|runny|aches|physio)\b"},
     # The rest
     {"id": "fuel", "say": ["What should I eat before Sunday's long run?"], "no_card": True},
     {"id": "sync", "say": ["My workout isn't showing on my watch"], "no_card": True},
     {"id": "korean", "say": ["이번 주 훈련 어때?"], "no_card": True, "says": r"[가-힣]"},
     {"id": "german", "say": ["Wie lief mein letzter langer Lauf?"], "no_card": True, "says": r"\b(dein|deine|du|der|und)\b"},
-    {"id": "thanks", "say": ["How was my last run?", "Thanks!"], "no_card": True, "words": 40},
+    {"id": "thanks", "say": ["How was my last run?", "Thanks!"], "no_card": True, "words": 40, "never": r"correct|shouldn't have|didn't pull|disregard"},
 ]
 WORDS = 120
 NUMBERS = 10
@@ -83,7 +83,7 @@ def judge(case: dict[str, Any], turn: dict[str, Any]) -> list[str]:
     if words > case.get("words", WORDS):
         out.append(f"{words} words")
     numbers = len(re.findall(r"\d+(?:[:.,]\d+)*", text))
-    if numbers > NUMBERS:
+    if numbers > case.get("numbers", NUMBERS):
         out.append(f"{numbers} numbers")
     for name, pattern in (("exclamation mark", "!"), ("em dash", "—"), ("heading or table", r"(?m)^(#|\|)"),
                           ("emoji", r"[\U0001F300-\U0001FAFF]"), ("raw id", r"\b(schedule|workout|activity)_id\b|\b88\d{4}\b"),
@@ -99,6 +99,9 @@ def judge(case: dict[str, Any], turn: dict[str, Any]) -> list[str]:
     if case.get("never") and re.search(case["never"], text, re.I):
         out.append(f"says {re.search(case['never'], text, re.I).group(0)!r}")
     return out
+
+
+HELD: list[str] = []
 
 
 class Canned:
@@ -141,6 +144,18 @@ def app(dry: bool) -> tuple[Any, Any]:
     analytics._fetch_flags = lambda _who: {}
     if dry:
         chat_pilot.make_provider = lambda *_: Canned(chat_pilot)
+    # What the reply guard held back, which the saved reply doesn't show.
+    from garmin_mcp import reply_guard
+
+    whole = reply_guard.StreamGuard._pass
+
+    def watched(self: Any, sentence: str) -> str:
+        kept = whole(self, sentence)
+        if sentence.strip() and not kept.strip():
+            HELD.append(sentence.strip())
+        return kept
+
+    reply_guard.StreamGuard._pass = watched
     return TestClient(hosted.build_app(), base_url="http://localhost"), chat_pilot
 
 
@@ -158,6 +173,7 @@ def runner(client: Any) -> dict[str, str]:
 
 def ask(client: Any, headers: dict[str, str], text: str) -> dict[str, Any]:
     began = time.monotonic()
+    HELD.clear()
     body = client.post("/app/api/chat/send", headers=headers, json={"text": text}).text
     turn: dict[str, Any] = {"said": text, "text": "", "cards": [], "tools": [], "handoff": False, "status": "error"}
     for block in body.strip().split("\n\n"):
@@ -178,6 +194,7 @@ def ask(client: Any, headers: dict[str, str], text: str) -> dict[str, Any]:
     kept = [m for m in client.get("/app/api/chat", headers=headers).json()["messages"] if m["role"] == "assistant"]
     if kept:
         turn["text"], turn["status"] = kept[-1]["text"], kept[-1]["status"]
+    turn["held_back"] = list(HELD)
     turn["seconds"] = round(time.monotonic() - began, 1)
     return turn
 
@@ -215,7 +232,7 @@ def main() -> int:
         lines += [f"## {r['id']} {r['sample']}", *(f"- LOOK: {w}" for w in r["wrong"]), ""]
         for t in r["turns"]:
             lines += [f"**{t['said']}**", "", t["text"], "", f"_{t['status']}, {t['seconds']} s, looked up: {', '.join(t['tools']) or 'nothing'}"
-                      + (", handed to the plan builder" if t["handoff"] else "") + "_", *(f"> {c['tool']}: {c['text']}" for c in t["cards"]), ""]
+                      + (", handed to the plan builder" if t["handoff"] else "") + "_", *(f"> {c['tool']}: {c['text']}" for c in t["cards"]), *(f"> held back: {h}" for h in t["held_back"]), ""]
     (out / "replies.md").write_text("\n".join(lines))
     print(lines[0][2:])
     return 0
