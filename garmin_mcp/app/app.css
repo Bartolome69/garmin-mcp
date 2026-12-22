@@ -905,19 +905,18 @@ body.desk .b-grip { display: none; }
 body.desk .updating { top: 80px; width: 100%; max-width: 480px; }
 @media (prefers-reduced-motion: reduce) { .updating-ring { animation-duration: 2.4s; } }
 
-/* Pull to refresh (Nov 13): the browser's own pull is held off, ours takes it. */
+/* Pull to refresh (Nov 13): the browser's own pull is held off, ours takes it.
+   Dec 22: a white ring on a brand red disc, the same on the native app (mobile/src/ui/usePullRefresh.ts). */
 html, body { overscroll-behavior-y: contain; }
 #ptr { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 40; width: 40px; height: 40px;
-  border-radius: 50%; background: var(--surface); border: 1px solid var(--hairline); box-shadow: 0 6px 20px var(--shadow-2);
+  border-radius: 50%; background: var(--red); box-shadow: 0 6px 20px var(--shadow-2);
   display: grid; place-items: center; opacity: 0; pointer-events: none; transform: translate3d(-50%, -44px, 0); will-change: transform, opacity; }
 #ptr .ptr-ring { grid-area: 1 / 1; transition: opacity .25s ease, transform .25s ease; }
-#ptr .track { fill: none; stroke: var(--hairline); stroke-width: 2.4; }
-#ptr .arc { fill: none; stroke: var(--muted); stroke-width: 2.4; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%;
-  transition: stroke .2s ease; }
-#ptr.armed .arc, #ptr.spin .arc { stroke: var(--ink); }
+#ptr .track { fill: none; stroke: var(--on-brand); opacity: .3; stroke-width: 2.4; }
+#ptr .arc { fill: none; stroke: var(--on-brand); stroke-width: 2.6; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; }
 #ptr.spin .ptr-ring { animation: ptr-spin .75s linear infinite; }
 #ptr.spin .arc { stroke-dasharray: 30 100 !important; }
-#ptr .tick-done { grid-area: 1 / 1; width: 24px; height: 24px; border-radius: 50%; background: var(--easy); display: grid; place-items: center;
+#ptr .tick-done { grid-area: 1 / 1; width: 24px; height: 24px; --on-tag: var(--on-brand); display: grid; place-items: center;
   opacity: 0; transform: scale(.4); transition: opacity .2s ease, transform .35s cubic-bezier(.2, .9, .25, 1.3); }
 #ptr.done .ptr-ring { opacity: 0; transform: scale(.6); animation: none; }
 #ptr.done .tick-done { opacity: 1; transform: scale(1); }

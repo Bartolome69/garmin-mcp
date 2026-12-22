@@ -10,7 +10,7 @@ import type { FailureKind } from '../../data/resource';
 import { layout } from '../../theme/calm';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useRenderCount } from '../../ui/hooks';
-import { usePullRefresh } from '../../ui/usePullRefresh';
+import { PULL_COLOURS, usePullRefresh } from '../../ui/usePullRefresh';
 import { FailureBanner, LoadState } from '../../ui/StateViews';
 import { Card } from '../../ui/Card';
 import { Text } from '../../ui/Text';
@@ -103,7 +103,7 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
       contentInsetAdjustmentBehavior="automatic"
       style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: (ios ? 8 : 16) + topInset, paddingBottom: 24 + bottomInset, gap: layout.cardGap }}
-      refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.muted} colors={[colors.text]} progressViewOffset={topInset} />}
+      refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} {...PULL_COLOURS} progressViewOffset={topInset} />}
     >
       {/* Inside the scroll view, so on iOS the safe area insets it with the rest of the screen. */}
       <FailureBanner failure={failure} provider={provider} style={{ marginHorizontal: 0, marginTop: 0 }} onSignedIn={actions.refresh} />

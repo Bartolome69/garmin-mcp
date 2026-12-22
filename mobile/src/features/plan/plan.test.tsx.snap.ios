@@ -21,13 +21,14 @@ exports[`snapshot on ios Block: plan-Block-ios 1`] = `
       <RefreshControlMock
         colors={
           [
-            "#F4F3EE",
+            "#FFFFFF",
           ]
         }
         onRefresh={[Function]}
+        progressBackgroundColor="#DD2C25"
         progressViewOffset={0}
         refreshing={false}
-        tintColor="#A6A59F"
+        tintColor="#DD2C25"
       />
     }
     scrollEnabled={true}
@@ -3514,13 +3515,14 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
       <RefreshControlMock
         colors={
           [
-            "#F4F3EE",
+            "#FFFFFF",
           ]
         }
         onRefresh={[Function]}
+        progressBackgroundColor="#DD2C25"
         progressViewOffset={0}
         refreshing={false}
-        tintColor="#A6A59F"
+        tintColor="#DD2C25"
       />
     }
     scrollEnabled={true}

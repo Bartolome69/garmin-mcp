@@ -13,7 +13,7 @@ import { Text } from '../../ui/Text';
 import { BlockView } from './BlockView';
 import type { PlanVM } from './model';
 import type { Pending } from './PlanProvider';
-import { usePullRefresh } from '../../ui/usePullRefresh';
+import { PULL_COLOURS, usePullRefresh } from '../../ui/usePullRefresh';
 import { PlanTabs, type PlanTab } from './PlanTabs';
 import { hasSummary } from './summary';
 import type { WeekSlots } from './useWeeks';
@@ -61,7 +61,7 @@ export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, brand
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingTop: top + 16, paddingBottom: 24 + bottom }}
         // Android draws the spinner from the top of the view: under the status bar, not behind it.
-        refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.muted} colors={[colors.text]} progressViewOffset={top} />}
+        refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} {...PULL_COLOURS} progressViewOffset={top} />}
       >
         <View style={{ paddingHorizontal: layout.screenMargin, gap: 2 }}>
           <Text testID="plan-title" variant="t34" accessibilityRole="header">Plan</Text>
