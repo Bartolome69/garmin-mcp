@@ -168,7 +168,10 @@ REASONS = ("wrong", "too_generic", "too_long", "didnt_answer")
 # How long a proposed change can wait for Confirm: after a day the plan may have moved on.
 ACTION_TTL = 24 * 3600
 # The empty conversation's chips (Dec 8): what Coach is for, a one-off and changes to the plan there.
+# Dec 22: how the last run went and whether they're on track come first, as what people ask most.
 STARTERS = (
+    coach_review.LAST_RUN_STARTER,
+    "Am I on track for my race?",
     "Put a 30 min easy run on my watch",
     "I'm short on time tomorrow, adjust",
     "Move my long run to Saturday",
@@ -1956,7 +1959,7 @@ async def build_turn_system(cfg: Mapping[str, Any], person: str | None, text: st
     and the answer shape too, assembled here before the model is called (coach_review.py).
 
     Returns (system, plan, review). review is None when the message is not a run review or no run
-    in the last few days matches it (the usual flow); a run that could not be read comes back as a
+    matches it (the usual flow); a run that could not be read comes back as a
     review that does not apply.
     """
     rv = coach_review.detect(text, ask, starter)
@@ -1987,13 +1990,20 @@ async def _review_system(cfg: Mapping[str, Any], person: str | None, text: str,
     try:
         held = await read_context(cfg, person)
         if rv.activity_id is None:
-            rv = coach_review.ReviewAsk(coach_review.resolve_latest(held.activities, today, text), rv.day, rv.how)
+            found = coach_review.pick(text, held.activities, held.plan, today)
+            aid = found.activity_id
+            if aid is None and found.read_day:
+                # A day further back than the runs already read (Dec 22): that day alone, once.
+                day = found.read_day.isoformat()
+                rows = await _quietly(server_mod.get_activities(limit=10, start_date=day, end_date=day), seconds)
+                aid = coach_review.on_day(rows, found.read_day, text)
+            rv = coach_review.ReviewAsk(aid, found.read_day or rv.day, rv.how)
             if rv.activity_id:
                 early = start(rv.activity_id)
         base = compose(held, today, (await store.store_async(store.language_of, person)), _known(person),
                        felt=await _felt(person, held.activities))
         if rv.activity_id is None:
-            # No run in the last few days matches what was typed: the usual flow, with no review structure
+            # No run matches what was typed: the usual flow, with no review structure
             # laid over a question that may not be about a run at all.
             return base, held.plan, None
         raw = await coach_review.gather(rv, held, person=person, today=today, seconds=seconds, details=early)
@@ -2235,7 +2245,7 @@ def ask_note(where: str | None, context: Mapping[str, Any], held: bool = False) 
 
 def failure_where(exc: BaseException | None) -> dict[str, str]:
     """An exception as analytics may carry it: its class, and the innermost Daash function it was raised in
-    ("coach_review.resolve_latest"). No message, no arguments: those can hold what the runner wrote."""
+    ("coach_review.pick"). No message, no arguments: those can hold what the runner wrote."""
     if exc is None:
         return {}
     out = {"error_type": type(exc).__name__}
@@ -2752,7 +2762,39 @@ class Turn:
         if ok:
             self.looked_up.append({"tool": name, "args": args})
         _track("chat_tool_called", {"tool": name, "ok": ok, **_strength_logged(name, result)})
-        return t["id"], _compact(name, result, self.cfg["tool_result_chars"], _today()), not ok
+        said = _compact(name, result, self.cfg["tool_result_chars"], _today())
+        if ok and name == "get_activity_details":
+            said += await self._run_read(result, args.get("activity_id"), plan)
+        return t["id"], said, not ok
+
+    async def _run_read(self, details: Any, activity_id: Any, plan: Any) -> str:
+        """What the run review works out by rule, put under a run the model looked up itself (Dec 22): the work reps
+        apart from the warm-up and cool-down, the session it was planned as, and the last ones like it. So a question
+        about a run is answered from the same reading however it was worded, in any language. "" when it isn't a run."""
+        aid = coach_review.run_id(activity_id)
+        if aid is None or not isinstance(details, dict):
+            return ""
+
+        async def held() -> Any:
+            return details
+
+        try:
+            today = _today()
+            raw = await asyncio.wait_for(coach_review.gather(
+                coach_review.ReviewAsk(aid, None, "tool"), coach_review.Held(plan, None, None, None), person=self.user_token,
+                today=today, seconds=min(5, self.cfg["tool_timeout"]), details=held()), max(1.0, min(6.0, self.left())))
+            block = coach_review.run_part(raw, today)
+        except asyncio.TimeoutError:
+            return ""
+        except Exception as exc:  # noqa: BLE001 - the run's own figures are still there
+            log.info("run reading not added: %s", type(exc).__name__)
+            return ""
+        if not block:
+            return ""
+        if app_routes._APP_MILES.get():
+            block = share_mod.miles_text(block)
+        _track("coach_run_read_added", {"on_plan": coach_review.find_row(plan, aid) is not None})
+        return "\n\n" + block
 
     async def _propose(self, thread: int, tid: str, name: str, args: dict[str, Any], plan: Any) -> tuple[str, str, bool]:
         """Store a write as a proposed change and show its card. Nothing reaches Garmin here."""

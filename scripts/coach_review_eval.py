@@ -100,7 +100,7 @@ def held_of(fx: dict[str, Any]):
 
 async def gather_raw(fx: dict[str, Any]) -> dict[str, Any]:
     """What coach_review.gather reads for this fixture: the raw dict build() takes. Uses coach_review's own
-    seams, so detect, resolve_latest and gather all run; only the three reads that would reach Garmin are
+    seams, so detect, pick and gather all run; only the three reads that would reach Garmin are
     the fixture's data."""
     from garmin_mcp import coach_review
 
@@ -125,7 +125,7 @@ async def gather_raw(fx: dict[str, Any]) -> dict[str, Any]:
         if rv is None:
             raise RuntimeError(f"{fx['id']}: the question is not detected as a run review")
         if rv.activity_id is None:
-            rv = coach_review.ReviewAsk(coach_review.resolve_latest(held.activities, today, fx["question"]), rv.day, rv.how)
+            rv = coach_review.ReviewAsk(coach_review.pick(fx["question"], held.activities, held.plan, today).activity_id, rv.day, rv.how)
         return await coach_review.gather(rv, held, person="eval", today=today, seconds=8.0)
     finally:
         coach_review.read_details, coach_review.read_workout, coach_review.read_splits = saved
