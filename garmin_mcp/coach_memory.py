@@ -9,7 +9,7 @@ number it had. Two things fix that, shared by the coach and the connector:
   encrypted like chat messages, deleted with the account. The coach proposes a line and the
   runner confirms it on a card (chat_pilot.py); on the connector the assistant asks in its own
   chat and writes it directly, like the other connector writes. The app lists them on You, each
-  with Forget, and the runner can add one there by hand (it's theirs, typed by them, so no card).
+  with Edit and Forget, and the runner can add one there by hand (it's theirs, typed by them, so no card).
   A line can carry a kind (KINDS: the app's older on-phone Coach memory, merged in Dec 6), shown
   as a heading in the app and as a label in the prompt; the coach's own lines have none.
 - A target time for any race in the plan, a time or a range ("1:21 to 1:22"). Kept in the
@@ -141,6 +141,19 @@ def apply_change(person: str, note: Any = None, line: Any = None, forget: bool =
                               for x in lines(person)], "max_lines": MAX_LINES}
 
 
+def edit_line(person: str, line: Any, text: Any, kind: Any = None) -> None:
+    """The runner's own change to one line, from the app (Dec 22): its words, and its kind when one is given.
+    Raises NoteError: empty, too_long, kind, missing (forgotten meanwhile), duplicate (another line says it)."""
+    said, kind = clean_line(text), clean_kind(kind)
+    kept = lines(person)
+    if not any(x["id"] == line for x in kept):
+        raise NoteError("That line isn't there any more.", "missing")
+    if any(x["id"] != line and x["text"].lower() == said.lower() for x in kept):
+        raise NoteError("That line is already kept.", "duplicate")
+    if not store.change_coach_note(person, line, said, "app", kind):
+        raise NoteError("That line isn't there any more.", "missing")
+
+
 def summary(plan: Mapping[str, Any]) -> str:
     """The card's sentence for a proposed change."""
     if plan["action"] == "forget":
@@ -157,7 +170,7 @@ def prompt_block(person: str | None) -> str:
         return ("What the runner has told you: nothing saved yet. When they tell you something lasting (a goal time, "
                 "a pace they trust, a niggle to plan around), offer to save it with update_coach_notes.")
     return ("What the runner has told you (saved by them; trust it over Garmin's estimates; the number is the line for "
-            "update_coach_notes, never said):\n  " + "\n  ".join(_prompt_line(x) for x in kept))
+            "update_coach_notes, never said; this is the whole list, and they edit it on You under \"What the coach knows\"):\n  " + "\n  ".join(_prompt_line(x) for x in kept))
 
 
 def _prompt_line(x: Mapping[str, Any]) -> str:

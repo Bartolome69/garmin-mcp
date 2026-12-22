@@ -118,6 +118,12 @@ function Thumb({ up, on, onPress }: { up: boolean; on: boolean; onPress: () => v
   );
 }
 
+/** The list the Coach points to by name (chat_pilot.PROMPT, Dec 22): a reply or a settled note that names it links to it. */
+const KNOWS = 'What the coach knows';
+const KnowsLink = ({ id, actions }: { id: string; actions: CoachActions }) => (
+  <TextLink label={KNOWS} testID={`knows-link-${id}`} hint="Opens the list, to see and edit it" onPress={() => actions.editMemory(id)} />
+);
+
 const Reply = memo(function Reply({ m, actions }: { m: CoachMessage; actions: CoachActions }) {
   const { colors } = useTheme();
   const streaming = m.status === 'streaming';
@@ -153,6 +159,7 @@ const Reply = memo(function Reply({ m, actions }: { m: CoachMessage; actions: Co
           ))}
         </View>
       ) : null}
+      {!streaming && m.text.toLowerCase().includes(KNOWS.toLowerCase()) ? <KnowsLink id={m.id} actions={actions} /> : null}
       {m.error ? (
         <View style={{ gap: 6 }}>
           <View accessible accessibilityLabel={m.error} style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
@@ -276,6 +283,7 @@ const ProposalNote = memo(function ProposalNote({ m, card, actions }: { m: Coach
             : m.status === 'done' ? (note ? 'Saved' : 'Done') : m.status === 'failed' ? 'Not made. Nothing changed.' : note ? 'Saving' : 'Being made now'}
         </Text>
       )}
+      {!pending && m.tool === 'update_coach_notes' ? <KnowsLink id={m.id} actions={actions} /> : null}
     </View>
   );
 }, (a, b) => a.m === b.m && a.actions === b.actions && sameCard(a.card, b.card));

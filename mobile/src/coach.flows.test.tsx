@@ -544,6 +544,15 @@ describe('11. You: one list, the server’s', () => {
     const list = within(await screen.findByTestId('memory-list'));
     expect(list.getByLabelText('Injuries you mentioned: Left achilles · 12 Nov')).toBeTruthy();
     expect(list.getByLabelText('Tone: Short answers, numbers first')).toBeTruthy();
+    // Edit (Dec 22): the sheet opens with the line's words and kind, and saves over it.
+    await fireEvent.press(screen.getByLabelText('Edit Injuries you mentioned: Left achilles · 12 Nov'));
+    expect((await screen.findByTestId('memory-text')).props.value).toBe('Left achilles · 12 Nov');
+    expect(screen.getByTestId('kind-injury').props.accessibilityState).toEqual({ checked: true });
+    await fireEvent.changeText(screen.getByTestId('memory-text'), 'Right knee, on and off');
+    await fireEvent.press(screen.getByTestId('button-Save'));
+    expect(await screen.findByLabelText('Injuries you mentioned: Right knee, on and off')).toBeTruthy();
+    expect(screen.queryByLabelText('Injuries you mentioned: Left achilles · 12 Nov')).toBeNull();
+    expect(fake.known).toHaveLength(5);
     await fireEvent.press(screen.getByLabelText('Forget Tone: Short answers, numbers first'));
     await waitFor(() => expect(screen.queryByLabelText(/^Tone:/)).toBeNull());
     expect(fake.known.some((l) => l.kind === 'tone')).toBe(false);

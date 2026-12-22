@@ -3652,20 +3652,27 @@ async function signOut() {
 }
 
 // What the coach knows (Dec 5), for the Coach pilot's people: the short lines they agreed to keep,
-// from the Coach or from Claude on the connector, each with Forget. The server keeps them.
+// from the Coach or from Claude on the connector, each with Edit and Forget, and Add for one typed here
+// (Dec 22). The server keeps them. The Coach sends people here by name, so its replies link to it (chatText).
 // A line may say what it's about (the native app's kinds, Dec 6): shown as a small muted label.
 const KNOWS_EMPTY = "Nothing yet. When you tell the coach something worth keeping, like a goal time or a pace you trust, it asks before saving it here.";
+const KNOWS_MAX = 12, KNOWS_CHARS = 140; // the server's limits (coach_memory.py)
+const KNOWS_HREF = "#/you?at=knows";
 const KNOWS_KINDS = { goal: "Goal", days: "Training days", injury: "Injuries you mentioned", preferences: "Preferences",
   travel: "Travel", tone: "Tone", note: "Added by you" };
 function knowsView(lines, failed) {
   const body = lines && lines.length
     ? lines.map((l, i) => `<div class="you-row ${i ? "" : "first"}"><span class="grow" style="font-size:15px">${KNOWS_KINDS[l.kind]
         ? `<span class="meta" style="display:block;font-size:12.5px">${esc(KNOWS_KINDS[l.kind])}</span>` : ""}${esc(l.text)}</span>
+        <button type="button" class="mini-btn" data-edit="${esc(String(l.id))}" aria-label="Edit ${esc(l.text)}">Edit</button>
         <button type="button" class="mini-btn" data-forget="${esc(String(l.id))}" aria-label="Forget ${esc(l.text)}">Forget</button></div>`).join("")
     : `<div class="you-row first"><span class="grow meta" style="font-size:14px;line-height:1.45">${esc(lines ? KNOWS_EMPTY
         : failed ? "Couldn't load this just now. Open You again to retry." : "Loading what the coach knows.")}</span></div>`;
+  const full = !!lines && lines.length >= KNOWS_MAX;
   return `<span class="kicker" style="font-size:11.5px;letter-spacing:0.08em;padding-left:2px">WHAT THE COACH KNOWS</span>
     <div class="card" style="overflow:hidden">${body}</div>
+    ${lines && !full ? `<button type="button" class="pill" data-knows-add style="align-self:flex-start">Add something to remember</button>` : ""}
+    ${full ? `<span class="meta" style="font-size:12.5px;padding-left:2px">That's ${KNOWS_MAX} lines, the most kept. Forget one to add another.</span>` : ""}
     ${lines && lines.length ? `<span class="meta" style="font-size:12.5px;padding-left:2px">The coach reads these before every answer, ahead of Garmin's estimates.</span>` : ""}`;
 }
 async function loadKnows() {
@@ -3673,6 +3680,11 @@ async function loadKnows() {
   if (!holder) return;
   const draw = (lines, failed) => {
     holder.innerHTML = knowsView(lines, failed);
+    holder.querySelectorAll("[data-edit]").forEach((b) => {
+      b.onclick = () => knowsSheet(lines.find((l) => String(l.id) === b.dataset.edit), draw);
+    });
+    const add = holder.querySelector("[data-knows-add]");
+    if (add) add.onclick = () => knowsSheet(null, draw);
     holder.querySelectorAll("[data-forget]").forEach((b) => {
       b.onclick = async () => {
         b.disabled = true;
@@ -3682,6 +3694,52 @@ async function loadKnows() {
     });
   };
   try { draw((await api("chat/memory")).lines); } catch { draw(null, true); }
+  // Sent here from the Coach: the list in view, once.
+  if (new URLSearchParams(location.hash.split("?")[1] || "").get("at") === "knows" && holder.isConnected) {
+    history.replaceState(null, "", "#/you");
+    holder.scrollIntoView({ block: "start" });
+  }
+}
+
+// One line, typed by the runner: a new one, or the words (and what it's about) of one that's kept. Saved
+// straight away, no card: it's theirs. The server's words say why one isn't kept.
+function knowsSheet(line, draw) {
+  let kind = line ? (KNOWS_KINDS[line.kind] ? line.kind : null) : "note";
+  sheet(`<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">${line ? "Edit what the coach knows" : "Add something to remember"}</span>
+      <span class="meta" style="line-height:1.5">One short line. The coach reads it before every answer.</span></div>
+    <div class="knows-kinds" role="group" aria-label="What is it about?">${Object.entries(KNOWS_KINDS).map(([v, l]) =>
+      `<button type="button" class="pill ${v === kind ? "red" : ""}" data-knows-kind="${v}" aria-pressed="${v === kind}">${l}</button>`).join("")}</div>
+    <label class="field-label" for="knows-text">In your words</label>
+    <textarea id="knows-text" class="field knows-text" rows="3" maxlength="${KNOWS_CHARS}">${esc(line ? line.text : "")}</textarea>
+    <div class="pills"><button type="button" class="pill" data-close>Cancel</button><button type="button" class="pill red" id="knows-save">Save</button></div>
+    <span class="meta" id="knows-msg" role="status"></span>`, (holder, close) => {
+    const text = $("knows-text"), save = $("knows-save");
+    const ready = () => { save.disabled = !text.value.trim(); };
+    holder.querySelectorAll("[data-knows-kind]").forEach((b) => {
+      b.onclick = () => {
+        kind = b.dataset.knowsKind;
+        holder.querySelectorAll("[data-knows-kind]").forEach((x) => { const on = x === b; x.classList.toggle("red", on); x.setAttribute("aria-pressed", String(on)); });
+      };
+    });
+    text.oninput = () => { ready(); $("knows-msg").textContent = ""; };
+    ready();
+    text.focus();
+    text.setSelectionRange(text.value.length, text.value.length);
+    save.onclick = async () => {
+      save.disabled = true;
+      try {
+        const kept = await api(line ? `chat/memory/${line.id}` : "chat/memory/add",
+          { method: "POST", body: JSON.stringify({ text: text.value.trim(), ...(kind ? { kind } : {}) }), read: true });
+        close();
+        draw(kept.lines);
+        toast("Saved. The coach reads it from now on.");
+      } catch (err) {
+        if (err instanceof SignedOut) { close(); return route(); }
+        ready();
+        $("knows-msg").textContent = err.message;
+      }
+    };
+  });
 }
 
 async function showYou() {
@@ -5455,6 +5513,12 @@ function chatText(t) {
     .map((p) => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
 }
 
+// A reply's words, with the list it may point to as a link: the Coach is told its exact name (chat_pilot.PROMPT).
+const replyText = (t) => chatText(t).replace(/what the coach knows/gi, (w) => `<a class="chat-link" href="${KNOWS_HREF}">${w}</a>`);
+
+// Kept by Daash itself, nothing goes to Garmin (chat_pilot.NOTE_WRITES): Save, not Confirm.
+const NOTE_TOOLS = ["update_coach_notes", "set_race_target"];
+
 const ACTION_SAID = { pending: "Waiting for you", running: "Making the change…", done: "Done", failed: "Didn't go through",
   declined: "Cancelled", expired: "Expired, nothing changed" };
 
@@ -5492,14 +5556,16 @@ function chatMessage(m) {
   if (m.role === "handoff") return chatHandoff(m);
   if (m.role === "action") {
     const pending = m.status === "pending";
+    const note = NOTE_TOOLS.includes(m.tool);
     return `<div class="card pad stack chat-action ${pending ? "" : "settled"}" data-status="${esc(m.status)}">
       <span class="kicker">${pending ? "Proposed change" : esc(ACTION_SAID[m.status] || m.status)}</span>
       <span class="chat-action-text">${esc(m.text)}</span>
       ${pending ? chatDiff(m.diff) : ""}
       ${pending ? `<div class="pills"><button type="button" class="pill" data-act="decline" data-id="${m.id}">Decline</button>
         ${m.workout ? `<button type="button" class="pill" data-act="review" data-id="${m.id}">Edit first</button>` : ""}
-        <button type="button" class="pill light" data-act="confirm" data-id="${m.id}">Confirm</button></div>
-        <span class="meta">Nothing changes on Garmin until you confirm.</span>` : ""}
+        <button type="button" class="pill light" data-act="confirm" data-id="${m.id}">${note ? "Save" : "Confirm"}</button></div>
+        <span class="meta">${note ? "Kept by Daash. Nothing changes on Garmin." : "Nothing changes on Garmin until you confirm."}</span>` : ""}
+      ${m.tool === "update_coach_notes" ? `<a class="chat-link meta" href="${KNOWS_HREF}">See what the coach knows</a>` : ""}
       ${m.status === "running" ? `<span class="meta">${esc(ACTION_SAID.running)}</span>` : ""}</div>`;
   }
   if (m.status === "streaming" && !m.text) {
@@ -5517,7 +5583,7 @@ function chatMessage(m) {
       <textarea id="reason-${m.id}" class="field" rows="2" maxlength="1000" data-reason-text="${m.id}">${esc(m.reasonDraft || "")}</textarea>
       <div class="pills"><button type="button" class="pill" data-reason-skip="${m.id}">Skip</button><button type="submit" class="pill red">Send</button></div></form>`
     : m.reasonSent ? `<span class="meta">Thanks, that helps.</span>` : "";
-  return `<div class="msg ai">${chatText(m.text)}${m.status === "partial" ? '<span class="meta">(cut off)</span>' : ""}${m.status === "streaming" && m.label ? `<span class="meta">${esc(m.label)}…</span>` : ""}${thumbs}${reason}</div>`;
+  return `<div class="msg ai">${replyText(m.text)}${m.status === "partial" ? '<span class="meta">(cut off)</span>' : ""}${m.status === "streaming" && m.label ? `<span class="meta">${esc(m.label)}…</span>` : ""}${thumbs}${reason}</div>`;
 }
 
 // The latest reply's follow-up chips and run feel (Dec 18): only while it is the last thing the runner hasn't answered
@@ -5543,8 +5609,24 @@ function chatFollowups() {
   return `<div class="chat-after stack">${feel}${chips}</div>`;
 }
 
+// The day over each day's messages (Dec 22), once the thread holds more than today: a reply from Saturday that says
+// "today" read as if it were about today. Messages say when they were written in seconds (at).
+const nowS = () => Math.floor(Date.now() / 1000);
+function chatDays() {
+  const dayOf = (m) => (m.at ? phoneDay(new Date(m.at * 1000)) : "");
+  const today = phoneDay();
+  const older = CS.messages.some((m) => dayOf(m) && dayOf(m) !== today);
+  let last = "";
+  return CS.messages.map((m) => {
+    const d = dayOf(m);
+    const head = older && d && d !== last ? `<div class="chat-day" role="separator">${d === today ? "Today" : esc(shShort(d))}</div>` : "";
+    if (d) last = d;
+    return head + chatMessage(m);
+  }).join("");
+}
+
 function chatLog() {
-  const items = CS.messages.map(chatMessage).join("") + chatFollowups();
+  const items = chatDays() + chatFollowups();
   const chips = !CS.messages.length && CS.starters.length
     ? `<div class="chat-empty stack"><span class="meta">Ask Coach about your training, or start with one of these.</span>
        <div class="chips">${CS.starters.map((s) => `<button type="button" class="pill chip-starter" data-starter="${esc(s)}">${esc(s)}</button>`).join("")}</div></div>` : "";
@@ -5762,8 +5844,8 @@ function sseEvent(raw) {
 async function chatSend(text, starter, ask, followup) {
   if (CS.busy) return;
   CS.busy = true; CS.error = null; CS.last = { text, starter, ask, followup };
-  const mine = { id: "u" + Date.now(), role: "user", text, local: true };
-  const live = { id: "a" + Date.now(), role: "assistant", text: "", status: "streaming", label: "Thinking", local: true };
+  const mine = { id: "u" + Date.now(), role: "user", text, local: true, at: nowS() };
+  const live = { id: "a" + Date.now(), role: "assistant", text: "", status: "streaming", label: "Thinking", local: true, at: nowS() };
   CS.messages.push(mine, live);
   drawLog(); scrollChat();
   try {
@@ -5791,8 +5873,8 @@ async function chatSend(text, starter, ask, followup) {
         if (event === "start") { mine.id = data.user_id; live.id = data.id; }
         else if (event === "delta") { live.text += data.text || ""; live.label = null; }
         else if (event === "tool") live.label = data.label;
-        else if (event === "pending") CS.messages.push({ id: data.id, role: "action", text: data.text, status: "pending", tool: data.tool, diff: data.diff, workout: data.workout, date: data.date });
-        else if (event === "handoff") CS.messages.push({ id: data.id, role: "handoff", text: "", status: "shown", handoff: data });
+        else if (event === "pending") CS.messages.push({ id: data.id, role: "action", at: nowS(), text: data.text, status: "pending", tool: data.tool, diff: data.diff, workout: data.workout, date: data.date });
+        else if (event === "handoff") CS.messages.push({ id: data.id, role: "handoff", at: nowS(), text: "", status: "shown", handoff: data });
         else if (event === "done") {
           live.status = data.status || "done"; live.text = live.text.trim();
           live.followups = Array.isArray(data.followups) ? data.followups : [];
@@ -5830,11 +5912,12 @@ async function chatAction(id, decision) {
     const r = await api("chat/action", { method: "POST", body: JSON.stringify({ id, decision }), read: decision === "decline" });
     m.status = r.status;
     if (decision === "confirm") {
-      CS.messages.push({ id: "r" + id, role: "assistant", text: r.message, status: "done", local: true });
+      CS.messages.push({ id: "r" + id, role: "assistant", text: r.message, status: "done", local: true, at: nowS() });
       // The plan view catches up now, so Today and Plan show the change when opened.
       ["plan", "today"].forEach((p) => fresh(p, true).catch(() => {}));
       // "Done" only when the change was read back and matched (chat_pilot.readback); otherwise what is known.
-      toast(r.verified === "yes" ? "Done. Your plan is updated."
+      toast(NOTE_TOOLS.includes(m.tool) && r.verified === "yes" ? "Saved."
+        : r.verified === "yes" ? "Done. Your plan is updated."
         : r.verified === "differs" ? "It went through, but it didn't read back the same. Check your plan."
         : `Sent to ${SRC()}. Check your plan to be sure.`);
     } else toast(r.message || "Cancelled.");
@@ -5842,7 +5925,7 @@ async function chatAction(id, decision) {
     if (e instanceof SignedOut) return route();
     const status = e.body && e.body.status;
     m.status = status || "pending";
-    if (status === "failed") CS.messages.push({ id: "r" + id, role: "assistant", text: e.message, status: "done", local: true });
+    if (status === "failed") CS.messages.push({ id: "r" + id, role: "assistant", text: e.message, status: "done", local: true, at: nowS() });
     toast(e.message);
   }
   drawLog();
@@ -6115,7 +6198,7 @@ async function wbSend(close) {
     if (m) { m.status = "done"; drawLog(); }
     try {
       const r = await api("chat/action", { method: "POST", body: JSON.stringify({ id: coach, decision: "applied" }) });
-      if (r.message) CS.messages.push({ id: "r" + coach, role: "assistant", text: r.message, status: "done", local: true });
+      if (r.message) CS.messages.push({ id: "r" + coach, role: "assistant", text: r.message, status: "done", local: true, at: nowS() });
       drawLog();
     } catch (e) { /* an older server: the workout is on Garmin all the same */ }
   }

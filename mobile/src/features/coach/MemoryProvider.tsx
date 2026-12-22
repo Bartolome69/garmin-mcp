@@ -11,7 +11,7 @@ import { memoryItemsStore, moveToServer, oneLine, sqlMemoryStore, type LeftItem,
 import { phoneLeftovers, simulatedMemoryFull } from './simMemory';
 import { CoachApiContext, defaultCoachApi } from './source';
 
-/** What an Add came to: kept, or the server's words for why not. */
+/** What an Add or an Edit came to: kept, or the server's words for why not. */
 export type AddOutcome = { ok: true } | { ok: false; message: string; code?: string };
 
 export type MemoryContext = {
@@ -24,6 +24,8 @@ export type MemoryContext = {
   /** Read the list again (You's screen, on open). */
   refresh: () => Promise<void>;
   add: (kind: MemoryKind | null, text: string, moved?: boolean) => Promise<AddOutcome>;
+  /** A line's new words, typed by the runner (Dec 22); its kind too when one is given. */
+  change: (id: string, kind: MemoryKind | null, text: string) => Promise<AddOutcome>;
   forget: (id: string) => Promise<void>;
   forgetLeft: (id: string) => Promise<void>;
   /** Clear memory: true when the server cleared it. */
@@ -74,6 +76,17 @@ export function MemoryProvider({ children, store: given, clock = Date.now }: {
       if (!words || !api.addLine) return { ok: false, message: 'Say what to remember, in one short line.', code: 'empty' };
       try {
         took(await api.addLine(words, kind, moved));
+        return { ok: true };
+      } catch (err) {
+        const e = err as { code?: string; message?: string };
+        return e.code ? { ok: false, message: e.message ?? TROUBLE, code: e.code } : { ok: false, message: TROUBLE };
+      }
+    },
+    change: async (id, kind, text) => {
+      const words = oneLine(text);
+      if (!words || !api.changeLine) return { ok: false, message: 'Say what to remember, in one short line.', code: 'empty' };
+      try {
+        took(await api.changeLine(id, words, kind));
         return { ok: true };
       } catch (err) {
         const e = err as { code?: string; message?: string };
