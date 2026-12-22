@@ -5,6 +5,7 @@
 // run, a session that stopped after three reps, and a run with no heart rate.
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { useState } from 'react';
 import { Platform, processColor, StyleSheet } from 'react-native';
 
 import { a11yElements, all, accentButtons, plainNumbers, redMarks, sharedNames, smallTargets, unnamed, type Node } from '../../testing/a11y';
@@ -17,6 +18,7 @@ import { CHART_HEIGHT, chartWords, paceScale } from './PlannedChart';
 import { ShareRunButton, shareContent } from './RunScreen';
 import { legendMarks, rowMark, rowWords } from './StepTable';
 import { RunView } from './RunView';
+import type { FeelLevel, RunFeel } from '../coach/model';
 import { afterText } from '../today/coachNote';
 import { fixtureRun } from './source';
 
@@ -572,16 +574,55 @@ describe(`How did that feel? on Run detail (Dec 18), ${os}`, () => {
     const utils = await render(<ThemeProvider><RunView res={res('easy_run', coach)} coach={coach} onAsk={() => {}} feel={{ value, save }} /></ThemeProvider>);
     return { ...utils, save };
   };
-  it('with the Coach on: four choices, then an optional note and Save; saved with what was chosen', async () => {
-    const { save, toJSON } = await draw(true);
+  /** As the screen holds it: what was saved comes back in as the value. */
+  const Held = ({ save, was }: { save: (level: FeelLevel, note: string) => Promise<void>; was?: Partial<RunFeel> }) => {
+    const [value, setValue] = useState<RunFeel>({ activity_id: CASES.easy_run.activity_id!, level: null, note: null, ...was });
+    return <ThemeProvider><RunView res={res('easy_run', true)} coach onAsk={() => {}} feel={{ value,
+      save: async (level, note) => { await save(level, note); setValue((v) => ({ ...v, level, note: note || null })); } }} /></ThemeProvider>;
+  };
+  it('with the Coach on: one tap saves and folds the question to a line, with no box, no Save and no count', async () => {
+    const save = jest.fn(async (_level: string, _note: string) => {});
+    const { toJSON } = await render(<Held save={save} />);
     const card = within(screen.getByTestId('run-coach'));
     expect(['Easy', 'OK', 'Hard', 'Very hard'].map((l) => card.getByLabelText(l))).toHaveLength(4);
-    expect(card.queryByTestId('feel-save')).toBeNull();
-    await fireEvent.press(card.getByTestId('feel-very_hard'));
-    await fireEvent.changeText(card.getByTestId('feel-note'), 'Windy on the way back');
-    await fireEvent.press(card.getByTestId('feel-save'));
-    expect(save).toHaveBeenCalledWith('very_hard', 'Windy on the way back');
+    await fireEvent.press(screen.getByTestId('feel-ok'));
+    expect(save.mock.calls).toEqual([['ok', '']]);
+    expect(await screen.findByTestId('feel-saved')).toHaveTextContent('Felt OK');
+    for (const gone of ['feel-ok', 'feel-note', 'feel-save']) expect(screen.queryByTestId(gone)).toBeNull();
+    expect(screen.queryByText('How did that feel?')).toBeNull();
     expect(smallTargets(toJSON())).toEqual([]);
+  });
+  it('Add a note opens the box; saving it keeps the level and folds again', async () => {
+    const save = jest.fn(async (_level: string, _note: string) => {});
+    const { toJSON } = await render(<Held save={save} was={{ level: 'very_hard' }} />);
+    expect(screen.getByTestId('feel-saved')).toHaveTextContent('Felt very hard');
+    await fireEvent.press(screen.getByText('Add a note'));
+    await fireEvent.changeText(screen.getByTestId('feel-note'), 'Windy on the way back');
+    expect(smallTargets(toJSON())).toEqual([]);
+    await fireEvent.press(screen.getByTestId('feel-save'));
+    expect(save.mock.calls).toEqual([['very_hard', 'Windy on the way back']]);
+    expect(await screen.findByTestId('feel-words')).toHaveTextContent('Windy on the way back');
+    expect(screen.queryByTestId('feel-note')).toBeNull();
+    expect(screen.getByText('Edit note')).toBeTruthy();
+  });
+  it('Change brings the pills back: a new level keeps the note, the same one just folds', async () => {
+    const save = jest.fn(async (_level: string, _note: string) => {});
+    await render(<Held save={save} was={{ level: 'ok', note: 'Windy' }} />);
+    await fireEvent.press(screen.getByTestId('feel-change'));
+    expect(screen.getByTestId('feel-ok').props.accessibilityState).toMatchObject({ selected: true });
+    await fireEvent.press(screen.getByTestId('feel-ok'));
+    expect(save).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('feel-change'));
+    await fireEvent.press(screen.getByTestId('feel-hard'));
+    expect(save.mock.calls).toEqual([['hard', 'Windy']]);
+    expect(await screen.findByTestId('feel-saved')).toHaveTextContent('Felt hard');
+  });
+  it('a refusal keeps the pills up and says why; it never reads as saved', async () => {
+    await render(<Held save={async () => { throw new Error('No connection.'); }} />);
+    await fireEvent.press(screen.getByTestId('feel-easy'));
+    expect(await screen.findByTestId('feel-error')).toHaveTextContent('No connection.');
+    expect(screen.queryByTestId('feel-saved')).toBeNull();
+    expect(screen.getByTestId('feel-easy').props.accessibilityState).toMatchObject({ selected: false });
   });
   it('sits in the coach\'s take at the top, after the take and before Ask the coach; not drawn with the Coach off', async () => {
     await draw(true);
