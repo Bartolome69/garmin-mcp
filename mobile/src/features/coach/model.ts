@@ -58,6 +58,8 @@ export type CoachMessage = {
   memoryId?: string | null;
   /** A proposed change's days, before and after (Dec 8): session names, [] for a rest day. */
   diff?: DiffDays | null;
+  /** Some of a list of changes were made and some weren't (Dec 22): the card's words say which. */
+  partial?: boolean;
   /** A plan Coach doesn't build (Dec 8, role handoff): its two buttons. */
   handoff?: Handoff | null;
   /**
@@ -146,6 +148,7 @@ export type ServerMessage = {
   workout?: WorkoutV1 | null;
   date?: string | null;
   diff?: DiffDays | null;
+  partial?: boolean;
   handoff?: Handoff | null;
   /** Dec 18: only on the latest reply, while nothing was written after it. */
   followups?: Followup[];
@@ -177,6 +180,7 @@ export function mergeThread(local: CoachMessage[], server: ServerMessage[]): Coa
       workout: s.workout ?? mine?.workout ?? null,
       date: s.date ?? mine?.date ?? null,
       diff: s.diff ?? (s.status === 'pending' ? mine?.diff : null) ?? null,
+      partial: s.partial === true,
       handoff: s.handoff ?? mine?.handoff ?? null,
       // The server sends chips and the feel only for its latest reply: what it says now stands.
       followups: Array.isArray(s.followups) ? s.followups : [],

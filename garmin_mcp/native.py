@@ -2149,6 +2149,33 @@ async def propose(body: Mapping[str, Any], today: date, coach: bool = False) -> 
     return view
 
 
+async def changes_view(steps: Sequence[Mapping[str, Any]], today: date, concern: str | None = None) -> dict[str, Any] | None:
+    """The Coach's list of changes (coach_several.py) as a proposal the app can review and send through its own watch
+    confirm and queue, or None where that can't make all of it: only sessions on the plan, moved or taken off.
+
+    The id starts "swap:" because each move is a remove and an add of one session, which the queue and _carry_out hold
+    together by that prefix: a failed step never leaves a session on both days. `concern` is what the plan's rules
+    say about the finished week (coach_several.concern), shown on the review."""
+    if any(s["action"] not in ("move", "remove") for s in steps):
+        return None
+    sessions = (await _plan(today)).domain()
+    by_id = {s.id: s for s in sessions}
+    ops: list[adjust.DayOp] = []
+    for step in steps:
+        s = by_id.get(f"g{step['schedule_id']}")
+        if s is None or s.date.isoformat() != step["date"]:
+            return None
+        ops.append(adjust.DayOp("remove", s.date, s, None))
+        if step["action"] == "move":
+            to = date.fromisoformat(step["to"])
+            ops.append(adjust.DayOp("add", to, None, s.with_(date=to)))
+    moved = sum(1 for s in steps if s["action"] == "move")
+    said = [f"{moved} moved" if moved else "", f"{len(steps) - moved} taken off" if moved < len(steps) else ""]
+    change = adjust.Adjustment("swap", concern or "Checked: no hard running too close together.", tuple(ops), 0, 0, "", None)
+    return {**proposal.view(change, sessions, today, focus=_monday(min(o.date for o in ops)), id=f"swap:coach-{secrets.token_hex(4)}"),
+            "kicker": "From the coach", "subtitle": ", ".join(x for x in said if x) + "."}
+
+
 # -- the watch ------------------------------------------------------------------------------
 
 OP_ID = re.compile(r"^[A-Za-z0-9:@._\-]{1,160}$")

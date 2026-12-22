@@ -2405,7 +2405,10 @@ async def move(day: str, to: str, schedule_id: int | None = None) -> dict[str, A
         raise EditError(_error(gone))
     placed = await server_mod.schedule_workout(chosen["workout_id"], target.isoformat())
     if _error(placed):
-        raise EditError(_error(placed))
+        # Off its old day and not on the new one: put it back, so a refused move never loses the session (Dec 22).
+        back = await server_mod.schedule_workout(chosen["workout_id"], day)
+        raise EditError(f"{_error(placed)} " + ("It's off your calendar for now: add it again from Plan." if _error(back)
+                                                else "It's back on its old day."))
     return {"date": target.isoformat(), "schedule_id": placed.get("schedule_id"),
             "message": f"Moved to {_when(target, clock.today())}. The watch follows at its next sync."}
 

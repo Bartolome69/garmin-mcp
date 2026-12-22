@@ -280,7 +280,7 @@ const ProposalNote = memo(function ProposalNote({ m, card, actions }: { m: Coach
       ) : (
         <Text variant="t12" tone="muted" testID={`proposal-status-${m.id}`}>
           {m.status === 'declined' ? 'Not now · nothing changed' : m.status === 'expired' ? 'This proposal expired. Ask again for a new one.'
-            : m.status === 'done' ? (note ? 'Saved' : 'Done') : m.status === 'failed' ? 'Not made. Nothing changed.' : note ? 'Saving' : 'Being made now'}
+            : m.partial ? 'Partly done' : m.status === 'done' ? (note ? 'Saved' : 'Done') : m.status === 'failed' ? 'Not made. Nothing changed.' : note ? 'Saving' : 'Being made now'}
         </Text>
       )}
       {!pending && m.tool === 'update_coach_notes' ? <KnowsLink id={m.id} actions={actions} /> : null}

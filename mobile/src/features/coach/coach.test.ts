@@ -282,6 +282,13 @@ describe('serverCoachApi against the pilot’s shapes', () => {
   });
 });
 
+describe('several changes on one card (change_several)', () => {
+  it('the thread’s card says when only some were made', () => {
+    const [m] = mergeThread([], [{ id: 31, role: 'action', text: '1 of 2 changes made:', status: 'done', tool: 'change_several', partial: true }]);
+    expect([m.status, m.partial, m.text]).toEqual(['done', true, '1 of 2 changes made:']);
+  });
+});
+
 describe('a workout the Coach proposes (create_workout)', () => {
   const workout = coachWorkoutOf();
   it('the pending event carries the workout and the day as the server sends them, and the card keeps them', () => {
