@@ -893,7 +893,7 @@ def flow_checks() -> None:
     scripted = use_script([{"text": "Fine."}])
     send({"text": "How did my last run go?", "starter": True})
     check("the last-run chip is a review, and an older run says how long ago it was",
-          "The run to review" in scripted.system and "days ago: name its day" in scripted.system, scripted.system[-300:])
+          "The run to review" in scripted.system and "days ago: say its date" in scripted.system, scripted.system[-300:])
     install_fixture(fx)
 
     # Free text, no id: the latest run is found from what the system prompt read.
