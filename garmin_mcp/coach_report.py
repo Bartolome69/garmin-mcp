@@ -45,7 +45,7 @@ def report(days: int = 7, now: float | None = None, counts_only: bool = False, w
     counts = dict(store.chat_category_counts(since, at + 1))
     total = sum(counts.values())
     out.append(f"Questions by category ({total} in all)")
-    ordered = [c for c in coach_topics.CATEGORIES if c in counts] + [c for c in counts if c not in coach_topics.CATEGORIES]
+    ordered = [c for c in coach_topics.LABELS if c in counts] + [c for c in counts if c not in coach_topics.LABELS]
     for name in sorted(ordered, key=lambda c: -counts[c]):
         share = f"{100 * counts[name] / total:.0f}%" if total else "-"
         out.append(f"  {name:<22}{counts[name]:>5}  {share:>4}")

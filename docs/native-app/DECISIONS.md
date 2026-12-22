@@ -3049,3 +3049,10 @@ Bart, looking at Today after a run: "Should the insights be attached to the run 
   session on the plan, the server sends the list as a whole `proposal` (`native.changes_view`): Review opens the shared
   diff, then the watch confirm, then the queue. `applied` settles the card once every operation went.
 - A list that adds or deletes a library workout has no watch operation for it, so the phone finishes it in Plan.
+
+## Did this help?, and what a question is counted as (Dec 22)
+
+- The latest finished reply asks "Did this help?" with Yes and No until it is rated or the runner writes again. They
+  are the same two thumbs, with words. Older replies keep the plain icons. Same on the web app.
+- `coach_topics.label` is what is counted (`category` on the Coach's events, from Dec 22): more kinds of question, and
+  what the turn did. `coach_topics.category` is unchanged, because the Coach acts on it.

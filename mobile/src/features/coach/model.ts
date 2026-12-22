@@ -86,6 +86,17 @@ export const FEEL_LEVELS: readonly { level: FeelLevel; label: string }[] = [
 ];
 export const FEEL_NOTE_MAX = 140;
 
+/** The reply that asks "Did this help?": the last one, finished and not rated yet, until the runner writes again. */
+export function askingReply(rows: ThreadRow[]): string | null {
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const r = rows[i];
+    if (r.kind !== 'message') continue;
+    if (r.m.role === 'user') return null;
+    if (r.m.role === 'assistant' && !/^local:/.test(r.m.id)) return r.m.status === 'done' && !r.m.feedback ? r.m.id : null;
+  }
+  return null;
+}
+
 /**
  * The latest reply's chips, and where: only when the last thing in the thread is that finished reply (or a card
  * it proposed), so tapping one, or anything written after, takes them away.

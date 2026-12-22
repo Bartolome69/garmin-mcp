@@ -20,7 +20,7 @@ import { MemoryView } from './MemoryView';
 import { FakeCoach } from './fake';
 import { CoachApiContext } from './source';
 import { MIN_TOUCH } from '../../ui/Button';
-import { latestChips, threadRows, withLinks, type CoachMessage } from './model';
+import { askingReply, latestChips, threadRows, withLinks, type CoachMessage } from './model';
 type LatestChips = ReturnType<typeof latestChips>;
 
 const os = Platform.OS;
@@ -158,6 +158,36 @@ describe(`A thumbs-down on ${os}`, () => {
     await draw({ messages: msgs, showEarlier: true, cards: {} });
     expect(reply().getByTestId('thumb-down').props.accessibilityState).toEqual({ selected: true });
     expect(reply().getByTestId('thumb-up').props.accessibilityState).toEqual({ selected: false });
+  });
+});
+
+// Dec 22: the latest reply asks "Did this help?" in words until it is rated; the others keep the plain icons.
+describe(`Did this help? on ${os}`, () => {
+  const TWO: CoachMessage[] = [
+    { id: '1', role: 'user', text: 'What is on tomorrow?', status: 'sent', at: NOW - 60_000 },
+    { id: '2', role: 'assistant', text: 'An easy 8 km.', status: 'done', at: NOW - 60_000 },
+    { id: '3', role: 'user', text: 'And Friday?', status: 'sent', at: NOW - 50_000 },
+    { id: '4', role: 'assistant', text: 'A rest day.', status: 'done', at: NOW - 50_000 },
+  ];
+  it('only the latest reply asks, with Yes and No as full targets that send the same rating', async () => {
+    const { actions } = await draw({ messages: TWO, showEarlier: true, cards: {} });
+    expect(screen.getAllByText('Did this help?')).toHaveLength(1);
+    const last = within(screen.getByTestId('coach-reply-4'));
+    expect(last.getByText('Yes')).toBeTruthy();
+    expect(last.getByText('No')).toBeTruthy();
+    expect(StyleSheet.flatten(last.getByTestId('thumb-up').props.style).minHeight).toBeGreaterThanOrEqual(MIN_TOUCH);
+    expect(within(screen.getByTestId('coach-reply-2')).getByTestId('thumb-up')).toBeTruthy();
+    await fireEvent.press(last.getByTestId('thumb-up'));
+    expect(actions.feedback).toHaveBeenCalledWith('4', 'up');
+  });
+  it('stops asking once rated, once the runner writes again, and while a reply streams', async () => {
+    const rows = (m: CoachMessage[]) => threadRows(m, NOW, true);
+    expect(askingReply(rows(TWO))).toBe('4');
+    expect(askingReply(rows([...TWO.slice(0, 3), { ...TWO[3], feedback: 'down' }]))).toBeNull();
+    expect(askingReply(rows(TWO.slice(0, 3)))).toBeNull();
+    expect(askingReply(rows([...TWO.slice(0, 3), { ...TWO[3], status: 'streaming' }]))).toBeNull();
+    await draw({ messages: TWO, showEarlier: true, streaming: true, cards: {} });
+    expect(screen.queryByText('Did this help?')).toBeNull();
   });
 });
 

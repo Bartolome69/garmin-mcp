@@ -2014,10 +2014,38 @@ def coach_feedback_checks(client: TestClient, bart: dict, reply_id: int) -> None
           and all(coach_topics.category(q) in coach_topics.CATEGORIES for q in ("x" * 5000, "???", "1h25 vs 1h35")))
     check("something that hurts comes first, even beside a race or a plan change",
           coach_topics.category("My knee hurts, can I still race on Sunday or should I move my run?") == "unwell_injury")
+    # -- the finer reading that is counted (Dec 22). Invented examples.
+    finer = {
+        "How did my last week look?": "week_review", "Am I on track for my race?": "plan_progress",
+        "Is my goal of 1:45 realistic?": "plan_progress", "Can I run sub 50 for the 10k?": "plan_progress",
+        "Build me a 12 week marathon plan": "plan_build", "Make me a 5x1km interval session": "workout_build",
+        "What's my run tomorrow?": "next_session", "What should I do today?": "next_session",
+        "Move today's run to Friday": "plan_change", "What should I eat before tomorrow's run?": "fueling",
+        "My workout isn't showing on my watch": "app_help", "Why didn't it sync?": "app_help",
+        "Delete all old workouts": "calendar_cleanup", "Clean up my calendar": "calendar_cleanup",
+        "Reply in English please": "language", "한국어로 답해줘": "language", "오늘 훈련 뭐야?": "next_session",
+        "Who is in my crew?": "crew", "What pace should I run my easy runs?": "pacing",
+        "How was my sleep this week?": "recovery_sleep", "My knee hurts, build me a new plan": "unwell_injury",
+        "What does threshold mean?": "workout_explain", "hello": "other", "": "other", None: "other"}
+    wrong = {q: (coach_topics.label(q), want) for q, want in finer.items() if coach_topics.label(q) != want}
+    check("the counted label knows more kinds of question than the ten", not wrong, str(wrong))
+    label = coach_topics.label
+    check("what the turn did counts: a run review, a weekly review, the plan builder, a proposed change",
+          [label("the one on Sunday?", run=True), label("and?", week=True), label("sub 4", plan=True),
+           label("the other way round", proposed={"change_several"})] == ["past_run", "week_review", "plan_build", "plan_change"])
+    check("a short answer to the Coach is a follow-on, and only after a reply",
+          [label(t, after_reply=True) for t in ("Yes", "ok do it", "네", "Tuesday then")] == ["follow_on"] * 4
+          and label("Tuesday then") == "other" and label("Yes, move it to Friday", after_reply=True) == "plan_change"
+          and label("x" * 61, after_reply=True) == "other")
+    check("something that hurts stays first, whatever the turn did", label("My calf hurts after that run", run=True) == "unwell_injury")
+    check("every label is a known word, and the ten are still among them",
+          set(coach_topics.CATEGORIES) <= set(coach_topics.LABELS) and len(set(coach_topics.LABELS)) == len(coach_topics.LABELS)
+          and all(label(q) in coach_topics.LABELS for q in (*finer, "x" * 5000, "???")))
     import timeit
 
     check("it is instant: a thousand classifications in well under a second",
-          timeit.timeit(lambda: coach_topics.category("Can you move my tempo to Friday, my calf is a bit sore?"), number=1000) < 1.0)
+          timeit.timeit(lambda: coach_topics.category("Can you move my tempo to Friday, my calf is a bit sore?"), number=1000) < 1.0
+          and timeit.timeit(lambda: label("give me a " + "very " * 100), number=100) < 1.0)
 
     # -- the events a send and a reply make ------------------------------------------------------
     sent = posted("coach_message_sent")
@@ -2026,7 +2054,7 @@ def coach_feedback_checks(client: TestClient, bart: dict, reply_id: int) -> None
     p = sent[-1]["properties"]
     check("coach_message_sent has a length bucket, a source, a platform and a language, and no words",
           p.get("length_bucket") in ("xs", "s", "m", "l", "xl") and p.get("source") in ("typed", "ask", "starter")
-          and p.get("category") in coach_topics.CATEGORIES
+          and p.get("category") in coach_topics.LABELS
           and p.get("platform") == "pwa" and p.get("lang") == "en" and not ({"text", "message", "content"} & set(p)), str(p))
     q = shown[-1]["properties"]
     check("coach_reply_shown has latency, tokens in and out, and whether it failed",
@@ -2116,7 +2144,7 @@ def coach_feedback_checks(client: TestClient, bart: dict, reply_id: int) -> None
         # -- a thumbs-down: a reason word and a note, kept on the stored reply --------------------
         before = len(mails)
         cat = store.chat_pair_category(reply_id, store.email_fingerprint("bart@example.com"))
-        check("the pair was classified after the reply: the category is one of the ten", cat in coach_topics.CATEGORIES, str(cat))
+        check("the pair was classified after the reply: the category is a known label", cat in coach_topics.LABELS, str(cat))
         client.post("/app/api/chat/feedback", headers=ios, json={"id": reply_id, "value": "up"})
         n_events = len(posted("coach_feedback"))
         r = client.post("/app/api/chat/feedback", headers=ios, json={"id": reply_id, "value": "down"})
