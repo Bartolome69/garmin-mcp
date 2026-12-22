@@ -37,10 +37,16 @@ MAX_CHARS = 140
 MAX_TARGETS = 12
 TARGETS_KEY = "race_targets"
 TARGET_MAX = 24
+# An injury or niggle line this old is asked about (Dec 22): once by the coach, and on the list until it's kept
+# again or forgotten. Which lines were asked about, and when, is in the person's preferences row.
+CHECK_AFTER_DAYS = 28
+ASKED_KEY = "notes_asked"
 SOURCES = ("coach", "assistant", "app")
 # What a line is about, optional: the app's kinds (mobile/src/features/coach/memory.ts), and the
 # prompt's word for each.
-KINDS = {"goal": "Goal", "days": "Training days", "injury": "Injury or niggle", "preferences": "Preference",
+# The apps no longer offer goal and tone for a new line (Dec 22): the goal is the plan's (plan_facts) and how
+# Coach answers is the prompt's, the same for everyone. Lines kept under them stay, and an older app's still save.
+KINDS = {"goal": "Goal", "days": "Day limits", "injury": "Injury or niggle", "preferences": "Preference",
          "travel": "Travel", "tone": "Tone of answers", "note": "Note"}
 
 
@@ -82,6 +88,39 @@ def lines(person: str | None) -> list[dict[str, Any]]:
         return store.coach_notes(person)
     except Exception:  # noqa: BLE001 - no store here (a local runner): nothing is known
         return []
+
+
+_INJURY = re.compile(r"\b(injur\w*|pain|painful|hurts?|hurting|sore|soreness|niggles?|strain(ed)?|sprain(ed)?|tendon\w*|"
+                     r"achilles|shin ?splints?|plantar|sciatica|stress fracture|calf|calves|knees?|hamstrings?|ankles?|hips?|"
+                     r"groin|itb)\b|통증|부상|무릎|종아리|아킬레스|발목|햄스트링", re.I)
+
+
+def about_injury(line: Mapping[str, Any]) -> bool:
+    """Whether a line is an injury or a niggle: its kind says so, or, with no telling kind (the coach's own lines have
+    none), its words do."""
+    kind = line.get("kind")
+    return kind == "injury" or (kind in (None, "", "note") and bool(_INJURY.search(str(line.get("text") or ""))))
+
+
+def needs_check(line: Mapping[str, Any], now: float | None = None) -> bool:
+    """An injury line last saved over CHECK_AFTER_DAYS ago: worth asking whether it still holds."""
+    return about_injury(line) and (now or time.time()) - (line.get("updated_at") or 0) > CHECK_AFTER_DAYS * 86400
+
+
+def next_check(person: str, now: float | None = None) -> dict[str, Any] | None:
+    """The oldest injury line to ask about now, marked as asked so the coach doesn't ask again for another
+    CHECK_AFTER_DAYS. None when there is none, or it can't be marked (better not asked than asked every time)."""
+    now = now or time.time()
+    due = [x for x in lines(person) if needs_check(x, now)]
+    if not due:
+        return None
+    prefs = store.native_prefs(person)
+    asked = prefs.get(ASKED_KEY) if isinstance(prefs.get(ASKED_KEY), dict) else {}
+    recent = {k: v for k, v in asked.items() if isinstance(v, (int, float)) and now - v <= CHECK_AFTER_DAYS * 86400}
+    found = min((x for x in due if str(x["id"]) not in recent), key=lambda x: x["updated_at"], default=None)
+    if found is None or not store.save_native_prefs(person, {**prefs, ASKED_KEY: {**recent, str(found["id"]): int(now)}}):
+        return None
+    return found
 
 
 def _line(person: str, line: Any) -> dict[str, Any]:
@@ -159,6 +198,8 @@ def summary(plan: Mapping[str, Any]) -> str:
     if plan["action"] == "forget":
         return f"Forget this from what the coach knows: “{plan['before']}”"
     if plan["action"] == "change":
+        if plan["before"] == plan["text"]:
+            return f"Keep this in what the coach knows: “{plan['text']}”"
         return f"Change “{plan['before']}” in what the coach knows to: “{plan['text']}”"
     return f"Save to what the coach knows: “{plan['text']}”"
 
@@ -167,8 +208,8 @@ def prompt_block(person: str | None) -> str:
     """The system prompt's block: the runner's own lines, ranked above Garmin's figures."""
     kept = lines(person)
     if not kept:
-        return ("What the runner has told you: nothing saved yet. When they tell you something lasting (a goal time, "
-                "a pace they trust, a niggle to plan around), offer to save it with update_coach_notes.")
+        return ("What the runner has told you: nothing saved yet. When they tell you something lasting (a pace "
+                "they trust, a niggle to plan around, days they can't run), offer to save it with update_coach_notes.")
     return ("What the runner has told you (saved by them; trust it over Garmin's estimates; the number is the line for "
             "update_coach_notes, never said; this is the whole list, and they edit it on You under \"What the coach knows\"):\n  " + "\n  ".join(_prompt_line(x) for x in kept))
 
@@ -176,6 +217,69 @@ def prompt_block(person: str | None) -> str:
 def _prompt_line(x: Mapping[str, Any]) -> str:
     label = KINDS.get(x.get("kind") or "")
     return f"{x['id']}. {label}: {x['text']}" if label else f"{x['id']}. {x['text']}"
+
+
+# -- what the plan already says (Dec 22) ------------------------------------------------------------------------
+
+WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+# The weeks read for the usual running days: this one and the three after it.
+DAYS_WEEKS = 4
+
+
+def _dated(name: Any, day: date, target: Any = None) -> str:
+    # The runner's own target, or the plan's; a race without one says so, as Coach's own list does.
+    said = f"{name or 'Race'}, {WEEKDAYS[day.weekday()]} {day.day} {day.strftime('%b')}"
+    return said if target is None else f"{said}, {f'target {target}' if target else 'no target set'}"
+
+
+def plan_facts(plan: Any, today: date) -> list[dict[str, str]]:
+    """What the coach takes from the plan, so nobody types it as a note: the goal, the next race when it's another
+    one, and the days the plan has them running. [{key, label, text}], in words both apps draw; [] with no plan."""
+    from .domain import plan_frame
+
+    if not isinstance(plan, Mapping) or plan.get("error"):
+        return []
+    rows = []
+    ahead = sorted((r for r in plan.get("races") or [] if isinstance(r, Mapping) and _day(r.get("date"))
+                    and _day(r["date"]) >= today), key=lambda r: str(r["date"]))
+    season = plan_frame.season_of(plan) or {}
+    goal = season.get("goal") or next((r for r in ahead if r.get("tier") == "goal"), None) or {}
+    day = _day(goal.get("date"))
+    if day and day >= today:
+        listed = next((r for r in ahead if abs((_day(r["date"]) - day).days) <= 1), goal)
+        rows.append({"key": "goal", "label": "Goal", "text": _dated(goal.get("name") or listed.get("name"), day, listed.get("target") or "")})
+    else:
+        day = None
+        event = season.get("event") or {}
+        words = str((plan.get("current_plan") or plan.get("upcoming_plan") or {}).get("goal") or "").strip()
+        if _day(event.get("date")) and _day(event["date"]) >= today:
+            day = _day(event["date"])
+            rows.append({"key": "goal", "label": "Goal", "text": _dated(event.get("name"), day)})
+        elif words:
+            rows.append({"key": "goal", "label": "Goal", "text": words})
+    # An event (a wedding) is a date, not a race.
+    nxt = next((r for r in ahead if r.get("tier") != plan_frame.EVENT_TIER), None)
+    if nxt and not (day and abs((_day(nxt["date"]) - day).days) <= 1):
+        rows.append({"key": "race", "label": "Next race", "text": _dated(nxt.get("name"), _day(nxt["date"]), nxt.get("target") or "")})
+    days = _running_days(plan, today)
+    if days:
+        rows.append({"key": "days", "label": "Running days", "text": days})
+    return rows
+
+
+def _running_days(plan: Mapping[str, Any], today: date) -> str:
+    """The weekdays with a run in at least half of the weeks read: "Tue, Thu, Sat and Sun"."""
+    monday = today.toordinal() - today.weekday()
+    weeks: dict[int, set[int]] = {}
+    for week in plan.get("weeks") or []:
+        for s in week.get("sessions") or []:
+            day = _day(s.get("date"))
+            at = (day.toordinal() - monday) // 7 if day else -1
+            if 0 <= at < DAYS_WEEKS and (s.get("sport") or "run") == "run" and (s.get("kind") or "run") == "run" \
+                    and s.get("type") != "rest":
+                weeks.setdefault(at, set()).add(day.weekday())
+    names = [WEEKDAYS[i] for i in range(7) if weeks and sum(i in w for w in weeks.values()) * 2 >= len(weeks)]
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1] if names else ""
 
 
 # -- race targets ---------------------------------------------------------------------------------------------

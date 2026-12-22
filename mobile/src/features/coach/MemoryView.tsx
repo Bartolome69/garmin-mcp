@@ -13,11 +13,11 @@ import { READABLE } from '../../ui/Screen';
 import { SectionLabel } from '../../ui/SectionLabel';
 import { Text } from '../../ui/Text';
 import { MEDICAL } from '../watch/proposals';
-import type { KnownLine } from './api';
-import { groupLines, kindLabel, kindsFor, LEFT_HEADINGS, MAX_CHARS, MAX_LINES, type LeftItem, type LeftReason, type MemoryKind } from './memory';
+import type { KnownLine, PlanKnown } from './api';
+import { EXAMPLES, groupLines, kindLabel, kindsFor, LEFT_HEADINGS, MAX_CHARS, MAX_LINES, savedWords, type LeftItem, type LeftReason, type MemoryKind } from './memory';
 import { BODY_FONT } from '../../theme/typography';
 
-export const KNOWS_EMPTY = 'Nothing yet. When you tell the coach something worth keeping, like a goal time or a pace you trust, it asks before saving it here.';
+export const KNOWS_EMPTY = 'Nothing yet. Add what your plan can’t know, or tell the coach and it asks before saving it here. For example:';
 export const KNOWS_FAILED = 'Couldn’t load this just now. Open it again to retry.';
 
 function List({ children, testID }: { children: React.ReactNode; testID?: string }) {
@@ -36,14 +36,28 @@ function LineAct({ word, id, of, onPress }: { word: 'Edit' | 'Forget'; id: strin
 }
 
 /** One line with its Edit and Forget: the words take the width and wrap, never cut. */
-function LineRow({ id, text, label, first, muted, onEdit, onForget }: {
-  id: string; text: string; label: string; first: boolean; muted?: boolean; onEdit?: () => void; onForget: () => void;
+function LineRow({ id, text, label, first, muted, saved, onKeep, onEdit, onForget }: {
+  id: string; text: string; label: string; first: boolean; muted?: boolean;
+  /** "Saved 8 Dec", under the words. */
+  saved?: string;
+  /** An old injury line (Dec 22): asked about, and kept for another four weeks with one tap. */
+  onKeep?: () => void;
+  onEdit?: () => void; onForget: () => void;
 }) {
   const { colors } = useTheme();
   return (
     <View testID={`memory-${id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 16, paddingRight: 8, paddingVertical: 6,
       minHeight: 56, borderTopWidth: first ? 0 : 1, borderTopColor: colors.line }}>
-      <Text variant="t15" tone={muted ? 'text2' : 'text'} numeric style={{ flex: 1, minWidth: 0 }} accessibilityLabel={`${label}: ${text}`}>{text}</Text>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text variant="t15" tone={muted ? 'text2' : 'text'} numeric accessibilityLabel={`${label}: ${text}`}>{text}</Text>
+        {saved ? <Text variant="t12" tone="muted" numeric>{onKeep ? `${saved}. Still the case?` : saved}</Text> : null}
+        {onKeep ? (
+          <Pressable testID={`memory-keep-${id}`} accessibilityRole="button" accessibilityLabel={`Yes, keep ${label}: ${text}`} onPress={onKeep}
+            style={({ pressed }) => ({ minHeight: MIN_TOUCH, alignSelf: 'flex-start', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+            <Text variant="t15" weight="semibold">Yes, keep it</Text>
+          </Pressable>
+        ) : null}
+      </View>
       <View style={{ flexDirection: 'row' }}>
         {onEdit ? <LineAct word="Edit" id={id} of={`${label}: ${text}`} onPress={onEdit} /> : null}
         <LineAct word="Forget" id={id} of={`${label}: ${text}`} onPress={onForget} />
@@ -52,12 +66,43 @@ function LineRow({ id, text, label, first, muted, onEdit, onForget }: {
   );
 }
 
-export function MemoryView({ lines, failed, left, coach, actions, bottomInset = 0 }: {
+/** What the coach takes from the plan (Dec 22): read only here, changed in Plan. */
+function FromPlan({ plan, onOpen }: { plan: PlanKnown | null; onOpen: () => void }) {
+  const { colors } = useTheme();
+  const rows = plan && !plan.failed ? plan.rows : [];
+  return (
+    <View testID="memory-plan" style={{ gap: 8 }}>
+      <Text variant="t20" accessibilityRole="header">From your plan</Text>
+      <List>
+        {rows.map((r, n) => (
+          <View key={r.key} accessible accessibilityLabel={`${r.label}: ${r.text}`} style={{ paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: n ? 1 : 0, borderTopColor: colors.line }}>
+            <Text variant="t12" tone="muted">{r.label}</Text>
+            <Text variant="t15" numeric>{r.text}</Text>
+          </View>
+        ))}
+        {!rows.length ? (
+          <Text variant="t15" tone="muted" style={{ paddingHorizontal: 16, paddingVertical: 12 }}>
+            {!plan ? 'Reading your plan.' : plan.failed ? 'Couldn’t read your plan just now. Open this again to retry.'
+              : 'No plan yet. Your goal, races and running days come from it once you have one.'}
+          </Text>
+        ) : null}
+        <Pressable testID="memory-open-plan" accessibilityRole="button" onPress={onOpen}
+          style={({ pressed }) => ({ minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: colors.line, opacity: pressed ? 0.6 : 1 })}>
+          <Text variant="t15" weight="semibold">{rows.length ? 'Change it in Plan' : 'Open Plan'}</Text>
+        </Pressable>
+      </List>
+    </View>
+  );
+}
+
+export function MemoryView({ lines, failed, left, plan = null, coach, actions, bottomInset = 0 }: {
   lines: KnownLine[] | null;
   failed: boolean;
   left: LeftItem[];
+  /** What the coach takes from the plan; null while it's read. The same with the Coach on or off. */
+  plan?: PlanKnown | null;
   coach: boolean;
-  actions: { edit: (id: string) => void; forget: (id: string) => void; forgetLeft: (id: string) => void; add: () => void; clear: () => void };
+  actions: { openPlan: () => void; keep: (line: KnownLine) => void; example: (kind: MemoryKind, text: string) => void; edit: (id: string) => void; forget: (id: string) => void; forgetLeft: (id: string) => void; add: () => void; clear: () => void };
   /** Android: the gesture bar's height, so the last row clears it. */
   bottomInset?: number;
 }) {
@@ -72,6 +117,8 @@ export function MemoryView({ lines, failed, left, coach, actions, bottomInset = 
         {coach ? 'The coach reads these before every answer, ahead of Garmin’s estimates. Edit or forget anything; nothing here changes your numbers.'
           : 'Kept with your account. Edit or forget anything; nothing here changes your numbers.'}
       </Text>
+      <FromPlan plan={plan} onOpen={actions.openPlan} />
+      <Text variant="t20" accessibilityRole="header">{coach ? 'What you’ve told the coach' : 'What you’ve added'}</Text>
       {!lines ? (
         <Text variant="t15" tone="text2" testID={failed ? 'memory-failed' : 'memory-loading'}>{failed ? KNOWS_FAILED : 'Loading.'}</Text>
       ) : groups.length ? (
@@ -81,13 +128,19 @@ export function MemoryView({ lines, failed, left, coach, actions, bottomInset = 
               <View style={{ paddingHorizontal: 4 }}><SectionLabel>{g.label}</SectionLabel></View>
               <List>
                 {g.lines.map((l, n) => <LineRow key={l.id} id={l.id} text={l.text} label={g.label} first={!n}
+                  saved={l.savedAt ? savedWords(l.savedAt) : undefined} onKeep={l.check ? () => actions.keep(l) : undefined}
                   onEdit={() => actions.edit(l.id)} onForget={() => actions.forget(l.id)} />)}
               </List>
             </View>
           ))}
           <Text variant="t12" tone="muted" style={{ paddingHorizontal: 4 }} testID="memory-count">{`${lines.length} of ${MAX_LINES} lines kept`}</Text>
         </View>
-      ) : <Text variant="t15" tone="muted" testID="memory-empty">{coach ? KNOWS_EMPTY : 'No preferences yet.'}</Text>}
+      ) : (
+        <View testID="memory-empty" style={{ gap: 8 }}>
+          <Text variant="t15" tone="muted">{coach ? KNOWS_EMPTY : 'No preferences yet. For example:'}</Text>
+          {EXAMPLES.map((e) => <Button key={e.kind} label={e.text} onPress={() => actions.example(e.kind, e.text)} />)}
+        </View>
+      )}
       {failed && lines ? <Text variant="t12" tone="warn" testID="memory-trouble">That didn’t go through. Try again in a moment.</Text> : null}
       {(['full', 'too_long'] as const).map((reason) => {
         const these = leftBy(reason);
@@ -123,18 +176,20 @@ export function MemoryView({ lines, failed, left, coach, actions, bottomInset = 
 }
 
 /** Add a line by hand, or edit one that's kept (`line`): pick what it's about, say it in one line. The server's words say why one isn't kept. */
-export function MemoryEditSheet({ coach, line, defaultKind, onSave, onCancel }: {
+export function MemoryEditSheet({ coach, line, defaultKind, defaultText = '', onSave, onCancel }: {
   coach: boolean;
   /** The line being edited; none for a new one. */
   line?: KnownLine | null;
   defaultKind?: MemoryKind;
+  /** An example tapped on the empty list: its words, to change and save. */
+  defaultText?: string;
   /** kind null: the line has none and none was picked, so it stays as it is. */
   onSave: (kind: MemoryKind | null, text: string) => Promise<string | null>;
   onCancel: () => void;
 }) {
   const { colors } = useTheme();
-  const [kind, setKind] = useState<MemoryKind | null>(line ? line.kind ?? null : defaultKind && kindLabel(defaultKind, coach) ? defaultKind : 'note');
-  const [text, setText] = useState(line?.text ?? '');
+  const [kind, setKind] = useState<MemoryKind | null>(line ? kindsFor(coach).find((k) => k === line.kind) ?? null : defaultKind && kindsFor(coach).includes(defaultKind) ? defaultKind : 'note');
+  const [text, setText] = useState(line?.text ?? defaultText);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const label = (kind && kindLabel(kind, coach)) ?? 'Note';

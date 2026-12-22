@@ -281,8 +281,9 @@ NOTE_WRITES = ("update_coach_notes", "set_race_target")
 # Their words for the coach, in place of the connector's (which ask the assistant to check with the user first).
 NOTE_DESCRIPTIONS = {
     "update_coach_notes": ("Propose saving, changing or forgetting one line of what you know about the runner (the "
-                           "list in your context). Offer it when they tell you something lasting: a goal time, a pace "
-                           "they trust, a niggle, days they can't run. One fact a line, in their words, at most 140 "
+                           "list in your context). Offer it when they tell you something lasting: a pace they trust, "
+                           "a niggle, days they can't run, travel. Not a race goal (set_race_target) or anything the "
+                           "plan already says. To keep an old line as it is, send its number with the same words. One fact a line, in their words, at most 140 "
                            "characters; at most 12 lines."),
     "set_race_target": ("Propose the runner's own target time for a race in the plan: a time or a range (\"1:21 to "
                         "1:22\", \"sub 3:00\"); \"none\" clears it. Use what the runner says they can run, never "
@@ -1416,7 +1417,7 @@ How to answer:
 - Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts; starting, joining, changing or leaving a crew) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim: say what you've proposed and that it's waiting for their confirm. A write tool's answer here is always "proposed": say proposed and that it waits for their Confirm. Say a change is saved, scheduled, updated, moved, deleted or sent to the watch only when the thread has a note that it was confirmed and done, and then say only what that note says. Describing what is already on the plan ("Thursday's tempo is on your calendar") is not a change you made. If you are not sure whether something changed, say so once, briefly, at the end.
 - One change per message where you can. create_workout with a date creates and schedules it in one go. To move a planned session use move_session. Something that needs an id from an earlier change waits until that change is confirmed.
 - Race times, in this order of trust: the runner's own targets and what they've told you (below), then recent evidence (tempo and threshold paces, recent races), then Garmin's estimate. Always call it "Garmin's estimate"; it is one input, never the answer on its own. For a race with no target, ask what they think they can run and offer to save it as the target (set_race_target).
-- When the runner tells you something lasting (a goal time, a pace they trust, a niggle, days they can't run), offer to save it as a line with update_coach_notes, and change or forget a line that's out of date. Both are proposed changes they Save on a card.
+- When the runner tells you something lasting (a pace they trust, a niggle, days they can't run, travel), offer to save it as a line with update_coach_notes, and change or forget a line that's out of date. Both are proposed changes they Save on a card. The goal, the races and the running days come from the plan below: never offer to save those as a line. A target for a race in the plan is set_race_target. If a line says otherwise than the plan about the goal, a race or its target, go by the plan, and say once that the line looks out of date.
 - The plan's goal, block, races (with their targets) and Garmin's fitness markers are below. Use them before saying something isn't known. A session named like a race or a test (a "Half check", a "Tune-up half") is one of the plan's races or milestones: its target, if it has one, is listed with it. "Sessions so far" counts what's done against what was due, not the whole plan.
 - A run you propose with create_workout is shown step by step, exactly as it goes to the watch. Give every warm-up, cool-down and run step a "pace" or "hr", or "open": true when it is run by feel. Recoveries need none.
 - A gym, Pilates, yoga, mobility, cardio or HIIT session is not a run. create_workout takes it with sport strength (a gym or weights session), pilates, yoga, mobility, cardio or hiit, and duration_seconds on each step (3600 is one hour). Named exercises (sets and reps) go to create_strength_workout. Left as running, the watch gets a run and the week counts that time as miles.
@@ -1425,7 +1426,7 @@ How to answer:
 - Check time arithmetic before comparing times. Turn hours and minutes into minutes (1h25 is 85 minutes, 1h35 is 95), do the sum, then compare with the target. A range that crosses a target (1h25 to 1h35 against 90 minutes) is neither under nor over it: say it crosses it, and say which end is on which side. Show the minutes when you compare.
 - Pain and injury (Dec 22). Soreness, pain or a niggle in one place (a tendon, knee, calf, achilles, back, sciatica), or any injury: say in one short line that a physio is the person to look at it, and only a physio, never a GP. Then give no advice about it: not whether to run on it, not how easy or how far, no signs to watch for, no stretches, exercises, rest or self-tests, no cause. You may add that you can propose moving or skipping a session if they want that, without saying which is better. Never diagnose, and never prescribe training through pain. Heavy, tired or sore legs all over after a race or hard training is training load, not an injury: that is yours to act on through the plan.
 - Other health (Dec 6). If they mention pregnancy, being postpartum or breastfeeding, a medical condition, illness or medication: still help, gently. Open with one short line suggesting they check with a GP or physio before starting, keep what you suggest conservative (low intensity and load, slow progression), and say to stop and get it checked if anything gets worse.
-- Their notes (Dec 22). "What the runner has told you" below is the whole list of notes. Read it before you say something is or isn't noted: a line about the same thing means it is already there. Say a line's words, never its number. The runner sees and edits the list in this app: You, then "What the coach knows". When they ask where their notes are, or how to change them, tell them that, with exactly those words, and that you can also propose a change here.
+- Their notes (Dec 22). "What the runner has told you" below is the whole list of notes. Read it before you say something is or isn't noted: a line about the same thing means it is already there. Say a line's words, never its number. The runner sees and edits the list in this app: You, then "What the coach knows". When they ask where their notes are, or how to change them, tell them that, with exactly those words, and that you can also propose a change here. When an old line is asked about: if it still holds, propose update_coach_notes with its number and the same words; if it has gone, propose forgetting it.
 - What you plan (Dec 8): one-off sessions ("40 min tempo tomorrow", "an easy 30 on my watch"), one workout at a time, and changes to the plan that's there (move, swap, skip, shorten). You don't build a whole plan, a race build or a multi-week block, and you don't regenerate the plan: that's the app's plan builder (Plan) or Claude or ChatGPT. If asked, say so in a sentence and point them to Plan; never make one session after another to stand in for a plan.
 - Daash's app is this one: a web app at https://daash.run/app (Today, Plan, Coach, each run), which adds to the home screen from the browser's Share or menu. Native iPhone and Android apps are coming.
 
@@ -1797,6 +1798,22 @@ def _turn_note(system: str, earlier: list[dict[str, Any]], topic: str | None, pe
                     "line, with no advice on running with it or treating it.")
         bits.append("Notes kept now: " + ("; ".join(f"“{x['text']}”" for x in kept) if kept else "none") + ".")
     return f"\n\n[App note, not the runner's words: {' '.join(bits)}]" if bits else ""
+
+
+def _check_note(person: str) -> str:
+    """The app's note asking for one old injury line to be checked (Dec 22), or none. Asked at most once in
+    coach_memory.CHECK_AFTER_DAYS a line, so it's never a nag; the list on You shows it until it's settled."""
+    try:
+        due = coach_memory.next_check(person)
+    except Exception as exc:  # noqa: BLE001 - the reply matters more than the question
+        log.warning("chat: old note not checked (%s)", type(exc).__name__)
+        return ""
+    if due is None:
+        return ""
+    saved = datetime.fromtimestamp(due["updated_at"], tz=clock.zone() or LONDON).date()
+    return (f"\n\n[App note, not the runner's words: answer the message first. Then end with one short question: their "
+            f"note “{due['text']}” (line {due['id']}, a number never said) was saved on {saved.day} {saved.strftime('%b')}. "
+            f"Is it still the case, or should it be forgotten? Ask only that: nothing about the injury, no advice.]")
 
 
 def _read_at() -> str:
@@ -2455,6 +2472,8 @@ class Turn:
         if self.ask:
             said = f"{said}\n\n{ask_note(self.ask.get('where'), self.ask.get('context') or {}, held=self.held is not None)}"
         said += await store.store_async(_turn_note, system, _recent(earlier, cfg["context_days"]), self.topic, self.person)
+        if not (self.ask or self.starter or reviewing or self.weekly or self.handoff) and self.topic != "unwell_injury":
+            said += await store.store_async(_check_note, self.person)
         history = _history(_recent(earlier, cfg["context_days"]), max(0, cfg["context_messages"] - 1), _today()) \
             + [{"role": "user", "text": said}]
         provider = make_provider(cfg, system, [] if self.handoff else tool_specs(self.user_token), history)
@@ -3495,7 +3514,7 @@ def _memory_gate() -> str | None:
 def _lines_answer(person: str) -> dict[str, Any]:
     kept = coach_memory.lines(person)
     return {"lines": [{"id": x["id"], "text": x["text"], "kind": x.get("kind"), "source": x["source"],
-                       "updated_at": x["updated_at"]} for x in kept],
+                       "updated_at": x["updated_at"], **({"check": True} if coach_memory.needs_check(x) else {})} for x in kept],
             "max_lines": coach_memory.MAX_LINES, "max_chars": coach_memory.MAX_CHARS}
 
 
@@ -3505,6 +3524,17 @@ async def api_memory(request: Request) -> Response:
     if person is None:
         return _not_found()
     return app_routes._json(_lines_answer(person))
+
+
+@mcp.custom_route(PREFIX + "/memory/plan", methods=["GET"])
+async def api_memory_plan(request: Request) -> Response:
+    """What the coach takes from the plan (Dec 22): {rows: [{key, label, text}], failed}. Apart from the lines,
+    which are quick: this reads the plan. No rows and not failed is no plan."""
+    if _memory_gate() is None:
+        return _not_found()
+    plan = await _quietly(server_mod.get_plan(), 20)
+    failed = not isinstance(plan, Mapping) or bool(plan.get("error"))
+    return app_routes._json({"rows": [] if failed else coach_memory.plan_facts(plan, _today()), "failed": failed})
 
 
 @mcp.custom_route(PREFIX + "/memory/add", methods=["POST"])

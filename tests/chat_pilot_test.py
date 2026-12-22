@@ -520,6 +520,62 @@ def today_checks() -> None:
           chat_pilot._view({"id": 1, "role": "user", "status": "sent", "content": "x", "created_at": 1794300000})["at"] == 1794300000)
 
 
+def notes_split_checks() -> None:
+    """Dec 22: what the plan already says isn't a note, and an old injury line is asked about, once."""
+    from garmin_mcp import coach_memory
+
+    today = date(2026, 11, 10)
+    session = lambda day, **kw: {"date": day, "sport": "run", "kind": "run", **kw}
+    plan = {"current_plan": {"name": "Spring block", "starts": "2026-10-19", "ends": "2027-03-28", "goal": "Run a strong half"},
+            "races": [{"name": "Old 10K", "date": "2026-10-25", "tier": "key"},
+                      {"name": "Harbour 10K", "date": "2026-12-06", "tier": "key", "target": "42:00"},
+                      {"name": "Spring Half", "date": "2027-03-28", "tier": "goal"}],
+            "weeks": [{"starts": "2026-11-09", "sessions": [session("2026-11-10"), session("2026-11-12"), session("2026-11-15"),
+                                                            session("2026-11-13", sport="strength", kind="strength")]},
+                      {"starts": "2026-11-16", "sessions": [session("2026-11-17"), session("2026-11-19"), session("2026-11-22")]},
+                      {"starts": "2026-11-23", "sessions": [session("2026-11-24"), session("2026-11-28"), session("2026-11-29")]}]}
+    facts = {r["key"]: r["text"] for r in coach_memory.plan_facts(plan, today)}
+    check("the plan's facts: the goal, the next race when it's another one, and the usual running days",
+          facts == {"goal": "Spring Half, Sun 28 Mar, no target set", "race": "Harbour 10K, Sun 6 Dec, target 42:00",
+                    "days": "Tue, Thu and Sun"}, str(facts))
+    only = {r["key"]: r["text"] for r in coach_memory.plan_facts({**plan, "races": [plan["races"][2]]}, today)}
+    check("the goal race isn't said twice", "race" not in only and only["goal"].startswith("Spring Half"), str(only))
+    none = {r["key"]: r["text"] for r in coach_memory.plan_facts({**plan, "races": []}, today)}
+    check("with no race the goal is the plan's own words", none.get("goal") == "Run a strong half", str(none))
+    check("no plan, and one that couldn't be read, give nothing",
+          coach_memory.plan_facts({"weeks": []}, today) == [] and coach_memory.plan_facts({"error": "x"}, today) == [])
+
+    who, now, day = "someone-with-an-old-note", time.time(), 86400
+    for text, kind in (("Right knee sore on descents", None), ("Hates cold mornings", None), ("Left calf", "injury"), ("Knee sleeve in the kit bag", "travel")):
+        coach_memory.apply_change(who, text, kind=kind)
+    by = {x["text"]: x for x in coach_memory.lines(who)}
+    later = now + 29 * day
+    check("four weeks on, injury lines need a check, by kind or by words, and nothing else does",
+          [t for t, x in by.items() if coach_memory.needs_check(x, later)] == ["Right knee sore on descents", "Left calf"]
+          and not any(coach_memory.needs_check(x, now + 27 * day) for x in by.values()))
+    asked = [(coach_memory.next_check(who, later) or {}).get("text") for _ in range(3)]
+    check("the coach asks about each once, not in every reply", sorted(filter(None, asked)) == ["Left calf", "Right knee sore on descents"]
+          and asked[2] is None, str(asked))
+    check("and again only after another four weeks", coach_memory.next_check(who, later + 10 * day) is None
+          and coach_memory.next_check(who, later + 30 * day) is not None)
+    other = "someone-asked-in-chat"
+    coach_memory.apply_change(other, "Right knee sore on descents")
+    with store._connect() as conn:
+        conn.execute("UPDATE coach_notes SET updated_at = ? WHERE person = ?", (int(now - 40 * day), other))
+    note = chat_pilot._check_note(other)
+    check("its note quotes the line and its day, and asks only whether to keep it",
+          "“Right knee sore on descents”" in note and "Is it still the case" in note and "no advice" in note, note)
+    check("the next message carries none", chat_pilot._check_note(other) == "")
+    line = coach_memory.lines(other)[0]
+    same = coach_memory.plan_change(other, line["text"], line["id"])
+    check("keeping it is a card that says keep, and its date is now",
+          coach_memory.summary(same) == "Keep this in what the coach knows: “Right knee sore on descents”"
+          and bool(coach_memory.apply_change(other, line["text"], line["id"]))
+          and not coach_memory.needs_check(coach_memory.lines(other)[0]))
+    check("the prompt leaves the plan's facts to the plan",
+          "never offer to save those as a line" in chat_pilot.PROMPT and "Not a race goal" in chat_pilot.NOTE_DESCRIPTIONS["update_coach_notes"])
+
+
 def sent_day_checks() -> None:
     """Dec 8: "I wasn't able to run today", sent on Sunday, was read on Tuesday as about Tuesday."""
     tue = date(2026, 12, 8)
@@ -1809,6 +1865,7 @@ def coach_feedback_checks(client: TestClient, bart: dict, reply_id: int) -> None
     out_of_room_checks(client, bart)
     sent_day_checks()
     today_checks()
+    notes_split_checks()
     use_script([{"text": "Fine."}])
     ios = {**bart, "X-Daash-Platform": "ios", "X-Daash-Layout": "native", "X-Daash-App-Version": "1.4.0"}
     client.post("/app/api/chat/send", headers=ios, json={"text": "A message sent from the iPhone app"})
@@ -2183,6 +2240,9 @@ def memory_checks(client: TestClient, bart: dict, bart_token: str) -> None:
         official._user.reset(reset)
     lid = client.get("/app/api/chat/memory", headers=bart).json()["lines"][0]["id"]
     before = client.get("/app/api/chat/memory", headers=bart).json()["lines"][0]
+    r = client.get("/app/api/chat/memory/plan", headers=bart)
+    check("the plan's facts have their own read, for whoever is signed in", r.status_code == 200 and r.json()["failed"] is False
+          and {"goal", "days"} <= {x["key"] for x in r.json()["rows"]} and client.get("/app/api/chat/memory/plan").status_code == 401, r.text)
     r = client.post(f"/app/api/chat/memory/{lid}", headers=bart, json={"text": "  Half pace  agreed: 1:20 "})
     after = r.json()["lines"][0]
     check("Edit on You (Dec 22) changes a line's words, keeps its kind, and says it was the app",

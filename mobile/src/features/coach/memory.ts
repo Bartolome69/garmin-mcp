@@ -12,14 +12,16 @@
 // time, and a line the server already has is a duplicate, dropped from the phone.
 import { localToday } from '../../data/today';
 import type { Db } from '../../db/types';
-import { addDays, dayDate, shortDate } from '../../domain/format';
-import { sampleRace } from '../sample/race';
+import { addDays, shortDate } from '../../domain/format';
 import type { KnownLine, LineRefusal } from './api';
 
 export type MemoryKind = 'goal' | 'days' | 'injury' | 'preferences' | 'travel' | 'tone' | 'note';
 /** An item still on the phone from before the merge. */
 export type MemoryItem = { id: string; kind: MemoryKind; text: string; source: 'you' | 'chat'; createdAt: number; updatedAt: number };
 
+// Goal and tone are no longer offered for a new line (Dec 22): the goal is the plan's, and how the coach answers is
+// the same for everyone. A line kept under one still shows it.
+const NOT_OFFERED: MemoryKind[] = ['goal', 'tone'];
 export const MEMORY_KINDS: MemoryKind[] = ['goal', 'days', 'injury', 'preferences', 'travel', 'tone', 'note'];
 /** The server's limits (coach_memory.py). */
 export const MAX_LINES = 12;
@@ -29,7 +31,7 @@ export const MAX_CHARS = 140;
 export function kindLabel(kind: MemoryKind, coach: boolean): string | null {
   switch (kind) {
     case 'goal': return 'Goal';
-    case 'days': return 'Training days';
+    case 'days': return 'Day limits';
     case 'injury': return coach ? 'Injuries you mentioned' : 'Niggles to plan around';
     case 'preferences': return 'Preferences';
     case 'travel': return 'Travel';
@@ -38,7 +40,19 @@ export function kindLabel(kind: MemoryKind, coach: boolean): string | null {
   }
 }
 
-export const kindsFor = (coach: boolean) => MEMORY_KINDS.filter((k) => kindLabel(k, coach) != null);
+/** The kinds offered for a line. */
+export const kindsFor = (coach: boolean) => MEMORY_KINDS.filter((k) => !NOT_OFFERED.includes(k) && kindLabel(k, coach) != null);
+
+/** Starting points for an empty list: tapped, each opens the sheet with its words, to change and save. */
+export const EXAMPLES: { kind: MemoryKind; text: string }[] = [
+  { kind: 'days', text: 'I can’t run on Fridays' }, { kind: 'preferences', text: 'I prefer to run in the mornings' },
+  { kind: 'travel', text: 'Away next week, treadmill only' }];
+
+/** "Saved 8 Dec", on the phone's own calendar, with the year when it isn't this one. */
+export function savedWords(seconds: number): string {
+  const day = localToday(new Date(seconds * 1000));
+  return `Saved ${shortDate(day)}${day.slice(0, 4) === localToday().slice(0, 4) ? '' : ` ${day.slice(0, 4)}`}`;
+}
 
 /** The heading over lines with no kind: those saved from a conversation, here or with an assistant. */
 export const UNKINDED = 'From your conversations';
@@ -158,14 +172,13 @@ export async function moveToServer(local: MemoryStore, add: Add): Promise<MoveRe
 
 /** The design's persona (build prompt, section 16), as the sample's server would keep it. */
 export function personaKnown(): KnownLine[] {
-  // Dated from the device's day, and the race on its own date (features/sample/race.ts).
+  // Dated from the device's day. The goal, race and running days are the plan's (fake.ts, planKnows).
   const today = localToday();
-  const race = sampleRace(today);
   return [
-    { id: 'persona-goal', kind: 'goal', text: `${race.name} · ${dayDate(race.date)} · ${race.target}` },
-    { id: 'persona-days', kind: 'days', text: '6 a week · long run Sunday' },
+    { id: 'persona-days', kind: 'days', text: 'No runs on Fridays' },
     { id: 'persona-injury', kind: 'injury', text: `Left achilles · ${shortDate(addDays(today, -15))}` },
-    { id: 'persona-prefs', kind: 'preferences', text: 'Mornings · km · no treadmill intervals' },
-    { id: 'persona-tone', kind: 'tone', text: 'Short answers, numbers first' },
+    { id: 'persona-prefs', kind: 'preferences', text: 'Mornings · no treadmill intervals' },
+    { id: 'persona-travel', kind: 'travel', text: 'Works away one week a month' },
+    { id: 'persona-note', kind: 'note', text: 'Likes company on long runs' },
   ];
 }
