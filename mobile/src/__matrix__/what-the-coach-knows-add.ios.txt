@@ -8,12 +8,10 @@ red outside the primary: none
 clipped: none
 cut to lines: none
 header "Add something to remember"
-radio "Goal"
-radio "Training days"
+radio "Day limits"
 radio "Injuries you mentioned"
 radio "Preferences"
 radio "Travel"
-radio "Tone"
 radio "Added by you" [checked]
 textfield "Added by you"
 text "0 of 140 characters"
@@ -27,8 +25,7 @@ red outside the primary: none
 clipped: none
 cut to lines: none
 header "Add a preference"
-radio "Goal"
-radio "Training days"
+radio "Day limits"
 radio "Niggles to plan around"
 radio "Preferences"
 radio "Travel"

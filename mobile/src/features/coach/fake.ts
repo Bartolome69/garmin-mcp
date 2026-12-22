@@ -7,7 +7,7 @@
 // (milestone 14; the server's prompts say the same).
 import { ApiError, Offline } from '../../api/client';
 import { localToday } from '../../data/today';
-import { addDays, DAYS, parseDate, shortDate, weekday } from '../../domain/format';
+import { addDays, dayDate, DAYS, parseDate, shortDate, weekday } from '../../domain/format';
 import { defaultEfforts, type Efforts } from '../../domain/paces';
 import { received, type WorkoutV1 } from '../../domain/workout';
 import { setLength, setReps, template, toWorkout } from '../builder/editor';
@@ -18,7 +18,7 @@ import { sampleRace } from '../sample/race';
 import { rawRuns, sampleRunOf } from '../sample/runs';
 import { sampleToday } from '../sample/today';
 import type { SessionType } from '../today/model';
-import { type CoachApi, type KnownAnswer, type KnownLine, type ReplyFeedback, type SendBody, type ThreadAnswer } from './api';
+import { type CoachApi, type KnownAnswer, type KnownLine, type PlanKnown, type ReplyFeedback, type SendBody, type ThreadAnswer } from './api';
 import { MAX_CHARS, MAX_LINES, oneLine, personaKnown, type MemoryKind } from './memory';
 import type { FeelLevel, Followup, RunFeel, ServerMessage } from './model';
 import { ERROR_WORDS, type CoachEvent } from './sse';
@@ -180,10 +180,15 @@ export type FakeCoachOptions = {
   followups?: boolean;
 };
 
+/** Midday of a calendar day on the device's own clock, in seconds. */
+const noonOf = (iso: string) => { const { y, m, d } = parseDate(iso); return Math.floor(new Date(y, m - 1, d, 12).getTime() / 1000); };
+
 /** What the sample's coach knows: the persona's lines by kind, and one the coach saved (no kind). Synthetic. */
 export const sampleKnown = (): KnownLine[] => [
   ...personaKnown(),
-  { id: 'k2', text: 'Left calf gets tight after back-to-back hard days', kind: null },
+  { id: 'k2', text: 'Left calf gets tight after back-to-back hard days', kind: null,
+    // Five weeks old on the device's own calendar: asked about on the list.
+    savedAt: noonOf(addDays(localToday(), -35)), check: true },
 ];
 
 type Failure = 'offline' | 'error' | 'drop';
@@ -337,8 +342,18 @@ export class FakeCoach implements CoachApi {
     if (!said) refuse('empty', 'Say what to remember, in one short line.');
     if (!this.known.some((l) => l.id === id)) refuse('missing', 'That line isn’t there any more.', 404);
     if (this.known.some((l) => l.id !== id && l.text.toLowerCase() === said.toLowerCase())) refuse('duplicate', 'That line is already kept.', 409);
-    this.known = this.known.map((l) => (l.id === id ? { ...l, text: said, kind: kind ?? l.kind } : l));
+    this.known = this.known.map((l) => (l.id === id ? { ...l, text: said, kind: kind ?? l.kind, savedAt: noonOf(localToday()), check: undefined } : l));
     return this.knows();
+  }
+
+  /** The sample plan's own facts, or what a test gives. */
+  planFacts: PlanKnown | null = null;
+  async planKnows(): Promise<PlanKnown> {
+    if (this.memoryOffline) throw new Offline();
+    const race = sampleRace(localToday());
+    return this.planFacts ?? { failed: false, rows: [
+      { key: 'goal', label: 'Goal', text: `${race.name}, ${dayDate(race.date)}, target ${race.target}` },
+      { key: 'days', label: 'Running days', text: 'Tue, Wed, Thu, Sat and Sun' }] };
   }
 
   async clearLines(): Promise<KnownAnswer> {

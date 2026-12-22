@@ -3480,7 +3480,8 @@ function youView(d) {
       .map((g) => `${g.title === "Account" ? appearanceRow() + pushRow(d) : ""}<section class="stack-8"><span class="kicker" style="font-size:11.5px;letter-spacing:0.08em;padding-left:2px">${esc(g.title.toUpperCase())}</span>
       <div class="card" style="overflow:hidden">${g.rows.map((r, i) => youRow(r, d, i)).join("")}</div></section>`).join("")}
     ${d.groups.some((g) => g.title === "Account") ? "" : appearanceRow() + pushRow(d)}
-    ${CHAT ? `<section class="stack-8" id="you-knows">${knowsView(null)}</section>` : ""}
+    ${CHAT ? `<section class="stack" id="you-knows" style="gap:14px" aria-label="What the coach knows"><h2 class="section-title" style="margin:0">What the coach knows</h2>
+      <div class="stack-8" id="you-knows-plan">${knowsPlanView(null)}</div><div class="stack-8" id="you-knows-told">${knowsView(null)}</div></section>` : ""}
     ${d.support ? `<section class="stack-8"><div class="card" style="overflow:hidden"><button class="you-row first" data-you="back">
       <span class="grow"><span style="font-size:15px;font-weight:500">Back Daash 🍺</span>
         <span class="meta" style="font-size:12.5px;line-height:1.4">${esc(d.support.line)}</span></span>${ICON.right(16, "var(--muted)")}</button></div></section>` : ""}
@@ -3718,29 +3719,62 @@ async function signOut() {
 // from the Coach or from Claude on the connector, each with Edit and Forget, and Add for one typed here
 // (Dec 22). The server keeps them. The Coach sends people here by name, so its replies link to it (chatText).
 // A line may say what it's about (the native app's kinds, Dec 6): shown as a small muted label.
-const KNOWS_EMPTY = "Nothing yet. When you tell the coach something worth keeping, like a goal time or a pace you trust, it asks before saving it here.";
+const KNOWS_EMPTY = "Nothing yet. Add what your plan can't know, or tell the coach and it asks before saving it here. For example:";
+// Tapped, each opens the sheet with its words, to change and save: nothing is kept by the tap (Dec 22).
+const KNOWS_EXAMPLES = [["days", "I can't run on Fridays"], ["preferences", "I prefer to run in the mornings"], ["travel", "Away next week, treadmill only"]];
 const KNOWS_MAX = 12, KNOWS_CHARS = 140; // the server's limits (coach_memory.py)
 const KNOWS_HREF = "#/you?at=knows";
-const KNOWS_KINDS = { goal: "Goal", days: "Training days", injury: "Injuries you mentioned", preferences: "Preferences",
+// Goal and tone are no longer offered (Dec 22): the goal is the plan's, and how the coach answers is the same for
+// everyone. A line kept under one still shows it.
+const KNOWS_OFFERED = ["days", "injury", "preferences", "travel", "note"];
+const KNOWS_KINDS = { goal: "Goal", days: "Day limits", injury: "Injuries you mentioned", preferences: "Preferences",
   travel: "Travel", tone: "Tone", note: "Added by you" };
+const KNOWS_KICKER = (id, words) => `<span class="kicker" id="${id}" style="font-size:11.5px;letter-spacing:0.08em;padding-left:2px">${words}</span>`;
+// What the coach takes from the plan: read only here, changed in Plan. null while it loads.
+function knowsPlanView(p) {
+  const words = !p ? "Reading your plan." : p.failed ? "Couldn't read your plan just now. Open You again to retry."
+    : "No plan yet. Your goal, races and running days come from it once you have one.";
+  const body = p && !p.failed && p.rows.length
+    ? p.rows.map((r, i) => `<div class="you-row ${i ? "" : "first"}"><span class="grow" style="font-size:15px"><span class="meta" style="display:block;font-size:12.5px">${esc(r.label)}</span>${esc(r.text)}</span></div>`).join("")
+    : `<div class="you-row first"><span class="grow meta" style="font-size:14px;line-height:1.45">${words}</span></div>`;
+  return `${KNOWS_KICKER("knows-plan-title", "FROM YOUR PLAN")}
+    <div class="card" role="group" aria-labelledby="knows-plan-title" style="overflow:hidden">${body}
+      <a class="you-row" href="#/plan"><span class="grow" style="font-size:15px;font-weight:500">${p && !p.failed && p.rows.length ? "Change it in Plan" : "Open Plan"}</span>${ICON.right(16, "var(--muted)")}</a></div>`;
+}
 function knowsView(lines, failed) {
   const body = lines && lines.length
     ? lines.map((l, i) => `<div class="you-row ${i ? "" : "first"}"><span class="grow" style="font-size:15px">${KNOWS_KINDS[l.kind]
-        ? `<span class="meta" style="display:block;font-size:12.5px">${esc(KNOWS_KINDS[l.kind])}</span>` : ""}${esc(l.text)}</span>
+        ? `<span class="meta" style="display:block;font-size:12.5px">${esc(KNOWS_KINDS[l.kind])}</span>` : ""}${esc(l.text)}
+        ${l.updated_at ? `<span class="meta" style="display:block;font-size:12.5px">Saved ${esc(savedOn(l.updated_at))}${l.check ? ". Still the case?" : ""}</span>` : ""}
+        ${l.check ? `<button type="button" class="mini-btn" data-keep="${esc(String(l.id))}" style="margin-top:6px;width:fit-content" aria-label="Yes, keep ${esc(l.text)}">Yes, keep it</button>` : ""}</span>
         <button type="button" class="mini-btn" data-edit="${esc(String(l.id))}" aria-label="Edit ${esc(l.text)}">Edit</button>
         <button type="button" class="mini-btn" data-forget="${esc(String(l.id))}" aria-label="Forget ${esc(l.text)}">Forget</button></div>`).join("")
     : `<div class="you-row first"><span class="grow meta" style="font-size:14px;line-height:1.45">${esc(lines ? KNOWS_EMPTY
         : failed ? "Couldn't load this just now. Open You again to retry." : "Loading what the coach knows.")}</span></div>`;
   const full = !!lines && lines.length >= KNOWS_MAX;
-  return `<span class="kicker" style="font-size:11.5px;letter-spacing:0.08em;padding-left:2px">WHAT THE COACH KNOWS</span>
-    <div class="card" style="overflow:hidden">${body}</div>
+  const empty = !!lines && !lines.length;
+  return `${KNOWS_KICKER("knows-told-title", "WHAT YOU'VE TOLD THE COACH")}
+    <div class="card" role="group" aria-labelledby="knows-told-title" style="overflow:hidden">${body}</div>
+    ${empty ? `<div class="knows-kinds">${KNOWS_EXAMPLES.map(([, words], i) => `<button type="button" class="pill" data-example="${i}">${esc(words)}</button>`).join("")}</div>` : ""}
     ${lines && !full ? `<button type="button" class="pill" data-knows-add style="align-self:flex-start">Add something to remember</button>` : ""}
     ${full ? `<span class="meta" style="font-size:12.5px;padding-left:2px">That's ${KNOWS_MAX} lines, the most kept. Forget one to add another.</span>` : ""}
     ${lines && lines.length ? `<span class="meta" style="font-size:12.5px;padding-left:2px">The coach reads these before every answer, ahead of Garmin's estimates.</span>` : ""}`;
 }
-async function loadKnows() {
-  const holder = document.getElementById("you-knows");
+// "8 Dec", with the year when it isn't this one.
+function savedOn(seconds) {
+  const d = new Date(seconds * 1000);
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
+}
+async function loadKnowsPlan() {
+  const holder = document.getElementById("you-knows-plan");
   if (!holder) return;
+  try { const p = await api("chat/memory/plan"); holder.innerHTML = knowsPlanView({ rows: p.rows || [], failed: !!p.failed }); }
+  catch { holder.innerHTML = knowsPlanView({ rows: [], failed: true }); }
+}
+async function loadKnows() {
+  const section = document.getElementById("you-knows"), holder = document.getElementById("you-knows-told");
+  if (!holder) return;
+  loadKnowsPlan();
   const draw = (lines, failed) => {
     holder.innerHTML = knowsView(lines, failed);
     holder.querySelectorAll("[data-edit]").forEach((b) => {
@@ -3748,6 +3782,18 @@ async function loadKnows() {
     });
     const add = holder.querySelector("[data-knows-add]");
     if (add) add.onclick = () => knowsSheet(null, draw);
+    holder.querySelectorAll("[data-example]").forEach((b) => {
+      b.onclick = () => { const [kind, text] = KNOWS_EXAMPLES[+b.dataset.example]; knowsSheet(null, draw, { kind, text }); };
+    });
+    // The same words saved again: its date is today's, so it isn't asked about for another four weeks.
+    holder.querySelectorAll("[data-keep]").forEach((b) => {
+      b.onclick = async () => {
+        b.disabled = true;
+        const line = lines.find((l) => String(l.id) === b.dataset.keep);
+        try { draw((await api(`chat/memory/${line.id}`, { method: "POST", body: JSON.stringify({ text: line.text }) })).lines); toast("Kept."); }
+        catch (e) { b.disabled = false; toast(e.message); }
+      };
+    });
     holder.querySelectorAll("[data-forget]").forEach((b) => {
       b.onclick = async () => {
         b.disabled = true;
@@ -3760,20 +3806,20 @@ async function loadKnows() {
   // Sent here from the Coach: the list in view, once.
   if (new URLSearchParams(location.hash.split("?")[1] || "").get("at") === "knows" && holder.isConnected) {
     history.replaceState(null, "", "#/you");
-    holder.scrollIntoView({ block: "start" });
+    section.scrollIntoView({ block: "start" });
   }
 }
 
 // One line, typed by the runner: a new one, or the words (and what it's about) of one that's kept. Saved
 // straight away, no card: it's theirs. The server's words say why one isn't kept.
-function knowsSheet(line, draw) {
-  let kind = line ? (KNOWS_KINDS[line.kind] ? line.kind : null) : "note";
+function knowsSheet(line, draw, start = {}) {
+  let kind = line ? (KNOWS_OFFERED.includes(line.kind) ? line.kind : null) : start.kind || "note";
   sheet(`<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">${line ? "Edit what the coach knows" : "Add something to remember"}</span>
       <span class="meta" style="line-height:1.5">One short line. The coach reads it before every answer.</span></div>
-    <div class="knows-kinds" role="group" aria-label="What is it about?">${Object.entries(KNOWS_KINDS).map(([v, l]) =>
+    <div class="knows-kinds" role="group" aria-label="What is it about?">${KNOWS_OFFERED.map((v) => [v, KNOWS_KINDS[v]]).map(([v, l]) =>
       `<button type="button" class="pill ${v === kind ? "red" : ""}" data-knows-kind="${v}" aria-pressed="${v === kind}">${l}</button>`).join("")}</div>
     <label class="field-label" for="knows-text">In your words</label>
-    <textarea id="knows-text" class="field knows-text" rows="3" maxlength="${KNOWS_CHARS}">${esc(line ? line.text : "")}</textarea>
+    <textarea id="knows-text" class="field knows-text" rows="3" maxlength="${KNOWS_CHARS}">${esc(line ? line.text : start.text || "")}</textarea>
     <div class="pills"><button type="button" class="pill" data-close>Cancel</button><button type="button" class="pill red" id="knows-save">Save</button></div>
     <span class="meta" id="knows-msg" role="status"></span>`, (holder, close) => {
     const text = $("knows-text"), save = $("knows-save");

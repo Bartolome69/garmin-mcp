@@ -14,6 +14,8 @@ import { CoachView, type CardState, type CoachActions } from './CoachView';
 import { setKeyboardForTests } from '../../ui/keyboard';
 import { memoryItemsStore, type MemoryItem } from './memory';
 import { MemoryProvider, useMemory, type MemoryContext } from './MemoryProvider';
+import { localToday } from '../../data/today';
+import type { KnownLine, PlanKnown } from './api';
 import { MemoryView } from './MemoryView';
 import { FakeCoach } from './fake';
 import { CoachApiContext } from './source';
@@ -437,7 +439,7 @@ describe('memory', () => {
     const id = get().lines![0].id;
     await act(async () => { said = await get().change(id, null, 'Left achilles, better now'); });
     expect(said).toEqual({ ok: true });
-    expect(get().lines).toEqual([{ id, text: 'Left achilles, better now', kind: 'injury' }]);
+    expect(get().lines).toMatchObject([{ id, text: 'Left achilles, better now', kind: 'injury' }]);
     await act(async () => { await get().add('note', 'Mornings'); said = await get().change(id, 'note', 'mornings'); });
     expect(said).toEqual({ ok: false, message: 'That line is already kept.', code: 'duplicate' });
     await act(async () => { await get().clear(); });
@@ -449,7 +451,7 @@ describe('memory', () => {
     const known = [{ id: 'k1', text: 'London · 3:15', kind: 'goal' as const }, { id: 'k2', text: 'Short answers', kind: 'tone' as const },
       { id: 'k3', text: 'Strides on Tuesdays', kind: null }];
     const left = [{ item: phone()[0], reason: 'full' as const }];
-    const actions = { edit: jest.fn(), forget: jest.fn(), forgetLeft: jest.fn(), add: jest.fn(), clear: jest.fn() };
+    const actions = { openPlan: jest.fn(), keep: jest.fn(), example: jest.fn(), edit: jest.fn(), forget: jest.fn(), forgetLeft: jest.fn(), add: jest.fn(), clear: jest.fn() };
     const { rerender } = await render(<ThemeProvider><MemoryView lines={known} failed={false} left={left} coach actions={actions} /></ThemeProvider>);
     expect(screen.getByTestId('memory-group-goal')).toHaveTextContent(/Goal/i);
     expect(screen.getByTestId('memory-group-none')).toHaveTextContent(/From your conversations/i);
@@ -461,9 +463,28 @@ describe('memory', () => {
     expect(screen.queryByLabelText(/^Edit Travel, not saved yet/)).toBeNull();
     expect(actions.forget).toHaveBeenCalledWith('k1');
     expect(actions.forgetLeft).toHaveBeenCalledWith('p1');
-    // Coach off: Training preferences' words, no tone, no Clear memory.
+    // From the plan (Dec 22): read only, changed in Plan; no plan and a failed read say so. An old injury line asks.
+    expect(screen.getByTestId('memory-plan')).toHaveTextContent(/Reading your plan/);
+    const old = [{ id: 'k4', text: 'Left knee', kind: 'injury' as const, savedAt: new Date(Number(localToday().slice(0, 4)), 0, 2, 12).getTime() / 1000, check: true }];
+    const view = (plan: PlanKnown, these: KnownLine[]) => <ThemeProvider><MemoryView lines={these} failed={false} left={[]} plan={plan} coach actions={actions} /></ThemeProvider>;
+    await rerender(view({ failed: false, rows: [{ key: 'goal', label: 'Goal', text: 'Spring half, Sun 28 Mar, no target set' }] }, old));
+    expect(screen.getByLabelText('Goal: Spring half, Sun 28 Mar, no target set')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Change it in Plan'));
+    expect(actions.openPlan).toHaveBeenCalled();
+    expect(screen.getByText('Saved 2 Jan. Still the case?')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Yes, keep Injuries you mentioned: Left knee'));
+    expect(actions.keep).toHaveBeenCalledWith(old[0]);
+    await rerender(view({ failed: false, rows: [] }, []));
+    expect(screen.getByTestId('memory-plan')).toHaveTextContent(/No plan yet.*Open Plan/);
+    await fireEvent.press(screen.getByText('I can’t run on Fridays'));
+    expect(actions.example).toHaveBeenCalledWith('days', 'I can’t run on Fridays');
+    await rerender(view({ failed: true, rows: [] }, []));
+    expect(screen.getByTestId('memory-plan')).toHaveTextContent(/Couldn’t read your plan just now/);
+    // Coach off: Training preferences' words, no tone, no Clear memory; the plan's facts all the same.
     await rerender(<ThemeProvider><MemoryView lines={known} failed={false} left={left} coach={false} actions={actions} /></ThemeProvider>);
     expect(screen.queryByTestId('memory-group-tone')).toBeNull();
+    expect(screen.getByTestId('memory-plan')).toBeTruthy();
+    expect(screen.getByText('What you’ve added')).toBeTruthy();
     expect(screen.queryByTestId('memory-clear')).toBeNull();
     // The server unreachable: the failure, not an empty list.
     await rerender(<ThemeProvider><MemoryView lines={null} failed left={[]} coach actions={actions} /></ThemeProvider>);

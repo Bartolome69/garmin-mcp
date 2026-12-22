@@ -504,7 +504,7 @@ describe('9. The ⋯ menu', () => {
     expect(await screen.findByTestId('coach-empty')).toBeTruthy();
     expect(fake.cleared).toBe(1);
     await act(async () => { router.push('/you/memory'); });
-    expect(within(await screen.findByTestId('memory-list')).getByText('London Marathon · Sun 25 Apr · 3:15')).toBeTruthy();
+    expect(within(await screen.findByTestId('memory-list')).getByText('No runs on Fridays')).toBeTruthy();
     expect(fake.known).toHaveLength(5);
   });
   it('a clear the server couldn’t make keeps the thread and says so', async () => {
@@ -535,7 +535,7 @@ describe('10. Saved to memory from the chat', () => {
 });
 
 describe('11. You: one list, the server’s', () => {
-  it('Coach on: one row, What the coach knows, by kind with tone; forget, add, clear', async () => {
+  it('Coach on: one row, What the coach knows, by kind, and the plan’s facts; forget, add, clear', async () => {
     const fake = new FakeCoach({ known: personaKnown() });
     await renderRouter(app(fake), { initialUrl: '/you' });
     expect(await screen.findByTestId('row-memory')).toHaveTextContent(/What the coach knows/);
@@ -543,7 +543,7 @@ describe('11. You: one list, the server’s', () => {
     await fireEvent.press(screen.getByTestId('row-memory'));
     const list = within(await screen.findByTestId('memory-list'));
     expect(list.getByLabelText('Injuries you mentioned: Left achilles · 12 Nov')).toBeTruthy();
-    expect(list.getByLabelText('Tone: Short answers, numbers first')).toBeTruthy();
+    expect(await screen.findByLabelText(/^Goal: London Marathon, /)).toBeTruthy();
     // Edit (Dec 22): the sheet opens with the line's words and kind, and saves over it.
     await fireEvent.press(screen.getByLabelText('Edit Injuries you mentioned: Left achilles · 12 Nov'));
     expect((await screen.findByTestId('memory-text')).props.value).toBe('Left achilles · 12 Nov');
@@ -553,9 +553,9 @@ describe('11. You: one list, the server’s', () => {
     expect(await screen.findByLabelText('Injuries you mentioned: Right knee, on and off')).toBeTruthy();
     expect(screen.queryByLabelText('Injuries you mentioned: Left achilles · 12 Nov')).toBeNull();
     expect(fake.known).toHaveLength(5);
-    await fireEvent.press(screen.getByLabelText('Forget Tone: Short answers, numbers first'));
-    await waitFor(() => expect(screen.queryByLabelText(/^Tone:/)).toBeNull());
-    expect(fake.known.some((l) => l.kind === 'tone')).toBe(false);
+    await fireEvent.press(screen.getByLabelText('Forget Travel: Works away one week a month'));
+    await waitFor(() => expect(screen.queryByLabelText(/^Travel:/)).toBeNull());
+    expect(fake.known.some((l) => l.kind === 'travel')).toBe(false);
     await fireEvent.press(screen.getByTestId('button-Add something to remember'));
     await fireEvent.press(await screen.findByTestId('kind-travel'));
     await fireEvent.changeText(screen.getByTestId('memory-text'), '1 to 3 Dec · treadmill only');
@@ -572,6 +572,12 @@ describe('11. You: one list, the server’s', () => {
     await fireEvent.press(await screen.findByTestId('button-Clear memory'));
     expect(await screen.findByTestId('memory-empty')).toBeTruthy();
     expect(fake.known).toEqual([]);
+    // An example opens the sheet with its words; nothing is kept until Save.
+    await fireEvent.press(screen.getByText('I can’t run on Fridays'));
+    expect((await screen.findByTestId('memory-text')).props.value).toBe('I can’t run on Fridays');
+    expect(fake.known).toEqual([]);
+    await fireEvent.press(screen.getByTestId('button-Save'));
+    expect(await screen.findByLabelText('Day limits: I can’t run on Fridays')).toBeTruthy();
   });
   it('Coach off: the same lines as Training preferences; niggles, no tone, no Clear memory, no Coach anywhere', async () => {
     await renderRouter(app(new FakeCoach({ known: personaKnown() }), undefined, DEFAULT_FLAGS), { initialUrl: '/you' });
