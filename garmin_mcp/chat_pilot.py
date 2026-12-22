@@ -1253,9 +1253,16 @@ CUT_STOPS = ("max_tokens", "length")
 OUT_OF_ROOM = "I ran out of room before I got to the answer. Ask me again, or ask about one thing at a time."
 # What the model is told when it said it proposed a change but called no tool, so no card was made.
 PHANTOM_NUDGE = ("Note from the app, not the runner: you said you proposed a change or that one is waiting for "
-                 "their Confirm, but you called no tool, so no card was made and nothing is waiting. That sentence "
+                 "their Confirm, but no card was made this turn and nothing is waiting. That sentence "
                  "was not shown. If they asked for it, call the tool now so the card appears, then say in a line "
                  "what you proposed. Otherwise say plainly that nothing was proposed.")
+# The same for a change it said was already made ("Saved.", "I've moved it to Friday"), Dec 22: more common than
+# a made-up proposal, and until then the runner only got "I haven't changed anything" and no card.
+CLAIM_NUDGE = ("Note from the app, not the runner: you said a change was made, but nothing was changed and no card was "
+               "made this turn. That sentence was not shown. If they asked for the change, call the tool now so the "
+               "card appears, then say in a line what you proposed. If you were describing what is already on the "
+               "plan, say it as the plan's, not as something done just now. Otherwise say plainly that nothing was "
+               "changed. Don't repeat the rest of your answer.")
 # What the model is told in place of tools it asked for once a message has no room left for them.
 WRAP_UP = ("Not run: this message has no room left for looking more up. Answer now from what you already have, "
            "and if something is missing, say in one short line what to ask next.")
@@ -2230,7 +2237,9 @@ def _history(rows: list[dict[str, Any]], limit: int, today: date | None = None) 
                     "failed": "confirmed but Garmin refused it",
                     "declined": "declined by the runner, nothing changed",
                     "expired": "expired, nothing changed"}.get(row["status"], row["status"])
-            out.append({"role": "assistant", "text": f"[Proposed change: {text} Status: {said}.]"})
+            # The tool is named so an earlier proposal reads as a tool call, not as words to write again (Dec 22).
+            made = f" Made by calling {row['tool']}." if row.get("tool") else ""
+            out.append({"role": "assistant", "text": f"[Proposed change: {text}{made} Status: {said}.]"})
     while out and out[0]["role"] != "user":
         out.pop(0)
     return out
@@ -2711,13 +2720,14 @@ class Turn:
                     await self.on_text("I can't help with that one.")
                 self._drain()
                 if not call.tools:
-                    if (self.guard.phantom and not self.proposed_tools and not nudged and hasattr(provider, "add_note")
+                    if (self.guard.made_up and not nudged and self.handoff is None and hasattr(provider, "add_note")
                             and self.left() > 0):
-                        # It said it proposed something but called no tool, so there is no card (Dec 8). The
-                        # sentence was held back; once, it is told and can make the proposal for real.
-                        nudged = True
-                        _track("coach_phantom_proposal", {"tool_calls": self.tool_calls})
-                        provider.add_note(call, PHANTOM_NUDGE)
+                        # It said it proposed or made a change but there is no card (Dec 8; a change said to be
+                        # made, Dec 22). The sentence was held back; once, it is told and can propose it for real.
+                        nudged = self.guard.told = True
+                        if self.guard.phantom:
+                            _track("coach_phantom_proposal", {"tool_calls": self.tool_calls})
+                        provider.add_note(call, PHANTOM_NUDGE if self.guard.phantom else CLAIM_NUDGE)
                         if self.answer and not self.answer.endswith("\n"):
                             await self.on_text("\n\n")
                         continue
@@ -2751,6 +2761,10 @@ class Turn:
                 self.cache_write += call.cache_write
                 self._drain()
         self._drain()
+        if nudged:
+            # Whether telling it worked: a card came of it, or it said the same again. Never the words.
+            _track("coach_claim_nudged", {"kind": self.guard.claims[0].kind, "proposed": bool(self.proposed_tools),
+                                          "again": self.guard.claimed_again})
         held_back = self.guard.closing()
         if held_back:
             # A sentence claimed a change that didn't happen: it was never sent, and one honest line says so.
