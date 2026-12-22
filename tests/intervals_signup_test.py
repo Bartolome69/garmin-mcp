@@ -168,8 +168,11 @@ def main() -> int:
           and f'/connect?flow={quote(flow, safe="")}&amp;pick=1' in page and "/intervals/signup" not in page, page[-1500:])
     page = c.get(f"/connect?flow={quote(flow)}&pick=1").text
     check("Use another device: the list, COROS to a guide, Garmin to Garmin, Suunto not on",
-          "Which device do you use?" in page and f'href="/connect/watch/coros?flow={quote(flow, safe="")}"' in page
-          and "watch=garmin" in page and "/intervals/signup" not in page and "Coming soon" in page, page[-1500:])
+          "Which device do you use?" in page and f'href="/connect/pick/coros?flow={quote(flow, safe="")}"' in page
+          and c.get(f"/connect/pick/coros?flow={quote(flow)}").headers.get("location")
+          == f"/connect/watch/coros?flow={quote(flow, safe='')}"
+          and c.get(f"/connect/pick/garmin?flow={quote(flow)}").headers.get("location")
+          == f"/connect?flow={quote(flow, safe='')}&watch=garmin" and "/intervals/signup" not in page and "Coming soon" in page, page[-1500:])
     guide = c.get(f"/connect/watch/coros?flow={quote(flow)}").text
     check("the COROS guide: continue, or make an account, connect COROS, tick Upload planned workouts; not Strava",
           f'href="/intervals/signup?flow={quote(flow, safe="")}"' in guide and "Connect your COROS" in guide
@@ -390,7 +393,7 @@ def main() -> int:
     check("a new athlete from a browser no longer invited: nothing made, revoked at Intervals.icu",
           "open yet" in r.text and not store.provider_users("intervals", "i99") and STAND_IN.revoked, r.text[-300:])
     settings("open")
-    check("open: everyone sees it", "/connect/watch/coros" in client().get(f"/connect?flow={quote(flow)}&pick=1").text)
+    check("open: everyone sees it", "/connect/pick/coros" in client().get(f"/connect?flow={quote(flow)}&pick=1").text)
     settings("open", "cadence-77")
     for word in ("cadence-77", "an-older-word"):
         r = client().get(f"/connect?intervals={word}")

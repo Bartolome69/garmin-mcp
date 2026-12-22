@@ -1331,6 +1331,17 @@ def runs_checks(client: TestClient, auth: dict) -> None:
     check("each run carries its own ISO day, the same day its 'when' prints (Progress puts runs in weeks by it)",
           all(re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(x.get("date"))) and x["when"].split(" · ")[0].split(" ", 1)[1]
               == f"{int(x['date'][8:])} {native.MONTHS[int(x['date'][5:7]) - 1]}" for x in runs), str(runs[:2]))
+    # Dec 22: Progress's tiles read each run's moving seconds, average heart rate and zone times, when the source has them.
+    check("each run carries its moving seconds, and its heart rate and five zone times where the watch recorded them",
+          all(isinstance(x.get("seconds"), int) and x["seconds"] > 0 for x in runs)
+          and any(isinstance(x.get("avgHr"), int) for x in runs)
+          and all(len(x["zones"]) == 5 and sum(x["zones"]) > 0 for x in runs if "zones" in x), str(runs[:2])[:300])
+    check("a run without heart rate or zones leaves them out, never zeros",
+          native._run_effort({"duration": 1800.0, "distance": 5000.0}) == {"seconds": 1800}
+          and native._run_effort({"movingDuration": 1700.4, "averageHR": 140.6,
+                                  **{f"hrTimeInZone_{n}": 60.0 * n for n in range(1, 6)}})
+          == {"seconds": 1700, "avgHr": 141, "zones": [60, 120, 180, 240, 300]}
+          and native._run_effort({"averageHR": 0, "hrTimeInZone_1": 10.0}) == {})
     first = runs[0]["id"]
     r = client.get(f"/app/api/v1/runs/{first}", headers=auth)
     run = r.json()

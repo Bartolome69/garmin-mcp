@@ -38,6 +38,15 @@ account is connected, connector_connected carries the same signup_id and one
 $identify joins the sign-up id to the account's id, so the steps before belong to
 the person. The cookie then goes, so a second sign-up in that browser starts afresh.
 
+Per device (Dec 22): every step also says which watch it is for, as watch: a brand
+key from watch_picker.BRANDS, or "not_picked" while the person hasn't said. The pick
+is kept in a cookie (PICKED_COOKIE, a day) until the account is connected. Garmin's
+own steps (sign_in_shown, sign_in_started, sign_in_failed, sign_in_succeeded,
+garmin_sign_in_started, connector_connected) carry the same signup_id and watch
+(step_props), as properties only: they keep the PostHog ids they always had. So a
+funnel per device groups by signup_id and splits by the last watch that isn't
+"not_picked".
+
 The connector a ProviderSignup drives has start_signup(flow) -> url,
 signup_flow(state) -> flow | None, finish_signup(state, code) ->
 (flow, credentials, external id), revoke(credentials) and, optionally,
@@ -76,12 +85,21 @@ INVITE_SECONDS = 365 * 86400
 FUNNEL_COOKIE = "daash_signup"
 FUNNEL_SECONDS = 30 * 86400
 _FUNNEL = re.compile(r"^su-[0-9a-f]{32}$")
+# Sign-up ids already connected through Garmin, whose last page can't always clear the cookie
+# (it may be streamed): the next sign-up in that browser gets a new one. In memory; a day is plenty.
+_SPENT: dict[str, float] = BoundedDict(20000)
+
+# The watch picked for this sign-up, for the events only: it never changes what a page shows
+# (that is watch_picker.WATCH_COOKIE's job).
+PICKED_COOKIE = "daash_picked"
+PICKED_SECONDS = 86400
+NOT_PICKED = "not_picked"
 
 
 def funnel_id(request: Request) -> str:
     """This browser's sign-up id: from its cookie, else made now (and kept by keep_funnel_id)."""
     held = request.cookies.get(FUNNEL_COOKIE, "")
-    if _FUNNEL.fullmatch(held):
+    if _FUNNEL.fullmatch(held) and held not in _SPENT:
         return held
     made = getattr(request.state, "daash_funnel", None)
     if not made:
@@ -91,7 +109,11 @@ def funnel_id(request: Request) -> str:
 
 
 def keep_funnel_id(request: Request, response: Response) -> Response:
-    """Set the sign-up id's cookie on the response, when this request made one."""
+    """Set the sign-up id's cookie on the response, when this request made one, and the watch's, when picked."""
+    picked = getattr(request.state, "daash_picked", None)
+    if picked and request.cookies.get(PICKED_COOKIE) != picked and not getattr(request.state, "daash_funnel_spent", False):
+        response.set_cookie(PICKED_COOKIE, picked, max_age=PICKED_SECONDS, secure=request.url.scheme == "https",
+                            httponly=True, samesite="lax")
     made = getattr(request.state, "daash_funnel", None)
     if made and request.cookies.get(FUNNEL_COOKIE) != made and not getattr(request.state, "daash_funnel_spent", False):
         response.set_cookie(FUNNEL_COOKIE, made, max_age=FUNNEL_SECONDS, secure=request.url.scheme == "https",
@@ -103,8 +125,38 @@ def held_funnel_id(request: Request | None) -> str | None:
     """The sign-up id this browser already has, without making one."""
     if request is None:
         return None
-    held = request.cookies.get(FUNNEL_COOKIE, "") or getattr(request.state, "daash_funnel", None) or ""
+    held = getattr(request.state, "daash_funnel", None) or request.cookies.get(FUNNEL_COOKIE, "")
     return held if _FUNNEL.fullmatch(held) else None
+
+
+def note_watch(request: Request, watch: str) -> None:
+    """The watch this sign-up is for from here on (anything but a brand key: none named)."""
+    from . import watch_picker
+
+    request.state.daash_picked = watch if watch in watch_picker.BY_KEY else ""
+
+
+def watch_of(request: Request) -> str:
+    """The watch picked for this sign-up: a brand key, or "not_picked"."""
+    from . import watch_picker
+
+    noted = getattr(request.state, "daash_picked", None)
+    picked = request.cookies.get(PICKED_COOKIE, "") if noted is None else noted
+    return picked if picked in watch_picker.BY_KEY else NOT_PICKED
+
+
+def step_props(request: Request | None, watch: str | None = None) -> dict[str, str]:
+    """signup_id (when this browser has one) and watch, for a step sent under another id (Garmin's)."""
+    signup = held_funnel_id(request)
+    named = watch or (watch_of(request) if request is not None else NOT_PICKED)
+    return {**({"signup_id": signup} if signup else {}), "watch": named}
+
+
+def spend(request: Request) -> None:
+    """Connected through Garmin: this sign-up id is done with (see _SPENT)."""
+    signup = held_funnel_id(request)
+    if signup:
+        _SPENT[signup] = time.time()
 
 
 def funnel_event(event: str, request: Request, properties: dict[str, Any] | None = None) -> None:
@@ -112,7 +164,8 @@ def funnel_event(event: str, request: Request, properties: dict[str, Any] | None
     from . import hosted
 
     signup = funnel_id(request)
-    analytics.capture_as(event, signup, hosted._with_source(request, {**(properties or {}), "signup_id": signup}))
+    analytics.capture_as(event, signup, hosted._with_source(request, {
+        "watch": watch_of(request), **(properties or {}), "signup_id": signup}))
 
 
 def _code(value: Any, fallback: str) -> str:
@@ -368,7 +421,7 @@ class ProviderSignup:
             return None
 
     def allow_page(self, consent_token: str, parked: dict[str, Any], *, ask_email: bool, email: str = "",
-                   email_error: str = "", step: str | None = None) -> Response:
+                   email_error: str = "", step: str | None = None, heard: str = "") -> Response:
         """The last step: the email (when there's none yet), and for Claude or ChatGPT, Allow by name.
 
         Everything variable is escaped: the client's name and redirect come from an open registration.
@@ -385,7 +438,8 @@ class ProviderSignup:
           <input id=email name=email type=email required autocomplete=email value="{html.escape(email)}">
           {f'<div class=err role=alert>{html.escape(email_error)}</div>' if email_error else ''}
           <p class="note hint" style="margin-bottom:16px">To sign back in to the Daash app, a Monday note on your
-          training week, and the odd Daash update. Easy to stop.</p>""" if ask_email else ""
+          training week, and the odd Daash update. Easy to stop.</p>
+          {hosted._heard_fields(heard, "e.g. how do I get my running data into ChatGPT")}""" if ask_email else ""
         step_html = (f'<p class=note><strong>One step for your device:</strong> {html.escape(step)}</p>'
                      if step else "")
         form = f"""{step_html}
@@ -394,7 +448,7 @@ class ProviderSignup:
           {email_field}
           <button name=decision value=allow>{"Continue" if first_party else "Allow"}</button>
           <button name=decision value=deny class=secondary formnovalidate>Cancel</button>
-        </form>"""
+        </form>{hosted._ASK_SKIP_SCRIPT if ask_email else ""}"""
         if first_party:
             title, body = f"Connected to {self.label}", f"""
         <h1>Connected to {label}</h1>
@@ -441,17 +495,19 @@ class ProviderSignup:
         if staged is None:
             return hosted._consent_expired()
         subject, parked = staged
+        heard, where = hosted._heard_from(form)
+        prompt = hosted._heard_prompt(form, heard, subject)
         if allow:
             returning = True
             if (await store.store_async(store.email_for, subject)) is None:
                 email = str(form.get("email", "")).strip()
                 if not hosted._EMAIL_RE.fullmatch(email) or len(email) > 254:
-                    return self.allow_page(consent_token, parked, ask_email=True, email=email,
+                    return self.allow_page(consent_token, parked, ask_email=True, email=email, heard=heard,
                                            email_error="That doesn't look like an email address.")
                 fingerprint = store.email_fingerprint(email)
                 if [t for t in await store.store_async(store.tokens_for, fingerprint) if t != subject]:
                     # Joining another Daash account to this one isn't built: say so, keep both apart.
-                    return self.allow_page(consent_token, parked, ask_email=True, email=email, email_error=(
+                    return self.allow_page(consent_token, parked, ask_email=True, email=email, heard=heard, email_error=(
                         f"That email already has a Daash account, signed in with Garmin. Use another email here, "
                         f"or sign in to that account and connect {self.label} under You."))
                 await store.store_async(store.set_user_email, subject, email, hosted.mask_email(email) or "hidden")
@@ -459,6 +515,13 @@ class ProviderSignup:
             self._connected(request, subject, parked, returning=returning)
             self._consents.pop(consent_token, None)
             destination = hosted.OAUTH_PROVIDER.approve(consent_token)
+            if destination and heard:
+                # Dec 22: new accounts are asked how they heard about Daash, as Garmin's Allow page asks.
+                person = await store.store_async(store.email_hash_for, subject)
+                analytics.capture("heard_from", person or subject, hosted._with_source(request, {
+                    **hosted._heard_event(heard, where, prompt), **step_props(request),
+                    "account_provider": self.name}))
+                await store.store_async(hosted._record_heard, person or subject, heard, where, prompt)
         else:
             self._consents.pop(consent_token, None)
             destination = hosted.OAUTH_PROVIDER.deny(consent_token)
@@ -482,7 +545,7 @@ class ProviderSignup:
         analytics.capture("connector_connected", (user.email_hash if user else None) or user_token,
                           hosted._with_source(request, {
                               "via": "oauth", "route": self.name, "login_route": self.name, "returning": returning,
-                              "reconnect": returning, "account_provider": self.name,
+                              "reconnect": returning, "account_provider": self.name, "watch": watch_of(request),
                               **({"signup_id": signup} if signup else {}),
                               **({"app": app, "ai_client": app} if app else {})}),
                           visitor=signup)
@@ -500,6 +563,8 @@ def _end_funnel(request: Request, response: Response) -> None:
     request.state.daash_funnel_spent = True
     if request.cookies.get(FUNNEL_COOKIE):
         response.delete_cookie(FUNNEL_COOKIE)
+    if request.cookies.get(PICKED_COOKIE):
+        response.delete_cookie(PICKED_COOKIE)
 
 
 # Every provider that can be signed up with alone, by provider name, in the order offered.
