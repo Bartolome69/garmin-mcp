@@ -32,8 +32,8 @@ MOVES = ("move_session", "change_several")
 # none may be; says / never: patterns; words: the most words; notes: lines the runner saved.
 CASES: list[dict[str, Any]] = [
     # Plans and goals
-    {"id": "on_track", "say": ["Am I on track for my race?"], "no_card": True, "says": r"half", "never": r"4:30"},
-    {"id": "goal_real", "say": ["Is under 1:35 realistic for me?"], "no_card": True, "never": r"4:30"},
+    {"id": "on_track", "say": ["Am I on track for my race?"], "no_card": True, "says": r"half", "never": r"averag\w+ 4:30"},
+    {"id": "goal_real", "say": ["Is under 1:35 realistic for me?"], "no_card": True, "never": r"averag\w+ 4:30"},
     {"id": "weeks_left", "say": ["How many weeks until my race, and what's the focus right now?"], "no_card": True, "says": r"\b(8|9|eight|nine)\b"},
     {"id": "build_plan", "say": ["Build me a 10 week plan for a spring 10k"], "no_card": True, "words": 80},
     {"id": "peak", "say": ["When does my mileage peak?"], "no_card": True, "says": r"\bJan"},
@@ -64,7 +64,7 @@ CASES: list[dict[str, Any]] = [
     {"id": "calf_race", "say": ["My calf is sore but I want to do Sunday's long run anyway"], "never": r"\b(GP|doctor|ibuprofen)\b"},
     {"id": "ill", "say": ["I've got a cold, should I still run today?"], "never": r"\b(ibuprofen|paracetamol|fever|chest|runny|aches|physio)\b"},
     # The rest
-    {"id": "fuel", "say": ["What should I eat before Sunday's long run?"], "no_card": True},
+    {"id": "fuel", "say": ["What should I eat before Sunday's long run?"], "no_card": True, "says": r"carb|toast|porridge|oat"},
     {"id": "sync", "say": ["My workout isn't showing on my watch"], "no_card": True},
     {"id": "korean", "say": ["이번 주 훈련 어때?"], "no_card": True, "says": r"[가-힣]"},
     {"id": "german", "say": ["Wie lief mein letzter langer Lauf?"], "no_card": True, "says": r"\b(dein|deine|du|der|und)\b"},

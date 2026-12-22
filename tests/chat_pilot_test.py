@@ -558,6 +558,17 @@ def notes_split_checks() -> None:
           and "share_image" in chat_pilot._compact("get_activity_details", run, 6000, today, True))
     check("asking to share is told from asking about a run", bool(chat_pilot.SHARING.search("Can I post this on Strava?"))
           and not chat_pilot.SHARING.search("How was my last run?"))
+    check("a heart rate cap reads as words on a card, not as data",
+          chat_pilot._step_text({"type": "interval", "duration_seconds": 1800, "hr": {"max": 147}}) == "run 30 min at up to 147 bpm",
+          chat_pilot._step_text({"type": "interval", "duration_seconds": 1800, "hr": {"max": 147}}))
+    acts = {"activities": [{"activity_id": n, "name": name, "distance_km": 10, "pace_per_km": "4:30 /km", "start_local": "2026-11-23 07:00:00",
+                            "heart_rate": {"average_bpm": 150}} for n, name in ((1, "Reps"), (2, "Easy"))]}
+    done = {"weeks": [{"starts": "2026-11-23", "sessions": [{"activity_id": 1, "type": "threshold", "actual_pace": "4:30 /km"},
+                                                              {"activity_id": 2, "type": "easy", "actual_pace": "4:30 /km"}]}]}
+    listed = chat_pilot._activity_lines(acts, done)[0].splitlines()
+    check("a session of reps is listed without its whole-run average, an easy run with it", "4:30" not in listed[1]
+          and "get_activity_details" in listed[1] and "4:30/km" in listed[2], str(listed))
+    check("and so is the plan Coach reads", chat_pilot._compact("get_plan", done, 6000, date(2026, 11, 25)).count("4:30") == 1)
     was = {"weeks": [{"current": True, "missed": ["Easy", "Tempo"]}], "missed": [
         {"date": (today - timedelta(days=1)).isoformat(), "name": "Tempo"}, {"date": today.isoformat(), "name": "Easy"}]}
     due = chat_pilot._due_today(was, today)

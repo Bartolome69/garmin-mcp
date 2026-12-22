@@ -261,6 +261,12 @@ def _lap(km: float, pace: str, hr: int, mark: str | None = None) -> dict:
     return {"distance_km": km, "pace_per_km": pace + " /km", "avg_hr": hr, **({"intensity": mark} if mark else {})}
 
 
+def tried_checks() -> None:
+    check("a try that failed is not a claim of a change", not reply_guard.find_claims(
+        "When I tried to delete it, Garmin said it isn't in your account, so it may already have been removed."))
+    check("and a claim still is", bool(reply_guard.find_claims("I've deleted it.")) and bool(reply_guard.find_claims("It has been removed.")))
+
+
 def paced_checks() -> None:
     """A run is held to the paces of its own work (Dec 22): a session of reps run on target was called slow, and a long
     run with a quick finish too quick, because the whole-run average was compared with one range."""
@@ -1138,6 +1144,7 @@ def main() -> int:
     budget_checks()
     basis_checks()
     paced_checks()
+    tried_checks()
     cache_checks()
     detect_checks()
     validator_checks()

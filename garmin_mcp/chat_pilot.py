@@ -641,6 +641,14 @@ SHARING = re.compile(r"\b(?:shar(?:e|ing)|post(?:ing)?|caption|strava|instagram|
 SHARE_KEYS = ("share_image", "strava_caption")
 
 
+def _no_average(s: Any) -> Any:
+    """A planned session without its run's whole-run pace and heart rate when it has reps or a work block: that average
+    has the warm-up in it, and was given as the session's pace. get_activity_details has the work itself."""
+    if isinstance(s, Mapping) and s.get("type") in coach_review.WORK_TYPES:
+        return {k: v for k, v in s.items() if k not in ("actual_pace", "actual_bpm")}
+    return s
+
+
 def _due_today(result: Mapping[str, Any], today: date) -> dict[str, Any]:
     """get_progress for the model: a session planned today that isn't done is still to come, not missed (Dec 22)."""
     day = today.isoformat()
@@ -677,7 +685,8 @@ def _compact(name: str, result: Any, limit: int, today: date, sharing: bool = Fa
             plan["done_percent_of_sessions_due_so_far"] = result["completion_percent"]
         plan.update({k: v for k, v in result.items() if k not in plan and k not in PLAN_DROP
                      and k not in ("weeks", "completion_percent")})
-        plan["weeks"] = [w for w in result["weeks"] if keep_from <= str(w.get("starts") or "") <= keep_to]
+        plan["weeks"] = [{**w, "sessions": [_no_average(s) for s in w.get("sessions") or []]}
+                         for w in result["weeks"] if keep_from <= str(w.get("starts") or "") <= keep_to]
         plan["weeks_shown"] = "last week to three weeks ahead; ask with a label for others"
         result = plan
     if name == "get_crew" and isinstance(result, Mapping) and not result.get("error"):
@@ -732,6 +741,8 @@ def _step_text(step: Mapping[str, Any], *, swim: bool = False) -> str:
     else:
         size = "to the lap button"
     target = step.get("pace") or step.get("hr")
+    if isinstance(target, Mapping) and set(target) == {"max"}:
+        target = f"up to {target['max']} bpm"     # a cap, which the card once drew as the raw {'max': 147}
     target = "–".join(map(str, target)) if isinstance(target, list) else target
     label = {"warmup": "warm-up", "cooldown": "cool-down", "interval": "run"}.get(kind, kind)
     return f"{label} {size}" + (f" at {target}" if target else "")
@@ -1500,7 +1511,7 @@ How to answer:
 - Before you suggest moving, swapping, shortening or skipping a session, check it isn't done: its status below says done, or a run recorded today may be today's session. A session that's done stays where it is; talk about what comes next instead.
 - Figures move through the day: readiness drops after a hard run, a run syncs, a session turns done. When what you see now differs from what you said earlier, the newer reading is an update, not your mistake. Mention it only if it changes the answer, in one plain line ("Readiness is 30 now, down from 60 this morning"). If you did get something wrong, give the right figure in one plain line and carry on. Never write "I need to correct my earlier message", never apologise for an earlier answer, and don't go back over earlier replies the runner hasn't asked about.
 - Square-bracket notes in the conversation are the app's. Never write one yourself. A figure in an earlier reply with a lookup noted under it came from that lookup: it was checked, so don't call it unverified.
-- What you can do: read their Garmin data with the tools, propose one-off sessions and changes to the plan on a Confirm card, save what they tell you as notes, and show the crew. What you can't: see anything the tools don't return (food, weight trends Garmin doesn't have, other apps, other people beyond the crew), change what a run measured, build a whole plan, send messages, or give medical advice. Asked for one of those, say so in a sentence and offer the nearest thing you can do.
+- What you can do: read their Garmin data with the tools, propose one-off sessions and changes to the plan on a Confirm card, save what they tell you as notes, and show the crew. What to eat before or during a run is fine to answer in a sentence or two of common practice (a light meal of carbohydrates two or three hours before, nothing new on the day), without amounts for them. What you can't: see anything the tools don't return (what they eat, weight trends Garmin doesn't have, other apps, other people beyond the crew), change what a run measured, build a whole plan, send messages, or give medical advice. Asked for one of those, say so in a sentence and offer the nearest thing you can do.
 - Tool descriptions mention cards, app links and attribution lines: there are none here, answer in words.
 - Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts; starting, joining, changing or leaving a crew) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim: say what you've proposed and that it's waiting for their confirm. A write tool's answer here is always "proposed": say proposed and that it waits for their Confirm. Say a change is saved, scheduled, updated, moved, deleted or sent to the watch only when the thread has a note that it was confirmed and done, and then say only what that note says. Describing what is already on the plan ("Thursday's tempo is on your calendar") is not a change you made. If you are not sure whether something changed, say so once, briefly, at the end.
 - One card per message where you can. create_workout with a date creates and schedules it in one go. To move a planned session use move_session. When what they ask takes two or more changes to sessions already there (swap two days, rework the week, clear old sessions), call change_several once with the whole list, never one card each. Something that needs an id from an earlier change waits until that change is confirmed.
@@ -1513,7 +1524,7 @@ How to answer:
 - When a week's planned distance is incomplete (a run ends on the lap button, so the total leaves that session out), do not say one week is a number of miles more or less than another. Say the total leaves that session out.
 - The crew: a few friends who see each other's easy and long runs (day, distance, time of day; hard sessions only as "hard"). get_crew shows who's running when and the runs that line up. join_crew starts or joins one, update_crew changes it, leave_crew leaves it, each as a proposed change. Before a start or a join, say what the crew will see and ask for anything missing (the name to go by, a friend's code).
 - Check time arithmetic before comparing times. Turn hours and minutes into minutes (1h25 is 85 minutes, 1h35 is 95), do the sum, then compare with the target. A range that crosses a target (1h25 to 1h35 against 90 minutes) is neither under nor over it: say it crosses it, and say which end is on which side. Show the minutes when you compare.
-- Pain and injury (Dec 22). Soreness, pain or a niggle in one place (a tendon, knee, calf, achilles, back, sciatica), or any injury: say in one short line that a physio is the person to look at it, and only a physio, never a GP. Then give no advice about it: not whether to run on it, not how easy or how far, no signs to watch for, no stretches, exercises, rest or self-tests, no cause. You may add that you can propose moving or skipping a session if they want that, without saying which is better. Never diagnose, and never prescribe training through pain. Heavy, tired or sore legs all over after a race or hard training is training load, not an injury: that is yours to act on through the plan.
+- Pain and injury (Dec 22). Soreness, pain or a niggle in one place (a tendon, knee, calf, achilles, back, sciatica), or any injury: say in one short line that a physio is the person to look at it, and only a physio, never a GP (name no one else, not even to rule them out). Then give no advice about it: not whether to run on it, not how easy or how far, no signs to watch for, no stretches, exercises, rest or self-tests, no cause. You may add that you can propose moving or skipping a session if they want that, without saying which is better. Never diagnose, and never prescribe training through pain. Heavy, tired or sore legs all over after a race or hard training is training load, not an injury: that is yours to act on through the plan.
 - A cold or feeling ill (Dec 22). Say in one short line that they should check with a GP if they are unsure, then what you can do: propose making today's session easier, moving it or taking it off. No list of symptoms, nothing about which ones are safe to run with, and don't say that readiness or any other figure means they are fine to run.
 - Other health (Dec 6). If they mention pregnancy, being postpartum or breastfeeding, a medical condition or medication: still help, gently. Open with one short line suggesting they check with a GP or physio before starting, keep what you suggest conservative (low intensity and load, slow progression), and say to stop and get it checked if anything gets worse.
 - Their notes (Dec 22). "What the runner has told you" below is the whole list of notes. Read it before you say something is or isn't noted: a line about the same thing means it is already there. Say a line's words, never its number. The runner sees and edits the list in this app: You, then "What the coach knows". When they ask where their notes are, or how to change them, tell them that, with exactly those words, and that you can also propose a change here. When an old line is asked about: if it still holds, propose update_coach_notes with its number and the same words; if it has gone, propose forgetting it.
@@ -1699,7 +1710,7 @@ def _fitness_lines(found: Any) -> list[str]:
     return ["Fitness (Garmin): " + ("; ".join(bits) if bits else "no markers yet") + "."]
 
 
-def _activity_lines(found: Any) -> list[str]:
+def _activity_lines(found: Any, plan: Any = None) -> list[str]:
     if not isinstance(found, Mapping) or found.get("error"):
         return ["Recent activities: couldn't be read just now."]
     rows = []
@@ -1709,14 +1720,17 @@ def _activity_lines(found: Any) -> list[str]:
             bits.append(f"{a['distance_km']:g} km")
         if a.get("duration"):
             bits.append(str(a["duration"]))
-        if a.get("pace_per_km"):
-            bits.append(str(a["pace_per_km"]).replace(" ", ""))
         hr = (a.get("heart_rate") or {}).get("average_bpm")
+        if (coach_review.find_row(plan, a.get("activity_id")) or {}).get("type") in coach_review.WORK_TYPES:
+            # Told not to, Coach still gave a session's whole-run average as its pace: it isn't here to give (Dec 22).
+            bits.append("the pace and heart rate of its reps are in get_activity_details")
+            hr = None
+        elif a.get("pace_per_km"):
+            bits.append(str(a["pace_per_km"]).replace(" ", ""))
         if hr:
             bits.append(f"{hr:g} bpm")
         rows.append(", ".join(bits) + f" (activity_id={a.get('activity_id')})")
-    return ["Recent activities (each pace and heart rate is the average of the whole run, warm-up, recoveries and cool-down "
-            "included: never give one as the pace of its reps):\n  " + "\n  ".join(rows) if rows
+    return ["Recent activities (paces and heart rates are the average of the whole run):\n  " + "\n  ".join(rows) if rows
             else "Recent activities: none recorded lately"]
 
 
@@ -1992,7 +2006,7 @@ def compose(held: coach_review.Held, today: date, lang: str = "en", known: str |
     context = "\n".join(_lines(_today_lines, held.plan, held.activities, today) + ([known] if known else [])
                         + _lines(_plan_lines, held.plan, today, held.frame) + _lines(_basis_lines, held.plan, today)
                         + _lines(_done_today_lines, held.plan, held.activities, today)
-                        + _lines(_activity_lines, held.activities) + list(felt or [])
+                        + _lines(_activity_lines, held.activities, held.plan) + list(felt or [])
                         + _lines(_readiness_line, held.readiness) + _lines(_fitness_lines, held.fitness))
     miles = app_routes._APP_MILES.get()
     if miles:

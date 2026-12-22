@@ -60,6 +60,8 @@ DAY_WORDS = {"monday": 0, "mon": 0, "tuesday": 1, "tue": 1, "tues": 1, "wednesda
 MAX_CHARS = 4500
 # Types whose earlier sessions are worth their laps (a fast first rep, a drifting long run).
 LAP_TYPES = ("threshold", "intervals", "race", "long")
+# Types whose whole-run average says nothing about the work in them.
+WORK_TYPES = ("threshold", "intervals")
 SIMILAR_MAX = 3
 NEXT_MAX = 5
 # A first rep this much quicker than the last is a pattern worth naming; a drift this big likewise.
@@ -893,7 +895,7 @@ class _Block:
         ago = (self.today - self.run_day).days if self.run_day else 0
         if ago > 3:
             # An older run (Dec 22): said, so it isn't answered as if it were just done.
-            out.append(f"It was {ago} days ago: name its day on line 1, and what comes next is from today.")
+            out.append(f"It was {ago} days ago: say its date on line 1 (not the weekday alone), and what comes next is from today.")
         return out
 
     def planned_line(self) -> str:
@@ -1241,7 +1243,8 @@ class _Block:
         items = []
         for s in rows[:limit]:
             try:
-                d = _dt(date.fromisoformat(str(s["date"])[:10]))
+                on = date.fromisoformat(str(s["date"])[:10])
+                d = ("today, " if on == self.today else "tomorrow, " if (on - self.today).days == 1 else "") + _dt(on)
             except (KeyError, ValueError):
                 d = "a day"
             km = f" {s['planned_km']:g} km" if _num(s.get("planned_km")) and not re.search(r"\d\s*(k|km|mi)\b", str(s.get("name")), re.I) else ""
