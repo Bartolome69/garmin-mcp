@@ -4129,6 +4129,11 @@ async def sign_in_verify(request: Request) -> Response:
 # that could be sent. A few a minute per address, so the count can't be run up.
 SIGNIN_VARIANTS = ("new_first", "returning_first")
 SIGNIN_METHODS = ("garmin", "email_code")
+# Dec 21: the app signing someone out by itself. renewal_refused: /token turned the refresh token
+# away; refused_after_renewal: a request failed again with the token just renewed. tabs says
+# whether the browser could keep renewals to one tab at a time (Web Locks).
+SIGNED_OUT_REASONS = ("renewal_refused", "refused_after_renewal")
+SIGNED_OUT_TABS = ("locked", "unlocked")
 _SIGNIN_HITS: dict[str, list[float]] = BoundedDict(5000)
 
 
@@ -4167,7 +4172,8 @@ def _stamp_visit(response: JSONResponse, request: Request, name: str, value: str
 
 @mcp.custom_route(SIGN_IN_PREFIX + "event", methods=["POST"])
 async def sign_in_event(request: Request) -> Response:
-    """app_signin_viewed and app_signin_clicked, from the page, with no token yet."""
+    """app_signin_viewed and app_signin_clicked, from the page, with no token yet; and
+    app_signed_out, when the app has just lost its sign-in on its own."""
     from . import analytics, hosted
 
     try:
@@ -4176,6 +4182,14 @@ async def sign_in_event(request: Request) -> Response:
         body = {}
     body = body if isinstance(body, dict) else {}
     name = str(body.get("name") or "")
+    if name == "app_signed_out":
+        reason, tabs = body.get("reason"), body.get("tabs")
+        ok = reason in SIGNED_OUT_REASONS and tabs in SIGNED_OUT_TABS and _signin_room(request)
+        if ok:
+            visitor = (analytics.visitor_id(request.cookies.get(hosted.VISITOR_COOKIE, ""))
+                       or analytics.visitor_id(str(body.get("visitor") or "")))
+            analytics.capture_as(name, visitor, {"reason": reason, "tabs": tabs, "platform": _signin_platform(request)})
+        return _json({"ok": ok})
     variant = body.get("variant")
     method = body.get("method")
     ok = (name in ("app_signin_viewed", "app_signin_clicked") and variant in SIGNIN_VARIANTS
