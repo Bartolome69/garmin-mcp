@@ -57,6 +57,7 @@ import { PERSONA_TODAY } from './testing/persona/today';
 import type { ServerMessage } from './features/coach/model';
 import { CoachApiContext } from './features/coach/source';
 import PROPOSALS from './features/watch/proposals.fixture.json';
+import type { Proposal } from './features/watch/model';
 import { memoryStore } from './features/watch/store';
 import { personaKnown } from './features/coach/memory';
 import { FakeGarmin } from './features/watch/transport';
@@ -248,6 +249,30 @@ describe('3. A proposal', () => {
     expect(sent.getByTestId(/^watch-(changed_pending_sync|on_watch)$/)).toBeTruthy();
     // The pilot's Confirm (which writes to Garmin itself) is never called.
     expect(fake.decisions).toEqual([]);
+  });
+  it('a move the server describes is reviewed, confirmed and sent from the chat, then the card is settled on the server', async () => {
+    const s = { id: 'g501', type: 'long', typeLabel: 'Long', title: 'Long 18 km easy', sub: 'Long · 18 km', distanceKm: 18 } as const;
+    const before = { ...s, date: '2026-11-29' }, after = { ...s, date: '2026-11-28' };
+    const proposal: Proposal = { load: null, disclaimer: null, id: 'swap:coach-ab12', source: 'swap', kicker: 'From the coach', title: '1 session changes',
+      subtitle: '1 moved.', rule: 'Checked: no hard running too close together.',
+      days: [{ date: after.date, label: 'SAT 28', before: null, after, changed: true }, { date: before.date, label: 'SUN 29', before, after: null, changed: true }],
+      ops: [{ kind: 'remove', sessionId: s.id, date: before.date, dayLabel: 'Sun 29', what: s.title, withWhat: null, before, after: null },
+        { kind: 'add', sessionId: s.id, date: after.date, dayLabel: 'Sat 28', what: s.title, withWhat: null, before: null, after }] };
+    const fake = new FakeCoach({ messages: [
+      { id: 1, role: 'user', text: 'Move my long run', status: 'sent', at: nowS() },
+      { id: 2, role: 'action', text: 'Move “Long 18 km easy” from Sun 29 Nov to Sat 28 Nov.', status: 'pending', tool: 'move_session', at: nowS(), proposal },
+    ] });
+    const garmin = new FakeGarmin();
+    await openCoach(fake, garmin);
+    const card = within(await screen.findByTestId('proposal-2'));
+    await fireEvent.press(card.getByTestId('button-Review 2 watch changes'));
+    await fireEvent.press(await screen.findByTestId('button-Review watch changes'));
+    expect(garmin.sent).toHaveLength(0);
+    await fireEvent.press(await screen.findByTestId('button-Confirm and send 2 changes'));
+    await act(async () => { await queue!.pump(); });
+    await act(async () => { await queue!.pump(); });
+    expect(garmin.sent.map((o) => [o.kind, o.date])).toEqual([['remove', '2026-11-29'], ['add', '2026-11-28']]);
+    await waitFor(() => expect(fake.decisions).toEqual([['2', 'applied']]));
   });
   it('the card’s Review is the screen’s one brand fill; a proposal the server can’t describe is finished in Plan', async () => {
     const fake = new FakeCoach({ messages: [
