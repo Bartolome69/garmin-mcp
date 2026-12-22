@@ -1263,7 +1263,7 @@ def api_checks() -> None:
           clicks[-2]["properties"].get("watch") == "coros" and "watch" not in clicks[-1]["properties"],
           str([c["properties"] for c in clicks[-2:]]))
     r = client.post("/app/api/sign-in/event", json={"name": "app_signin_clicked", "method": "other_watch", "variant": "new_first"})
-    check("Use another watch is recorded as other_watch",
+    check("Use another device is recorded as other_watch",
           r.json().get("ok") is True and posted("app_signin_clicked")[-1]["properties"].get("method") == "other_watch", r.text[:120])
 
     # Signing in with Garmin from the app: Daash's own client goes straight back, no consent page.

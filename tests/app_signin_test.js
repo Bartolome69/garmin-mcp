@@ -12,7 +12,7 @@ const DIR = path.join(__dirname, "..", "garmin_mcp", "app");
 const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".webmanifest": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
 const NOTE = "Connects your Garmin account through Garmin’s own sign-in. Daash never sees your password. You can add Claude or ChatGPT later.";
 // Dec 22: Garmin leads; other watches are the smaller button under it.
-const OTHER = "Use another watch (COROS, Wahoo, Polar…)";
+const OTHER = "Use another device (COROS, Wahoo, Polar…)";
 const SHOT = process.env.SHOT || "";
 let failed = 0;
 function check(name, ok, detail) {
@@ -113,7 +113,7 @@ async function layout(page) {
     check("the page does not describe typing a Garmin password here",
       !/type your Garmin email|sent to Garmin|either Daash|Garmin email and password/i.test(lay.text)
       && (lay.text.match(/password/gi) || []).length === 1, lay.text);
-    check("Daash stays independent of Garmin", /Daash is independent and not made or endorsed by Garmin or any other watch maker\./.test(lay.text));
+    check("Daash stays independent of Garmin", /Daash is independent and not made or endorsed by Garmin or any other device maker\./.test(lay.text));
     check("the button is the width of the page", lay.wide);
     if (SHOT) await p.page.screenshot({ path: path.join(SHOT, "signin-after-new.png"), fullPage: true });
     const viewed = p.events.find((e) => e.name === "app_signin_viewed");
@@ -176,7 +176,7 @@ async function layout(page) {
     lay = await layout(p.page);
     check("COROS: the button names it, and says Daash never sees the password",
       lay.button === "Connect your COROS" && /right sign-in for your COROS/.test(lay.note) && /never sees your password/.test(lay.note)
-      && lay.other === "Use another watch", lay.button + " / " + lay.note + " / " + lay.other);
+      && lay.other === "Use another device", lay.button + " / " + lay.note + " / " + lay.other);
     check("COROS is kept on the device and in the cookie the Connect page reads",
       await p.page.evaluate(() => localStorage.getItem("daash.device")) === "coros"
       && /(?:^|; )daash_watch=coros/.test(await p.page.evaluate(() => document.cookie)));
@@ -184,7 +184,7 @@ async function layout(page) {
     await p.page.click("#other-watch");
     await p.page.waitForTimeout(300);
     const other = p.events.find((e) => e.name === "app_signin_clicked");
-    check("Use another watch records other_watch and forgets COROS, so the Connect page asks",
+    check("Use another device records other_watch and forgets COROS, so the Connect page asks",
       other && other.method === "other_watch" && await p.page.evaluate(() => localStorage.getItem("daash.device")) === ""
       && /(?:^|; )daash_watch=list/.test(await p.page.evaluate(() => document.cookie)), JSON.stringify(other));
     await p.ctx.close();

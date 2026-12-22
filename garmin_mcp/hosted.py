@@ -4253,7 +4253,7 @@ async def connect_form(request: Request) -> Response:
     if flow and offered:
         # Dec 22: Garmin first (most people), with the way to the list of other watches under it.
         suunto_offer = (f'<p class=foot><a href="/connect?flow={quote(flow, safe="")}&amp;pick=1">Not a Garmin? '
-                        'Use another watch (COROS, Wahoo, Polar&hellip;)</a></p>')
+                        'Use another device (COROS, Wahoo, Polar&hellip;)</a></p>')
         offered = []
     route, drawn = _signup_route(request)
     if flow and OAUTH_ENABLED and OAUTH_PROVIDER.password_only(flow):

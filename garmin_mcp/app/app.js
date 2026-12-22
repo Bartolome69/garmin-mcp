@@ -4188,7 +4188,7 @@ function watchSignIn(watch) {
   }
   return { label: "Sign in with Garmin Connect™", note: GARMIN_NOTE };
 }
-const OTHER_WATCH_LABEL = "Use another watch (COROS, Wahoo, Polar…)";
+const OTHER_WATCH_LABEL = "Use another device (COROS, Wahoo, Polar…)";
 
 function setWatchCookie(value, maxAge) {
   const secure = location.protocol === "https:" ? "; Secure" : "";
@@ -4261,7 +4261,7 @@ function signInView(message, step = "start", email = "", spent = "") {
   base = null;
   const head = `<div class="wordmark"><img src="/app/icons/favicon.svg" width="32" height="32" alt="">Daash</div>`;
   const note = message ? `<div class="card pad meta" role="status">${esc(message)}</div>` : "";
-  const foot = `<p class="small">Daash is independent and not made or endorsed by Garmin or any other watch maker.</p>`;
+  const foot = `<p class="small">Daash is independent and not made or endorsed by Garmin or any other device maker.</p>`;
   // Sent here to build a plan (daash.run's "Just the app"): say that, not the chat.
   const building = location.hash.startsWith("#/build");
   if (step === "pair") {
@@ -4344,7 +4344,7 @@ function signInView(message, step = "start", email = "", spent = "") {
     <p class="why">See today's session, check how a run went, and move or ease a session. The changes reach your watch and the chat.</p>`;
   const garminBtn = `<button class="pill ${garminFirst ? "red " : ""}tall" id="garmin">${esc(signInWords.label)}</button>
     <p class="small">${esc(signInWords.note)}</p>
-    <button class="pill" id="other-watch">${esc(watch && watch !== "garmin" ? "Use another watch" : OTHER_WATCH_LABEL)}</button>`;
+    <button class="pill" id="other-watch">${esc(watch && watch !== "garmin" ? "Use another device" : OTHER_WATCH_LABEL)}</button>`;
   const emailBlock = `<form id="email-form" class="stack"><label class="field-label" for="email">${garminFirst ? "Your email" : "Already use Daash? Your email"}</label>
       <input id="email" class="field" type="email" autocomplete="email" value="${esc(email)}" required>
       <button class="pill ${garminFirst ? "" : "red "}tall" type="submit">Email me a code</button></form>

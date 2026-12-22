@@ -158,11 +158,11 @@ def main() -> int:
           r.status_code == 200 and "Suunto sign-in is on" in r.text and cookie and "trail-mix-42" not in cookie
           and "max-age=31536000" in r.headers.get("set-cookie", "").lower(), r.headers.get("set-cookie", ""))
     page = c.get(f"/connect?flow={quote(flow)}&pick=1").text
-    check("in that browser, Use another watch shows the list, Suunto going to its own sign-up",
+    check("in that browser, Use another device shows the list, Suunto going to its own sign-up",
           "Which device do you use?" in page and f'href="/suunto/signup?flow={quote(flow, safe="")}"' in page
           and page.index("/suunto/signup") < page.index("</main>"))
     check("Garmin in the list: Garmin's sign-in alone, with the way back",
-          (lambda g: "Which device" not in g and "/suunto/signup" not in g and "Use another watch" in g)(
+          (lambda g: "Which device" not in g and "/suunto/signup" not in g and "Use another device" in g)(
               c.get(f"/connect?flow={quote(flow)}&watch=garmin").text))
     other = client().get(f"/connect?flow={quote(flow)}").text
     check("another browser still sees nothing", "Which device do you use?" not in other and "/suunto/signup" not in other)

@@ -198,7 +198,7 @@ class ProviderSignup:
         label = html.escape(self.label)
         response = hosted.page(f"{self.label} sign-in is on", f"""<h1>{label} sign-in is on in this browser</h1>
         <p>Next time you connect Daash in this browser, from Claude, ChatGPT or the Daash app, tap
-        <strong>Use another watch</strong> under Garmin&rsquo;s sign-in and pick yours. You sign in on
+        <strong>Use another device</strong> under Garmin&rsquo;s sign-in and pick yours. You sign in on
         {self.page_html}: no Garmin needed.</p>
         <a class=button href="/app/">Open the Daash app</a>
         <p class=note>Daash reads your {self.reads_html}. {self.cant_html}</p>""")
