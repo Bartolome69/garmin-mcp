@@ -2831,7 +2831,25 @@ async def run_list(today: date) -> list[dict[str, Any]]:
                     "typeLabel": postrun.TYPE_LABELS.get(kind, "Run"), "type": kind,
                     "title": app_mod._display(a.get("activityName") or "Run"),
                     "totalKm": round(float(a.get("distance") or 0) / 1000, 1),
-                    "duration": mmss(float(a.get("duration") or 0))})
+                    "duration": mmss(float(a.get("duration") or 0)),
+                    **_run_effort(a)})
+    return out
+
+
+def _run_effort(a: Mapping[str, Any]) -> dict[str, Any]:
+    """Progress's tiles (Dec 22, additive): the run's moving seconds, its average heart rate, and its time in
+    each of the five heart-rate zones, each only when the source gives it. Garmin's list rows carry all three;
+    Intervals.icu gives the average heart rate; a manual run gives none. The app leaves out what isn't sent."""
+    out: dict[str, Any] = {}
+    seconds = a.get("movingDuration") or a.get("duration")
+    if isinstance(seconds, (int, float)) and seconds > 0:
+        out["seconds"] = round(float(seconds))
+    hr = a.get("averageHR")
+    if isinstance(hr, (int, float)) and 60 <= hr <= 230:
+        out["avgHr"] = round(float(hr))
+    zones = [a.get(f"hrTimeInZone_{n}") for n in range(1, 6)]
+    if all(isinstance(z, (int, float)) and z >= 0 for z in zones) and sum(zones) > 0:
+        out["zones"] = [round(float(z)) for z in zones]
     return out
 
 
