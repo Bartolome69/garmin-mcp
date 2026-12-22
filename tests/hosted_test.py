@@ -2457,6 +2457,23 @@ async def main() -> int:
             check("nor when it carries the daily link (pwa-v2)",
                   "app_line" not in hosted._with_app_line("schedule_workout", daily, store.get_user(fresh), "fp-fresh-1212"))
             check("and neither used up the day's line", "fp-fresh-1212" not in {k[0] for k in hosted._APP_LINED})
+
+            # Dec 21: the consent page no longer offers the app, so a new person's second and later
+            # sends are where app_line has to land. Nothing else that rides on a push (the news, the
+            # permission tip and welcome, first-day note) may crowd it out.
+            newcomer = store.save_user("n***@example.com", "{}", email_hash="fp-new-1221", email="new1221@example.com")
+            hosted._APP_LINED.clear()
+            push1, _ = lined(newcomer, "schedule_workout", {"workout_id": 21, "scheduled_for": "2026-12-22", "schedule_id": 21})
+            push2, _ = lined(newcomer, "schedule_workout", {"workout_id": 22, "scheduled_for": "2026-12-23", "schedule_id": 22})
+            check("a new person's first push: the app card, no line",
+                  "app_card" in push1 and "app_line" not in push1, str(push1)[:300])
+            check("their second send: app_line, whatever else rides with it",
+                  "app_line" in push2 and "app_card" not in push2 and "support" not in push2, str(push2)[:300])
+            hosted._APP_LINED.clear()  # the next day
+            hosted._CHAT_LINKED.clear()
+            push3, _ = lined(newcomer, "schedule_workout", {"workout_id": 23, "scheduled_for": "2026-12-24", "schedule_id": 23})
+            check("and a send on a later day brings it again (no pwa-v2 daily link in its place)",
+                  "app_line" in push3 and "app_card" not in push3, str(push3)[:300])
         finally:
             os.environ.pop("GARMIN_MCP_BASE_URL", None)
         # With no signed-in link to make, the line still points to the app.

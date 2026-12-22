@@ -464,11 +464,17 @@ def weekly() -> set[str]:
 try:
     off = weekly()
     os.environ["WELCOME_EMAILS_ENABLED"] = "on"
+    os.environ["WELCOME_EMAILS_DRY_RUN"] = "on"
+    dry = weekly()
+    os.environ.pop("WELCOME_EMAILS_DRY_RUN", None)
     on = weekly()
 finally:
     os.environ.pop("WELCOME_EMAILS_ENABLED", None)
+    os.environ.pop("WELCOME_EMAILS_DRY_RUN", None)
     hosted._plan_answer, hosted._plan_frame, hosted.weekly.summary, hosted.weekly_message = real
 check("flag off: unchanged (everyone past their first 7 days, plan or not)", off == {mid_plan, old_plan, old_runs}, off)
+check("flag on in a dry run: the Monday email as with the flag off (no welcome email goes, so none is replaced)",
+      dry == off, dry)
 check("flag on: nobody in their first 14 days, even with a plan", new_plan not in on and mid_plan not in on, on)
 check("flag on: after 14 days, people with a plan on the go get it", old_plan in on)
 check("flag on: after 14 days, people with no plan don't", old_runs not in on)

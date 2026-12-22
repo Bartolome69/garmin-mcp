@@ -279,7 +279,7 @@ async def main() -> int:
               "client_name": "Claude", "client_id": "c"}
     claude_page = bytes(hosted._consent_page("tok", parked, garmin=True, ask_email=True).body).decode()
     check("for Claude, the Allow page says Garmin approved and asks for the email above the chips",
-          "Garmin approved. Claude will be able" in claude_page
+          "Garmin approved. Claude can read your Garmin data" in claude_page
           and claude_page.index("name=email") < claude_page.index("name=heard")
           and "formnovalidate>Cancel" in claude_page)
     plain = bytes(hosted._consent_page("tok", parked).body).decode()
@@ -518,7 +518,7 @@ async def main() -> int:
         on_phone = bytes(hosted._consent_page("t", claude_parked, garmin=True, phone=True).body).decode()
         on_computer = bytes(hosted._consent_page("t", claude_parked, garmin=True).body).decode()
         check("on a phone, the Allow page says what to do if Claude doesn't finish connecting; not on a computer",
-              "connect it from claude.ai on a computer" in on_phone and "claude.ai on a computer" not in on_computer)
+              "Connect from claude.ai on a computer" in on_phone and "claude.ai on a computer" not in on_computer)
         stuck_mail = []
         token = new_account.user_token
         picked_up = time.time()
@@ -1104,8 +1104,8 @@ async def main() -> int:
         check("a refresh token Daash never issued is invalid_grant", json.loads(body).get("error") == "invalid_grant",
               body[:120])
 
-        # Dec 12: the same sign-in from Claude. After Garmin's page, Allow shows the app link under it,
-        # and Allow still goes straight back to Claude.
+        # The same sign-in from Claude. After Garmin's page, Allow goes straight back to Claude, and
+        # (Dec 21) the page no longer carries the app link: nothing competes with Allow.
         claude_cb = "https://claude.ai/api/mcp/auth_callback"
         _, reg, _ = await run(lambda: http("POST", "/register", {
             "client_name": "Claude", "redirect_uris": [claude_cb],
@@ -1118,10 +1118,10 @@ async def main() -> int:
         claude_flow = urllib.parse.parse_qs(urllib.parse.urlparse(headers.get("location", "")).query)["flow"][0]
         NEXT_GARMIN["id"] = "g-claude-app-link"
         code, body = await through_garmin(claude_flow)
-        check("from Claude, after Garmin's page, Allow has the app link under it, opening in a new tab",
-              code == 200 and "Connect Daash to Claude?" in body and "Open your plan in the Daash app" in body
-              and 'href="https://daash.run/app?utm_source=connect&amp;utm_medium=consent" target=_blank' in body
-              and body.index("value=allow>") < body.index("class=app-link"))
+        check("from Claude, after Garmin's page, the Allow page has no app link or button",
+              code == 200 and "Connect Daash to Claude?" in body and "value=allow>" in body
+              and "Open your plan in the Daash app" not in body and "class=app-link" not in body
+              and "utm_medium=consent" not in body)
         code, _, headers = await run(lambda: http("POST", "/oauth/consent", {
             "consent": consent_of(body), "decision": "allow", "email": "claude-app-link@example.com"}))
         back = headers.get("location", "") or headers.get("Location", "")

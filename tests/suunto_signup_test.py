@@ -197,7 +197,7 @@ def main() -> int:
     check("the four weeks before are filled once: three calls",
           gets == [("GET", "/v3/workouts"), ("GET", "/247samples/sleep"), ("GET", "/247samples/recovery")], str(gets))
     check("the Allow page: Suunto approved, names Claude, asks for the email",
-          "Suunto approved. Claude will be able to read your Suunto" in r.text and "name=email" in r.text
+          "Suunto approved. Claude can read your Suunto" in r.text and "name=email" in r.text
           and "Garmin" not in r.text.split("</header>")[1], r.text[-600:])
     consent = consent_of(r.text)
     r = c.post("/suunto/consent", data={"consent": consent, "decision": "allow", "email": "not-an-email"})

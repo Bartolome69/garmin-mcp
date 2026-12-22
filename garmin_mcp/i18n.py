@@ -297,12 +297,12 @@ KO: dict[str, str] = {
     "Connect Daash to {app}?": "Daash를 {app}에 연결할까요?",
     "Garmin approved.": "Garmin 승인 완료.",
     "You started this from {app}.": "{app}에서 연결을 시작하셨어요.",
-    "{opening} {app} will be able to read your Garmin data and add or change workouts on your watch.":
-        "{opening} {app} 앱이 회원님의 Garmin 데이터를 읽고 워치의 워크아웃을 추가하거나 변경할 수 있게 돼요.",
-    "{app} is an AI assistant, made by {maker}. It reads your Garmin data only to answer what you ask it, and "
-    "Daash never uses your data to train AI.":
-        "{app}: {maker}에서 만든 AI 어시스턴트예요. 질문에 답하기 위해서만 Garmin 데이터를 읽으며, Daash는 "
-        "회원님의 데이터를 AI 학습에 사용하지 않아요.",
+    "{opening} {app} can read your Garmin data and add or change workouts on your watch.":
+        "{opening} {app} 앱이 Garmin 데이터를 읽고 워치의 워크아웃을 추가하거나 변경할 수 있어요.",
+    "{app} is an AI assistant, made by {maker}. Daash never uses your data to train AI.":
+        "{app}: {maker}에서 만든 AI 어시스턴트예요. Daash는 회원님의 데이터를 AI 학습에 사용하지 않아요.",
+    "Not showing as connected in the Claude app? Connect from claude.ai on a computer, and it works on your phone too.":
+        "Claude 앱에 연결된 것으로 보이지 않나요? 컴퓨터에서 claude.ai로 연결하면 휴대폰에서도 사용할 수 있어요.",
     "AI Transparency Statement": "AI 투명성 성명",
     "Access goes back to {host} only.": "접근 권한은 다음 주소로만 전달돼요: {host}",
     "How did you hear about Daash?": "Daash를 어떻게 알게 되셨나요?",
@@ -325,6 +325,9 @@ KO: dict[str, str] = {
     "Daash has its own app too, with your plan, today&rsquo;s session and the Coach.":
         "Daash 앱도 있어요. 훈련 계획, 오늘의 운동, 코치를 한곳에서 볼 수 있어요.",
     "Open your plan in the Daash app": "Daash 앱에서 내 훈련 계획 열기",
+    # Dec 21: the one quiet line on the "Connected to Garmin" page, under the first prompts.
+    "Your plan is in the Daash app too.": "훈련 계획은 Daash 앱에서도 볼 수 있어요.",
+    "Open the Daash app": "Daash 앱 열기",
     "On iPhone or iPad, open it in Safari, tap Share, then Add to Home Screen.":
         "iPhone이나 iPad에서는 Safari로 열고 공유를 누른 다음 홈 화면에 추가를 누르세요.",
     "On Android, open it in Chrome, tap the menu, then Add to Home screen (or Install app).":
