@@ -5277,6 +5277,8 @@ const CS = { loaded: false, messages: [], starters: [], busy: false, error: null
 // Stripe sends the browser back to /app/?pro=success#/coach; the webhook can land after that, so the pro
 // object is asked for again a few times over about 20 seconds.
 const PRO_PRICES = { monthly: "£4.99/month", yearly: "£49/year" };
+// The checkout buttons. £49 a year is a little over 2 months' worth less than 12 at £4.99 (£59.88).
+const PRO_LABELS = { monthly: "£4.99/month", yearly: "£49/year · 2 months free" };
 const PRO_PLAN_NAMES = { monthly: "Monthly", yearly: "Yearly" };
 const PRO_RECHECK_MS = [1500, 3000, 5000, 8000, 12000, 20000];
 if (new URLSearchParams(location.search).get("pro") === "success") {
@@ -5291,16 +5293,30 @@ function proLeftText() {
 }
 
 // The Pro card: on Coach in place of the refusal, and in a sheet from the You row. Only what is true of Pro.
+// What Pro gives, as three short lines, true for the account's own source (Dec 22): workouts reach a Garmin watch,
+// go on an Intervals.icu calendar, or (Suunto, Polar) can't be sent to a watch at all.
+function proBenefits(p) {
+  const src = (p && p.source) || "";
+  const reads = src === "intervals" ? "Reads your runs, sleep, HRV and training load from Intervals.icu automatically"
+    : src === "suunto" ? "Reads your live Suunto runs, sleep and training load automatically"
+    : src === "polar" ? "Reads your live Polar runs, sleep and Nightly Recharge automatically"
+    : "Reads your live Garmin runs, sleep, HRV, and training load automatically";
+  const acts = src === "intervals" ? "Adjusts your week and puts workouts on your Intervals.icu calendar"
+    : src === "suunto" || src === "polar" ? "Adjusts your week around how you're really doing"
+    : "Adjusts your week and sends workouts straight to your watch";
+  return [reads, acts, "Keeps your full coaching history in one place (up to 30 messages a day)"];
+}
+
 function proCardBody(p, source) {
   const links = (p && p.links) || {};
   const buttons = ["monthly", "yearly"].filter((plan) => links[plan]).map((plan, i) =>
-    `<a class="pill tall ${i ? "" : "light"}" href="${esc(links[plan])}" rel="noopener" data-pro-plan="${plan}" data-pro-source="${source}">${PRO_PRICES[plan]}</a>`).join("");
+    `<a class="pill tall ${i ? "" : "light"}" href="${esc(links[plan])}" rel="noopener" data-pro-plan="${plan}" data-pro-source="${source}">${PRO_LABELS[plan]}</a>`).join("");
   return `<span class="kicker">Daash Pro</span>
     <span class="strong" id="${source === "you" ? "sheet-title" : "pro-title"}" style="font-size:17px;font-weight:700">${source === "coach" ? "You've used your free Coach messages" : "Coach with Daash Pro"}</span>
-    <span class="meta" style="line-height:1.45">Daash Pro gives you Coach chat with no free-message limit, up to 30 messages a day.${source === "coach" ? " Your earlier conversations stay here." : ""}</span>
+    <ul class="pro-benefits">${proBenefits(p).map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
+    ${source === "coach" ? '<span class="meta pro-quiet">Your earlier conversations stay here.</span>' : ""}
     ${buttons ? `<div class="stack-8">${buttons}</div>` : ""}
-    <span class="meta">Cancel any time.</span>
-    <span class="meta">Daash in Claude, ChatGPT and your other chats stays free.</span>`;
+    <span class="meta">Cancel any time.</span>`;
 }
 
 function proCard() {

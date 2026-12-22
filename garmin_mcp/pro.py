@@ -140,7 +140,10 @@ def checkout_link(plan: str, ref: str | None) -> str | None:
 def view(token: str, person: str, now: int | None = None) -> dict[str, Any] | None:
     """The app's pro object, only for an eligible account while Pro is on; None otherwise (and on any failure).
 
-    {status: free | taste | pro, left, free, plan, links: {monthly, yearly}, portal}
+    {status: free | taste | pro, left, free, plan, links: {monthly, yearly}, portal, source}
+
+    source is the sign-in route's word (password, official, intervals, suunto, polar), so the card's benefits name
+    only what that account gets: workouts reach a Garmin watch, an Intervals.icu calendar, or no watch at all.
     """
     try:
         if not eligible(token, person):
@@ -152,7 +155,8 @@ def view(token: str, person: str, now: int | None = None) -> dict[str, Any] | No
         left = 0 if pro else max(0, free - store.chat_sent_since(person, 0))
         return {"status": "pro" if pro else "taste" if left > 0 else "free", "left": None if pro else left,
                 "free": free, "plan": row["plan"] if pro and row else None,
-                "links": {plan: checkout_link(plan, ref) for plan in PLANS}, "portal": _env("DAASH_PRO_PORTAL_URL") or None}
+                "links": {plan: checkout_link(plan, ref) for plan in PLANS}, "portal": _env("DAASH_PRO_PORTAL_URL") or None,
+                "source": route_word(store.route_of(token))}
     except Exception:  # noqa: BLE001 - never stop the Coach for this
         log.warning("pro view failed", exc_info=True)
         return None

@@ -196,6 +196,7 @@ def main() -> int:
     check("the checkout links carry the person's client_reference_id",
           view.get("links", {}).get("monthly") == f"https://buy.stripe.com/test_monthly?client_reference_id={b_ref}"
           and view["links"]["yearly"].endswith(f"client_reference_id={b_ref}") and view.get("portal"), view)
+    check("and names the account's source, so the card's benefits are true for it", view.get("source") == "intervals", view)
     check("the native app gets no pro object (no prices or links there)", "pro" not in chat(client, bea, NATIVE))
     for i in range(4):
         r = send(client, bea, f"message {i}")
