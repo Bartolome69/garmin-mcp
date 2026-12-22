@@ -5,8 +5,9 @@
 //      when stale, and no range or signals.
 //   2. Snapshot: four number tiles, then the month recap link and its share icon.
 //   3. Fitness (collapsible): Easy / Quality / Long runs, one headline and one chart per tab.
-//   4. Weekly volume (collapsible): 12 weeks of bars, each planned week's 80% target as a dashed mark and how many
-//      weeks reached it; open, the week-on-week changes. Then training load against each week's band, and PBs and firsts.
+//   4. Weekly volume (collapsible, option D): the 4-week average, a 10% build and this week's plan against it; 12 weeks
+//      of bars with the band between the first two; one line; how many recent planned weeks reached 80% of plan; open,
+//      what the band means. Then training load against each week's band, and PBs and firsts.
 // With a plan, a strip of its phases (Block's, initials where a name does not fit) sits under the race estimate.
 // Every number is the server's or computed from its numbers (model.ts); a section without data is left
 // out, and the screen with nothing says so in one line. No primary action here: nothing takes the accent
@@ -44,6 +45,8 @@ export type ProgressOpen = 'quality' | 'long' | 'easy' | null;
 export type ProgressActions = {
   /** "Trim week N" under the load warning: the watch proposal, as Trends had it. */
   trim?: () => void;
+  /** "Ask the coach about this week" under the ramp line (only with Coach on). */
+  askWeek?: () => void;
   /** The month recap's share icon. */
   shareRecap?: (text: string) => void;
 };
@@ -81,7 +84,7 @@ export function ProgressView({ vm, open = null, actions = {} }: { vm: ProgressVM
       {vm.recap ? <RecapRow recap={vm.recap} onShare={actions.shareRecap} /> : null}
 
       {vm.fitness ? <FitnessCard f={vm.fitness} first={first} open={open} /> : null}
-      {vm.volume ? <VolumeCard v={vm.volume} open={!!open} onTrim={actions.trim} /> : null}
+      {vm.volume ? <VolumeCard v={vm.volume} open={!!open} onTrim={actions.trim} onAsk={actions.askWeek} /> : null}
       {vm.load ? <LoadCard l={vm.load} /> : null}
       {vm.records.length ? <Records rows={vm.records} /> : null}
     </Screen>
@@ -297,20 +300,38 @@ function Chip({ label, on, onPress, testID }: { label: string; on: boolean; onPr
 
 // -- weekly volume and records --------------------------------------------------------------------------------------
 
-function VolumeCard({ v, open, onTrim }: { v: VolumeVM; open: boolean; onTrim?: () => void }) {
+function VolumeCard({ v, open, onTrim, onAsk }: { v: VolumeVM; open: boolean; onTrim?: () => void; onAsk?: () => void }) {
   const [expanded, setExpanded] = useState(open);
+  const cur = v.weeks.find((w) => w.current) ?? null;
+  const avgLabel = v.base ? (v.base.weeks === 1 ? 'Last week' : `${v.base.weeks}-week avg`) : null;
   return (
     <Card variant="collapsible" testID="volume" label="Weekly volume" expanded={expanded} onToggle={setExpanded}
       detail={(
         <View testID="volume-detail" style={{ gap: 12 }}>
-          {v.changes ? <Text variant="t15" tone="text2" numeric>{v.changes}</Text> : null}
-          <Text variant="t12" tone="muted">Bars marked ↑ rose more than 10% on the week before. An observation to watch, not a rule. Weeks before your plan started have no planned outline.</Text>
+          <Text variant="t12" tone="muted">Bars are the km you ran. The green band runs from your average over the last 4 weeks to 10% above it, a steady build. Plan reached means at least 80% of that week's planned km. A guide, not a rule.</Text>
         </View>
       )}>
-      <Text variant="t20" accessibilityRole="header" numeric>{v.headline}</Text>
+      {v.base && avgLabel ? (
+        <View testID="volume-stats" accessible accessibilityLabel={v.headline} style={{ flexDirection: 'row', gap: 12 }}>
+          <Stat label={avgLabel} value={`${Math.round(v.base.km)} km`} sub="a week" />
+          <Stat label="10% build" value={`${Math.round(v.build as number)} km`} sub="a steady step" />
+          {v.thisWeek ? (
+            <Stat label="This week" value={`${v.thisWeek.pct > 0 ? '+' : v.thisWeek.pct < 0 ? '−' : ''}${Math.abs(v.thisWeek.pct)}%`}
+              sub={`${km1(v.thisWeek.planned)} km planned`} tone={v.thisWeek.tone === 'big' ? 'warn' : 'text'} />
+          ) : cur ? <Stat label="This week" value={`${km1(cur.done)} km`} sub="run so far" /> : null}
+        </View>
+      ) : <Text variant="t20" accessibilityRole="header" numeric>{v.headline}</Text>}
       <VolumeChart v={v} />
       <VolumeLegend v={v} />
-      {v.consistency ? <Text testID="volume-consistency" variant="t15" numeric>{v.consistency}</Text> : null}
+      {v.line ? (
+        <View testID="volume-line" style={{ flexDirection: 'row', gap: 10 }}>
+          {v.line.warn ? <View style={{ paddingTop: 3 }}><Mark mark="bang" tone="warn" /></View> : null}
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text variant="t15" numeric>{v.line.text}</Text>
+            {v.line.warn && onAsk ? <TextLink testID="volume-ask" label="Ask the coach about this week" onPress={onAsk} /> : null}
+          </View>
+        </View>
+      ) : null}
       {v.warning ? (
         <View testID="load-warning" style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ paddingTop: 3 }}><Mark mark="bang" tone="warn" /></View>
@@ -320,7 +341,38 @@ function VolumeCard({ v, open, onTrim }: { v: VolumeVM; open: boolean; onTrim?: 
           </View>
         </View>
       ) : null}
+      {v.hits ? <HitDots hits={v.hits} /> : null}
     </Card>
+  );
+}
+
+function Stat({ label, value, sub, tone = 'text' }: { label: string; value: string; sub: string; tone?: 'text' | 'warn' }) {
+  return (
+    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+      <Text variant="label" numeric>{label}</Text>
+      <Text variant="t20" tone={tone} numeric>{value}</Text>
+      <Text variant="t12" tone="text2" numeric>{sub}</Text>
+    </View>
+  );
+}
+
+/** "Plan reached ● ● ○ ● ○ ○ 3 of last 6 weeks": filled where the week reached 80% of its plan, oldest first. */
+function HitDots({ hits }: { hits: NonNullable<VolumeVM['hits']> }) {
+  const { colors } = useTheme();
+  const n = hits.marks.length;
+  const words = n === 1 ? (hits.hit ? 'Last planned week' : 'Not last planned week') : `${hits.hit} of last ${n} weeks`;
+  return (
+    <View testID="volume-hits" accessible accessibilityLabel={`Plan reached in ${hits.hit} of the last ${n} ${n === 1 ? 'week' : 'weeks'} that had a plan`}
+      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12 }}>
+      <Text variant="t15" tone="text2">Plan reached</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+        {hits.marks.map((ok, i) => (
+          <View key={i} style={ok ? { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.text }
+            : { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: colors.muted }} />
+        ))}
+        <Text variant="t15" numeric style={{ marginLeft: 4, flexShrink: 1 }}>{words}</Text>
+      </View>
+    </View>
   );
 }
 
