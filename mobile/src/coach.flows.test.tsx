@@ -836,13 +836,15 @@ describe('14. Follow-ups and how a run felt (Dec 18)', () => {
     await ask('Why did rep 6 feel harder?');
     const feel = within(await screen.findByTestId('coach-feel'));
     expect(feel.getByText('How did that feel?')).toBeTruthy();
-    expect(feel.queryByTestId('coach-feel-save')).toBeNull(); // nothing to save until a level is chosen
+    expect(feel.queryByTestId('coach-feel-save')).toBeNull(); // a tap is the save: no button for it
     await fireEvent.press(feel.getByTestId('coach-feel-hard'));
-    await fireEvent.changeText(feel.getByTestId('coach-feel-note'), 'Legs heavy from Sunday');
-    await fireEvent.press(feel.getByTestId('coach-feel-save'));
-    await waitFor(() => expect(fake.feelSaves).toEqual([['2026-11-25-intervals', 'hard', 'Legs heavy from Sunday', 'coach']]));
-    expect(await screen.findByTestId('coach-feel-saved')).toBeTruthy();
-    expect(screen.getByTestId('coach-feel-hard').props.accessibilityState).toMatchObject({ selected: true });
+    expect(await screen.findByTestId('coach-feel-saved')).toHaveTextContent('Felt hard');
+    await fireEvent.press(screen.getByTestId('coach-feel-add-note'));
+    await fireEvent.changeText(screen.getByTestId('coach-feel-note'), 'Legs heavy from Sunday');
+    await fireEvent.press(screen.getByTestId('coach-feel-save'));
+    await waitFor(() => expect(fake.feelSaves).toEqual([['2026-11-25-intervals', 'hard', '', 'coach'],
+      ['2026-11-25-intervals', 'hard', 'Legs heavy from Sunday', 'coach']]));
+    expect(await screen.findByTestId('coach-feel-words')).toHaveTextContent('Legs heavy from Sunday');
   });
   it('the note stops at 140 characters', async () => {
     const fake = new FakeCoach({ followups: true });
@@ -853,6 +855,7 @@ describe('14. Follow-ups and how a run felt (Dec 18)', () => {
     await screen.findByTestId('coach');
     await ask('Why did rep 6 feel harder?');
     await fireEvent.press(await screen.findByTestId('coach-feel-ok'));
+    await fireEvent.press(await screen.findByTestId('coach-feel-add-note'));
     expect(screen.getByTestId('coach-feel-note').props.maxLength).toBe(140);
   });
 });
