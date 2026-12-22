@@ -5660,7 +5660,7 @@ function chatHandoff(m) {
     ${h.secondary.note ? `<span class="meta">${esc(h.secondary.note)}</span>` : ""}</div>`;
 }
 
-function chatMessage(m) {
+function chatMessage(m, ask) {
   if (m.role === "user") return `<div class="msg me">${chatText(m.text)}</div>`;
   if (m.role === "handoff") return chatHandoff(m);
   if (m.role === "action") {
@@ -5682,9 +5682,11 @@ function chatMessage(m) {
   }
   if (m.status === "failed" && !m.text) return `<div class="msg ai"><span class="meta">No answer came back.</span></div>`;
   const rated = (v) => (m.feedback === v ? 'aria-pressed="true"' : 'aria-pressed="false"');
+  // The latest reply asks in words until it is rated (Dec 22): two small icons were easy to miss. The rest keep the icons.
+  const asks = ask && !m.feedback;
   const thumbs = typeof m.id === "number" && !m.local && m.status !== "streaming"
-    ? `<div class="msg-tools"><button type="button" class="thumb" data-fb="up" data-id="${m.id}" ${rated("up")} aria-label="Helpful">${svg('<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>', 15)}</button>
-       <button type="button" class="thumb" data-fb="down" data-id="${m.id}" ${rated("down")} aria-label="Not helpful">${svg('<path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/>', 15)}</button></div>` : "";
+    ? `<div class="msg-tools${asks ? " asks" : ""}">${asks ? '<span class="meta">Did this help?</span>' : ""}<button type="button" class="thumb" data-fb="up" data-id="${m.id}" ${rated("up")} aria-label="Helpful">${svg('<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>', 15)}${asks ? "<span>Yes</span>" : ""}</button>
+       <button type="button" class="thumb" data-fb="down" data-id="${m.id}" ${rated("down")} aria-label="Not helpful">${svg('<path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/>', 15)}${asks ? "<span>No</span>" : ""}</button></div>` : "";
   const reason = m.reasonOpen ? `<form class="reason" data-reason="${m.id}"><span class="meta" id="reason-h-${m.id}">What was wrong? (optional)</span>
       <div class="pills reason-chips" role="group" aria-labelledby="reason-h-${m.id}">${REPLY_REASONS.map(([v, l]) =>
         `<button type="button" class="pill ${m.reasonCode === v ? "red" : ""}" data-reason-code="${v}" data-id="${m.id}" aria-pressed="${m.reasonCode === v}">${l}</button>`).join("")}</div>
@@ -5709,6 +5711,17 @@ function chatLatest() {
   return null;
 }
 
+// The reply that asks "Did this help?": the last one, once finished, until the runner writes again.
+function chatAsks() {
+  if (CS.busy) return null;
+  for (let i = CS.messages.length - 1; i >= 0; i--) {
+    const m = CS.messages[i];
+    if (m.role === "user") return null;
+    if (m.role === "assistant" && !m.local) return m.status === "done" ? m : null;   // a "Done" line drawn here can't be rated
+  }
+  return null;
+}
+
 function chatFollowups() {
   const l = chatLatest();
   if (!l) return "";
@@ -5725,12 +5738,13 @@ function chatDays() {
   const dayOf = (m) => (m.at ? phoneDay(new Date(m.at * 1000)) : "");
   const today = phoneDay();
   const older = CS.messages.some((m) => dayOf(m) && dayOf(m) !== today);
+  const asks = chatAsks();
   let last = "";
   return CS.messages.map((m) => {
     const d = dayOf(m);
     const head = older && d && d !== last ? `<div class="chat-day" role="separator">${d === today ? "Today" : esc(shShort(d))}</div>` : "";
     if (d) last = d;
-    return head + chatMessage(m);
+    return head + chatMessage(m, m === asks);
   }).join("");
 }
 

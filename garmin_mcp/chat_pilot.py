@@ -279,6 +279,8 @@ CREW_WRITES = ("join_crew", "update_crew", "leave_crew")
 OUT_OF_SCOPE = ("create_plan",)
 # A one-off: a single workout in a message, so a "plan" can't be made one session at a time.
 ONE_OFFS = ("create_workout", "create_strength_workout")
+# A short message this soon after a reply is counted as answering it (coach_topics.label).
+ANSWER_WITHIN = 6 * 3600
 ONE_OFF_LIMIT = ("One workout per message: that one is proposed. Coach makes single sessions and changes to the plan "
                  "that's there; a block of sessions is built in Plan. Say so, and offer the next one after this is confirmed.")
 # Writes kept by Daash, not Garmin: confirmed here or from the app's own Save (api_memory_save).
@@ -2281,6 +2283,7 @@ class Turn:
         # A proposal was sent back once for landing on a day their notes rule out (_day_problem).
         self.day_asked = False
         self.topic: str | None = None
+        self.after_reply = False
         # The chips under this reply, by kind (coach_followups.py), and what kind of reply it was.
         self.reply_kind: str | None = None
         self.followups: list[str] = []
@@ -2400,7 +2403,9 @@ class Turn:
         lang = store.language_of(self.user_token)
         # What the question was about: keyword rules, run now that the reply has been sent, so it adds
         # nothing to the wait. Kept on both messages of the pair; only the word goes to PostHog.
-        topic = self.topic or coach_topics.category(self.text)
+        # The finer reading (Dec 22): what the turn did counts too, so fewer land in "other".
+        topic = coach_topics.label(self.text, run=bool(self.review and self.review.applies), week=self.weekly,
+                                   plan=self.handoff is not None, proposed=self.proposed_tools, after_reply=self.after_reply)
         if self.user_id is not None:
             with contextlib.suppress(Exception):
                 store.chat_tag(self.user_id, self.assistant_id, topic, lang)
@@ -2508,6 +2513,9 @@ class Turn:
         earlier = await store.store_async(store.chat_messages, thread, limit=max(1, cfg["context_messages"]))
         user_id = await store.store_async(store.chat_add, thread, self.person, "user", "sent", self.text, starter=self.starter)
         self.user_id = user_id
+        # For the topic count: whether the Coach's last words are recent enough for this to be an answer to them.
+        self.after_reply = any(r.get("role") == "assistant" and (r.get("created_at") or 0) >= time.time() - ANSWER_WITHIN
+                               for r in earlier)
         self.assistant_id = await store.store_async(store.chat_add, thread, self.person, "assistant", "streaming", "", model=cfg["model"])
         await self.emit("start", {"user_id": user_id, "id": self.assistant_id})
         # A reply may report a change that was confirmed and read back in the latest exchange (the actions

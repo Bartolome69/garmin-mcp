@@ -113,10 +113,14 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
       && (await page.textContent("#chat-log")).includes("Moved to Saturday"));
     check("the buttons are gone, so it can't be confirmed twice", (await page.$("[data-act=confirm]")) === null);
     check("the toast says Done because the change was read back and matched", (await page.textContent("#toast")).startsWith("Done. Your plan is updated."), await page.textContent("#toast"));
+    check("the latest reply asks Did this help? with Yes and No", (await page.$$eval(".msg-tools.asks", (x) => x.map((y) => y.innerText.replace(/\s+/g, " ").trim()))).join("|")
+      === "Did this help? Yes No" && (await page.$eval(".asks .thumb", (b) => b.getBoundingClientRect().height)) >= 44);
+    await page.screenshot({ path: path.join(SHOTS, "chat-helped.png") });
     await page.click("[data-fb=up]");
     await page.waitForTimeout(300);
     check("thumbs up is sent and shown", seen.feedback[0] && seen.feedback[0].id === 12 && seen.feedback[0].value === "up"
       && (await page.getAttribute("[data-fb=up]", "aria-pressed")) === "true", JSON.stringify(seen.feedback));
+    check("once rated it stops asking", (await page.$(".msg-tools.asks")) === null);
     await page.screenshot({ path: path.join(SHOTS, "chat-done.png") });
 
     // Typed, then declined.

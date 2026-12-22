@@ -1055,6 +1055,8 @@ body.kb nav.tabs { display: none; }
 .msg.ai.busy { flex-direction: row; align-items: center; gap: 10px; }
 .msg-tools { display: flex; gap: 2px; margin-left: -8px; }
 .thumb { all: unset; cursor: pointer; width: 34px; height: 34px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
+.msg-tools.asks { align-items: center; gap: 8px; margin-left: 0; flex-wrap: wrap; }
+.asks .thumb { width: auto; height: auto; min-height: 44px; box-sizing: border-box; padding: 0 14px; gap: 6px; border: 1px solid var(--button); color: var(--ink); font-size: 14px; }
 .thumb:hover { background: var(--hover); color: var(--ink); }
 .thumb[aria-pressed="true"] { color: var(--ink); background: var(--button); }
 .thumb:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
