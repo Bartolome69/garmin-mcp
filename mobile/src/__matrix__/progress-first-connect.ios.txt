@@ -15,7 +15,7 @@ image "Plan starts Mon 7 Dec. Phases: Base weeks 1 to 6, Build weeks 7 to 13, Pe
 group "Your average run, 5:44 per kilometre, at 144 bpm, last 4 weeks. 3% more pace per heartbeat"
 group "Easy and hard, 88% easy and 12% harder, of running time over the last 4 weeks. By heart rate zone. Aim: about 80 / 20"
 group "Long run share, 36% of the week over the last 4 weeks. In range for 4 runs a week"
-group "Longest run, 17.6 kilometres, 29 Nov"
+button "Longest run, 17.6 kilometres, 29 Nov, 1:43:33. Plan builds to 32 km in week 17"
 group "Best session this month, 3:58 per kilometre, threshold reps, 25 Nov"
 button "Month recap · November"
 button "Share the November recap"

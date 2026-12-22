@@ -132,5 +132,7 @@ export function sampleProgress(today: string, coach: boolean, { withModel = fals
     },
     records: raw.records.map((r) => ({ title: r.title, value: r.value, date: at(r) })),
   };
-  return { plan: { ...plan, progress: extras }, runs };
+  // The plan's longest long run (the server's longRun): made up for the sample, at the sample plan's peak week.
+  const longRun = plan.plan ? { km: 32, week: plan.plan.peakWeek ?? plan.plan.weeks, date: today } : null;
+  return { plan: { ...plan, progress: extras, longRun }, runs };
 }

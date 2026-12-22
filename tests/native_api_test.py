@@ -229,6 +229,10 @@ def shape_checks(client: TestClient, auth: dict) -> None:
     check("sessions still to run name no run", all("runId" not in s for s in sessions if s["date"] >= TODAY.isoformat() and not s["done"]))
     check("rest days are sessions of type rest", any(s["type"] == "rest" for s in sessions))
     loads = (plan.get("trends") or {}).get("load") or {}
+    long_run = plan.get("longRun")
+    check("the plan names its longest long run, its week and day (Progress's longest-run tile)",
+          isinstance(long_run, dict) and long_run["km"] > 0 and 1 <= long_run["week"] <= plan["plan"]["weeks"]
+          and long_run["date"] >= plan["plan"]["start"], json.dumps(long_run))
     check("the load chart comes from the engine", len(loads.get("weeks") or []) == 10
           and {w["state"] for w in loads["weeks"]} == {"done", "current", "planned"}, json.dumps(loads)[:200])
     check("the prediction trend isn't built yet, for anyone", (plan.get("trends") or {}).get("trend") is None)

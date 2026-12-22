@@ -65,7 +65,10 @@ export type ProgressExtras = {
 };
 
 /** The plan payload with the extras a server may add (additive; absent today). */
-export type PlanWithProgress = PlanVM & { progress?: ProgressExtras | null };
+export type PlanWithProgress = PlanVM & { progress?: ProgressExtras | null; longRun?: PlanLongRun | null };
+
+/** The plan's longest long run (the plan payload's longRun, additive Dec 22): its km, plan week and day. */
+export type PlanLongRun = { km: number; week: number; date: string };
 
 // -- the view model -------------------------------------------------------------------------------------------------
 
@@ -74,13 +77,16 @@ export type PlanWithProgress = PlanVM & { progress?: ProgressExtras | null };
 export type Tile = { key: string; label: string; value: string; unit?: string; of?: string; sub: string | null; spoken: string;
   km?: number; ofKm?: number; paceKm?: number;
   /** The macro tiles (tiles.ts): the value's tone, a closing line, the change on the 4 weeks before, and a small picture. */
-  tone?: TileTone; note?: { text: string; tone: TileTone } | null; diff?: AvgRunVM['diff']; viz?: TileViz | null };
+  tone?: TileTone; note?: { text: string; tone: TileTone } | null; diff?: AvgRunVM['diff']; viz?: TileViz | null;
+  /** The run the tile is about: tapping the tile opens its page. */
+  runId?: string };
 
 /** A tile's picture: a pace-per-heartbeat line, the easy / steady / hard bar, or a bar a week (the long run's share,
  *  hard sessions). A week's bar: its height (0 to 1) and what it is. */
 export type TileViz =
   | { kind: 'spark'; points: number[]; tone: TileTone }
   | { kind: 'split'; easy: number; mid: number; hard: number }
+  | { kind: 'goal'; done: number }
   | { kind: 'bars'; bars: { h: number; is: 'long' | 'over' | 'race' | 'hard' | 'none' }[] };
 
 export type EstimateVM = {
@@ -208,7 +214,7 @@ export function buildProgress(i: { plan: PlanWithProgress | null; runs: readonly
   const vm: ProgressVM = {
     label, sync, raceLabel,
     estimate: estimateOf(plan, m, extras, before),
-    tiles: tilesOf(m, runs, today, extras),
+    tiles: tilesOf(m, runs, today, extras, plan?.longRun ?? null),
     recap: extras?.recap ?? null,
     fitness: fitnessOf(extras?.fitness, ranThisWeek(runs, today)),
     volume: volumeOf(plan, m, runs, today, before),
@@ -328,20 +334,35 @@ export function goalBarSpoken(e: EstimateVM): string {
 
 // -- snapshot -------------------------------------------------------------------------------------------------------
 
-function tilesOf(m: PlanModel | null, runs: readonly DatedRun[], today: string, extras: ProgressExtras | null): Tile[] {
+function tilesOf(m: PlanModel | null, runs: readonly DatedRun[], today: string, extras: ProgressExtras | null,
+  longRun: PlanLongRun | null): Tile[] {
   const tiles: Tile[] = [];
   // Dec 22: the macro tiles replace This week and Sessions (Plan shows the week). Each is left out without the data it needs.
   tiles.push(...macroTiles(runs as readonly EffortRun[], today));
   const dated = runs.filter(hasDate);
-  // Longest run: inside the block when the runs carry dates and the block has begun, else the list's 12 weeks.
-  const inBlock = m?.state === 'during' && m.start && dated.length === runs.length ? dated.filter((r) => r.date >= m.start!) : null;
-  const pool = inBlock && inBlock.length ? inBlock : runs;
+  // Longest run: inside the block when the runs carry dates and the block has begun, else the list's 12 weeks. A race is
+  // never the longest run (Dec 22: a half marathon stood in for a marathon block's long runs). Tapping it opens the run;
+  // with a plan, a bar to the plan's longest long run (the plan payload's longRun, additive).
+  const runsOnly = runs.filter((r) => (r as EffortRun).type !== 'race');
+  const inBlock = m?.state === 'during' && m.start && dated.length === runs.length ? runsOnly.filter((r) => hasDate(r) && r.date >= m.start!) : null;
+  const pool = inBlock && inBlock.length ? inBlock : runsOnly;
   if (pool.length) {
-    const longest = pool.reduce((a, r) => (r.totalKm > a.totalKm ? r : a));
+    const longest = pool.reduce((a, r) => (r.totalKm > a.totalKm ? r : a)) as EffortRun;
     const when = hasDate(longest) ? shortDate(longest.date) : null;
     const label = inBlock && inBlock.length ? 'Longest run this block' : 'Longest run';
-    const sub = inBlock && inBlock.length ? when : ['last 12 weeks', when].filter(Boolean).join(' · ');
-    tiles.push({ key: 'longest', label, value: km1(longest.totalKm), unit: 'km', km: longest.totalKm, sub, spoken: `${label}, ${km1(longest.totalKm)} kilometres${when ? `, ${when}` : ''}` });
+    // The run's time and pace beside its day (pace in km: Text shows it per mile for a runner in miles).
+    const secs = longest.seconds && longest.seconds > 0 ? longest.seconds : null;
+    const time = secs ? mmss(secs) : longest.duration || null;
+    const pace = secs && longest.totalKm > 0 ? `${mmss(secs / longest.totalKm)}\u00a0/km` : null;
+    const sub = [inBlock && inBlock.length ? null : 'last 12 weeks', when, time, pace].filter(Boolean).join(' · ') || null;
+    const goal = longRun && longRun.km > 0 ? longRun : null;
+    const note = !goal ? null : longest.totalKm >= goal.km ? 'As long as your plan’s longest run'
+      : `Plan builds to ${km1(goal.km)} km in week ${goal.week}`;
+    tiles.push({ key: 'longest', label, value: km1(longest.totalKm), unit: 'km', km: longest.totalKm, sub,
+      runId: longest.id,
+      note: note ? { text: note, tone: 'text' } : null,
+      viz: goal ? { kind: 'goal', done: Math.min(1, longest.totalKm / goal.km) } : null,
+      spoken: `${label}, ${km1(longest.totalKm)} kilometres${when ? `, ${when}` : ''}${time ? `, ${time}` : ''}${note ? `. ${note}` : ''}` });
   }
   const best = extras?.bestSession;
   if (best) {

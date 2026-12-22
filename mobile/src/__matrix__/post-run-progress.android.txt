@@ -1,0 +1,51 @@
+# Post-run (Progress) · android
+# /progress/run/2027-01-19-easy
+
+## dark · 100% · Coach on | dark · 200% · Coach on
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Tue 19 Jan · 07:10 ·"
+text "Easy"
+header "Easy run 8 km"
+text "On target · Counts as done"
+text "Easy effort held all the way. HR 130⁠–⁠142, inside your easy range."
+text "Easy running is getting quicker. Runs like this build your aerobic base without adding fatigue."
+header "How did that feel?"
+radio "Easy"
+radio "OK"
+radio "Hard"
+radio "Very hard"
+button "Ask the coach"
+group "8.0 km"
+group "42:40 time"
+group "5:20 /km avg"
+group "137 bpm avg, 120–145 easy range"
+text "Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm: 5 s/km quicker, for a lower heart rate."
+text "Garmin Forerunner 265"
+button "Splits, 8 km, 8 rows"
+button "Share this run"
+
+## dark · 100% · Coach off | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Tue 19 Jan · 07:10 ·"
+text "Easy"
+header "Easy run 8 km"
+text "On target · Counts as done"
+text "Easy effort held all the way. HR 130⁠–⁠142, inside your easy range."
+group "8.0 km"
+group "42:40 time"
+group "5:20 /km avg"
+group "137 bpm avg, 120–145 easy range"
+text "Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm: 5 s/km quicker, for a lower heart rate."
+text "Garmin Forerunner 265"
+button "Splits, 8 km, 8 rows"
+button "Share this run"
