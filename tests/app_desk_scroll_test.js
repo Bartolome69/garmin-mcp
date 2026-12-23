@@ -1,6 +1,7 @@
 // Today on a computer (Dec 22), in a real browser: the calendar stays put while the longer column of cards beside it
 // scrolls, and in a window too short for it, it scrolls to its last row and stops there. The phone's Today has none of
-// this. Run: node tests/app_desk_scroll_test.js  (needs playwright and Chromium)
+// this. And the top bar stays on any long page, Coach's most of all (Dec 23).
+// Run: node tests/app_desk_scroll_test.js  (needs playwright and Chromium)
 // SHOTS=dir also writes screenshots there.
 
 const fs = require("fs");
@@ -33,6 +34,10 @@ const TODAY = { today: "2026-12-22", kicker: "TUE 22 DEC · WEEK 8 OF 25", headl
   readiness: { head: "Steady today", source: "From Garmin", tiles: [["Readiness", "62", "Moderate"], ["Sleep", "7h 40", "Good"], ["HRV", "58", "Balanced"]].map(([l, v, note]) => ({ l, v, note })) },
   done_today: { activity_id: 1, colour: "easy", at: "06:35", line: "10 km easy · 10.1 km at 5:15 /km" } };
 
+// A chat several windows long. Invented words only.
+const CHAT = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, role: i % 2 ? "assistant" : "user", status: "done", at: 1798000000 + i,
+  text: i % 2 ? "An invented reply that takes a line or two on the page. ".repeat(6) : "An invented question" }));
+
 async function open(browser, viewport) {
   const phone = viewport.width < 1024;
   const ctx = await browser.newContext({ viewport, serviceWorkers: "block", colorScheme: "dark", timezoneId: "Europe/London", isMobile: phone, hasTouch: phone });
@@ -40,6 +45,8 @@ async function open(browser, viewport) {
   await ctx.route("**/*", (r) => {
     const u = new URL(r.request().url());
     if (u.hostname !== "localhost") return r.fulfill({ status: 200, body: "" });
+    if (u.pathname === "/app/api/features") return r.fulfill({ json: { chat: true } });
+    if (u.pathname === "/app/api/chat") return r.fulfill({ json: { messages: CHAT, starters: [] } });
     if (u.pathname === "/app/api/today") return r.fulfill({ json: TODAY });
     if (u.pathname.startsWith("/app/api/")) return r.fulfill({ json: { error: "not in this test" } });
     const fp = path.join(DIR, u.pathname.replace(/^\/app\/?/, "") || "index.html");
@@ -88,6 +95,28 @@ async function open(browser, viewport) {
     await p.page.setViewportSize({ width: 1280, height: 900 }); await p.page.waitForTimeout(100);
     const c = await p.at();
     check("a window made taller puts it back under the bar", c.main.top === 84, c);
+    await p.ctx.close();
+  }
+  {
+    // Coach opens at its newest message, screens down a long page: the bar has to come along (Dec 23).
+    const p = await open(browser, { width: 1280, height: 800 });
+    const bar = () => p.page.evaluate(() => ({ top: Math.round(document.getElementById("topbar").getBoundingClientRect().top), y: Math.round(window.scrollY),
+      seen: !!document.elementFromPoint(400, 30)?.closest("#topbar") }));
+    await p.page.evaluate(() => { location.hash = "#/chat"; });
+    await p.page.waitForSelector("#chat-log .msg");
+    await p.page.clock.runFor(400);
+    const c = await bar();
+    await p.shot("desktop-coach");
+    check("a long Coach chat keeps the top bar in view", c.y > 800 && c.top === 0 && c.seen, c);
+    await p.page.click('.topbar-tabs a[href="#/today"]');
+    await p.page.waitForSelector(".desk-today");
+    check("and it leads back to Today", true);
+    await p.longCards();
+    await p.page.evaluate(() => { document.querySelector(".desk-side").lastElementChild.style.minHeight = "2600px"; });
+    await p.scroll(1500);
+    const t = await bar();
+    check("any page longer than two windows keeps it", t.y === 1500 && t.top === 0 && t.seen, t);
+    check("no script errors", !p.errors.length, p.errors);
     await p.ctx.close();
   }
   {
