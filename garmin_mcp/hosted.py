@@ -7518,6 +7518,7 @@ def heartbeat_once(figures: Mapping[str, Any] | None = None) -> dict[str, Any]:
         "cache_misses_1m": minute.get("cache_misses", 0),
         "garmin_calls_1m": minute.get("garmin_calls", 0),
         "garmin_timeouts_1m": minute.get("garmin_timeouts", 0),
+        "garmin_retries_1m": minute.get("garmin_retries", 0),
         "garmin_429s_1m": minute.get("garmin_429s", 0),
         "signin_waits_1m": minute.get("signin_waits", 0),
         "tool_calls_1m": minute.get("tool_calls", 0),

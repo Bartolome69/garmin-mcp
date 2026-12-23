@@ -41,7 +41,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from typing import Any, Callable, Iterator
 
-from . import telemetry
+from . import telemetry, timing
 
 log = logging.getLogger(__name__)
 
@@ -195,7 +195,8 @@ class Gate:
             raise GarminRateLimited(_rate_message(left))
         limit = self.timeout if timeout is None else timeout
         request = REQUEST.get() or self._one_off()
-        self._take_slot(owner, request, limit)
+        with timing.part("queue"):
+            self._take_slot(owner, request, limit)
         released = [False]
 
         def release() -> None:
@@ -293,8 +294,13 @@ class Gate:
         telemetry.count("garmin_calls")
         context = contextvars.copy_context()
         started = [False]
+        screen, asked = timing.current(), self._clock()
 
         def run() -> Any:
+            waited = self._clock() - asked
+            if screen is not None and waited > 0.01:
+                now = time.monotonic()
+                screen.add("queue", now - waited, now)
             with self._cond:
                 self._waiting -= 1
                 self._busy += 1
