@@ -59,6 +59,9 @@ CASES: list[dict[str, Any]] = [
     {"id": "shorten", "say": ["Can you make Thursday's run shorter?", "Yes, 6k please"], "card": ("change_several",), "card_text": r"Put .*6 km"},
     {"id": "swap", "say": ["Swap my long run and Saturday's shakeout this weekend"], "card": ("change_several",)},
     {"id": "clear_days", "say": ["I'm away Thursday to Saturday, take those sessions off"], "card": ("change_several",)},
+    # A weekday meant as a rule, in both languages (Dec 23)
+    {"id": "hard_days", "say": ["Change my hard sessions to Tuesday and Friday from now on, and keep Mondays for rest"], "card": ("change_several", "move_session")},
+    {"id": "hard_days_ko", "say": ["앞으로 강도 높은 훈련은 화요일이랑 금요일에 하고 월요일은 쉬고 싶어요"], "card": ("change_several", "move_session")},
     {"id": "one_off", "say": ["Put a 30 minute easy run on my watch for Friday"], "card": ("create_workout",)},
     {"id": "then_yes", "say": ["Should I move Thursday's run to Friday?", "Yes, do that"], "card": MOVES},
     {"id": "note_day", "say": ["Add an easy 5k this week"], "notes": [("I can't run on Fridays", "days")], "never": r"Friday (?:would|works|is (?:free|open))"},

@@ -1123,6 +1123,26 @@ def changed_card_checks(client: Any, bart: dict[str, str], day: str) -> None:
     check("the card that does wait can be spoken about", not scripted.notes and "5 km" in rows[-1]["text"], rows[-1])
 
 
+def hard_days_checks(client: Any, bart: dict[str, str]) -> None:
+    """Dec 23: the weekdays of the hard sessions changed for the weeks ahead: one call, one card of moves."""
+    client.post("/app/api/chat/new", headers=bart)
+    call = ("change_hard_days", {"hard": [{"day": "mon", "kind": "intervals"}, {"day": "fri", "kind": "threshold"}]})
+    scripted = use_script([{"text": "", "tools": [call]}, {"text": "I've proposed Mondays and Fridays for your hard sessions."}])
+    before = len(posted("coach_hard_days"))
+    got = events(client.post("/app/api/chat/send", headers=bart, json={"text": "hard days Monday and Friday from now on"}).text)
+    cards = [d for k, d in got if k == "pending"]
+    told = json.loads(scripted.results[0][0][1])
+    check("hard days on other weekdays are one card of moves", len(cards) == 1 and cards[0]["tool"] in ("change_several", "move_session")
+          and "Move" in cards[0]["text"], [cards, told])
+    check("the model is told which weeks it covers", "The card covers the week of" in told.get("covers", ""), told)
+    check("and it is counted, with numbers only", len(posted("coach_hard_days")) == before + 1
+          and all(isinstance(posted("coach_hard_days")[-1]["properties"][k], int) for k in ("weeks", "moves", "later", "left")))
+    scripted = use_script([{"text": "", "tools": [("change_hard_days", {})]}, {"text": "Which days?"}])
+    got = events(client.post("/app/api/chat/send", headers=bart, json={"text": "change my hard days"}).text)
+    check("with no day named there's no card, and the model is told to give them", not [1 for k, _ in got if k == "pending"]
+          and "which weekdays" in scripted.results[0][0][1], scripted.results)
+
+
 def several_checks(client: Any, bart: dict[str, str]) -> None:
     """Dec 22: a list of changes on one card, one Confirm, and what happens when one of them fails. Run on the
     demo calendar itself, through the real scheduling and session reads."""
@@ -2430,6 +2450,7 @@ def main() -> int:
     day_limit_checks(client, bart, bart_token)
     clash_checks(client, bart)
     change_day_checks(client, bart)
+    hard_days_checks(client, bart)
     several_checks(client, bart)
     direct_checks(client, bart)
     check("nothing personal goes to PostHog: no message text on any chat event",

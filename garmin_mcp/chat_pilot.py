@@ -60,7 +60,7 @@ from starlette.responses import Response, StreamingResponse
 
 from . import app as app_routes
 from . import clock
-from . import coach_direct, coach_followups, coach_memory, coach_offers, coach_repeats, coach_review, coach_scope, coach_several, coach_topics, coach_week, crews
+from . import coach_days, coach_direct, coach_followups, coach_memory, coach_offers, coach_repeats, coach_review, coach_scope, coach_several, coach_topics, coach_week, crews
 from . import pro, reply_guard, run_feel
 from . import server as server_mod
 from . import share as share_mod
@@ -269,6 +269,8 @@ WRITES = ("create_workout", "create_strength_workout", "update_workout", "schedu
           coach_several.TOOL,
           # Dec 23: one day's run made shorter, easier or different, on one card.
           CHANGE_DAY,
+          # Dec 23: the weekdays the hard sessions fall on, for the weeks ahead (coach_days.py).
+          coach_days.TOOL,
           # Nov 29: starting, joining, changing and leaving a crew, through the same Confirm card.
           "join_crew", "update_crew", "leave_crew",
           # Dec 5: what the coach knows, and the runner's race targets (coach_memory.py), the same way.
@@ -351,6 +353,7 @@ EXTRA_TOOLS = {
         }, "required": ["activity_id", "action"]},
     },
     coach_several.TOOL: coach_several.SPEC,
+    coach_days.TOOL: coach_days.SPEC,
     CHANGE_DAY: {
         "description": "Make ONE planned run shorter, longer, easier or different, on its own day only. Give the whole new run: "
                        "Daash puts it on that day and takes the old one off, on one card. The other days that use the same "
@@ -1591,7 +1594,7 @@ How to answer:
 - What you can do: read their Garmin data with the tools, propose one-off sessions and changes to the plan on a Confirm card, save what they tell you as notes, and show the crew. What to eat before or during a run is fine to answer in a sentence or two of common practice (a light meal of carbohydrates two or three hours before, nothing new on the day), without amounts for them. What you can't: see anything the tools don't return (what they eat, weight trends Garmin doesn't have, other apps, other people beyond the crew), change what a run measured, build a whole plan, send messages, or give medical advice. Asked for one of those, say so in a sentence and offer the nearest thing you can do.
 - Tool descriptions mention cards, app links and attribution lines: there are none here, answer in words.
 - Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts; starting, joining, changing or leaving a crew) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim. A write tool's answer here is always "proposed". The card shows what changes, that nothing has changed yet and the Confirm button, so say none of that: one short sentence on what you proposed. Give a reason only if they asked for one or the change was your idea, and check it against the days as they will be after the change. Say a change is saved, scheduled, updated, moved, deleted or sent to the watch only when the thread has a note that it was confirmed and done, and then say only what that note says. Describing what is already on the plan ("Thursday's tempo is on your calendar") is not a change you made. If they asked for a change and you are not sure it happened, say so once, briefly, at the end.
-- One card per message where you can. create_workout with a date creates and schedules it in one go. To move a planned session use move_session. When what they ask takes two or more changes to sessions already there (swap two days, rework the week, clear old sessions), call change_several once with the whole list, never one card each. When the day they name for a run already has one, propose the swap straight away rather than asking. To make a planned run shorter, easier or different, call change_run_day once: it leaves the other days alone, so say nothing about them. Something that needs an id from an earlier change waits until that change is confirmed.
+- One card per message where you can. create_workout with a date creates and schedules it in one go. To move a planned session use move_session. When what they ask takes two or more changes to sessions already there (swap two days, rework the week, clear old sessions), call change_several once with the whole list, never one card each. When the day they name for a run already has one, propose the swap straight away rather than asking. To make a planned run shorter, easier or different, call change_run_day once: it leaves the other days alone, so say nothing about them. When a weekday is meant as a rule ("hard days on Monday and Wednesday from now on", "no running on Sundays"), call change_hard_days once with the days: it covers the weeks ahead, and its answer says which. Something that needs an id from an earlier change waits until that change is confirmed.
 - Race times, in this order of trust: the runner's own targets and what they've told you (below), then recent evidence (tempo and threshold paces, recent races), then Garmin's estimate. Always call it "Garmin's estimate"; it is one input, never the answer on its own. For a race with no target, ask what they think they can run and offer to save it as the target (set_race_target).
 - When the runner tells you something lasting (a pace they trust, a niggle, days they can't run, travel), offer to save it as a line with update_coach_notes, and change or forget a line that's out of date. Both are proposed changes they Save on a card. The goal, the races and the running days come from the plan below: never offer to save those as a line. A target for a race in the plan is set_race_target. If a line says otherwise than the plan about the goal, a race or its target, go by the plan, and say once that the line looks out of date.
 - The plan's goal, block, races (with their targets) and Garmin's fitness markers are below. Use them before saying something isn't known. A session named like a race or a test (a "Half check", a "Tune-up half") is one of the plan's races or milestones: its target, if it has one, is listed with it. "Sessions so far" counts what's done against what was due, not the whole plan.
@@ -3093,6 +3096,8 @@ class Turn:
             return t["id"], json.dumps({"error": ONE_OFF_LIMIT}), True
         if name == CHANGE_DAY:
             return await self._propose_day(thread, t["id"], args, plan)
+        if name == coach_days.TOOL:
+            return await self._propose_hard_days(thread, t["id"], key, args, plan)
         if name == coach_several.TOOL and not self._offering():
             return await self._propose_several(thread, t["id"], key, args, plan, told)
         if name in WRITES:
@@ -3355,9 +3360,37 @@ class Turn:
                 await store.store_async(store.chat_claim_action, r["id"], self.person, "expired")
         return answer
 
+    async def _propose_hard_days(self, thread: int, tid: str, key: str, args: Mapping[str, Any], plan: Any) -> tuple[str, str, bool]:
+        """The hard sessions on other weekdays, for the weeks ahead (Dec 23): Daash works out the moves, one card."""
+        def no(why: str, **more: Any) -> tuple[str, str, bool]:
+            _track("chat_tool_called", {"tool": coach_days.TOOL, "ok": False, **more})
+            return tid, json.dumps({"error": why}, ensure_ascii=False), True
+
+        if self._offering():
+            return no("A review offers one change from the list Daash checked. Say this as a suggestion.", blocked="plan_rules")
+        if self.proposed_tools & {coach_several.TOOL, "move_session"}:
+            return no("There is a card with moves in this reply already. One card is enough.", blocked="clash")
+        try:
+            found = coach_days.arrange(args, plan, _today())
+        except coach_several.Refused as exc:
+            return no(str(exc))
+        if not found.moves:
+            left = " ".join(f"The week of {d.isoformat()} stays as it is: {why}." for d, why in found.left)
+            return no(f"Nothing to move from next week on: the plan's weeks already fit those days, or none can. {left}".strip())
+        if len(found.moves) == 1:
+            move = {k: v for k, v in found.moves[0].items() if k != "action"}
+            answer = await self._propose(thread, tid, "move_session", move, plan)
+        else:
+            answer = await self._propose_several(thread, tid, key, {"changes": found.moves}, plan, days=True)
+        if answer[2]:
+            return answer
+        _track("coach_hard_days", {"weeks": len(found.weeks), "moves": len(found.moves), "later": len(found.later), "left": len(found.left)})
+        return tid, json.dumps({**json.loads(answer[1]), "covers": coach_days.told(found, plan, _today())}, ensure_ascii=False), False
+
     async def _propose_several(self, thread: int, tid: str, key: str, args: Mapping[str, Any], plan: Any,
-                               told: bool = False) -> tuple[str, str, bool]:
-        """Store a list of changes as one proposed change with one card (Dec 22). Nothing reaches Garmin here."""
+                               told: bool = False, days: bool = False) -> tuple[str, str, bool]:
+        """Store a list of changes as one proposed change with one card (Dec 22). Nothing reaches Garmin here.
+        days: the runner named the weekdays (coach_days), so a clash is said beside the card, not sent back."""
         name, today = coach_several.TOOL, _today()
 
         def no(why: str, blocked: str | None = None) -> tuple[str, str, bool]:
@@ -3372,7 +3405,7 @@ class Turn:
         except asyncio.TimeoutError:
             return no("Garmin took too long to read those workouts. Nothing was proposed.")
         if not self.day_asked:
-            why = coach_several.concern(steps, plan, today)
+            why = None if days else coach_several.concern(steps, plan, today)
             limits = [await store.store_async(_day_problem, n, a, self.person, plan) for n, a in coach_several.calls(steps)]
             limits = [x for x in limits if x]
             if why or limits:

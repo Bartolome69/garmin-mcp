@@ -107,7 +107,7 @@ _SHORT = 60
 
 # What the turn proposed says what was asked, when the words didn't. In order: the first that fits.
 _BY_TOOL = (("calendar_cleanup", ("remove_plan", "delete_workout")),
-            ("plan_change", ("change_several", "move_session", "schedule_workout", "unschedule_workout", "update_workout")),
+            ("plan_change", ("change_several", "change_hard_days", "move_session", "schedule_workout", "unschedule_workout", "update_workout")),
             ("workout_build", ("create_workout",)), ("strength_other_sport", ("create_strength_workout",)),
             ("plan_progress", ("set_race_target",)), ("crew", ("join_crew", "update_crew", "leave_crew")))
 
