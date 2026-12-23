@@ -780,6 +780,19 @@ describe('14. Measuring and feedback (Dec 4)', () => {
     await fireEvent.press(screen.getByTestId('why-send'));
     expect(fake.reasons).toEqual([[fake.feedbacks[0][0], { reason: 'too_generic' }]]);
   });
+  it('words meant for the coach go to it as a message, and not as feedback (Dec 23)', async () => {
+    const fake = new FakeCoach();
+    await openCoach(fake);
+    await ask('How’s my week?');
+    await fireEvent.press(within(lastReply()).getByTestId('thumb-down'));
+    const sheet = within(await screen.findByTestId('why-sheet'));
+    expect(sheet.queryByTestId('why-ask')).toBeNull();
+    await fireEvent.changeText(sheet.getByTestId('why-note'), ' Move my tempo to Wednesday ');
+    await fireEvent.press(sheet.getByTestId('why-ask'));
+    expect(await screen.findByText('Move my tempo to Wednesday')).toBeTruthy();
+    expect(screen.queryByTestId('why-sheet')).toBeNull();
+    expect(fake.reasons).toEqual([]);
+  });
   it('words alone are enough too, and go as the note', async () => {
     const fake = new FakeCoach();
     await openCoach(fake);

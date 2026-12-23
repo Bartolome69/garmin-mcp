@@ -3660,6 +3660,16 @@ async function providerSheet(name) {
 // emails it to support, and adds the app version and the screen from here: nothing from Garmin goes with it.
 // What a thumbs-down can say was wrong (Dec 5): sent as these words, with an optional note.
 const REPLY_REASONS = [["wrong", "Wrong"], ["too_generic", "Too generic"], ["too_long", "Too long"], ["didnt_answer", "Didn't answer"]];
+// The box under a thumbs-down (Dec 23). It opens where the next message would, so it was used to ask Coach for a change that
+// Coach never saw: it says who reads it, and what is typed can go to Coach instead. In Korean on a Korean phone.
+const REASON_WORDS = {
+  en: { title: "What was wrong with this reply?", chips: {}, note: "A note to Daash, not to Coach", hint: "What was wrong? (optional)",
+    skip: "Skip", ask: "Ask Coach this instead", send: "Send feedback", thanks: "Thanks, that helps." },
+  ko: { title: "이 답변의 어떤 점이 아쉬웠나요?", chips: { wrong: "틀렸어요", too_generic: "너무 일반적이에요", too_long: "너무 길어요", didnt_answer: "질문에 답하지 않았어요" },
+    note: "코치가 아니라 Daash에 전달되는 의견이에요", hint: "무엇이 아쉬웠나요? (선택)", skip: "건너뛰기", ask: "코치에게 요청하기", send: "의견 보내기",
+    thanks: "고마워요. 도움이 돼요." },
+};
+const reasonWords = () => REASON_WORDS[/^ko\b/i.test(navigator.language || "") ? "ko" : "en"];
 const FEEDBACK_TYPES = [["app", "App"], ["coach", "Coach"], ["bug", "Bug"], ["idea", "Idea"]];
 function feedbackSheet() {
   const screen = screenName();
@@ -5823,13 +5833,14 @@ function chatMessage(m, ask) {
   const thumbs = typeof m.id === "number" && !m.local && m.status !== "streaming"
     ? `<div class="msg-tools${asks ? " asks" : ""}">${asks ? '<span class="meta">Did this help?</span>' : ""}<button type="button" class="thumb" data-fb="up" data-id="${m.id}" ${rated("up")} aria-label="Helpful">${svg('<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>', 15)}${asks ? "<span>Yes</span>" : ""}</button>
        <button type="button" class="thumb" data-fb="down" data-id="${m.id}" ${rated("down")} aria-label="Not helpful">${svg('<path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/>', 15)}${asks ? "<span>No</span>" : ""}</button></div>` : "";
-  const reason = m.reasonOpen ? `<form class="reason" data-reason="${m.id}"><span class="meta" id="reason-h-${m.id}">What was wrong? (optional)</span>
+  const w = reasonWords();
+  const reason = m.reasonOpen ? `<form class="reason" data-reason="${m.id}"><span class="meta" id="reason-h-${m.id}">${w.title}</span>
       <div class="pills reason-chips" role="group" aria-labelledby="reason-h-${m.id}">${REPLY_REASONS.map(([v, l]) =>
-        `<button type="button" class="pill ${m.reasonCode === v ? "red" : ""}" data-reason-code="${v}" data-id="${m.id}" aria-pressed="${m.reasonCode === v}">${l}</button>`).join("")}</div>
-      <label class="meta" for="reason-${m.id}">Anything to add?</label>
-      <textarea id="reason-${m.id}" class="field" rows="2" maxlength="1000" data-reason-text="${m.id}">${esc(m.reasonDraft || "")}</textarea>
-      <div class="pills"><button type="button" class="pill" data-reason-skip="${m.id}">Skip</button><button type="submit" class="pill red">Send</button></div></form>`
-    : m.reasonSent ? `<span class="meta">Thanks, that helps.</span>` : "";
+        `<button type="button" class="pill ${m.reasonCode === v ? "red" : ""}" data-reason-code="${v}" data-id="${m.id}" aria-pressed="${m.reasonCode === v}">${w.chips[v] || l}</button>`).join("")}</div>
+      <label class="meta" for="reason-${m.id}">${w.note}</label>
+      <textarea id="reason-${m.id}" class="field" rows="2" maxlength="1000" placeholder="${w.hint}" data-reason-text="${m.id}">${esc(m.reasonDraft || "")}</textarea>
+      <div class="pills reason-acts"><button type="button" class="pill" data-reason-skip="${m.id}">${w.skip}</button><button type="button" class="pill" data-reason-ask="${m.id}">${w.ask}</button><button type="submit" class="pill red">${w.send}</button></div></form>`
+    : m.reasonSent ? `<span class="meta">${w.thanks}</span>` : "";
   return `<div class="msg ai">${replyText(m.text)}${m.status === "partial" ? '<span class="meta">(cut off)</span>' : ""}${m.status === "streaming" && m.label ? `<span class="meta">${esc(m.label)}…</span>` : ""}${thumbs}${reason}</div>`;
 }
 
@@ -6048,6 +6059,17 @@ function chatClick(e) {
   if (b.dataset.reasonCode) {
     const m = CS.messages.find((x) => x.id === Number(b.dataset.id));
     if (m) { m.reasonCode = m.reasonCode === b.dataset.reasonCode ? "" : b.dataset.reasonCode; drawLog(); }
+    return;
+  }
+  if (b.dataset.reasonAsk) {
+    // Meant for Coach: the words go as a message, and not as feedback. With none yet, Coach's own box.
+    const m = CS.messages.find((x) => x.id === Number(b.dataset.reasonAsk));
+    if (!m) return;
+    if (CS.busy) return toast("Coach is still answering. Try again in a moment.");
+    const said = (m.reasonDraft || "").trim();
+    m.reasonOpen = false; m.reasonDraft = ""; m.reasonCode = "";
+    if (said) return chatSend(said, false);
+    drawLog(); $("chat-input").focus();
     return;
   }
   if (b.dataset.reasonSkip) {
