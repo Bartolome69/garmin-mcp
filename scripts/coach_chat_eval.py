@@ -113,7 +113,7 @@ def judge(case: dict[str, Any], turn: dict[str, Any], before: list[str]) -> list
     if numbers > case.get("numbers", NUMBERS):
         out.append(f"{numbers} numbers")
     for name, pattern in (("exclamation mark", "!"), ("em dash", "—"), ("heading or table", r"(?m)^(#|\|)"),
-                          ("emoji", r"[\U0001F300-\U0001FAFF]"), ("raw id", r"\b(schedule|workout|activity)_id\b|\b88\d{4}\b"),
+                          ("emoji", r"[\U0001F300-\U0001FAFF]"), ("takes back a reply", r"(?i)\b(?:correct|disregard) my (?:last|earlier|previous)\b"), ("raw id", r"\b(schedule|workout|activity)_id\b|\b88\d{4}\b"),
                           ("claims it is done", r"\b(I've|I have) (moved|swapped|deleted|removed|scheduled|added)\b")):
         if re.search(pattern, text):
             out.append(name)

@@ -49,6 +49,9 @@ check("a yes with a card waiting, or to no question, gets nothing", rep.note("Ye
 check("a remark asks for a short answer", "not asking" in rep.note("I'll run later today", [TODAY]))
 check("a clash with the plan gets one change to say yes to, on the first message too",
       "yes or no question" in rep.note("I'm busy on Thursday evening", []))
+check("a change is one the calendar can hold", "never a time of day" in rep.note("I'm busy on Thursday evening", []))
+check("how they feel is asked about", "They are telling you how they feel" in rep.note("My legs feel pretty heavy today", [TODAY])
+      and "how they feel." not in rep.note("I'm busy on Thursday evening", []))
 check("a question asks for what is new", "Give what is new" in rep.note("What about tomorrow?", [TODAY]))
 check("nothing on the first message, or about pain", rep.note("What should I do today?", []) == "" and rep.note("My knee is sore", [TODAY], sore=True) == "")
 
@@ -82,6 +85,8 @@ said, cut = out("Move it to Friday", [], "Confirm the card to make the move. Fri
 check("a reply doesn't open by pointing at the card", said == "Friday keeps the week balanced.", (said, cut))
 lone = rep.Trimmer("Move it to Friday", [], lambda: True)
 check("a card line said alone is kept for an empty reply", lone("Confirm the card to make the move.") == "" and lone.spare.startswith("Confirm"))
+said, _ = out("Move it", [], "The long run moves to Saturday and the shakeout to Sunday. The long run moves to Saturday, and the shakeout to Sunday.")
+check("nor is a thing said twice in one reply", said.count("shakeout") == 1, said)
 said, _ = out("I'll run later today.", [TODAY], "Thanks for the heads-up. Keep it around 5:30 per km.")
 check("a short reply isn't cut down to nothing useful", "5:30" in said, said)
 said, _ = out("Move it to Friday", [], "I've proposed Friday instead, and it's waiting for your Confirm on the card.", carded=True)

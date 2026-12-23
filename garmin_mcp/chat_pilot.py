@@ -2989,7 +2989,7 @@ class Turn:
             await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending"})
             return tid, json.dumps({"status": "proposed", "summary": summary,
                                     "note": "Nothing is saved yet. The runner sees this on a card and taps Save or "
-                                            "Not now. Say in one short sentence what you proposed. No reason unless they asked for one. The card says the rest."}), False
+                                            "Not now. Say in one short sentence what you proposed. No reason unless they asked for one, and nothing you said before calling this. The card says the rest."}), False
         preview = None
         if name in PREVIEWED:
             # Asking without confirm only reads back what would go (server.delete_workout, remove_plan).
@@ -3038,7 +3038,7 @@ class Turn:
         await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending", **card})
         return tid, json.dumps({"status": "proposed", "summary": summary,
                                 "note": "Nothing has changed yet. The runner sees this on a card and taps Confirm or "
-                                        "Decline. Say in one short sentence what you proposed. No reason unless they asked for one. The card says the rest."}), False
+                                        "Decline. Say in one short sentence what you proposed. No reason unless they asked for one, and nothing you said before calling this. The card says the rest."}), False
 
 
     async def _propose_several(self, thread: int, tid: str, key: str, args: Mapping[str, Any], plan: Any) -> tuple[str, str, bool]:
@@ -3078,7 +3078,7 @@ class Turn:
                                     **({"diff": days} if days else {}), **({REVIEW_KEY: view} if view else {})})
         return tid, json.dumps({"status": "proposed", "summary": summary,
                                 "note": "Nothing has changed yet. The runner sees the whole list on one card and taps Confirm "
-                                        "or Decline for all of it. Say in one short sentence what you proposed. No reason unless they asked for one. The card says the rest."},
+                                        "or Decline for all of it. Say in one short sentence what you proposed. No reason unless they asked for one, and nothing you said before calling this. The card says the rest."},
                                ensure_ascii=False), False
 
 

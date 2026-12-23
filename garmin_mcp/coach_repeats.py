@@ -44,6 +44,7 @@ _YES = re.compile(
     r"s'il vous plaît|per favore|sounds good|let's do (?:it|that)|then))*\W*$", re.I)
 _OFFER = re.compile(r"\b(?:(?:do|would) you (?:want|like) me to|want me to|shall i|should i|i can (?:also )?(?:propose|check|look))\b", re.I)
 _OFFERED = re.compile(r"\b(?:I can|I could|I'll) (?:also )?(?:propose|move|swap|shift|skip|shorten|take|add|make|drop|change|put|set)\b", re.I)
+_BODY = re.compile(r"\b(?:legs?|feel|felt|feeling|tired|heavy|sore|stiff|exhausted|knackered|drained|slept|sleep|stress(?:ed|ful)?)\b", re.I)
 _LATER = re.compile(r"\b(?:check|look at|review|revisit|reassess|see how)\b.*\b(?:tomorrow(?!['’]s)|on (?:mon|tues|wednes|thurs|fri|satur|sun)day|"
                     r"(?:mon|tues|wednes|thurs|fri|satur|sun)day morning|in the morning|later (?:today|this week)|next week)\b", re.I)
 # A sentence that suggests doing something else is advice, even with a figure they know.
@@ -107,10 +108,15 @@ def note(message: str, replies: Sequence[str], pending: bool = False, sore: bool
                     "take the one you would recommend. If it left out the day, pick the best one. The card lets them change "
                     "their mind, so don't ask again.")
         return ""
+    if is_remark(message) and not reply_guard.asks_nothing(message) and _BODY.search(message):
+        return ("They are telling you how they feel. Answer in two or three short sentences: take it seriously, say what it "
+                "means for today's session, and end by asking the one thing about how they feel that would change your "
+                "advice. No readiness, no figures they have had, and no offer yet.")
     if is_remark(message):
         return ("They are telling you something, not asking. Answer that in one or two short sentences, like a coach who heard "
-                "it. No figures, no readiness, no session details, no food. If what they said clashes with the plan, suggest the one "
-                "change you would make, as a yes or no question naming the day. Otherwise no offer. If how they feel would change your "
+                "it. No figures, no readiness, no session details, no food or sleep advice. If what they said clashes with the plan, suggest the one "
+                "change you would make, as a yes or no question. The calendar holds days, not times, so it is a move to a day you "
+                "name, a shorter run or taking it off, never a time of day. Otherwise no offer. If how they feel would change your "
                 "advice and you don't know it, ask that one short question.")
     if not replies:
         return ""
@@ -171,6 +177,8 @@ class Trimmer:
             return "\n" if "\n" in end else ""
         self.started = True
         self.words += len(_words(text))
+        if self.on and len(_words(text)) >= MIN_WORDS:
+            self.said.append((_words(text), _numbers(text)))  # nor twice in one reply
         if self.carded():
             short = _CARD_TAIL.sub("", text.rstrip())
             if short != text.rstrip() and len(_words(short)) >= 3:
