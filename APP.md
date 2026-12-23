@@ -504,6 +504,10 @@ signed-in person (never a self-hosted `local` runner). Code in
   - *The native app's run debrief* (`coach_lines.py`, surface `run`, with its own
     hard limits) is a different surface and is unchanged. `coach_review.build` is
     its natural next input.
+- **Hard days on other weekdays.** `change_hard_days` takes the weekdays (hard, with the kind, and rest) and
+  `coach_days.py` works out the moves from the plan: whole weeks from the next Monday (or today, on a Monday), as many
+  as fit on one card of 8. The answer tells the model which weeks it covers, which are left (race weeks, too few days)
+  and any clash the days bring. Asked again once confirmed, it goes on from there. Counted by `coach_hard_days` (numbers only).
 - **One day's run changed.** `change_run_day` takes the whole new run for one planned day. Daash makes it a two-step
   `change_several` card (the new run goes on, then the old one comes off), so it can't be half confirmed, other days
   with the same workout stay as they are, and if the new run can't be put on its day the old one is kept. In the

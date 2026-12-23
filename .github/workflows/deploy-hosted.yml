@@ -148,6 +148,7 @@ jobs:
           python tests/chat_pilot_test.py
           python tests/coach_review_test.py
           python tests/coach_several_test.py
+          python tests/coach_days_test.py
           python tests/coach_direct_test.py
           python tests/coach_followups_test.py
           python scripts/coach_review_eval.py --check
@@ -244,6 +245,7 @@ jobs:
         run: |
           python tests/domain_test.py
           python scripts/domain_fixtures.py --check
+          python tests/purpose_test.py
           python tests/native_api_test.py
           python tests/native_week_extras_test.py
 
@@ -268,6 +270,7 @@ jobs:
           # Dec 18: the coach's take inside Today's Done today card and atop the run's page, the native app's words.
           node tests/app_run_take_test.js
           node tests/app_not100_test.js
+          node tests/app_purpose_test.js
           node tests/app_run_extra_test.js
           node tests/app_run_strides_test.js
           node tests/app_run_detail_test.js

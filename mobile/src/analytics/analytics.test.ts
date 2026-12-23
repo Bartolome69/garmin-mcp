@@ -21,6 +21,10 @@ describe('what goes to the server', () => {
     expect(serverPayload('coach_opened', {})).toBeNull();
     expect(serverPayload('app_opened', { source: 'somewhere else' })).toBeNull();
   });
+  it('run_purpose_seen carries a purpose the server knows, or none, and never a title', () => {
+    expect(serverPayload('run_purpose_seen', { kind: 'none', title: 'Tuesday with Sam' })).toEqual({ name: 'run_purpose_seen', properties: { kind: 'none' } });
+    expect(serverPayload('run_purpose_seen', { kind: 'Tuesday with Sam' })).toBeNull();
+  });
   it('anything else a caller adds is dropped, whatever it is', () => {
     const p = serverPayload('coach_opened', { entry: 'today', text: 'my knee hurts', hrv: 52, pace: '5:10', name: 'Jo' });
     expect(p).toEqual({ name: 'coach_opened', properties: { entry: 'today' } });

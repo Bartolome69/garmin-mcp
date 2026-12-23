@@ -22,8 +22,8 @@ function check(name, ok, detail) {
 const STARTERS = ["How did this week go?", "I'm short on time tomorrow, adjust", "Move my long run to Saturday"];
 const sse = (...events) => events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join("");
 
-async function open(browser, { chat, device = "iPhone 13", history = [], reply = null, build = null, pro = undefined, refuse = null, you = null, pilot = false }) {
-  const ctx = await browser.newContext({ ...devices[device], serviceWorkers: "block" });
+async function open(browser, { chat, device = "iPhone 13", history = [], reply = null, build = null, pro = undefined, refuse = null, you = null, pilot = false, locale = undefined }) {
+  const ctx = await browser.newContext({ ...devices[device], serviceWorkers: "block", ...(locale ? { locale } : {}) });
   await ctx.addInitScript(() => { localStorage.setItem("daash.access", "x"); localStorage.setItem("daash.refresh", "y"); });
   // Coach already known to be on (a returning runner): #/chat and #/coach open straight away.
   if (pilot) await ctx.addInitScript(() => { localStorage.setItem("daash.pilot", "1"); });
@@ -143,6 +143,41 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
     tabs = await page.$$eval("#tabs a", (as) => as.map((a) => a.textContent.trim()));
     check("five tabs fit on a phone", tabs.length === 5 && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     check("no page threw an error", !errors.length, errors);
+    await ctx.close();
+  }
+
+  // The box under a thumbs-down (Dec 23): it says who reads it, and words meant for Coach can go to Coach. Invented examples only.
+  console.log("the box under a thumbs-down");
+  for (const [locale, title, askWords, thanks] of [["en-GB", "What was wrong with this reply?", "Ask Coach this instead", "Thanks, that helps."],
+    ["ko-KR", "이 답변의 어떤 점이 아쉬웠나요?", "코치에게 요청하기", "고마워요. 도움이 돼요."]]) {
+    const history = [{ id: 1, role: "user", text: "How was my run?", status: "sent", at: 1 }, { id: 2, role: "assistant", text: "Even splits, steady heart rate.", status: "done", at: 2 }];
+    const { ctx, page, seen, errors } = await open(browser, { chat: true, history, locale });
+    page.setDefaultTimeout(8000);
+    await page.goto("http://localhost/app/#/plan");
+    await page.waitForTimeout(1000);
+    await page.click("#tabs a[href='#/chat']");
+    await page.click("[data-fb=down]");
+    await page.waitForSelector("form.reason");
+    const words = await page.textContent("form.reason");
+    check(`${locale}: it says what it is for, and has a way to Coach`, words.includes(title) && words.includes(askWords), words);
+    check(`${locale}: it fits the phone`, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth
+      && [...document.querySelectorAll(".reason-acts .pill")].every((b) => b.scrollWidth <= b.clientWidth && b.getBoundingClientRect().right <= window.innerWidth)));
+    await page.fill("form.reason textarea", " Move my tempo to Wednesday ");
+    await page.screenshot({ path: path.join(SHOTS, `chat-reason-${locale}.png`) });
+    await page.click("[data-reason-ask]");
+    await page.waitForTimeout(700);
+    check(`${locale}: Ask Coach sends the words as a message, not as feedback`, seen.sends.length === 1 && seen.sends[0].text === "Move my tempo to Wednesday"
+      && seen.sends[0].starter === false && seen.feedback.length === 1 && !seen.feedback[0].note && !(await page.$("form.reason")), JSON.stringify(seen));
+    await page.click('[data-fb=down][data-id="12"]');
+    await page.click("[data-reason-ask]");
+    check(`${locale}: with nothing typed it goes to Coach's own box`, seen.sends.length === 1 && await page.evaluate(() => document.activeElement.id === "chat-input"));
+    await page.click('[data-fb=up][data-id="12"]');
+    await page.click('[data-fb=down][data-id="12"]');
+    await page.fill("form.reason textarea", "Too long");
+    await page.click("form.reason [type=submit]");
+    await page.waitForTimeout(400);
+    check(`${locale}: Send feedback still sends the note`, seen.feedback.at(-1).note === "Too long" && (await page.textContent("#chat-log")).includes(thanks), JSON.stringify(seen.feedback));
+    check(`${locale}: no page threw an error`, !errors.length, errors);
     await ctx.close();
   }
 

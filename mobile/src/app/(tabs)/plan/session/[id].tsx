@@ -2,6 +2,7 @@ import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-route
 import { useEffect, useState } from 'react';
 import { Pressable } from 'react-native';
 
+import { track } from '../../../../analytics/analytics';
 import { DAYS, parseDate, weekday } from '../../../../domain/format';
 import { defaultEfforts, efforts } from '../../../../domain/paces';
 import { fromWorkout } from '../../../../features/builder/editor';
@@ -31,6 +32,9 @@ export default function SessionScreen() {
   const session = plan.shown ? findSession(plan.shown, id) ?? replacedBy(plan.shown, watch.ops, id) : null;
   const sid = session?.id ?? id;
   const op = watch.opFor(sid);
+  // run_purpose_seen: once for each session opened, not per render, and not for one already run.
+  const purposeLabel = session?.done ? null : session?.detail?.purposeLabel;
+  useEffect(() => { if (purposeLabel) track('run_purpose_seen', { kind: purposeLabel }); }, [id, purposeLabel]);
   const confirm = (p: Parameters<typeof watch.stage>[0]) => { watch.stage(p); router.push({ pathname: '/watch/confirm', params: { id: p.id } }); };
   // New targets, once sent, are what's on the watch: the steps go back to as planned.
   useEffect(() => { if (op?.batch.startsWith('adjust:')) setStep(0); }, [op?.batch]);

@@ -226,6 +226,7 @@ button.n100-ask { width: 100%; background: transparent; font: inherit; text-alig
 .strip-verdict { font-size: 14px; line-height: 1.45; padding: 0 6px 2px; text-wrap: pretty; }
 
 /* session */
+.purpose { gap: 6px; margin-top: 8px; }
 .why { font-size: 15px; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
 .size { font-size: 20px; font-weight: 600; letter-spacing: -0.015em; }
 .steps { padding: 4px 14px; }
@@ -1130,8 +1131,8 @@ body.desk[data-screen="chat"] main { padding-bottom: 120px; }
 .coach-card:hover { background: var(--hover); }
 .reason { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; max-width: 520px; }
 .reason textarea { resize: vertical; min-height: 56px; }
-.reason-chips { flex-wrap: wrap; gap: 8px; }
-.reason-chips .pill { flex: 0 0 auto; width: auto; height: 40px; padding: 0 14px; white-space: nowrap; }
+.reason-chips, .reason-acts { flex-wrap: wrap; gap: 8px; }
+.reason-chips .pill, .reason-acts .pill { flex: 0 0 auto; width: auto; height: 40px; padding: 0 14px; white-space: nowrap; }
 
 /* Back Daash (Dec 7): the card after a workout reaches the watch. Above the tab bar, closed with its ×. */
 .back-card { position: fixed; left: 12px; right: 12px; bottom: calc(92px + env(safe-area-inset-bottom)); max-width: 528px; margin: 0 auto; z-index: 19;

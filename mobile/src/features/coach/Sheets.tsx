@@ -99,15 +99,22 @@ export const WHY_NOTE_MAX = 1000;
  * After a thumbs-down: one chip for what was wrong (a single choice, the same word set the server keeps: REPLY_REASONS) and an
  * optional note. Send needs one or the other; Skip sends nothing more.
  */
-export function WhySheet({ onSend, onSkip }: { onSend: (reason: ReplyReason | null, note: string) => void; onSkip: () => void }) {
+export function WhySheet({ onSend, onAsk, canAsk = true, onSkip }: {
+  onSend: (reason: ReplyReason | null, note: string) => void;
+  /** What was typed was meant for the coach (Dec 23): it goes as a message, not as feedback. */
+  onAsk: (text: string) => void;
+  /** Off while a reply is still coming or the phone is offline: the words would be lost. */
+  canAsk?: boolean;
+  onSkip: () => void;
+}) {
   const { colors } = useTheme();
   const [chosen, setChosen] = useState<ReplyReason | null>(null);
   const [note, setNote] = useState('');
   const ready = chosen !== null || !!note.trim();
   return (
     <View testID="why-sheet" style={{ padding: 20, gap: 12 }}>
-      <Text variant="t20" accessibilityRole="header">What was wrong?</Text>
-      <Text variant="t12" tone="muted">Pick the one that fits best. It goes with this reply, to help the coach get better.</Text>
+      <Text variant="t20" accessibilityRole="header">What was wrong with this reply?</Text>
+      <Text variant="t12" tone="muted">Pick the one that fits best. This goes to Daash with the reply. The coach doesn’t see it.</Text>
       <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 }}>
         {REPLY_REASONS.map((t) => {
           const on = chosen === t.code;
@@ -126,7 +133,8 @@ export function WhySheet({ onSend, onSkip }: { onSend: (reason: ReplyReason | nu
         multiline maxLength={WHY_NOTE_MAX} placeholder="Anything else? Optional" placeholderTextColor={colors.muted}
         style={{ color: colors.text, fontSize: 15, fontFamily: BODY_FONT, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, minHeight: MIN_TOUCH + 4, maxHeight: 120,
           borderRadius: 16, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line }} />
-      <Button label="Send" kind="primary" testID="why-send" disabled={!ready} onPress={() => onSend(chosen, note.trim())} />
+      <Button label="Send feedback" kind="primary" testID="why-send" disabled={!ready} onPress={() => onSend(chosen, note.trim())} />
+      {note.trim() ? <Button label="Ask the coach this instead" testID="why-ask" disabled={!canAsk} onPress={() => onAsk(note.trim())} /> : null}
       <Button label="Skip" testID="why-skip" onPress={onSkip} />
     </View>
   );

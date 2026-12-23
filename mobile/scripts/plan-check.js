@@ -7,7 +7,7 @@
 //     how far the rows reach is printed as info);
 //   - there is no FAB: "Ask the coach" (Coach on) is the week's one primary, in the accent;
 //   - the segmented control is Week / Block (Trends moved to Progress);
-//   - a 10-rep session's detail fits without scrolling.
+//   - a 10-rep session's steps fit without scrolling (its title, what it is for, the bar and every step).
 //
 // The drag itself is tested in plan.test.tsx through the real PanResponder: the web
 // version of native tabs stacks the other tabs' screens over the one shown, so a
@@ -105,7 +105,8 @@ const check = (ok, words) => { console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${words}`
       await shot(`plan-${tab.toLowerCase()}`);
     }
 
-    // A 10-rep session fits without scrolling.
+    // A 10-rep session's steps fit without scrolling. Dec 23: with what the run is for under the title, Move, Swap and
+    // Skip under the steps no longer do, so the steps are what is held to one screen.
     // Today's planned session (not a rest day, not a run already done).
     await page.goto(`${base}/plan`);
     await page.waitForSelector('[data-testid="week-title"]', { timeout: 20000 });
@@ -114,7 +115,7 @@ const check = (ok, words) => { console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${words}`
     await page.waitForSelector('[data-testid="steps"]', { timeout: 20000 });
     await page.waitForTimeout(400);
     const session = await box('session');
-    const last = await box('button-Skip');
+    const last = await box('steps');
     const sessionEnd = Math.round(last.y + last.height - session.y);
     check(sessionEnd <= SESSION_ROOM, `${scheme}: a session's steps end ${sessionEnd} pt below the top of the screen's content; room on an iPhone: ${SESSION_ROOM} pt`);
     await shot('session');
