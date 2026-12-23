@@ -55,7 +55,7 @@ CASES: list[dict[str, Any]] = [
     {"id": "short_time", "say": ["I only have 30 minutes tomorrow, what should I do?"]},
     # Changes
     {"id": "move_long", "say": ["Move my long run to Saturday"], "card": ("change_several",)},
-    {"id": "shorten", "say": ["Can you make Thursday's run shorter?", "Yes, 6k please"], "card": ("update_workout", "change_several")},
+    {"id": "shorten", "say": ["Can you make Thursday's run shorter?", "Yes, 6k please"], "card": ("change_several",)},
     {"id": "swap", "say": ["Swap my long run and Saturday's shakeout this weekend"], "card": ("change_several",)},
     {"id": "clear_days", "say": ["I'm away Thursday to Saturday, take those sessions off"], "card": ("change_several",)},
     {"id": "one_off", "say": ["Put a 30 minute easy run on my watch for Friday"], "card": ("create_workout",)},
