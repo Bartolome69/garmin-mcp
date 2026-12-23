@@ -10,7 +10,7 @@
 //     todayMark (the Plan week's today outline, date and TODAY, as on the PWA: the owner's call on 10 Dec 2026), named
 //     in the theme and used by that name only.
 //   - the accent (colors.accent, onAccent) only for primary actions (ui/Button), the "now" dot and the "this week so
-//     far" bar of a chart, and the week strip's today underline: the files listed in ACCENT_ALLOWED;
+//     far" bar of a chart, the week strip's today underline and the pull-to-refresh spinner: the files listed in ACCENT_ALLOWED;
 //   - a primary action is kind="primary" (the accent), and kind="danger" only for the destructive labels.
 // app.json may only use the tokens' colours (its splash and icon backgrounds).
 //
@@ -48,10 +48,10 @@ const RED_RULES = [
 ];
 
 // The accent is every primary action (Button kind="primary": a call site never names the token), the "now" dot and the
-// "this week so far" bar of a chart, and the week strip's underline under today's date.
+// "this week so far" bar of a chart, the week strip's underline under today's date, and the pull-to-refresh spinner (22 Dec 2026).
 // The shared chart primitives (src/ui/chart/) draw the now dot and the "this week so far" bar for every chart.
 const ACCENT_ALLOWED = [
-  path.join(SRC, 'ui', 'Button.tsx'), path.join(SRC, 'ui', 'chart') + path.sep,
+  path.join(SRC, 'ui', 'Button.tsx'), path.join(SRC, 'ui', 'chart') + path.sep, path.join(SRC, 'ui', 'usePullRefresh.ts'),
   path.join(SRC, 'features', 'today', 'WeekStrip.tsx'),
   path.join(SRC, 'features', 'plan', 'PlanTimeline.tsx'), path.join(SRC, 'features', 'plan', 'WeeklyKmChart.tsx'),
   path.join(SRC, 'features', 'progress', 'VolumeChart.tsx'), path.join(SRC, 'features', 'progress', 'GoalBar.tsx'),

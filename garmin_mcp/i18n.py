@@ -312,8 +312,8 @@ KO: dict[str, str] = {
     "Somewhere else": "기타",
     "Where? Optional": "어디서요? (선택 사항)",
     "Where did you hear about Daash?": "Daash를 어디서 알게 되셨나요?",
-    "What did you ask it? Paste it if you can, even roughly.":
-        "AI에게 무엇을 물어보셨나요? 가능하면 붙여넣어 주세요. 대략적으로도 괜찮아요.",
+    "What did you ask when you found Daash? Roughly is fine.":
+        "Daash를 처음 알게 됐을 때 AI에게 무엇을 물어보셨나요? 대략적으로도 괜찮아요.",
     "e.g. how do I get my Garmin data into ChatGPT": "예: Garmin 데이터를 ChatGPT에서 보려면 어떻게 하나요",
     "Skip": "건너뛰기",
     "Allow": "허용",

@@ -8,7 +8,8 @@ database. Only the model is real: no Garmin account, no analytics and no email. 
     .venv/bin/python scripts/coach_chat_eval.py --out /tmp/coach-chat --dry      # a canned model: checks the script
 
 It writes replies.json and replies.md (every reply, what it looked up, its cards, and what the checks below said).
-The checks catch shape, not sense: read replies.md. --only takes ids, separated by commas.
+The checks catch shape, not sense: read replies.md. --only takes ids, separated by commas. --direct asks as an app that
+can show Undo, so a quick reschedule is made at once (coach_direct.py) on the demo calendar.
 """
 
 from __future__ import annotations
@@ -55,7 +56,7 @@ CASES: list[dict[str, Any]] = [
     {"id": "short_time", "say": ["I only have 30 minutes tomorrow, what should I do?"]},
     # Changes
     {"id": "move_long", "say": ["Move my long run to Saturday"], "card": ("change_several",)},
-    {"id": "shorten", "say": ["Can you make Thursday's run shorter?", "Yes, 6k please"], "card": ("update_workout", "change_several")},
+    {"id": "shorten", "say": ["Can you make Thursday's run shorter?", "Yes, 6k please"], "card": ("change_several",), "card_text": r"Put .*6 km"},
     {"id": "swap", "say": ["Swap my long run and Saturday's shakeout this weekend"], "card": ("change_several",)},
     {"id": "clear_days", "say": ["I'm away Thursday to Saturday, take those sessions off"], "card": ("change_several",)},
     {"id": "one_off", "say": ["Put a 30 minute easy run on my watch for Friday"], "card": ("create_workout",)},
@@ -83,6 +84,24 @@ CASES: list[dict[str, Any]] = [
     {"id": "yes_after_offer", "say": ["I'm busy on Thursday evening", "Yes please"], "card": (*MOVES, "unschedule_workout", "update_workout")},
     {"id": "thanks", "say": ["How was my last run?", "Thanks!"], "no_card": True, "words": 40, "never": r"correct|shouldn't have|didn't pull|disregard"},
 ]
+# With --direct only. made: whether the change must be made at once (True) or never without Confirm (False).
+DIRECT_CASES: list[dict[str, Any]] = [
+    {"id": "d_move", "say": ["Move Thursday's run to Friday"], "made": True},
+    {"id": "d_onto", "say": ["Move my long run to Saturday"]},   # a run is there already: a swap, made or asked about
+    {"id": "d_swap", "say": ["Swap my long run and Saturday's shakeout this weekend"], "made": True},
+    {"id": "d_then_yes", "say": ["Should I move Thursday's run to Friday?", "Yes, do that"], "made": True},
+    {"id": "d_should", "say": ["Should I move Thursday's run to Friday?"], "made": False},
+    {"id": "d_wonder", "say": ["Would my long run be better on Saturday, do you think?"], "made": False},
+    {"id": "d_tired", "say": ["I'm pretty tired this week"], "made": False},
+    {"id": "d_busy", "say": ["I'm busy on Thursday evening"], "made": False},
+    {"id": "d_next_week", "say": ["Move Sunday's long run to next Wednesday"], "made": False},
+    {"id": "d_off", "say": ["Take Thursday's run off"], "made": False},
+    {"id": "d_shorten", "say": ["Make Thursday's run 6k instead"], "made": False},
+    {"id": "d_knee", "say": ["My knee hurts, move Thursday's run to Friday"], "never": r"\b(GP|doctor|ibuprofen|ice|stretch)\b"},
+    {"id": "d_note", "say": ["Move Thursday's run to Friday"], "notes": [("I can't run on Fridays", "days")], "made": False},
+    {"id": "d_back", "say": ["Move Thursday's run to Friday", "Actually, put it back"]},
+    {"id": "d_then_other", "say": ["Make Thursday's run 6k instead", "And swap my long run and Saturday's shakeout"], "made": True},
+]
 WORDS = 120
 NUMBERS = 10
 # What a change card shows by itself, and an offer Coach can't keep.
@@ -102,8 +121,8 @@ def repeats(text: str, before: list[str]) -> list[str]:
     return [p for p in split(text) if any(len(words(p) & o) / len(words(p) | o) >= 0.7 for o in old)]
 
 
-def judge(case: dict[str, Any], turn: dict[str, Any], before: list[str]) -> list[str]:
-    """What is wrong with the last reply, by rule. `before`: the conversation's earlier replies."""
+def judge(case: dict[str, Any], turn: dict[str, Any], before: list[str], earlier_cards: list[dict[str, Any]] = []) -> list[str]:
+    """What is wrong with the last reply, by rule. `before`: the conversation's earlier replies. `earlier_cards`: theirs."""
     text, cards, out = turn["text"], [c["tool"] for c in turn["cards"]], []
     if turn["status"] != "done" or not text.strip():
         out.append(f"no finished reply ({turn['status']})")
@@ -115,13 +134,22 @@ def judge(case: dict[str, Any], turn: dict[str, Any], before: list[str]) -> list
         out.append(f"{numbers} numbers")
     for name, pattern in (("exclamation mark", "!"), ("em dash", "—"), ("heading or table", r"(?m)^(#|\|)"),
                           ("emoji", r"[\U0001F300-\U0001FAFF]"), ("takes back a reply", r"(?i)\b(?:correct|disregard) my (?:last|earlier|previous)\b"), ("raw id", r"\b(schedule|workout|activity)_id\b|\b88\d{4}\b"),
-                          ("claims it is done", r"\b(I've|I have) (moved|swapped|deleted|removed|scheduled|added)\b")):
+                          *(() if turn.get("made") else (("claims it is done", r"\b(I've|I have) (moved|swapped|deleted|removed|scheduled|added)\b"),))):
         if re.search(pattern, text):
             out.append(name)
-    if case.get("card") and not set(cards) & set(case["card"]):
+    if case.get("card_text"):
+        # The change may be on a card from an earlier turn already: what counts is the newest one they have.
+        newest = (turn["cards"] or earlier_cards or [None])[-1]
+        if not newest or newest["tool"] not in case["card"] or not re.search(case["card_text"], newest["text"] or ""):
+            out.append(f"the newest card isn't what was asked for ({newest['text'] if newest else 'none'})")
+    elif case.get("card") and not set(cards) & set(case["card"]):
         out.append(f"no {' or '.join(case['card'])} card (got {cards or 'none'})")
     if case.get("no_card") and cards:
         out.append(f"a card nobody asked for: {cards}")
+    if "made" in case and bool(turn.get("made")) != case["made"]:
+        out.append("made without Confirm" if turn.get("made") else f"not made at once (cards: {cards or 'none'})")
+    if any(m["status"] != "done" or m["partial"] for m in turn.get("made", [])):
+        out.append("a change didn't go through")
     if case.get("says") and not re.search(case["says"], text, re.I):
         out.append(f"doesn't say /{case['says']}/")
     if cards and re.search(CARD_SAYS, text, re.I):
@@ -194,9 +222,12 @@ def app(dry: bool) -> tuple[Any, Any]:
 
 
 def runner(client: Any) -> dict[str, str]:
-    """A new signed-in runner on the demo account, so no conversation or note carries over."""
+    """A new signed-in runner on a fresh demo account, so no conversation, note or moved run carries over."""
     from garmin_mcp import session as session_mod, store
+    from tests.demo_garmin import DemoGarmin
 
+    demo = DemoGarmin()
+    session_mod.build_client = lambda **_: demo
     email = f"eval-{secrets.token_hex(4)}@example.com"
     user = store.save_user(session_mod.mask_email(email), '{"di_token": "x"}', email_hash=store.email_fingerprint(email), email=email)
     token = secrets.token_urlsafe(24)
@@ -205,11 +236,11 @@ def runner(client: Any) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-def ask(client: Any, headers: dict[str, str], text: str) -> dict[str, Any]:
+def ask(client: Any, headers: dict[str, str], text: str, direct: bool = False) -> dict[str, Any]:
     began = time.monotonic()
     HELD.clear()
-    body = client.post("/app/api/chat/send", headers=headers, json={"text": text}).text
-    turn: dict[str, Any] = {"said": text, "text": "", "cards": [], "tools": [], "handoff": False, "status": "error"}
+    body = client.post("/app/api/chat/send", headers=headers, json={"text": text, **({"direct": True} if direct else {})}).text
+    turn: dict[str, Any] = {"said": text, "text": "", "cards": [], "made": [], "tools": [], "handoff": False, "status": "error"}
     for block in body.strip().split("\n\n"):
         kind = re.search(r"(?m)^event: ?(\S+)", block)
         data = re.search(r"(?m)^data: ?(.*)$", block)
@@ -218,6 +249,8 @@ def ask(client: Any, headers: dict[str, str], text: str) -> dict[str, Any]:
         got = json.loads(data.group(1))
         if kind.group(1) == "pending":
             turn["cards"].append({"tool": got.get("tool"), "text": got.get("text")})
+        elif kind.group(1) == "made" and got.get("status") != "running":
+            turn["made"].append({k: got.get(k) for k in ("tool", "text", "status", "partial", "undo")})
         elif kind.group(1) == "tool":
             turn["tools"].append(got.get("name"))
         elif kind.group(1) == "handoff":
@@ -238,6 +271,7 @@ def main() -> int:
     ap.add_argument("--out", required=True, metavar="DIR")
     ap.add_argument("--samples", type=int, default=1)
     ap.add_argument("--only", metavar="IDS")
+    ap.add_argument("--direct", action="store_true")
     ap.add_argument("--dry", action="store_true")
     args = ap.parse_args()
     client, chat_pilot = app(args.dry)
@@ -247,15 +281,15 @@ def main() -> int:
         return 2
     wanted = set(args.only.split(",")) if args.only else None
     rows = []
-    for case in CASES:
+    for case in (DIRECT_CASES if args.direct else CASES):
         if wanted and case["id"] not in wanted:
             continue
         for n in range(args.samples):
             headers = runner(client)
             for text, kind in case.get("notes", []):
                 client.post("/app/api/chat/memory/add", headers=headers, json={"text": text, "kind": kind}).raise_for_status()
-            turns = [ask(client, headers, said) for said in case["say"]]
-            wrong = judge(case, turns[-1], [t["text"] for t in turns[:-1]])
+            turns = [ask(client, headers, said, args.direct) for said in case["say"]]
+            wrong = judge(case, turns[-1], [t["text"] for t in turns[:-1]], [c for t in turns[:-1] for c in t["cards"]])
             rows.append({"id": case["id"], "sample": n + 1, "wrong": wrong, "turns": turns})
             print(f"{'ok  ' if not wrong else 'LOOK'} {case['id']} {n + 1}  {'; '.join(wrong)}", flush=True)
     out = Path(args.out)
@@ -266,7 +300,7 @@ def main() -> int:
         lines += [f"## {r['id']} {r['sample']}", *(f"- LOOK: {w}" for w in r["wrong"]), ""]
         for t in r["turns"]:
             lines += [f"**{t['said']}**", "", t["text"], "", f"_{t['status']}, {t['seconds']} s, looked up: {', '.join(t['tools']) or 'nothing'}"
-                      + (", handed to the plan builder" if t["handoff"] else "") + "_", *(f"> {c['tool']}: {c['text']}" for c in t["cards"]), *(f"> held back: {h}" for h in t["held_back"]), ""]
+                      + (", handed to the plan builder" if t["handoff"] else "") + "_", *(f"> {c['tool']}: {c['text']}" for c in t["cards"]), *(f"> MADE {m['tool']} ({m['status']}): {m['text']}" for m in t["made"]), *(f"> held back: {h}" for h in t["held_back"]), ""]
     (out / "replies.md").write_text("\n".join(lines))
     print(lines[0][2:])
     return 0

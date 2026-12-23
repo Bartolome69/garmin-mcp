@@ -26,7 +26,7 @@ import threading
 import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Awaitable, Mapping
 from urllib.parse import quote
 
 from starlette.requests import Request
@@ -38,6 +38,7 @@ from . import gate as gate_mod
 from . import plan as plan_mod
 from . import server as server_mod
 from . import share as share_mod
+from . import timing
 from .formatting import drop_empty
 from .bounded import BoundedDict
 from .server import mcp
@@ -3081,6 +3082,15 @@ def _came_from(request: Request) -> str | None:
     return found if _FROM.fullmatch(found) else None
 
 
+def _looking_at(request: Request) -> date:
+    """The day a screen is about: a session's own, a day of the week Plan is on, else today."""
+    day = request.path_params.get("day") or request.query_params.get("week") or request.query_params.get("start")
+    try:
+        return date.fromisoformat(str(day))
+    except ValueError:
+        return clock.today()
+
+
 def _safe(handler):
     """An app route that answers a readable error instead of crashing, and logs why."""
     import functools
@@ -3092,12 +3102,17 @@ def _safe(handler):
         path = request.url.path[len(API_PREFIX):]
         screen = (path[len("v1/"):] if path.startswith("v1/") else path).split("/")[0]
         started = time.monotonic()
+        timed = timing.start()
         pulled = request.method == "GET" and request.headers.get("x-daash-fresh") == "1"
         if pulled:
             # Pulled down to refresh (Nov 13): the person asked for Garmin's
             # latest, so nothing remembered from earlier reads answers for it.
+            # Dec 22: but for the plan's workouts and months away from the week
+            # on screen, 40-odd reads that were most of the wait. Those are read
+            # again right behind the answer, for the next look.
             from . import garmin_cache, session as session_mod
-            session_mod.session.forget()
+            session_mod.session.pulled()
+            server_mod.PULLED.set(_looking_at(request))
             # And the stored copy of today's activity list (Dec 17): a run synced in the last
             # 15 minutes must show, and tick its session, on the pull.
             garmin_cache.forget_recent(session_mod.current_session().owner)
@@ -3115,15 +3130,18 @@ def _safe(handler):
             # How long the screen waited for Daash, and on its own thread: the
             # account lookups are reads a screen shouldn't wait for.
             from . import official
+            seconds = time.monotonic() - started
             seen = drop_empty({"screen": screen, "layout": _layout(request), "home_screen": _home(request),
                                "ok": response.status_code < 400,
-                               "seconds": round(time.monotonic() - started, 2), "from": _came_from(request),
+                               "seconds": round(seconds, 2), "from": _came_from(request),
                                # Nov 15: the same word under the name the setup funnel uses.
                                "source": _came_from(request),
                                # Nov 16: which link of the weekly email opened it.
                                "link": _came_link(request),
                                "utm_source": "weekly_email" if _came_from(request) == "weekly_email" else None,
                                "pulled": pulled or None})
+            # Dec 23: and where a slow one's time went.
+            seen.update(timing.figures(timed, seconds))
             threading.Thread(target=_track, args=("app_viewed", seen, official.current()), daemon=True).start()
             if str(seen.get("from") or "").startswith("push_"):
                 # push_opened (Nov 13): a notification tapped. Only the first
@@ -3216,6 +3234,14 @@ def _source_name() -> str:
     return "Garmin"
 
 
+async def _with_device(screen: Awaitable[Any]) -> Any:
+    """A screen's answer, with the watch _credited names read beside it, not after it (Dec 22)."""
+    body, _ = await asyncio.gather(screen, server_mod._last_device(), return_exceptions=True)
+    if isinstance(body, BaseException):
+        raise body
+    return body
+
+
 async def _credited(body: Any, crew: bool = False) -> Any:
     """A screen's answer with Garmin's credit, "Garmin [device model]", for its
     title: the watch last used, or "Garmin" alone for a crew's runs, which come
@@ -3243,7 +3269,8 @@ async def api_session(request: Request) -> Response:
     day = _day(request)
     if not day:
         return _json({"error": "A date like 2026-11-03."}, 400)
-    return _json(await _credited(await session_payload(day, _schedule_id(request))))
+    await server_mod.one_screen()
+    return _json(await _credited(await _with_device(session_payload(day, _schedule_id(request)))))
 
 
 @mcp.custom_route(API_PREFIX + "run/{activity_id}", methods=["GET"])
@@ -3253,6 +3280,7 @@ async def api_run(request: Request) -> Response:
     # Garmin's ids are numbers; an Intervals.icu account's runs keep Intervals.icu's "i" and digits.
     if not (raw.isdigit() or (re.fullmatch(r"i\d+", raw) and server_mod._on_intervals())):
         return _json({"error": "An activity id."}, 400)
+    await server_mod.one_screen()
     return _json(await run_payload(activity_key(raw)))
 
 
@@ -3260,7 +3288,8 @@ async def api_run(request: Request) -> Response:
 @_safe
 async def api_plan(request: Request) -> Response:
     week = request.query_params.get("week")
-    return _json(await _credited(await plan_payload(week if week and _DAY_RE.match(week) else None)))
+    await server_mod.one_screen()
+    return _json(await _credited(await _with_device(plan_payload(week if week and _DAY_RE.match(week) else None))))
 
 
 @mcp.custom_route(API_PREFIX + "crew", methods=["GET"])

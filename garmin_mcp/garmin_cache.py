@@ -414,7 +414,8 @@ def stats() -> dict[str, int]:
 # long plan. Those two are now saved here as they are read, and a new session
 # starts from them (session.recall). They carry the time they were read, so a
 # caller that needs a fresh answer still asks Garmin (server._saved_for).
-# Anything written through Daash, and a pull to refresh, drops them.
+# Anything written through Daash drops them; a pull to refresh reads them again
+# behind its answer (session.pulled).
 
 SAVED_S = 7 * 86400
 _SAVED_KINDS = {"workout": "plan", "calendar": "calendar"}

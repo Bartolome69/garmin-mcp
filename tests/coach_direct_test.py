@@ -117,6 +117,20 @@ def main() -> None:
     check("half made: claiming all of it is held", shown("I've swapped them.", status="done_unverified", partial=True) == ("", reply_guard.PART_MADE_LINE))
     check("not read back: says to check", "couldn't confirm" in str(shown("I've moved it.", status="done_unverified")[1]))
 
+    # An earlier card still waits (a new distance), and this reply made a move.
+    def beside(text: str, status: str, asked: str = "Move it to Friday") -> tuple[str, str | None, bool]:
+        g = reply_guard.StreamGuard()
+        g.pending, g.card, g.asked = True, "Put Easy 6 km in place of Easy 8 km on Thursday 10 Sep", asked
+        g.made("move_session", status)
+        g.card += "\nMoved Tempo from Wednesday 9 Sep to Friday 11 Sep"
+        return g.feed(text) + g.flush(), g.closing(), g.made_up
+    said = "I've put your tempo on Friday."
+    check("beside a waiting card, the move that was made can be said", beside(said, "done") == (said, None, False), str(beside(said, "done")))
+    got = beside("I've moved it to Friday.", "done_unverified")
+    check("and one not read back is never called missing, or asked for again", "couldn't confirm" in str(got[1]) and not got[2], str(got))
+    got = beside("I've proposed 5 km for that day.", "done", "Move it to Friday and make Thursday 5 km")
+    check("but a new distance claimed with it is held", got == ("", reply_guard.MADE_LINE, False), str(got))
+
     print("\nall checks passed" if not FAILED else f"\n{len(FAILED)} failed: {FAILED}")
     sys.exit(1 if FAILED else 0)
 

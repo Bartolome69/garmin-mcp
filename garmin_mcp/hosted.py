@@ -4739,7 +4739,7 @@ def _heard_fields(chosen: str = "", example: str = "") -> str:
           <div class=chips>{"".join(f'<label class=chip><input type=radio name=heard value="{v}"{" checked" if v == chosen else ""}><span>{T(label)}</span></label>' for v, label in HEARD_FROM)}</div>
           <div class=where><input name=heard_where maxlength={HEARD_WHERE_LONGEST} autocomplete=off placeholder="{T('Where? Optional')}" aria-label="{T('Where did you hear about Daash?')}"></div>
           <div class=ask id=ask>
-            <label for=ai_prompt>{T('What did you ask it? Paste it if you can, even roughly.')} <span style="opacity:.7">{T('Optional')}</span></label>
+            <label for=ai_prompt>{T('What did you ask when you found Daash? Roughly is fine.')} <span style="opacity:.7">{T('Optional')}</span></label>
             <textarea id=ai_prompt name=ai_prompt rows=3 maxlength={heard_mod.PROMPT_LONGEST} autocomplete=off placeholder="{html.escape(example or T('e.g. how do I get my Garmin data into ChatGPT'), quote=True)}"></textarea>
             <button type=button class=skip id=ask-skip>{T('Skip')}</button>
           </div>
@@ -7518,6 +7518,7 @@ def heartbeat_once(figures: Mapping[str, Any] | None = None) -> dict[str, Any]:
         "cache_misses_1m": minute.get("cache_misses", 0),
         "garmin_calls_1m": minute.get("garmin_calls", 0),
         "garmin_timeouts_1m": minute.get("garmin_timeouts", 0),
+        "garmin_retries_1m": minute.get("garmin_retries", 0),
         "garmin_429s_1m": minute.get("garmin_429s", 0),
         "signin_waits_1m": minute.get("signin_waits", 0),
         "tool_calls_1m": minute.get("tool_calls", 0),

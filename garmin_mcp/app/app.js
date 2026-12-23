@@ -6670,7 +6670,7 @@ document.addEventListener("visibilitychange", () => {
 // phone can), and letting go spins the ring while Garmin's latest comes in,
 // then shows a check and springs back. The browser's own pull (Chrome's reload)
 // is held off by overscroll-behavior in the CSS.
-const PULL_AT = 72, PULL_MAX = 128, PULL_LEAST_MS = 650;
+const PULL_AT = 72, PULL_MAX = 128, PULL_LEAST_MS = 450, PULL_DONE_MS = 260;
 function pullToRefresh() {
   const ring = document.createElement("div");
   ring.id = "ptr";
@@ -6733,7 +6733,7 @@ function pullToRefresh() {
     await new Promise((ok) => setTimeout(ok, Math.max(0, PULL_LEAST_MS - (Date.now() - began))));
     ring.classList.add("done");
     live.textContent = "Up to date";
-    await new Promise((ok) => setTimeout(ok, 420));
+    await new Promise((ok) => setTimeout(ok, PULL_DONE_MS));
     place(0, true);
     setTimeout(() => { ring.classList.remove("spin", "done", "armed"); busy = false; }, 500);
   };

@@ -22,10 +22,18 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, Callable
 
-from . import garmin_cache, tracing
+from . import garmin_cache, telemetry, timing, tracing
 from .gate import GateError, gate, http_status, signins
 
 log = logging.getLogger(__name__)
+
+
+def _seconds(name: str, default: float) -> float:
+    try:
+        return max(0.5, float(os.environ.get(name, default)))
+    except ValueError:
+        return default
+
 
 # Remembered answers per session. Past this many the one remembered longest
 # ago goes (Nov 25: least recently written, not the whole lot at once).
@@ -187,6 +195,56 @@ def cap_refreshes(client: Any) -> None:
         inner._refresh_session = capped
 
 
+# Dec 23: about 0.2 s is usual for a Garmin request, but some took 15.2: garminconnect gives a request one
+# timeout of 15 s, which is also how long it waits to connect to each of Garmin's addresses in turn, so one
+# address that doesn't answer cost 15 s before the next was tried. Connecting takes well under a second.
+CONNECT_S = _seconds("GARMIN_CONNECT_TIMEOUT_S", 2.0)
+# A read that connected and then hears nothing is asked again after this long, once, with the full time.
+READ_S = _seconds("GARMIN_READ_TIMEOUT_S", 8.0)
+FULL_READ_S = 15.0
+# One activity can honestly take Garmin over 10 s, and asking again would only start it over.
+_SLOW_READS = "/activity-service/activity/"
+
+
+def give_up_sooner(client: Any) -> None:
+    """Shorter waits on a stuck request to Garmin, and one more try.
+
+    A connection never made is tried again whatever the request was: Garmin
+    hasn't seen it. One made and then silent is tried again only for a read,
+    since a write may have gone through. Only this client's method is wrapped;
+    a client without it (an older garminconnect, a test double) is left as it is.
+    """
+    inner = getattr(client, "client", None)
+    send = getattr(inner, "_run_request", None)
+    if not callable(send) or getattr(send, "_gives_up", False):
+        return
+    from requests.exceptions import ConnectTimeout, ReadTimeout
+
+    def patient(method: str, path: str, **kwargs: Any) -> Any:
+        private = tuple(n for n in (getattr(client, "display_name", None), getattr(client, "full_name", None))
+                        if isinstance(n, str) and n)
+        with timing.part("garmin", f"{method.upper()} {tracing.path_name(path, private)}"):
+            if "timeout" in kwargs:
+                return send(method, path, **kwargs)
+            read = method.upper() == "GET"
+            first = READ_S if read and _SLOW_READS not in f"/{path.lstrip('/')}" else FULL_READ_S
+            try:
+                return send(method, path, **kwargs, timeout=(CONNECT_S, first))
+            except (ConnectTimeout, ReadTimeout) as exc:
+                if not isinstance(exc, ConnectTimeout) and (not read or first >= FULL_READ_S):
+                    raise
+                telemetry.count("garmin_retries")
+                screen = timing.current()
+                if screen is not None:
+                    screen.retried()
+                log.info("Garmin request stuck (%s); trying it once more", type(exc).__name__)
+                return send(method, path, **kwargs, timeout=(CONNECT_S * 2, FULL_READ_S))
+
+    patient._gives_up = True  # type: ignore[attr-defined]
+    with contextlib.suppress(Exception):
+        inner._run_request = patient
+
+
 def build_client(
     *,
     prompt_mfa: Callable[[], str],
@@ -213,6 +271,7 @@ def build_client(
         prompt_mfa=prompt_mfa,
     )
     tracing.watch(client)
+    give_up_sooner(client)
     with contextlib.suppress(TypeError):
         _LIVE_CLIENTS.add(client)
     return client
@@ -297,6 +356,9 @@ class GarminSession:
         self._recall_lock = threading.Lock()
         self._recalled = False
         self._refreshing: set[Any] = set()
+        # When the person last pulled to refresh: what was read before then is only
+        # good for a caller that takes saved copies (pulled).
+        self._pulled_at = float("-inf")
         self._client: Any = None
         self._source: str | None = None
         self._connected_at: float | None = None
@@ -339,7 +401,7 @@ class GarminSession:
             #
             # Dec 13: a few at a time (gate.SignInCap), so a restart's burst
             # of first calls doesn't all sign in to Garmin at once.
-            with signins.slot():
+            with timing.part("signin"), signins.slot():
                 client.login(tokenstore=tokenstore)
         except GarminMFARequired:
             raise
@@ -495,9 +557,12 @@ class GarminSession:
         person's answers are never another's.
         """
         hit = self._memo.get(key)
-        if hit is not None and time.monotonic() - hit[0] < ttl:
+        if hit is not None and self._good(hit, ttl):
             return hit[1]
         return self._fetch(key, fn)
+
+    def _good(self, hit: tuple[float, Any], ttl: float) -> bool:
+        return time.monotonic() - hit[0] < ttl and (hit[0] >= self._pulled_at or ttl >= garmin_cache.SAVED_S)
 
     def _fetch(self, key: Any, fn: Callable[[Any], Any]) -> Any:
         """run(fn), its answer kept here and, for a workout or a calendar month, saved."""
@@ -517,7 +582,9 @@ class GarminSession:
                 return
             self._recalled = True
             forgotten, now, wall = self._forgotten, time.monotonic(), time.time()
-            for key, value, read_at in garmin_cache.saved(self._owner):
+            with timing.part("saved"):
+                kept = garmin_cache.saved(self._owner)
+            for key, value, read_at in kept:
                 if forgotten != self._forgotten:
                     return
                 if key not in self._memo:
@@ -525,13 +592,17 @@ class GarminSession:
 
     def refresh_later(self, key: Any, older_than: float, fn: Callable[[Any], Any]) -> None:
         """Read key again in the background if what's remembered is older than
-        this many seconds: this answer goes out now, the next one is current."""
+        this many seconds, or from before the last pull to refresh: this answer
+        goes out now, the next one is current."""
         hit = self._memo.get(key)
-        if hit is None or time.monotonic() - hit[0] < older_than or key in self._refreshing:
+        if hit is None or key in self._refreshing:
+            return
+        if time.monotonic() - hit[0] < older_than and hit[0] >= self._pulled_at:
             return
         self._refreshing.add(key)
 
         def read() -> None:
+            timing.leave()
             try:
                 if self._client is not None and gate.cooling(self._owner or "local") <= 0:
                     self._fetch(key, fn)
@@ -552,13 +623,26 @@ class GarminSession:
     def knows(self, key: Any, ttl: float) -> bool:
         """Whether an answer under key is remembered and still fresh, without fetching it."""
         hit = self._memo.get(key)
-        return hit is not None and time.monotonic() - hit[0] < ttl
+        return hit is not None and self._good(hit, ttl)
+
+    def pulled(self) -> None:
+        """Pull to refresh (Dec 22): drop everything remembered but the plan's
+        workouts and calendar months. Reading all of those again took most of a
+        pull. They stay for a caller that takes saved copies, which reads what is
+        on screen now (server._plan_answer) and the rest behind the answer
+        (refresh_later); for any other caller they are out of date."""
+        self._forgotten += 1  # a read already on its way came before the pull
+        self._pulled_at = time.monotonic()
+        for key in list(self._memo):
+            if garmin_cache.saved_kind(key) is None:
+                self._memo.pop(key, None)
 
     def forget(self) -> None:
         """Drop everything remembered, saved copies too, after anything that
-        writes to Garmin and on a pull to refresh."""
+        writes to Garmin."""
         self._forgotten += 1
         self._recalled = True  # what was saved before now is out of date
+        self._pulled_at = float("-inf")  # nothing is left from before a pull
         self._memo.clear()
         garmin_cache.drop_saved(self._owner)
 
@@ -665,6 +749,9 @@ class _ActiveSession:
 
     def refresh_later(self, key: Any, older_than: float, fn: Callable[[Any], Any]) -> None:
         self._target().refresh_later(key, older_than, fn)
+
+    def pulled(self) -> None:
+        self._target().pulled()
 
     def forget(self) -> None:
         self._target().forget()

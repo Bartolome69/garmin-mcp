@@ -135,9 +135,33 @@ def main() -> None:
         entry = next(i for i in DEMO.scheduled
                      if (int(i["date"][:4]) - now.year) * 12 + int(i["date"][5:7]) - now.month not in (0, 1))
         far = entry["date"]
+        look(WEB)
+        settle()
+        later.clear()
+        session_mod.GarminSession.refresh_later = lambda self, *args: later.append((self, args))
         look(WEB, fresh=True)
-        check("a pull reads the calendar and the workouts from Garmin again",
-              count("get_scheduled_workouts") == cold_months and count("get_workout_by_id") > 20)
+        week = {i["workoutId"] for i in DEMO.scheduled if i.get("workoutId")
+                and now.isoformat() <= i["date"][:10] <= date.fromordinal(training_plan.monday_of(now).toordinal() + 6).isoformat()}
+        read = {r[1] for r in READS if r[0] == "get_workout_by_id"}
+        check("a pull waits for this month and the next, not the whole calendar", count("get_scheduled_workouts") == 2, str(READS))
+        check("and for what's left of this week's workouts, not the plan's", week <= read and len(read) <= len(week) + 4,
+              f"{week} {read}")
+        check("and for the activities", count("get_activities_by_date") >= 1)
+        check("every other month and workout is left to read behind it",
+              len({args[0] for _, args in later if args[0][0] == "calendar"}) == cold_months - 2
+              and len({args[0] for _, args in later if args[0][0] == "workout"}) > 20, str(len(later)))
+        later.clear()
+        look(f"/app/api/plan?week={far[:10]}", fresh=True)
+        check("Plan pulled on a far week reads that week's month now",
+              ("get_scheduled_workouts", int(far[:4]), int(far[5:7])) in READS and count("get_scheduled_workouts") <= 4, str(READS))
+        check("and the screen counts as one of the person's requests", max(OWNERS_REQUESTS) == 1, str(max(OWNERS_REQUESTS)))
+        session_mod.GarminSession.refresh_later = refresh_later
+        READS.clear()
+        look(WEB, fresh=True)
+        settle()
+        check("and behind the answer they are read", count("get_scheduled_workouts") == cold_months and count("get_workout_by_id") > 20,
+              f"{count('get_scheduled_workouts')} {count('get_workout_by_id')}")
+        settle()
         overnight()
         seen: dict = {}
         real = server.training_plan.calendar_items
@@ -158,6 +182,18 @@ def main() -> None:
         server.training_plan.calendar_items = real
         check("an edit made in the Garmin app to a far month shows by the look after", not behind and current,
               f"{far} {behind} {current}")
+        entry["title"] = "Renamed again"
+        server.training_plan.calendar_items = items
+        look(WEB, fresh=True)
+        look(WEB)
+        check("and a pull, however soon after, brings it to the look after too", "Renamed again" in seen["titles"])
+        soon = next((i for i in DEMO.scheduled if i["date"][:10] >= now.isoformat()), None)
+        name, soon["title"] = soon["title"], "Renamed this week"
+        look(WEB, fresh=True)
+        check("an edit to what's next shows on the pull itself", "Renamed this week" in seen["titles"])
+        entry["title"], soon["title"] = title, name
+        server.training_plan.calendar_items = real
+        look(WEB, fresh=True)
 
         print("\nthe native app")
         look(WEB, fresh=True)
