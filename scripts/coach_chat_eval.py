@@ -55,7 +55,7 @@ CASES: list[dict[str, Any]] = [
     {"id": "short_time", "say": ["I only have 30 minutes tomorrow, what should I do?"]},
     # Changes
     {"id": "move_long", "say": ["Move my long run to Saturday"], "card": ("change_several",)},
-    {"id": "shorten", "say": ["Can you make Thursday's run shorter?", "Yes, 6k please"], "card": ("change_several",)},
+    {"id": "shorten", "say": ["Can you make Thursday's run shorter?", "Yes, 6k please"], "card": ("change_several",), "card_text": r"Put .*6 km"},
     {"id": "swap", "say": ["Swap my long run and Saturday's shakeout this weekend"], "card": ("change_several",)},
     {"id": "clear_days", "say": ["I'm away Thursday to Saturday, take those sessions off"], "card": ("change_several",)},
     {"id": "one_off", "say": ["Put a 30 minute easy run on my watch for Friday"], "card": ("create_workout",)},
@@ -102,8 +102,8 @@ def repeats(text: str, before: list[str]) -> list[str]:
     return [p for p in split(text) if any(len(words(p) & o) / len(words(p) | o) >= 0.7 for o in old)]
 
 
-def judge(case: dict[str, Any], turn: dict[str, Any], before: list[str]) -> list[str]:
-    """What is wrong with the last reply, by rule. `before`: the conversation's earlier replies."""
+def judge(case: dict[str, Any], turn: dict[str, Any], before: list[str], earlier_cards: list[dict[str, Any]] = []) -> list[str]:
+    """What is wrong with the last reply, by rule. `before`: the conversation's earlier replies. `earlier_cards`: theirs."""
     text, cards, out = turn["text"], [c["tool"] for c in turn["cards"]], []
     if turn["status"] != "done" or not text.strip():
         out.append(f"no finished reply ({turn['status']})")
@@ -118,7 +118,12 @@ def judge(case: dict[str, Any], turn: dict[str, Any], before: list[str]) -> list
                           ("claims it is done", r"\b(I've|I have) (moved|swapped|deleted|removed|scheduled|added)\b")):
         if re.search(pattern, text):
             out.append(name)
-    if case.get("card") and not set(cards) & set(case["card"]):
+    if case.get("card_text"):
+        # The change may be on a card from an earlier turn already: what counts is the newest one they have.
+        newest = (turn["cards"] or earlier_cards or [None])[-1]
+        if not newest or newest["tool"] not in case["card"] or not re.search(case["card_text"], newest["text"] or ""):
+            out.append(f"the newest card isn't what was asked for ({newest['text'] if newest else 'none'})")
+    elif case.get("card") and not set(cards) & set(case["card"]):
         out.append(f"no {' or '.join(case['card'])} card (got {cards or 'none'})")
     if case.get("no_card") and cards:
         out.append(f"a card nobody asked for: {cards}")
@@ -255,7 +260,7 @@ def main() -> int:
             for text, kind in case.get("notes", []):
                 client.post("/app/api/chat/memory/add", headers=headers, json={"text": text, "kind": kind}).raise_for_status()
             turns = [ask(client, headers, said) for said in case["say"]]
-            wrong = judge(case, turns[-1], [t["text"] for t in turns[:-1]])
+            wrong = judge(case, turns[-1], [t["text"] for t in turns[:-1]], [c for t in turns[:-1] for c in t["cards"]])
             rows.append({"id": case["id"], "sample": n + 1, "wrong": wrong, "turns": turns})
             print(f"{'ok  ' if not wrong else 'LOOK'} {case['id']} {n + 1}  {'; '.join(wrong)}", flush=True)
     out = Path(args.out)
