@@ -1134,7 +1134,7 @@ def hard_days_checks(client: Any, bart: dict[str, str]) -> None:
     told = json.loads(scripted.results[0][0][1])
     check("hard days on other weekdays are one card of moves", len(cards) == 1 and cards[0]["tool"] in ("change_several", "move_session")
           and "Move" in cards[0]["text"], [cards, told])
-    check("the model is told which weeks it covers", "The card covers the week of" in told.get("covers", ""), told)
+    check("the model is told which weeks it covers", "The card covers " in told.get("covers", ""), told)
     check("and it is counted, with numbers only", len(posted("coach_hard_days")) == before + 1
           and all(isinstance(posted("coach_hard_days")[-1]["properties"][k], int) for k in ("weeks", "moves", "later", "left")))
     check("the letters of a message name its language, and only then", chat_pilot.written_in("월요일은 쉬고 싶어요") == "Korean"
@@ -1145,6 +1145,28 @@ def hard_days_checks(client: Any, bart: dict[str, str]) -> None:
     client.post("/app/api/chat/send", headers=bart, json={"text": "앞으로 월요일과 금요일에 강하게 뛰고 싶어요"})
     check("a tool's answer to a Korean message ends by saying so", scripted.results[0][-1][1].endswith("Reply in Korean unless they asked for another language.]"),
           scripted.results[0][-1][1][-200:])
+    # A reply in another language than theirs is not shown, and asked for once more.
+    korean = "월요일은 쉬는 날로 두는 안을 올렸어요."
+    english = "Monday is now free, and the hard session goes to Tuesday in each of those weeks."
+    def said_to(text: str, *script: dict) -> tuple:
+        scripted = use_script(list(script))
+        got = events(client.post("/app/api/chat/send", headers=bart, json={"text": text}).text)
+        return scripted, "".join(d["text"] for k, d in got if k == "delta"), client.get("/app/api/chat", headers=bart).json()["messages"][-1]
+    before = len(posted("coach_wrong_language"))
+    scripted, shown, last = said_to("월요일은 쉬고 싶어요", {"text": english}, {"text": korean})
+    check("an English answer to a Korean message is never shown, and comes back in Korean", scripted.notes == [chat_pilot.ASTRAY_NUDGE.format(name="Korean")]
+          and "Monday" not in shown and last["text"] == korean and posted("coach_wrong_language")[-1]["properties"]["to"] == "Korean"
+          and len(posted("coach_wrong_language")) == before + 1, [scripted.notes, shown, last])
+    scripted, shown, last = said_to("월요일은 쉬고 싶어요", {"text": english}, {"text": english})
+    check("asked once only, so there is always an answer", len(scripted.notes) == 1 and last["text"] == english, last)
+    scripted, shown, last = said_to("월요일은 쉬고 싶어요", {"text": korean})
+    check("a Korean answer goes straight out", not scripted.notes and shown.strip() == korean and last["text"] == korean, [shown, last])
+    scripted, shown, last = said_to("오늘 몇 km 뛰어요?", {"text": "8 km."})
+    check("a few words with no letters of theirs are left alone", not scripted.notes and last["text"] == "8 km.", last)
+    scripted, shown, last = said_to("영어로 답해줘", {"text": english})
+    check("English asked for in Korean stays English", not scripted.notes and last["text"] == english, last)
+    scripted, shown, last = said_to("How is Monday?", {"text": english})
+    check("and an English message is not held to anything", not scripted.notes and last["text"] == english, last)
     scripted = use_script([{"text": "", "tools": [("change_hard_days", {})]}, {"text": "Which days?"}])
     got = events(client.post("/app/api/chat/send", headers=bart, json={"text": "change my hard days"}).text)
     check("with no day named there's no card, and the model is told to give them", not [1 for k, _ in got if k == "pending"]

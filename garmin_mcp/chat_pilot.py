@@ -1930,10 +1930,22 @@ def written_in(text: str) -> str | None:
     return next((name for name, rx in _SCRIPTS if letters and 3 * len(rx.findall(text)) >= len(letters)), None)
 
 
+ASTRAY_AFTER = 40   # letters of a reply with none of their script in them: it's in another language
+
+ASTRAY_NUDGE = ("Note from the app, not the runner: they wrote in {name} and your answer was in another language, so it was not "
+                "shown. Give the same answer in {name}. Only if they asked for another language earlier, use that one. Any card you "
+                "made is there already: don't make it again.")
+
+
+def tongue_of(text: str) -> str | None:
+    """The language to hold a reply to, or None: their letters don't say, or they ask for a language."""
+    return None if coach_topics.label(text) == "language" else written_in(text)
+
+
 def tongue_note(text: str) -> str:
     """Under a tool's answer, the last English the model reads before it replies: a Korean question about a big change
     came back in English and in German (Dec 23). "" when the letters don't say, or they ask for a language."""
-    name = None if coach_topics.label(text) == "language" else written_in(text)
+    name = tongue_of(text)
     return f"\n[App note: they wrote in {name}. Reply in {name} unless they asked for another language.]" if name else ""
 
 
@@ -2618,6 +2630,10 @@ class Turn:
         # The change cards from before that still wait for Confirm.
         self.waiting_cards: list[Mapping[str, Any]] = []
         self.trimmer: coach_repeats.Trimmer | None = None
+        # The language the reply is held to while its first words are read (on_text), those words, and whether they were in another.
+        self.tongue = tongue_of(text)
+        self.opening = ""
+        self.astray = False
         self.assistant_id: int | None = None
         self.user_id: int | None = None
         self.closed = False
@@ -2648,8 +2664,20 @@ class Turn:
     async def on_text(self, chunk: str) -> None:
         """The model's text, a sentence at a time: a sentence that claims a completed write is held back
         (reply_guard.py), so what the phone shows is what is saved."""
+        if chunk and self.tongue:
+            # Held for a line or so, until it is plainly in their language or in another (Dec 23).
+            self.opening += chunk
+            if self.astray or not any(rx.search(self.opening) for _, rx in _SCRIPTS):
+                self.astray = self.astray or sum(c.isalpha() for c in self.opening) >= ASTRAY_AFTER
+                return
+            chunk = self._opened()
         if chunk:
             self._put(self.guard.feed(chunk))
+
+    def _opened(self) -> str:
+        """The first words, let go: nothing more is held in this reply."""
+        self.tongue, self.astray, chunk, self.opening = None, False, self.opening, ""
+        return chunk
 
     def _cut(self) -> str:
         """The status of a reply cut off: partial when something was said (what the guard still held is
@@ -2660,6 +2688,8 @@ class Turn:
 
     def _drain(self) -> None:
         """What the guard still holds of a sentence in the making, checked once and sent."""
+        if self.opening:
+            self._put(self.guard.feed(self._opened()))
         self._put(self.guard.flush())
 
     def close(self, status: str) -> None:
@@ -2937,6 +2967,14 @@ class Turn:
                 self.cache_write += call.cache_write
                 if call.stop == "refusal" and not call.text:
                     await self.on_text("I can't help with that one.")
+                if self.astray and hasattr(provider, "add_note") and self.left() > 0:
+                    # In another language than theirs: not shown. Before a tool it is dropped; as the answer, asked for once more.
+                    name, self.opening, self.astray = self.tongue, "", False
+                    if not call.tools:
+                        _track("coach_wrong_language", {"to": name})
+                        self.tongue = None
+                        provider.add_note(call, ASTRAY_NUDGE.format(name=name))
+                        continue
                 self._drain()
                 if not call.tools:
                     self._put(self.guard.release())

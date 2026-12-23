@@ -157,12 +157,13 @@ def told(found: Found, plan: Any, today: date) -> str:
         return f"the week of {d.isoformat()}"
 
     first = found.weeks[0]
-    out = [f"The card covers {' and '.join(week(d) for d in found.weeks)}, and no other week. It starts on Monday "
+    out = [f"The card covers {len(found.weeks)} week{'s' if len(found.weeks) != 1 else ''}: {', '.join(d.isoformat() for d in found.weeks)} "
+           f"(their Mondays), and no other. It starts on Monday "
            f"{first.isoformat()}" + ("." if first <= today else ": this week stays as it is.")]
     for day in sorted({d for _, d in found.bare}):
         weeks = [m for m, d in found.bare if d == day]
         out.append(f"{feeling.DAY_NAMES[day]} gets no hard session in {'any of those weeks' if len(weeks) == len(found.weeks) else ' and '.join(map(week, weeks))}: "
-                   "the plan has fewer hard sessions than the days they named. Say that plainly, and don't say hard sessions move to that day.")
+                   "the plan has fewer hard sessions in a week than the days they named. An easier run may be there. Say that plainly, and don't say hard sessions move to that day.")
     if found.later:
         out.append(f"{len(found.later)} later week{'s' if len(found.later) != 1 else ''} of the plan, from {found.later[0].isoformat()}, "
                    f"still need{'s' if len(found.later) == 1 else ''} it. Say so, and that you can do the next ones once this card is "
