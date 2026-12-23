@@ -1,0 +1,16 @@
+# Training settings · android
+# /you/training
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Training settings"
+group "Units, km, From Garmin"
+group "Week starts, Monday"
+group "Heart rate zones, From Garmin, Z1 98, Z2 128, Z3 145, Z4 160, Z5 172 bpm"
+group "Threshold pace, 4:12 /km, From Garmin, updated Sun 10 Jan"
+group "Goal race, Set when you make a plan"
+text "Change your zones and threshold pace in Garmin Connect."

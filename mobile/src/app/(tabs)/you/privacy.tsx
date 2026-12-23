@@ -4,6 +4,7 @@
 import { useRouter } from 'expo-router';
 import { Alert } from 'react-native';
 
+import { track } from '../../../analytics/analytics';
 import { deleteAccount } from '../../../api/session';
 import { useDb } from '../../../db/DbContext';
 import { PrivacyView } from '../../../features/settings/SettingsViews';
@@ -28,10 +29,10 @@ export default function YouPrivacy() {
     router.replace('/onboarding');
   };
   return (
-    <PrivacyView onDelete={() => Alert.alert('Delete your account?',
+    <PrivacyView onDelete={() => { track('you_row_tapped', { row: 'delete' }); Alert.alert('Delete your account?',
       'This disconnects Garmin and deletes everything Daash keeps for you. It can’t be undone.', [
         { text: 'Keep my account', style: 'cancel' },
         { text: 'Delete account', style: 'destructive', onPress: () => { void remove(); } },
-      ])} />
+      ]); }} />
   );
 }

@@ -916,6 +916,15 @@ def api_checks() -> None:
           and "where" not in shared[-1]["properties"] and not {"title", "date"} & set(shared[-1]["properties"]),
           str(shared[-1]["properties"]) if shared else r.text[:120])
     check("an unknown event is refused", client.post("/app/api/event", headers=auth, json={"name": "anything"}).status_code == 400)
+    # Dec 23: which row on You was tapped, as one known word.
+    r = client.post("/app/api/event", headers=auth, json={"name": "you_row_tapped", "properties": {"row": "goal_race", "text": "Spring Half"}})
+    time.sleep(0.5)
+    rows = [e["properties"] for e in posted("you_row_tapped")]
+    check("a row tapped on You is counted by its word, with the platform and nothing else said",
+          r.status_code == 200 and len(rows) == 1 and rows[0].get("row") == "goal_race" and rows[0].get("platform") == "pwa"
+          and "Spring Half" not in str(rows), str(rows))
+    check("a row that isn't one of them is refused",
+          client.post("/app/api/event", headers=auth, json={"name": "you_row_tapped", "properties": {"row": "my knee"}}).status_code == 400)
     check("and nothing is recorded without a token", client.post("/app/api/event", json={"name": "installed"}).status_code == 401)
 
     alone = client.get("/app/api/crew", headers=auth).json()

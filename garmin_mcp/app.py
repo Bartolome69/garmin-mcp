@@ -2980,6 +2980,13 @@ PWA_EVENTS: dict[str, dict[str, Any]] = {
     "pro_paywall_viewed": {"source": ("coach", "you")},
     "pro_checkout_started": {"plan": ("monthly", "yearly"), "source": ("coach", "you")},
 }
+# Dec 23: a row on You tapped, on the web and in the native app (which has some rows of its own): which row,
+# as one known word. Never what the row says.
+YOU_ROWS = ("refresh", "connections", "goal_race", "back", "pro", "feedback", "notifications", "heads_up", "push_kind",
+            "coach", "coach_plan", "coach_notes", "training", "settings", "run_time", "crew", "assistants", "assistant_opens", "theme", "past_runs",
+            "home_code", "sign_out", "delete",
+            "priority", "coach_switch", "activities", "widgets", "data_use", "help")
+PWA_EVENTS["you_row_tapped"] = {"row": YOU_ROWS}
 # Daash Pro's two: only while Pro is on, under the person's opaque id alone (no masked account on them).
 PRO_EVENTS = ("pro_paywall_viewed", "pro_checkout_started")
 # Dec 15 (BAR-75): the native app's launch funnel. Every property is required and must be one of
@@ -3000,7 +3007,7 @@ NATIVE_BEFORE_SIGNIN = ("native_first_open", "native_signin_started", "native_si
 # These two say they came from the app, as the chat's say "chat".
 SUPPORT_EVENTS = ("support_prompt_shown", "support_link_clicked")
 # These also carry where it came from and the person's language (never anything they wrote).
-PLATFORM_EVENTS = ("app_opened", "coach_opened", "race_result_viewed", "run_purpose_seen")
+PLATFORM_EVENTS = ("app_opened", "coach_opened", "race_result_viewed", "run_purpose_seen", "you_row_tapped")
 # The screens a view can name: the app's own GET routes.
 APP_SCREENS = {"today", "session", "run", "plan", "crew", "you", "build"}
 
@@ -3470,6 +3477,8 @@ async def api_event(request: Request) -> Response:
                     keep[key] = value
             elif value in allowed:
                 keep[key] = value
+        if name == "you_row_tapped" and "row" not in keep:
+            return _json({"error": "Unknown row."}, 400)
         extra = ({"platform": _platform(request), "lang": _lang_of_request()} if name in PLATFORM_EVENTS
                  else {"surface": "app"} if name in SUPPORT_EVENTS else {})
         _track(name, drop_empty({**keep, "layout": _layout(request), "home_screen": _home(request), **extra}))

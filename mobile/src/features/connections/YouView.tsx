@@ -1,8 +1,8 @@
 // You (the restyle, N09): the runner's initial, name and "On Daash since"; the watch card (the
-// first of their sources: its name, "Synced 07:02 today", Refresh, and what goes where); the chat
-// assistants linked through the Daash connector; Training (units, week start, zones, threshold
-// pace, goal race) inline; then the Coach, Connections and the rest of the settings as rows in
-// cards, and Sign out. Every row is one card style: surface, radius 16, lines between rows.
+// first of their sources: its name, "Synced 07:02 today", Refresh, and what goes where). Then, since
+// Dec 23, what people open most: Connections, runs, notifications and feedback, the Coach, and rows
+// into Training settings and Settings and account (assistants, privacy, help, Sign out), which are
+// pages of their own. Every row is one card style: surface, radius 16, lines between rows.
 // The header, watch sync, assistants and zones/threshold are typed placeholders: with a server
 // that does not send them the block is hidden or the row says "From Garmin", never a number.
 import { Children, isValidElement, type ReactNode } from 'react';
@@ -155,16 +155,21 @@ export function TrainingRows({ training, today }: { training?: TrainingSettings 
   const zones = t.zonesText || zonesWords(t.zones);
   const pace = paceWords(t.thresholdPace);
   const updated = t.thresholdUpdated && /^\d{4}-\d{2}-\d{2}$/.test(t.thresholdUpdated) ? t.thresholdUpdated : null;
+  // Daash only reads these, so say where they are changed (Dec 23).
+  const where = !t.source || t.source === 'Garmin' ? 'Garmin Connect' : t.source === 'Intervals.icu' && (zones || pace) ? t.source : null;
   return (
-    <RowsCard testID="you-training">
-      <Row testID="training-units" title="Units" sub={t.source ? undefined : from} value={unitName() === 'mi' ? 'Miles' : (t.units ?? 'km')} />
-      <Row testID="training-week" title="Week starts" value={t.weekStarts ?? 'Monday'} />
-      <Row testID="training-zones" title="Heart rate zones" sub={zones} value={from} />
-      {pace
-        ? <Row testID="training-threshold" title="Threshold pace" sub={updated ? `${from}, updated ${updatedWords(updated, today)}` : from} value={pace} />
-        : <Row testID="training-threshold" title="Threshold pace" value={from} />}
-      <Row testID="training-goal" title="Goal race" sub="Set when you make a plan" />
-    </RowsCard>
+    <View style={{ gap: 8 }}>
+      <RowsCard testID="you-training">
+        <Row testID="training-units" title="Units" sub={t.source ? undefined : from} value={unitName() === 'mi' ? 'Miles' : (t.units ?? 'km')} />
+        <Row testID="training-week" title="Week starts" value={t.weekStarts ?? 'Monday'} />
+        <Row testID="training-zones" title="Heart rate zones" sub={zones} value={from} />
+        {pace
+          ? <Row testID="training-threshold" title="Threshold pace" sub={updated ? `${from}, updated ${updatedWords(updated, today)}` : from} value={pace} />
+          : <Row testID="training-threshold" title="Threshold pace" value={from} />}
+        <Row testID="training-goal" title="Goal race" sub="Set when you make a plan" />
+      </RowsCard>
+      {where ? <Text testID="training-where" variant="t12" tone="text2">{`Change your zones and threshold pace in ${where}.`}</Text> : null}
+    </View>
   );
 }
 
@@ -199,15 +204,33 @@ export function CoachRows({ available, coach, onToggle, onOpen }: {
   );
 }
 
-export function YouView({ vm, brand, today = localToday(), actions, children, settings, refreshing = false, topInset = 0, bottomInset = 0, os = Platform.OS }: {
+/** The chat assistants linked through the Daash connector, by the names the server sends. Nothing without any. */
+export function AssistantsSection({ vm }: { vm: ConnectionsVM | null }) {
+  const assistants = (vm?.assistants ?? []).filter((a) => a.name?.trim());
+  if (!assistants.length) return null;
+  return (
+    <Section label="Assistants">
+      <RowsCard testID="you-assistants">
+        {assistants.map((a) => (
+          <Row key={a.name} testID={`assistant-${a.name}`} title={a.name} value={a.connected ? 'Connected' : 'Not connected'}
+            valueTone={a.connected ? 'good' : 'muted'} />
+        ))}
+      </RowsCard>
+    </Section>
+  );
+}
+
+export function YouView({ vm, brand, today = localToday(), actions, children, settings, more, refreshing = false, topInset = 0, bottomInset = 0, os = Platform.OS }: {
   vm: ConnectionsVM | null; brand: boolean;
   /** The device's day, "YYYY-MM-DD": "Synced 07:02 today", "since Sep". */
   today?: string;
   actions: { connections: () => void; reconnect: (p: Provider) => void; refresh?: () => void; priority?: () => void };
-  /** The Coach rows, after Training. */
+  /** The Coach rows, after the settings. */
   children?: ReactNode;
-  /** Activities, settings, privacy, help and Sign out, last. */
+  /** Activities, widgets, notifications and feedback, under Connections. */
   settings?: ReactNode;
+  /** The ways to Training settings and Settings and account, last. */
+  more?: ReactNode;
   refreshing?: boolean;
   /** Android draws no app bar over You: the status bar's height, so the header starts under it. */
   topInset?: number;
@@ -220,7 +243,6 @@ export function YouView({ vm, brand, today = localToday(), actions, children, se
   const first = broken[0]?.key ?? null;
   const watch = watchProvider(vm);
   const profile = vm?.profile?.name?.trim() ? vm.profile : null;
-  const assistants = (vm?.assistants ?? []).filter((a) => a.name?.trim());
   return (
     <ScrollView testID="you" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: (os === 'ios' ? 8 : 16) + topInset, paddingBottom: 24 + bottomInset, gap: layout.cardGap }}>
@@ -233,20 +255,6 @@ export function YouView({ vm, brand, today = localToday(), actions, children, se
       {broken.filter((p) => p.key !== watch?.key).map((p) => (
         <TrustCard key={p.key} p={p} primary={p.key === first} brand={brand} onReconnect={actions.reconnect} />
       ))}
-      {assistants.length ? (
-        <Section label="Assistants">
-          <RowsCard testID="you-assistants">
-            {assistants.map((a) => (
-              <Row key={a.name} testID={`assistant-${a.name}`} title={a.name} value={a.connected ? 'Connected' : 'Not connected'}
-                valueTone={a.connected ? 'good' : 'muted'} />
-            ))}
-          </RowsCard>
-        </Section>
-      ) : null}
-      <Section label="Training">
-        <TrainingRows training={vm?.training} today={today} />
-      </Section>
-      {children}
       <Section label="Connections">
         <RowsCard>
           <Row testID="row-connections" title="Watches and apps" sub={vm ? youSummary(vm) : 'Not loaded yet'} onPress={actions.connections} />
@@ -254,6 +262,8 @@ export function YouView({ vm, brand, today = localToday(), actions, children, se
         </RowsCard>
       </Section>
       {settings}
+      {children}
+      {more}
     </ScrollView>
   );
 }

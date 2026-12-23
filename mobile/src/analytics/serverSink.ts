@@ -19,6 +19,11 @@ import { installId } from './install';
 
 // A rule is a short list of known words, or 'boolean' for a yes/no answer.
 type Rule = readonly string[] | 'boolean';
+/** You's rows, a part of the server's own list (YOU_ROWS in garmin_mcp/app.py). */
+export const YOU_ROWS = ['refresh', 'connections', 'priority', 'activities', 'widgets', 'notifications', 'feedback',
+  'coach_switch', 'coach', 'training', 'settings', 'data_use', 'help', 'sign_out', 'delete'] as const;
+export type YouRow = (typeof YOU_ROWS)[number];
+
 // What a planned run can be counted as: LABELS in the server's purpose.py, in its order (tests/purpose_test.py holds them equal).
 export const RUN_PURPOSES = [
   'easy', 'recovery', 'shakeout', 'run_walk', 'strides', 'hill_sprints', 'medium_long',
@@ -29,6 +34,7 @@ const ALLOWED: Partial<Record<EventName, Record<string, Rule>>> = {
   app_opened: { source: ['native'] },
   coach_opened: { entry: ['today', 'plan', 'run', 'tab'] },
   race_result_viewed: { beat_goal: 'boolean', has_goal: 'boolean' },
+  you_row_tapped: { row: YOU_ROWS },
   run_purpose_seen: { kind: RUN_PURPOSES },
   native_first_open: { platform: ['ios', 'android'] },
   native_signin_started: {},

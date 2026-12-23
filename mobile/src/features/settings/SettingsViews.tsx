@@ -3,6 +3,7 @@
 // help and Sign out. Pure views: the routes in app/(tabs)/you/ hold the data and actions.
 // Several are sketches until the server has their endpoints (each route says what's missing).
 import Constants from 'expo-constants';
+import type { ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { layout } from '../../theme/calm';
@@ -24,7 +25,7 @@ import { useUnits } from '../../ui/useUnits';
 export const INDEPENDENT = 'Daash is independent and not endorsed by any watch maker.';
 export const APP_VERSION = `Daash ${Constants.expoConfig?.version ?? ''}`.trim();
 
-function Page({ testID, children }: { testID: string; children: React.ReactNode }) {
+export function Page({ testID, children }: { testID: string; children: React.ReactNode }) {
   const { colors } = useTheme();
   return (
     <ScrollView testID={testID} contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
@@ -52,9 +53,9 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-/** You's last sections (the restyle, N09: rows in one card each, like the mockup's lists). */
+/** You's rows people open most, under Connections (Dec 23): their runs, notifications and feedback. */
 export function SettingsSection({ notificationsOn, actions }: {
-  notificationsOn: number; actions: SettingsActions;
+  notificationsOn: number; actions: Pick<SettingsActions, 'activities' | 'widgets' | 'notifications' | 'feedback'>;
 }) {
   return (
     <View style={{ gap: 16 }} testID="you-settings">
@@ -66,6 +67,39 @@ export function SettingsSection({ notificationsOn, actions }: {
         <Row testID="row-notifications" title="Notifications" value={notificationsOn ? `${notificationsOn} of 4 on` : 'Off'} onPress={actions.notifications} />
         {actions.feedback ? <Row testID="row-feedback" title="Send feedback" sub="What’s working, what isn’t, what’s missing" onPress={actions.feedback} /> : null}
       </Group>
+    </View>
+  );
+}
+
+/** You's last rows (Dec 23): the ways to its two longer pages, then the version. */
+export function MoreSection({ actions }: { actions: { training: () => void; account: () => void } }) {
+  return (
+    <View style={{ gap: 16 }}>
+      <RowsCard>
+        <Row testID="row-training" title="Training settings" sub="Zones, threshold pace and units" onPress={actions.training} />
+        <Row testID="row-account" title="Settings and account" sub="Assistants, privacy, help and sign out" onPress={actions.account} />
+      </RowsCard>
+      <Independent />
+    </View>
+  );
+}
+
+function Independent() {
+  return (
+    <View style={{ gap: 4 }}>
+      <Text variant="t12" tone="muted" style={{ textAlign: 'center' }}>{APP_VERSION}</Text>
+      <Text variant="t12" tone="muted" style={{ textAlign: 'center' }}>{INDEPENDENT}</Text>
+    </View>
+  );
+}
+
+/** You › Settings and account: assistants, privacy, help and Sign out. Delete account is inside What Daash uses, at its end. */
+export function AccountView({ assistants, actions }: {
+  assistants: ReactNode; actions: Pick<SettingsActions, 'privacy' | 'help' | 'signOut' | 'debug'>;
+}) {
+  return (
+    <Page testID="account">
+      {assistants}
       <Group label="Privacy">
         <Row testID="row-privacy" title="What Daash uses" sub="Runs, sleep and readiness from Garmin" onPress={actions.privacy} />
         <Row testID="row-help" title="Help" onPress={actions.help} />
@@ -76,11 +110,8 @@ export function SettingsSection({ notificationsOn, actions }: {
         </Group>
       ) : null}
       <Button label="Sign out" onPress={actions.signOut} />
-      <View style={{ gap: 4 }}>
-        <Text variant="t12" tone="muted" style={{ textAlign: 'center' }}>{APP_VERSION}</Text>
-        <Text variant="t12" tone="muted" style={{ textAlign: 'center' }}>{INDEPENDENT}</Text>
-      </View>
-    </View>
+      <Independent />
+    </Page>
   );
 }
 

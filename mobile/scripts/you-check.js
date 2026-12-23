@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // You (the restyle, N09) in a real browser, on the web build of the app with sample data, at 360 and 390 pt
 // wide, at the browser's own text size and twice that, dark only:
-//   - the header (initial and name), the watch card with its last sync and Refresh, Assistants and Training are there;
+//   - the header (initial and name), the watch card with its last sync and Refresh, and the rows into its two pages are there;
+//   - Training settings and Settings and account, those pages, hold to the same rules;
 //   - every button and row on You is at least 44 tall;
 //   - nothing on You is cut, clipped, ellipsised or off the screen, and the page does not scroll sideways;
 //   - You has no accent fill (nothing needs a reconnect in the sample), and no Crew or assistant brand names.
@@ -21,6 +22,12 @@ const ROOT = path.resolve(process.argv[2] || 'dist');
 const SHOTS = process.argv[3];
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.ttf': 'font/ttf', '.json': 'application/json' };
 const ACCENT = 'rgb(221, 44, 37)';
+// You and its two pages (Dec 23), and what each has to say.
+const PAGES = [
+  ['/you', 'you', ['Refresh', 'Synced', 'Activities', 'Notifications', 'Training settings', 'Settings and account']],
+  ['/you/training', 'training', ['Heart rate zones', 'Threshold pace', 'Goal race', 'Units']],
+  ['/you/account', 'account', ['Assistants', 'What Daash uses', 'Help', 'Sign out']],
+];
 
 function serve() {
   return new Promise((ok) => {
@@ -36,8 +43,8 @@ function serve() {
 }
 
 /** In the page: what on You is cut, too small to tap, or filled with the accent. */
-function measure(accent) {
-  const roots = Array.from(document.querySelectorAll('[data-testid="you"]')).filter((el) => el.getBoundingClientRect().width > 0);
+function measure({ accent, id, words }) {
+  const roots = Array.from(document.querySelectorAll(`[data-testid="${id}"]`)).filter((el) => el.getBoundingClientRect().width > 0);
   const root = roots[roots.length - 1];
   if (!root) return { missing: true, problems: [] };
   const problems = [];
@@ -57,7 +64,7 @@ function measure(accent) {
   }
   if (document.documentElement.scrollWidth > width + 1) problems.push(`the page scrolls sideways (${document.documentElement.scrollWidth} of ${width})`);
   const text = root.innerText;
-  for (const word of ['Assistants', 'Training', 'Refresh', 'Synced', 'Heart rate zones', 'Threshold pace', 'Goal race', 'Sign out']) if (!text.toLowerCase().includes(word.toLowerCase())) problems.push(`no "${word}"`);
+  for (const word of words) if (!text.toLowerCase().includes(word.toLowerCase())) problems.push(`no "${word}"`);
   if (/crew|claude|chatgpt|\bplus\b/i.test(text)) problems.push('Crew, Plus or an assistant brand name is on You');
   return { problems };
 }
@@ -69,26 +76,26 @@ function measure(accent) {
   let failed = 0;
   try {
     for (const width of [360, 390]) {
-      for (const scale of [1, 2]) {
+      for (const scale of [1, 2]) for (const [at, id, words] of PAGES) {
         const page = await browser.newPage({ viewport: { width, height: 844 }, colorScheme: 'dark', deviceScaleFactor: SHOTS ? 2 : 1 });
         await pinDay(page);
-        await page.goto(`${base}/you`);
-        await page.waitForSelector('[data-testid="you-header"]', { timeout: 30000 });
+        await page.goto(`${base}${at}`);
+        await page.waitForSelector(`[data-testid="${id}"]`, { timeout: 30000 });
         await page.waitForTimeout(400);
         if (scale !== 1) {
-          await page.evaluate((size) => {
-            for (const el of document.querySelectorAll('[data-testid="you"] [dir="auto"]')) el.style.zoom = String(Math.min(size, Number(el.dataset.maxscale || size)));
-          }, scale);
+          await page.evaluate(([size, root]) => {
+            for (const el of document.querySelectorAll(`[data-testid="${root}"] [dir="auto"]`)) el.style.zoom = String(Math.min(size, Number(el.dataset.maxscale || size)));
+          }, [scale, id]);
           await page.waitForTimeout(200);
         }
-        const { problems, missing } = await page.evaluate(measure, ACCENT);
-        const where = `${width} pt, ${scale * 100}% text`;
-        if (missing) { failed++; console.log(`  x ${where}: You did not draw`); }
+        const { problems, missing } = await page.evaluate(measure, { accent: ACCENT, id, words });
+        const where = `${at}, ${width} pt, ${scale * 100}% text`;
+        if (missing) { failed++; console.log(`  x ${where}: it did not draw`); }
         else if (problems.length) { failed++; console.log(`  x ${where}:\n${problems.map((p) => `      ${p}`).join('\n')}`); }
         else console.log(`  ok ${where}`);
         if (SHOTS) {
           fs.mkdirSync(SHOTS, { recursive: true });
-          await page.screenshot({ path: path.join(SHOTS, `you-${width}-${scale * 100}.png`), fullPage: true });
+          await page.screenshot({ path: path.join(SHOTS, `${id}-${width}-${scale * 100}.png`), fullPage: true });
         }
         await page.close();
       }
