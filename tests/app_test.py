@@ -115,7 +115,11 @@ def not_100_checks(client, auth, day, claude_reads, original, today) -> None:
           (today.get("next") or {}).get("not_100") is not None, str((today.get("next") or {}).get("not_100")))
     shown = client.get(f"/app/api/session/{day}", headers=auth).json()
     check("and so does its session screen", shown.get("not_100") is not None, str(shown.get("not_100")))
-    check("it says what the run is for", set(shown.get("purpose") or {}) == {"kind", "head", "text"}, str(shown.get("purpose")))
+    # "3 x 3 km" doesn't say threshold, sub-threshold or race pace, so it gets no purpose rather than a guess.
+    unsaid = str(shown.get("name") or "")[:1].isdigit()
+    check("it says what the run is for, or nothing when its title doesn't say",
+          shown.get("purpose") is None if unsaid else set(shown.get("purpose") or {}) == {"kind", "head", "text"},
+          f"{shown.get('name')}: {shown.get('purpose')}")
     check("not standing out on a day readiness isn't low", not (shown.get("not_100") or {}).get("prominent"))
 
     # -- today's session -------------------------------------------------------

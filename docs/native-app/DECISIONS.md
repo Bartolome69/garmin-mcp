@@ -3077,7 +3077,8 @@ Bart, looking at Today after a run: "Should the insights be attached to the run 
   shows Sub-T as Threshold: a session named Sub-T is explained as sub-threshold, one named Threshold as threshold.
 - Speed follows Daniels' repetitions: reps up to 2 minutes with at least 1.5 times the rest. With no steps to read,
   200s to 400s in the name are speed too. On shorter rests the same reps are VO2 max work.
-- A run whose name and steps don't say what it is shows no purpose. It isn't called easy.
+- No guessing: a run whose name and steps don't say what it is shows no purpose. Easy and threshold have to be in the
+  name, because the type is also what an unknown run, or any hard block, is given.
 - Rides, strength and swims have none.
 - On the phone the steps of a 10-rep session still fit on one screen. Move, Swap and Skip under them now need a scroll,
   so `plan-check.js` holds the steps to one screen, not the buttons.

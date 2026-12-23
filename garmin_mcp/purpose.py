@@ -79,8 +79,10 @@ SPEED_RE = re.compile(r"\bspeed\b|\bsprints?\b|mile pace|\brepetitions?\b", _I)
 # Reps of 200 to 400 m in the name: speed work when there are no steps to say more, unless the pace is 3k or 5k.
 SHORT_REPS_RE = re.compile(r"\b[234]00 ?(?:m|s)\b|\d\s?[x\u00d7]\s?[234]00\b", _I)
 VO2_PACE_RE = re.compile(r"\b[35]k pace", _I)
-# A name that says the run is easy. A session typed easy without one may only be a run nothing is known about.
+# Names that say the run is easy, or threshold. The type alone doesn't: easy is also what a run nothing is known
+# about is typed, and threshold any hard steps that aren't intervals, marathon pace among them.
 EASY_RE = re.compile(r"\beasy|\baerobic\b|\bendurance\b|\bbase\b|\bgentle\b|\bjog\b|\bzone ?[12]\b|\bz[12]\b", _I)
+THRESHOLD_RE = re.compile(r"threshold|tempo|\bcruise\b|lactate|\blt\b|over-?unders?", _I)
 
 # Bursts this short on an easy run are strides.
 STRIDE_S = 30
@@ -91,6 +93,8 @@ LONG_WORK_S = 480
 # breathing high instead, which is VO2 max work.
 SPEED_REP_S = 120
 SPEED_REST_RATIO = 1.5
+# Daniels' longest interval. Reps longer than this can't be VO2 max work.
+VO2_REP_S = 300
 
 
 def _reps(shape: Sequence[Mapping[str, Any]] | None) -> list[tuple[float, float | None]]:
@@ -103,10 +107,6 @@ def _reps(shape: Sequence[Mapping[str, Any]] | None) -> list[tuple[float, float 
             for i, (kind, secs) in enumerate(parts) if kind == "work" and secs]
 
 
-def _has_steps(shape: Sequence[Mapping[str, Any]] | None) -> bool:
-    return any(float(s.get("secs") or 0) > 0 for s in shape or [])
-
-
 def _middle(values: Sequence[float]) -> float | None:
     return sorted(values)[len(values) // 2] if values else None
 
@@ -114,6 +114,7 @@ def _middle(values: Sequence[float]) -> float | None:
 def kind_of(name: str | None, session_type: str | None, note: str | None = None,
             shape: Sequence[Mapping[str, Any]] | None = None) -> str | None:
     """Which of WORDS a run is, or None for a type with no purpose to state."""
+    # Only what the name or the steps say. Where they don't, None: no purpose is better than a wrong one.
     n = name or ""
     reps = _reps(shape)
     rep = _middle([secs for secs, _ in reps])
@@ -131,15 +132,15 @@ def kind_of(name: str | None, session_type: str | None, note: str | None = None,
             return "run_walk"
         if HILL_RE.search(n) and SPRINT_RE.search(n):
             return "hill_sprints"
-        if STRIDES_RE.search(n) or (len(reps) >= 2 and rep and rep <= STRIDE_S):
+        easy = EASY_RE.search(n)
+        if STRIDES_RE.search(n) or (easy and len(reps) >= 2 and rep and rep <= STRIDE_S):
             return "strides"
         if session_type == "recovery" or RECOVERY_RE.search(n):
             return "recovery"
         if MEDIUM_LONG_RE.search(n):
             return "medium_long"
-        # Easy is also what a session is typed when nothing says otherwise. With no word for it in the
-        # name and no steps with a length, what it is for isn't known, and a guess could be wrong.
-        return "easy" if EASY_RE.search(n) or _has_steps(shape) else None
+        # Faster running in the steps of a run named easy is a contradiction, not an easy run.
+        return "easy" if easy and sum(secs for secs, _ in reps) < LONG_WORK_S else None
     if session_type in ("threshold", "sub", "tempo"):
         # The runner reads "Threshold" in the title whichever it is (app._display), so the raw name decides.
         if session_type == "sub" or SUB_T_RE.search(f"{n} {note or ''}"):
@@ -150,7 +151,9 @@ def kind_of(name: str | None, session_type: str | None, note: str | None = None,
             return "marathon_pace"
         if RACE_PACE_RE.search(n):
             return "race_pace"
-        return "steady" if re.search(r"\bsteady\b", n, _I) else "threshold"
+        if re.search(r"\bsteady\b", n, _I):
+            return "steady"
+        return "threshold" if THRESHOLD_RE.search(n) else None
     if session_type == "intervals":
         if VO2_RE.search(n):
             return "vo2_max"
@@ -160,12 +163,18 @@ def kind_of(name: str | None, session_type: str | None, note: str | None = None,
             return "fartlek"
         if SPEED_RE.search(n):
             return "speed"
-        if not reps:
-            return "speed" if SHORT_REPS_RE.search(n) and not VO2_PACE_RE.search(n) else "vo2_max"
+        if len(reps) < 2 or not rep:
+            if VO2_PACE_RE.search(n):
+                return "vo2_max"
+            return "speed" if SHORT_REPS_RE.search(n) else None
+        if rep > VO2_REP_S:
+            return None
+        if rep > SPEED_REP_S:
+            return "vo2_max"
         ratio = _middle([rest / secs for secs, rest in reps if rest])
-        if rep and rep <= SPEED_REP_S and (ratio is None or ratio >= SPEED_REST_RATIO):
-            return "speed"
-        return "vo2_max"
+        if ratio is None:  # ended by the lap button: the rest decides, and it isn't known
+            return "speed" if SHORT_REPS_RE.search(n) and not VO2_PACE_RE.search(n) else None
+        return "speed" if ratio >= SPEED_REST_RATIO else "vo2_max"
     return None
 
 
