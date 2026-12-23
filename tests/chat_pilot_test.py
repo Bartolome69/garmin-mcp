@@ -785,8 +785,8 @@ def phantom_card_checks(client: TestClient, bart: dict) -> None:
                            {"text": "I've proposed saving that. It's waiting for your Save."}])
     client.post("/app/api/chat/send", headers=bart, json={"text": "Remember I like hills on Sundays"})
     last = [m for m in client.get("/app/api/chat", headers=bart).json()["messages"] if m["role"] == "assistant"][-1]
-    check("a real proposal is said as it was, with no nudge",
-          not scripted.notes and last["text"] == "I've proposed saving that. It's waiting for your Save.", [scripted.notes, last])
+    check("a real proposal is said with no nudge, and the card says that it waits",
+          not scripted.notes and last["text"] == "I've proposed saving that.", [scripted.notes, last])
 
     more = ["The card is ready below.", "Tap Confirm to put it on your watch.", "It's ready for you to confirm."]
     check("a card said to be there, or to tap, with nothing proposed is held back",
@@ -914,7 +914,7 @@ def workout_card_checks(client: TestClient, bart: dict, future: str) -> None:
 
     # What the model is told about wording and about workouts.
     check("the system prompt: lead with the reason, end with the choice, never open with \"Your call\"",
-          "Lead with the reason" in chat_pilot.PROMPT and "End with the choice" in chat_pilot.PROMPT
+          "Lead with the reason" in chat_pilot.PROMPT and "one recommendation, not a menu" in chat_pilot.PROMPT
           and 'Never open with "Your call"' in chat_pilot.PROMPT and "Lead with the reason" in scripted.system)
     tool = next(t for t in scripted.tools if t["name"] == "create_workout")
     check("create_workout says every run step needs a target or \"open\": true, and still that it's only proposed",

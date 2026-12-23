@@ -486,6 +486,14 @@ signed-in person (never a self-hosted `local` runner). Code in
   - *The native app's run debrief* (`coach_lines.py`, surface `run`, with its own
     hard limits) is a different surface and is unchanged. `coach_review.build` is
     its natural next input.
+- **No repeats.** The Coach's own earlier replies are in the conversation, and the model tends to read them back.
+  `garmin_mcp/coach_repeats.py` (no model call) does two things. It adds a line under the runner's message: a
+  bare yes is tied to the question it answers, to be done in that reply; something said rather than asked gets one
+  or two short sentences; a question gets what is new. And it checks the reply a sentence at a time as it streams,
+  dropping a sentence nearly the same as one in the last five replies, an offer to check something on a later day
+  (the Coach can't start a conversation), what the change card already says, and, after a remark, known figures
+  that suggest nothing. The first sentence always stays, so does any new figure, and everything does when the runner
+  asks for it again. Replies about pain or illness are left whole. `coach_repeat_cut` counts what went, by kind.
 - **Trust.** Writes in this chat are proposals; a reply that says one is done is
   untrue, and the Coach says so only when it is. Three layers:
   1. The prompt: a write tool's answer is always "proposed"; saved, scheduled,

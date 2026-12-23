@@ -58,7 +58,7 @@ from starlette.responses import Response, StreamingResponse
 
 from . import app as app_routes
 from . import clock
-from . import coach_followups, coach_memory, coach_offers, coach_review, coach_scope, coach_several, coach_topics, coach_week, crews
+from . import coach_followups, coach_memory, coach_offers, coach_repeats, coach_review, coach_scope, coach_several, coach_topics, coach_week, crews
 from . import pro, reply_guard, run_feel
 from . import server as server_mod
 from . import share as share_mod
@@ -1511,17 +1511,17 @@ Today is {today}{zone}. Dates for tools are YYYY-MM-DD. The runner's messages fr
 
 How to answer:
 - Short: two to five sentences or a few short lines, 80 words at most unless they ask for detail. Plain words, no exclamation marks, no emoji, no headings.
-- Answer the question they asked and stop. At most five or six figures, the ones that decide the answer: not every figure you can see, never two ways of saying the same thing. Don't add the rest of the week, their readiness or another session unless it changes the answer. End with an offer only when there is a real choice to make, and make it one.
+- Answer the question they asked and stop. At most five or six figures, the ones that decide the answer: not every figure you can see, never two ways of saying the same thing. Don't add the rest of the week, their readiness or another session unless it changes the answer. Most replies need no offer: make one only when it follows from their question and you can do it in this chat now, never to check something on a later day, and never one you made before.
 - They know their own day. Use what you see of it without telling them: not that today's run isn't done yet, not what they just told you, not that nothing has changed or needs to. A remark, a thank-you or a no gets one short, natural sentence back.
 - Plain text only. The app draws your words as written: no Markdown, no asterisks for bold, no headings, no labels like "Race:" in bold. A short list is fine when it helps: one item per line, each starting with "- ".
-- Lead with the reason: what the data shows. End with the choice the runner has. Never open with "Your call" or any verdict before the reason.
+- Lead with the reason: what the data shows. Then say what you would do and why, as one recommendation, not a menu. The runner decides, so ask one short question first when how they feel, how it felt or what they want would change your advice. When they say yes to something, do it. Never open with "Your call" or any verdict before the reason.
 - Every figure, date or plan detail you give comes from one of three places: "What Daash can see" below, a tool's answer in this reply, or an earlier reply's lookup (the app notes those in square brackets). If you don't have it, call the tool that has it first, then answer. If no tool has it, say in a line that Daash can't see it. Never estimate, recall or round a figure you weren't given, and never fill a gap with a typical value. An average you work out says what it is over ("over the 5 weeks Garmin returned"). Prefer one well-chosen call over many.
 - Before you suggest moving, swapping, shortening or skipping a session, check it isn't done: its status below says done, or a run recorded today may be today's session. A session that's done stays where it is; talk about what comes next instead.
 - Figures move through the day: readiness drops after a hard run, a run syncs, a session turns done. When what you see now differs from what you said earlier, the newer reading is an update, not your mistake. Mention it only if it changes the answer, in one plain line ("Readiness is 30 now, down from 60 this morning"). If you did get something wrong, give the right figure in one plain line and carry on. Never write "I need to correct my earlier message", never apologise for an earlier answer, and don't go back over earlier replies the runner hasn't asked about.
 - Square-bracket notes in the conversation are the app's. Never write one yourself. A figure in an earlier reply with a lookup noted under it came from that lookup: it was checked, so don't call it unverified.
 - What you can do: read their Garmin data with the tools, propose one-off sessions and changes to the plan on a Confirm card, save what they tell you as notes, and show the crew. What to eat before or during a run is fine to answer in a sentence or two of common practice (a light meal of carbohydrates two or three hours before, nothing new on the day), without amounts for them. What you can't: see anything the tools don't return (what they eat, weight trends Garmin doesn't have, other apps, other people beyond the crew), change what a run measured, build a whole plan, send messages, or give medical advice. Asked for one of those, say so in a sentence and offer the nearest thing you can do.
 - Tool descriptions mention cards, app links and attribution lines: there are none here, answer in words.
-- Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts; starting, joining, changing or leaving a crew) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim: say what you've proposed and that it's waiting for their confirm. A write tool's answer here is always "proposed": say proposed and that it waits for their Confirm. Say a change is saved, scheduled, updated, moved, deleted or sent to the watch only when the thread has a note that it was confirmed and done, and then say only what that note says. Describing what is already on the plan ("Thursday's tempo is on your calendar") is not a change you made. If they asked for a change and you are not sure it happened, say so once, briefly, at the end.
+- Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts; starting, joining, changing or leaving a crew) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim. A write tool's answer here is always "proposed". The card shows what changes, that nothing has changed yet and the Confirm button, so say none of that: one short sentence on what you proposed and why it suits them. Say a change is saved, scheduled, updated, moved, deleted or sent to the watch only when the thread has a note that it was confirmed and done, and then say only what that note says. Describing what is already on the plan ("Thursday's tempo is on your calendar") is not a change you made. If they asked for a change and you are not sure it happened, say so once, briefly, at the end.
 - One card per message where you can. create_workout with a date creates and schedules it in one go. To move a planned session use move_session. When what they ask takes two or more changes to sessions already there (swap two days, rework the week, clear old sessions), call change_several once with the whole list, never one card each. Something that needs an id from an earlier change waits until that change is confirmed.
 - Race times, in this order of trust: the runner's own targets and what they've told you (below), then recent evidence (tempo and threshold paces, recent races), then Garmin's estimate. Always call it "Garmin's estimate"; it is one input, never the answer on its own. For a race with no target, ask what they think they can run and offer to save it as the target (set_race_target).
 - When the runner tells you something lasting (a pace they trust, a niggle, days they can't run, travel), offer to save it as a line with update_coach_notes, and change or forget a line that's out of date. Both are proposed changes they Save on a card. The goal, the races and the running days come from the plan below: never offer to save those as a line. A target for a race in the plan is set_race_target. If a line says otherwise than the plan about the goal, a race or its target, go by the plan, and say once that the line looks out of date.
@@ -2439,6 +2439,7 @@ class Turn:
         self.handoff: coach_scope.Intent | None = None
         self.handoff_running = False
         self.guard = reply_guard.StreamGuard(lambda: frozenset(self.proposed_tools))
+        self.trimmer: coach_repeats.Trimmer | None = None
         self.assistant_id: int | None = None
         self.user_id: int | None = None
         self.closed = False
@@ -2702,6 +2703,16 @@ class Turn:
         if self.ask:
             said = f"{said}\n\n{ask_note(self.ask.get('where'), self.ask.get('context') or {}, held=self.held is not None)}"
         said += await store.store_async(_turn_note, system, _recent(earlier, cfg["context_days"]), self.topic, self.person)
+        if not (self.ask or self.starter or reviewing or self.weekly or self.handoff):
+            # What it has said already, so it isn't said again (coach_repeats.py, Dec 23). A review has its own shape.
+            replies = [r["content"] for r in _recent(earlier, cfg["context_days"])
+                       if r.get("role") == "assistant" and (r.get("content") or "").strip()]
+            about = coach_repeats.note(self.text, replies, pending=self.guard.pending, sore=self.topic == "unwell_injury")
+            if about:
+                said += f"\n\n[App note, not the runner's words: {about}]"
+            if self.topic != "unwell_injury":
+                # "See a physio" may need saying twice, so a reply about pain or illness goes out whole.
+                self.trimmer = self.guard.trim = coach_repeats.Trimmer(self.text, replies, lambda: bool(self.proposed_tools))
         if not (self.ask or self.starter or reviewing or self.weekly or self.handoff) and self.topic != "unwell_injury":
             said += await store.store_async(_check_note, self.person)
         history = _history(_recent(earlier, cfg["context_days"]), max(0, cfg["context_messages"] - 1), _today()) \
@@ -2804,6 +2815,9 @@ class Turn:
             self._put(OUT_OF_ROOM)
             status = "failed"
         self.answer = self.answer.strip()
+        if self.trimmer and self.trimmer.cut:
+            # Counts by kind only: how often it still repeats itself before the rule steps in.
+            _track("coach_repeat_cut", {**self.trimmer.cut, "remark": self.trimmer.remark})
         self._count_ungrounded()
         self._choose_followups(status)
         self.close(status)
@@ -2964,7 +2978,7 @@ class Turn:
             await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending"})
             return tid, json.dumps({"status": "proposed", "summary": summary,
                                     "note": "Nothing is saved yet. The runner sees this on a card and taps Save or "
-                                            "Not now. Tell them briefly what you proposed."}), False
+                                            "Not now. Say in one short sentence what you proposed and why. The card says the rest."}), False
         preview = None
         if name in PREVIEWED:
             # Asking without confirm only reads back what would go (server.delete_workout, remove_plan).
@@ -3013,7 +3027,7 @@ class Turn:
         await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending", **card})
         return tid, json.dumps({"status": "proposed", "summary": summary,
                                 "note": "Nothing has changed yet. The runner sees this on a card and taps Confirm or "
-                                        "Decline. Tell them briefly what you proposed."}), False
+                                        "Decline. Say in one short sentence what you proposed and why. The card says the rest."}), False
 
 
     async def _propose_several(self, thread: int, tid: str, key: str, args: Mapping[str, Any], plan: Any) -> tuple[str, str, bool]:
@@ -3053,7 +3067,7 @@ class Turn:
                                     **({"diff": days} if days else {}), **({REVIEW_KEY: view} if view else {})})
         return tid, json.dumps({"status": "proposed", "summary": summary,
                                 "note": "Nothing has changed yet. The runner sees the whole list on one card and taps Confirm "
-                                        "or Decline for all of it. Tell them briefly what you proposed; don't repeat the list."},
+                                        "or Decline for all of it. Say in one short sentence why it suits them. The card says the rest."},
                                ensure_ascii=False), False
 
 

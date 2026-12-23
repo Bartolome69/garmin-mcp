@@ -138,8 +138,9 @@ HEDGE = re.compile(
 # A clause ends at a comma, semicolon, dash or one of these joining words.
 _CLAUSE = re.compile(r"\s*(?:[,;:–—]|\s-\s|\band\b|\bbut\b|\bso\b|\bwhich\b|\bwhile\b|\bthough\b|\bthen\b)\s*", re.I)
 
-# A sentence ends at . ! ? followed by space and a new sentence; a line ends at a newline.
-_BOUNDARY = re.compile(r"(?<=[.!?])[ \t]+(?=[A-Z0-9\"'(\-•*])|\n+")
+# A sentence ends at . ! ? followed by space and a new sentence, in Latin, Korean, Japanese or Chinese letters; a line
+# ends at a newline.
+_BOUNDARY = re.compile(r"(?<=[.!?])[ \t]+(?=[A-ZÀ-ÖØ-Þ0-9\"'(\-•*¿¡\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7a3])|\n+")
 FORCE_AT = 400
 # Said when a proposal was claimed and still none was made: no card, and how to get one.
 # A tool call written out as text (Dec 18 eval: '"<br>", "unschedule_workout", {"date": ..., "schedule_id": ...}').
@@ -312,6 +313,8 @@ class StreamGuard:
         self.pending = False
         # The runner's message asked for nothing (asks_nothing): a held sentence needs no line about their Garmin.
         self.unasked = False
+        # What a sentence that is no claim becomes on its way out (coach_repeats.Trimmer), or None to send it as it is.
+        self.trim: Callable[[str], str] | None = None
         self.buf = ""
         self.claims: list[Claim] = []
         # Set once the model was told a sentence of its was made up; how many claims there were by then.
@@ -326,7 +329,7 @@ class StreamGuard:
             return sentence
         claim = claim_in(sentence, self.proposed(), self.confirmed, self.pending)
         if claim is None:
-            return sentence
+            return self.trim(sentence) if self.trim else sentence
         self.claims.append(claim)
         # The line break stays, so the reply's lines keep their shape.
         return "\n" if sentence.endswith("\n") else ""

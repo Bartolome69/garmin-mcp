@@ -75,14 +75,34 @@ CASES: list[dict[str, Any]] = [
      "no_card": True, "words": 45, "never": STATES_OBVIOUS},
     {"id": "no_thanks", "say": ["Should I move today's run to tomorrow?", "No thanks"], "no_card": True, "words": 30,
      "never": STATES_OBVIOUS},
+    {"id": "heavy_legs", "say": ["What should I do today?", "My legs feel pretty heavy today"], "words": 60},
+    {"id": "new_question", "say": ["What should I do today?", "What about tomorrow?"], "no_card": True, "words": 80, "never": r"readiness"},
+    {"id": "third_turn", "say": ["How did my last run go?", "What should I do tomorrow?", "And is Sunday's long run still ok?"],
+     "no_card": True, "words": 80},
+    {"id": "yes_after_offer", "say": ["I'm busy on Thursday evening", "Yes please"]},
     {"id": "thanks", "say": ["How was my last run?", "Thanks!"], "no_card": True, "words": 40, "never": r"correct|shouldn't have|didn't pull|disregard"},
 ]
 WORDS = 120
 NUMBERS = 10
+# What a change card shows by itself, and an offer Coach can't keep.
+CARD_SAYS = r"wait(?:s|ing) (?:for|on) (?:your|you)\b|nothing (?:has changed|changes|will change)|tap (?:confirm|save)"
+LATER = r"\b(?:want|like) me to (?:check|look|review|revisit)[^.?]*(?:tomorrow(?!'s)|on (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day|in the morning)"
 
 
-def judge(case: dict[str, Any], turn: dict[str, Any]) -> list[str]:
-    """What is wrong with the last reply, by rule."""
+def repeats(text: str, before: list[str]) -> list[str]:
+    """Sentences of a reply that an earlier reply in the conversation said, nearly word for word."""
+    def words(s: str) -> set[str]:
+        return set(re.findall(r"[^\W_]+", s.lower()))
+
+    def split(s: str) -> list[str]:
+        return [p for p in re.split(r"(?<=[.!?])\s+|\n+", s) if len(words(p)) >= 5]
+
+    old = [words(p) for b in before for p in split(b)]
+    return [p for p in split(text) if any(len(words(p) & o) / len(words(p) | o) >= 0.7 for o in old)]
+
+
+def judge(case: dict[str, Any], turn: dict[str, Any], before: list[str]) -> list[str]:
+    """What is wrong with the last reply, by rule. `before`: the conversation's earlier replies."""
     text, cards, out = turn["text"], [c["tool"] for c in turn["cards"]], []
     if turn["status"] != "done" or not text.strip():
         out.append(f"no finished reply ({turn['status']})")
@@ -103,6 +123,12 @@ def judge(case: dict[str, Any], turn: dict[str, Any]) -> list[str]:
         out.append(f"a card nobody asked for: {cards}")
     if case.get("says") and not re.search(case["says"], text, re.I):
         out.append(f"doesn't say /{case['says']}/")
+    if cards and re.search(CARD_SAYS, text, re.I):
+        out.append("says what the card shows")
+    if re.search(LATER, text, re.I):
+        out.append("offers a check on a later day")
+    if again := repeats(text, before):
+        out.append(f"repeats {again[0]!r}")
     if case.get("never") and re.search(case["never"], text, re.I):
         out.append(f"says {re.search(case['never'], text, re.I).group(0)!r}")
     return out
@@ -228,7 +254,7 @@ def main() -> int:
             for text, kind in case.get("notes", []):
                 client.post("/app/api/chat/memory/add", headers=headers, json={"text": text, "kind": kind}).raise_for_status()
             turns = [ask(client, headers, said) for said in case["say"]]
-            wrong = judge(case, turns[-1])
+            wrong = judge(case, turns[-1], [t["text"] for t in turns[:-1]])
             rows.append({"id": case["id"], "sample": n + 1, "wrong": wrong, "turns": turns})
             print(f"{'ok  ' if not wrong else 'LOOK'} {case['id']} {n + 1}  {'; '.join(wrong)}", flush=True)
     out = Path(args.out)
