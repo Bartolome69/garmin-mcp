@@ -223,14 +223,14 @@ describe('serverCoachApi against the pilot’s shapes', () => {
     return res;
   } });
 
-  it('sends {text, starter, context} once, signed in, and streams the events as they arrive', async () => {
+  it('sends {text, starter, context, direct} once, signed in, and streams the events as they arrive', async () => {
     const events: CoachEvent[] = [];
     await api(streamOf(['event: start\ndata: {"user_id":1,"id":2}\n\nevent: del', 'ta\ndata: {"text":"Hi"}\n\n', 'event: done\ndata: {"id":2,"status":"done"}\n\n']))
       .send({ text: 'Hello', starter: false, context: null }, (e) => events.push(e));
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toBe('https://d/app/api/chat/send');
     expect(calls[0].init.headers.Authorization).toBe('Bearer tok');
-    expect(JSON.parse(calls[0].init.body)).toEqual({ text: 'Hello', starter: false, context: null });
+    expect(JSON.parse(calls[0].init.body)).toEqual({ text: 'Hello', starter: false, context: null, direct: true });
     expect(events.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
   });
   it('no retry on send: offline once is one call and an Offline error', async () => {
@@ -282,6 +282,29 @@ describe('serverCoachApi against the pilot’s shapes', () => {
     const events: CoachEvent[] = [];
     await readStream({ ...streamOf(['event: delta\ndata: {"text":"a"}\n\n']), body: null }, (e) => events.push(e));
     expect(events).toEqual([{ type: 'delta', text: 'a' }]);
+  });
+});
+
+describe('a quick reschedule made straight away (Dec 22)', () => {
+  const turn: Turn = { userId: 'u', replyId: 'r' };
+  const event = (more: object) => toEvent({ event: 'made', data: JSON.stringify({ id: 9, tool: 'move_session', text: 'Moved “Tempo” from Tuesday to Thursday', direct: true, ...more }) })!;
+  it('starting and ended are one card, and Undo comes with the end', () => {
+    const started = applyEvent([], turn, event({ status: 'running' }), 1000).thread;
+    expect(started).toHaveLength(1);
+    expect(started[0]).toMatchObject({ id: '9', role: 'action', status: 'running', direct: true, undo: false });
+    const ended = applyEvent(started, turn, event({ status: 'done', undo: true }), 2000).thread;
+    expect(ended).toHaveLength(1);
+    expect(ended[0]).toMatchObject({ status: 'done', direct: true, undo: true, at: 1000 });
+  });
+  it('the thread from the server says it was made, undone, or can still be undone', () => {
+    const [made, undone, plain] = mergeThread([], [
+      { id: 1, role: 'action', text: 'Moved', status: 'done', tool: 'move_session', direct: true, undo: true },
+      { id: 2, role: 'action', text: 'Moved', status: 'declined', tool: 'move_session', direct: true, undone: true },
+      { id: 3, role: 'action', text: 'Move', status: 'pending', tool: 'move_session' },
+    ]);
+    expect(made).toMatchObject({ direct: true, undo: true, undone: false });
+    expect(undone).toMatchObject({ direct: true, undo: false, undone: true });
+    expect(plain.direct).toBeUndefined();
   });
 });
 

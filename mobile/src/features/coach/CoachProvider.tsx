@@ -10,6 +10,7 @@ import { Offline, TimedOut } from '../../api/client';
 import { useDb } from '../../db/DbContext';
 import { guardKinds } from '../../domain/replyGuard';
 import { kv } from '../../db/kv';
+import { planChanged } from '../../data/planChanged';
 import { failureKind, failureProvider, type FailureKind } from '../../data/resource';
 import { useFlags } from '../../flags/FlagsProvider';
 import { CoachUnavailable, type CoachApi, type ReplyFeedback } from './api';
@@ -20,6 +21,8 @@ import { CoachApiContext, defaultCoachApi } from './source';
 import { applyEvent, ERROR_WORDS, type Turn } from './sse';
 
 export const THREAD_KEY = 'coach:thread';
+/** How long after a reply stopped early the app asks how a change it was making ended (the server finishes it). */
+const SETTLE_MS = 4000;
 /** What a reply the runner stopped says under what it had written. */
 export const STOPPED = 'You stopped this reply.';
 type Cached = { messages: CoachMessage[]; starters: string[] };
@@ -46,6 +49,8 @@ export type CoachContext = {
   /** Stop the reply that's streaming: what's written stays, marked stopped. */
   stop: () => void;
   decline: (id: string) => Promise<void>;
+  /** Put back a quick reschedule the Coach made straight away (Dec 22). A refusal is said on the toast. */
+  undo: (id: string) => Promise<void>;
   /** A workout the Coach proposed was sent from the app: settle its card, and tell the server so the thread says so. */
   applied: (id: string) => Promise<void>;
   /** Save a proposed line or race target (isNoteTool): Daash keeps it, nothing goes to the watch. */
@@ -173,6 +178,8 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
         turn = r.turn;
         commit(r.thread, false);
         if (e.type === 'start') started = true;
+        // The Coach moved something: Plan and Today ask for the plan again.
+        if (e.type === 'made' && e.status === 'done') planChanged();
         if (e.type === 'memory') memory.add(MEMORY_KINDS.includes(e.kind as MemoryKind) ? e.kind as MemoryKind : 'note', e.text).catch(() => {});
       }, controller.signal), stopped]);
       // A stream that ended without "done" or "error": what was written stays, marked cut off.
@@ -206,8 +213,9 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
     } finally {
       setStreaming(false);
       abort.current = null;
+      if (ref.current.some((m) => m.direct && m.status === 'running')) setTimeout(() => { refresh().then(planChanged).catch(() => {}); }, SETTLE_MS);
     }
-  }, [api, clock, commit, context, failure, memory, streaming]);
+  }, [api, clock, commit, context, failure, memory, streaming, refresh]);
 
   const value = useMemo<CoachContext>(() => ({
     messages, starters, loaded, failure, provider, error, streaming, context, setContext, refresh,
@@ -231,6 +239,22 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
       const before = ref.current;
       commit(before.map((m) => (m.id === id ? { ...m, status: 'declined' } : m)));
       try { await api.decide(id, 'decline'); } catch { commit(before); }
+    },
+    undo: async (id) => {
+      const m = ref.current.find((x) => x.id === id);
+      if (!m?.undo || m.status !== 'done') return;
+      commit(ref.current.map((x) => (x.id === id ? { ...x, status: 'running' } : x)), false);
+      try {
+        const r = await api.decide(id, 'undo');
+        commit(ref.current.map((x) => (x.id === id ? { ...x, status: r.undone ? 'declined' : 'done', undone: !!r.undone, undo: !!r.undo, partial: !!r.partial } : x)));
+        setToast(r.undone ? 'Undone.' : 'Only part of that was undone. Check your plan.');
+        planChanged();
+      } catch (err) {
+        commit(ref.current.map((x) => (x.id === id ? { ...x, status: 'done' } : x)));
+        setToast(err instanceof Error ? err.message : 'Couldn’t undo that. Try again.');
+      }
+      // The thread's own line about it, and whether Undo is still there, come with the next load.
+      refresh().catch(() => {});
     },
     applied: async (id) => {
       commit(ref.current.map((m) => (m.id === id ? { ...m, status: 'done' } : m)));

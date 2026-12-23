@@ -3058,3 +3058,12 @@ Bart, looking at Today after a run: "Should the insights be attached to the run 
   are the same two thumbs, with words. Older replies keep the plain icons. Same on the web app.
 - `coach_topics.label` is what is counted (`category` on the Coach's events, from Dec 22): more kinds of question, and
   what the turn did. `coach_topics.category` is unchanged, because the Coach acts on it.
+
+## A quick reschedule is made straight away, with Undo (Dec 22)
+
+- A move or swap inside one week that the runner told Coach to make goes at once, and its card has Undo instead of
+  Review. It is the same rule as a drag in Plan (Dec 15). Everything else keeps the proposal, the shared diff and the
+  watch confirm. The rules are the server's (`garmin_mcp/coach_direct.py`; "A quick reschedule" in APP.md).
+- **The phone still never confirms through `/action`.** It sends `direct: true` with the message to say it can show
+  the card; the server makes the change and sends `made`. The only new decision the phone sends is `undo`.
+- `made` and a finished undo call `planChanged()`, so Plan and Today ask for the plan again.

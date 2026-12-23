@@ -3604,6 +3604,14 @@ def chat_claim_action(message_id: int, person: str, to: str, not_before: int = 0
             (to, int(time.time()), message_id, person, not_before)).rowcount > 0
 
 
+def chat_claim_undo(message_id: int, person: str) -> bool:
+    """Take a change that was made back to running, for its Undo: one UPDATE, so a double tap can't undo it twice."""
+    with _connect() as conn:
+        return conn.execute(
+            "UPDATE chat_messages SET status = 'running' WHERE id = ? AND person = ? AND role = 'action' "
+            "AND status IN ('done', 'done_unverified')", (message_id, person)).rowcount > 0
+
+
 def chat_feedback(message_id: int, person: str, value: int, *, reason: str | None = None,
                   note: str | None = None, now: float | None = None) -> bool:
     """Rate a reply: 1 or -1, kept on the reply itself, so the question and reply it belongs to are one

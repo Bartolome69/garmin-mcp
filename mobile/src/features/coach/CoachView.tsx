@@ -63,6 +63,8 @@ export type CoachActions = {
   whyDown?: (id: string) => void;
   review: (m: CoachMessage) => void;
   decline: (id: string) => void;
+  /** Put back a quick reschedule the Coach made straight away (Dec 22). */
+  undo?: (id: string) => void;
   /** Save a proposed line or race target (isNoteTool): kept by Daash, no watch confirm. */
   keep?: (id: string) => void;
   /** Finish a proposal in Plan (inPlanFor says where and what to do there). */
@@ -293,6 +295,28 @@ const ProposalNote = memo(function ProposalNote({ m, card, actions }: { m: Coach
   );
 }, (a, b) => a.m === b.m && a.actions === b.actions && sameCard(a.card, b.card));
 
+/** What a change made straight away says over its words. */
+const madeWords = (m: CoachMessage) => (m.undone ? 'Undone' : m.status === 'running' ? 'Making the change' : m.partial ? 'Partly done'
+  : m.status === 'done' ? 'Change made' : m.status === 'failed' ? 'Didn’t go through' : 'Change');
+
+/** A quick reschedule the Coach made straight away (Dec 22): what moved, and Undo while the server offers it. */
+const MadeNote = memo(function MadeNote({ m, actions }: { m: CoachMessage; actions: CoachActions }) {
+  const { colors } = useTheme();
+  const running = m.status === 'running';
+  useAnnounce(running ? null : `${madeWords(m)}. ${m.text}`);
+  return (
+    <View testID={`made-${m.id}`} style={{ alignSelf: 'stretch', gap: 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {running ? <ActivityIndicator size="small" color={colors.muted} /> : null}
+        <Text variant="label" accessibilityRole="header" testID={`made-status-${m.id}`}>{madeWords(m)}</Text>
+      </View>
+      <Text variant="t15" testID={`made-text-${m.id}`} style={{ lineHeight: 22 }}>{m.text}</Text>
+      {m.undo && m.status === 'done' && actions.undo
+        ? <TextLink label="Undo" chevron={false} testID={`made-undo-${m.id}`} hint="Puts it back where it was" onPress={() => actions.undo?.(m.id)} /> : null}
+    </View>
+  );
+});
+
 const namesOf = (list: string[]) => (list.length ? list.join(', ') : 'Rest');
 
 /** A change's days as the server worked them out (Dec 8): what's there now, struck through, then what will be. */
@@ -478,6 +502,7 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
     if (m.role === 'assistant') return <Reply m={m} asks={m.id === asking} actions={actions} />;
     if (m.role === 'memory') return <MemoryNote m={m} actions={actions} />;
     if (m.role === 'handoff') return <HandoffNote m={m} actions={actions} />;
+    if (m.direct) return <MadeNote m={m} actions={actions} />;
     return <ProposalNote m={m} card={cards[m.id] ?? NO_CARD} actions={actions} />;
   };
 

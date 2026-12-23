@@ -44,6 +44,11 @@ nothing proposed, a sentence that says a proposal was made or is waiting for Con
 Either way (Dec 22) the model is told once (`made_up`, chat_pilot's PHANTOM_NUDGE and CLAIM_NUDGE), so what
 the runner asked for can still become a card. Before, only a made-up proposal was sent back.
 
+A new change claimed while an earlier card waits (Dec 23): with 5 km on the card, "Yes, 6k please" was answered
+"I've proposed 6 km, replacing the 5 km one" and no tool was called, so the only card was still for 5 km. A waiting
+card makes "I've proposed" possible, not true: with nothing proposed this turn, a sentence that says a distance, time
+or day the runner has just asked for, and which no waiting card has, is held back too (kind "phantom", verb "changed").
+
 A claim whose verb maps to a write the thread already confirmed and read back
 (`confirmed`) is a report of that change and is allowed; STRICT = True flags every
 completed-write sentence instead. The guard lives here, not in domain/, so the
@@ -171,6 +176,43 @@ def scrub_leak(sentence: str) -> tuple[str, bool]:
 PHANTOM_LINE = "To be clear, I haven't put that on a card yet, so nothing is waiting for you. Say yes again and I'll propose it."
 
 
+# Other words for a session having been moved: true once this reply moved one.
+MOVED_WORDS = frozenset(("updated", "changed", "adjusted", "moved", "swapped", "rescheduled", "shifted", "put", "set up"))
+# Said when a reply that did make a change also claimed one it didn't.
+MADE_LINE = "To be clear, the only change I made is the one on the card."
+PART_MADE_LINE = "To be clear, only part of that change went through. The card says which."
+# The same while an earlier card still waits: that one is there, the new one isn't.
+CHANGED_LINE = ("To be clear, I haven't put that on a card yet. The card you have is still the earlier change, so leave it. "
+                "Say yes again and I'll propose the new one.")
+
+_AMOUNT = re.compile(r"(?P<to>\bto\s+)?(?<![\d:.,])(?P<n>\d+(?:[.,]\d+)?)[\s-]?(?:k|km|kms|kilomet(?:re|er)s?|mi|miles?|min|mins|minutes?)\b", re.I)
+_FIGURE = re.compile(r"(?<![\d:.,])\d+(?:[.,]\d+)?(?![\d:])")
+_DAYS = r"(?P<day>mon|tue|wed|thu|fri|sat|sun)(?:s|nes|rs|ur)?(?:day)?\b"
+_DAY = re.compile(r"\b" + _DAYS, re.I)
+_TO_DAY = re.compile(r"\b(?:to|onto)\s+" + _DAYS, re.I)
+_REPLACES = re.compile(r"\b(?:replaces|supersedes)\b[^.!?]*\b(?:proposed|suggested)\b", re.I)
+
+
+def _amount(text: str) -> float:
+    return float(text.replace(",", "."))
+
+
+def new_change(sentence: str, asked: str, card: str) -> bool:
+    """Whether a sentence gives as proposed what the runner just asked for and the waiting card doesn't have.
+    `asked`: the runner's message. `card`: the words of every card still waiting."""
+    text = _plain(sentence)
+    amounts = list(_AMOUNT.finditer(text))
+    if amounts:
+        # "from 8 km to 6 km": the one it goes to, or else the first.
+        said = _amount(next((m for m in amounts if m.group("to")), amounts[0]).group("n"))
+        if said in {_amount(n) for n in _FIGURE.findall(re.sub(r"(?<=\d)[kK]\b", " ", asked))} \
+                and said not in {_amount(m.group("n")) for m in _AMOUNT.finditer(card)}:
+            return True
+    days = {m.group("day").lower() for m in _TO_DAY.finditer(text)}
+    return bool(days & {m.group("day").lower() for m in _DAY.finditer(asked)}
+                - {m.group("day").lower() for m in _DAY.finditer(card)})
+
+
 @dataclass(frozen=True)
 class Claim:
     sentence: str
@@ -252,18 +294,21 @@ def _in_clause(clause: str, first: bool) -> tuple[str, str] | None:
 
 
 def claim_in(sentence: str, proposed: frozenset[str] = frozenset(), confirmed: frozenset[str] = frozenset(),
-             pending: bool = False) -> Claim | None:
+             pending: bool = False, moved: bool = False) -> Claim | None:
     """The claim a sentence makes of a completed write, or None. `pending`: an earlier proposal in the
-    thread is still waiting for Confirm, so saying one is waiting can be true."""
+    thread is still waiting for Confirm, so saying one is waiting can be true. `moved`: this reply made a
+    quick reschedule and read it back (coach_direct.py), so "Done." and "I've updated your week" are true."""
     text = _plain(sentence).strip()
     if not text or text.rstrip("\"')*_ ").endswith("?"):
         return None
     if not proposed and not pending and PHANTOM.search(text):
         return Claim(sentence, "phantom", "proposed")
     if DONE_WORD.match(text):
+        if moved:
+            return None
         return Claim(sentence, "done_word", "done") if proposed else None
     lead = DONE_LEAD.match(text)
-    if lead and DONE_REST.search(lead.group("rest")) and not HEDGE.search(lead.group("rest")):
+    if lead and not moved and DONE_REST.search(lead.group("rest")) and not HEDGE.search(lead.group("rest")):
         return Claim(sentence, "done_word", "done")
     clauses = [c for c in _CLAUSE.split(text) if c and c.strip()]
     for i, clause in enumerate(clauses):
@@ -272,6 +317,8 @@ def claim_in(sentence: str, proposed: frozenset[str] = frozenset(), confirmed: f
             continue
         kind, verb = found
         if not STRICT and VERB_TOOLS.get(verb, frozenset()) & confirmed:
+            continue
+        if moved and verb in MOVED_WORDS:
             continue
         return Claim(sentence, kind, verb)
     return None
@@ -309,8 +356,16 @@ class StreamGuard:
         self.proposed, self.confirmed, self.force_at = proposed, frozenset(confirmed), force_at
         # Changes Garmin took that could not be read back: a claim of one is held, with a line that says so.
         self.accepted: frozenset[str] = frozenset()
+        # A quick reschedule this reply made (coach_direct.py): whether it was read back whole, and the line for
+        # any claim that goes beyond it.
+        self.moved = False
+        self.made_line: str | None = None
+        # Claims held before it was made: "I've proposed Friday" needs no line once Friday is done.
+        self.before_made = 0
         # An earlier proposal in the thread still waits for Confirm: "it's waiting for your Confirm" may be true.
         self.pending = False
+        # The words of the cards that wait, and what the runner asks for now (new_change).
+        self.card, self.asked = "", ""
         # The runner's message asked for nothing (asks_nothing): a held sentence needs no line about their Garmin.
         self.unasked = False
         # What a sentence that is no claim becomes on its way out (coach_repeats.Trimmer), or None to send it as it is.
@@ -325,12 +380,26 @@ class StreamGuard:
         # Whether tool-call text was cut from the reply (scrub_leak).
         self.leaked = False
 
+    def made(self, tool: str, status: str, *, partial: bool = False) -> None:
+        """This reply made a change itself. Read back whole, saying so is a report; else a claim of it is held."""
+        if status == "done" and not partial:
+            self.moved = True
+            self.confirmed |= {tool}
+            self.made_line = MADE_LINE
+            self.before_made = len(self.claims)
+        elif partial:
+            self.made_line = PART_MADE_LINE
+        else:
+            self.accepted |= {tool}
+
     def _pass(self, sentence: str) -> str:
         sentence, cut = scrub_leak(sentence)
         self.leaked = self.leaked or cut
         if not sentence.strip():
             return sentence
-        claim = claim_in(sentence, self.proposed(), self.confirmed, self.pending)
+        claim = claim_in(sentence, self.proposed(), self.confirmed, self.pending, self.moved)
+        if self._changed(sentence, claim):
+            claim = Claim(sentence, "phantom", "changed")
         if claim is None:
             if self.waiting is not None:
                 self.waiting += sentence
@@ -341,6 +410,19 @@ class StreamGuard:
         self.claims.append(claim)
         # The line break stays, so the reply's lines keep their shape.
         return "\n" if sentence.endswith("\n") else ""
+
+    def _changed(self, sentence: str, claim: Claim | None) -> bool:
+        """Whether it claims a new change while only an earlier card waits."""
+        text = _plain(sentence).strip()
+        if not self.pending or self.proposed() or text.rstrip("\"')*_ ").endswith("?"):
+            return False
+        return bool(self.changed and _REPLACES.search(text)) \
+            or bool((claim or PHANTOM.search(text)) and new_change(sentence, self.asked, self.card))
+
+    @property
+    def changed(self) -> bool:
+        """Whether a new change was claimed while only an earlier card waits."""
+        return any(c.verb == "changed" and c.kind == "phantom" for c in self.claims)
 
     def feed(self, chunk: str) -> str:
         self.buf += chunk
@@ -375,7 +457,8 @@ class StreamGuard:
     def made_up(self) -> bool:
         """Whether a change was claimed, proposed or made, with no card behind it: none made this turn, none
         still waiting from before, and none Garmin took that just couldn't be read back."""
-        return bool(self.claims) and not self.proposed() and not self.pending \
+        return bool(self.claims) and not self.proposed() and not self.made_line \
+            and (not self.pending or (self.changed and not self.accepted)) \
             and not any(VERB_TOOLS.get(c.verb, frozenset()) & self.accepted for c in self.claims)
 
     @property
@@ -394,8 +477,14 @@ class StreamGuard:
     def closing(self) -> str | None:
         if self.told and self.proposed() and not self.claimed_again:
             return None  # told once, it made the proposal: its card and its own words say so
+        if self.claims and self.moved and len(self.claims) == self.before_made and all(c.kind == "phantom" for c in self.claims):
+            return None
+        if self.claims and self.made_line:
+            return self.made_line
         if self.unasked and not self.proposed() and not self.pending and not self.accepted:
             return None  # "No thanks": the made-up sentence is gone, and there was nothing to be clear about
+        if self.changed and not self.proposed() and not self.accepted:
+            return CHANGED_LINE
         real = [c for c in self.claims if c.kind != "phantom"]
         if not real:
             # Only a claimed proposal: none was made, or the model made it once told (its card is there).
