@@ -469,7 +469,7 @@ async def main() -> int:
         # -- 4b. approve ------------------------------------------------
         before_heard = len(reported)
         check("the consent page offers the follow-up for an AI pick, optional, 500 characters",
-              'name=ai_prompt' in body and 'maxlength=500' in body and "What did you ask it?" in body)
+              'name=ai_prompt' in body and 'maxlength=500' in body and "What did you ask when you found Daash?" in body)
         code, body, headers = await run(lambda: http("POST", "/oauth/consent", {
             "consent": consent_token, "decision": "allow", "heard": "chatgpt",
             "ai_prompt": "how do I get my garmin data into chatgpt? mail bob@example.com or call +44 7700 900123",
