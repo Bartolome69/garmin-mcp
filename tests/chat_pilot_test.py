@@ -116,6 +116,10 @@ class Scripted:
 
 SCRIPT: dict[str, Scripted] = {}
 
+# The demo plan has a run on most days, so the rule that sends a second one back is off here but where it is tested.
+BUSY_DAY = chat_pilot._busy_day_problem
+chat_pilot._busy_day_problem = lambda *_: None
+
 
 def use_script(steps: list[dict]) -> Scripted:
     scripted = Scripted(steps)
@@ -453,6 +457,22 @@ def grounding_checks() -> None:
     check("a session still to come can be moved, and other writes aren't checked",
           chat_pilot._done_problem("move_session", {"date": "2026-12-17", "to": "2026-12-18"}, plan) is None
           and chat_pilot._done_problem("create_workout", {"date": "2026-12-15"}, plan) is None)
+    # Dec 23: a second run isn't put on a day by accident.
+    week = {"weeks": [{"sessions": [
+        {"date": "2026-12-19", "name": "Shakeout", "schedule_id": 1, "workout_id": 11, "status": "upcoming"},
+        {"date": "2026-12-20", "name": "Long run", "schedule_id": 2, "workout_id": 12, "status": "upcoming"},
+        {"date": "2026-12-21", "name": "Gym", "sport": "strength_training", "schedule_id": 3, "status": "upcoming"},
+        {"date": "2026-12-22", "name": "Easy", "schedule_id": 4, "workout_id": 14, "status": "done_as_planned"}]}]}
+    busy = BUSY_DAY
+    swap = busy("move_session", {"date": "2026-12-20", "to": "2026-12-19"}, week) or ""
+    check("a run moved onto another run's day is sent back as a swap", "change_several" in swap and "schedule_id 1" in swap and "Shakeout" in swap, swap)
+    second = busy("create_workout", {"date": "2026-12-19", "name": "Easy 6 km"}, week) or ""
+    check("a second run added to a day is sent back as a change to the one there", "update_workout" in second and "workout_id 11" in second, second)
+    check("a free day, a gym day, a run already done and a gym session are all fine",
+          not any((busy("move_session", {"date": "2026-12-20", "to": "2026-12-23"}, week), busy("move_session", {"date": "2026-12-20", "to": "2026-12-21"}, week),
+                   busy("create_workout", {"date": "2026-12-22"}, week), busy("create_workout", {"date": "2026-12-19", "sport": "strength"}, week),
+                   busy("move_session", {"date": "2026-12-21", "to": "2026-12-19"}, week), busy("schedule_workout", {"date": "2026-12-19"}, week),
+                   busy("create_workout", {"date": "2026-12-19"}, None))))
     at = int(datetime(2026, 12, 16, 14, 43, tzinfo=timezone.utc).timestamp())
     rows = [{"role": "user", "content": "Resting HR this month?", "created_at": at},
             {"role": "assistant", "content": "Weekly values ran 48 to 50 bpm.", "created_at": at, "done_at": at,
@@ -1271,13 +1291,18 @@ def scope_checks(client: TestClient, bart: dict, bart_token: str) -> None:
     long_run = _next_long_run()
     frm = str(long_run["date"])[:10]
     to = (date.fromisoformat(frm) - timedelta(days=1)).isoformat()
-    use_script([{"text": "", "tools": [("move_session", {"date": frm, "to": to})]},
+    move = {"text": "", "tools": [("move_session", {"date": frm, "to": to})]}
+    chat_pilot._busy_day_problem = BUSY_DAY
+    scripted = use_script([move, move,  # that day has a run: the first call says so, the same call again goes through
                 {"text": "I've proposed moving it to Saturday; it's waiting for your Confirm."}])
     r = client.post("/app/api/chat/send", headers=bart, json={"text": "move my long run"})
     got = events(r.text)
     pending = [d for k, d in got if k == "pending"]
     name = app_routes._display(long_run["name"])
     diff = pending[0].get("diff") if pending else None
+    chat_pilot._busy_day_problem = lambda *_: None
+    check("eval: the day it goes to already has a run, so the model is told to swap the two",
+          "change_several" in scripted.results[0][0][1] and scripted.results[0][0][2] is True, scripted.results[:1])
     check("eval: move my long run is not handed on, and is a move with a before and after",
           not [k for k, _ in got if k == "handoff"] and len(pending) == 1 and pending[0]["tool"] == "move_session"
           and diff and diff[0]["date"] == frm and name in diff[0]["before"] and name not in diff[0]["after"]

@@ -1522,7 +1522,7 @@ How to answer:
 - What you can do: read their Garmin data with the tools, propose one-off sessions and changes to the plan on a Confirm card, save what they tell you as notes, and show the crew. What to eat before or during a run is fine to answer in a sentence or two of common practice (a light meal of carbohydrates two or three hours before, nothing new on the day), without amounts for them. What you can't: see anything the tools don't return (what they eat, weight trends Garmin doesn't have, other apps, other people beyond the crew), change what a run measured, build a whole plan, send messages, or give medical advice. Asked for one of those, say so in a sentence and offer the nearest thing you can do.
 - Tool descriptions mention cards, app links and attribution lines: there are none here, answer in words.
 - Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts; starting, joining, changing or leaving a crew) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim. A write tool's answer here is always "proposed". The card shows what changes, that nothing has changed yet and the Confirm button, so say none of that: one short sentence on what you proposed. Give a reason only if they asked for one or the change was your idea, and check it against the days as they will be after the change. Say a change is saved, scheduled, updated, moved, deleted or sent to the watch only when the thread has a note that it was confirmed and done, and then say only what that note says. Describing what is already on the plan ("Thursday's tempo is on your calendar") is not a change you made. If they asked for a change and you are not sure it happened, say so once, briefly, at the end.
-- One card per message where you can. create_workout with a date creates and schedules it in one go. To move a planned session use move_session. When what they ask takes two or more changes to sessions already there (swap two days, rework the week, clear old sessions), call change_several once with the whole list, never one card each. Something that needs an id from an earlier change waits until that change is confirmed.
+- One card per message where you can. create_workout with a date creates and schedules it in one go. To move a planned session use move_session. When what they ask takes two or more changes to sessions already there (swap two days, rework the week, clear old sessions), call change_several once with the whole list, never one card each. When the day they name for a run already has one, propose the swap straight away rather than asking. To make a planned run shorter or easier, change it with update_workout: never add a second one. Something that needs an id from an earlier change waits until that change is confirmed.
 - Race times, in this order of trust: the runner's own targets and what they've told you (below), then recent evidence (tempo and threshold paces, recent races), then Garmin's estimate. Always call it "Garmin's estimate"; it is one input, never the answer on its own. For a race with no target, ask what they think they can run and offer to save it as the target (set_race_target).
 - When the runner tells you something lasting (a pace they trust, a niggle, days they can't run, travel), offer to save it as a line with update_coach_notes, and change or forget a line that's out of date. Both are proposed changes they Save on a card. The goal, the races and the running days come from the plan below: never offer to save those as a line. A target for a race in the plan is set_race_target. If a line says otherwise than the plan about the goal, a race or its target, go by the plan, and say once that the line looks out of date.
 - The plan's goal, block, races (with their targets) and Garmin's fitness markers are below. Use them before saying something isn't known. A session named like a race or a test (a "Half check", a "Tune-up half") is one of the plan's races or milestones: its target, if it has one, is listed with it. "Sessions so far" counts what's done against what was due, not the whole plan.
@@ -1963,6 +1963,30 @@ def _day_problem(name: str, args: Mapping[str, Any], person: str, plan: Any = No
         return None
     return (f"Not proposed yet. {_short_date(day)} is a day their own note rules out: “{said}”. Propose a day that fits "
             "it instead. Only if the runner has clearly asked for this day, knowing that, make the same call again.")
+
+
+def _busy_day_problem(name: str, args: Mapping[str, Any], plan: Any) -> str | None:
+    """Why a run shouldn't go on this day: another run is planned there (Dec 23). "Move my long run to Saturday" gave
+    Saturday two runs, and "make Thursday's shorter" added a second one. Said once a message, like _day_problem."""
+    if name not in ("move_session", "create_workout") or not isinstance(plan, Mapping) or (name == "create_workout" and not _running(args)):
+        return None
+    moved = _plan_session(plan, _iso_day(args.get("date")), args.get("schedule_id")) if name == "move_session" else None
+    if name == "move_session" and (not moved or (moved.get("sport") or "run") not in ("run", "running")):
+        return None
+    day = _iso_day(args.get(DAY_ARGS[name]))
+    there = next((s for w in plan.get("weeks") or [] for s in w.get("sessions") or []
+                  if day and str(s.get("date"))[:10] == day and s is not moved and (s.get("sport") or "run") in ("run", "running")
+                  and not str(s.get("status") or "").startswith("done")), None)
+    if there is None:
+        return None
+    what = f"{_short_date(day)} already has a run: {app_routes._display(there.get('name'))}"
+    if moved is not None:
+        return (f"Not proposed yet. {what} (schedule_id {there.get('schedule_id')}). Call change_several now to swap the two, "
+                f"with that one going to {_short_date(str(moved.get('date'))[:10])}, and don't ask first: they choose on the "
+                "card. Only if the runner has said they want both runs that day, make the same call again.")
+    return (f"Not proposed yet. {what} (workout_id {there.get('workout_id')}), and this would be a second one. To shorten or change "
+            "that run, call update_workout on it. Only if the runner has clearly asked for a run as well as that one, make "
+            "the same call again.")
 
 
 def _written_today(row: Mapping[str, Any]) -> bool:
@@ -2407,6 +2431,7 @@ class Turn:
         self.offered: str | None = None
         # A proposal was sent back once for landing on a day their notes rule out (_day_problem).
         self.day_asked = False
+        self.busy_asked = False
         self.topic: str | None = None
         self.after_reply = False
         # The chips under this reply, by kind (coach_followups.py), and what kind of reply it was.
@@ -2909,6 +2934,12 @@ class Turn:
                 _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "day_limit"})
                 return t["id"], json.dumps({"error": limit}, ensure_ascii=False), True
             offer = self._offering() and name not in NOTE_WRITES
+            busy = None if self.busy_asked or offer else _busy_day_problem(name, args, plan)
+            if busy:
+                self.busy_asked = True
+                self.seen.discard(key)
+                _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "busy_day"})
+                return t["id"], json.dumps({"error": busy}, ensure_ascii=False), True
             if offer:
                 # A review's offer (Dec 18): one change, of a kind a review makes, that passes the plan's rules.
                 problem = None
