@@ -2972,7 +2972,7 @@ PWA_EVENTS: dict[str, dict[str, Any]] = {
 # Dec 23: a row on You tapped, on the web and in the native app (which has some rows of its own): which row,
 # as one known word. Never what the row says.
 YOU_ROWS = ("refresh", "connections", "goal_race", "back", "pro", "feedback", "notifications", "heads_up", "push_kind",
-            "coach_plan", "coach_notes", "run_time", "crew", "assistants", "assistant_opens", "theme", "past_runs",
+            "coach", "coach_plan", "coach_notes", "training", "settings", "run_time", "crew", "assistants", "assistant_opens", "theme", "past_runs",
             "home_code", "sign_out", "delete",
             "priority", "coach_switch", "activities", "widgets", "data_use", "help")
 PWA_EVENTS["you_row_tapped"] = {"row": YOU_ROWS}

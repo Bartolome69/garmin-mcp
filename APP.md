@@ -258,10 +258,11 @@ the crew's page link, or its invite code when the link is off.
 - Recoveries are one "Jogs" row under the kilometre splits, as in the
   design; the kilometres are of the running only, so it all adds up.
 - You:
-  - The order (Dec 23) is by what people open, then how often it changes:
-    watch, connections, goal race, Back Daash with Pro and feedback,
-    notifications, the coach's notes, training, crew, then what's set once,
-    the account, and Delete account alone at the end. Each tap is counted as
+  - It's short (Dec 23), by what people open: watch, connections, goal race,
+    Back Daash with Pro and feedback, notifications, then rows into What the
+    coach knows (`#/you/coach`), Training settings (`#/you/training`), the
+    crew, and Settings and account (`#/you/settings`: assistants, theme, your
+    data, the account, and Delete account alone at the end). Each tap is counted as
     `you_row_tapped` with one known word for its row.
   - "Sync now" is **Refresh**: Daash can't make the watch sync, only read
     Garmin again.

@@ -21,7 +21,7 @@ import { installId } from './install';
 type Rule = readonly string[] | 'boolean';
 /** You's rows, a part of the server's own list (YOU_ROWS in garmin_mcp/app.py). */
 export const YOU_ROWS = ['refresh', 'connections', 'priority', 'activities', 'widgets', 'notifications', 'feedback',
-  'coach_switch', 'coach_notes', 'data_use', 'help', 'sign_out', 'delete'] as const;
+  'coach_switch', 'coach', 'training', 'settings', 'data_use', 'help', 'sign_out', 'delete'] as const;
 export type YouRow = (typeof YOU_ROWS)[number];
 
 const ALLOWED: Partial<Record<EventName, Record<string, Rule>>> = {

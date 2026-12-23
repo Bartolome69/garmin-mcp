@@ -75,20 +75,39 @@ async function listening(url) {
     const row = page.locator('[data-you="back"]');
     check("You has a Back Daash 🍺 row, with the line under it",
       /Back Daash 🍺/.test(await row.textContent()) && /Daash is free and I build it on my own\./.test(await row.textContent()));
-    // Dec 23: You's order, and each row's one known word.
-    const words = await page.$$eval("#screen [data-row]", (xs) => xs.map((x) => x.dataset.row));
-    const order = [...new Set(words)];
-    const at = (w) => order.indexOf(w);
-    check("You opens with the watch, then the goal race, Back Daash and feedback, then notifications",
-      at("refresh") === 0 && at("goal_race") > 0 && at("goal_race") < at("back") && at("back") < at("feedback")
-      && (at("notifications") < 0 || at("feedback") < at("notifications")), order.join(" "));
-    check("then crew, assistants and theme, with Sign out and Delete account last",
-      at("feedback") < at("crew") && at("crew") < at("assistants") && at("assistants") < at("theme") && at("theme") < at("home_code")
-      && order.slice(-2).join() === "sign_out,delete", order.join(" "));
-    check("every row that can be tapped has a word the server knows", !words.includes("other")
-      && await page.$$eval("#screen .you-row", (xs) => xs.every((x) => !(x.matches("a, button") || x.querySelector("a, button")) || !!x.closest("[data-row]"))));
+    // Dec 23: You is short, in this order, and the longer parts are pages of their own.
+    const wordsOf = () => page.$$eval("#screen [data-row]", (xs) => [...new Set(xs.map((x) => x.dataset.row))]);
+    const known = () => page.$$eval("#screen .you-row", (xs) => xs.every((x) => !(x.matches("a, button") || x.querySelector("a, button")) || (x.closest("[data-row]") && x.closest("[data-row]").dataset.row !== "other")));
+    const shot = async (name) => { if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `${name}.png`), fullPage: true }); };
+    const order = await wordsOf();
+    const ends = ["coach", "training", "crew", "settings"].filter((w) => w !== "coach" || order.includes("coach"));
+    check("You: the watch, the goal race, Back Daash and feedback, notifications, then the ways to the rest",
+      order.filter((w) => w !== "notifications").join() === ["refresh", "goal_race", "back", "feedback", ...ends].join(), order.join(" "));
+    check("every row that can be tapped has a word the server knows", await known());
+    check("You doesn't hold the account, and no Delete account", (await page.$('[data-you="delete"], [data-you="signout"]')) === null);
+    await shot("pwa-you");
+    const views = () => viewed.length;
+    const viewed = [];
+    page.on("request", (r) => { if (r.method() === "GET" && r.url().endsWith("/app/api/you")) viewed.push(r.url()); });
+    await page.click('[data-row="training"]');
+    await page.waitForFunction(() => document.querySelector("#screen h1").textContent === "Training settings");
+    check("Training settings opens on its own page, with units and zones", /Units/.test(await page.textContent("#screen")) && /Heart rate zones/.test(await page.textContent("#screen")));
+    await shot("pwa-training");
+    await page.click("#screen .back");
+    await page.click('[data-row="settings"]');
+    await page.waitForSelector('[data-you="delete"]');
+    const last = await wordsOf();
+    check("Settings and account: assistants and theme first, Sign out and Delete account last", last[0] === "assistants" && last.includes("theme")
+      && last.slice(-2).join() === "sign_out,delete" && await known(), last.join(" "));
     check("Delete account sits in a card of its own", await page.$eval('[data-you="delete"]', (x) => x.parentElement.children.length === 1 && !x.closest("section").querySelector(".kicker")));
-    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, "pwa-you.png"), fullPage: true });
+    await shot("pwa-settings");
+    await page.click('[data-you="theme"]');
+    await page.click('#sheet [data-theme-pick="light"]');
+    check("a change made there stays on that page", (await page.textContent("#screen h1")) === "Settings and account" && (await page.evaluate(() => location.hash)) === "#/you/settings");
+    check("opening You's own pages isn't another view of You: one more, for coming back to it", views() === 1, views());
+    await page.click("#screen .back");
+    await page.waitForSelector('[data-you="back"]');
+    events.length = 0;
     const rowBox = await row.boundingBox();
     check("the row is a full-size tap target", rowBox.height >= 44, JSON.stringify(rowBox));
     await row.click();

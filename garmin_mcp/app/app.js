@@ -3470,6 +3470,7 @@ const YOU_WORDS = { times: "run_time", pair: "home_code", signout: "sign_out", d
 const YOU_GROUP_WORDS = { "Assistants": "assistants", "Goal race": "goal_race", "Crew": "crew", "Your data": "past_runs" };
 function youWord(r) {
   const act = r.action || "";
+  if (r.word) return r.word;
   return act.startsWith("provider-") ? "connections" : act.startsWith("kind-") ? "push_kind" : YOU_WORDS[act] || YOU_GROUP_WORDS[r.group] || "other";
 }
 document.addEventListener("click", (e) => {
@@ -3494,45 +3495,77 @@ function proYouRow(p, i = 0) {
         <span class="meta" style="font-size:12.5px;line-height:1.4">${esc(said)}</span></span>${ICON.right(16, "var(--muted)")}</button>`;
 }
 
-// You's order (Dec 23), by what people open and then by how often a thing changes: connections under the watch
-// (a broken one matters most), the goal race, Daash itself, notifications, the coach's notes, training and crew,
-// then what's set once, the account, and Delete account on its own at the very end.
-function youSections(d) {
+// You is short (Dec 23): what people open most is on it, and the longer parts are pages of their own, each with
+// a way back: #/you/coach, #/you/training and #/you/settings, all drawn from the same answer.
+const youPage = () => {
+  const at = location.hash.match(/^#\/you\/(coach|training|settings)\b/);
+  return !at || (at[1] === "coach" && !CHAT) ? "" : at[1];
+};
+const youBack = (title) => `<a class="back" href="#/you">${ICON.left()}You</a><header><h1 class="headline">${title}</h1></header>`;
+
+function youParts(d) {
   const groups = d.groups.map((g) => ({ title: g.title, rows: g.rows.map((r) => ({ ...r, group: g.title })) }));
   const section = (title, rows) => rows.length ? `<section class="stack-8">${title ? `<span class="kicker" style="font-size:11.5px;letter-spacing:0.08em;padding-left:2px">${esc(title.toUpperCase())}</span>` : ""}
       <div class="card" style="overflow:hidden">${rows.join("")}</div></section>` : "";
   const drawn = (rows) => rows.map((r, i) => youRow(r, d, i));
   const rowsOf = (title) => (groups.find((g) => g.title === title) || { rows: [] }).rows;
-  const group = (title) => section(title, drawn(rowsOf(title)));
-  const account = rowsOf("Account");
-  const pick = (action) => account.filter((r) => r.action === action);
-  const assistants = [...rowsOf("Assistants")];
-  if (assistants.length && onComputer() && d.assistant !== "ChatGPT") {
-    assistants.push({ l: "Ask Claude opens in", v: store.get(OPENS) === "web" ? "The browser" : "The Claude app", sub: "Tap to switch", action: "opens" });
-  }
+  return { groups, section, drawn, rowsOf, group: (title) => section(title, drawn(rowsOf(title))),
+    pick: (action) => rowsOf("Account").filter((r) => r.action === action) };
+}
+
+// You itself, by what people open: connections under the watch (a broken one matters most), the goal race, Daash,
+// notifications, then the coach's notes, training and crew, and the way to the rest.
+function youSections(d) {
+  const { section, drawn, rowsOf, group, pick } = youParts(d);
   const daash = [];
   if (d.support) daash.push(`<button class="you-row first" data-row="back" data-you="back">
       <span class="grow"><span style="font-size:15px;font-weight:500">Back Daash 🍺</span>
         <span class="meta" style="font-size:12.5px;line-height:1.4">${esc(d.support.line)}</span></span>${ICON.right(16, "var(--muted)")}</button>`);
   if (d.pro) daash.push(proYouRow(d.pro, daash.length));
   pick("feedback").forEach((r) => daash.push(youRow(r, d, daash.length)));
-  const placed = ["Connections", "Goal race", "Training", "Crew", "Assistants", "Your data", "Account"];
+  const training = [
+    ...(CHAT ? [{ l: "What the coach knows", sub: "Your plan and what you've told it", href: "#/you/coach", word: "coach" }] : []),
+    ...(rowsOf("Training").length ? [{ l: "Training settings", sub: "Zones, threshold pace, units and usual run time", href: "#/you/training", word: "training" }] : []),
+    ...rowsOf("Crew").map((r) => ({ ...r, l: r.tone === "red" ? r.l : `Crew: ${r.l}` })),
+  ];
   return [
     group("Connections"),
     group("Goal race"),
     section("Daash", daash),
     pushRow(d),
-    CHAT ? `<section class="stack" id="you-knows" style="gap:14px" aria-label="What the coach knows"><h2 class="section-title" style="margin:0">What the coach knows</h2>
-      <div class="stack-8" id="you-knows-plan" data-row="coach_plan">${knowsPlanView(null)}</div><div class="stack-8" id="you-knows-told" data-row="coach_notes">${knowsView(null)}</div></section>` : "",
-    group("Training"),
-    group("Crew"),
+    section("Training", drawn(training)),
+    section("", drawn([{ l: "Settings and account", sub: "Assistants, theme, your data and sign out", href: "#/you/settings", word: "settings" }])),
+  ].join("");
+}
+
+function youCoachPage() {
+  return `${youBack("What the coach knows")}
+    <section class="stack" id="you-knows" style="gap:14px" aria-label="What the coach knows">
+      <div class="stack-8" id="you-knows-plan" data-row="coach_plan">${knowsPlanView(null)}</div><div class="stack-8" id="you-knows-told" data-row="coach_notes">${knowsView(null)}</div></section>`;
+}
+
+function youTrainingPage(d) {
+  const { section, drawn, rowsOf } = youParts(d);
+  return `${youBack("Training settings")}${section("", drawn(rowsOf("Training")))}`;
+}
+
+// What's set once, then the account, with Delete account on its own at the very end.
+function youSettingsPage(d) {
+  const { groups, section, drawn, rowsOf, group, pick } = youParts(d);
+  const assistants = [...rowsOf("Assistants")];
+  if (assistants.length && onComputer() && d.assistant !== "ChatGPT") {
+    assistants.push({ l: "Ask Claude opens in", v: store.get(OPENS) === "web" ? "The browser" : "The Claude app", sub: "Tap to switch", action: "opens" });
+  }
+  const placed = ["Connections", "Goal race", "Training", "Crew", "Assistants", "Your data", "Account"];
+  return [
+    youBack("Settings and account"),
     section("Assistants", drawn(assistants)),
     appearanceRow(),
     group("Your data"),
     // A group this page doesn't know yet still shows.
     ...groups.filter((g) => !placed.includes(g.title)).map((g) => group(g.title)),
     // The home-screen app's own code is no use inside it.
-    section("Account", drawn(account.filter((r) => !["feedback", "delete"].includes(r.action) && !(r.action === "pair" && homeScreen())))),
+    section("Account", drawn(rowsOf("Account").filter((r) => !["feedback", "delete"].includes(r.action) && !(r.action === "pair" && homeScreen())))),
     section("", drawn(pick("delete"))),
   ].join("");
 }
@@ -3629,7 +3662,7 @@ function timesSheet(d) {
       const times = [...holder.querySelectorAll('[data-code][aria-pressed="true"]')].map((b) => b.dataset.code);
       try {
         const r = await api("you/times", { method: "POST", body: JSON.stringify({ times }) });
-        close(); toast(r.message); route();
+        close(); toast(r.message); cache.drop((k) => k === "you"); route();
       } catch (e) { toast(e.message); }
     };
   });
@@ -3786,7 +3819,7 @@ const KNOWS_EMPTY = "Nothing yet. Add what your plan can't know, or tell the coa
 // Tapped, each opens the sheet with its words, to change and save: nothing is kept by the tap (Dec 22).
 const KNOWS_EXAMPLES = [["days", "I can't run on Fridays"], ["preferences", "I prefer to run in the mornings"], ["travel", "Away next week, treadmill only"]];
 const KNOWS_MAX = 12, KNOWS_CHARS = 140; // the server's limits (coach_memory.py)
-const KNOWS_HREF = "#/you?at=knows";
+const KNOWS_HREF = "#/you/coach";
 // Goal and tone are no longer offered (Dec 22): the goal is the plan's, and how the coach answers is the same for
 // everyone. A line kept under one still shows it.
 const KNOWS_OFFERED = ["days", "injury", "preferences", "travel", "note"];
@@ -3835,7 +3868,7 @@ async function loadKnowsPlan() {
   catch { holder.innerHTML = knowsPlanView({ rows: [], failed: true }); }
 }
 async function loadKnows() {
-  const section = document.getElementById("you-knows"), holder = document.getElementById("you-knows-told");
+  const holder = document.getElementById("you-knows-told");
   if (!holder) return;
   loadKnowsPlan();
   const draw = (lines, failed) => {
@@ -3866,11 +3899,6 @@ async function loadKnows() {
     });
   };
   try { draw((await api("chat/memory")).lines); } catch { draw(null, true); }
-  // Sent here from the Coach: the list in view, once.
-  if (new URLSearchParams(location.hash.split("?")[1] || "").get("at") === "knows" && holder.isConnected) {
-    history.replaceState(null, "", "#/you");
-    section.scrollIntoView({ block: "start" });
-  }
 }
 
 // One line, typed by the runner: a new one, or the words (and what it's about) of one that's kept. Saved
@@ -3918,11 +3946,14 @@ async function showYou() {
   tabs("you");
   base = "you";
   // Back from connecting a provider: its sentence, once.
-  const said = new URLSearchParams(location.hash.split("?")[1] || "").get("said");
+  const asked = new URLSearchParams(location.hash.split("?")[1] || ""), said = asked.get("said");
   if (said) { history.replaceState(null, "", "#/you"); toast(said); }
-  return show("you", (d) => {
-    $("screen").innerHTML = youView(d);
-    $("refresh").onclick = () => { cache.drop((k) => k === "you"); toast(`Checked ${SRC()} again.`); showYou(); };
+  // Links from before the coach's notes had a page (Dec 22).
+  if (asked.get("at") === "knows") history.replaceState(null, "", KNOWS_HREF);
+  const draw = (d) => {
+    const page = youPage();
+    $("screen").innerHTML = page === "coach" ? youCoachPage() : page === "training" ? youTrainingPage(d) : page === "settings" ? youSettingsPage(d) : youView(d);
+    if (!page) $("refresh").onclick = () => { cache.drop((k) => k === "you"); toast(`Checked ${SRC()} again.`); showYou(); };
     $("screen").querySelectorAll("[data-you]").forEach((b) => {
       b.onclick = () => {
           if (b.dataset.you === "opens") {
@@ -3945,8 +3976,12 @@ async function showYou() {
           return b.dataset.you === "times" ? timesSheet(d) : b.dataset.you === "delete" ? deleteSheet() : signOutSheet();
         };
     });
-    loadKnows();
-  }, (e) => failed(e.message, showYou));
+    if (page === "coach") loadKnows();
+  };
+  // One of You's own pages, opened from it: the answer is already here, and it isn't another view of You.
+  const hit = youPage() && !calm && cache.get("you");
+  if (hit) { showing += 1; return draw(hit); }
+  return show("you", draw, (e) => failed(e.message, showYou));
 }
 
 async function signInPost(path, body) {

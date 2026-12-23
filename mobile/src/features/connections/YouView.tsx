@@ -1,8 +1,8 @@
 // You (the restyle, N09): the runner's initial, name and "On Daash since"; the watch card (the
 // first of their sources: its name, "Synced 07:02 today", Refresh, and what goes where). Then, since
-// Dec 23, what people open most first: Connections, runs, notifications and feedback, the Coach;
-// Training (units, week start, zones, threshold pace, goal race) inline; the chat assistants linked
-// through the Daash connector; and privacy, help and Sign out last. Every row is one card style: surface, radius 16, lines between rows.
+// Dec 23, what people open most: Connections, runs, notifications and feedback, the Coach, and rows
+// into Training settings and Settings and account (assistants, privacy, help, Sign out), which are
+// pages of their own. Every row is one card style: surface, radius 16, lines between rows.
 // The header, watch sync, assistants and zones/threshold are typed placeholders: with a server
 // that does not send them the block is hidden or the row says "From Garmin", never a number.
 import { Children, isValidElement, type ReactNode } from 'react';
@@ -199,7 +199,23 @@ export function CoachRows({ available, coach, onToggle, onOpen }: {
   );
 }
 
-export function YouView({ vm, brand, today = localToday(), actions, children, settings, account, refreshing = false, topInset = 0, bottomInset = 0, os = Platform.OS }: {
+/** The chat assistants linked through the Daash connector, by the names the server sends. Nothing without any. */
+export function AssistantsSection({ vm }: { vm: ConnectionsVM | null }) {
+  const assistants = (vm?.assistants ?? []).filter((a) => a.name?.trim());
+  if (!assistants.length) return null;
+  return (
+    <Section label="Assistants">
+      <RowsCard testID="you-assistants">
+        {assistants.map((a) => (
+          <Row key={a.name} testID={`assistant-${a.name}`} title={a.name} value={a.connected ? 'Connected' : 'Not connected'}
+            valueTone={a.connected ? 'good' : 'muted'} />
+        ))}
+      </RowsCard>
+    </Section>
+  );
+}
+
+export function YouView({ vm, brand, today = localToday(), actions, children, settings, more, refreshing = false, topInset = 0, bottomInset = 0, os = Platform.OS }: {
   vm: ConnectionsVM | null; brand: boolean;
   /** The device's day, "YYYY-MM-DD": "Synced 07:02 today", "since Sep". */
   today?: string;
@@ -208,8 +224,8 @@ export function YouView({ vm, brand, today = localToday(), actions, children, se
   children?: ReactNode;
   /** Activities, widgets, notifications and feedback, under Connections. */
   settings?: ReactNode;
-  /** Privacy, help and Sign out, last. */
-  account?: ReactNode;
+  /** The ways to Training settings and Settings and account, last. */
+  more?: ReactNode;
   refreshing?: boolean;
   /** Android draws no app bar over You: the status bar's height, so the header starts under it. */
   topInset?: number;
@@ -222,7 +238,6 @@ export function YouView({ vm, brand, today = localToday(), actions, children, se
   const first = broken[0]?.key ?? null;
   const watch = watchProvider(vm);
   const profile = vm?.profile?.name?.trim() ? vm.profile : null;
-  const assistants = (vm?.assistants ?? []).filter((a) => a.name?.trim());
   return (
     <ScrollView testID="you" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: (os === 'ios' ? 8 : 16) + topInset, paddingBottom: 24 + bottomInset, gap: layout.cardGap }}>
@@ -243,20 +258,7 @@ export function YouView({ vm, brand, today = localToday(), actions, children, se
       </Section>
       {settings}
       {children}
-      <Section label="Training">
-        <TrainingRows training={vm?.training} today={today} />
-      </Section>
-      {assistants.length ? (
-        <Section label="Assistants">
-          <RowsCard testID="you-assistants">
-            {assistants.map((a) => (
-              <Row key={a.name} testID={`assistant-${a.name}`} title={a.name} value={a.connected ? 'Connected' : 'Not connected'}
-                valueTone={a.connected ? 'good' : 'muted'} />
-            ))}
-          </RowsCard>
-        </Section>
-      ) : null}
-      {account}
+      {more}
     </ScrollView>
   );
 }
