@@ -155,16 +155,21 @@ export function TrainingRows({ training, today }: { training?: TrainingSettings 
   const zones = t.zonesText || zonesWords(t.zones);
   const pace = paceWords(t.thresholdPace);
   const updated = t.thresholdUpdated && /^\d{4}-\d{2}-\d{2}$/.test(t.thresholdUpdated) ? t.thresholdUpdated : null;
+  // Daash only reads these, so say where they are changed (Dec 23).
+  const where = !t.source || t.source === 'Garmin' ? 'Garmin Connect' : t.source === 'Intervals.icu' && (zones || pace) ? t.source : null;
   return (
-    <RowsCard testID="you-training">
-      <Row testID="training-units" title="Units" sub={t.source ? undefined : from} value={unitName() === 'mi' ? 'Miles' : (t.units ?? 'km')} />
-      <Row testID="training-week" title="Week starts" value={t.weekStarts ?? 'Monday'} />
-      <Row testID="training-zones" title="Heart rate zones" sub={zones} value={from} />
-      {pace
-        ? <Row testID="training-threshold" title="Threshold pace" sub={updated ? `${from}, updated ${updatedWords(updated, today)}` : from} value={pace} />
-        : <Row testID="training-threshold" title="Threshold pace" value={from} />}
-      <Row testID="training-goal" title="Goal race" sub="Set when you make a plan" />
-    </RowsCard>
+    <View style={{ gap: 8 }}>
+      <RowsCard testID="you-training">
+        <Row testID="training-units" title="Units" sub={t.source ? undefined : from} value={unitName() === 'mi' ? 'Miles' : (t.units ?? 'km')} />
+        <Row testID="training-week" title="Week starts" value={t.weekStarts ?? 'Monday'} />
+        <Row testID="training-zones" title="Heart rate zones" sub={zones} value={from} />
+        {pace
+          ? <Row testID="training-threshold" title="Threshold pace" sub={updated ? `${from}, updated ${updatedWords(updated, today)}` : from} value={pace} />
+          : <Row testID="training-threshold" title="Threshold pace" value={from} />}
+        <Row testID="training-goal" title="Goal race" sub="Set when you make a plan" />
+      </RowsCard>
+      {where ? <Text testID="training-where" variant="t12" tone="text2">{`Change your zones and threshold pace in ${where}.`}</Text> : null}
+    </View>
   );
 }
 

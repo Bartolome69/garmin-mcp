@@ -3546,7 +3546,12 @@ function youCoachPage() {
 
 function youTrainingPage(d) {
   const { section, drawn, rowsOf } = youParts(d);
-  return `${youBack("Training settings")}${section("", drawn(rowsOf("Training")))}`;
+  // Daash only reads the zones and threshold pace, so say where they are changed (Dec 23).
+  const read = rowsOf("Training").filter((r) => r.l === "Heart rate zones" || r.l === "Threshold pace");
+  const from = (name) => read.some((r) => `${r.v || ""} ${r.sub || ""}`.includes(`From ${name}`));
+  const where = from("Intervals.icu") ? "Intervals.icu" : from("Garmin") ? "Garmin Connect" : null;
+  return `${youBack("Training settings")}${section("", drawn(rowsOf("Training")))}
+    ${where ? `<span class="meta" id="you-training-where" style="font-size:12.5px;line-height:1.4;padding:0 2px">Change your zones and threshold pace in ${where}.</span>` : ""}`;
 }
 
 // What's set once, then the account, with Delete account on its own at the very end.

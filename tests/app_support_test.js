@@ -92,6 +92,8 @@ async function listening(url) {
     await page.click('[data-row="training"]');
     await page.waitForFunction(() => document.querySelector("#screen h1").textContent === "Training settings");
     check("Training settings opens on its own page, with units and zones", /Units/.test(await page.textContent("#screen")) && /Heart rate zones/.test(await page.textContent("#screen")));
+    check("Training settings says where the zones and threshold pace are changed",
+      /Change your zones and threshold pace in Garmin Connect\./.test(await page.textContent("#screen")));
     await shot("pwa-training");
     await page.click("#screen .back");
     await page.click('[data-row="settings"]');
