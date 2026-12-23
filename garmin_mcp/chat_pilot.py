@@ -1987,7 +1987,7 @@ def _shared_problem(name: str, args: Mapping[str, Any], plan: Any) -> str | None
             "make the same call again.")
 
 
-_SHORTER = re.compile(r"\b(?:short(?:er|en)|cut (?:it |that |this )?(?:down|to|back)|easier|reduce|less|only \d+|\d+ ?(?:k|km|mi|miles|min|mins|minutes))\b", re.I)
+_SHORTER = re.compile(r"\b(?:short(?:er|en)|cut (?:it |that |this )?(?:down|to|back)|reduce)\b", re.I)
 _TAKE_OFF = re.compile(r"\b(?:off|skip|cancel|remove|delete|drop|rest|clear|away|unschedule|get rid)\b", re.I)
 
 
@@ -2001,7 +2001,7 @@ def _shorter_problem(name: str, args: Mapping[str, Any], plan: Any, words: str) 
         return None
     if len(_days_ahead(plan, s.get("workout_id"))) > 1:
         return ("Not proposed yet: they asked for a shorter run, and this alone would leave them with none. Its workout is on other "
-                "days to come too, so call create_workout for that day with the shorter run and this again, both in one answer, "
+                "days to come too, so call create_workout for that day with the shorter run first, then this again, both in one answer, "
                 "and say that both cards need confirming.")
     return (f"Not proposed yet: they asked for a shorter run, and this would leave them with none. Call update_workout on it "
             f"(workout_id {s.get('workout_id')}) with the shorter steps: that one card is the whole change.")
@@ -2983,8 +2983,7 @@ class Turn:
                 _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "day_limit"})
                 return t["id"], json.dumps({"error": limit}, ensure_ascii=False), True
             offer = self._offering() and name not in NOTE_WRITES
-            busy = None if self.busy_asked or offer else _busy_day_problem(name, args, plan) or _shared_problem(name, args, plan) \
-                or _shorter_problem(name, args, plan, self.words)
+            busy = None if self.busy_asked or offer else _busy_day_problem(name, args, plan) or _shared_problem(name, args, plan)
             if busy:
                 self.busy_asked = True
                 self.seen.discard(key)
@@ -3003,6 +3002,11 @@ class Turn:
                 if problem:
                     _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "plan_rules"})
                     return t["id"], json.dumps({"error": problem}), True
+            # Every time, not once a message: this card alone would lose the run.
+            lost = None if "create_workout" in self.proposed_tools else _shorter_problem(name, args, plan, self.words)
+            if lost:
+                _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "shorter"})
+                return t["id"], json.dumps({"error": lost}, ensure_ascii=False), True
             # One card changing a session and another taking it off can't both be confirmed (Dec 23).
             session = _plan_session(plan, _iso_day(args.get("date")), args.get("schedule_id")) if name == "unschedule_workout" else None
             touched = str((session or args).get("workout_id") or "") if name in ("update_workout", "unschedule_workout") else ""
