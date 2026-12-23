@@ -50,7 +50,7 @@ import time
 import traceback
 import uuid
 from datetime import date, datetime, timedelta
-from typing import Any, AsyncIterator, Mapping
+from typing import Any, AsyncIterator, Mapping, Sequence
 from zoneinfo import ZoneInfo
 
 from starlette.requests import Request
@@ -983,6 +983,28 @@ def _stored(args: Mapping[str, Any]) -> dict[str, Any]:
 
 # One change the native app can review and send itself (Dec 22), as a step of coach_several.
 ONE_STEP = {"move_session": "move", "unschedule_workout": "remove"}
+
+
+def _moves_together(asked: Sequence[Mapping[str, Any]], plan: Any) -> tuple[set[str], dict[str, Any]] | None:
+    """(the calls' ids, change_several's arguments) when one answer asks for two or more moves or removals, else None.
+    Only when they can stand as one list: otherwise each goes on alone and gets its own answer."""
+    ids: set[str] = set()
+    changes: list[dict[str, Any]] = []
+    for t in asked:
+        args = t.get("args")
+        if t.get("name") not in ONE_STEP or t.get("invalid") or not isinstance(args, dict) or _check_args(t["name"], args):
+            continue
+        change = {"action": ONE_STEP[t["name"]], **{k: args[k] for k in ("date", "to", "schedule_id") if args.get(k)}}
+        ids.add(t["id"])
+        if change not in changes:
+            changes.append(change)
+    if len(changes) < coach_several.MIN:
+        return None
+    try:
+        coach_several.settle({"changes": changes}, plan, _today(), app_routes._display)
+    except coach_several.Refused:
+        return None
+    return ids, {"changes": changes}
 
 
 async def _app_review(steps: list[dict[str, Any]], plan: Any, seconds: float) -> dict[str, Any] | None:
@@ -2842,7 +2864,7 @@ class Turn:
                     provider.add_results(call, [(t["id"], json.dumps({"error": WRAP_UP}), True) for t in call.tools])
                     wrap_up = "size"
                     break
-                results = [await self._tool(thread, t, plan) for t in call.tools]
+                results = await self._tools(thread, call.tools, plan)
                 if not self.proposed_tools:
                     self._put(self.guard.release())
                 elif self.guard.waiting is not None:
@@ -2936,6 +2958,26 @@ class Turn:
             # One event a button shown, so each button's clicks can be read against its own showings.
             _track("coach_handoff_shown", {"target": target, "reason": intent.reason})
         return payload["has_plan"]
+
+    async def _tools(self, thread: int, asked: list[Mapping[str, Any]], plan: Any) -> list[tuple[str, str, bool]]:
+        """Every tool one answer asked for, in order. Moves asked for side by side are one change (Dec 22): a swap sent
+        as two move_session calls gave two cards, each showing a day with both sessions on it."""
+        together = None if self.handoff is not None or self._offering() else _moves_together(asked, plan)
+        if not together:
+            return [await self._tool(thread, t, plan) for t in asked]
+        ids, args = together
+        results: list[tuple[str, str, bool]] = []
+        card: tuple[str, str, bool] | None = None
+        for t in asked:
+            if t["id"] not in ids:
+                results.append(await self._tool(thread, t, plan))
+                continue
+            if card is None:
+                _track("coach_moves_joined", {"steps": len(args["changes"])})
+                card = await self._tool(thread, {"id": t["id"], "name": coach_several.TOOL, "args": args}, plan)
+            # Every call needs its own answer; they were all the one card.
+            results.append((t["id"], card[1], card[2]))
+        return results
 
     async def _tool(self, thread: int, t: Mapping[str, Any], plan: Any) -> tuple[str, str, bool]:
         """Run one read, or store one proposed write. Returns what the model is told."""

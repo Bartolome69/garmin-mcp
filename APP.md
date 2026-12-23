@@ -610,7 +610,7 @@ and `chat_message_sent` with `source` (`ask`, `starter` or `typed`) and `where`.
 
 Counted in PostHog: `chat_opened`, `chat_message_sent` (`starter_used`,
 `matched_tool`: the first tool the model called, to set beside MCP's
-`tool_called`; from Nov 29 `source` and, for an ask, `where`), `chat_tool_called` (`tool`, `ok`), `chat_write_confirmed`,
+`tool_called`; from Nov 29 `source` and, for an ask, `where`), `chat_tool_called` (`tool`, `ok`), `coach_moves_joined` (`steps`), `chat_write_confirmed`,
 `chat_write_declined`, `chat_response` (`latency_ms`, `input_tokens`,
 `output_tokens`, `est_cost_usd`, `model`), `chat_feedback` (`value`). Never
 what was said. The same tokens, model, cost and time are logged on the server
