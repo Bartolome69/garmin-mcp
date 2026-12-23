@@ -6,9 +6,9 @@ invite, or open), the page asks for the watch first, so each person takes the
 one route that suits it:
 
     Garmin               -> Garmin's sign-in, as before (/connect?flow=..&watch=garmin)
-    Suunto               -> Suunto's own sign-up (direct; never through Intervals.icu)
-    Polar                -> Polar's own sign-up when it's on for this browser (polar_signup.py),
-                            else the Intervals.icu guide below
+    Suunto, Polar        -> that brand's own sign-up when it's on for this browser
+                            (suunto_signup.py, polar_signup.py), else the Intervals.icu
+                            guide below
     COROS, Wahoo,
     Amazfit, Huawei,
     anything else        -> a short guide (/connect/watch/<brand>): already on
@@ -29,8 +29,11 @@ list whatever the cookie says.
 
 Dec 22: Garmin first. With no watch named, the Connect page is Garmin's
 sign-in with "Use another device (COROS, Wahoo, Polar…)" under it (pick=1).
-Garmin and Suunto owners are also turned back at the Intervals.icu callback
+Garmin owners are also turned back at the Intervals.icu callback
 (intervals_signup.refuse_new), since a list can be misread.
+
+Dec 23: Suunto goes through Intervals.icu like COROS, until Suunto grants
+Production access to its own API. Its direct sign-up still wins where it's on.
 
 Dec 22: each Connect button goes by /connect/pick/<brand>, which records
 watch_picked (watch, route, picked_from "list") and sends the person straight on
@@ -65,15 +68,15 @@ class Brand:
     key: str
     label: str
     models: str          # a few model names, so people recognise their watch
-    route: str           # "garmin", "suunto" or "intervals"
+    route: str           # "garmin" or "intervals"
     sends: bool | None   # workouts reach the watch through Intervals.icu: yes, no, or not confirmed
     box: str = ""        # the box in Intervals.icu's Settings, Connections
-    direct: str = ""     # a direct sign-up that wins over Intervals.icu when it's on ("polar")
+    direct: str = ""     # a direct sign-up that wins over Intervals.icu when it's on ("suunto", "polar")
 
 
 BRANDS = (
     Brand("garmin", "Garmin", "Forerunner, Fenix, Venu, Edge and the rest", "garmin", True),
-    Brand("suunto", "Suunto", "Race, Vertical, Run, 9 Peak", "suunto", None),
+    Brand("suunto", "Suunto", "Race, Vertical, Run, 9 Peak", "intervals", True, "Suunto", direct="suunto"),
     Brand("coros", "COROS", "Pace, Apex, Vertix, Dura", "intervals", True, "COROS"),
     Brand("polar", "Polar", "Pacer, Vantage, Grit X, Ignite", "intervals", False, "Polar", direct="polar"),
     Brand("wahoo", "Wahoo", "ELEMNT bike computers and RIVAL", "intervals", True, "Wahoo"),
@@ -133,8 +136,6 @@ def href_for(b: Brand, on: dict[str, bool], flow: str) -> str:
     f = quote(flow, safe="")
     if b.route == "garmin":
         return f"/connect?flow={f}&watch=garmin"
-    if b.route == "suunto":
-        return f"/suunto/signup?flow={f}" if on.get("suunto") else ""
     if b.direct and on.get(b.direct):
         return f"/{b.direct}/signup?flow={f}"
     return f"/connect/watch/{b.key}?flow={f}" if on.get("intervals") else ""
