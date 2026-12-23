@@ -788,6 +788,17 @@ def phantom_card_checks(client: TestClient, bart: dict) -> None:
     check("a real proposal is said with no nudge, and the card says that it waits",
           not scripted.notes and last["text"] == "I've proposed saving that.", [scripted.notes, last])
 
+    # The proposal is announced in the same answer as its tool call (Dec 23): the held line leaves nothing pointing at it.
+    client.post("/app/api/chat/new", headers=bart)
+    scripted = use_script([{"text": "I've proposed saving it. That keeps it for next time. Confirm the card to save it.",
+                            "tools": [("update_coach_notes", {"note": "Likes flat routes"})]},
+                           {"text": "I've proposed saving that you like flat routes."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "Remember I like flat routes"})
+    last = client.get("/app/api/chat", headers=bart).json()["messages"]
+    last = [m for m in last if m["role"] == "assistant"][-1]
+    check("a reply doesn't open with words about a proposal it hasn't said yet",
+          last["text"] == "I've proposed saving that you like flat routes.", last)
+
     more = ["The card is ready below.", "Tap Confirm to put it on your watch.", "It's ready for you to confirm."]
     check("a card said to be there, or to tap, with nothing proposed is held back",
           all((c := g.claim_in(t)) and c.kind == "phantom" for t in more), more)

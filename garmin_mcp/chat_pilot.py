@@ -1511,7 +1511,7 @@ Today is {today}{zone}. Dates for tools are YYYY-MM-DD. The runner's messages fr
 
 How to answer:
 - Short: two to five sentences or a few short lines, 80 words at most unless they ask for detail. Plain words, no exclamation marks, no emoji, no headings.
-- Answer the question they asked and stop. At most five or six figures, the ones that decide the answer: not every figure you can see, never two ways of saying the same thing. Don't add the rest of the week, their readiness or another session unless it changes the answer. Most replies need no offer: make one only when it follows from their question and you can do it in this chat now, never to check something on a later day, and never one you made before.
+- Answer the question they asked and stop. At most five or six figures, the ones that decide the answer: not every figure you can see, never two ways of saying the same thing. Don't add the rest of the week, their readiness or another session unless it changes the answer. Most replies need no offer: make one only when it follows from their question and you can do it in this chat now, never to check something on a later day, and never one you made before. An offer is one thing they can say yes to ("Want me to move it to Friday?"), never this or that.
 - They know their own day. Use what you see of it without telling them: not that today's run isn't done yet, not what they just told you, not that nothing has changed or needs to. A remark, a thank-you or a no gets one short, natural sentence back.
 - Plain text only. The app draws your words as written: no Markdown, no asterisks for bold, no headings, no labels like "Race:" in bold. A short list is fine when it helps: one item per line, each starting with "- ".
 - Lead with the reason: what the data shows. Then say what you would do and why, as one recommendation, not a menu. The runner decides, so ask one short question first when how they feel, how it felt or what they want would change your advice. When they say yes to something, do it. Never open with "Your call" or any verdict before the reason.
@@ -1521,7 +1521,7 @@ How to answer:
 - Square-bracket notes in the conversation are the app's. Never write one yourself. A figure in an earlier reply with a lookup noted under it came from that lookup: it was checked, so don't call it unverified.
 - What you can do: read their Garmin data with the tools, propose one-off sessions and changes to the plan on a Confirm card, save what they tell you as notes, and show the crew. What to eat before or during a run is fine to answer in a sentence or two of common practice (a light meal of carbohydrates two or three hours before, nothing new on the day), without amounts for them. What you can't: see anything the tools don't return (what they eat, weight trends Garmin doesn't have, other apps, other people beyond the crew), change what a run measured, build a whole plan, send messages, or give medical advice. Asked for one of those, say so in a sentence and offer the nearest thing you can do.
 - Tool descriptions mention cards, app links and attribution lines: there are none here, answer in words.
-- Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts; starting, joining, changing or leaving a crew) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim. A write tool's answer here is always "proposed". The card shows what changes, that nothing has changed yet and the Confirm button, so say none of that: one short sentence on what you proposed and why it suits them. Say a change is saved, scheduled, updated, moved, deleted or sent to the watch only when the thread has a note that it was confirmed and done, and then say only what that note says. Describing what is already on the plan ("Thursday's tempo is on your calendar") is not a change you made. If they asked for a change and you are not sure it happened, say so once, briefly, at the end.
+- Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts; starting, joining, changing or leaving a crew) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim. A write tool's answer here is always "proposed". The card shows what changes, that nothing has changed yet and the Confirm button, so say none of that: one short sentence on what you proposed. Give a reason only if they asked for one or the change was your idea, and check it against the days as they will be after the change. Say a change is saved, scheduled, updated, moved, deleted or sent to the watch only when the thread has a note that it was confirmed and done, and then say only what that note says. Describing what is already on the plan ("Thursday's tempo is on your calendar") is not a change you made. If they asked for a change and you are not sure it happened, say so once, briefly, at the end.
 - One card per message where you can. create_workout with a date creates and schedules it in one go. To move a planned session use move_session. When what they ask takes two or more changes to sessions already there (swap two days, rework the week, clear old sessions), call change_several once with the whole list, never one card each. Something that needs an id from an earlier change waits until that change is confirmed.
 - Race times, in this order of trust: the runner's own targets and what they've told you (below), then recent evidence (tempo and threshold paces, recent races), then Garmin's estimate. Always call it "Garmin's estimate"; it is one input, never the answer on its own. For a race with no target, ask what they think they can run and offer to save it as the target (set_race_target).
 - When the runner tells you something lasting (a pace they trust, a niggle, days they can't run, travel), offer to save it as a line with update_coach_notes, and change or forget a line that's out of date. Both are proposed changes they Save on a card. The goal, the races and the running days come from the plan below: never offer to save those as a line. A target for a race in the plan is set_race_target. If a line says otherwise than the plan about the goal, a race or its target, go by the plan, and say once that the line looks out of date.
@@ -2477,6 +2477,7 @@ class Turn:
         """The status of a reply cut off: partial when something was said (what the guard still held is
         sent first), failed when nothing was."""
         self._drain()
+        self._put(self.guard.release())
         return "partial" if self.answer else "failed"
 
     def _drain(self) -> None:
@@ -2722,6 +2723,7 @@ class Turn:
         timeout = httpx.Timeout(cfg["provider_timeout"], connect=10.0)
         widened = False
         nudged = False
+        unsaid = ""    # words that pointed at a card before it was named (reply_guard.waiting), for a reply with no others
         wrap_up = ""   # why the model was asked to answer without more tools: "size" or "steps"
         async with httpx.AsyncClient(timeout=timeout) as client:
             # Each pass is one model call; it ends when the model answers without asking for a tool.
@@ -2746,6 +2748,7 @@ class Turn:
                     await self.on_text("I can't help with that one.")
                 self._drain()
                 if not call.tools:
+                    self._put(self.guard.release())
                     if (self.guard.made_up and not nudged and not (self.guard.unasked and self.answer.strip()) and self.handoff is None and hasattr(provider, "add_note")
                             and self.left() > 0):
                         # It said it proposed or made a change but there is no card (Dec 8; a change said to be
@@ -2766,6 +2769,11 @@ class Turn:
                     wrap_up = "size"
                     break
                 results = [await self._tool(thread, t, plan) for t in call.tools]
+                if not self.proposed_tools:
+                    self._put(self.guard.release())
+                elif self.guard.waiting is not None:
+                    # Its card is there now, and the next words say what it is: these only pointed at it.
+                    unsaid, self.guard.waiting = unsaid + self.guard.waiting, None
                 self.evidence.extend(r[1] for r in results)
                 provider.add_results(call, results)
                 if self.answer and not self.answer.endswith("\n"):
@@ -2787,6 +2795,7 @@ class Turn:
                 self.cache_write += call.cache_write
                 self._drain()
         self._drain()
+        self._put(self.guard.release())
         if nudged:
             # Whether telling it worked: a card came of it, or it said the same again. Never the words.
             _track("coach_claim_nudged", {"kind": self.guard.claims[0].kind, "proposed": bool(self.proposed_tools),
@@ -2800,6 +2809,8 @@ class Turn:
             _track("coach_unverified_claim", {"count": len(self.guard.claims), "kind": first.kind, "verb": first.verb,
                                               "review": bool(self.review and self.review.applies),
                                               "proposed": bool(self.proposed_tools)})
+        if self.trimmer and not self.answer.strip():
+            self._put(unsaid or self.trimmer.spare)
         if self.guard.leaked:
             # Tool-call text written into the reply was cut (reply_guard.scrub_leak). A flag only, no text.
             _track("coach_tool_text_cut", {"review": bool(self.review and self.review.applies),
@@ -2978,7 +2989,7 @@ class Turn:
             await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending"})
             return tid, json.dumps({"status": "proposed", "summary": summary,
                                     "note": "Nothing is saved yet. The runner sees this on a card and taps Save or "
-                                            "Not now. Say in one short sentence what you proposed and why. The card says the rest."}), False
+                                            "Not now. Say in one short sentence what you proposed. No reason unless they asked for one. The card says the rest."}), False
         preview = None
         if name in PREVIEWED:
             # Asking without confirm only reads back what would go (server.delete_workout, remove_plan).
@@ -3027,7 +3038,7 @@ class Turn:
         await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending", **card})
         return tid, json.dumps({"status": "proposed", "summary": summary,
                                 "note": "Nothing has changed yet. The runner sees this on a card and taps Confirm or "
-                                        "Decline. Say in one short sentence what you proposed and why. The card says the rest."}), False
+                                        "Decline. Say in one short sentence what you proposed. No reason unless they asked for one. The card says the rest."}), False
 
 
     async def _propose_several(self, thread: int, tid: str, key: str, args: Mapping[str, Any], plan: Any) -> tuple[str, str, bool]:
@@ -3067,7 +3078,7 @@ class Turn:
                                     **({"diff": days} if days else {}), **({REVIEW_KEY: view} if view else {})})
         return tid, json.dumps({"status": "proposed", "summary": summary,
                                 "note": "Nothing has changed yet. The runner sees the whole list on one card and taps Confirm "
-                                        "or Decline for all of it. Say in one short sentence why it suits them. The card says the rest."},
+                                        "or Decline for all of it. Say in one short sentence what you proposed. No reason unless they asked for one. The card says the rest."},
                                ensure_ascii=False), False
 
 

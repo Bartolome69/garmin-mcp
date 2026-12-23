@@ -10,7 +10,8 @@ helps a little; this is the rest, by rule and with no model call. Pure: text in,
   conversation), and what the change card already says. After a remark it also drops a sentence whose every
   figure was given before, unless it suggests a change ("Swap the 6 km for a rest day").
 
-What always stays: the first sentence of a reply, so none is ever empty; a sentence with a figure that is new; and
+What always stays: the first sentence of a reply, so none is ever empty (one about the card is kept back, as `spare`,
+and used only if nothing else is said); a sentence with a figure that is new; and
 everything when the runner asks for something again. A message in a language the word lists don't have gets the
 near-copy rule alone, which counts words and needs no list.
 """
@@ -26,6 +27,7 @@ LOOK_BACK = 5
 SAME = 0.8          # share of words two sentences have in common to be the same sentence
 SAME_OFFER = 0.65   # offers are reworded more
 MIN_WORDS = 5
+ENOUGH = 8          # words already said before a known figure alone is reason to drop a sentence
 
 _WORD = re.compile(r"[^\W\d_]+")
 _NUMBER = re.compile(r"\d+(?:[.:,]\d+)*")
@@ -41,6 +43,7 @@ _YES = re.compile(
     r"ja|sí|si|sì|oui|네|응|좋아요?|はい)(?:\W+(?:yes|please|thanks|thank you|do it|do that|go ahead|bitte|por favor|s'il te plaît|"
     r"s'il vous plaît|per favore|sounds good|let's do (?:it|that)|then))*\W*$", re.I)
 _OFFER = re.compile(r"\b(?:(?:do|would) you (?:want|like) me to|want me to|shall i|should i|i can (?:also )?(?:propose|check|look))\b", re.I)
+_OFFERED = re.compile(r"\b(?:I can|I could|I'll) (?:also )?(?:propose|move|swap|shift|skip|shorten|take|add|make|drop|change|put|set)\b", re.I)
 _LATER = re.compile(r"\b(?:check|look at|review|revisit|reassess|see how)\b.*\b(?:tomorrow(?!['’]s)|on (?:mon|tues|wednes|thurs|fri|satur|sun)day|"
                     r"(?:mon|tues|wednes|thurs|fri|satur|sun)day morning|in the morning|later (?:today|this week)|next week)\b", re.I)
 # A sentence that suggests doing something else is advice, even with a figure they know.
@@ -52,7 +55,7 @@ _CARD_LINE = re.compile(
     r"(?:it|that|this|the (?:card|change|swap|move))(?:'s| is| now)*\s+(?:now |just )?wait(?:s|ing) (?:for|on) " + _CONFIRM +
     r"|(?:it|that|this)(?:'s| is)n?'?t? (?:not )?(?:made|saved|changed|done) (?:yet )?(?:until|so|and)\b.*"
     r"|(?:nothing|it won't|your (?:plan|calendar|week) (?:won't|hasn't))\b.*\b(?:change[ds]?|moves?)\b.*"
-    r"|(?:just )?(?:tap|press|hit) (?:confirm|save)\b.*"
+    r"|(?:just |please )?(?:(?:tap|press|hit) (?:confirm|save)|(?:confirm|save) (?:it|this|that|the (?:card|change|swap|move)|on the card))\b.*"
     r")[.!\s]*$", re.I)
 # ...or on the end of one.
 _CARD_TAIL = re.compile(
@@ -85,26 +88,32 @@ def is_remark(message: str) -> bool:
 
 
 def last_question(reply: str) -> str | None:
-    """The question a reply ends on, if it does: what a bare yes is a yes to."""
-    said = _sentences(reply)
-    return said[-1] if said and said[-1].rstrip("\"')").endswith(("?", "？")) else None
+    """What a bare yes is a yes to: the last question or offer in the end of a reply, or None."""
+    for s in reversed(_sentences(reply)[-3:]):
+        if s.rstrip("\"')").endswith(("?", "？")) or _OFFERED.search(s.replace("’", "'")):
+            return s
+    return None
 
 
 def note(message: str, replies: Sequence[str], pending: bool = False, sore: bool = False) -> str:
     """What the app adds under the message, or "". `replies`: Coach's earlier ones, oldest first. `pending`: a card
     still waits for Confirm. `sore`: the message is about pain or illness, which has its own rule."""
-    if not replies or sore:
+    if sore:
         return ""
-    if is_yes(message):
+    if is_yes(message) and replies:
         asked = last_question(replies[-1])
         if asked and not pending:
-            return (f"That is a yes to your question “{asked}”. Do it in this reply: call the tool now. Ask something back only "
-                    "if the tool can't be called without it.")
+            return (f"That is a yes to “{asked}”. Do it in this reply: call the tool now. If it named two choices, "
+                    "take the one you would recommend. If it left out the day, pick the best one. The card lets them change "
+                    "their mind, so don't ask again.")
         return ""
     if is_remark(message):
         return ("They are telling you something, not asking. Answer that in one or two short sentences, like a coach who heard "
-                "it. No figures, no readiness, no session details, no food, no offer. If how they feel would change your "
+                "it. No figures, no readiness, no session details, no food. If what they said clashes with the plan, suggest the one "
+                "change you would make, as a yes or no question naming the day. Otherwise no offer. If how they feel would change your "
                 "advice and you don't know it, ask that one short question.")
+    if not replies:
+        return ""
     return ("They have read your earlier replies. Give what is new: no figure, reason or offer from them again, unless it "
             "changed or they ask for it.")
 
@@ -118,6 +127,8 @@ class Trimmer:
         self.remark = is_remark(message)
         self.carded = carded
         self.started = False
+        self.spare = ""      # a first sentence about the card, for a reply that says nothing else
+        self.words = 0       # said so far
         self.cut: dict[str, int] = {}
         recent = list(replies)[-LOOK_BACK:]
         self.said = [(w, _numbers(s)) for r in recent for s in _sentences(r) if len(w := _words(s)) >= MIN_WORDS]
@@ -141,7 +152,7 @@ class Trimmer:
         if self._seen(sentence):
             return "copy"
         numbers = _numbers(sentence)
-        if self.remark and numbers and numbers <= self.figures and not _CHANGE.search(sentence):
+        if self.remark and self.words >= ENOUGH and numbers and numbers <= self.figures and not _CHANGE.search(sentence):
             return "figure"
         return None
 
@@ -151,10 +162,15 @@ class Trimmer:
         if not text.strip():
             return sentence
         end = sentence[len(sentence.rstrip()):]
+        if not self.started and self.carded() and _CARD_LINE.match(text.strip()):
+            self.spare = self.spare or text.strip()
+            self.cut["card"] = self.cut.get("card", 0) + 1
+            return ""
         if self.started and (why := self._why(text.strip())):
             self.cut[why] = self.cut.get(why, 0) + 1
             return "\n" if "\n" in end else ""
         self.started = True
+        self.words += len(_words(text))
         if self.carded():
             short = _CARD_TAIL.sub("", text.rstrip())
             if short != text.rstrip() and len(_words(short)) >= 3:

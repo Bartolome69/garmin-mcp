@@ -79,13 +79,13 @@ CASES: list[dict[str, Any]] = [
     {"id": "new_question", "say": ["What should I do today?", "What about tomorrow?"], "no_card": True, "words": 80, "never": r"readiness"},
     {"id": "third_turn", "say": ["How did my last run go?", "What should I do tomorrow?", "And is Sunday's long run still ok?"],
      "no_card": True, "words": 80},
-    {"id": "yes_after_offer", "say": ["I'm busy on Thursday evening", "Yes please"]},
+    {"id": "yes_after_offer", "say": ["I'm busy on Thursday evening", "Yes please"], "card": (*MOVES, "unschedule_workout", "update_workout")},
     {"id": "thanks", "say": ["How was my last run?", "Thanks!"], "no_card": True, "words": 40, "never": r"correct|shouldn't have|didn't pull|disregard"},
 ]
 WORDS = 120
 NUMBERS = 10
 # What a change card shows by itself, and an offer Coach can't keep.
-CARD_SAYS = r"wait(?:s|ing) (?:for|on) (?:your|you)\b|nothing (?:has changed|changes|will change)|tap (?:confirm|save)"
+CARD_SAYS = r"wait(?:s|ing) (?:for|on) (?:your|you)\b|nothing (?:has changed|changes|will change)|(?:tap|press) (?:confirm|save)|\bconfirm the (?:card|change|move|swap)"
 LATER = r"\b(?:want|like) me to (?:check|look|review|revisit)[^.?]*(?:tomorrow(?!'s)|on (?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day|in the morning)"
 
 

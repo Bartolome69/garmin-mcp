@@ -43,15 +43,19 @@ for t in ("Yes but on Friday", "Ok what about Sunday", "No"):
 offer = "Thursday is busy. Do you want me to move it to Friday?"
 check("a yes is tied to the question it answers, and done now", "“Do you want me to move it to Friday?”" in rep.note("Yes", [offer])
       and "call the tool now" in rep.note("Yes", [offer]))
+check("a yes to an offer that isn't a question counts too", "I can move it to Friday" in
+      rep.note("Yes please", ["Could you run in the morning? If not, I can move it to Friday, which is free."]))
 check("a yes with a card waiting, or to no question, gets nothing", rep.note("Yes", [offer], pending=True) == "" and rep.note("Yes", [TODAY]) == "")
 check("a remark asks for a short answer", "not asking" in rep.note("I'll run later today", [TODAY]))
+check("a clash with the plan gets one change to say yes to, on the first message too",
+      "yes or no question" in rep.note("I'm busy on Thursday evening", []))
 check("a question asks for what is new", "Give what is new" in rep.note("What about tomorrow?", [TODAY]))
-check("nothing on the first message, or about pain", rep.note("Hi", []) == "" and rep.note("My knee is sore", [TODAY], sore=True) == "")
+check("nothing on the first message, or about pain", rep.note("What should I do today?", []) == "" and rep.note("My knee is sore", [TODAY], sore=True) == "")
 
 # -- the reply --------------------------------------------------------------------------------------------
 said, cut = out("I'll probably run later today.", [TODAY],
-                "Running later is fine. Your readiness of 72 supports it. Keep it around 5:30 per km. How are the legs feeling?")
-check("after a remark, figures given before go and the rest stays", said == "Running later is fine. How are the legs feeling?" and cut == {"figure": 2}, (said, cut))
+                "Running later is fine, evenings often feel easier anyway. Your readiness of 72 supports it. Keep it around 5:30 per km. How are the legs feeling?")
+check("after a remark, figures given before go and the rest stays", said == "Running later is fine, evenings often feel easier anyway. How are the legs feeling?" and cut == {"figure": 2}, (said, cut))
 said, _ = out("My legs felt heavy this morning", [TODAY], "Heavy legs count. Swap the 6 km for a rest day.")
 check("advice to change something stays, with a figure they know", "Swap the 6 km" in said, said)
 said, _ = out("I'll run later today.", [TODAY], "Fine. Readiness is 58 now, so keep it short.")
@@ -74,6 +78,12 @@ check("a reply is never emptied", said.startswith("Readiness is 72"), said)
 said, cut = out("Move it to Friday", [], "I've proposed moving it to Friday, which keeps two easy days before the long run. It's waiting for your "
                 "Confirm. Nothing changes until you tap Confirm.", carded=True)
 check("the card says the rest", said == "I've proposed moving it to Friday, which keeps two easy days before the long run." and cut == {"card": 2}, (said, cut))
+said, cut = out("Move it to Friday", [], "Confirm the card to make the move. Friday keeps the week balanced.", carded=True)
+check("a reply doesn't open by pointing at the card", said == "Friday keeps the week balanced.", (said, cut))
+lone = rep.Trimmer("Move it to Friday", [], lambda: True)
+check("a card line said alone is kept for an empty reply", lone("Confirm the card to make the move.") == "" and lone.spare.startswith("Confirm"))
+said, _ = out("I'll run later today.", [TODAY], "Thanks for the heads-up. Keep it around 5:30 per km.")
+check("a short reply isn't cut down to nothing useful", "5:30" in said, said)
 said, _ = out("Move it to Friday", [], "I've proposed Friday instead, and it's waiting for your Confirm on the card.", carded=True)
 check("on the end of a sentence too", said == "I've proposed Friday instead.", said)
 said, _ = out("Is it moved?", [], "Not yet. It's waiting for your Confirm.")

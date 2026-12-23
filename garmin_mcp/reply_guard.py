@@ -315,6 +315,9 @@ class StreamGuard:
         self.unasked = False
         # What a sentence that is no claim becomes on its way out (coach_repeats.Trimmer), or None to send it as it is.
         self.trim: Callable[[str], str] | None = None
+        # What came after a proposal claimed before its card was made ("I've proposed Friday. That keeps one run a day.").
+        # Without the held sentence it points at nothing, so it waits for release() or for a reply that says it properly.
+        self.waiting: str | None = None
         self.buf = ""
         self.claims: list[Claim] = []
         # Set once the model was told a sentence of its was made up; how many claims there were by then.
@@ -329,7 +332,12 @@ class StreamGuard:
             return sentence
         claim = claim_in(sentence, self.proposed(), self.confirmed, self.pending)
         if claim is None:
+            if self.waiting is not None:
+                self.waiting += sentence
+                return ""
             return self.trim(sentence) if self.trim else sentence
+        if claim.kind == "phantom" and self.trim and self.waiting is None:
+            self.waiting = ""
         self.claims.append(claim)
         # The line break stays, so the reply's lines keep their shape.
         return "\n" if sentence.endswith("\n") else ""
@@ -352,6 +360,11 @@ class StreamGuard:
     def flush(self) -> str:
         tail, self.buf = self.buf, ""
         return self._pass(tail) if tail else ""
+
+    def release(self) -> str:
+        """What waited behind a claimed proposal, now to be sent."""
+        rest, self.waiting = self.waiting or "", None
+        return "".join(self.trim(s) if self.trim else s for s in split_sentences(rest))
 
     @property
     def phantom(self) -> bool:

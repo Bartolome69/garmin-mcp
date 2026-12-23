@@ -492,7 +492,8 @@ signed-in person (never a self-hosted `local` runner). Code in
   or two short sentences; a question gets what is new. And it checks the reply a sentence at a time as it streams,
   dropping a sentence nearly the same as one in the last five replies, an offer to check something on a later day
   (the Coach can't start a conversation), what the change card already says, and, after a remark, known figures
-  that suggest nothing. The first sentence always stays, so does any new figure, and everything does when the runner
+  that suggest nothing. Words that follow a proposal claimed before its card exists wait until it is named. A reply is never
+  emptied, a new figure always stays, and everything does when the runner
   asks for it again. Replies about pain or illness are left whole. `coach_repeat_cut` counts what went, by kind.
 - **Trust.** Writes in this chat are proposals; a reply that says one is done is
   untrue, and the Coach says so only when it is. Three layers:
