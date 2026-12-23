@@ -57,7 +57,7 @@ check("the other choices are still there", all(f'name=heard value="{v}"' in body
 check("the follow-up is one multi-line box, 500 characters at most, with the example placeholder",
       re.search(r"<textarea[^>]*name=ai_prompt[^>]*maxlength=500", body) is not None
       and 'placeholder="e.g. how do I get my Garmin data into ChatGPT"' in body, body[-900:])
-check("it asks in the words given", "What did you ask it? Paste it if you can, even roughly." in body)
+check("it asks in the words given", "What did you ask when you found Daash? Roughly is fine." in body)
 check("it is optional, and says so, and nothing in it is required", "required" not in body.split("name=ai_prompt")[1].split("</textarea>")[0])
 check("there is a Skip", 'id=ask-skip' in body and ">Skip<" in body)
 shown_for = set(re.findall(r"\.chips:has\(input\[value=(\w+)\]:checked\) ~ \.ask", body))
