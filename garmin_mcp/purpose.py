@@ -76,15 +76,21 @@ SPRINT_RE = re.compile(r"\bsprints?\b", _I)
 MEDIUM_LONG_RE = re.compile(r"\bmlr\b|medium[- ]long", _I)
 VO2_RE = re.compile(r"\bv[o0]2", _I)
 SPEED_RE = re.compile(r"\bspeed\b|\bsprints?\b|mile pace|\brepetitions?\b", _I)
+# Reps of 200 to 400 m in the name: speed work when there are no steps to say more, unless the pace is 3k or 5k.
+SHORT_REPS_RE = re.compile(r"\b[234]00 ?(?:m|s)\b|\d\s?[x\u00d7]\s?[234]00\b", _I)
+VO2_PACE_RE = re.compile(r"\b[35]k pace", _I)
+# A name that says the run is easy. A session typed easy without one may only be a run nothing is known about.
+EASY_RE = re.compile(r"\beasy|\baerobic\b|\bendurance\b|\bbase\b|\bgentle\b|\bjog\b|\bzone ?[12]\b|\bz[12]\b", _I)
 
 # Bursts this short on an easy run are strides.
 STRIDE_S = 30
 # Faster running in a long run has to amount to something: a few strides at the end don't.
 LONG_WORK_S = 480
-# Short reps with about as much rest as running train speed. The same reps on short rests (30/15s,
-# 400s off 45 s) keep breathing high instead, which is VO2 max work.
-SPEED_REP_S = 100
-SPEED_REST_RATIO = 0.9
+# Reps up to two minutes with clearly more rest than running train speed: Daniels' repetitions, whose
+# rests run to two or three times the rep. On shorter rests (30/30s, 400s off 90 s) the same reps keep
+# breathing high instead, which is VO2 max work.
+SPEED_REP_S = 120
+SPEED_REST_RATIO = 1.5
 
 
 def _reps(shape: Sequence[Mapping[str, Any]] | None) -> list[tuple[float, float | None]]:
@@ -95,6 +101,10 @@ def _reps(shape: Sequence[Mapping[str, Any]] | None) -> list[tuple[float, float 
     parts = [(s.get("k") or s.get("part"), float(s.get("secs") or 0)) for s in shape or []]
     return [(secs, parts[i + 1][1] if i + 1 < len(parts) and parts[i + 1][0] == "rec" else None)
             for i, (kind, secs) in enumerate(parts) if kind == "work" and secs]
+
+
+def _has_steps(shape: Sequence[Mapping[str, Any]] | None) -> bool:
+    return any(float(s.get("secs") or 0) > 0 for s in shape or [])
 
 
 def _middle(values: Sequence[float]) -> float | None:
@@ -111,7 +121,9 @@ def kind_of(name: str | None, session_type: str | None, note: str | None = None,
         return "race"
     if session_type == "long":
         fast = MARATHON_RE.search(n) or RACE_PACE_RE.search(n) or SUB_T_RE.search(n) or LONG_FAST_RE.search(n)
-        return "long_fast" if fast or sum(secs for secs, _ in reps) >= LONG_WORK_S else "long"
+        if fast or sum(secs for secs, _ in reps) >= LONG_WORK_S:
+            return "long_fast"
+        return "medium_long" if MEDIUM_LONG_RE.search(n) else "long"
     if session_type in ("easy", "recovery"):
         if SHAKEOUT_RE.search(n):
             return "shakeout"
@@ -123,7 +135,11 @@ def kind_of(name: str | None, session_type: str | None, note: str | None = None,
             return "strides"
         if session_type == "recovery" or RECOVERY_RE.search(n):
             return "recovery"
-        return "medium_long" if MEDIUM_LONG_RE.search(n) else "easy"
+        if MEDIUM_LONG_RE.search(n):
+            return "medium_long"
+        # Easy is also what a session is typed when nothing says otherwise. With no word for it in the
+        # name and no steps with a length, what it is for isn't known, and a guess could be wrong.
+        return "easy" if EASY_RE.search(n) or _has_steps(shape) else None
     if session_type in ("threshold", "sub", "tempo"):
         # The runner reads "Threshold" in the title whichever it is (app._display), so the raw name decides.
         if session_type == "sub" or SUB_T_RE.search(f"{n} {note or ''}"):
@@ -144,6 +160,8 @@ def kind_of(name: str | None, session_type: str | None, note: str | None = None,
             return "fartlek"
         if SPEED_RE.search(n):
             return "speed"
+        if not reps:
+            return "speed" if SHORT_REPS_RE.search(n) and not VO2_PACE_RE.search(n) else "vo2_max"
         ratio = _middle([rest / secs for secs, rest in reps if rest])
         if rep and rep <= SPEED_REP_S and (ratio is None or ratio >= SPEED_REST_RATIO):
             return "speed"

@@ -60,6 +60,8 @@ for name, expected in {
     "Sharpener 4x1km HM": "race_pace", "Half marathon pace 3x3km": "race_pace",
     "Steady 10km": "steady", "Progression 12km": "progression",
     "VO2 5x1km": "vo2_max", "Hills 8x60s": "hills", "Fartlek 40 min": "fartlek", "Speed 10x200m": "speed",
+    "8 x 200m": "speed", "10 × 400 m": "speed", "300s on the track": "speed", "5k pace 8x400m": "vo2_max", "VO2 10x400m": "vo2_max",
+    "10 x 800m": "vo2_max", "Intervals 5 x 1200m": "vo2_max", "Medium long 16km": "medium_long", "Base run": "easy", "Aerobic 10km": "easy",
     "Parkrun": "race", "City Half": "race",
 }.items():
     # Its steps say threshold: 1 km reps on short jogs.
@@ -73,9 +75,13 @@ check("and one whose note doesn't stays threshold", kind_of("3 x 3 km", "thresho
 strided = shape(step("interval", metres=9500), reps(6, step("interval", secs=20), step("recovery")))
 check("strides ended by the lap button, not named", kind_of("10km", "easy", None, strided) == "strides", str(strided))
 check("400s with full recoveries train speed",
-      kind_of("Intervals 10 x 400 m", "intervals", None, shape(reps(10, step("interval", metres=400, pace=215), step("recovery", secs=90)))) == "speed")
-check("the same 400s on 45 s are VO2 max work",
-      kind_of("Intervals 10 x 400 m", "intervals", None, shape(reps(10, step("interval", metres=400, pace=215), step("recovery", secs=45)))) == "vo2_max")
+      kind_of("Intervals 10 x 400 m", "intervals", None, shape(reps(10, step("interval", metres=400, pace=215), step("recovery", secs=180)))) == "speed")
+check("and 2 minute reps with 3 minutes",
+      kind_of("Intervals 6 x 2 min", "intervals", None, shape(reps(6, step("interval", secs=120), step("recovery", secs=180)))) == "speed")
+check("400s with about equal rest are VO2 max work",
+      kind_of("Intervals 10 x 400 m", "intervals", None, shape(reps(10, step("interval", metres=400, pace=215), step("recovery", secs=90)))) == "vo2_max")
+check("200s in the name but short rests in the steps are VO2 max work",
+      kind_of("12 x 200m", "intervals", None, shape(reps(12, step("interval", metres=200, pace=215), step("recovery", secs=30)))) == "vo2_max")
 check("1 km reps are VO2 max work",
       kind_of("Intervals 5 x 1 km", "intervals", None, shape(reps(5, step("interval", metres=1000, pace=230), step("recovery", secs=180)))) == "vo2_max")
 check("a long run with 2 x 3 km faster, not named",
@@ -84,6 +90,10 @@ check("a long run with strides is still a long run",
       kind_of("Long 24km", "long", None, shape(step("interval", metres=22000), reps(6, step("interval", secs=20), step("recovery", secs=60)))) == "long")
 
 print("what has none")
+for name in ("Tuesday session", "Morning run", "10km", "", None):
+    check(f"a run nothing is known about: {name!r}", purpose(name, training_plan.session_type(name, "running")) is None)
+check("its steps say it when its name doesn't", kind_of("Morning run", "easy", None, shape(step("interval", metres=10000))) == "easy")
+check("steps with no length say nothing", kind_of("Tuesday session", "easy", None, shape(step("interval"))) is None)
 check("a threshold ride", purpose("Sweet spot 3x10min", "threshold", sport="ride") is None)
 check("strength, a swim, anything else", all(purpose("x", k) is None for k in ("strength", "swim", "ride", "other", "rest", None)))
 
