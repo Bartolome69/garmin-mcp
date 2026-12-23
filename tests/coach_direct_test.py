@@ -57,6 +57,9 @@ def main() -> None:
     check("a session from a day that has passed keeps its card: Undo couldn't put it back", why(mv(1, 12)) == "past_day")
     check("the tempo next to the long run keeps its card", why(mv(2, 12)) == "plan_rules", str(why(mv(2, 12))))
     check("a race keeps its card", why(mv(9, 19)) == "plan_rules")
+    check("a list that builds a new run keeps its card (a run shortened on one day)", why(
+        {"action": "create", "date": "2026-12-11", "to": "2026-12-11", "schedule_id": 5, "name": "Easy 5k"},
+        {"action": "remove", "date": "2026-12-11", "schedule_id": 5, "name": "Easy 6k"}) == "not_a_move")
     check("taking a session off keeps its card", why({"action": "remove", "date": "2026-12-11", "schedule_id": 5, "name": "Easy 6k"}) == "not_a_move")
     check("a session not on the plan keeps its card", why({**mv(5, 12), "schedule_id": 99}) == "unknown")
     check("no plan, no shortcut", direct.why_card([mv(5, 12)], None, TODAY, "move it") == "unknown" and why() == "unknown")

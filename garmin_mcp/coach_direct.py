@@ -122,6 +122,19 @@ def can_undo(args: Any, status: str, created_at: Any, now: float, today: date) -
         and all(s["to"] >= today.isoformat() for s in back)
 
 
+def found_again(back: Sequence[Mapping[str, Any]], plan: Any, display: Callable[[Any], str]) -> list[dict[str, Any]]:
+    """The steps of an Undo Garmin refused, as the plan has them now: a session put back after a refusal has a new
+    schedule_id. Found by its name on its day, when only one there has it; otherwise the step is left as it was."""
+    now = coach_offers.sessions(plan)
+    ids = {str(s.get("schedule_id")) for s in now}
+    out = []
+    for step in back:
+        same = [s for s in now if str(s.get("date"))[:10] == step["date"] and display(s.get("name")) == step["name"] and s.get("schedule_id")]
+        lost = str(step["schedule_id"]) not in ids and len(same) == 1
+        out.append({**step, "schedule_id": same[0]["schedule_id"]} if lost else dict(step))
+    return out
+
+
 def not_there(back: Sequence[Mapping[str, Any]], plan: Any) -> str | None:
     """Why Undo can't run now that the plan has been read again: a session was moved, removed or run since."""
     by_id = {str(s.get("schedule_id")): s for s in coach_offers.sessions(plan)}

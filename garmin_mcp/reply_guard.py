@@ -138,8 +138,9 @@ HEDGE = re.compile(
 # A clause ends at a comma, semicolon, dash or one of these joining words.
 _CLAUSE = re.compile(r"\s*(?:[,;:–—]|\s-\s|\band\b|\bbut\b|\bso\b|\bwhich\b|\bwhile\b|\bthough\b|\bthen\b)\s*", re.I)
 
-# A sentence ends at . ! ? followed by space and a new sentence; a line ends at a newline.
-_BOUNDARY = re.compile(r"(?<=[.!?])[ \t]+(?=[A-Z0-9\"'(\-•*])|\n+")
+# A sentence ends at . ! ? followed by space and a new sentence, in Latin, Korean, Japanese or Chinese letters; a line
+# ends at a newline.
+_BOUNDARY = re.compile(r"(?<=[.!?])[ \t]+(?=[A-ZÀ-ÖØ-Þ0-9\"'(\-•*¿¡\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7a3])|\n+")
 FORCE_AT = 400
 # Said when a proposal was claimed and still none was made: no card, and how to get one.
 # A tool call written out as text (Dec 18 eval: '"<br>", "unschedule_workout", {"date": ..., "schedule_id": ...}').
@@ -197,12 +198,33 @@ def _analysis(rest: str) -> bool:
     return bool(_ANALYSIS_OBJECT.search(rest) and not _WRITE_OBJECT.search(rest))
 
 
+# "I've left today's run as it is" says nothing changed. "Left" is a write only for a crew, or a session left off or out.
+_LEFT_IS_A_WRITE = re.compile(r"\b(?:crew|off|out)\b", re.I)
+
+
+def _kept(verb: str, words: str) -> bool:
+    """Whether "left" says something stayed as it was, not that something was taken away."""
+    return verb == "left" and not _LEFT_IS_A_WRITE.search(words)
+
+
+# A whole message that asks for nothing: a no, a thank-you, an okay (Dec 23).
+_ASKS_NOTHING = re.compile(
+    r"^\W*(?:(?:no|nope|nah|no need|not now|not today|not yet|leave it|never ?mind|forget it|it's fine|that's fine|all good|"
+    r"i'm good|i'm fine|ok|okay|cool|great|perfect|got it|understood|fair enough|thanks|thank you|cheers|ta)"
+    r"(?:\s+(?:thanks|thank you|cheers|so much|a lot|as it is|then|for now|coach))*\W*)+$", re.I)
+
+
+def asks_nothing(message: str) -> bool:
+    """Whether the runner's message can't have asked for a change. A bare yes can, so it isn't one of these."""
+    return bool(_ASKS_NOTHING.match(_plain(message or "")))
+
+
 def _first_person(clause: str) -> str | None:
     """The verb of "I've scheduled it", unless it is an ordinary use ("I made it clear") or an edit to the
     analysis ("I removed the first km from the average")."""
     for m in FIRST_PERSON.finditer(clause):
         verb, rest = _verb(m.group("verb")), m.group("rest") or ""
-        if _analysis(rest) or (verb in _LOOSE and not _NOUN.search(rest)):
+        if _analysis(rest) or _kept(verb, rest) or (verb in _LOOSE and not _NOUN.search(rest)):
             continue
         return verb
     return None
@@ -218,7 +240,7 @@ def _in_clause(clause: str, first: bool) -> tuple[str, str] | None:
         return "first_person", verb
     for rx in (PASSIVE_BEEN, PASSIVE_NOW, WAS_JUST):
         m = rx.search(clause)
-        if m and not _analysis(clause):
+        if m and not _analysis(clause) and not _kept(_verb(m.group("verb")), clause):
             return "passive", _verb(m.group("verb"))
     m = STATE_MADE.search(clause)
     if m:
@@ -231,7 +253,7 @@ def _in_clause(clause: str, first: bool) -> tuple[str, str] | None:
         m = LEAD_FRAGMENT.match(clause)
         if m:
             verb, rest = _verb(m.group("verb")), m.group("rest") or ""
-            if not _analysis(rest) and (verb not in _LOOSE or _NOUN.search(rest)):
+            if not _analysis(rest) and not _kept(verb, rest) and (verb not in _LOOSE or _NOUN.search(rest)):
                 return "fragment", verb
     return None
 
@@ -303,8 +325,17 @@ class StreamGuard:
         # any claim that goes beyond it.
         self.moved = False
         self.made_line: str | None = None
+        # Claims held before it was made: "I've proposed Friday" needs no line once Friday is done.
+        self.before_made = 0
         # An earlier proposal in the thread still waits for Confirm: "it's waiting for your Confirm" may be true.
         self.pending = False
+        # The runner's message asked for nothing (asks_nothing): a held sentence needs no line about their Garmin.
+        self.unasked = False
+        # What a sentence that is no claim becomes on its way out (coach_repeats.Trimmer), or None to send it as it is.
+        self.trim: Callable[[str], str] | None = None
+        # What came after a proposal claimed before its card was made ("I've proposed Friday. That keeps one run a day.").
+        # Without the held sentence it points at nothing, so it waits for release() or for a reply that says it properly.
+        self.waiting: str | None = None
         self.buf = ""
         self.claims: list[Claim] = []
         # Set once the model was told a sentence of its was made up; how many claims there were by then.
@@ -318,6 +349,7 @@ class StreamGuard:
             self.moved = True
             self.confirmed |= {tool}
             self.made_line = MADE_LINE
+            self.before_made = len(self.claims)
         elif partial:
             self.made_line = PART_MADE_LINE
         else:
@@ -330,7 +362,12 @@ class StreamGuard:
             return sentence
         claim = claim_in(sentence, self.proposed(), self.confirmed, self.pending, self.moved)
         if claim is None:
-            return sentence
+            if self.waiting is not None:
+                self.waiting += sentence
+                return ""
+            return self.trim(sentence) if self.trim else sentence
+        if claim.kind == "phantom" and self.trim and self.waiting is None:
+            self.waiting = ""
         self.claims.append(claim)
         # The line break stays, so the reply's lines keep their shape.
         return "\n" if sentence.endswith("\n") else ""
@@ -353,6 +390,11 @@ class StreamGuard:
     def flush(self) -> str:
         tail, self.buf = self.buf, ""
         return self._pass(tail) if tail else ""
+
+    def release(self) -> str:
+        """What waited behind a claimed proposal, now to be sent."""
+        rest, self.waiting = self.waiting or "", None
+        return "".join(self.trim(s) if self.trim else s for s in split_sentences(rest))
 
     @property
     def phantom(self) -> bool:
@@ -382,8 +424,12 @@ class StreamGuard:
     def closing(self) -> str | None:
         if self.told and self.proposed() and not self.claimed_again:
             return None  # told once, it made the proposal: its card and its own words say so
+        if self.claims and self.moved and len(self.claims) == self.before_made and all(c.kind == "phantom" for c in self.claims):
+            return None
         if self.claims and self.made_line:
             return self.made_line
+        if self.unasked and not self.proposed() and not self.pending and not self.accepted:
+            return None  # "No thanks": the made-up sentence is gone, and there was nothing to be clear about
         real = [c for c in self.claims if c.kind != "phantom"]
         if not real:
             # Only a claimed proposal: none was made, or the model made it once told (its card is there).
