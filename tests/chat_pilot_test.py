@@ -116,6 +116,10 @@ class Scripted:
 
 SCRIPT: dict[str, Scripted] = {}
 
+# The demo plan has a run on most days, so the rule that sends a second one back is off here but where it is tested.
+BUSY_DAY = chat_pilot._busy_day_problem
+chat_pilot._busy_day_problem = lambda *_: None
+
 
 def use_script(steps: list[dict]) -> Scripted:
     scripted = Scripted(steps)
@@ -453,6 +457,35 @@ def grounding_checks() -> None:
     check("a session still to come can be moved, and other writes aren't checked",
           chat_pilot._done_problem("move_session", {"date": "2026-12-17", "to": "2026-12-18"}, plan) is None
           and chat_pilot._done_problem("create_workout", {"date": "2026-12-15"}, plan) is None)
+    # Dec 23: a second run isn't put on a day by accident.
+    week = {"weeks": [{"sessions": [
+        {"date": "2026-12-19", "name": "Shakeout", "schedule_id": 1, "workout_id": 11, "status": "upcoming"},
+        {"date": "2026-12-20", "name": "Long run", "schedule_id": 2, "workout_id": 12, "status": "upcoming"},
+        {"date": "2026-12-21", "name": "Gym", "sport": "strength_training", "schedule_id": 3, "status": "upcoming"},
+        {"date": "2026-12-22", "name": "Easy", "schedule_id": 4, "workout_id": 14, "status": "done_as_planned"}]}]}
+    busy = BUSY_DAY
+    swap = busy("move_session", {"date": "2026-12-20", "to": "2026-12-19"}, week) or ""
+    check("a run moved onto another run's day is sent back as a swap", "change_several" in swap and "schedule_id 1" in swap and "Shakeout" in swap, swap)
+    second = busy("create_workout", {"date": "2026-12-19", "name": "Easy 6 km"}, week) or ""
+    check("a second run added to a day is sent back as a change to the one there", "update_workout" in second and "workout_id 11" in second, second)
+    check("a free day, a gym day, a run already done and a gym session are all fine",
+          not any((busy("move_session", {"date": "2026-12-20", "to": "2026-12-23"}, week), busy("move_session", {"date": "2026-12-20", "to": "2026-12-21"}, week),
+                   busy("create_workout", {"date": "2026-12-22"}, week), busy("create_workout", {"date": "2026-12-19", "sport": "strength"}, week),
+                   busy("move_session", {"date": "2026-12-21", "to": "2026-12-19"}, week), busy("schedule_workout", {"date": "2026-12-19"}, week),
+                   busy("create_workout", {"date": "2026-12-19"}, None))))
+    soon = [(date.today() + timedelta(days=n)).isoformat() for n in (2, 9)]
+    shared = {"weeks": [{"sessions": [{"date": d, "name": "Easy", "schedule_id": n, "workout_id": 14, "status": "upcoming"}
+                                      for n, d in enumerate(soon, 1)]}]}
+    said = chat_pilot._shared_problem("update_workout", {"workout_id": 14}, shared) or ""
+    check("a workout on several days to come isn't changed for one of them", "2 days to come" in said and "unschedule_workout" in said, said)
+    once = {"weeks": [{"sessions": shared["weeks"][0]["sessions"][:1]}]}
+    check("a workout on one day is", chat_pilot._shared_problem("update_workout", {"workout_id": 14}, once) is None)
+    said = busy("create_workout", {"date": soon[0]}, shared) or ""
+    check("and a shorter run on that day comes with the old one taken off", "unschedule_workout" in said and "update_workout" not in said, said)
+    off = lambda words, plan: chat_pilot._shorter_problem("unschedule_workout", {"date": soon[0], "schedule_id": 1}, plan, words) or ""
+    check("a run asked to be shorter isn't just taken off", "update_workout" in off("Make Thursday's run shorter Yes, 6k please", once)
+          and "create_workout" in off("Can you shorten it?", shared), off("Make it shorter", once))
+    check("a run asked to go is", not off("Take Thursday's 8 km off", once) and not off("Can't run Thursday", once) and not off("Skip the 8k", once))
     at = int(datetime(2026, 12, 16, 14, 43, tzinfo=timezone.utc).timestamp())
     rows = [{"role": "user", "content": "Resting HR this month?", "created_at": at},
             {"role": "assistant", "content": "Weekly values ran 48 to 50 bpm.", "created_at": at, "done_at": at,
@@ -785,8 +818,19 @@ def phantom_card_checks(client: TestClient, bart: dict) -> None:
                            {"text": "I've proposed saving that. It's waiting for your Save."}])
     client.post("/app/api/chat/send", headers=bart, json={"text": "Remember I like hills on Sundays"})
     last = [m for m in client.get("/app/api/chat", headers=bart).json()["messages"] if m["role"] == "assistant"][-1]
-    check("a real proposal is said as it was, with no nudge",
-          not scripted.notes and last["text"] == "I've proposed saving that. It's waiting for your Save.", [scripted.notes, last])
+    check("a real proposal is said with no nudge, and the card says that it waits",
+          not scripted.notes and last["text"] == "I've proposed saving that.", [scripted.notes, last])
+
+    # The proposal is announced in the same answer as its tool call (Dec 23): the held line leaves nothing pointing at it.
+    client.post("/app/api/chat/new", headers=bart)
+    scripted = use_script([{"text": "I've proposed saving it. That keeps it for next time. Confirm the card to save it.",
+                            "tools": [("update_coach_notes", {"note": "Likes flat routes"})]},
+                           {"text": "I've proposed saving that you like flat routes."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "Remember I like flat routes"})
+    last = client.get("/app/api/chat", headers=bart).json()["messages"]
+    last = [m for m in last if m["role"] == "assistant"][-1]
+    check("a reply doesn't open with words about a proposal it hasn't said yet",
+          last["text"] == "I've proposed saving that you like flat routes.", last)
 
     more = ["The card is ready below.", "Tap Confirm to put it on your watch.", "It's ready for you to confirm."]
     check("a card said to be there, or to tap, with nothing proposed is held back",
@@ -914,7 +958,7 @@ def workout_card_checks(client: TestClient, bart: dict, future: str) -> None:
 
     # What the model is told about wording and about workouts.
     check("the system prompt: lead with the reason, end with the choice, never open with \"Your call\"",
-          "Lead with the reason" in chat_pilot.PROMPT and "End with the choice" in chat_pilot.PROMPT
+          "Lead with the reason" in chat_pilot.PROMPT and "one recommendation, not a menu" in chat_pilot.PROMPT
           and 'Never open with "Your call"' in chat_pilot.PROMPT and "Lead with the reason" in scripted.system)
     tool = next(t for t in scripted.tools if t["name"] == "create_workout")
     check("create_workout says every run step needs a target or \"open\": true, and still that it's only proposed",
@@ -973,6 +1017,24 @@ def day_limit_checks(client: Any, bart: dict[str, str], bart_token: str) -> None
               chat_pilot.LANGUAGE_NOTE in scripted.history[-1]["text"], scripted.history[-1]["text"][-300:])
     finally:
         coach_memory.apply_change(person, line=kept, forget=True)
+
+
+def clash_checks(client: Any, bart: dict[str, str]) -> None:
+    """Dec 23: one reply never has a card that changes a session and another that takes it off."""
+    long_run = _next_long_run()
+    steps = [{"type": "interval", "distance_meters": 6000, "open": True}]
+    use_script([{"text": "", "tools": [("update_workout", {"workout_id": long_run["workout_id"], "steps": steps}),
+                                       ("unschedule_workout", {"date": str(long_run["date"])[:10], "schedule_id": long_run["schedule_id"]})]},
+                {"text": "Shorter, as you asked."}])
+    shared, chat_pilot._shared_problem = chat_pilot._shared_problem, lambda *_: None
+    try:
+        got = events(client.post("/app/api/chat/send", headers=bart, json={"text": "make my long run 6 km"}).text)
+    finally:
+        chat_pilot._shared_problem = shared
+    pending = [d for k, d in got if k == "pending"]
+    check("changing a session and taking it off don't both get a card", [p["tool"] for p in pending] == ["update_workout"], str(got)[:400])
+    for p in pending:
+        client.post("/app/api/chat/action", headers=bart, json={"id": p["id"], "decision": "decline"})
 
 
 def several_checks(client: Any, bart: dict[str, str]) -> None:
@@ -1281,13 +1343,18 @@ def scope_checks(client: TestClient, bart: dict, bart_token: str) -> None:
     long_run = _next_long_run()
     frm = str(long_run["date"])[:10]
     to = (date.fromisoformat(frm) - timedelta(days=1)).isoformat()
-    use_script([{"text": "", "tools": [("move_session", {"date": frm, "to": to})]},
+    move = {"text": "", "tools": [("move_session", {"date": frm, "to": to})]}
+    chat_pilot._busy_day_problem = BUSY_DAY
+    scripted = use_script([move, move,  # that day has a run: the first call says so, the same call again goes through
                 {"text": "I've proposed moving it to Saturday; it's waiting for your Confirm."}])
     r = client.post("/app/api/chat/send", headers=bart, json={"text": "move my long run"})
     got = events(r.text)
     pending = [d for k, d in got if k == "pending"]
     name = app_routes._display(long_run["name"])
     diff = pending[0].get("diff") if pending else None
+    chat_pilot._busy_day_problem = lambda *_: None
+    check("eval: the day it goes to already has a run, so the model is told to swap the two",
+          "change_several" in scripted.results[0][0][1] and scripted.results[0][0][2] is True, scripted.results[:1])
     check("eval: move my long run is not handed on, and is a move with a before and after",
           not [k for k, _ in got if k == "handoff"] and len(pending) == 1 and pending[0]["tool"] == "move_session"
           and diff and diff[0]["date"] == frm and name in diff[0]["before"] and name not in diff[0]["after"]
@@ -2089,6 +2156,7 @@ def main() -> int:
     coach_feedback_checks(client, bart, answer["id"])
     memory_checks(client, bart, bart_token)
     day_limit_checks(client, bart, bart_token)
+    clash_checks(client, bart)
     several_checks(client, bart)
     check("nothing personal goes to PostHog: no message text on any chat event",
           not any("Four runs" in json.dumps(e) or "Delete old tempo" in json.dumps(e) for e in SENT))
