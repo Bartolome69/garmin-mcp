@@ -1112,6 +1112,27 @@ def _several_checks(client: Any, bart: dict[str, str]) -> None:
         check("a swap is one card", len(cards) == 1 and cards[0]["tool"] == "change_several", str(got)[:400])
         return cards[0]
 
+    # The same swap sent as two moves in one answer (Dec 22): still one card, and each call gets its answer.
+    pair = [("move_session", {"date": da, "schedule_id": a["schedule_id"], "to": db}),
+            ("move_session", {"date": db, "schedule_id": b["schedule_id"], "to": da})]
+    scripted = use_script([{"text": "", "tools": pair}, {"text": "", "tools": pair}, {"text": "Proposed, waiting for your Confirm."}])
+    got = events(client.post("/app/api/chat/send", headers=bart, json={"text": "swap them"}).text)
+    cards = [d for k, d in got if k == "pending"]
+    check("a swap sent as two moves is one card", len(cards) == 1 and cards[0]["tool"] == "change_several"
+          and cards[0]["text"].startswith("Make 2 changes:"), str(got)[:400])
+    names = {d["date"]: (d["before"], d["after"]) for d in cards[0]["diff"]} if cards else {}
+    check("and each day ends with the other's session, not both", set(names) == {da, db}
+          and names[da][1] == names[db][0] and names[db][1] == names[da][0], str(names))
+    check("each of the two calls is answered", all(len(r) == 2 and r[0][0] != r[1][0] for r in scripted.results), str(scripted.results)[:300])
+    if cards:
+        client.post("/app/api/chat/action", headers=bart, json={"id": cards[0]["id"], "decision": "decline"})
+    apart = [pair[0], ("move_session", {"date": db, "schedule_id": 999999999, "to": da})]
+    use_script([{"text": "", "tools": apart}, {"text": "Proposed, waiting for your Confirm."}])
+    got = events(client.post("/app/api/chat/send", headers=bart, json={"text": "swap them"}).text)
+    check("two moves that can't be one list are answered one by one", not [d for k, d in got if k == "pending" and d["tool"] == "change_several"], str(got)[:400])
+    for d in [d for k, d in got if k == "pending"]:
+        client.post("/app/api/chat/action", headers=bart, json={"id": d["id"], "decision": "decline"})
+
     before = [dict(x) for x in DEMO.scheduled]
     card = propose(swap)
     check("the card lists both changes and shows both days before and after",
