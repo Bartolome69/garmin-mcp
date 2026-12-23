@@ -1987,6 +1987,26 @@ def _shared_problem(name: str, args: Mapping[str, Any], plan: Any) -> str | None
             "make the same call again.")
 
 
+_SHORTER = re.compile(r"\b(?:short(?:er|en)|cut (?:it |that |this )?(?:down|to|back)|easier|reduce|less|only \d+|\d+ ?(?:k|km|mi|miles|min|mins|minutes))\b", re.I)
+_TAKE_OFF = re.compile(r"\b(?:off|skip|cancel|remove|delete|drop|rest|clear|away|unschedule|get rid)\b", re.I)
+
+
+def _shorter_problem(name: str, args: Mapping[str, Any], plan: Any, words: str) -> str | None:
+    """Why a run isn't just taken off when it was asked to be shorter (Dec 23): that card alone would lose the run.
+    `words`: the runner's last two messages. Other languages than English go through as before."""
+    if name != "unschedule_workout" or not _SHORTER.search(words) or _TAKE_OFF.search(words):
+        return None
+    s = _plan_session(plan if isinstance(plan, Mapping) else None, _iso_day(args.get("date")), args.get("schedule_id"))
+    if not s:
+        return None
+    if len(_days_ahead(plan, s.get("workout_id"))) > 1:
+        return ("Not proposed yet: they asked for a shorter run, and this alone would leave them with none. Its workout is on other "
+                "days to come too, so call create_workout for that day with the shorter run and this again, both in one answer, "
+                "and say that both cards need confirming.")
+    return (f"Not proposed yet: they asked for a shorter run, and this would leave them with none. Call update_workout on it "
+            f"(workout_id {s.get('workout_id')}) with the shorter steps: that one card is the whole change.")
+
+
 def _busy_day_problem(name: str, args: Mapping[str, Any], plan: Any) -> str | None:
     """Why a run shouldn't go on this day: another run is planned there (Dec 23). "Move my long run to Saturday" gave
     Saturday two runs, and "make Thursday's shorter" added a second one. Said once a message, like _day_problem."""
@@ -2458,6 +2478,7 @@ class Turn:
         # A proposal was sent back once for landing on a day their notes rule out (_day_problem).
         self.day_asked = False
         self.busy_asked = False
+        self.words = self.text   # with the runner's message before it, once the conversation is read
         self.touched: dict[str, str] = {}   # workout id -> the tool that has a card for it in this reply
         self.topic: str | None = None
         self.after_reply = False
@@ -2714,6 +2735,7 @@ class Turn:
         built = time.monotonic()
         self.topic = coach_topics.category(self.text)
         self.guard.unasked = reply_guard.asks_nothing(self.text)
+        self.words = " ".join([*[str(r.get("content") or "") for r in earlier if r.get("role") == "user"][-1:], self.text])
         self.weekly = not self.ask and coach_week.detect(self.text, self.followup)
         if self.weekly:
             # The weekly review (Dec 18): the week's block, built without a model, and its answer shape.
@@ -2961,7 +2983,8 @@ class Turn:
                 _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "day_limit"})
                 return t["id"], json.dumps({"error": limit}, ensure_ascii=False), True
             offer = self._offering() and name not in NOTE_WRITES
-            busy = None if self.busy_asked or offer else _busy_day_problem(name, args, plan) or _shared_problem(name, args, plan)
+            busy = None if self.busy_asked or offer else _busy_day_problem(name, args, plan) or _shared_problem(name, args, plan) \
+                or _shorter_problem(name, args, plan, self.words)
             if busy:
                 self.busy_asked = True
                 self.seen.discard(key)

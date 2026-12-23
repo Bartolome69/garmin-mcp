@@ -48,7 +48,7 @@ _BODY = re.compile(r"\b(?:legs?|feel|felt|feeling|tired|heavy|sore|stiff|exhaust
 _LATER = re.compile(r"\b(?:check|look at|review|revisit|reassess|see how)\b.*\b(?:tomorrow(?!['’]s)|on (?:mon|tues|wednes|thurs|fri|satur|sun)day|"
                     r"(?:mon|tues|wednes|thurs|fri|satur|sun)day morning|in the morning|later (?:today|this week)|next week)\b", re.I)
 # A sentence that suggests doing something else is advice, even with a figure they know.
-_CHANGE = re.compile(r"\b(?:skip|swap|shorten|cut|drop|move|ease|easier|slower|instead|rest|walk|stop|turn back|propose[d]?|suggest)\b", re.I)
+_CHANGE = re.compile(r"\b(?:skip|swap|shorten|cut|drop|move|ease|easier|slower|instead|rest|walk|stop|turn back|lighter|shorter|gentler|leave|until|propose[d]?|suggest)\b", re.I)
 _CONFIRM = r"(?:your|you to|a|the) (?:confirm|save|tap|ok|go-ahead)\w*"
 # What the card shows by itself, as a sentence...
 _CARD_LINE = re.compile(

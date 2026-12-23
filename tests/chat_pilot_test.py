@@ -482,6 +482,10 @@ def grounding_checks() -> None:
     check("a workout on one day is", chat_pilot._shared_problem("update_workout", {"workout_id": 14}, once) is None)
     said = busy("create_workout", {"date": soon[0]}, shared) or ""
     check("and a shorter run on that day comes with the old one taken off", "unschedule_workout" in said and "update_workout" not in said, said)
+    off = lambda words, plan: chat_pilot._shorter_problem("unschedule_workout", {"date": soon[0], "schedule_id": 1}, plan, words) or ""
+    check("a run asked to be shorter isn't just taken off", "update_workout" in off("Make Thursday's run shorter Yes, 6k please", once)
+          and "create_workout" in off("Can you shorten it?", shared), off("Make it shorter", once))
+    check("a run asked to go is", not off("Take Thursday's 8 km off", once) and not off("Can't run Thursday", once) and not off("Skip the 8k", once))
     at = int(datetime(2026, 12, 16, 14, 43, tzinfo=timezone.utc).timestamp())
     rows = [{"role": "user", "content": "Resting HR this month?", "created_at": at},
             {"role": "assistant", "content": "Weekly values ran 48 to 50 bpm.", "created_at": at, "done_at": at,
