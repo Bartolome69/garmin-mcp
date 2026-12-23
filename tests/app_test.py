@@ -115,6 +115,7 @@ def not_100_checks(client, auth, day, claude_reads, original, today) -> None:
           (today.get("next") or {}).get("not_100") is not None, str((today.get("next") or {}).get("not_100")))
     shown = client.get(f"/app/api/session/{day}", headers=auth).json()
     check("and so does its session screen", shown.get("not_100") is not None, str(shown.get("not_100")))
+    check("it says what the run is for", set(shown.get("purpose") or {}) == {"kind", "head", "text"}, str(shown.get("purpose")))
     check("not standing out on a day readiness isn't low", not (shown.get("not_100") or {}).get("prominent"))
 
     # -- today's session -------------------------------------------------------

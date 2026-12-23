@@ -1,0 +1,164 @@
+"""What a planned run is for: a headline and a sentence or two, before it's run.
+
+Every run has a goal, and the runner should know it. The words follow the usual
+training types (easy, long, marathon pace, threshold, interval and repetition
+running, as Jack Daniels sorts them, plus sub-threshold), in our own words, and
+name the system each one trains. They are fixed: no model call, no number, nothing
+about this runner that the session doesn't say.
+
+The session's type (training_plan.session_type) picks the family. Its name, its
+maker's note and its reps pick the kind inside it. The web app and the native app
+draw the same answer (app.session_payload, native._session_view).
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from . import training_plan
+
+# key: (headline, what it does). A headline fits one line on a phone.
+WORDS: dict[str, tuple[str, str]] = {
+    "easy": ("Build your base while you recover.",
+             "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you’re fresh for the harder days."),
+    "recovery": ("Recover from the harder days.",
+                 "Gentle running adds a little mileage while your legs freshen up. No pace is too slow."),
+    "shakeout": ("Loosen up and stay fresh.",
+                 "This run is too short to build fitness, and that’s the point. It keeps your legs moving without tiring them."),
+    "run_walk": ("Build your base, with walk breaks.",
+                 "The walks keep your effort easy, so you can spend longer on your feet and recover well afterwards."),
+    "strides": ("Build your base, sharpen your stride.",
+                "The easy running builds aerobic endurance. The strides train leg speed and running form, and are too short to add much fatigue."),
+    "hill_sprints": ("Build your base, add some power.",
+                     "The easy running builds aerobic endurance. The short hill sprints strengthen your legs and improve your form."),
+    "medium_long": ("Add endurance between long runs.",
+                    "A longer easy run adds aerobic work and weekly mileage, and gets your legs used to running when a little tired."),
+    "long": ("Build the endurance to keep going.",
+             "Time on your feet teaches your body to burn more fat, store more fuel and stay strong late in a race."),
+    "long_fast": ("Learn to hold pace on tired legs.",
+                  "Time on your feet builds your aerobic base. The faster running trains you to keep your pace when your legs are heavy and fuel is low."),
+    "sub_threshold": ("Build fitness just under threshold.",
+                      "Sub-threshold running, as in Norwegian singles, grows your aerobic engine with lactate kept low. You fit in more quality work and still recover quickly."),
+    "threshold": ("Raise the pace you can hold.",
+                  "Threshold running trains your aerobic system to clear lactate as fast as you make it. It should feel comfortably hard, like a pace you could race for about an hour."),
+    "steady": ("Build your aerobic strength.",
+               "Steady running sits between easy and threshold. It trains you to hold a solid pace without the fatigue of a hard session."),
+    "progression": ("Practise finishing fast.",
+                    "Building from easy to harder running makes your aerobic system work more as your legs tire, and teaches you patience early on."),
+    "marathon_pace": ("Make marathon pace feel normal.",
+                      "This trains your aerobic system to save fuel at the pace you plan to race, and teaches your legs the rhythm."),
+    "race_pace": ("Get used to race pace.",
+                  "Running at the pace you plan to race trains that exact effort, so it feels familiar and controlled on the day."),
+    "vo2_max": ("Raise your aerobic ceiling.",
+                "VO2 max reps push your heart and lungs close to their limit, so your body learns to use more oxygen."),
+    "speed": ("Build speed and a better stride.",
+              "Short, fast reps train your anaerobic system and your running economy, so each pace costs you less energy."),
+    "hills": ("Build strength and power.",
+              "Running uphill works your legs and heart hard, with less pounding than fast running on the flat."),
+    "fartlek": ("Practise changing pace.",
+                "Mixing fast and easy running works your aerobic system and your speed, without exact splits to hit."),
+    "race": ("Put your training to the test.",
+             "The runs before this one built the fitness you need. Start controlled, settle into your pace, then push."),
+}
+
+_I = re.IGNORECASE
+SUB_T_RE = re.compile(r"\bsub-?\s?t\b|\bsub-?\s?threshold|norwegian|\bsingles\b", _I)
+MARATHON_RE = re.compile(r"\bmp\b|(?<!half )(?<!half-)marathon pace", _I)
+RACE_PACE_RE = re.compile(r"\bhmp?\b|half[- ]marathon pace|(?:race|goal|half|\b\d+k) pace", _I)
+LONG_FAST_RE = re.compile(r"\bw(?:ith)? \d|fast finish|tempo|threshold|progression", _I)
+SHAKEOUT_RE = re.compile(r"shake-?\s?out", _I)
+RECOVERY_RE = re.compile(r"recovery", _I)
+WALK_RE = re.compile(r"\bwalk", _I)
+STRIDES_RE = re.compile(r"\bstrides?\b|\bpick-?ups?\b", _I)
+HILL_RE = re.compile(r"\bhills?\b|\bhilly\b|uphill", _I)
+SPRINT_RE = re.compile(r"\bsprints?\b", _I)
+MEDIUM_LONG_RE = re.compile(r"\bmlr\b|medium[- ]long", _I)
+VO2_RE = re.compile(r"\bv[o0]2", _I)
+SPEED_RE = re.compile(r"\bspeed\b|\bsprints?\b|mile pace|\brepetitions?\b", _I)
+
+# Bursts this short on an easy run are strides.
+STRIDE_S = 30
+# Faster running in a long run has to amount to something: a few strides at the end don't.
+LONG_WORK_S = 480
+# Short reps with about as much rest as running train speed. The same reps on short rests (30/15s,
+# 400s off 45 s) keep breathing high instead, which is VO2 max work.
+SPEED_REP_S = 100
+SPEED_REST_RATIO = 0.9
+
+
+def _reps(shape: Sequence[Mapping[str, Any]] | None) -> list[tuple[float, float | None]]:
+    """Each faster part as (seconds, the recovery after it). None: no recovery known, such as one ended by the lap button.
+
+    `shape` is training_plan.workout_shape's (k, timed) or a stored plan's (part).
+    """
+    parts = [(s.get("k") or s.get("part"), float(s.get("secs") or 0)) for s in shape or []]
+    return [(secs, parts[i + 1][1] if i + 1 < len(parts) and parts[i + 1][0] == "rec" else None)
+            for i, (kind, secs) in enumerate(parts) if kind == "work" and secs]
+
+
+def _middle(values: Sequence[float]) -> float | None:
+    return sorted(values)[len(values) // 2] if values else None
+
+
+def kind_of(name: str | None, session_type: str | None, note: str | None = None,
+            shape: Sequence[Mapping[str, Any]] | None = None) -> str | None:
+    """Which of WORDS a run is, or None for a type with no purpose to state."""
+    n = name or ""
+    reps = _reps(shape)
+    rep = _middle([secs for secs, _ in reps])
+    if session_type == "race":
+        return "race"
+    if session_type == "long":
+        fast = MARATHON_RE.search(n) or RACE_PACE_RE.search(n) or SUB_T_RE.search(n) or LONG_FAST_RE.search(n)
+        return "long_fast" if fast or sum(secs for secs, _ in reps) >= LONG_WORK_S else "long"
+    if session_type in ("easy", "recovery"):
+        if SHAKEOUT_RE.search(n):
+            return "shakeout"
+        if WALK_RE.search(n):
+            return "run_walk"
+        if HILL_RE.search(n) and SPRINT_RE.search(n):
+            return "hill_sprints"
+        if STRIDES_RE.search(n) or (len(reps) >= 2 and rep and rep <= STRIDE_S):
+            return "strides"
+        if session_type == "recovery" or RECOVERY_RE.search(n):
+            return "recovery"
+        return "medium_long" if MEDIUM_LONG_RE.search(n) else "easy"
+    if session_type in ("threshold", "sub", "tempo"):
+        # The runner reads "Threshold" in the title whichever it is (app._display), so the raw name decides.
+        if session_type == "sub" or SUB_T_RE.search(f"{n} {note or ''}"):
+            return "sub_threshold"
+        if re.search("progression", n, _I):
+            return "progression"
+        if MARATHON_RE.search(n):
+            return "marathon_pace"
+        if RACE_PACE_RE.search(n):
+            return "race_pace"
+        return "steady" if re.search(r"\bsteady\b", n, _I) else "threshold"
+    if session_type == "intervals":
+        if VO2_RE.search(n):
+            return "vo2_max"
+        if HILL_RE.search(n):
+            return "hills"
+        if re.search("fartlek", n, _I):
+            return "fartlek"
+        if SPEED_RE.search(n):
+            return "speed"
+        ratio = _middle([rest / secs for secs, rest in reps if rest])
+        if rep and rep <= SPEED_REP_S and (ratio is None or ratio >= SPEED_REST_RATIO):
+            return "speed"
+        return "vo2_max"
+    return None
+
+
+def purpose(name: str | None, session_type: str | None, *, sport: str | None = "run", note: str | None = None,
+            shape: Sequence[Mapping[str, Any]] | None = None) -> dict[str, str] | None:
+    """{"kind", "head", "text"} for a planned run; None for a ride, strength, a swim or anything else."""
+    if training_plan.activity_kind(sport or "run") != "run":
+        return None
+    kind = kind_of(name, session_type, note, shape)
+    if kind is None:
+        return None
+    head, text = WORDS[kind]
+    return {"kind": kind, "head": head, "text": text}

@@ -40,6 +40,7 @@ from . import server as server_mod
 from . import share as share_mod
 from . import timing
 from .formatting import drop_empty
+from .purpose import purpose
 from .bounded import BoundedDict
 from .server import mcp
 from . import clock, support
@@ -962,6 +963,10 @@ async def session_payload(day: str, schedule_id: int | None = None) -> dict[str,
         "name": name, **t,
         "km": (totals or {}).get("km"), "minutes": (totals or {}).get("minutes"),
         "estimated": (totals or {}).get("estimated"),
+        # Dec 23: what the run is for, under its title, as the coach's take sits under a finished run's. The raw
+        # name, because _display writes Sub-T as Threshold and they have different purposes.
+        "purpose": purpose(chosen.get("name"), kind, sport=chosen.get("sport") or chosen.get("kind"), note=_note(workout),
+                           shape=training_plan.workout_shape(workout, timed=True)),
         "why": _note(workout),
         "segments": _segments(card.get("segments"), kind),
         "structure_title": "Exercises" if kind == "strength" else "Structure",

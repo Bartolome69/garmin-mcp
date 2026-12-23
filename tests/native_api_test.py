@@ -213,6 +213,9 @@ def shape_checks(client: TestClient, auth: dict) -> None:
     check("upcoming sessions open with their steps", bool(detailed) and all(
         st["kind"] in ("warmup", "work", "recovery", "cooldown", "rest", "repeat") for s in detailed for st in s["detail"]["steps"]),
         json.dumps(detailed[:1])[:300])
+    aims = [(s["type"], (s["detail"].get("purpose") or {}).get("kind")) for s in detailed]
+    check("every run still to come says what it is for, and strength doesn't",
+          any(k for _, k in aims) and all(bool(k) == (ty not in ("strength", "other", "rest")) for ty, k in aims), str(aims))
     paced = [st for s in detailed for item in s["detail"]["steps"]
              for st in (item["steps"] if item["kind"] == "repeat" else [item]) if st["target"]["kind"] == "pace"]
     check("without a plan basis, Easier/Harder isn't offered on any session",

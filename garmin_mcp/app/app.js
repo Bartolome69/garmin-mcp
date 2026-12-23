@@ -1103,6 +1103,11 @@ function stepRow(s) {
     <span class="right">${esc(right)}</span></div>`;
 }
 
+// What the run is for (Dec 23, garmin_mcp/purpose.py): a headline and a line, set as a finished run's verdict and take are.
+function purposeHtml(p) {
+  return p ? `<div class="stack-tight purpose"><p class="verdict">${esc(p.head)}</p><p class="take-text">${esc(p.text)}</p></div>` : "";
+}
+
 function previewView(d, from, panel = false) {
   const back = from === "plan" ? "Plan" : "Today";
   const ask = askLink(d);
@@ -1115,6 +1120,7 @@ function previewView(d, from, panel = false) {
     `<header class="stack-8">${panel ? "" : `<span class="kicker ${d.today ? "red" : ""}">${esc(d.kicker)}</span>`}<h1 class="title-xl">${esc(d.name)}</h1>${credit(d)}
       ${d.km ? `<span class="size">${esc(D(d.km))} ${U()}<span style="color:var(--muted);font-weight:500"> · ~${esc(d.minutes)} min</span></span>`
         : d.minutes ? `<span class="size">~${esc(d.minutes)} min</span>` : ""}
+      ${purposeHtml(d.purpose)}
       ${d.why ? `<p class="why">${esc(d.why)}</p>` : ""}</header>`];
   if (d.missed) parts.push(`<div class="card pad amber stack-tight"><span class="strong">Not recorded</span><span class="meta">${esc(SRC())} has no run for this day. Move it if you still want to run it.</span></div>`);
   if (d.segments) parts.push(shapeBar(d.segments, 24, false));

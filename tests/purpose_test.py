@@ -1,0 +1,97 @@
+"""What each planned run is for: the right kind from the name, the note and the reps.
+
+Run: .venv/bin/python tests/purpose_test.py
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from garmin_mcp import training_plan  # noqa: E402
+from garmin_mcp.purpose import WORDS, kind_of, purpose  # noqa: E402
+
+FAILED: list[str] = []
+
+
+def check(name: str, ok: bool, detail: str = "") -> None:
+    print(f"  {'PASS' if ok else 'FAIL'}  {name}" + (f" — {detail}" if detail and not ok else ""))
+    if not ok:
+        FAILED.append(name)
+
+
+def step(kind: str, *, metres: float | None = None, secs: float | None = None, pace: float | None = None) -> dict:
+    """One Garmin step; neither metres nor secs ends on the lap button. pace is s/km."""
+    cond, value = ("distance", metres) if metres else ("time", secs) if secs else ("lap.button", None)
+    out = {"stepType": {"stepTypeKey": kind}, "endCondition": {"conditionTypeKey": cond}, "endConditionValue": value}
+    if pace:
+        out |= {"targetType": {"workoutTargetTypeKey": "pace.zone"}, "targetValueOne": 1000 / pace, "targetValueTwo": 1000 / pace}
+    return out
+
+
+def workout(*steps: dict) -> dict:
+    return {"sportType": {"sportTypeKey": "running"},
+            "workoutSegments": [{"workoutSteps": [{**s, "stepOrder": i + 1} for i, s in enumerate(steps)]}]}
+
+
+def reps(times: int, *steps: dict) -> dict:
+    return {"type": "RepeatGroupDTO", "numberOfIterations": times,
+            "workoutSteps": [{**s, "stepOrder": i + 1} for i, s in enumerate(steps)]}
+
+
+def shape(*steps: dict):
+    return training_plan.workout_shape(workout(*steps), timed=True)
+
+
+print("by name")
+for name, expected in {
+    "12km easy": "easy", "7km club run easy": "easy", "10km recovery": "recovery", "4km shakeout + strides": "shakeout",
+    "10km easy + strides": "strides", "10km easy + hill sprints": "hill_sprints", "MLR 16km": "medium_long",
+    "Easy run/walk 30 min": "run_walk", "Easy 8 km hilly": "easy",
+    "Long 23km easy": "long", "Long 26km w 12km MP": "long_fast", "Long run, last 9 km at marathon pace": "long_fast",
+    "Long 19km w 4x2km Sub-T": "long_fast",
+    "Sub-T 3x3km": "sub_threshold", "Sub threshold 5x6min": "sub_threshold", "Norwegian singles 10x1km": "sub_threshold",
+    "Threshold 3x4km": "threshold", "Tempo 2 × 15 min": "threshold", "Lactate threshold 20 min": "threshold",
+    "Marathon pace 3 × 5 km": "marathon_pace", "MP 16km w 10km MP": "marathon_pace",
+    "Sharpener 4x1km HM": "race_pace", "Half marathon pace 3x3km": "race_pace",
+    "Steady 10km": "steady", "Progression 12km": "progression",
+    "VO2 5x1km": "vo2_max", "Hills 8x60s": "hills", "Fartlek 40 min": "fartlek", "Speed 10x200m": "speed",
+    "Parkrun": "race", "City Half": "race",
+}.items():
+    # Its steps say threshold: 1 km reps on short jogs.
+    kind = training_plan.session_type(name, "running", "threshold" if name.startswith("Sharpener") else None)
+    got = kind_of(name, kind)
+    check(f"{name}: {expected}", got == expected, f"{kind} -> {got}")
+
+print("by the note and the reps")
+check("a threshold session whose note says sub-threshold", kind_of("3 x 3 km", "threshold", "Keep it sub-threshold.") == "sub_threshold")
+check("and one whose note doesn't stays threshold", kind_of("3 x 3 km", "threshold", "Keep the last rep as smooth as the first.") == "threshold")
+strided = shape(step("interval", metres=9500), reps(6, step("interval", secs=20), step("recovery")))
+check("strides ended by the lap button, not named", kind_of("10km", "easy", None, strided) == "strides", str(strided))
+check("400s with full recoveries train speed",
+      kind_of("Intervals 10 x 400 m", "intervals", None, shape(reps(10, step("interval", metres=400, pace=215), step("recovery", secs=90)))) == "speed")
+check("the same 400s on 45 s are VO2 max work",
+      kind_of("Intervals 10 x 400 m", "intervals", None, shape(reps(10, step("interval", metres=400, pace=215), step("recovery", secs=45)))) == "vo2_max")
+check("1 km reps are VO2 max work",
+      kind_of("Intervals 5 x 1 km", "intervals", None, shape(reps(5, step("interval", metres=1000, pace=230), step("recovery", secs=180)))) == "vo2_max")
+check("a long run with 2 x 3 km faster, not named",
+      kind_of("Long 24km", "long", None, shape(step("interval", metres=15000), reps(2, step("interval", metres=3000, pace=250), step("recovery", secs=120)))) == "long_fast")
+check("a long run with strides is still a long run",
+      kind_of("Long 24km", "long", None, shape(step("interval", metres=22000), reps(6, step("interval", secs=20), step("recovery", secs=60)))) == "long")
+
+print("what has none")
+check("a threshold ride", purpose("Sweet spot 3x10min", "threshold", sport="ride") is None)
+check("strength, a swim, anything else", all(purpose("x", k) is None for k in ("strength", "swim", "ride", "other", "rest", None)))
+
+print("the words")
+for kind, (head, text) in WORDS.items():
+    check(f"{kind}: short, plain, and no figure but VO2",
+          len(head) <= 38 and len(text) <= 170 and not re.search(r"\d", (head + text).replace("VO2", ""))
+          and not re.search("[—'\"]", head + text), f"{len(head)} {len(text)}")
+
+print(f"\n{len(FAILED)} check(s) failed" if FAILED else "\nall checks passed")
+sys.exit(1 if FAILED else 0)

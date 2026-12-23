@@ -33,6 +33,8 @@ export type SessionDetail = {
   structure: StructurePart[];
   legend: string[];
   steps: StepItem[];
+  /** What the run is for (server purpose.py). Absent for strength and from an older server. */
+  purpose?: { kind: string; head: string; text: string } | null;
   adjustable: boolean;           // pace targets from the basis race, so Easier / Harder apply
   coachNote?: string | null;     // only sent with coach_enabled: why this session, never a cause
   /** The steps as Garmin receives them (daash.workout.v1, received form), for Edit, the confirm sheet and the editor's guardrail. Absent from an older server. */

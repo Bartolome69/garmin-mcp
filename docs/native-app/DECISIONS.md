@@ -3067,3 +3067,14 @@ Bart, looking at Today after a run: "Should the insights be attached to the run 
 - **The phone still never confirms through `/action`.** It sends `direct: true` with the message to say it can show
   the card; the server makes the change and sends `made`. The only new decision the phone sends is `undo`.
 - `made` and a finished undo call `planChanged()`, so Plan and Today ask for the plan again.
+
+## What each run is for (Dec 23)
+
+- Every planned run says what it is for, before it is run: a headline and a line under the title on the session
+  screen, set as a finished run's verdict and take are. The same words on the web app. Shown with the Coach on or off.
+- The words are fixed and live on the server (`garmin_mcp/purpose.py`), one entry for each kind of run. No model call.
+- The kind comes from the session's type, then its name, its note and its reps. The raw name is read, because the title
+  shows Sub-T as Threshold: a session named Sub-T is explained as sub-threshold, one named Threshold as threshold.
+- Rides, strength and swims have none.
+- On the phone the steps of a 10-rep session still fit on one screen. Move, Swap and Skip under them now need a scroll,
+  so `plan-check.js` holds the steps to one screen, not the buttons.
