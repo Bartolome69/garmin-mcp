@@ -1295,6 +1295,10 @@ PHANTOM_NUDGE = ("Note from the app, not the runner: you said you proposed a cha
                  "their Confirm, but no card was made this turn and nothing is waiting. That sentence "
                  "was not shown. If they asked for it, call the tool now so the card appears, then say in a line "
                  "what you proposed. Otherwise say plainly that nothing was proposed.")
+# A new change claimed while only an earlier card waits (Dec 23): "I've proposed 6 km", and the card still said 5 km.
+CHANGED_NUDGE = ("Note from the app, not the runner: you said you proposed the new version, but you called no tool, so the "
+                 "only card they have is the earlier one. That sentence was not shown. Call the tool now with what they "
+                 "asked for, then say in a line what you proposed. Don't repeat the rest of your answer.")
 # The same for a change it said was already made ("Saved.", "I've moved it to Friday"), Dec 22: more common than
 # a made-up proposal, and until then the runner only got "I haven't changed anything" and no card.
 CLAIM_NUDGE = ("Note from the app, not the runner: you said a change was made, but nothing was changed and no card was "
@@ -2543,6 +2547,8 @@ class Turn:
         self.handoff: coach_scope.Intent | None = None
         self.handoff_running = False
         self.guard = reply_guard.StreamGuard(lambda: frozenset(self.proposed_tools))
+        # The change cards from before that still wait for Confirm.
+        self.waiting_cards: list[Mapping[str, Any]] = []
         self.trimmer: coach_repeats.Trimmer | None = None
         self.assistant_id: int | None = None
         self.user_id: int | None = None
@@ -2761,8 +2767,15 @@ class Turn:
                 latest.append(r)
         self.guard.confirmed = frozenset(r["tool"] for r in latest if r.get("status") == "done")
         self.guard.accepted = frozenset(r["tool"] for r in latest if r.get("status") == "done_unverified")
-        self.guard.pending = any(r.get("role") == "action" and r.get("status") == "pending"
-                                 and (r.get("created_at") or 0) >= time.time() - ACTION_TTL for r in earlier)
+        self.waiting_cards = [r for r in earlier if r.get("role") == "action" and r.get("status") == "pending"
+                              and (r.get("created_at") or 0) >= time.time() - ACTION_TTL]
+        self.guard.pending = bool(self.waiting_cards)
+        self.guard.card = "\n".join(str(r.get("content") or "") for r in self.waiting_cards)
+        self.guard.asked = self.text
+        if coach_repeats.is_yes(self.text):
+            # "Yes" to "Want 6 km instead?": what they ask for is in the question.
+            spoke = next((str(r.get("content") or "") for r in reversed(earlier) if r.get("role") == "assistant"), "")
+            self.guard.asked += " " + (coach_repeats.last_question(spoke) or "")
         built = time.monotonic()
         self.topic = coach_topics.category(self.text)
         self.guard.unasked = reply_guard.asks_nothing(self.text)
@@ -2861,7 +2874,7 @@ class Turn:
                         nudged = self.guard.told = True
                         if self.guard.phantom:
                             _track("coach_phantom_proposal", {"tool_calls": self.tool_calls})
-                        provider.add_note(call, PHANTOM_NUDGE if self.guard.phantom else CLAIM_NUDGE)
+                        provider.add_note(call, CHANGED_NUDGE if self.guard.changed else PHANTOM_NUDGE if self.guard.phantom else CLAIM_NUDGE)
                         if self.answer and not self.answer.endswith("\n"):
                             await self.on_text("\n\n")
                         continue
@@ -3223,6 +3236,13 @@ class Turn:
         steps = coach_several.replacement(old, made["args"], detail, app_routes._display)
         answer = await self._card_for(thread, tid, steps, plan)
         self.proposed_tools.add(CHANGE_DAY)
+        # An earlier card that puts another run in place of the same one is out of date: confirmed after this one, the
+        # day would hold two runs.
+        for r in self.waiting_cards:
+            theirs = (r.get("args") or {}).get("steps") or [] if r.get("tool") == coach_several.TOOL else []
+            if any(s.get("action") == coach_several.CREATE for s in theirs) \
+                    and any(s.get("action") == "remove" and str(s.get("schedule_id")) == str(old["schedule_id"]) for s in theirs):
+                await store.store_async(store.chat_claim_action, r["id"], self.person, "expired")
         return answer
 
     async def _propose_several(self, thread: int, tid: str, key: str, args: Mapping[str, Any], plan: Any) -> tuple[str, str, bool]:

@@ -490,6 +490,9 @@ signed-in person (never a self-hosted `local` runner). Code in
   `change_several` card (the new run goes on, then the old one comes off), so it can't be half confirmed, other days
   with the same workout stay as they are, and if the new run can't be put on its day the old one is kept. In the
   native app the card points to Plan, as a change to a workout already did.
+  A later version for the same run retires the earlier card (`expired`), so the two can't both be confirmed. A reply that
+  says a new distance or day is proposed while only the earlier card waits is held back and sent back once to make the
+  card (`reply_guard.new_change`).
 - **No repeats.** The Coach's own earlier replies are in the conversation, and the model tends to read them back.
   `garmin_mcp/coach_repeats.py` (no model call) does two things. It adds a line under the runner's message: a
   bare yes is tied to the question it answers, to be done in that reply; something said rather than asked gets one
