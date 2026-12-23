@@ -1919,6 +1919,24 @@ LANGUAGE_NOTE = ("Answer in the language the runner has been writing in, or the 
                  "this note or of a button they tapped.")
 
 
+# The scripts that name a language by themselves. Kana before Han: Japanese has both.
+_SCRIPTS = (("Korean", re.compile(r"[\uac00-\ud7a3]")), ("Japanese", re.compile(r"[\u3040-\u30ff]")),
+            ("Chinese", re.compile(r"[\u4e00-\u9fff]")), ("Thai", re.compile(r"[\u0e00-\u0e7f]")))
+
+
+def written_in(text: str) -> str | None:
+    """The language a message is written in, when its letters alone say so (Dec 23), or None."""
+    letters = [c for c in text or "" if c.isalpha()]
+    return next((name for name, rx in _SCRIPTS if letters and 3 * len(rx.findall(text)) >= len(letters)), None)
+
+
+def tongue_note(text: str) -> str:
+    """Under a tool's answer, the last English the model reads before it replies: a Korean question about a big change
+    came back in English and in German (Dec 23). "" when the letters don't say, or they ask for a language."""
+    name = None if coach_topics.label(text) == "language" else written_in(text)
+    return f"\n[App note: they wrote in {name}. Reply in {name} unless they asked for another language.]" if name else ""
+
+
 MILES_LINE = ("\n\nUnits: this runner's Garmin is set to miles. Say every distance in miles and every pace per mile, "
               "never km or per km. The figures below are already in miles. In a tool's answer, a sentence is in miles "
               "too, but a number named for km (distance_km, planned_km, run_km) is km: convert it (1 mile is 1.609 km) "
@@ -2947,6 +2965,8 @@ class Turn:
                 elif self.guard.waiting is not None:
                     # Its card is there now, and the next words say what it is: these only pointed at it.
                     unsaid, self.guard.waiting = unsaid + self.guard.waiting, None
+                if results and (tongue := tongue_note(self.text)):
+                    results[-1] = (results[-1][0], results[-1][1] + tongue, results[-1][2])
                 self.evidence.extend(r[1] for r in results)
                 provider.add_results(call, results)
                 if self.answer and not self.answer.endswith("\n"):

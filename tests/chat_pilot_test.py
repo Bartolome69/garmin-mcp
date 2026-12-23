@@ -1137,6 +1137,14 @@ def hard_days_checks(client: Any, bart: dict[str, str]) -> None:
     check("the model is told which weeks it covers", "The card covers the week of" in told.get("covers", ""), told)
     check("and it is counted, with numbers only", len(posted("coach_hard_days")) == before + 1
           and all(isinstance(posted("coach_hard_days")[-1]["properties"][k], int) for k in ("weeks", "moves", "later", "left")))
+    check("the letters of a message name its language, and only then", chat_pilot.written_in("월요일은 쉬고 싶어요") == "Korean"
+          and chat_pilot.written_in("明日は休みたいです") == "Japanese" and chat_pilot.written_in("Dienstag und Freitag") is None
+          and chat_pilot.written_in("What does 역치 mean in my plan?") is None and chat_pilot.written_in("8") is None)
+    check("asking for a language is not overruled", chat_pilot.tongue_note("영어로 답해줘") == "" and "Korean" in chat_pilot.tongue_note("월요일은 쉬고 싶어요"))
+    scripted = use_script([{"text": "", "tools": [call]}, {"text": "월요일과 금요일로 옮기는 안을 올렸어요."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "앞으로 월요일과 금요일에 강하게 뛰고 싶어요"})
+    check("a tool's answer to a Korean message ends by saying so", scripted.results[0][-1][1].endswith("Reply in Korean unless they asked for another language.]"),
+          scripted.results[0][-1][1][-200:])
     scripted = use_script([{"text": "", "tools": [("change_hard_days", {})]}, {"text": "Which days?"}])
     got = events(client.post("/app/api/chat/send", headers=bart, json={"text": "change my hard days"}).text)
     check("with no day named there's no card, and the model is told to give them", not [1 for k, _ in got if k == "pending"]

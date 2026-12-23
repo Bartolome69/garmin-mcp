@@ -49,6 +49,8 @@ class Found:
     weeks: list[date] = field(default_factory=list)
     later: list[date] = field(default_factory=list)
     left: list[tuple[date, str]] = field(default_factory=list)
+    # Days asked for that get no hard session, as the plan has fewer than they named: (Monday, weekday).
+    bare: list[tuple[date, int]] = field(default_factory=list)
 
 
 def read(args: Mapping[str, Any]) -> tuple[list[tuple[int, str]], set[int]]:
@@ -144,6 +146,7 @@ def arrange(args: Mapping[str, Any], plan: Any, today: date, most: int = coach_s
         else:
             found.moves += moves
             found.weeks.append(monday)
+            found.bare += [(monday, d) for d, _ in hard if d not in to.values()]
     found.left.sort()
     return found
 
@@ -153,7 +156,13 @@ def told(found: Found, plan: Any, today: date) -> str:
     def week(d: date) -> str:
         return f"the week of {d.isoformat()}"
 
-    out = [f"The card covers {' and '.join(week(d) for d in found.weeks)}, and no other week."]
+    first = found.weeks[0]
+    out = [f"The card covers {' and '.join(week(d) for d in found.weeks)}, and no other week. It starts on Monday "
+           f"{first.isoformat()}" + ("." if first <= today else ": this week stays as it is.")]
+    for day in sorted({d for _, d in found.bare}):
+        weeks = [m for m, d in found.bare if d == day]
+        out.append(f"{feeling.DAY_NAMES[day]} gets no hard session in {'any of those weeks' if len(weeks) == len(found.weeks) else ' and '.join(map(week, weeks))}: "
+                   "the plan has fewer hard sessions than the days they named. Say that plainly, and don't say hard sessions move to that day.")
     if found.later:
         out.append(f"{len(found.later)} later week{'s' if len(found.later) != 1 else ''} of the plan, from {found.later[0].isoformat()}, "
                    f"still need{'s' if len(found.later) == 1 else ''} it. Say so, and that you can do the next ones once this card is "
