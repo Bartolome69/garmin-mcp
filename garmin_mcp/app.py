@@ -38,6 +38,7 @@ from . import gate as gate_mod
 from . import plan as plan_mod
 from . import server as server_mod
 from . import share as share_mod
+from . import timing
 from .formatting import drop_empty
 from .bounded import BoundedDict
 from .server import mcp
@@ -3092,6 +3093,7 @@ def _safe(handler):
         path = request.url.path[len(API_PREFIX):]
         screen = (path[len("v1/"):] if path.startswith("v1/") else path).split("/")[0]
         started = time.monotonic()
+        timed = timing.start()
         pulled = request.method == "GET" and request.headers.get("x-daash-fresh") == "1"
         if pulled:
             # Pulled down to refresh (Nov 13): the person asked for Garmin's
@@ -3115,15 +3117,18 @@ def _safe(handler):
             # How long the screen waited for Daash, and on its own thread: the
             # account lookups are reads a screen shouldn't wait for.
             from . import official
+            seconds = time.monotonic() - started
             seen = drop_empty({"screen": screen, "layout": _layout(request), "home_screen": _home(request),
                                "ok": response.status_code < 400,
-                               "seconds": round(time.monotonic() - started, 2), "from": _came_from(request),
+                               "seconds": round(seconds, 2), "from": _came_from(request),
                                # Nov 15: the same word under the name the setup funnel uses.
                                "source": _came_from(request),
                                # Nov 16: which link of the weekly email opened it.
                                "link": _came_link(request),
                                "utm_source": "weekly_email" if _came_from(request) == "weekly_email" else None,
                                "pulled": pulled or None})
+            # Dec 23: and where a slow one's time went.
+            seen.update(timing.figures(timed, seconds))
             threading.Thread(target=_track, args=("app_viewed", seen, official.current()), daemon=True).start()
             if str(seen.get("from") or "").startswith("push_"):
                 # push_opened (Nov 13): a notification tapped. Only the first

@@ -88,6 +88,11 @@ jobs:
       - name: Tracing
         run: python tests/tracing_test.py
 
+      # Dec 23: a stuck connection to Garmin is given up on in seconds and
+      # tried again, a write is never sent twice, and what a slow screen reports.
+      - name: Stuck Garmin requests
+        run: python tests/hung_request_test.py
+
       # Covers the tools themselves rather than the transport — including the
       # confirmation gate on delete_workout, which is now the most consequential
       # code path here: it is the only one that destroys anything.
