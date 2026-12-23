@@ -52,9 +52,9 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-/** You's last sections (the restyle, N09: rows in one card each, like the mockup's lists). */
+/** You's rows people open most, under Connections (Dec 23): their runs, notifications and feedback. */
 export function SettingsSection({ notificationsOn, actions }: {
-  notificationsOn: number; actions: SettingsActions;
+  notificationsOn: number; actions: Pick<SettingsActions, 'activities' | 'widgets' | 'notifications' | 'feedback'>;
 }) {
   return (
     <View style={{ gap: 16 }} testID="you-settings">
@@ -66,6 +66,14 @@ export function SettingsSection({ notificationsOn, actions }: {
         <Row testID="row-notifications" title="Notifications" value={notificationsOn ? `${notificationsOn} of 4 on` : 'Off'} onPress={actions.notifications} />
         {actions.feedback ? <Row testID="row-feedback" title="Send feedback" sub="What’s working, what isn’t, what’s missing" onPress={actions.feedback} /> : null}
       </Group>
+    </View>
+  );
+}
+
+/** You's last sections: privacy, help and Sign out. Delete account is inside What Daash uses, at its end. */
+export function AccountSection({ actions }: { actions: Pick<SettingsActions, 'privacy' | 'help' | 'signOut' | 'debug'> }) {
+  return (
+    <View style={{ gap: 16 }} testID="you-account">
       <Group label="Privacy">
         <Row testID="row-privacy" title="What Daash uses" sub="Runs, sleep and readiness from Garmin" onPress={actions.privacy} />
         <Row testID="row-help" title="Help" onPress={actions.help} />

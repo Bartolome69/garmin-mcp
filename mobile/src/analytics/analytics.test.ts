@@ -5,7 +5,7 @@ import type { AppStateStatus } from 'react-native';
 
 import { setAnalyticsSink, track, type EventProps } from './analytics';
 import { AWAY_MS, watchAppOpens } from './appOpened';
-import { serverPayload, serverSink } from './serverSink';
+import { serverPayload, serverSink, YOU_ROWS } from './serverSink';
 
 afterEach(() => setAnalyticsSink(null));
 
@@ -25,6 +25,10 @@ describe('what goes to the server', () => {
     const p = serverPayload('coach_opened', { entry: 'today', text: 'my knee hurts', hrv: 52, pace: '5:10', name: 'Jo' });
     expect(p).toEqual({ name: 'coach_opened', properties: { entry: 'today' } });
     expect(JSON.stringify(p)).not.toMatch(/knee|52|5:10|Jo/);
+  });
+  it('a row tapped on You goes as its one word, and a row that is not one of them does not go', () => {
+    for (const row of YOU_ROWS) expect(serverPayload('you_row_tapped', { row })).toEqual({ name: 'you_row_tapped', properties: { row } });
+    expect(serverPayload('you_row_tapped', { row: 'my knee hurts' })).toBeNull();
   });
   it('events the server does not know are not sent at all', () => {
     expect(serverPayload('share_session', { source: 'session' })).toBeNull();

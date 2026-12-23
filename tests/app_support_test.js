@@ -75,6 +75,20 @@ async function listening(url) {
     const row = page.locator('[data-you="back"]');
     check("You has a Back Daash 🍺 row, with the line under it",
       /Back Daash 🍺/.test(await row.textContent()) && /Daash is free and I build it on my own\./.test(await row.textContent()));
+    // Dec 23: You's order, and each row's one known word.
+    const words = await page.$$eval("#screen [data-row]", (xs) => xs.map((x) => x.dataset.row));
+    const order = [...new Set(words)];
+    const at = (w) => order.indexOf(w);
+    check("You opens with the watch, then the goal race, Back Daash and feedback, then notifications",
+      at("refresh") === 0 && at("goal_race") > 0 && at("goal_race") < at("back") && at("back") < at("feedback")
+      && (at("notifications") < 0 || at("feedback") < at("notifications")), order.join(" "));
+    check("then crew, assistants and theme, with Sign out and Delete account last",
+      at("feedback") < at("crew") && at("crew") < at("assistants") && at("assistants") < at("theme") && at("theme") < at("home_code")
+      && order.slice(-2).join() === "sign_out,delete", order.join(" "));
+    check("every row that can be tapped has a word the server knows", !words.includes("other")
+      && await page.$$eval("#screen .you-row", (xs) => xs.every((x) => !(x.matches("a, button") || x.querySelector("a, button")) || !!x.closest("[data-row]"))));
+    check("Delete account sits in a card of its own", await page.$eval('[data-you="delete"]', (x) => x.parentElement.children.length === 1 && !x.closest("section").querySelector(".kicker")));
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, "pwa-you.png"), fullPage: true });
     const rowBox = await row.boundingBox();
     check("the row is a full-size tap target", rowBox.height >= 44, JSON.stringify(rowBox));
     await row.click();
@@ -95,6 +109,8 @@ async function listening(url) {
     await page.waitForTimeout(300);
     check("opening the sheet is counted as support_prompt_shown, placement you",
       JSON.stringify(events.filter((e) => e.name === "support_prompt_shown").map((e) => e.properties)) === JSON.stringify([{ placement: "you" }]));
+    check("the row's tap is counted once, by its word",
+      JSON.stringify(events.filter((e) => e.name === "you_row_tapped").map((e) => e.properties)) === JSON.stringify([{ row: "back" }]));
     check("the tap is support_link_clicked with its type and placement, and opens Stripe in a new tab",
       JSON.stringify(events.filter((e) => e.name === "support_link_clicked").map((e) => e.properties)) === JSON.stringify([{ type: "monthly", placement: "you" }]));
     await page.click("#sheet [data-close]");

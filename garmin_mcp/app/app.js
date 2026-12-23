@@ -3445,7 +3445,7 @@ function youRow(r, d, i) {
   if (r.ask && !r.href && coachOn(d)) {
     // The Coach pilot: Ask the coach on the row, Open in Claude or ChatGPT under it.
     const ask = askLink(d);
-    return `<div class="you-row ${i ? "" : "first"}"><span class="grow"><span style="font-size:15px;font-weight:500">${esc(r.l)}</span>
+    return `<div class="you-row ${i ? "" : "first"}" data-row="${youWord(r)}"><span class="grow"><span style="font-size:15px;font-weight:500">${esc(r.l)}</span>
       ${r.sub ? `<span class="meta" style="font-size:12.5px;line-height:1.4">${esc(r.sub)}</span>` : ""}</span>
       <span class="you-coach">${coachButton(d.coach, "mini-btn", "Ask the coach")}${ask.open || ""}</span></div>`;
   }
@@ -3454,30 +3454,87 @@ function youRow(r, d, i) {
       ${r.sub ? `<span class="meta" style="font-size:12.5px;line-height:1.4">${esc(r.sub)}</span>` : ""}</span>
     ${r.v ? (todo ? `<span class="mini-btn">${esc(r.v)}</span>` : `<span class="you-v" style="color:${tone}">${esc(r.v)}</span>`) : ""}
     ${(href || r.action) && !r.danger && r.action !== "signout" && !todo ? ICON.right(16, "var(--muted)") : ""}`;
-  const cls = `you-row ${i ? "" : "first"}`;
+  const cls = `you-row ${i ? "" : "first"}`, word = ` data-row="${youWord(r)}"`;
   if (href) {
     const outside = /^https?:/.test(href);
-    return `<a class="${cls}" href="${esc(href)}" ${outside ? 'target="_blank" rel="noopener"' : ""}>${inner}</a>`;
+    return `<a class="${cls}"${word} href="${esc(href)}" ${outside ? 'target="_blank" rel="noopener"' : ""}>${inner}</a>`;
   }
-  if (r.action) return `<button class="${cls}" data-you="${esc(r.action)}">${inner}</button>`;
+  if (r.action) return `<button class="${cls}"${word} data-you="${esc(r.action)}">${inner}</button>`;
   return `<div class="${cls}">${inner}</div>`;
 }
 
+// Which row was tapped (Dec 23): one known word per row, never what the row says. The server has the same
+// list (PWA_EVENTS in app.py) and drops anything else.
+const YOU_WORDS = { times: "run_time", pair: "home_code", signout: "sign_out", delete: "delete", opens: "assistant_opens",
+  feedback: "feedback", push: "notifications", headsup: "heads_up", theme: "theme" };
+const YOU_GROUP_WORDS = { "Assistants": "assistants", "Goal race": "goal_race", "Crew": "crew", "Your data": "past_runs" };
+function youWord(r) {
+  const act = r.action || "";
+  return act.startsWith("provider-") ? "connections" : act.startsWith("kind-") ? "push_kind" : YOU_WORDS[act] || YOU_GROUP_WORDS[r.group] || "other";
+}
+document.addEventListener("click", (e) => {
+  const row = e.target.closest && e.target.closest("#screen [data-row]");
+  if (row && e.target.closest("a, button")) track("you_row_tapped", { row: row.dataset.row });
+}, true);
+
 // Daash Pro's row (Dec 21): the plan and Manage subscription for Pro; for an eligible free account, a row that
-// opens the Pro card. Only when the server sent a pro object.
-function proYouRow(p) {
+// opens the Pro card. It sits in the Daash card, under Back Daash. Only when the server sent a pro object.
+function proYouRow(p, i = 0) {
   if (!p) return "";
   if (p.status === "pro") {
-    return `<section class="stack-8"><div class="card" style="overflow:hidden"><div class="you-row first pro-row">
+    return `<div class="you-row ${i ? "" : "first"} pro-row" data-row="pro">
       <span class="grow"><span style="font-size:15px;font-weight:500">Daash Pro</span>
         <span class="meta" style="font-size:12.5px;line-height:1.4">${esc(PRO_PLAN_NAMES[p.plan] || "Active")}${p.plan ? ` · ${PRO_PRICES[p.plan] || ""}` : ""}</span></span>
-      ${p.portal ? `<a class="mini-btn" href="${esc(p.portal)}" target="_blank" rel="noopener" data-pro-manage>Manage subscription</a>` : ""}</div></div></section>`;
+      ${p.portal ? `<a class="mini-btn" href="${esc(p.portal)}" target="_blank" rel="noopener" data-pro-manage>Manage subscription</a>` : ""}</div>`;
   }
   const said = p.status === "taste" && typeof p.left === "number"
     ? `${p.left} free Coach message${p.left === 1 ? "" : "s"} left` : "Coach chat with no free-message limit";
-  return `<section class="stack-8"><div class="card" style="overflow:hidden"><button class="you-row first" data-you="pro">
+  return `<button class="you-row ${i ? "" : "first"}" data-row="pro" data-you="pro">
       <span class="grow"><span style="font-size:15px;font-weight:500">Daash Pro</span>
-        <span class="meta" style="font-size:12.5px;line-height:1.4">${esc(said)}</span></span>${ICON.right(16, "var(--muted)")}</button></div></section>`;
+        <span class="meta" style="font-size:12.5px;line-height:1.4">${esc(said)}</span></span>${ICON.right(16, "var(--muted)")}</button>`;
+}
+
+// You's order (Dec 23), by what people open and then by how often a thing changes: connections under the watch
+// (a broken one matters most), the goal race, Daash itself, notifications, the coach's notes, training and crew,
+// then what's set once, the account, and Delete account on its own at the very end.
+function youSections(d) {
+  const groups = d.groups.map((g) => ({ title: g.title, rows: g.rows.map((r) => ({ ...r, group: g.title })) }));
+  const section = (title, rows) => rows.length ? `<section class="stack-8">${title ? `<span class="kicker" style="font-size:11.5px;letter-spacing:0.08em;padding-left:2px">${esc(title.toUpperCase())}</span>` : ""}
+      <div class="card" style="overflow:hidden">${rows.join("")}</div></section>` : "";
+  const drawn = (rows) => rows.map((r, i) => youRow(r, d, i));
+  const rowsOf = (title) => (groups.find((g) => g.title === title) || { rows: [] }).rows;
+  const group = (title) => section(title, drawn(rowsOf(title)));
+  const account = rowsOf("Account");
+  const pick = (action) => account.filter((r) => r.action === action);
+  const assistants = [...rowsOf("Assistants")];
+  if (assistants.length && onComputer() && d.assistant !== "ChatGPT") {
+    assistants.push({ l: "Ask Claude opens in", v: store.get(OPENS) === "web" ? "The browser" : "The Claude app", sub: "Tap to switch", action: "opens" });
+  }
+  const daash = [];
+  if (d.support) daash.push(`<button class="you-row first" data-row="back" data-you="back">
+      <span class="grow"><span style="font-size:15px;font-weight:500">Back Daash 🍺</span>
+        <span class="meta" style="font-size:12.5px;line-height:1.4">${esc(d.support.line)}</span></span>${ICON.right(16, "var(--muted)")}</button>`);
+  if (d.pro) daash.push(proYouRow(d.pro, daash.length));
+  pick("feedback").forEach((r) => daash.push(youRow(r, d, daash.length)));
+  const placed = ["Connections", "Goal race", "Training", "Crew", "Assistants", "Your data", "Account"];
+  return [
+    group("Connections"),
+    group("Goal race"),
+    section("Daash", daash),
+    pushRow(d),
+    CHAT ? `<section class="stack" id="you-knows" style="gap:14px" aria-label="What the coach knows"><h2 class="section-title" style="margin:0">What the coach knows</h2>
+      <div class="stack-8" id="you-knows-plan" data-row="coach_plan">${knowsPlanView(null)}</div><div class="stack-8" id="you-knows-told" data-row="coach_notes">${knowsView(null)}</div></section>` : "",
+    group("Training"),
+    group("Crew"),
+    section("Assistants", drawn(assistants)),
+    appearanceRow(),
+    group("Your data"),
+    // A group this page doesn't know yet still shows.
+    ...groups.filter((g) => !placed.includes(g.title)).map((g) => group(g.title)),
+    // The home-screen app's own code is no use inside it.
+    section("Account", drawn(account.filter((r) => !["feedback", "delete"].includes(r.action) && !(r.action === "pair" && homeScreen())))),
+    section("", drawn(pick("delete"))),
+  ].join("");
 }
 
 function youView(d) {
@@ -3488,21 +3545,9 @@ function youView(d) {
       <span class="grow"><span style="font-size:16px;font-weight:600">${esc(d.watch.name)}</span>
         ${d.watch.synced ? `<span style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--easy)"><span class="dot bg-easy" style="width:8px;height:8px"></span>${esc(d.watch.synced)}</span>`
           : `<span class="meta">Sync time not available</span>`}</span>
-      <button class="pill" id="refresh" style="flex-shrink:0;padding:0 14px">Refresh</button></div>
+      <button class="pill" id="refresh" data-row="refresh" style="flex-shrink:0;padding:0 14px">Refresh</button></div>
       <span class="meta" style="font-size:13.5px;line-height:1.45;padding-top:10px;border-top:1px solid var(--hairline)">${esc(d.watch.line)}</span></div>
-    ${d.groups.map((g) => g.title === "Account" && homeScreen() ? { ...g, rows: g.rows.filter((r) => r.action !== "pair") } : g)
-      .map((g) => g.title === "Assistants" && onComputer() && d.assistant !== "ChatGPT" ? { ...g, rows: [...g.rows,
-      { l: "Ask Claude opens in", v: store.get(OPENS) === "web" ? "The browser" : "The Claude app", sub: "Tap to switch", action: "opens" }] } : g)
-      // Notifications sit just above Account (Nov 11), for everyone.
-      .map((g) => `${g.title === "Account" ? appearanceRow() + pushRow(d) : ""}<section class="stack-8"><span class="kicker" style="font-size:11.5px;letter-spacing:0.08em;padding-left:2px">${esc(g.title.toUpperCase())}</span>
-      <div class="card" style="overflow:hidden">${g.rows.map((r, i) => youRow(r, d, i)).join("")}</div></section>`).join("")}
-    ${d.groups.some((g) => g.title === "Account") ? "" : appearanceRow() + pushRow(d)}
-    ${CHAT ? `<section class="stack" id="you-knows" style="gap:14px" aria-label="What the coach knows"><h2 class="section-title" style="margin:0">What the coach knows</h2>
-      <div class="stack-8" id="you-knows-plan">${knowsPlanView(null)}</div><div class="stack-8" id="you-knows-told">${knowsView(null)}</div></section>` : ""}
-    ${proYouRow(d.pro)}
-    ${d.support ? `<section class="stack-8"><div class="card" style="overflow:hidden"><button class="you-row first" data-you="back">
-      <span class="grow"><span style="font-size:15px;font-weight:500">Back Daash 🍺</span>
-        <span class="meta" style="font-size:12.5px;line-height:1.4">${esc(d.support.line)}</span></span>${ICON.right(16, "var(--muted)")}</button></div></section>` : ""}
+    ${youSections(d)}
     <p class="small" style="text-align:center">Daash 0.1 · <a href="${esc(d.privacy)}" target="_blank" rel="noopener">Privacy</a><br>Daash is independent and not made or endorsed by Garmin.</p>`;
 }
 

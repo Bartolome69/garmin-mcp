@@ -1,8 +1,8 @@
 // You (the restyle, N09): the runner's initial, name and "On Daash since"; the watch card (the
-// first of their sources: its name, "Synced 07:02 today", Refresh, and what goes where); the chat
-// assistants linked through the Daash connector; Training (units, week start, zones, threshold
-// pace, goal race) inline; then the Coach, Connections and the rest of the settings as rows in
-// cards, and Sign out. Every row is one card style: surface, radius 16, lines between rows.
+// first of their sources: its name, "Synced 07:02 today", Refresh, and what goes where). Then, since
+// Dec 23, what people open most first: Connections, runs, notifications and feedback, the Coach;
+// Training (units, week start, zones, threshold pace, goal race) inline; the chat assistants linked
+// through the Daash connector; and privacy, help and Sign out last. Every row is one card style: surface, radius 16, lines between rows.
 // The header, watch sync, assistants and zones/threshold are typed placeholders: with a server
 // that does not send them the block is hidden or the row says "From Garmin", never a number.
 import { Children, isValidElement, type ReactNode } from 'react';
@@ -199,15 +199,17 @@ export function CoachRows({ available, coach, onToggle, onOpen }: {
   );
 }
 
-export function YouView({ vm, brand, today = localToday(), actions, children, settings, refreshing = false, topInset = 0, bottomInset = 0, os = Platform.OS }: {
+export function YouView({ vm, brand, today = localToday(), actions, children, settings, account, refreshing = false, topInset = 0, bottomInset = 0, os = Platform.OS }: {
   vm: ConnectionsVM | null; brand: boolean;
   /** The device's day, "YYYY-MM-DD": "Synced 07:02 today", "since Sep". */
   today?: string;
   actions: { connections: () => void; reconnect: (p: Provider) => void; refresh?: () => void; priority?: () => void };
-  /** The Coach rows, after Training. */
+  /** The Coach rows, after the settings. */
   children?: ReactNode;
-  /** Activities, settings, privacy, help and Sign out, last. */
+  /** Activities, widgets, notifications and feedback, under Connections. */
   settings?: ReactNode;
+  /** Privacy, help and Sign out, last. */
+  account?: ReactNode;
   refreshing?: boolean;
   /** Android draws no app bar over You: the status bar's height, so the header starts under it. */
   topInset?: number;
@@ -233,6 +235,17 @@ export function YouView({ vm, brand, today = localToday(), actions, children, se
       {broken.filter((p) => p.key !== watch?.key).map((p) => (
         <TrustCard key={p.key} p={p} primary={p.key === first} brand={brand} onReconnect={actions.reconnect} />
       ))}
+      <Section label="Connections">
+        <RowsCard>
+          <Row testID="row-connections" title="Watches and apps" sub={vm ? youSummary(vm) : 'Not loaded yet'} onPress={actions.connections} />
+          {actions.priority ? <Row testID="row-priority" title="Source priority" sub="Which source wins when a run comes twice" onPress={actions.priority} /> : null}
+        </RowsCard>
+      </Section>
+      {settings}
+      {children}
+      <Section label="Training">
+        <TrainingRows training={vm?.training} today={today} />
+      </Section>
       {assistants.length ? (
         <Section label="Assistants">
           <RowsCard testID="you-assistants">
@@ -243,17 +256,7 @@ export function YouView({ vm, brand, today = localToday(), actions, children, se
           </RowsCard>
         </Section>
       ) : null}
-      <Section label="Training">
-        <TrainingRows training={vm?.training} today={today} />
-      </Section>
-      {children}
-      <Section label="Connections">
-        <RowsCard>
-          <Row testID="row-connections" title="Watches and apps" sub={vm ? youSummary(vm) : 'Not loaded yet'} onPress={actions.connections} />
-          {actions.priority ? <Row testID="row-priority" title="Source priority" sub="Which source wins when a run comes twice" onPress={actions.priority} /> : null}
-        </RowsCard>
-      </Section>
-      {settings}
+      {account}
     </ScrollView>
   );
 }
