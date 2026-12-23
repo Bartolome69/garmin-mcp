@@ -190,12 +190,33 @@ def _analysis(rest: str) -> bool:
     return bool(_ANALYSIS_OBJECT.search(rest) and not _WRITE_OBJECT.search(rest))
 
 
+# "I've left today's run as it is" says nothing changed. "Left" is a write only for a crew, or a session left off or out.
+_LEFT_IS_A_WRITE = re.compile(r"\b(?:crew|off|out)\b", re.I)
+
+
+def _kept(verb: str, words: str) -> bool:
+    """Whether "left" says something stayed as it was, not that something was taken away."""
+    return verb == "left" and not _LEFT_IS_A_WRITE.search(words)
+
+
+# A whole message that asks for nothing: a no, a thank-you, an okay (Dec 23).
+_ASKS_NOTHING = re.compile(
+    r"^\W*(?:(?:no|nope|nah|no need|not now|not today|not yet|leave it|never ?mind|forget it|it's fine|that's fine|all good|"
+    r"i'm good|i'm fine|ok|okay|cool|great|perfect|got it|understood|fair enough|thanks|thank you|cheers|ta)"
+    r"(?:\s+(?:thanks|thank you|cheers|so much|a lot|as it is|then|for now|coach))*\W*)+$", re.I)
+
+
+def asks_nothing(message: str) -> bool:
+    """Whether the runner's message can't have asked for a change. A bare yes can, so it isn't one of these."""
+    return bool(_ASKS_NOTHING.match(_plain(message or "")))
+
+
 def _first_person(clause: str) -> str | None:
     """The verb of "I've scheduled it", unless it is an ordinary use ("I made it clear") or an edit to the
     analysis ("I removed the first km from the average")."""
     for m in FIRST_PERSON.finditer(clause):
         verb, rest = _verb(m.group("verb")), m.group("rest") or ""
-        if _analysis(rest) or (verb in _LOOSE and not _NOUN.search(rest)):
+        if _analysis(rest) or _kept(verb, rest) or (verb in _LOOSE and not _NOUN.search(rest)):
             continue
         return verb
     return None
@@ -211,7 +232,7 @@ def _in_clause(clause: str, first: bool) -> tuple[str, str] | None:
         return "first_person", verb
     for rx in (PASSIVE_BEEN, PASSIVE_NOW, WAS_JUST):
         m = rx.search(clause)
-        if m and not _analysis(clause):
+        if m and not _analysis(clause) and not _kept(_verb(m.group("verb")), clause):
             return "passive", _verb(m.group("verb"))
     m = STATE_MADE.search(clause)
     if m:
@@ -224,7 +245,7 @@ def _in_clause(clause: str, first: bool) -> tuple[str, str] | None:
         m = LEAD_FRAGMENT.match(clause)
         if m:
             verb, rest = _verb(m.group("verb")), m.group("rest") or ""
-            if not _analysis(rest) and (verb not in _LOOSE or _NOUN.search(rest)):
+            if not _analysis(rest) and not _kept(verb, rest) and (verb not in _LOOSE or _NOUN.search(rest)):
                 return "fragment", verb
     return None
 
@@ -289,6 +310,8 @@ class StreamGuard:
         self.accepted: frozenset[str] = frozenset()
         # An earlier proposal in the thread still waits for Confirm: "it's waiting for your Confirm" may be true.
         self.pending = False
+        # The runner's message asked for nothing (asks_nothing): a held sentence needs no line about their Garmin.
+        self.unasked = False
         self.buf = ""
         self.claims: list[Claim] = []
         # Set once the model was told a sentence of its was made up; how many claims there were by then.
@@ -355,6 +378,8 @@ class StreamGuard:
     def closing(self) -> str | None:
         if self.told and self.proposed() and not self.claimed_again:
             return None  # told once, it made the proposal: its card and its own words say so
+        if self.unasked and not self.proposed() and not self.pending and not self.accepted:
+            return None  # "No thanks": the made-up sentence is gone, and there was nothing to be clear about
         real = [c for c in self.claims if c.kind != "phantom"]
         if not real:
             # Only a claimed proposal: none was made, or the model made it once told (its card is there).

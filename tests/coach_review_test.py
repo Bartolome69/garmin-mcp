@@ -643,6 +643,8 @@ def guard_checks() -> None:
                  # No Coach tool syncs a watch; a report of Garmin's own sync is not a write claim.
                  "Your watch has been synced.", "Your Garmin data was just synced.",
                  "Nothing has been moved, saved or scheduled.", "You're all set for Sunday's race.", "Saved or scheduled? Neither yet.",
+                 # Dec 23: left as it was is not a change.
+                 "I've left today's run as it is.", "I've left your plan alone.", "Your long run has been left where it was.",
                  "I haven't saved it, so it isn't on your watch.", "Tempo is scheduled for Thursday, easy Friday."):
         check(f"guard: not a claim: {text}", not claims(text, proposed=frozenset({"create_workout"})), str(claims(text)))
     # Left flagged on purpose: it cannot be told from a made-up claim by text alone (see reply_guard's docstring).
@@ -653,6 +655,12 @@ def guard_checks() -> None:
     check("guard: a claim for a change the thread confirmed is a report of it, not a new claim",
           not claims("I've moved your long run to Saturday.", confirmed=frozenset({"move_session"}))
           and claims("I've moved your long run to Saturday.", confirmed=frozenset({"update_workout"})))
+    check("guard: leaving a crew, or a session off, is still a claim", all(claims(t) for t in (
+        "I've left the crew.", "I've left Thursday's session off your plan.")))
+    check("guard: a no, a thank-you or an okay asks for nothing", all(reply_guard.asks_nothing(t) for t in (
+        "No thanks", "no", "No, leave it as it is", "Thanks!", "Ok cool, thank you", "Not now thanks", "No, that’s fine")))
+    check("guard: a yes, a question or a request may ask for something", not any(reply_guard.asks_nothing(t) for t in (
+        "Yes", "Yes please", "No, move it to Friday", "Ok do that", "Thanks, and tomorrow?", "Remove it", "")))
     reply_guard.STRICT = True
     try:
         check("guard: STRICT holds even a confirmed change back", bool(claims("I've moved your long run to Saturday.", confirmed=frozenset({"move_session"}))))
