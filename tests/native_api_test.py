@@ -213,6 +213,14 @@ def shape_checks(client: TestClient, auth: dict) -> None:
     check("upcoming sessions open with their steps", bool(detailed) and all(
         st["kind"] in ("warmup", "work", "recovery", "cooldown", "rest", "repeat") for s in detailed for st in s["detail"]["steps"]),
         json.dumps(detailed[:1])[:300])
+    aims = [(s["type"], s["title"], (s["detail"].get("purpose") or {}).get("kind")) for s in detailed]
+    # "3 x 3 km" doesn't say threshold, sub-threshold or race pace, so it gets none rather than a guess.
+    check("every run still to come whose title says what it is has a purpose; strength and '3 x 3 km' don't",
+          any(k for _, _, k in aims) and all(bool(k) == (ty not in ("strength", "other", "rest") and not title[:1].isdigit())
+                                             for ty, title, k in aims), str(aims))
+    check("each says the word it's counted as, none where it shows nothing; strength has neither", all(
+        s["detail"].get("purposeLabel") == (None if s["type"] in ("strength", "other", "rest") else (s["detail"].get("purpose") or {}).get("kind", "none"))
+        for s in detailed), str([(s["title"], s["detail"].get("purposeLabel")) for s in detailed]))
     paced = [st for s in detailed for item in s["detail"]["steps"]
              for st in (item["steps"] if item["kind"] == "repeat" else [item]) if st["target"]["kind"] == "pace"]
     check("without a plan basis, Easier/Harder isn't offered on any session",

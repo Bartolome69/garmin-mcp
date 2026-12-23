@@ -58,6 +58,8 @@ from . import run_detail as run_detail_mod
 from . import server as server_mod
 from . import share as share_mod
 from .bounded import BoundedDict
+from .formatting import drop_empty
+from .purpose import label as run_purpose_label, purpose as run_purpose
 from .domain import adjust, connections, load as load_engine, onboarding, paces as pace_engine, plan_frame, postrun, proposal, readiness
 from .domain import workout as workout_rules
 from .domain.model import DAYS, Activity, Session, finish_time, mmss, short_date
@@ -1475,6 +1477,7 @@ async def _session_view(plan: Plan, s: Mapping[str, Any], zones: Any, synced: da
             # The session as daash.workout.v1, in the form the watch gets: for the structured editor,
             # the confirm sheet's step list and the guardrail. Left out when its steps don't read.
             detail["workout"] = workout
+        detail.update(_purpose(s, parts))
     view = {"id": s["id"], "date": s["date"].isoformat(), "type": s["type"], "typeLabel": label, "title": s["title"],
             "sub": sub, "distanceKm": s["km"], "done": bool(s["done"]), "watch": _watch(s, synced, today), "detail": detail}
     view.update(_outcome_fields(s))
@@ -1488,6 +1491,17 @@ async def _session_view(plan: Plan, s: Mapping[str, Any], zones: Any, synced: da
         view["scheduleId"] = s["schedule_id"]
         view["not100"] = offer
     return view
+
+
+def _purpose(s: Mapping[str, Any], parts: Mapping[str, Any]) -> dict[str, Any]:
+    """What the run is for (purpose.py), the web app's own words for it, and the one word it is counted as
+    (run_purpose_seen), "none" for a run shown nothing. Neither for anything that isn't a run."""
+    garmin = s.get("garmin") or {}
+    # Garmin's own name and type where there are any: the title writes Sub-T as Threshold.
+    aimed = (garmin.get("name") or s["title"], garmin.get("type") or s["type"])
+    aim = {"sport": garmin.get("sport") or garmin.get("kind"), "note": app_mod._note(parts.get("workout")),
+           "shape": parts.get("shape")}
+    return drop_empty({"purpose": run_purpose(*aimed, **aim), "purposeLabel": run_purpose_label(*aimed, **aim)})
 
 
 def _session_workout(s: Mapping[str, Any], parts: Mapping[str, Any]) -> dict[str, Any] | None:

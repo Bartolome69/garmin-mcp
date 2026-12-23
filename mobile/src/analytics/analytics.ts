@@ -1,9 +1,9 @@
 // Analytics (build prompt, section 11): privacy-respecting, named events only, and
 // never a health value in a payload. Events go to a sink; tests swap it. In the app the
-// sink is serverSink.ts, which sends app_opened, coach_opened and race_result_viewed (and nothing else) to
+// sink is serverSink.ts, which sends app_opened, coach_opened, race_result_viewed, run_purpose_seen and the launch funnel (and nothing else) to
 // Daash's own server, which sends them on to PostHog beside the connector's events.
 
-export type EventName = 'share_session' | 'today_share_tapped' | 'app_opened' | 'coach_opened' | 'race_result_viewed'
+export type EventName = 'share_session' | 'today_share_tapped' | 'app_opened' | 'coach_opened' | 'race_result_viewed' | 'run_purpose_seen'
   | 'native_first_open' | 'native_signin_started' | 'native_signin_result' | 'native_onboarding_step'
   | 'native_screen_viewed' | 'native_watch_send' | 'native_coach_message_sent';
 // share_session: { source: 'today_card' | 'plan_row' | 'session', include_targets: boolean }. Where the share was started
@@ -14,6 +14,7 @@ export type EventName = 'share_session' | 'today_share_tapped' | 'app_opened' | 
 // app_opened: { source: 'native' }. Once per cold start, and once per return to the foreground after 30 minutes or more away (appOpened.ts).
 // coach_opened: { entry: 'today' | 'plan' | 'run' | 'tab' }. The Coach screen came into view, and where the runner came from.
 // race_result_viewed: { beat_goal: boolean, has_goal: boolean }. Run Detail drew a race's result, once per view. Two yes/no answers: no name, time or pace.
+// run_purpose_seen: { kind }. A planned run's screen opened, and which purpose it showed (the server's purposeLabel), or 'none'. Never its name.
 // The launch funnel (Dec 15, BAR-75), known words only:
 // native_first_open: { platform: 'ios' | 'android' }. Once, on the first launch after install (install.ts).
 // native_signin_started, native_signin_result: { result: 'ok' | 'cancel' | 'error' }. signIn()'s own answer (api/auth.ts).

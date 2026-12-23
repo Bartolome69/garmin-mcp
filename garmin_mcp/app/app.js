@@ -1103,6 +1103,18 @@ function stepRow(s) {
     <span class="right">${esc(right)}</span></div>`;
 }
 
+// What the run is for (Dec 23, garmin_mcp/purpose.py): a headline and a line, set as a finished run's verdict and take are.
+function purposeHtml(p) {
+  return p ? `<div class="stack-tight purpose"><p class="verdict">${esc(p.head)}</p><p class="take-text">${esc(p.text)}</p></div>` : "";
+}
+
+// A planned run opened, and which purpose it showed, or none: once an open, not once a redraw. A word, never its name.
+function purposeSeen(d, seen) {
+  if (!d || !d.purpose_label || d.rest || d.done || seen.purpose) return;
+  seen.purpose = true;
+  track("run_purpose_seen", { kind: d.purpose_label });
+}
+
 function previewView(d, from, panel = false) {
   const back = from === "plan" ? "Plan" : "Today";
   const ask = askLink(d);
@@ -1115,6 +1127,7 @@ function previewView(d, from, panel = false) {
     `<header class="stack-8">${panel ? "" : `<span class="kicker ${d.today ? "red" : ""}">${esc(d.kicker)}</span>`}<h1 class="title-xl">${esc(d.name)}</h1>${credit(d)}
       ${d.km ? `<span class="size">${esc(D(d.km))} ${U()}<span style="color:var(--muted);font-weight:500"> · ~${esc(d.minutes)} min</span></span>`
         : d.minutes ? `<span class="size">~${esc(d.minutes)} min</span>` : ""}
+      ${purposeHtml(d.purpose)}
       ${d.why ? `<p class="why">${esc(d.why)}</p>` : ""}</header>`];
   if (d.missed) parts.push(`<div class="card pad amber stack-tight"><span class="strong">Not recorded</span><span class="meta">${esc(SRC())} has no run for this day. Move it if you still want to run it.</span></div>`);
   if (d.segments) parts.push(shapeBar(d.segments, 24, false));
@@ -1163,12 +1176,14 @@ function restView(d, from) {
 async function showSession(day, params) {
   tabs(params.get("from") === "plan" ? "plan" : "today");
   const sid = params.get("sid");
+  const seen = {};
   return show(`session/${day}${sid ? `?schedule_id=${encodeURIComponent(sid)}` : ""}`, (d) => {
     if (d.done && d.activity_id) {
       location.replace(`#/run/${d.activity_id}?from=${params.get("from") || "today"}${params.get("week") ? `&week=${encodeURIComponent(params.get("week"))}` : ""}`);
       return;
     }
     $("screen").innerHTML = d.rest ? restView(d, params.get("from")) : previewView(d, params.get("from"));
+    purposeSeen(d, seen);
     if (!d.rest) usefulMoment();
     wireHint($("screen"));
     wire($("screen"));
@@ -2055,6 +2070,7 @@ async function showPanel(kind, id, params) {
     $("panel-kicker").textContent = d.kicker || "";
     $("panel-kicker").classList.toggle("red", !!d.today);
     $("panel-body").innerHTML = kind === "run" ? analysisView(d, "today", true) : d.rest ? restView(d, "today").replace(/<a class="back"[^]*?<\/a>/, "") : previewView(d, "today", true);
+    if (kind === "session") purposeSeen(d, seen);
     if (kind === "run") {
       raceViewed(d, seen);
       const rt = $("race-rows-toggle");

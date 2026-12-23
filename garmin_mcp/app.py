@@ -40,6 +40,7 @@ from . import server as server_mod
 from . import share as share_mod
 from . import timing
 from .formatting import drop_empty
+from .purpose import LABELS as PURPOSE_LABELS, label as purpose_label, purpose
 from .bounded import BoundedDict
 from .server import mcp
 from . import clock, support
@@ -953,6 +954,9 @@ async def session_payload(day: str, schedule_id: int | None = None) -> dict[str,
     # to the device only when that's ticked there. Easier and Not 100% edit it there (IntervalsCalendar
     # takes the same upload/schedule/unschedule calls as Garmin).
     easier_state = _easier_state(workout)
+    aimed = (chosen.get("name"), kind)
+    aim = {"sport": chosen.get("sport") or chosen.get("kind"), "note": _note(workout),
+           "shape": training_plan.workout_shape(workout, timed=True)}
     name = _display(chosen.get("name"))
     prompt = (f"Use Daash to look at my {name} session on {day} (workout {chosen.get('workout_id')}). "
               "Talk me through it, and say if it should change.")
@@ -962,6 +966,11 @@ async def session_payload(day: str, schedule_id: int | None = None) -> dict[str,
         "name": name, **t,
         "km": (totals or {}).get("km"), "minutes": (totals or {}).get("minutes"),
         "estimated": (totals or {}).get("estimated"),
+        # Dec 23: what the run is for, under its title, as the coach's take sits under a finished run's. The raw
+        # name, because _display writes Sub-T as Threshold and they have different purposes.
+        "purpose": purpose(*aimed, **aim),
+        # The same as one word, "none" for a run shown nothing: what the screen counts itself as (run_purpose_seen).
+        "purpose_label": purpose_label(*aimed, **aim),
         "why": _note(workout),
         "segments": _segments(card.get("segments"), kind),
         "structure_title": "Exercises" if kind == "strength" else "Structure",
@@ -2959,6 +2968,8 @@ PWA_EVENTS: dict[str, dict[str, Any]] = {
     "coach_opened": {"entry": ("today", "plan", "run", "tab")},
     # Dec 5: the race result card was drawn. Two yes/no answers and nothing the card said: no name, time or pace.
     "race_result_viewed": {"beat_goal": bool, "has_goal": bool},
+    # Dec 23: a planned run was opened, and which purpose it showed (purpose.py), or none. A word from its list.
+    "run_purpose_seen": {"kind": PURPOSE_LABELS},
     # Dec 7: backing Daash. The You row's sheet opened, and a tap on either option; known words only.
     "support_prompt_shown": {"placement": ("you",)},
     "support_link_clicked": {"type": ("beer", "monthly"), "placement": ("you", "watch_send")},
@@ -2988,8 +2999,8 @@ NATIVE_EVENTS: dict[str, dict[str, tuple[str, ...]]] = {
 NATIVE_BEFORE_SIGNIN = ("native_first_open", "native_signin_started", "native_signin_result", "native_onboarding_step")
 # These two say they came from the app, as the chat's say "chat".
 SUPPORT_EVENTS = ("support_prompt_shown", "support_link_clicked")
-# These two also carry where it came from and the person's language (never anything they wrote).
-PLATFORM_EVENTS = ("app_opened", "coach_opened", "race_result_viewed")
+# These also carry where it came from and the person's language (never anything they wrote).
+PLATFORM_EVENTS = ("app_opened", "coach_opened", "race_result_viewed", "run_purpose_seen")
 # The screens a view can name: the app's own GET routes.
 APP_SCREENS = {"today", "session", "run", "plan", "crew", "you", "build"}
 

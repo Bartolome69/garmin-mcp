@@ -33,6 +33,7 @@ from datetime import datetime, time  # noqa: E402
 from datetime import timezone  # noqa: E402
 from zoneinfo import ZoneInfo  # noqa: E402
 
+from garmin_mcp.purpose import purpose  # noqa: E402
 from garmin_mcp.domain import adjust, backtoback, coach_guard, connections, dedupe, onboarding, paces, plan_frame, postrun, proposal  # noqa: E402
 from garmin_mcp.domain import workout as workout_rules  # noqa: E402
 from garmin_mcp.domain.model import Activity, finish_time, mmss  # noqa: E402
@@ -613,6 +614,8 @@ def _plan_row(r: dict, easy: tuple) -> dict:
             "minutes": view["minutes"], "pace": list(view["pace"]) if view["pace"] else None,
             "sub": " · ".join(x for x in (label, f"{view['km']:g} km", pace) if x),
             "structure": onboarding.structure(found), "legend": onboarding.legend(found),
+            # What the run is for (garmin_mcp/purpose.py), as the server sends it on a session's detail.
+            "purpose": purpose(view["title"], view["type"], shape=found["shape"]),
             # As issued (what week 1's send must match), and as the watch gets it (what the confirm sheet lists).
             "workout": view["workout"], "received": workout_rules.received(view["workout"])}
 

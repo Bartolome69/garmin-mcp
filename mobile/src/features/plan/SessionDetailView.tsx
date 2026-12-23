@@ -1,6 +1,6 @@
 // Session detail (build prompt, section 5.6; design brief N04: not designed, so the current screen
-// with the tokens and shared components only). A 10-rep session fits without scrolling. The type
-// tag, the title (28) and the small share icon; the workout bar; one line per step, repeats grouped
+// with the tokens and shared components only). A 10-rep session's steps fit without scrolling. The type
+// tag, the title (28) and the small share icon; what the run is for (Dec 23); the workout bar; one line per step, repeats grouped
 // in a "10 ×" block, the target pace range per km (or heart rate / power); "Based on your 10K of
 // 43:30 (12 Oct)" with Easier / Harder (the shared pace engine, 2% a step, the server's twin); the
 // watch row with every send state (watch/WatchCard.tsx: "Send to watch" is the screen's one
@@ -99,6 +99,13 @@ export function SessionDetailView({ session, basis, coach, step, onStep, adjust 
         <Text variant="t28" accessibilityRole="header" numeric>{session.title}</Text>
         <Text variant="t12" tone="muted" numeric>{d?.meta ?? session.sub}</Text>
       </View>
+      {d?.purpose ? (
+        // What the run is for (Dec 23): set as a finished run's verdict and take are (run/RunView.tsx), Coach on or off.
+        <View testID="purpose" style={{ gap: 4 }}>
+          <Text variant="t20">{d.purpose.head}</Text>
+          <Text variant="t15" tone="text2">{d.purpose.text}</Text>
+        </View>
+      ) : null}
       {d ? <WorkoutBar size="detail" segments={structureSegments(d.structure, session.type)} label={`Session structure: ${d.legend.join(', ') || session.title}`} /> : null}
       {d ? <StepsCard steps={d.steps} type={session.type} basis={basis} step={step} /> : null}
       {adjust && d?.adjustable && basis && !adjusting ? (
@@ -126,7 +133,7 @@ export function SessionDetailView({ session, basis, coach, step, onStep, adjust 
         ) : <MoveRow actions={actions} />
       ) : null}
       {/* The Coach comes last (milestone 12 review): turning it on adds this block and moves
-          nothing above it, so the 10-rep session still fits on one screen with the Coach on. */}
+          nothing above it, so a 10-rep session's steps still fit on one screen with the Coach on. */}
       {coachNote ? (
         <Card testID="coach-note">
           <SectionLabel>Coach · why this session</SectionLabel>
