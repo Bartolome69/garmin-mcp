@@ -18,13 +18,14 @@ exports[`Today at 200% text on android stacks the readiness columns and the sess
     <RefreshControlMock
       colors={
         [
-          "#F4F3EE",
+          "#FFFFFF",
         ]
       }
       onRefresh={[Function]}
+      progressBackgroundColor="#DD2C25"
       progressViewOffset={0}
       refreshing={false}
-      tintColor="#A6A59F"
+      tintColor="#DD2C25"
     />
   }
   style={
