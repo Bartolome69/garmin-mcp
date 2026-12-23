@@ -467,7 +467,7 @@ def grounding_checks() -> None:
     swap = busy("move_session", {"date": "2026-12-20", "to": "2026-12-19"}, week) or ""
     check("a run moved onto another run's day is sent back as a swap", "change_several" in swap and "schedule_id 1" in swap and "Shakeout" in swap, swap)
     second = busy("create_workout", {"date": "2026-12-19", "name": "Easy 6 km"}, week) or ""
-    check("a second run added to a day is sent back as a change to the one there", "update_workout" in second and "workout_id 11" in second, second)
+    check("a second run added to a day is sent back as a change to the one there", "change_run_day" in second, second)
     check("a free day, a gym day, a run already done and a gym session are all fine",
           not any((busy("move_session", {"date": "2026-12-20", "to": "2026-12-23"}, week), busy("move_session", {"date": "2026-12-20", "to": "2026-12-21"}, week),
                    busy("create_workout", {"date": "2026-12-22"}, week), busy("create_workout", {"date": "2026-12-19", "sport": "strength"}, week),
@@ -477,14 +477,12 @@ def grounding_checks() -> None:
     shared = {"weeks": [{"sessions": [{"date": d, "name": "Easy", "schedule_id": n, "workout_id": 14, "status": "upcoming"}
                                       for n, d in enumerate(soon, 1)]}]}
     said = chat_pilot._shared_problem("update_workout", {"workout_id": 14}, shared) or ""
-    check("a workout on several days to come isn't changed for one of them", "2 days to come" in said and "unschedule_workout" in said, said)
+    check("a workout on several days to come isn't changed for one of them", "2 days to come" in said and "change_run_day" in said, said)
     once = {"weeks": [{"sessions": shared["weeks"][0]["sessions"][:1]}]}
     check("a workout on one day is", chat_pilot._shared_problem("update_workout", {"workout_id": 14}, once) is None)
-    said = busy("create_workout", {"date": soon[0]}, shared) or ""
-    check("and a shorter run on that day comes with the old one taken off", "unschedule_workout" in said and "update_workout" not in said, said)
     off = lambda words, plan: chat_pilot._shorter_problem("unschedule_workout", {"date": soon[0], "schedule_id": 1}, plan, words) or ""
-    check("a run asked to be shorter isn't just taken off", "update_workout" in off("Make Thursday's run shorter Yes, 6k please", once)
-          and "create_workout" in off("Can you shorten it?", shared), off("Make it shorter", once))
+    check("a run asked to be shorter isn't just taken off", "change_run_day" in off("Make Thursday's run shorter Yes, 6k please", once)
+          and "change_run_day" in off("Can you shorten it?", shared), off("Make it shorter", once))
     check("a run asked to go is", not off("Take Thursday's 8 km off", once) and not off("Can't run Thursday", once) and not off("Skip the 8k", once))
     at = int(datetime(2026, 12, 16, 14, 43, tzinfo=timezone.utc).timestamp())
     rows = [{"role": "user", "content": "Resting HR this month?", "created_at": at},
@@ -1035,6 +1033,48 @@ def clash_checks(client: Any, bart: dict[str, str]) -> None:
     check("changing a session and taking it off don't both get a card", [p["tool"] for p in pending] == ["update_workout"], str(got)[:400])
     for p in pending:
         client.post("/app/api/chat/action", headers=bart, json={"id": p["id"], "decision": "decline"})
+
+
+def change_day_checks(client: Any, bart: dict[str, str]) -> None:
+    """Dec 23: one day's run made shorter is one card, the new run on and the old one off, run on the demo calendar."""
+    faked = server.schedule_workout, server.get_session
+    before = [dict(x) for x in DEMO.scheduled]
+    long_run = _next_long_run()
+    day, old = str(long_run["date"])[:10], app_routes._display(long_run["name"])
+    call = ("change_run_day", {"date": day, "name": "Easy run 6 km", "steps": [{"type": "interval", "distance_meters": 6000, "pace": ["5:15", "5:40"]}]})
+
+    def ask(tools: list) -> list:
+        use_script([{"text": "", "tools": tools}, {"text": "I've proposed 6 km for that day."}])
+        return events(client.post("/app/api/chat/send", headers=bart, json={"text": "make my long run shorter, 6 km"}).text)
+
+    try:
+        got = ask([call, ("unschedule_workout", {"date": day, "schedule_id": long_run["schedule_id"]})])
+        cards = [d for k, d in got if k == "pending"]
+        check("a shorter run is one card: the new run on its day, the old one off",
+              len(cards) == 1 and cards[0]["tool"] == "change_several" and "Put “Easy run 6 km” on" in cards[0]["text"]
+              and f"Take “{old}” off" in cards[0]["text"] and "6 km" in cards[0]["text"], str(got)[:500])
+        check("and it shows the day before and after", cards and cards[0]["diff"][0]["date"] == day and old in cards[0]["diff"][0]["before"]
+              and "Easy run 6 km" in cards[0]["diff"][0]["after"] and old not in cards[0]["diff"][0]["after"], str(cards)[:500])
+        server.schedule_workout, server.get_session = REAL_SCHEDULE, REAL_SESSION
+        # The new run can't be put on its day: the old one stays.
+        async def refused(*_a: Any, **_k: Any) -> dict:
+            return {"error": "Garmin is down."}
+        server.schedule_workout = refused
+        r = client.post("/app/api/chat/action", headers=bart, json={"id": cards[0]["id"], "decision": "confirm"}).json()
+        check("when the new run can't go on, the old one is never taken off", r["status"] == "failed"
+              and any(str(x.get("id")) == str(long_run["schedule_id"]) or str(x.get("date"))[:10] == day for x in DEMO.scheduled), str(r)[:400])
+        server.schedule_workout = REAL_SCHEDULE
+        cards = [d for k, d in ask([call]) if k == "pending"]
+        r = client.post("/app/api/chat/action", headers=bart, json={"id": cards[0]["id"], "decision": "confirm"}).json()
+        left = [x for x in DEMO.scheduled if str(x.get("date"))[:10] == day]
+        check("confirmed, the day has the new run and only that one", r["status"] == "done" and len(left) == 1
+              and str(left[0].get("id")) != str(long_run["schedule_id"]), [r, left])
+        bad = ask([("change_run_day", {**call[1], "date": (date.today() + timedelta(days=300)).isoformat()})])
+        check("a day with no run gets no card", not [d for k, d in bad if k == "pending"], str(bad)[:300])
+    finally:
+        server.schedule_workout, server.get_session = faked
+        DEMO.scheduled = before
+        server.session.forget()
 
 
 def several_checks(client: Any, bart: dict[str, str]) -> None:
@@ -2136,6 +2176,7 @@ def main() -> int:
     memory_checks(client, bart, bart_token)
     day_limit_checks(client, bart, bart_token)
     clash_checks(client, bart)
+    change_day_checks(client, bart)
     several_checks(client, bart)
     check("nothing personal goes to PostHog: no message text on any chat event",
           not any("Four runs" in json.dumps(e) or "Delete old tempo" in json.dumps(e) for e in SENT))
