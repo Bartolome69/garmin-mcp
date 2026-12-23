@@ -552,7 +552,10 @@ div.n100-choice { cursor: default; }
 .avatar.small, .topbar .avatar.small { width: 34px; height: 34px; font-size: 14px; text-decoration: none; color: var(--ink); }
 .avatar.small:hover { color: var(--ink); }
 
-body.desk .shell { max-width: none; }
+/* As tall as the page, not the window: a sticky bar stops at the end of its parent, so with body at 100% it
+   scrolled away on any page over a window long, and Coach opens at its newest message (Dec 23). */
+body.desk { height: auto; min-height: 100%; }
+body.desk .shell { max-width: none; min-height: 100vh; }
 body.desk main { padding: 24px 28px 40px; max-width: var(--desk-max); margin: 0 auto; width: 100%; }
 body.desk[data-screen="you"] main { max-width: 720px; }
 body.desk .toast { left: 50%; right: auto; transform: translateX(-50%); bottom: 28px; max-width: 480px; }
