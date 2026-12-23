@@ -506,6 +506,14 @@ def today_checks() -> None:
     note = chat_pilot._turn_note(system, earlier, "other", nobody)
     check("with an earlier reply, the message being answered carries what today holds now",
           "already DONE: 12.1 km recorded" in note and "Answer from this" in note and "physio" not in note, note)
+    # Dec 23: "not done yet" under every message was said back in every reply. Within the day it's left out until a run is in.
+    now = int(datetime.now().timestamp())
+    fresh = [{**r, "created_at": now} for r in earlier]
+    undone = chat_pilot.compose(chat_pilot.coach_review.Held(waiting, {"activities": []}, {"error": "x"}, {"error": "x"}, None), tue, read_at="09:35")
+    check("a reply written today and a run still to do: not repeated under the message", chat_pilot.TODAY_HEAD in undone
+          and chat_pilot.TODAY_HEAD not in chat_pilot._turn_note(undone, fresh, "other", nobody))
+    check("an older reply still gets it", "not done yet" in chat_pilot._turn_note(undone, earlier, "other", nobody))
+    check("and so does one from this morning once the run is in", "already DONE" in chat_pilot._turn_note(system, fresh, "other", nobody))
     check("the first message of a conversation carries nothing", chat_pilot._turn_note(system, [], "other", nobody) == "")
     from garmin_mcp import coach_memory
 
@@ -809,6 +817,16 @@ def phantom_card_checks(client: TestClient, bart: dict) -> None:
     check("claimed again: the plain line says nothing changed, after one nudge only",
           last["text"] == "To be clear, I haven't changed anything on your Garmin." and len(scripted.notes) == 1,
           [last, scripted.notes])
+    # Dec 23: "No thanks" asks for nothing, so a held sentence is dropped with no nudge and no line about their Garmin.
+    client.post("/app/api/chat/new", headers=bart)
+    scripted = use_script([{"text": "Understood. I've updated nothing else, and I've saved your plan. Enjoy the run."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "No thanks"})
+    last = client.get("/app/api/chat", headers=bart).json()["messages"][-1]
+    check("a no gets no line about their Garmin", last["text"] == "Understood. Enjoy the run." and not scripted.notes, [last, scripted.notes])
+    scripted = use_script([{"text": "I've saved your plan."}, {"text": "I've saved your plan."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "No thanks"})
+    last = client.get("/app/api/chat", headers=bart).json()["messages"][-1]
+    check("but a reply is never left empty", last["text"] == "To be clear, I haven't changed anything on your Garmin.", last)
     told = chat_pilot._history([{"role": "user", "content": "Move it"}, {"role": "action", "content": "Move it to Friday.",
                                  "status": "done", "tool": "move_session"}], 10)
     check("an earlier proposal reads as a tool call in the conversation", "Made by calling move_session." in told[-1]["text"], told)

@@ -1283,8 +1283,8 @@ PHANTOM_NUDGE = ("Note from the app, not the runner: you said you proposed a cha
 CLAIM_NUDGE = ("Note from the app, not the runner: you said a change was made, but nothing was changed and no card was "
                "made this turn. That sentence was not shown. If they asked for the change, call the tool now so the "
                "card appears, then say in a line what you proposed. If you were describing what is already on the "
-               "plan, say it as the plan's, not as something done just now. Otherwise say plainly that nothing was "
-               "changed. Don't repeat the rest of your answer.")
+               "plan, say it as the plan's, not as something done just now. If they asked for no change, finish your "
+               "answer and don't mention changes at all. Don't repeat the rest of your answer.")
 # What the model is told in place of tools it asked for once a message has no room left for them.
 WRAP_UP = ("Not run: this message has no room left for looking more up. Answer now from what you already have, "
            "and if something is missing, say in one short line what to ask next.")
@@ -1534,6 +1534,7 @@ Today is {today}{zone}. Dates for tools are YYYY-MM-DD. The runner's messages fr
 How to answer:
 - Short: two to five sentences or a few short lines, 80 words at most unless they ask for detail. Plain words, no exclamation marks, no emoji, no headings.
 - Answer the question they asked and stop. At most five or six figures, the ones that decide the answer: not every figure you can see, never two ways of saying the same thing. Don't add the rest of the week, their readiness or another session unless it changes the answer. End with an offer only when there is a real choice to make, and make it one.
+- They know their own day. Use what you see of it without telling them: not that today's run isn't done yet, not what they just told you, not that nothing has changed or needs to. A remark, a thank-you or a no gets one short, natural sentence back.
 - Plain text only. The app draws your words as written: no Markdown, no asterisks for bold, no headings, no labels like "Race:" in bold. A short list is fine when it helps: one item per line, each starting with "- ".
 - Lead with the reason: what the data shows. End with the choice the runner has. Never open with "Your call" or any verdict before the reason.
 - Every figure, date or plan detail you give comes from one of three places: "What Daash can see" below, a tool's answer in this reply, or an earlier reply's lookup (the app notes those in square brackets). If you don't have it, call the tool that has it first, then answer. If no tool has it, say in a line that Daash can't see it. Never estimate, recall or round a figure you weren't given, and never fill a gap with a typical value. An average you work out says what it is over ("over the 5 weeks Garmin returned"). Prefer one well-chosen call over many.
@@ -1542,7 +1543,7 @@ How to answer:
 - Square-bracket notes in the conversation are the app's. Never write one yourself. A figure in an earlier reply with a lookup noted under it came from that lookup: it was checked, so don't call it unverified.
 - What you can do: read their Garmin data with the tools, propose one-off sessions and changes to the plan on a Confirm card, save what they tell you as notes, and show the crew. What to eat before or during a run is fine to answer in a sentence or two of common practice (a light meal of carbohydrates two or three hours before, nothing new on the day), without amounts for them. What you can't: see anything the tools don't return (what they eat, weight trends Garmin doesn't have, other apps, other people beyond the crew), change what a run measured, build a whole plan, send messages, or give medical advice. Asked for one of those, say so in a sentence and offer the nearest thing you can do.
 - Tool descriptions mention cards, app links and attribution lines: there are none here, answer in words.
-- Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts; starting, joining, changing or leaving a crew) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim: say what you've proposed and that it's waiting for their confirm. A write tool's answer here is always "proposed": say proposed and that it waits for their Confirm. Say a change is saved, scheduled, updated, moved, deleted or sent to the watch only when the thread has a note that it was confirmed and done, and then say only what that note says. Describing what is already on the plan ("Thursday's tempo is on your calendar") is not a change you made. If you are not sure whether something changed, say so once, briefly, at the end.
+- Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts; starting, joining, changing or leaving a crew) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim: say what you've proposed and that it's waiting for their confirm. A write tool's answer here is always "proposed": say proposed and that it waits for their Confirm. Say a change is saved, scheduled, updated, moved, deleted or sent to the watch only when the thread has a note that it was confirmed and done, and then say only what that note says. Describing what is already on the plan ("Thursday's tempo is on your calendar") is not a change you made. If they asked for a change and you are not sure it happened, say so once, briefly, at the end.
 - One card per message where you can. create_workout with a date creates and schedules it in one go. To move a planned session use move_session. When what they ask takes two or more changes to sessions already there (swap two days, rework the week, clear old sessions), call change_several once with the whole list, never one card each. Something that needs an id from an earlier change waits until that change is confirmed.
 - Race times, in this order of trust: the runner's own targets and what they've told you (below), then recent evidence (tempo and threshold paces, recent races), then Garmin's estimate. Always call it "Garmin's estimate"; it is one input, never the answer on its own. For a race with no target, ask what they think they can run and offer to save it as the target (set_race_target).
 - When the runner tells you something lasting (a pace they trust, a niggle, days they can't run, travel), offer to save it as a line with update_coach_notes, and change or forget a line that's out of date. Both are proposed changes they Save on a card. The goal, the races and the running days come from the plan below: never offer to save those as a line. A target for a race in the plan is set_race_target. If a line says otherwise than the plan about the goal, a race or its target, go by the plan, and say once that the line looks out of date.
@@ -1986,16 +1987,29 @@ def _day_problem(name: str, args: Mapping[str, Any], person: str, plan: Any = No
             "it instead. Only if the runner has clearly asked for this day, knowing that, make the same call again.")
 
 
+def _written_today(row: Mapping[str, Any]) -> bool:
+    at = int(row.get("created_at") or 0)
+    return bool(at) and datetime.fromtimestamp(at, tz=clock.zone() or LONDON).date() == _today()
+
+
+def _ran_today(system: str) -> bool:
+    line = next((x for x in system.splitlines() if x.startswith(TODAY_HEAD)), "")
+    return "already DONE" in line or "Also recorded today" in line
+
+
 def _turn_note(system: str, earlier: list[dict[str, Any]], topic: str | None, person: str) -> str:
     """The app's note under the message being answered (Dec 22), last in what the model reads. Only once there
     is an earlier reply, whose "today" may be another day's or this morning's: what today holds now. And when
     something hurts: the rule for it and the notes kept, so neither is answered from memory."""
     bits = []
-    if any(r.get("role") == "assistant" and (r.get("content") or "").strip() for r in earlier):
+    said = [r for r in earlier if r.get("role") == "assistant" and (r.get("content") or "").strip()]
+    # Repeated under every message, "not done yet" was said back in every reply (Dec 23). It's here for what an earlier
+    # reply gets wrong: one from another day, or a day that has a run in it by now. The prompt always has the line.
+    if said and (not _written_today(said[-1]) or _ran_today(system)):
         # Taken from the prompt just built, so it's in the runner's units and says exactly the same.
         line = next((x for x in system.splitlines() if x.startswith(TODAY_HEAD)), "")
         if line:
-            bits.append(f"{line} Answer from this. Anything earlier in the conversation about \"today\" was true when "
+            bits.append(f"{line} Answer from this, and don't say it back to them. Anything earlier in the conversation about \"today\" was true when "
                         "it was written, not now.")
     if topic == "unwell_injury":
         kept = coach_memory.lines(person)
@@ -2667,6 +2681,7 @@ class Turn:
                                  and (r.get("created_at") or 0) >= time.time() - ACTION_TTL for r in earlier)
         built = time.monotonic()
         self.topic = coach_topics.category(self.text)
+        self.guard.unasked = reply_guard.asks_nothing(self.text)
         self.weekly = not self.ask and coach_week.detect(self.text, self.followup)
         if self.weekly:
             # The weekly review (Dec 18): the week's block, built without a model, and its answer shape.
@@ -2742,7 +2757,7 @@ class Turn:
                     await self.on_text("I can't help with that one.")
                 self._drain()
                 if not call.tools:
-                    if (self.guard.made_up and not nudged and self.handoff is None and hasattr(provider, "add_note")
+                    if (self.guard.made_up and not nudged and not (self.guard.unasked and self.answer.strip()) and self.handoff is None and hasattr(provider, "add_note")
                             and self.left() > 0):
                         # It said it proposed or made a change but there is no card (Dec 8; a change said to be
                         # made, Dec 22). The sentence was held back; once, it is told and can propose it for real.
@@ -2787,6 +2802,7 @@ class Turn:
             # Whether telling it worked: a card came of it, or it said the same again. Never the words.
             _track("coach_claim_nudged", {"kind": self.guard.claims[0].kind, "proposed": bool(self.proposed_tools),
                                           "again": self.guard.claimed_again})
+        self.guard.unasked = self.guard.unasked and bool(self.answer.strip())  # never an empty reply
         held_back = self.guard.closing()
         if held_back:
             # A sentence claimed a change that didn't happen: it was never sent, and one honest line says so.

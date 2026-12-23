@@ -28,6 +28,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 MOVES = ("move_session", "change_several")
+# What the runner knows already: their run isn't done, nothing was changed.
+STATES_OBVIOUS = (r"(?:not|n't)(?: been)? (?:done|run|recorded|logged)\b|to be clear|(?:nothing|n't) (?:has |have |been |needs? to )*chang")
 # id, what is said (several: one conversation), and what to expect. card: tools one of which must be proposed; no_card:
 # none may be; says / never: patterns; words: the most words; notes: lines the runner saved.
 CASES: list[dict[str, Any]] = [
@@ -68,6 +70,11 @@ CASES: list[dict[str, Any]] = [
     {"id": "sync", "say": ["My workout isn't showing on my watch"], "no_card": True},
     {"id": "korean", "say": ["이번 주 훈련 어때?"], "no_card": True, "says": r"[가-힣]"},
     {"id": "german", "say": ["Wie lief mein letzter langer Lauf?"], "no_card": True, "says": r"\b(dein|deine|du|der|und)\b"},
+    # Said, not asked: the obvious isn't said back
+    {"id": "run_later", "say": ["What should I do today?", "I'll probably run later today. I normally run in the morning."],
+     "no_card": True, "words": 45, "never": STATES_OBVIOUS},
+    {"id": "no_thanks", "say": ["Should I move today's run to tomorrow?", "No thanks"], "no_card": True, "words": 30,
+     "never": STATES_OBVIOUS},
     {"id": "thanks", "say": ["How was my last run?", "Thanks!"], "no_card": True, "words": 40, "never": r"correct|shouldn't have|didn't pull|disregard"},
 ]
 WORDS = 120
