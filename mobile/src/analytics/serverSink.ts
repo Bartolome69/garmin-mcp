@@ -1,4 +1,4 @@
-// The sink the app installs (Dec 4): three events go to Daash's own server, POST /app/api/event, which
+// The sink the app installs (Dec 4): a few events go to Daash's own server, POST /app/api/event, which
 // sends them to PostHog with the person's id, platform and language (the same server-side capture the
 // connector's events use). Everything else the app tracks stays on the phone, as before.
 //
@@ -19,10 +19,17 @@ import { installId } from './install';
 
 // A rule is a short list of known words, or 'boolean' for a yes/no answer.
 type Rule = readonly string[] | 'boolean';
+// What a planned run can be counted as: LABELS in the server's purpose.py, in its order (tests/purpose_test.py holds them equal).
+export const RUN_PURPOSES = [
+  'easy', 'recovery', 'shakeout', 'run_walk', 'strides', 'hill_sprints', 'medium_long',
+  'long', 'long_fast', 'sub_threshold', 'threshold', 'steady', 'progression', 'marathon_pace',
+  'race_pace', 'vo2_max', 'speed', 'hills', 'fartlek', 'race', 'none',
+] as const;
 const ALLOWED: Partial<Record<EventName, Record<string, Rule>>> = {
   app_opened: { source: ['native'] },
   coach_opened: { entry: ['today', 'plan', 'run', 'tab'] },
   race_result_viewed: { beat_goal: 'boolean', has_goal: 'boolean' },
+  run_purpose_seen: { kind: RUN_PURPOSES },
   native_first_open: { platform: ['ios', 'android'] },
   native_signin_started: {},
   native_signin_result: { result: ['ok', 'cancel', 'error'] },

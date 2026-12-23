@@ -178,6 +178,28 @@ def kind_of(name: str | None, session_type: str | None, note: str | None = None,
     return None
 
 
+RUN_TYPES = ("race", "long", "easy", "recovery", "threshold", "sub", "tempo", "intervals")
+# What a run's purpose is counted as (run_purposes, run_purpose_seen): a kind, or none.
+LABELS = (*WORDS, "none")
+
+
+def label(name: str | None, session_type: str | None, *, sport: str | None = "run", note: str | None = None,
+          shape: Sequence[Mapping[str, Any]] | None = None) -> str | None:
+    """The kind of a run, "none" for a run shown no purpose, None for anything that isn't a run."""
+    if "run" not in (sport or "run").lower() or session_type not in RUN_TYPES:
+        return None
+    return kind_of(name, session_type, note, shape) or "none"
+
+
+def why_none(name: str | None, session_type: str | None, shape: Sequence[Mapping[str, Any]] | None = None) -> str:
+    """Why a run has no purpose, in one of four words. Never the name itself."""
+    if session_type in ("easy", "recovery") and EASY_RE.search(name or ""):
+        return "easy_title_fast_steps"
+    if not any(float(s.get("secs") or 0) > 0 for s in shape or []):
+        return "unclear_title_no_steps"
+    return "unclear_title_plain_run" if session_type in ("easy", "recovery") else "unclear_title_hard_steps"
+
+
 def purpose(name: str | None, session_type: str | None, *, sport: str | None = "run", note: str | None = None,
             shape: Sequence[Mapping[str, Any]] | None = None) -> dict[str, str] | None:
     """{"kind", "head", "text"} for a planned run; None for a ride, strength, a swim or anything else."""

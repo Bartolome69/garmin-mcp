@@ -36,12 +36,18 @@ const THRESHOLD = {
 };
 
 async function open(browser, answer, viewport = { width: 390, height: 844 }) {
+  const counted = [];
   const ctx = await browser.newContext({ viewport, serviceWorkers: "block", colorScheme: "dark", deviceScaleFactor: 2 });
   await ctx.addInitScript(() => { localStorage.setItem("daash.access", "x"); localStorage.setItem("daash.refresh", "y"); });
   await ctx.route("**/*", (r) => {
     const u = new URL(r.request().url());
     if (u.hostname !== "localhost") return r.fulfill({ status: 200, body: "" });
     if (u.pathname === `/app/api/session/${TODAY}`) return r.fulfill({ json: answer });
+    if (u.pathname === "/app/api/event") {
+      const e = r.request().postDataJSON();
+      if (e.name === "run_purpose_seen") counted.push(e.properties);
+      return r.fulfill({ json: { ok: true } });
+    }
     if (u.pathname.startsWith("/app/api/")) return r.fulfill({ json: { error: "not in this test" } });
     const fp = path.join(DIR, u.pathname.replace(/^\/app\/?/, "") || "index.html");
     if (fs.existsSync(fp) && fs.statSync(fp).isFile()) return r.fulfill({ body: fs.readFileSync(fp), contentType: TYPES[path.extname(fp)] || "application/octet-stream" });
@@ -54,7 +60,7 @@ async function open(browser, answer, viewport = { width: 390, height: 844 }) {
   await page.goto(`http://localhost/app/#/session/${TODAY}?from=today`);
   await page.waitForSelector("h1.title-xl");
   await page.waitForTimeout(400);
-  return { ctx, page, errors };
+  return { ctx, page, errors, counted };
 }
 
 (async () => {
@@ -78,7 +84,17 @@ async function open(browser, answer, viewport = { width: 390, height: 844 }) {
       await p.ctx.close();
     }
     console.log("without one");
+    const s = await open(browser, session({ purpose_label: "easy" }));
+    check("opening it counts it once, by its word alone", JSON.stringify(s.counted) === '[{"kind":"easy"}]', JSON.stringify(s.counted));
+    await s.ctx.close();
+    const w = await open(browser, session({ purpose_label: "easy" }), { width: 1280, height: 800 });
+    check("once in the desktop panel too", w.counted.length === 1, JSON.stringify(w.counted));
+    await w.ctx.close();
+    const n = await open(browser, session({ purpose: undefined, purpose_label: "none" }));
+    check("and one shown nothing as none", JSON.stringify(n.counted) === '[{"kind":"none"}]', JSON.stringify(n.counted));
+    await n.ctx.close();
     const p = await open(browser, session({ purpose: undefined }));
+    check("a session that isn't a run isn't counted", p.counted.length === 0);
     check("a session with no purpose draws nothing for it", (await p.page.$(".purpose")) === null && !p.errors.length);
     await p.ctx.close();
     console.log("words are escaped");

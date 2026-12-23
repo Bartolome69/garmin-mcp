@@ -3080,5 +3080,8 @@ Bart, looking at Today after a run: "Should the insights be attached to the run 
 - No guessing: a run whose name and steps don't say what it is shows no purpose. Easy and threshold have to be in the
   name, because the type is also what an unknown run, or any hard block, is given.
 - Rides, strength and swims have none.
+- Counted in PostHog as words from a fixed list, never a title. `run_purposes`: each person's runs in the next two weeks,
+  once a week, a line for each kind and for each reason there was none. `run_purpose_seen`: a planned run opened, on the
+  web or native app, and which kind it showed or `none`.
 - On the phone the steps of a 10-rep session still fit on one screen. Move, Swap and Skip under them now need a scroll,
   so `plan-check.js` holds the steps to one screen, not the buttons.

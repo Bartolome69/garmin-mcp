@@ -120,6 +120,27 @@ def not_100_checks(client, auth, day, claude_reads, original, today) -> None:
     check("it says what the run is for, or nothing when its title doesn't say",
           shown.get("purpose") is None if unsaid else set(shown.get("purpose") or {}) == {"kind", "head", "text"},
           f"{shown.get('name')}: {shown.get('purpose')}")
+    check("with the word it's counted as", shown.get("purpose_label") == ("none" if unsaid else shown["purpose"]["kind"]), str(shown.get("purpose_label")))
+    client.post("/app/api/event", headers=auth, json={"name": "run_purpose_seen", "properties": {"kind": "none", "title": "3 x 3 km"}})
+    client.post("/app/api/event", headers=auth, json={"name": "run_purpose_seen", "properties": {"kind": "Tuesday with Sam"}})
+    opened = [e["properties"] for e in posted("run_purpose_seen")]
+    check("a planned run opened is counted by that word alone, never a title",
+          [o.get("kind") for o in opened[-2:]] == ["none", None] and "3 x 3" not in str(opened) and "Sam" not in str(opened), str(opened))
+    for _ in range(40):
+        if posted("run_purposes"):
+            break
+        time.sleep(0.05)
+    counted = posted("run_purposes")
+    client.get("/app/api/plan", headers=auth)
+    time.sleep(0.3)
+    kinds = [e["properties"] for e in counted]
+    check("a person's next two weeks are counted once a week, a line a kind",
+          bool(kinds) and len({(k["kind"], k.get("why_none")) for k in kinds}) == len(kinds)
+          and all(sum(o["runs"] for o in kinds) == k["runs_total"] for k in kinds)
+          and len(posted("run_purposes")) == len(counted), str(kinds))
+    check("the ones shown nothing say why, and no line carries anything else",
+          all((k["kind"] == "none") == bool(k.get("why_none")) for k in kinds)
+          and all(not {x for x in k if not x.startswith("$")} - {"kind", "why_none", "runs", "runs_total", "internal"} for k in kinds), str(kinds))
     check("not standing out on a day readiness isn't low", not (shown.get("not_100") or {}).get("prominent"))
 
     # -- today's session -------------------------------------------------------

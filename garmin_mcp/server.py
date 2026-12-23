@@ -53,7 +53,7 @@ from .formatting import (
 from . import analytics, conditions, crews, easy_check, strength, cycling, official, official_data, fitness_trends, gear, heart, hooks, metrics, wellness, zones, plan, plan_checks, preview, progress, recovery, share, store, stream, swimming, terrain, tracing, training_plan
 from . import garmin_cache
 from . import plan_builder
-from . import matching
+from . import matching, purpose_count
 from . import clock, coach_memory, day_ranges, support, tools_v2, units
 from . import gate as gate_mod
 from . import session as session_mod
@@ -5621,6 +5621,7 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
         for wid in wanted:
             if wid in close or pulled:
                 session.refresh_later(("workout", wid), SAVED_REFRESH, lambda c, w=wid: c.get_workout_by_id(w))
+    read: dict[Any, dict[str, Any]] = {}
     for wid, detail in zip(wanted, details):
         # A sign-in or connection failure is the whole answer's failure. A workout Garmin says is gone
         # (a calendar entry left behind when its workout was deleted) is one session without its detail.
@@ -5629,6 +5630,7 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
         if isinstance(detail, Exception):
             continue
         detail = detail or {}
+        read[wid] = detail
         seconds[wid] = float(detail.get("estimatedDurationInSecs") or 0)
         if weekly_km:
             metres[wid] = training_plan.planned_metres(detail)
@@ -5699,6 +5701,7 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
             matching=matched, open_workouts=open_ids,
         )), metres, seconds)
         await _after_matching(matched, result, items, today)
+        purpose_count.count(official.current(), result, read, today)
         if context:
             key = "current_plan" if context.pop("running") else "upcoming_plan"
             # planned_end: the last day the plan was written to run to, which the app's weeks end at
@@ -5727,6 +5730,7 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
         open_workouts=open_ids, **extra
     )), metres, seconds)
     await _after_matching(matched, result, items, today)
+    purpose_count.count(official.current(), result, read, today)
     result.update(meta)
     if code in phase_maps:
         found_map, found_start = phase_maps[code]

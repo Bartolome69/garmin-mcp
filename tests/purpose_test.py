@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from garmin_mcp import training_plan  # noqa: E402
-from garmin_mcp.purpose import WORDS, kind_of, purpose  # noqa: E402
+from garmin_mcp.purpose import LABELS, WORDS, kind_of, label, purpose, why_none  # noqa: E402
 
 FAILED: list[str] = []
 
@@ -116,6 +116,20 @@ check("short reps with unknown rests", from_steps("Tuesday intervals", lap) is N
 check("a track session of 10 minute reps isn't VO2 max", from_steps("Track", reps(3, step("interval", secs=600), step("recovery", secs=120))) is None)
 check("a threshold ride", purpose("Sweet spot 3x10min", "threshold", sport="ride") is None)
 check("strength, a swim, anything else", all(purpose("x", k) is None for k in ("strength", "swim", "ride", "other", "rest", None)))
+
+print("what it is counted as")
+check("a run shown a purpose is its kind", label("Sub-T 3x3km", "threshold") == "sub_threshold")
+check("a run shown none is none", label("3 x 3 km", "threshold") == "none")
+check("anything else isn't counted", label("Legs", "strength", sport="strength") is None and label("Sweet spot", "threshold", sport="ride") is None
+      and label("Yoga", "other", sport="other") is None)
+for name, kind, steps, want in (
+    ("Morning run", "easy", None, "unclear_title_no_steps"), ("Morning run", "easy", (step("interval", metres=10000),), "unclear_title_plain_run"),
+    ("3 x 3 km", "threshold", (warm, block, cool), "unclear_title_hard_steps"), ("Easy 12km", "easy", (warm, block, cool), "easy_title_fast_steps")):
+    got = why_none(name, kind, shape(*steps) if steps else None)
+    check(f"why {name!r} shows nothing: {want}", got == want, got)
+sink = (ROOT / "mobile/src/analytics/serverSink.ts").read_text()
+listed = re.findall(r"'(\w+)'", sink.split("RUN_PURPOSES = [")[1].split("]")[0])
+check("the native app may send exactly these words", tuple(listed) == LABELS, str(listed))
 
 print("the words")
 for kind, (head, text) in WORDS.items():

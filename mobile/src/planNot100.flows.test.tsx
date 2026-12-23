@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 
 import TabsLayout from './app/(tabs)/_layout';
 import CoachIndex from './app/(tabs)/coach/index';
+import { setAnalyticsSink } from './analytics/analytics';
 import PlanLayout from './app/(tabs)/plan/_layout';
 import PlanIndex from './app/(tabs)/plan/index';
 import PlanNot100 from './app/(tabs)/plan/not100';
@@ -39,7 +40,7 @@ jest.mock('./features/sample/planVM', () => {
       const vm = m.samplePlanVM(today, coach);
       return { ...vm, weeks: vm.weeks.map((w: any) => ({ ...w, days: w.days.map((d: any) => ({ ...d, sessions: d.sessions.map((s: any) =>
         !s.done && s.date >= vm.today && s.type !== 'race' && s.watch?.state === 'on_watch'
-          ? { ...s, scheduleId: Number(s.date.replace(/-/g, '')), not100: { prominent: false } } : s) })) })) };
+          ? { ...s, scheduleId: Number(s.date.replace(/-/g, '')), not100: { prominent: false }, detail: s.detail && { ...s.detail, purposeLabel: s.type === 'tempo' ? 'threshold' : 'none' } } : s) })) })) };
     },
   };
 });
@@ -81,6 +82,20 @@ async function openSession(id: string) {
   await act(async () => { router.push({ pathname: '/plan/session/[id]', params: { id } }); });
   return screen.findByTestId('session');
 }
+
+describe('run_purpose_seen', () => {
+  it('a planned run opened is counted once, by the server\'s word for its purpose and nothing else', async () => {
+    const seen: unknown[] = [];
+    setAnalyticsSink((event, props) => { if (event === 'run_purpose_seen') seen.push(props); });
+    try {
+      await openSession('2026-11-27-tempo');
+      expect(seen).toEqual([{ kind: 'threshold' }]);
+      await pressOnSession('button-Not feeling 100%');
+      await screen.findByTestId('not100-sheet');
+      expect(seen).toHaveLength(1);
+    } finally { setAnalyticsSink(null); }
+  });
+});
 
 describe('Plan session: Not feeling 100%', () => {
   it('sits with Move, Swap and Skip, and opens the same sheet as Today: the choices for this session, naming its own day', async () => {
