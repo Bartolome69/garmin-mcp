@@ -642,6 +642,7 @@ class GarminSession:
         writes to Garmin."""
         self._forgotten += 1
         self._recalled = True  # what was saved before now is out of date
+        self._pulled_at = float("-inf")  # nothing is left from before a pull
         self._memo.clear()
         garmin_cache.drop_saved(self._owner)
 
