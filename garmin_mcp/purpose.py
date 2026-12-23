@@ -8,7 +8,8 @@ about this runner that the session doesn't say.
 
 The session's type (training_plan.session_type) picks the family. Its name, its
 maker's note and its reps pick the kind inside it. The web app and the native app
-draw the same answer (app.session_payload, native._session_view).
+draw the same answer (app.session_payload, native._session_view). Standard library only: the sample
+plan's fixtures are built from it where Garmin's client isn't installed.
 """
 
 from __future__ import annotations
@@ -16,8 +17,6 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any
-
-from . import training_plan
 
 # key: (headline, what it does). A headline fits one line on a phone.
 WORDS: dict[str, tuple[str, str]] = {
@@ -155,7 +154,7 @@ def kind_of(name: str | None, session_type: str | None, note: str | None = None,
 def purpose(name: str | None, session_type: str | None, *, sport: str | None = "run", note: str | None = None,
             shape: Sequence[Mapping[str, Any]] | None = None) -> dict[str, str] | None:
     """{"kind", "head", "text"} for a planned run; None for a ride, strength, a swim or anything else."""
-    if training_plan.activity_kind(sport or "run") != "run":
+    if "run" not in (sport or "run").lower():
         return None
     kind = kind_of(name, session_type, note, shape)
     if kind is None:
