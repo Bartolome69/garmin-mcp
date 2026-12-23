@@ -81,7 +81,7 @@ const send = async (page, text) => { await page.fill("#chat-input", text); await
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "pwa-coach-followups.png") });
     await page.click('[data-followup="review_week"]');
     await page.waitForTimeout(700);
-    check("a chip sends its words, as a starter, with its kind", JSON.stringify(seen.sends[1]) === JSON.stringify({ text: "Review my week", starter: true, followup: "review_week" }), JSON.stringify(seen.sends[1]));
+    check("a chip sends its words, as a starter, with its kind", JSON.stringify(seen.sends[1]) === JSON.stringify({ text: "Review my week", starter: true, direct: true, followup: "review_week" }), JSON.stringify(seen.sends[1]));
     chips = await page.$$eval("[data-followup]", (b) => b.map((x) => x.dataset.followup));
     check("one set of chips, now under the newest reply, without the one tapped", (await page.$$(".chat-followups")).length === 1 && !chips.includes("review_week"), chips);
     check("no page threw an error", !errors.length, errors);

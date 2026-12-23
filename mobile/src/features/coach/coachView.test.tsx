@@ -45,7 +45,7 @@ const SERVER_STARTERS = ['How did my last run go?', 'Am I on track for my race?'
 function draw({ messages = THREAD, offline = false, streaming = false, brand = true, starters = SHORT_STARTERS, latest = null as LatestChips,
   showEarlier = false, authFailure = null as 'signedOut' | 'reconnect' | null, cards = { 6: { proposal: EASIER, canReview: true, batch: null } } as Record<string, CardState> } = {}) {
   const actions = Object.fromEntries(['send', 'sendAgain', 'retry', 'removeContext', 'feedback', 'whyDown', 'review', 'decline', 'inPlan', 'resend', 'showEarlier',
-    'editMemory', 'retryLoad', 'endSearch', 'clearFilter', 'openLink', 'newConversation', 'more', 'stop', 'handoff', 'followup', 'saveFeel'].map((k) => [k, jest.fn()])) as unknown as CoachActions;
+    'editMemory', 'retryLoad', 'endSearch', 'clearFilter', 'openLink', 'newConversation', 'more', 'stop', 'handoff', 'followup', 'saveFeel', 'undo'].map((k) => [k, jest.fn()])) as unknown as CoachActions;
   return render(
     <ThemeProvider>
       <CoachView rows={threadRows(withLinks(messages), NOW, showEarlier)} empty={!messages.length} starters={starters}
@@ -222,6 +222,19 @@ describe(`The Coach's handoff and before-and-after on ${os}`, () => {
     expect(within(screen.getByTestId('proposal-diff-30')).getByLabelText('Thursday 10 Dec: Easy 8 km, becomes Easy 8 km, 6 × 800 m')).toBeTruthy();
     await draw({ messages: [{ ...oneoff, status: 'declined' }], cards: { 30: { proposal: null, canReview: false, batch: null } } });
     expect(screen.queryByTestId('proposal-diff-30')).toBeNull();
+  });
+
+  it('a quick reschedule already made has Undo and no Review; undone, neither (Dec 22)', async () => {
+    const made: CoachMessage = { id: '41', role: 'action', status: 'done', at: NOW, tool: 'move_session', text: 'Moved “Tempo” from Tuesday 8 Dec to Thursday 10 Dec', direct: true, undo: true };
+    const { actions } = await draw({ messages: [made] });
+    expect(screen.getByTestId('made-status-41')).toHaveTextContent('Change made');
+    expect(screen.queryByTestId('button-Review the change')).toBeNull();
+    await fireEvent.press(screen.getByTestId('made-undo-41'));
+    expect(actions.undo as jest.Mock).toHaveBeenCalledWith('41');
+    await draw({ messages: [{ ...made, id: '42', status: 'declined', undo: false, undone: true }, { ...made, id: '43', status: 'running', undo: false }] });
+    expect(screen.getByTestId('made-status-42')).toHaveTextContent('Undone');
+    expect(screen.getByTestId('made-status-43')).toHaveTextContent('Making the change');
+    expect(screen.queryByTestId('made-undo-42')).toBeNull();
   });
 
   it('several changes are one card that opens the shared review, never a Confirm of its own; a half-made list says so', async () => {

@@ -1293,6 +1293,192 @@ def _several_checks(client: Any, bart: dict[str, str]) -> None:
           and len(DEMO.scheduled) == len(before) - 1, r.text[:300])
 
 
+def direct_checks(client: Any, bart: dict[str, str]) -> None:
+    """Dec 22: a move or swap inside one week, asked for, is made in the reply and can be undone; the rest keep their card."""
+    faked = server.schedule_workout, server.get_session
+    server.schedule_workout, server.get_session = REAL_SCHEDULE, REAL_SESSION
+    before = [dict(x) for x in DEMO.scheduled]
+    try:
+        _direct_checks(client, bart)
+    finally:
+        server.schedule_workout, server.get_session = faked
+        DEMO.scheduled = before
+        server.session.forget()
+
+
+def _direct_checks(client: Any, bart: dict[str, str]) -> None:
+    from garmin_mcp import coach_direct, coach_offers
+
+    def said(text: str, steps: list[dict], **more: Any) -> tuple[list, Scripted]:
+        scripted = use_script(steps)
+        got = events(client.post("/app/api/chat/send", headers=bart, json={"text": text, "direct": True, **more}).text)
+        return got, scripted
+
+    def of(got: list, kind: str) -> list[dict]:
+        return [d for k, d in got if k == kind]
+
+    def calendar() -> list[tuple]:
+        return sorted((x["date"], x["workoutId"]) for x in DEMO.scheduled)
+
+    def shown(action_id: int) -> dict:
+        return [m for m in client.get("/app/api/chat", headers=bart).json()["messages"] if m.get("id") == action_id][0]
+
+    def act(action_id: int, decision: str = "undo") -> Any:
+        return client.post("/app/api/chat/action", headers=bart, json={"id": action_id, "decision": decision})
+
+    # The first move and the first swap the rules let through on the demo plan, whatever day this runs on.
+    said("what's on my plan", [{"text": "Fine."}])
+    plan, today = SEEN_PLAN[-1], date.today()
+    ahead = [x for x in coach_offers.sessions(plan) if str(x["date"])[:10] >= today.isoformat() and x.get("schedule_id")]
+
+    def step(x: dict, to: str) -> dict:
+        return {"action": "move", "date": str(x["date"])[:10], "to": to, "schedule_id": x["schedule_id"], "name": app_routes._display(x["name"])}
+
+    def week(x: dict) -> list[str]:
+        d = date.fromisoformat(str(x["date"])[:10])
+        return [(d - timedelta(days=d.weekday() - n)).isoformat() for n in range(7)]
+
+    one = next(st for x in ahead for d in week(x) if d != str(x["date"])[:10] and coach_direct.why_card([st := step(x, d)], plan, today) is None)
+    swap = next(st for x in ahead for y in ahead if str(x["date"])[:10] < str(y["date"])[:10]
+                and coach_direct.why_card(st := [step(x, str(y["date"])[:10]), step(y, str(x["date"])[:10])], plan, today) is None)
+    move = ("move_session", {"date": one["date"], "to": one["to"], "schedule_id": one["schedule_id"], "asked": True})
+    start = calendar()
+
+    SENT.clear()
+    got, scripted = said("move that one", [{"text": "", "tools": [move]}, {"text": "I've moved it. You can undo it on the card."}])
+    made = of(got, "made")
+    check("a quick move is made in the reply: shown as being made, then done with Undo",
+          [m["status"] for m in made] == ["running", "done"] and made[1]["undo"] is True and made[0]["id"] == made[1]["id"]
+          and not of(got, "pending"), str(got)[:600])
+    check("the calendar has it on the new day, once", calendar() != start and len(calendar()) == len(start)
+          and any(d == one["to"] for d, _ in set(calendar()) - set(start)), str(set(calendar()) ^ set(start)))
+    check("the model is told it is done, and may say so", '"status": "done"' in scripted.results[0][0][1]
+          and "".join(d["text"] for d in of(got, "delta")) == "I've moved it. You can undo it on the card.", str(scripted.results)[:300])
+    check("the model is told how quick reschedules work, and its tools take asked", chat_pilot.DIRECT_NOTE in scripted.system
+          and all("asked" in t["parameters"]["properties"] for t in scripted.tools if t["name"] in coach_direct.TOOLS))
+    card = shown(made[1]["id"])
+    check("reopened, the card still shows the change and Undo", card["status"] == "done" and card["direct"] and card["undo"]
+          and card["text"].startswith("Moved “"), str(card))
+    sent = [mine(e) for e in posted("coach_change_applied")]
+    check("counted with no names", len(sent) == 1 and sent[0]["steps"] == 1 and sent[0]["readback"] == "yes" and one["name"] not in json.dumps(sent), str(sent))
+
+    r = act(made[1]["id"])
+    check("Undo puts it back", r.status_code == 200 and r.json()["undone"] is True and calendar() == start and r.json()["message"].startswith("Undone. "), r.text)
+    check("a second Undo changes nothing", act(made[1]["id"]).status_code == 409 and calendar() == start)
+    card = shown(made[1]["id"])
+    check("the card says it was undone, and an older app reads it as cancelled", card["status"] == "declined" and card["undone"] is True and "undo" not in card, str(card))
+    got, scripted = said("thanks", [{"text": "Any time."}])
+    check("the next turn knows it was undone", any("undone by the runner" in h["text"] for h in scripted.history), str(scripted.history)[-400:])
+
+    # Words said before the move was made only pointed at it; the line about Undo is never cut as a repeat.
+    said("what's on my plan", [{"text": "Fine."}])
+    again = next(x for x in coach_offers.sessions(SEEN_PLAN[-1]) if str(x["date"])[:10] == one["date"] and app_routes._display(x["name"]) == one["name"])
+    got, _ = said("move that one", [{"text": "I've proposed that day. That keeps one run on it.", "tools": [
+        ("move_session", {**move[1], "schedule_id": again["schedule_id"]})]}, {"text": "It's moved. You can undo it on the card."}])
+    words = "".join(d["text"] for d in of(got, "delta")).strip()
+    check("the reply is what was made, with its Undo line, and nothing from before it", words == "It's moved. You can undo it on the card.", words)
+    act(of(got, "made")[1]["id"])
+
+    # A swap, as two moves in one answer: one change, made whole.
+    said("what's on my plan", [{"text": "Fine."}])
+    now = {(app_routes._display(x["name"]), str(x["date"])[:10]): x["schedule_id"] for x in coach_offers.sessions(SEEN_PLAN[-1])}
+    pair = [("move_session", {"date": x["date"], "to": x["to"], "schedule_id": now[(x["name"], x["date"])], "asked": True}) for x in swap]
+    got, _ = said("swap those two", [{"text": "", "tools": pair}, {"text": "Swapped."}])
+    made = of(got, "made")
+    check("a swap is one change, made whole", len(made) == 2 and made[1]["status"] == "done" and made[1]["tool"] == "change_several"
+          and len(calendar()) == len(start) and calendar() != start, str(got)[:600])
+    real = server.schedule_workout
+
+    server.schedule_workout = refuses_once(real)
+    try:
+        r = act(made[1]["id"])
+    finally:
+        server.schedule_workout = real
+    check("an Undo Garmin refuses says so and can be tried again", r.status_code == 502 and "couldn't undo" in r.json()["error"] and r.json()["undo"] is True, r.text)
+    check("and the card still offers it", shown(made[1]["id"]).get("undo") is True)
+
+    # A swap that began as one move onto a day with a run: sent back once, then made if the runner asked for a swap.
+    r = act(made[1]["id"])
+    check("tried again, it works, though the session has a new id since", r.status_code == 200 and r.json()["undone"] is True and calendar() == start, r.text)
+    for asked in (False, True):
+        said("what's on my plan", [{"text": "Fine."}])
+        now = {(app_routes._display(x["name"]), str(x["date"])[:10]): x["schedule_id"] for x in coach_offers.sessions(SEEN_PLAN[-1])}
+        both = [{"action": "move", "date": x["date"], "to": x["to"], "schedule_id": now[(x["name"], x["date"])]} for x in swap]
+        chat_pilot._busy_day_problem = BUSY_DAY
+        got, scripted = said("swap those two", [
+            {"text": "", "tools": [("move_session", {**{k: both[0][k] for k in ("date", "to", "schedule_id")}, "asked": True})]},
+            {"text": "", "tools": [("change_several", {"changes": both, **({"asked": True} if asked else {})})]}, {"text": "Swapped."}])
+        chat_pilot._busy_day_problem = lambda *_: None
+        check("a move onto a day with a run is sent back, saying when to pass asked", chat_pilot.BUSY_ASKED.strip() in scripted.results[0][0][1], str(scripted.results)[:500])
+        kinds = [k for k, _ in got]
+        check(f"then the swap is {'made' if asked else 'put on a card'}", ("made" in kinds, "pending" in kinds) == (asked, not asked), str(got)[:500])
+        act(of(got, "made" if asked else "pending")[-1]["id"], "undo" if asked else "decline")
+
+    # What keeps its card.
+    said("what's on my plan", [{"text": "Fine."}])
+    plan = SEEN_PLAN[-1]
+    ahead = [x for x in coach_offers.sessions(plan) if str(x["date"])[:10] >= today.isoformat() and x.get("schedule_id")]
+    one = next(st for x in ahead for d in week(x) if d != str(x["date"])[:10] and coach_direct.why_card([st := step(x, d)], plan, today) is None)
+    args = {"date": one["date"], "to": one["to"], "schedule_id": one["schedule_id"]}
+    held = calendar()
+
+    def carded(label: str, text: str, call: dict, **more: Any) -> None:
+        got, _ = said(text, [{"text": "", "tools": [("move_session", call)]}, {"text": "Proposed, waiting for your Confirm."}], **more)
+        cards = of(got, "pending")
+        check(f"{label} keeps its Confirm card", len(cards) == 1 and not of(got, "made") and calendar() == held, str(got)[:400])
+        for c in cards:
+            act(c["id"], "decline")
+
+    carded("a move the model came up with itself", "I'm tired this week", args)
+    carded("a question about whether to", "should I move it?", {**args, "asked": True})
+    carded("an app that can't show Undo", "move that one", {**args, "asked": True}, direct=False)
+    far = (date.fromisoformat(week(ahead[0])[0]) + timedelta(days=8)).isoformat()
+    if far != one["date"]:
+        carded("a move to another week", "move that one", {"date": str(ahead[0]["date"])[:10], "to": far, "schedule_id": ahead[0]["schedule_id"], "asked": True})
+    os.environ["CHAT_DIRECT_MOVES"] = "0"
+    try:
+        carded("with the switch off, everything", "move that one", {**args, "asked": True})
+    finally:
+        os.environ.pop("CHAT_DIRECT_MOVES")
+
+    # Garmin refuses the move itself: nothing is claimed, and the session is still there.
+    server.schedule_workout = refuses_once(real)
+    try:
+        got, scripted = said("move that one", [{"text": "", "tools": [("move_session", {**args, "asked": True})]}, {"text": "I've moved it."}])
+    finally:
+        server.schedule_workout = real
+    made = of(got, "made")
+    check("a refused move is shown as not made, with no Undo", made[-1]["status"] == "failed" and not made[-1]["undo"] and calendar() == held, str(made)[-400:])
+    check("and the reply can't say it was", "I've moved it" not in "".join(d["text"] for d in of(got, "delta")), str(of(got, "delta")))
+
+    # Moved again since: Undo leaves it alone. (Put back after the refusal, the session has a new schedule_id.)
+    said("what's on my plan", [{"text": "Fine."}])
+    args["schedule_id"] = next(x["schedule_id"] for x in coach_offers.sessions(SEEN_PLAN[-1])
+                               if str(x["date"])[:10] == one["date"] and app_routes._display(x["name"]) == one["name"])
+    got, _ = said("move that one", [{"text": "", "tools": [("move_session", {**args, "asked": True})]}, {"text": "Moved."}])
+    made = of(got, "made")
+    new = [x for x in DEMO.scheduled if (x["date"], x["workoutId"]) in set(calendar()) - set(held)]
+    DEMO.scheduled.remove(new[0])
+    server.session.forget()
+    gone = calendar()
+    r = act(made[-1]["id"])
+    check("a session changed since is left alone", r.status_code == 409 and "isn't where I put it" in r.json()["error"] and r.json()["undo"] is False
+          and calendar() == gone, r.text)
+
+
+def refuses_once(real: Any) -> Any:
+    """schedule_workout that refuses its first call, then works (so the session goes back on its old day)."""
+    left = [1]
+
+    async def schedule(workout_id: Any, date: str) -> dict:
+        if left:
+            left.pop()
+            return {"error": "Garmin said no."}
+        return await real(workout_id, date)
+
+    return schedule
+
+
 def _next_long_run() -> dict:
     """The demo plan's next long run from tomorrow on, as the last turn read it: a session a move can be checked against."""
     plan = SEEN_PLAN[-1]
@@ -2245,6 +2431,7 @@ def main() -> int:
     clash_checks(client, bart)
     change_day_checks(client, bart)
     several_checks(client, bart)
+    direct_checks(client, bart)
     check("nothing personal goes to PostHog: no message text on any chat event",
           not any("Four runs" in json.dumps(e) or "Delete old tempo" in json.dumps(e) for e in SENT))
     with store._connect() as conn:

@@ -148,6 +148,7 @@ export default function CoachScreen() {
           whyDown: (id) => router.push({ pathname: '/coach/why', params: { id } }),
           review: (m) => { review(m); },
           decline: (id) => { coach.decline(id); },
+          undo: (id) => { coach.undo(id); },
           keep: (id) => { coach.keep(id); },
           inPlan: (m) => router.push(inPlanFor(m.tool).href),
           resend: (opId) => watch.resend(opId),

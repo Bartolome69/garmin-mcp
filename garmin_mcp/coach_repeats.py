@@ -11,7 +11,8 @@ helps a little; this is the rest, by rule and with no model call. Pure: text in,
   figure was given before, unless it suggests a change ("Swap the 6 km for a rest day").
 
 What always stays: the first sentence of a reply, so none is ever empty (one about the card is kept back, as `spare`,
-and used only if nothing else is said); a sentence with a figure that is new; and
+and used only if nothing else is said); a sentence with a figure that is new;
+the line that a change can be undone; and
 everything when the runner asks for something again. A message in a language the word lists don't have gets the
 near-copy rule alone, which counts words and needs no list.
 """
@@ -49,6 +50,8 @@ _LATER = re.compile(r"\b(?:check|look at|review|revisit|reassess|see how)\b.*\b(
                     r"(?:mon|tues|wednes|thurs|fri|satur|sun)day morning|in the morning|later (?:today|this week)|next week)\b", re.I)
 # A sentence that suggests doing something else is advice, even with a figure they know.
 _CHANGE = re.compile(r"\b(?:skip|swap|shorten|cut|drop|move|ease|easier|slower|instead|rest|walk|stop|turn back|lighter|shorter|gentler|leave|until|propose[d]?|suggest)\b", re.I)
+# That a change made at once can be undone (coach_direct.py) is said each time one is made.
+_UNDO = re.compile(r"\bundo\b", re.I)
 _CONFIRM = r"(?:your|you to|a|the) (?:confirm|save|tap|ok|go-ahead)\w*"
 # What the card shows by itself, as a sentence...
 _CARD_LINE = re.compile(
@@ -153,7 +156,7 @@ class Trimmer:
             return "card"
         if _OFFER.search(sentence) and _LATER.search(sentence):
             return "later"
-        if not self.on:
+        if not self.on or _UNDO.search(sentence):
             return None
         if self._seen(sentence):
             return "copy"

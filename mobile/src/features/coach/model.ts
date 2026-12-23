@@ -60,6 +60,13 @@ export type CoachMessage = {
   diff?: DiffDays | null;
   /** Some of a list of changes were made and some weren't (Dec 22): the card's words say which. */
   partial?: boolean;
+  /**
+   * A quick reschedule the Coach made straight away (Dec 22): never a proposal, so no Review. undo: the server still
+   * offers the way back; undone: it was taken (the status then reads declined, as an older app knows it).
+   */
+  direct?: boolean;
+  undo?: boolean;
+  undone?: boolean;
   /** A plan Coach doesn't build (Dec 8, role handoff): its two buttons. */
   handoff?: Handoff | null;
   /**
@@ -160,6 +167,9 @@ export type ServerMessage = {
   date?: string | null;
   diff?: DiffDays | null;
   partial?: boolean;
+  direct?: boolean;
+  undo?: boolean;
+  undone?: boolean;
   handoff?: Handoff | null;
   /** Dec 18: only on the latest reply, while nothing was written after it. */
   followups?: Followup[];
@@ -192,6 +202,7 @@ export function mergeThread(local: CoachMessage[], server: ServerMessage[]): Coa
       date: s.date ?? mine?.date ?? null,
       diff: s.diff ?? (s.status === 'pending' ? mine?.diff : null) ?? null,
       partial: s.partial === true,
+      ...(s.direct ? { direct: true, undo: s.undo === true, undone: s.undone === true } : {}),
       handoff: s.handoff ?? mine?.handoff ?? null,
       // The server sends chips and the feel only for its latest reply: what it says now stands.
       followups: Array.isArray(s.followups) ? s.followups : [],

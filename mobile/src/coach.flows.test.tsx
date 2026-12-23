@@ -46,6 +46,7 @@ import { NotSignedIn } from './api/client';
 import { numbersIn, numbersOfPayload } from './domain/replyGuard';
 import type { CoachApi } from './features/coach/api';
 import { STOPPED } from './features/coach/CoachProvider';
+import { onPlanChanged } from './data/planChanged';
 import { localToday } from './data/today';
 import { coachWorkout, FakeCoach, readinessChoice, travelWords } from './features/coach/fake';
 import { efforts } from './domain/paces';
@@ -452,6 +453,32 @@ describe('7. A reply that fails part way', () => {
     expect(screen.queryByTestId(/^not-sent-/)).toBeNull();
     expect(screen.queryByTestId('button-Send again')).toBeNull();
     expect(fake.sent).toHaveLength(1);
+  });
+});
+
+describe('3b. A quick reschedule', () => {
+  it('is made as the reply comes, without the watch confirm, and Undo puts it back; a refused Undo stays offered', async () => {
+    const fake = new FakeCoach();
+    const changed = jest.fn();
+    const off = onPlanChanged(changed);
+    await openCoach(fake);
+    await ask('Swap Tuesday and Thursday');
+    const undo = await screen.findByTestId(/^made-undo-/);
+    expect(screen.getByTestId(/^made-text-/)).toHaveTextContent(/Moved “Tempo” from Tuesday to Thursday/);
+    expect(screen.queryByTestId('button-Review the change')).toBeNull();
+    expect(changed).toHaveBeenCalledTimes(1);
+    fake.undoFails = true;
+    await fireEvent.press(undo);
+    await waitFor(() => expect(fake.decisions).toHaveLength(1));
+    expect(await screen.findByTestId(/^made-undo-/)).toBeTruthy();
+    expect(changed).toHaveBeenCalledTimes(1);
+    fake.undoFails = false;
+    await fireEvent.press(screen.getByTestId(/^made-undo-/));
+    await waitFor(() => expect(screen.getByTestId(/^made-status-/)).toHaveTextContent('Undone'));
+    expect(fake.decisions.map((d) => d[1])).toEqual(['undo', 'undo']);
+    expect(screen.queryByTestId(/^made-undo-/)).toBeNull();
+    expect(changed).toHaveBeenCalledTimes(2);
+    off();
   });
 });
 

@@ -5785,9 +5785,20 @@ function chatHandoff(m) {
     ${h.secondary.note ? `<span class="meta">${esc(h.secondary.note)}</span>` : ""}</div>`;
 }
 
+// A quick reschedule the Coach made straight away (Dec 22, coach_direct.py): what moved, and Undo while the server offers it.
+function chatMade(m) {
+  const said = m.undone ? "Undone" : m.status === "running" ? (m.undoing ? "Undoing…" : ACTION_SAID.running)
+    : m.partial ? "Partly done" : m.status === "done" ? "Change made" : ACTION_SAID[m.status] || m.status;
+  return `<div class="card pad stack chat-action settled" data-status="${esc(m.status)}" data-made${m.partial ? " data-partial" : ""} aria-live="polite">
+      <span class="kicker">${esc(said)}</span>
+      <span class="chat-action-text">${esc(m.text)}</span>
+      ${m.undo && m.status === "done" ? `<div class="pills"><button type="button" class="pill" data-act="undo" data-id="${m.id}">Undo</button></div>` : ""}</div>`;
+}
+
 function chatMessage(m, ask) {
   if (m.role === "user") return `<div class="msg me">${chatText(m.text)}</div>`;
   if (m.role === "handoff") return chatHandoff(m);
+  if (m.role === "action" && m.direct) return chatMade(m);
   if (m.role === "action") {
     const pending = m.status === "pending";
     const note = NOTE_TOOLS.includes(m.tool);
@@ -6026,6 +6037,7 @@ function chatClick(e) {
   if (b.dataset.followup) return chatSend(b.dataset.text, true, null, b.dataset.followup);
   if (b.dataset.act === "retry" && CS.last) return chatSend(CS.last.text, CS.last.starter, CS.last.ask, CS.last.followup);
   if (b.dataset.act === "confirm" || b.dataset.act === "decline") return chatAction(Number(b.dataset.id), b.dataset.act);
+  if (b.dataset.act === "undo") return chatUndo(Number(b.dataset.id));
   if (b.dataset.act === "review") {
     // A workout the Coach proposed, opened in the builder to change before it goes (Dec 9).
     const m = CS.messages.find((x) => x.id === Number(b.dataset.id) && x.role === "action");
@@ -6101,7 +6113,7 @@ async function chatSend(text, starter, ask, followup) {
   try {
     // From Ask the coach: where it was asked and what it's about, so the server counts it
     // (chat_message_sent, source "ask") and the Coach finds the right run or session.
-    const res = await chatPost("chat/send", { text, starter: !!starter, ...(followup ? { followup } : {}),
+    const res = await chatPost("chat/send", { text, starter: !!starter, direct: true, ...(followup ? { followup } : {}),
       ...(ask ? { source: "ask", where: ask.where, ...(ask.context ? { context: ask.context } : {}) } : {}) });
     if (!res.ok || !(res.headers.get("content-type") || "").includes("event-stream") || !res.body) {
       const b = await res.json().catch(() => ({}));
@@ -6131,6 +6143,7 @@ async function chatSend(text, starter, ask, followup) {
         else if (event === "delta") { live.text += data.text || ""; live.label = null; }
         else if (event === "tool") live.label = data.label;
         else if (event === "pending") CS.messages.push({ id: data.id, role: "action", at: nowS(), text: data.text, status: "pending", tool: data.tool, diff: data.diff, workout: data.workout, date: data.date });
+        else if (event === "made") chatMadeEvent(data);
         else if (event === "handoff") CS.messages.push({ id: data.id, role: "handoff", at: nowS(), text: "", status: "shown", handoff: data });
         else if (event === "done") {
           live.status = data.status || "done"; live.text = live.text.trim();
@@ -6171,7 +6184,54 @@ async function chatSend(text, starter, ask, followup) {
     live.label = null;
     CS.busy = false;
     drawLog();
+    // The stream went while a change was being made: the server finishes it, so ask how it ended.
+    if (CS.messages.some((m) => m.direct && m.status === "running")) setTimeout(chatSettleMade, 4000);
   }
+}
+
+// The plan's screens after a change the Coach made or undid: forget what they showed, then catch up.
+function planMoved() {
+  epoch++; inflight.clear(); cache.clear();
+  ["plan", "today"].forEach((p) => fresh(p, true).catch(() => {}));
+}
+
+// "made" comes twice: as the change starts, then as it ended (one card, by its id).
+function chatMadeEvent(data) {
+  const had = CS.messages.find((m) => m.id === data.id && m.role === "action");
+  if (had) Object.assign(had, data);
+  else CS.messages.push({ ...data, role: "action", at: nowS() });
+  if (data.status === "done") planMoved();
+}
+
+async function chatSettleMade() {
+  try {
+    const now = (await api("chat")).messages || [];
+    CS.messages.filter((m) => m.direct && m.status === "running").forEach((m) => { const s = now.find((x) => x.id === m.id); if (s) Object.assign(m, s); });
+    planMoved();
+    drawLog();
+  } catch (e) { /* the thread says how it ended when it's next opened */ }
+}
+
+async function chatUndo(id) {
+  const m = CS.messages.find((x) => x.id === id && x.role === "action");
+  if (!m || !m.undo || m.status !== "done") return;
+  m.status = "running"; m.undoing = true;
+  drawLog();
+  try {
+    const r = await api("chat/action", { method: "POST", body: JSON.stringify({ id, decision: "undo" }) });
+    Object.assign(m, { status: r.status, undone: !!r.undone, undo: !!r.undo, partial: !!r.partial });
+    CS.messages.push({ id: "r" + id, role: "assistant", text: r.message, status: "done", local: true, at: nowS() });
+    planMoved();
+    toast(r.undone ? "Undone." : "Only part of that was undone. Check your plan.");
+  } catch (e) {
+    if (e instanceof SignedOut) return route();
+    m.status = "done";
+    // The server says whether it can still be tried; no answer at all leaves the button.
+    if (e.body && e.body.undo === false) m.undo = false;
+    if (e.body && e.body.status === "undone") { m.status = "declined"; m.undone = true; m.undo = false; }
+    toast(e.message);
+  } finally { m.undoing = false; }
+  drawLog();
 }
 
 async function chatAction(id, decision) {

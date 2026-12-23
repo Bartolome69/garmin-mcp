@@ -60,7 +60,9 @@ export function readinessChoice(today = localToday()): string {
 
 type Pending = { tool: string; text: string; request?: { kind: 'easier' }; workout?: WorkoutV1; date?: string };
 /** kind: what kind of reply it is, for its follow-up chips (garmin_mcp/coach_followups.py's reply kinds). */
-type Script = { tools: [string, string][]; text: string; pending?: Pending; memory?: { kind: string; text: string }; kind?: ReplyKind };
+type Script = { tools: [string, string][]; text: string; pending?: Pending; memory?: { kind: string; text: string }; kind?: ReplyKind;
+  /** A quick reschedule made straight away (Dec 22): what moved. */
+  made?: string };
 type ReplyKind = 'run_review' | 'weekly_review' | 'proposed_change' | 'readiness' | 'plan' | 'other';
 
 /** The chips' fixed words, as the server sends them in English (coach_followups.TEXTS). */
@@ -120,6 +122,10 @@ export function scriptFor(body: SendBody, found: Efforts = defaultEfforts()): Sc
     return { tools: [['get_activity_details', 'Looking at the run']],
       kind: 'run_review',
       text: `Rep pace averaged 4:01. Your peak heart rate on ${reps[last].label.toLowerCase()} was ${peaks[last]}, ${peaks[last] - peaks[last - 1]} bpm above ${reps[last - 1].label.toLowerCase()}.` };
+  }
+  if (/\bswap\b/.test(t)) {
+    return { tools: [['get_plan', 'Reading your plan']], text: 'Swapped. Two easy days still sit before the long run.',
+      made: 'Moved “Tempo” from Tuesday to Thursday\nMoved “Easy 8 km” from Thursday to Tuesday' };
   }
   if (/easier|make it/.test(t)) {
     // The change the sample plan would make today, so the reply says what the confirm will list.
@@ -198,6 +204,8 @@ export class FakeCoach implements CoachApi {
   starters: string[];
   sent: SendBody[] = [];
   decisions: [string, string][] = [];
+  /** The next undos are refused, as when Garmin doesn't answer. */
+  undoFails = false;
   feedbacks: [string, string][] = [];
   /** What a runner gave for a thumbs-down: [reply id, the chip and/or the words]. Empty when they gave none. */
   reasons: [string, ReplyFeedback][] = [];
@@ -258,6 +266,14 @@ export class FakeCoach implements CoachApi {
       onEvent({ type: 'error', code: 'provider', message: ERROR_WORDS.provider });
       return;
     }
+    // The card sits under its reply in the thread, as on the server (the reply's row is made first).
+    let made: ServerMessage | null = null;
+    if (s.made) {
+      const mid = String(this.nextId++);
+      made = { id: mid, role: 'action', text: s.made, status: 'done', tool: 'change_several', direct: true, undo: true };
+      onEvent({ type: 'made', id: mid, tool: 'change_several', text: s.made, status: 'running', undo: false, partial: false });
+      onEvent({ type: 'made', id: mid, tool: 'change_several', text: s.made, status: 'done', undo: true, partial: false });
+    }
     const words = s.text.split(' ');
     const half = Math.max(1, Math.floor(words.length / 2));
     onEvent({ type: 'delta', text: `${words.slice(0, half).join(' ')} ` });
@@ -269,6 +285,7 @@ export class FakeCoach implements CoachApi {
     onEvent({ type: 'delta', text: words.slice(half).join(' ') });
     if (s.memory) onEvent({ type: 'memory', id: `m${this.nextId++}`, ...s.memory });
     this.messages.push({ id, role: 'assistant', text: s.text, status: 'done' });
+    if (made) this.messages.push(made);
     if (s.pending) {
       const pid = String(this.nextId++);
       const { workout = null, date = null, request = null } = s.pending;
@@ -299,6 +316,11 @@ export class FakeCoach implements CoachApi {
   async decide(id: string, decision: string) {
     this.decisions.push([id, decision]);
     const m = this.messages.find((x) => String(x.id) === id);
+    if (decision === 'undo') {
+      if (this.undoFails) throw new ApiError('Garmin didn’t take that. Try Undo again.', 502, false);
+      if (m) Object.assign(m, { status: 'declined', undone: true, undo: false });
+      return { status: 'declined', undone: true, undo: false, partial: false, message: 'Undone.' };
+    }
     if (m) m.status = decision === 'applied' ? 'done' : 'declined';
     return decision === 'applied' ? { status: 'done', message: 'Sent from the app.' } : { status: 'declined', message: 'Cancelled. Nothing changed.' };
   }
