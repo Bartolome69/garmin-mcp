@@ -473,6 +473,15 @@ def grounding_checks() -> None:
                    busy("create_workout", {"date": "2026-12-22"}, week), busy("create_workout", {"date": "2026-12-19", "sport": "strength"}, week),
                    busy("move_session", {"date": "2026-12-21", "to": "2026-12-19"}, week), busy("schedule_workout", {"date": "2026-12-19"}, week),
                    busy("create_workout", {"date": "2026-12-19"}, None))))
+    soon = [(date.today() + timedelta(days=n)).isoformat() for n in (2, 9)]
+    shared = {"weeks": [{"sessions": [{"date": d, "name": "Easy", "schedule_id": n, "workout_id": 14, "status": "upcoming"}
+                                      for n, d in enumerate(soon, 1)]}]}
+    said = chat_pilot._shared_problem("update_workout", {"workout_id": 14}, shared) or ""
+    check("a workout on several days to come isn't changed for one of them", "2 days to come" in said and "unschedule_workout" in said, said)
+    once = {"weeks": [{"sessions": shared["weeks"][0]["sessions"][:1]}]}
+    check("a workout on one day is", chat_pilot._shared_problem("update_workout", {"workout_id": 14}, once) is None)
+    said = busy("create_workout", {"date": soon[0]}, shared) or ""
+    check("and a shorter run on that day comes with the old one taken off", "unschedule_workout" in said and "update_workout" not in said, said)
     at = int(datetime(2026, 12, 16, 14, 43, tzinfo=timezone.utc).timestamp())
     rows = [{"role": "user", "content": "Resting HR this month?", "created_at": at},
             {"role": "assistant", "content": "Weekly values ran 48 to 50 bpm.", "created_at": at, "done_at": at,
@@ -1004,6 +1013,24 @@ def day_limit_checks(client: Any, bart: dict[str, str], bart_token: str) -> None
               chat_pilot.LANGUAGE_NOTE in scripted.history[-1]["text"], scripted.history[-1]["text"][-300:])
     finally:
         coach_memory.apply_change(person, line=kept, forget=True)
+
+
+def clash_checks(client: Any, bart: dict[str, str]) -> None:
+    """Dec 23: one reply never has a card that changes a session and another that takes it off."""
+    long_run = _next_long_run()
+    steps = [{"type": "interval", "distance_meters": 6000, "open": True}]
+    use_script([{"text": "", "tools": [("update_workout", {"workout_id": long_run["workout_id"], "steps": steps}),
+                                       ("unschedule_workout", {"date": str(long_run["date"])[:10], "schedule_id": long_run["schedule_id"]})]},
+                {"text": "Shorter, as you asked."}])
+    shared, chat_pilot._shared_problem = chat_pilot._shared_problem, lambda *_: None
+    try:
+        got = events(client.post("/app/api/chat/send", headers=bart, json={"text": "make my long run 6 km"}).text)
+    finally:
+        chat_pilot._shared_problem = shared
+    pending = [d for k, d in got if k == "pending"]
+    check("changing a session and taking it off don't both get a card", [p["tool"] for p in pending] == ["update_workout"], str(got)[:400])
+    for p in pending:
+        client.post("/app/api/chat/action", headers=bart, json={"id": p["id"], "decision": "decline"})
 
 
 def several_checks(client: Any, bart: dict[str, str]) -> None:
@@ -2104,6 +2131,7 @@ def main() -> int:
     coach_feedback_checks(client, bart, answer["id"])
     memory_checks(client, bart, bart_token)
     day_limit_checks(client, bart, bart_token)
+    clash_checks(client, bart)
     several_checks(client, bart)
     check("nothing personal goes to PostHog: no message text on any chat event",
           not any("Four runs" in json.dumps(e) or "Delete old tempo" in json.dumps(e) for e in SENT))
