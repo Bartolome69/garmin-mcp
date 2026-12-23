@@ -1765,6 +1765,20 @@ def _saves() -> bool:
             and session_mod.current_session().owner is not None and _official_client() is None)
 
 
+# The day on the screen the person pulled down to refresh, while that request runs (Dec 22). Its week is
+# read from Garmin before the answer; the rest of the plan is read behind it.
+PULLED: ContextVar["date_cls | None"] = ContextVar("garmin_pulled", default=None)
+
+
+def _pulled_week() -> tuple[date_cls, date_cls] | None:
+    """The week, Monday to Sunday, a pull to refresh is looking at; None on any other request."""
+    day = PULLED.get()
+    if day is None:
+        return None
+    monday = training_plan.monday_of(day)
+    return monday, monday + timedelta(days=6)
+
+
 async def one_screen() -> None:
     """Count every Garmin read this app screen makes as one of the person's requests (gate.py), and
     sign in to Garmin before they start: they all need it, and each would hold a pool thread waiting."""
@@ -4878,13 +4892,16 @@ ACTIVITY_BLOCKS_FROM = date_cls(2024, 1, 1)
 
 async def _calendar_months(start: date_cls, end: date_cls, saved: bool = False) -> list[Any]:
     """The calendar's months. saved: months other than this one and the next may
-    come from the saved copy, and are read again behind the answer."""
+    come from the saved copy, and are read again behind the answer. A pull reads
+    the months of the week on screen first too."""
     # Every month at once: a plan scan reads a dozen, which one after another
     # was most of the card's wait.
     months = training_plan.months_between(start, end)
     reads = []
+    on_screen = {(d.year, d.month) for d in _pulled_week() or ()}
     for year, month in months:
-        key, memory = ("calendar", year, month), _calendar_memory(year, month)
+        key = ("calendar", year, month)
+        memory = CALENDAR_MEMORY if (year, month) in on_screen else _calendar_memory(year, month)
         reads.append((key, garmin_cache.SAVED_S if saved and memory != CALENDAR_MEMORY else memory,
                       lambda c, y=year, m=month: c.get_scheduled_workouts(y, m)))
     answers = await _together([functools.partial(_read, *read) for read in reads])
@@ -5545,6 +5562,9 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
                 raise runs_read[0]
             activities = [a for a in runs_read[0]
                           if str(a.get("startTimeLocal") or "9999")[:10] >= since.isoformat()]
+        elif saved and until == today:
+            # A block read by its code, beside the calendar's read of the same weeks: the same pieces.
+            activities = await _activities_from(since, today)
         else:
             activities = await _call(
                 lambda c: c.get_activities_by_date(since.isoformat(), until.isoformat())
@@ -5584,6 +5604,11 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
     # Today's workouts and the next day's that has any are what the screens open on: read as current.
     ahead = sorted({i["date"][:10] for i in sessions if i["date"][:10] > today.isoformat()})
     opens_on = {today.isoformat(), *ahead[:1]}
+    # On a pull, so is what's still to run in the week on screen.
+    pulled = _pulled_week()
+    if pulled:
+        first_day = max(today, pulled[0]) if pulled[1] >= today else pulled[0]
+        opens_on |= {i["date"][:10] for i in sessions if first_day.isoformat() <= i["date"][:10] <= pulled[1].isoformat()}
     current = {i.get("workoutId") for i in sessions if i["date"][:10] in opens_on} if saved else set()
     details = await _together([
         functools.partial(_read, ("workout", wid), WORKOUT_MEMORY if wid in current else memory,
@@ -5594,7 +5619,7 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
         close = {i.get("workoutId") for i in sessions
                  if abs((date_cls.fromisoformat(i["date"][:10]) - today).days) <= PLAN_NEAR_DAYS}
         for wid in wanted:
-            if wid in close:
+            if wid in close or pulled:
                 session.refresh_later(("workout", wid), SAVED_REFRESH, lambda c, w=wid: c.get_workout_by_id(w))
     for wid, detail in zip(wanted, details):
         # A sign-in or connection failure is the whole answer's failure. A workout Garmin says is gone

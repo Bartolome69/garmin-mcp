@@ -541,7 +541,7 @@ def _without_calendar(garmin: Any) -> Any:
 
 # A swipe through the weeks asks for several in a row: the Garmin answer they read is kept this long, in
 # the person's own session memory, so a burst costs one get_plan. Anything that writes to Garmin, and a
-# pull to refresh, drops the session's memory (session.forget), and with it this.
+# pull to refresh, drops it (session.forget, session.pulled).
 WEEK_PLAN_MEMORY = 60
 
 
@@ -1922,6 +1922,13 @@ def _week_title(plan: Plan, monday: date, today: date) -> str:
     return "This week" if delta == 0 else "Last week" if delta == -1 else f"Week of {_range_words(monday)}"
 
 
+async def _read_workouts(plan: Plan, first: date, before: date) -> None:
+    """The workouts _workout_parts will want for these days, read side by side so it finds them remembered."""
+    wanted = dict.fromkeys(s["workout_id"] for s in plan.sessions
+                           if s["source"] != "stored" and s.get("workout_id") and not s["done"] and first <= s["date"] < before)
+    await server_mod._together([functools.partial(app_mod._workout, w) for w in wanted])
+
+
 async def plan_payload(today: date, coach: bool = False) -> dict[str, Any]:
     plan, device, runs = await asyncio.gather(_plan(today), _device(), _runs_since(today - timedelta(weeks=5), today),
                                               return_exceptions=True)
@@ -1936,12 +1943,14 @@ async def plan_payload(today: date, coach: bool = False) -> dict[str, Any]:
         start = _start_of(a)
         if start:
             ran.setdefault(start.date(), []).append(a)
+    # Every workout the five weeks show at once: the week views read them a day at a time (Dec 22).
+    summary, _ = await asyncio.gather(
+        _summary(plan, today), _read_workouts(plan, this - timedelta(weeks=1), this + timedelta(weeks=4)))
     weeks = [await _week_view(plan, this + timedelta(weeks=i), today, zones, synced, ran) for i in range(-1, 4)]
     # Load: done from the runs, planned from the plan, against the band of the plan of record.
     # A week is "over" (and offered a trim) only when the runner changed it and it now sits above that band.
     rows = _load_rows(plan, today, runs, plan.person)
     over = next((r for r in rows if r.over and r.trim), None)
-    summary = await _summary(plan, today)
     trends = {
         "load": {"weeks": [{"starts": r.starts.isoformat(), "number": r.number, "load": r.load, "low": r.low,
                             "high": r.high, "state": r.state, "over": r.over, "trim": r.trim, "edited": r.edited}
@@ -3116,6 +3125,7 @@ async def api_today(request: Request) -> Response:
 async def api_plan(request: Request) -> Response:
     # A `plus` query parameter (sent by native builds up to the restyle) is accepted and ignored:
     # the payload is the same full one for everyone, with or without it.
+    await server_mod.one_screen()
     return _json(_sourced(await plan_payload(_today(request), _coach_on(request))))
 
 
@@ -3124,6 +3134,7 @@ async def api_plan(request: Request) -> Response:
 @_typed
 async def api_plan_week(request: Request) -> Response:
     q = request.query_params
+    await server_mod.one_screen()
     return _json(_sourced(await week_payload(q.get("start"), q.get("count"), _today(request), _coach_on(request))))
 
 
