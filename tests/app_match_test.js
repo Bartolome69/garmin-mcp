@@ -21,6 +21,7 @@ const SHOTS = path.join(__dirname, "..", "garmin-screens");
 const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".webmanifest": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
 const OPEN = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "match_week_open.json"), "utf8"));
 const DECIDED = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "match_week_decided.json"), "utf8"));
+const JOINED = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "match_week_joined.json"), "utf8"));
 let failed = 0;
 function check(name, ok, detail) {
   console.log(`  ${ok ? "PASS" : "FAIL"}  ${name}${!ok && detail ? " — " + String(detail).slice(0, 300) : ""}`);
@@ -101,6 +102,22 @@ const card = (p, date, name) => p.page.locator(`.plan-row[data-date="${date}"]`,
     await p.page.waitForSelector("#toast:not([hidden])");
     const sent = p.posts.find((x) => x.key === "POST match");
     check("Mark as an extra run sends it for that run", sent && sent.body.action === "extra" && String(sent.body.activity_id) === "5", JSON.stringify(sent));
+    await p.ctx.close();
+
+    // -- a session saved as two recordings (Dec 24) -------------------------------------
+    p = await open(browser, JOINED, "2026-11-28", answers);
+    const both = await card(p, "2026-11-28", "Easy 6 km").textContent();
+    check("Saturday, saved as two: 5.9 of 6 km, one card, '2 runs counted together'", both.includes("5.9 of 6 km") && !both.includes("Short")
+      && both.includes("2 runs counted together · Change") && !(await p.page.textContent(".plan-list")).includes("Extra"), both);
+    await p.page.screenshot({ path: path.join(SHOTS, "match-week-joined.png"), fullPage: true });
+    await card(p, "2026-11-28", "Easy 6 km").locator("[data-change]").click();
+    await p.page.waitForSelector(".sheet");
+    await p.page.screenshot({ path: path.join(SHOTS, "match-week-joined-change.png") });
+    await p.page.click('.sheet >> text="Take out the 1.1 km run at 12:59"');
+    await p.page.waitForSelector("#toast:not([hidden])");
+    const out = p.posts.find((x) => x.key === "POST match");
+    check("Change takes the cool-down out, not the main run", out && out.body.action === "extra" && String(out.body.activity_id) === "7",
+      JSON.stringify(out));
     await p.ctx.close();
 
     // -- decided week, on Saturday ---------------------------------------------------

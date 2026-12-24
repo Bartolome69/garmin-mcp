@@ -182,6 +182,25 @@ const texts = (page, sel) => page.$$eval(sel, (xs) => xs.map((x) => x.textConten
     check("the steps not run say so, in words", mrows.filter((r) => /Not run/.test(r)).length === 2, JSON.stringify(mrows));
     check("the status line says it is part of the session", (await m.page.textContent(".run-status")) === "Part of the session");
     await m.ctx.close();
+    // -- a session saved as two runs (Dec 24) -------------------------------------------------
+    console.log("a session saved as two runs");
+    const two = JSON.parse(JSON.stringify(S));
+    two.outing = { text: "2 runs counted together", runs: [{ activity_id: "5003", text: "07:46 · 2.0 km" }] };
+    two.planned_and_run[two.planned_and_run.length - 1].activity_id = "5003";
+    const t2 = await open(browser, two);
+    check("under the title: 2 runs counted together, with the other run", (await t2.page.textContent(".outing")).includes("2 runs counted together 07:46 · 2.0 km"));
+    check("the other run's link keeps the way back", (await t2.page.getAttribute(".outing a", "href")) === "#/run/5003?from=plan");
+    const box = await t2.page.locator(".outing a").boundingBox();
+    check("and is big enough to tap", box.height >= 44, JSON.stringify(box));
+    const links = await t2.page.$$eval("a.cmp", (xs) => xs.map((x) => [x.textContent.replace(/\s+/g, " ").trim(), x.getAttribute("href")]));
+    check("only the cool-down row is a link", links.length === 1 && links[0][0].startsWith("Cool down") && links[0][1] === "#/run/5003?from=plan", JSON.stringify(links));
+    await t2.page.locator("a.cmp").click();
+    check("tapping it opens that run", (await t2.page.evaluate(() => location.hash)) === "#/run/5003?from=plan");
+    await t2.ctx.close();
+    const one = await open(browser, S);
+    check("a run saved once has no such line and no linked row", !(await one.page.$(".outing")) && !(await one.page.$("a.cmp")));
+    await one.ctx.close();
+
   } finally {
     await browser.close();
   }

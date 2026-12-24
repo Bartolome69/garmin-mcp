@@ -459,6 +459,18 @@ def find_row(plan: Any, activity_id: Any) -> dict[str, Any] | None:
     return next((s for s in _sessions(plan) if str(s.get("activity_id")) == str(activity_id)), None)
 
 
+def part_row(plan: Any, activity_id: Any) -> dict[str, Any] | None:
+    """The planned session this run counts with, when the session's main run is another recording (Dec 24)."""
+    return next((s for s in _sessions(plan) if activity_id and str(s.get("activity_id")) != str(activity_id) and any(
+        str(r.get("activity_id")) == str(activity_id) for r in (s.get("match") or {}).get("runs") or [])), None)
+
+
+def apart_runs(row: Mapping[str, Any] | None) -> list[Mapping[str, Any]]:
+    """The other recordings a session was saved as (a cool-down on its own), as the match lists them."""
+    return [r for r in ((row or {}).get("match") or {}).get("runs") or []
+            if str(r.get("activity_id")) != str((row or {}).get("activity_id"))]
+
+
 def _row_day(s: Mapping[str, Any]) -> date | None:
     try:
         return date.fromisoformat(str(s.get("done_on") or s.get("date"))[:10])
@@ -846,6 +858,9 @@ class _Block:
         self.summary: Mapping[str, Any] = (details or {}).get("summary") or {}
         self.aid = (details or {}).get("activity_id") or self.summary.get("activity_id")
         self.row = find_row(raw.get("plan"), self.aid)
+        self.others = apart_runs(self.row)
+        # The other way round: this run is one a session was saved as beside its main one.
+        self.part_of = None if self.row else part_row(raw.get("plan"), self.aid)
         self.workout = raw.get("workout") if _ok(raw.get("workout")) else None
         self.steps = (self.workout or {}).get("steps")
         self.target = self._target_of()
@@ -889,6 +904,10 @@ class _Block:
                    (f"moved from {_dt(date.fromisoformat(str(row['date'])[:10]))}" if moved and row.get("date")
                     else "done on its day")
             name = _name(row.get("name"))
+        elif self.part_of:
+            what = (f"counted with that day's planned session \"{_name(self.part_of.get('name'))}\", whose main run was "
+                    "saved on its own (this one is usually its warm-up or cool-down, not an extra run)")
+            name = _name(self.summary.get("name"))
         else:
             what, name = "not on the plan (an extra run)", _name(self.summary.get("name"))
         out = [f'Run: "{name}", {_dt(self.run_day)}, {what}.']
@@ -928,6 +947,8 @@ class _Block:
         if hr:
             bits.append(f"average heart rate {hr:g}")
         lines = ["Ran: " + ", ".join(bits) + "." if bits else "Ran: the figures were not recorded."]
+        if self.others:
+            lines = [lines[0].replace("Ran: ", "Main run: ", 1), self.others_line()]
         reps = self.reps
         if self.run_parts:
             lines.append("In parts: " + ", then ".join(
@@ -955,13 +976,24 @@ class _Block:
             lines.append("The whole-run average has every part in it: never give it as the pace of the reps or of one part.")
         return lines
 
+    def others_line(self) -> str:
+        """The session's other recordings, so a cool-down saved on its own isn't read as skipped (Dec 24)."""
+        def one(r: Mapping[str, Any]) -> str:
+            km, secs = _num(r.get("km")), _num(r.get("seconds"))
+            return (f"{km:g} km" if km else "a run") + (f" at {r['at']}" if r.get("at") else "") + (
+                f", average {_pace_text(secs / km)}" if km and secs else "")
+        total = _num(((self.row or {}).get("match") or {}).get("actual_km"))
+        return ("Same session, saved separately: " + "; ".join(one(r) for r in self.others) + "."
+                + (f" The whole session was {total:g} km." if total else "")
+                + " It is one session: the separate run is part of it, usually its warm-up or cool-down, so never call that skipped.")
+
     # -- what the numbers show: by rule, never a cause ---------------------------------------------------
     def observations(self) -> list[str]:
         out: list[str] = []
         self.flags = set()
         s, row = self.summary, self.row
         planned_km = _num((row or {}).get("planned_km")) or _num((self.workout or {}).get("estimated_distance_km"))
-        ran_km = _num(s.get("distance_km"))
+        ran_km = (self.others and _num(((row or {}).get("match") or {}).get("actual_km"))) or _num(s.get("distance_km"))
         if planned_km and ran_km and ran_km < 0.8 * planned_km:
             out.append(f"Cut short: {ran_km:g} km of {planned_km:g} km planned.")
             self.flags.add("cut")

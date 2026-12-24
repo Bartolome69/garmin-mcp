@@ -1766,7 +1766,7 @@ function analysisView(d, from, panel = false) {
   if (panel) return analysisPanel(d, ask);
   const parts = [`<a class="back" href="${backHref(from)}">${ICON.left()}${back}</a>`,
     // Nov 22: a run past its plan leads with what was run; the plan in a muted line under it.
-    `<header class="stack-8"><span class="kicker">${esc(d.kicker)}</span><h1 class="title-xl">${esc(d.name)}</h1>${d.planned_line ? `<span class="meta planned-line">${esc(d.planned_line)}</span>` : ""}${credit(d)}</header>`,
+    `<header class="stack-8"><span class="kicker">${esc(d.kicker)}</span><h1 class="title-xl">${esc(d.name)}</h1>${d.planned_line ? `<span class="meta planned-line">${esc(d.planned_line)}</span>` : ""}${outingLine(d.outing)}${credit(d)}</header>`,
     runHead(d)];
   // With the Coach on, How did that feel? and Ask the coach under the take (the take itself is in runHead).
   const coached = coachOn(d);
@@ -2002,16 +2002,28 @@ function trendView(t) {
   return `<section class="stack"><span class="section-title">Against your recent easy runs</span><div class="card insights"><div class="insight"><span class="ic" style="background:var(--${t.tone === "easy" ? "easy" : "muted"})" aria-hidden="true">${icon}</span><span><b class="ihead">${esc(t.head)}</b>${esc(t.text)}</span></div></div></section>`;
 }
 
+// A session saved as several runs (Dec 24): the other ones, each opening its own page, with the way back kept.
+function runHref(id) {
+  const query = location.hash.split("?")[1];
+  return `#/run/${encodeURIComponent(id)}${query ? `?${query}` : ""}`;
+}
+function outingLine(o) {
+  if (!o || !o.runs || !o.runs.length) return "";
+  return `<span class="meta outing">${esc(o.text)} ${o.runs.map((r) => `<a class="outing-run" href="${runHref(r.activity_id)}">${esc(r.text)}${ICON.right(14)}</a>`).join(" ")}</span>`;
+}
+
 // One row of the "Planned and run" table. A recovery or extra lap is a small line: its time, pace and heart rate.
 function runStepRow(c, hr) {
+  // A step recorded on its own opens that run (Dec 24).
+  const [tag, own, more] = c.activity_id ? [`a href="${runHref(c.activity_id)}"`, "a", ICON.right(13)] : ["div", "div", ""];
   if (c.compact) {
-    return `<div class="cmp compact${hr ? "" : " nohr"}"><span class="lab"><span class="bar bg-${esc(c.colour)}"></span><span class="meta" style="font-size:12.5px">${esc(c.label)}${c.kind === "extra" && c.note ? ` · ${esc(c.note)}` : c.amount ? ` · ${esc(c.amount)}` : ""}</span></span>
-      <span class="tgt">${esc(c.duration || "—")}</span><span class="num">${esc(c.pace || "—")}</span>${hr ? `<span class="num">${esc(c.hr || "—")}</span>` : ""}</div>`;
+    return `<${tag} class="cmp compact${hr ? "" : " nohr"}"><span class="lab"><span class="bar bg-${esc(c.colour)}"></span><span class="meta" style="font-size:12.5px">${esc(c.label)}${c.kind === "extra" && c.note ? ` · ${esc(c.note)}` : c.amount ? ` · ${esc(c.amount)}` : ""}${more}</span></span>
+      <span class="tgt">${esc(c.duration || "—")}</span><span class="num">${esc(c.pace || "—")}</span>${hr ? `<span class="num">${esc(c.hr || "—")}</span>` : ""}</${own}>`;
   }
   // An off-target rep is amber, with its words beside it (never colour alone, never red).
-  return `<div class="cmp${hr ? "" : " nohr"}"><span class="lab"><span class="bar bg-${esc(c.colour)}"></span>
-    <span class="stack-tight" style="gap:1px;min-width:0"><span style="font-size:14.5px;font-weight:600">${esc(c.label)}</span><span class="meta ${c.soft ? "soft" : ""}" style="font-size:12.5px">${esc(c.note)}${spark(c)}</span></span></span>
-    <span class="tgt">${esc(c.target || "—")}</span><span class="num ${c.soft && c.miss !== "high" ? "soft" : ""}">${esc(c.pace || "—")}</span>${hr ? `<span class="num ${c.miss === "high" ? "soft" : ""}">${esc(c.hr || "—")}</span>` : ""}</div>`;
+  return `<${tag} class="cmp${hr ? "" : " nohr"}"><span class="lab"><span class="bar bg-${esc(c.colour)}"></span>
+    <span class="stack-tight" style="gap:1px;min-width:0"><span style="font-size:14.5px;font-weight:600">${esc(c.label)}${more}</span><span class="meta ${c.soft ? "soft" : ""}" style="font-size:12.5px">${esc(c.note)}${spark(c)}</span></span></span>
+    <span class="tgt">${esc(c.target || "—")}</span><span class="num ${c.soft && c.miss !== "high" ? "soft" : ""}">${esc(c.pace || "—")}</span>${hr ? `<span class="num ${c.miss === "high" ? "soft" : ""}">${esc(c.hr || "—")}</span>` : ""}</${own}>`;
 }
 
 // Strides as one row (Nov 11): each one's pace as a little bar, quicker taller.
@@ -2031,13 +2043,13 @@ function analysisPanel(d, ask) {
   const rows = (d.planned_and_run || []).map((c) => c.compact ? `<div class="pcmp compact"><span class="bar bg-${esc(c.colour)}"></span>
       <span class="meta" style="font-size:12px">${esc([c.label, c.kind === "extra" ? c.note : c.amount].filter(Boolean).join(" · "))}</span>
       <span class="meta" style="text-align:right;font-size:12px;white-space:nowrap">${esc([c.duration, c.pace, c.hr].filter(Boolean).join(" · "))}</span></div>` : `<div class="pcmp"><span class="bar bg-${esc(c.colour)}"></span>
-      <span class="stack-tight" style="gap:1px;min-width:0"><span style="font-size:14px;font-weight:600">${esc(c.label)}</span>
+      <span class="stack-tight" style="gap:1px;min-width:0"><span style="font-size:14px;font-weight:600">${c.activity_id ? `<a class="outing-run" href="${runHref(c.activity_id)}">${esc(c.label)}${ICON.right(13)}</a>` : esc(c.label)}</span>
         <span class="meta ${c.soft ? "soft" : ""}" style="font-size:12px">${esc(c.soft ? c.note : [c.note, c.target].filter(Boolean).join(" · "))}${spark(c)}</span></span>
       <span class="stack-tight" style="gap:1px;align-items:flex-end"><span class="${c.soft && c.miss !== "high" ? "soft" : ""}" style="font-size:14px;font-weight:600">${esc(c.pace || "—")}</span>
         <span class="meta ${c.miss === "high" ? "soft" : ""}" style="font-size:12px">${c.hr ? `${esc(c.hr)} bpm` : ""}</span></span></div>`).join("");
   const splits = (d.splits || []).map((s) => `<div class="psplit"><span class="meta">${esc(s.rest ? "Jogs" : s.km)}</span>
       <span style="font-weight:600;white-space:nowrap">${esc(s.rest ? s.pace.replace(" for ", " · ") : s.partial ? `${s.time} (${s.pace})` : s.pace)}</span><span class="meta" style="text-align:right">${esc(s.hr || "—")}</span></div>`).join("");
-  return `<h2 class="title-xl" style="font-size:32px">${esc(d.name)}</h2>${d.planned_line ? `<span class="meta planned-line">${esc(d.planned_line)}</span>` : ""}${credit(d)}
+  return `<h2 class="title-xl" style="font-size:32px">${esc(d.name)}</h2>${d.planned_line ? `<span class="meta planned-line">${esc(d.planned_line)}</span>` : ""}${outingLine(d.outing)}${credit(d)}
     ${runHead(d, 19)}
     ${coachOn(d) ? `<section class="run-take" id="panel-take" aria-label="How did that feel?">${takeHtml(d, ask.html, false)}</section>` : ""}
     ${statsRow(d.stats)}${trendLine(d)}
@@ -2621,7 +2633,7 @@ function planRow(r, day, first, week) {
     : r.state === "next" ? `<span class="ring" style="width:14px;height:14px"></span>` : "";
   return `<a class="plan-row ${first ? "" : "same-day"} ${r.state === "next" ? "is-next" : ""} ${day.today ? "is-today" : ""} ${r.outcome === "missed" ? "is-missed" : ""} ${r.match_aid ? "is-matched" : ""}" href="${href}" data-date="${day.date}" draggable="false"
       data-sid="${r.schedule_id || ""}" ${r.movable ? 'data-movable="1"' : ""} data-name="${esc(r.name)}"
-      ${r.match_aid ? `data-aid="${esc(r.match_aid)}" data-decided="${esc(r.decided || "")}"` : ""}>
+      ${r.match_aid ? `data-aid="${esc(r.match_aid)}" data-decided="${esc(r.decided || "")}"${r.parts ? ` data-parts="${esc(JSON.stringify(r.parts))}"` : ""}` : ""}>
     <span class="day ${first ? "" : "hide"}"><span class="d">${esc(day.dow)}</span><span class="n ${day.today ? "today" : ""}">${day.n}</span>${day.today && first ? `<span class="today-tag">Today</span>` : ""}</span>
     <span class="body"><span class="type c-${esc(r.colour)}">${mark}${esc(r.type_label)}${r.optional ? `<span class="opt">Optional</span>` : ""}</span>
       <span class="name ${r.state === "done" || r.state === "extra" || r.outcome === "missed" ? "dim" : ""}">${esc(r.name)}</span>
@@ -2677,11 +2689,14 @@ let WEEK_NOW = null;
 function changeSheet(row) {
   const aid = row.dataset.aid, sid = row.dataset.sid, decided = row.dataset.decided;
   const pick = ((WEEK_NOW && WEEK_NOW.pick) || []).filter((p) => String(p.schedule_id) !== String(sid));
+  // Dec 24: a session saved as several recordings, any but its longest taken out on its own.
+  const parts = JSON.parse(row.dataset.parts || "[]");
   const opt = (label, attrs, cls = "") => `<button type="button" class="sheet-opt ${cls}" ${attrs}>${esc(label)}</button>`;
   sheet(`<span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Change how this run counted</span>
     <div class="sheet-opts">
       ${decided ? opt(decided === "add" ? `Take the added ${U()} back off, and choose again` : "Choose again what to do with the rest",
         `data-partial="reopen" data-sid="${esc(sid)}"`) : ""}
+      ${parts.map((p) => opt(p.label, `data-match="extra" data-aid="${esc(p.activity_id)}"`)).join("")}
       ${pick.length ? `<span class="meta sheet-sub">Count it as another session</span>${pick.map((p) => opt(p.label, `data-match="session" data-aid="${esc(aid)}" data-sid="${esc(p.schedule_id)}"`)).join("")}` : ""}
       ${sid ? opt("Mark as an extra run", `data-match="extra" data-aid="${esc(aid)}"`) : ""}
       ${opt("Undo how it was counted", `data-match="undo" data-aid="${esc(aid)}"`, "quiet")}

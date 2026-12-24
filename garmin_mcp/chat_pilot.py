@@ -1999,6 +1999,7 @@ def _today_lines(plan: Any, activities: Any, today: date) -> list[str]:
         status = str(s.get("status") or "planned")
         if status == "done":
             matched.add(str(s.get("activity_id")))
+            matched.update(str(r.get("activity_id")) for r in (s.get("match") or {}).get("runs") or [])
             ran = f": {s['actual_km']:g} km recorded" if s.get("actual_km") else ""
             said.append(f"{app_routes._display(s.get('name'))}{km}, already DONE{ran}")
         else:

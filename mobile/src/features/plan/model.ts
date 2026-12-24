@@ -82,6 +82,8 @@ export type PlanSession = {
   matchLine?: string | null;
   /** The run counted for it, which Change acts on (POST /app/api/match). */
   matchAid?: string | null;
+  /** A session saved as several recordings, added up: the ones Change can take out of it. Absent for one, and from an older server. */
+  matchParts?: { aid: string; label: string }[] | null;
   /** What was decided about the rest of a partial run: Change offers to choose again. */
   decided?: 'leave' | 'add' | 'skip' | null;
   /** "+2.7 km from Tue": the rest of a partial added to this run. */

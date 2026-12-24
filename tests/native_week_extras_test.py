@@ -101,6 +101,7 @@ def next_after_sunday() -> None:
 
 
 async def main() -> int:
+    joined_session()
     plan = native.Plan(GARMIN, None, "extras-test", TODAY)
     # Garmin lists the extra run under Friday too (a late-night run): it must not become the missed session's run.
     ran = {MONDAY + timedelta(days=4): [{"activityId": 905}]}
@@ -162,6 +163,17 @@ async def main() -> int:
 
     print("\nall checks passed" if not failures else f"\n{len(failures)} failed")
     return 1 if failures else 0
+
+
+def joined_session() -> None:
+    """A session saved as two recordings (Dec 24): the web's line, and what Change can take out of it."""
+    g = {**session(14, 3, "12km easy", "easy", 12, "done", 11.8), "activity_id": 9002, "completion": "done",
+         "match": {"activity_id": 9002, "reason": "same_day", "actual_km": 11.8, "planned_km": 12, "over_km": 10.1,
+                   "runs": [{"activity_id": 9002, "km": 10.1, "at": "06:33"}, {"activity_id": 9003, "km": 1.7, "at": "07:31"}]}}
+    out = native._match_fields({"garmin": g, "schedule_id": 14}, TODAY)
+    check("a session saved as two recordings says so, and Change can take the shorter one out",
+          out.get("matchLine") == "2 runs counted together" and out.get("matchAid") == "9002"
+          and out.get("matchParts") == [{"aid": "9003", "label": "Take out the 1.7 km run at 07:31"}], str(out))
 
 
 async def moved_week() -> None:

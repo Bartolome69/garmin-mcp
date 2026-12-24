@@ -22,7 +22,7 @@ import asyncio
 from datetime import date, datetime, timedelta
 from typing import Any, Awaitable, Callable, Mapping, Sequence
 
-from . import analysis, race_result, run_view, units
+from . import analysis, race_result, run_view, stream, units
 from . import gate as gate_mod
 from . import server as server_mod
 from . import share as share_mod
@@ -251,10 +251,77 @@ def partial_of(session: Mapping[str, Any] | None, workout: Mapping[str, Any] | N
             "ran_km": round(ran_km, 1)}
 
 
+# -- a session saved as several recordings (Dec 24) -------------------------------------
+
+def other_runs(row: Mapping[str, Any] | None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The recordings a session was saved as beside its main one, as the match lists them: those before it, those after."""
+    runs = [dict(r) for r in ((row or {}).get("match") or {}).get("runs") or [] if r.get("activity_id")]
+    main = next((i for i, r in enumerate(runs) if str(r["activity_id"]) == str((row or {}).get("activity_id"))), None)
+    return ([], []) if main is None else (runs[:main], runs[main + 1:])
+
+
+def listed_laps(run: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """A recording as one lap, from the match's own figures: when its laps aren't read, or can't be."""
+    return analysis.other_laps([{"distance": float(run.get("km") or 0) * 1000, "duration": run.get("seconds")}], run["activity_id"])
+
+
+def listed_runs(row: Mapping[str, Any] | None) -> dict[str, list[list[dict[str, Any]]]]:
+    """analysis.analyse's before and after from the match alone, with nothing read."""
+    before, after = other_runs(row)
+    return {"before": [listed_laps(r) for r in before], "after": [listed_laps(r) for r in after]}
+
+
+async def read_runs(runs: Sequence[Mapping[str, Any]]) -> list[tuple[Any, Any]]:
+    """(laps, recording) of each, None for one that couldn't be read."""
+    from . import app as app_mod
+
+    ids = [app_mod.activity_key(r["activity_id"]) for r in runs]
+    found = await asyncio.gather(
+        *(server_mod._call(lambda c, aid=aid: c.get_activity_splits(aid)) for aid in ids),
+        *(server_mod._call(lambda c, aid=aid: c.get_activity_details(aid, 2000, 0)) for aid in ids), return_exceptions=True)
+    found = [None if isinstance(f, BaseException) else f for f in found]
+    return list(zip(found[:len(ids)], found[len(ids):]))
+
+
+def _lap_items(raw: Any) -> list[Any]:
+    return list((raw.get("lapDTOs") if isinstance(raw, Mapping) else raw) or [])
+
+
+def whole_activity(activity: Mapping[str, Any] | None, laps: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """The main run's activity with the whole session's distance, time and heart rate, for the shared card."""
+    metres, seconds, hr = sum(l["metres"] for l in laps), sum(l["seconds"] for l in laps), analysis._weighted_hr(laps)
+    totals = drop_empty({"distance": metres, "duration": seconds, "movingDuration": seconds, "averageHR": hr,
+                         "averageSpeed": metres / seconds if seconds else None})
+    found = dict(activity or {})
+    return {**found, "summaryDTO": {**(found.get("summaryDTO") or {}), **totals}}
+
+
+def _run_words(run: Mapping[str, Any]) -> str:
+    """One recording in a few words: "07:46 · 2.0 km"."""
+    size = f"{float(run['km']):.1f} km" if run.get("km") else f"{round(float(run.get('seconds') or 0) / 60)} min"
+    return " · ".join(x for x in (run.get("at"), size) if x)
+
+
+def outing(row: Mapping[str, Any] | None, part_of: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """What the screen says of a session saved as several runs, and the runs it opens: on the session's
+    own screen, the others; on one of theirs, the session."""
+    from . import app as app_mod
+
+    if part_of:
+        return {"text": "Counted together with", "runs": [{"activity_id": str(part_of["activity_id"]),
+                                                          "text": app_mod._display(part_of.get("name"))}]}
+    before, after = other_runs(row)
+    others = before + after
+    if not others:
+        return None
+    return {"text": f"{len(others) + 1} runs counted together",
+            "runs": [{"activity_id": str(r["activity_id"]), "text": _run_words(r)} for r in others]}
+
+
 # -- what it counts for ---------------------------------------------------------------
 
 def effect(plan: Mapping[str, Any], row: Mapping[str, Any] | None, today: date,
-           partial: Mapping[str, Any] | None = None) -> dict[str, Any]:
+           partial: Mapping[str, Any] | None = None, part_of: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """What the run counts for: done on the plan (and what is next), a part of a session the plan
     still shows as not done, or not on the plan."""
     from . import app as app_mod
@@ -263,6 +330,10 @@ def effect(plan: Mapping[str, Any], row: Mapping[str, Any] | None, today: date,
         return {"head": "Part of the session",
                 "sub": f"Covered {partial['ran_km']:g} of {partial['planned_km']:g} km of {app_mod._display(partial['name'])}. "
                        "The plan still shows it as not done."}
+    if not row and part_of:
+        return {"head": "Part of the session",
+                "sub": f"Counted with your other {'run' if len(part_of['match']['runs']) == 2 else 'runs'} "
+                       f"that day as {app_mod._display(part_of.get('name'))}."}
     if not row:
         return {"head": "Not on the plan", "sub": "It counts toward this week's distance. Nothing on the plan changes."}
     status = str(row.get("status") or "")
@@ -396,6 +467,9 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
     activity = None if isinstance(activity, Exception) else activity
     sessions = app_mod._sessions(plan)
     row = next((s for s in sessions if s.get("activity_id") == activity_id), None)
+    # A cool-down recorded on its own counts with its session, whose own run is another recording (Dec 24).
+    part_of = None if row else next((s for s in sessions if any(
+        str(r.get("activity_id")) == str(activity_id) for r in (s.get("match") or {}).get("runs") or [])), None)
     if app_mod._is_ride(activity):
         # Nov 15: a ride opened as a run (pace, "Km by km", an easy-running
         # verdict against runs). A ride reads in its own terms.
@@ -417,7 +491,21 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
         except ValueError:
             started = None
     run_day = str((row or {}).get("done_on") or (row or {}).get("date") or (started.date().isoformat() if started else ""))[:10]
-    laps_in = [l for l in analysis._laps(laps) if l["metres"] or l["seconds"]]
+    # The session's other recordings (Dec 24): read with their laps, so the screen is of the whole session.
+    before, after = other_runs(row)
+    apart = {"before": [], "after": []}
+    whole = recording
+    if before or after:
+        read = await read_runs(before + after)
+        sides = [analysis.other_laps(l, r["activity_id"]) or listed_laps(r) for r, (l, _) in zip(before + after, read)]
+        apart = {"before": sides[:len(before)], "after": sides[len(before):]}
+        main = analysis._laps(laps)
+        order = [*zip(apart["before"], (rec for _, rec in read)), (main, recording),
+                 *zip(apart["after"], (rec for _, rec in read[len(before):]))]
+        whole = await gate_mod.gate.cpu(stream.join, [
+            (rec, sum(l["metres"] for l in side), sum(l["seconds"] for l in side)) for side, rec in order])
+    laps_in = [l for l in [l for side in apart["before"] for l in side] + analysis._laps(laps)
+               + [l for side in apart["after"] for l in side] if l["metres"] or l["seconds"]]
     ran_km = sum(l["metres"] for l in laps_in) / 1000
     # A race (Dec 5): Garmin's event type or a race tag, a race in the plan on the day, or a name that says so.
     how, plan_race = race_result.signals({**(activity or {}), "activityName": (activity or {}).get("activityName")
@@ -447,11 +535,17 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
         miles = False
     partial = partial_of(missed, workout, ran_km) if missed else None
     # Parses the recording: on the pool's threads, not the event loop (Dec 13).
-    details = await gate_mod.gate.cpu(server_mod.run_brief, activity or {}, laps, recording,
+    shared = (activity or {}, laps, recording)
+    if before or after:
+        # The shared card is of the whole session too.
+        shared = (whole_activity(activity, laps_in),
+                  {"lapDTOs": [x for l, _ in read[:len(before)] for x in _lap_items(l)] + _lap_items(laps)
+                              + [x for l, _ in read[len(before):] for x in _lap_items(l)]}, None)
+    details = await gate_mod.gate.cpu(server_mod.run_brief, *shared,
                                       share_mod.plan_context(plan, activity_id, workout), device, miles)
     summary = details.get("summary") or {}
     kind = (row or {}).get("type") or (partial and missed.get("type")) or ("race" if how else None) or summary.get("type")
-    result = analysis.analyse(workout if (row or partial) else None, laps, kind, recording, story=True)
+    result = analysis.analyse(workout if (row or partial) else None, laps, kind, whole, story=True, **apart)
     if partial and (result.get("alignment") or {}).get("status") == "none":
         # The laps can't be made to line up with that session: this is a run that isn't on the plan.
         partial, kind = None, summary.get("type")
@@ -488,6 +582,9 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
         name, planned_line = share_mod.miles_text(name), share_mod.miles_text(planned_line)
         if result.get("verdict"):
             result["verdict"] = share_mod.miles_text(result["verdict"])
+    session_runs = outing(row, part_of)
+    if session_runs and miles:
+        session_runs = {**session_runs, "runs": [{**r, "text": share_mod.miles_text(r["text"])} for r in session_runs["runs"]]}
     race = None
     if how:
         goal_s = race_result.goal_seconds((plan_race or {}).get("target"), ran_km)
@@ -503,13 +600,13 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
         when = f"{app_mod._short_date(started.date())} · {started.strftime('%H:%M')}"
     kicker = (f"{app_mod._short_date(started.date()).upper()} · {started.strftime('%H:%M')}" if started else "") + f" · {t['type_label'].upper()}"
     # A run Garmin gave no laps for has nothing to count: no "Counts as done" for it.
-    done = effect(plan, row, today or clock.today(), partial) if laps_in else None
+    done = effect(plan, row, today or clock.today(), partial, part_of) if laps_in else None
     share = (details.get("share_image") or {}).get("url")
     verdict = result.get("verdict")
     return drop_empty({
         "activity_id": activity_id, "date": (row or {}).get("date") or (partial or {}).get("date"),
         "kicker": kicker.strip(" ·"), "when": when,
-        "name": name, "planned_line": planned_line, **t, "view": view,
+        "name": name, "planned_line": planned_line, "outing": session_runs, **t, "view": view,
         **{k: v for k, v in result.items() if k != "short"},
         "unit": units.unit(), "pace_unit": "/mi" if miles else "/km",
         "race": race,

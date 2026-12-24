@@ -314,6 +314,25 @@ def paced_checks() -> None:
     plain = review("easy", [_lap(8, "5:04", 139)], [{"kind": "interval", "amount": "8 km", "target": "5:05\u20135:30/km"}], "5:05\u20135:30/km", "5:04", 8)
     check("an average a second off its range is inside it", plain.lean == "inside", plain.text)
 
+    # A session saved after its last rep, the cool-down recorded on its own (Dec 24).
+    around = [{"activity_id": 5, "km": 7.0, "seconds": 1900, "at": "07:00"}, {"activity_id": 6, "km": 3.0, "seconds": 1080, "at": "07:40"}]
+
+    def apart(aid: int, runs: list | None) -> str:
+        row = {"date": "2026-12-02", "type": "threshold", "status": "done", "activity_id": 5, "name": "Session", "planned_km": 10,
+               "match": {"actual_km": 10.0, "runs": runs} if runs else {}}
+        return coach_review.build({"plan": {"weeks": [{"sessions": [row]}]}, "today": today, "readiness": None,
+                                   "workout": {"steps": steps, "main_target": "3:59\u20134:09/km"},
+                                   "details": {"activity_id": aid, "splits": unmarked, "summary": {
+                                       "type": "running", "start_local": "2026-12-02 07:00:00", "distance_km": 7.0 if aid == 5 else 3.0,
+                                       "pace_per_km": "4:31 /km"}}}).text
+    both = apart(5, around)
+    check("the coach is told of the cool-down saved on its own, and doesn't call the session cut short",
+          "Main run: 7 km" in both and "saved separately: 3 km at 07:40, average 6:00 /km" in both
+          and "whole session was 10 km" in both and "Cut short" not in both, both)
+    check("the same main run with nothing beside it is still cut short", "Cut short: 7 km of 10 km" in apart(5, None), apart(5, None))
+    check("asked about the cool-down itself, it is part of the session and not an extra run",
+          'counted with that day\'s planned session "Session"' in apart(6, around) and "(an extra run)" not in apart(6, around), apart(6, around))
+
     two = {"current_plan": {"starts": "2026-11-02", "ends": "2027-01-24", "weeks_total": 12, "goal": "A half"},
            "upcoming_plan": {"starts": "2027-01-25", "ends": "2027-05-16", "name": "Marathon build",
                              "milestones": [{"label": "Spring Marathon", "date": "2027-05-16", "tier": "goal", "target": "3:10"}]},
