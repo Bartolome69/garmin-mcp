@@ -2621,7 +2621,7 @@ function planRow(r, day, first, week) {
     : r.state === "next" ? `<span class="ring" style="width:14px;height:14px"></span>` : "";
   return `<a class="plan-row ${first ? "" : "same-day"} ${r.state === "next" ? "is-next" : ""} ${day.today ? "is-today" : ""} ${r.outcome === "missed" ? "is-missed" : ""} ${r.match_aid ? "is-matched" : ""}" href="${href}" data-date="${day.date}" draggable="false"
       data-sid="${r.schedule_id || ""}" ${r.movable ? 'data-movable="1"' : ""} data-name="${esc(r.name)}"
-      ${r.match_aid ? `data-aid="${esc(r.match_aid)}" data-decided="${esc(r.decided || "")}"` : ""}>
+      ${r.match_aid ? `data-aid="${esc(r.match_aid)}" data-decided="${esc(r.decided || "")}"${r.parts ? ` data-parts="${esc(JSON.stringify(r.parts))}"` : ""}` : ""}>
     <span class="day ${first ? "" : "hide"}"><span class="d">${esc(day.dow)}</span><span class="n ${day.today ? "today" : ""}">${day.n}</span>${day.today && first ? `<span class="today-tag">Today</span>` : ""}</span>
     <span class="body"><span class="type c-${esc(r.colour)}">${mark}${esc(r.type_label)}${r.optional ? `<span class="opt">Optional</span>` : ""}</span>
       <span class="name ${r.state === "done" || r.state === "extra" || r.outcome === "missed" ? "dim" : ""}">${esc(r.name)}</span>
@@ -2677,11 +2677,14 @@ let WEEK_NOW = null;
 function changeSheet(row) {
   const aid = row.dataset.aid, sid = row.dataset.sid, decided = row.dataset.decided;
   const pick = ((WEEK_NOW && WEEK_NOW.pick) || []).filter((p) => String(p.schedule_id) !== String(sid));
+  // Dec 24: a session saved as several recordings, any but its longest taken out on its own.
+  const parts = JSON.parse(row.dataset.parts || "[]");
   const opt = (label, attrs, cls = "") => `<button type="button" class="sheet-opt ${cls}" ${attrs}>${esc(label)}</button>`;
   sheet(`<span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Change how this run counted</span>
     <div class="sheet-opts">
       ${decided ? opt(decided === "add" ? `Take the added ${U()} back off, and choose again` : "Choose again what to do with the rest",
         `data-partial="reopen" data-sid="${esc(sid)}"`) : ""}
+      ${parts.map((p) => opt(p.label, `data-match="extra" data-aid="${esc(p.activity_id)}"`)).join("")}
       ${pick.length ? `<span class="meta sheet-sub">Count it as another session</span>${pick.map((p) => opt(p.label, `data-match="session" data-aid="${esc(aid)}" data-sid="${esc(p.schedule_id)}"`)).join("")}` : ""}
       ${sid ? opt("Mark as an extra run", `data-match="extra" data-aid="${esc(aid)}"`) : ""}
       ${opt("Undo how it was counted", `data-match="undo" data-aid="${esc(aid)}"`, "quiet")}

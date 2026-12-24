@@ -22,8 +22,8 @@ fact, and that is all this decides.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
-from datetime import date, timedelta
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime, timedelta
 from typing import Any, Iterable, Mapping
 
 from .cycling import is_ride
@@ -62,6 +62,8 @@ class Planned:
     # Held on its own day: a run club, a group run, a race (Nov 26). The
     # matcher never moves one to another day by itself; the person can.
     fixed_day: bool = False
+    # A race: its warm-up and cool-down are never added to it (Dec 24).
+    race: bool = False
 
 
 @dataclass(frozen=True)
@@ -80,6 +82,13 @@ class Actual:
     # What the run was, by Garmin's own measures (looks_easy): True easy,
     # False hard, None when Garmin didn't say.
     easy: bool | None = None
+    # When it began and stopped, on the runner's own clock: what says two
+    # recordings were one outing (Dec 24). None when Garmin gave no time.
+    start: datetime | None = None
+    end: datetime | None = None
+    # The recordings added up in this one, in the order they were run; the
+    # rest of it (its id, its name) is the longest one's. Empty for one recording.
+    parts: tuple["Actual", ...] = ()
 
 
 @dataclass
@@ -396,10 +405,15 @@ def from_collected(data: dict[str, Any]) -> tuple[list[Planned], list[Actual]]:
 #    the activity is left unmatched with a question, and the plan stays as it
 #    was. A session moved from another day is picked by a fixed tie-break.
 # 4. What the person chose for an activity comes before all of it.
+# 5. A session saved as several recordings is added up first (join_splits, Dec 24).
 
 DONE_FROM = 0.85
 PARTIAL_FROM = 0.40
 MOVE_WITHIN = 0.20
+# The longest break between two recordings of one session, from the end of one
+# to the start of the next (Dec 24). Long enough to stretch, talk or drive
+# home from the track; a second run of the day comes hours later.
+SPLIT_GAP = timedelta(hours=2)
 # Two candidates whose fit differs by less than this are a toss-up: ask.
 ASK_MARGIN = 0.10
 
@@ -436,6 +450,121 @@ def _fit(ratio: float | None) -> float:
     return 0.0 if ratio is None else abs(1 - ratio)
 
 
+def _times(item: Mapping[str, Any]) -> tuple[datetime | None, datetime | None]:
+    """When a recording began and stopped, pauses included, or (None, None)."""
+    try:
+        start = datetime.fromisoformat(str(item.get("startTimeLocal") or "").replace(" ", "T")).replace(tzinfo=None)
+        seconds = float(item.get("duration") or 0)
+        whole = float(item.get("elapsedDuration") or 0)
+    except (ValueError, TypeError):
+        return None, None
+    # An elapsed time of days is one given in milliseconds: the timed part stands in for it.
+    return start, start + timedelta(seconds=whole if seconds < whole < 2 * 86400 else seconds)
+
+
+def _size(a: Actual) -> tuple[float, float]:
+    return (a.metres, a.seconds)
+
+
+def _joined(parts: list[Actual], lead: Actual) -> Actual:
+    return replace(
+        lead,
+        seconds=sum(p.seconds for p in parts),
+        metres=sum(p.metres for p in parts),
+        easy=False if any(p.easy is False for p in parts) else lead.easy,
+        start=parts[0].start, end=parts[-1].end, parts=tuple(parts),
+    )
+
+
+def join_splits(acts: list[Actual], sessions: list[Planned], choices: Mapping[str, str]) -> list[Actual]:
+    """Runs saved as several recordings, added up into the one session they were (Dec 24).
+
+    A threshold session saved after the last rep, with the cool-down recorded
+    on its own, read as "Short, 12.5 of 15.4 km" and an extra run. Runs of
+    one day with no more than SPLIT_GAP between them are one session, unless:
+
+    - the day has two runs planned, or a race: each run is its own there;
+    - two recordings overlap: they are one run from two devices, not two;
+    - they were started from different workouts, or the person said a run was
+      something else, or an extra;
+    - the longest already is the whole session and another is long enough to
+      be a run in its own right (PARTIAL_FROM of the session), not a cool-down.
+    """
+    by_name = {p.name: p for p in sessions}
+    out = [a for a in acts if a.sport != "run"]
+    days: dict[date, list[Actual]] = {}
+    for a in acts:
+        if a.sport == "run":
+            days.setdefault(a.day, []).append(a)
+    for day, runs in days.items():
+        planned = [p for p in sessions if p.day == day and p.sport == "run"]
+        loose = sorted((a for a in runs if a.start and a.end and choices.get(str(a.activity_id)) not in ("extra", "none")),
+                       key=lambda a: a.start)
+        breaks = [b.start - a.end for a, b in zip(loose, loose[1:])]
+        if len(loose) < 2 or len(planned) > 1 or any(p.race for p in planned) or min(breaks) < timedelta(minutes=-1):
+            out += runs
+            continue
+        out += [a for a in runs if a not in loose]
+        outing = [loose[0]]
+        for gap, a in zip(breaks, loose[1:]):
+            if gap > SPLIT_GAP:
+                out += _one_outing(outing, planned, sessions, by_name, choices)
+                outing = []
+            outing.append(a)
+        out += _one_outing(outing, planned, sessions, by_name, choices)
+    return out
+
+
+def _one_outing(runs: list[Actual], planned: list[Planned], sessions: list[Planned], by_name: Mapping[str, Planned],
+                choices: Mapping[str, str]) -> list[Actual]:
+    """One outing's recordings as one run, with any that are a run of their own left beside it."""
+    if len(runs) < 2:
+        return runs
+    said = {str(a.activity_id): choices[str(a.activity_id)] for a in runs if choices.get(str(a.activity_id)) in by_name}
+    if len(set(said.values())) > 1:
+        return runs
+    own = by_name[next(iter(said.values()))] if said else planned[0] if planned else None
+    if own is not None and own.race:
+        return runs
+    # Started from another workout than the session's, or from two different ones: not one session.
+    started_from: set[str] = set()
+    for a in runs:
+        if str(a.activity_id) in said:
+            continue
+        named = [p.name for p in sessions
+                 if p.sport == "run" and monday_of(p.day) == monday_of(a.day) and _same_name(p, a)]
+        if named:
+            started_from.add(own.name if own is not None and own.name in named else named[0])
+    if len(started_from) > 1 or own is not None and started_from - {own.name}:
+        return runs
+    chosen = [a for a in runs if str(a.activity_id) in said]
+    lead = max(chosen or runs, key=_size)
+    parts = runs
+    if own is not None:
+        of_lead = ratio_of(own, lead)
+        if completion_of(of_lead) == "done":
+            def share(a: Actual) -> float:
+                # A session with no size is measured by its longest run instead.
+                found = ratio_of(own, a) if of_lead is not None else None
+                return found if found is not None else a.metres / lead.metres if lead.metres else 0.0
+            parts = [a for a in runs if a is lead or str(a.activity_id) in said or share(a) < PARTIAL_FROM]
+    apart = [a for a in runs if a not in parts]
+    if len(parts) < 2:
+        return runs
+    joined = _joined(parts, lead)
+    if started_from:
+        # Named after its workout, whichever part was started from it.
+        target = by_name[next(iter(started_from))]
+        joined = replace(joined, name=next((a.name for a in parts if _same_name(target, a)), lead.name))
+    return [joined, *apart]
+
+
+def _over_metres(p: Planned, a: Actual) -> float:
+    """The metres that can make a session Over: a short warm-up or cool-down beside it can't."""
+    lead = max(a.parts, key=_size)
+    return sum(x.metres for x in a.parts if x is lead or x.metres >= PARTIAL_FROM * p.metres)
+
+
 def match_v2(
     planned: Iterable[Planned],
     actual: Iterable[Actual],
@@ -453,7 +582,8 @@ def match_v2(
     result = Result()
     sessions = sorted(planned, key=lambda p: (p.day, p.name))
     by_name = {p.name: p for p in sessions}
-    acts = sorted((a for a in actual if a.day <= today), key=lambda a: (a.day, str(a.activity_id)))
+    acts = sorted(join_splits([a for a in actual if a.day <= today], sessions, choices),
+                  key=lambda a: (a.day, str(a.activity_id)))
     taken: dict[str, tuple[Actual, str]] = {}
     # How many sessions each run was chosen from (Nov 27): two or more is a
     # call the app made, which the plan view says.
@@ -489,6 +619,14 @@ def match_v2(
         return len(ranked) > 1 and ranked[1][0] - ranked[0][0] < ASK_MARGIN
 
     rest: list[Actual] = []
+
+    def fits_nothing(a: Actual, reason: str) -> None:
+        # Added up it is no session: each recording is looked at by itself, as before.
+        if a.parts:
+            rest[:0] = sorted(a.parts, key=lambda x: str(x.activity_id))
+        else:
+            extra.append((a, reason))
+
     for a in acts:
         said = choices.get(str(a.activity_id))
         if said in ("extra", "none"):
@@ -498,7 +636,8 @@ def match_v2(
         else:
             rest.append(a)
 
-    for a in rest:
+    while rest:
+        a = rest.pop(0)
         today_ones = [p for p in sessions if p.day == a.day and open_(p) and compatible(p, a)]
         # The workout it was started from, its own day's first (Nov 29): a
         # strength session planned Monday and Saturday under one name, done
@@ -522,7 +661,7 @@ def match_v2(
                     continue
                 pick = ranked[0][1]
             if completion_of(ratio_of(pick, a)) == "extra" and named is None:
-                extra.append((a, "too_short"))
+                fits_nothing(a, "too_short")
                 continue
             take(pick, a, "same_day", 1 if named is not None else len(today_ones))
             continue
@@ -567,7 +706,7 @@ def match_v2(
             take(min(found, key=rank), a, reason, len(found))
             break
         else:
-            extra.append((a, "no_session"))
+            fits_nothing(a, "no_session")
 
     for p in sessions:
         if p.name in taken:
@@ -593,6 +732,10 @@ def match_v2(
                 "ratio": round(r, 2) if r is not None else None,
                 "moved_days": moved,
                 "candidates": chosen_from.get(p.name, 1),
+                **({"over_km": round(_over_metres(p, a) / 1000, 2),
+                    "runs": [{"activity_id": x.activity_id, "km": round(x.metres / 1000, 2) if x.metres else None,
+                              "seconds": x.seconds or None, "at": x.start.strftime("%H:%M") if x.start else None}
+                             for x in a.parts]} if a.parts else {}),
             })
             result.decisions.append({"activity_id": a.activity_id, "schedule": p.name, "reason": reason,
                                      "completion": completion, "ratio": round(r, 2) if r is not None else None,

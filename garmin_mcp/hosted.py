@@ -3281,8 +3281,11 @@ def heads_up_v2(card: dict[str, Any] | None, day: str, evening: bool, week: str 
 def plan_change_message(plan: dict[str, Any] | None, activity_id: Any, today: date) -> dict[str, Any] | None:
     """How a run counted against the plan: "Counted your 7.8 km as today's Easy 12 km"."""
     rows = [s for w in (plan or {}).get("weeks") or [] for s in w.get("sessions") or []]
-    row = next((s for s in rows if str(s.get("activity_id") or (s.get("match") or {}).get("activity_id"))
-                == str(activity_id) and str(s.get("status") or "").startswith("done")), None)
+    def ran(s: dict[str, Any]) -> set[str]:
+        # Every recording it was saved as (Dec 24): a cool-down that lands second says what the session now comes to.
+        m = s.get("match") or {}
+        return {str(s.get("activity_id") or m.get("activity_id")), *(str(r.get("activity_id")) for r in m.get("runs") or [])}
+    row = next((s for s in rows if str(activity_id) in ran(s) and str(s.get("status") or "").startswith("done")), None)
     if not row:
         return None
     d = datetime.fromisoformat(row["date"]).date()

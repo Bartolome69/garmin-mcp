@@ -27,7 +27,7 @@ from .cycling import is_ride
 from .domain import plan_frame
 from .formatting import DateError, drop_empty, duration, hr_text, pace_bounds_clocks, pace_per_km, pace_window, parse_date, step_distance
 from .plan import DEFAULT_MPS, category, monday_of, planned_distance_m
-from .progress import Actual, Planned, is_fixed_day, looks_easy, match, match_v2
+from .progress import Actual, Planned, _times, is_fixed_day, looks_easy, match, match_v2
 from .workouts import (TIMED_SPORTS, WorkoutError, build_strength_workout, build_timed_workout, build_workout,
                        format_pace, timed_minutes)
 
@@ -1646,6 +1646,9 @@ def _match_fields(hit: Mapping[str, Any] | None, schedule_id: str, fixed: set[st
             "planned_km": hit.get("planned_km"),
             "actual_km": hit.get("actual_km"),
             "activity_id": hit.get("activity_id"),
+            # Saved as several recordings, added up (Dec 24): each one, and the km that can make it Over.
+            "runs": hit.get("runs"),
+            "over_km": hit.get("over_km"),
         })
     said = followups.get(schedule_id)
     if said:
@@ -1748,6 +1751,8 @@ def summarise(
             fixed_day=bool(matching) and (
                 is_fixed_day(i.get("title") or i.get("workoutName"))
                 or str(i.get("id")) in set(map(str, (matching or {}).get("fixed") or ()))),
+            race=session_type(strip_tag(i.get("title") or i.get("workoutName") or ""),
+                              i.get("sportTypeKey") or "running", efforts.get(i.get("workoutId"))) == "race",
         )
         for i in sessions
     ]
@@ -1761,8 +1766,11 @@ def summarise(
             metres=float(a.get("distance") or 0),
             activity_id=a.get("activityId"),
             easy=looks_easy(a),
+            start=times[0],
+            end=times[1],
         )
         for a in activities
+        for times in (_times(a),)
         if _day(a.get("startTimeLocal"))
         and (monday_of(first) if weekly_km else first - timedelta(days=1))
         <= _day(a.get("startTimeLocal")) <= max(last + timedelta(days=1), through or last)

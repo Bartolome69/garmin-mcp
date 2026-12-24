@@ -279,6 +279,84 @@ view = app._match_view(row(result, 402), THU)
 check("a moved one says where from, and nothing else", view.get("match_line") == "Moved from Fri 27"
       and view.get("line_reason") == "moved", str(view))
 
+print("\none session saved as several recordings (Dec 24)")
+
+
+def at(aid: int, day: date, clock: str, km: float, minutes: float, name: str = "Morning Running", **more) -> dict:
+    return {**run(aid, day, km, name=name, minutes=minutes), "startTimeLocal": f"{day.isoformat()} {clock}", **more}
+
+
+# Saved after the last rep, the cool-down on its own 2m 36s later.
+split_items = [item(901, THU, "Sub-T 3x3km · MAR", 91), item(902, SUN, "Long 23km easy · MAR", 92)]
+split_metres = {91: 15400, 92: 23000}
+main_run = at(9002, THU, "06:33:58", 12.51, 54 + 56 / 60, "Park - Sub-T 3x3km · MAR")
+cool_down = at(9003, THU, "07:31:30", 1.73, 8 + 39 / 60)
+result = plan(split_items, [cool_down, main_run], THU, metres=split_metres)
+got = row(result, 901)
+check("12.5 km and a 1.7 km cool-down are 14.2 of 15.4 km, done, and nothing is extra",
+      got["completion"] == "done" and got["actual_km"] == 14.24 and not extras(result), str((got, extras(result))))
+check("no 'add 2 km to Sunday' any more", not got.get("followup_offer"))
+check("it opens the main run, at the main run's pace", got["activity_id"] == 9002 and got["actual_pace"].startswith("4:23"),
+      str(got.get("actual_pace")))
+check("the week's km are the same as ever", next(w for w in result["weeks"] if w["sessions"])["run_km"] == 14.2)
+card_ = app._row(got, THU, None)
+check("the row: as planned, 14.2 of 15.4 km, '2 runs counted together'", card_["outcome"] == "on"
+      and card_["of_line"] == "14.2 of 15.4 km" and card_["match_line"] == "2 runs counted together", str(card_))
+check("Change can take the cool-down out", card_["parts"] == [{"activity_id": "9003", "label": "Take out the 1.7 km run at 07:31"}],
+      str(card_.get("parts")))
+result = plan(split_items, [cool_down, main_run], THU, metres=split_metres, matching_ctx={"choices": {"9003": "extra"}})
+check("and then it's as it was: Short, and an extra run", row(result, 901)["completion"] == "partial"
+      and [x["matched"] for x in extras(result)] == ["user_extra"], str(extras(result)))
+result = plan(split_items, [cool_down, main_run], THU, metres=split_metres, matching_ctx={"choices": {"9002": "902"}})
+check("counted as Sunday's by hand, the cool-down goes with it", row(result, 902)["actual_km"] == 14.24
+      and row(result, 901)["status"] == "today" and not extras(result), str(extras(result)))
+
+EASY10, EASY5 = [item(911, THU, "Easy 10 km", 93), item(912, FRI, "Easy 5 km", 94)], {93: 10000, 94: 5000}
+
+
+def shape(acts, items_=EASY10, metres_=EASY5, today=THU, **kw):
+    r = plan(items_, acts, today, metres=metres_, **kw)
+    return ({s["schedule_id"]: s.get("actual_km") for w in r["weeks"] for s in w["sessions"] if s["status"].startswith("done")},
+            sorted(x["actual_km"] for x in extras(r)))
+
+
+def pair(gap: float, a: float = 5.0, b: float = 5.0) -> list[dict]:
+    start = 7 * 60 + a * 6 + gap
+    return [at(1, THU, "07:00:00", a, a * 6), at(2, THU, f"{int(start // 60):02d}:{int(start % 60):02d}:00", b, b * 6)]
+
+
+check("10 km saved as 5 + 5 is today's 10, and tomorrow's 5 stays ahead", shape(pair(3)) == ({911: 10.0}, []), str(shape(pair(3))))
+check("two hours apart still counts", shape(pair(120)) == ({911: 10.0}, []), str(shape(pair(120))))
+got = shape(pair(121, b=2.0))
+check("a minute more doesn't: two runs", got == ({911: 5.0}, [2.0]), str(got))
+thirds = [at(1, THU, "07:00:00", 3.3, 20), at(2, THU, "07:25:00", 3.3, 20), at(3, THU, "07:50:00", 3.4, 20)]
+check("saved in three thirds, it's done", shape(thirds) == ({911: 10.0}, []), str(shape(thirds)))
+paused = [at(1, THU, "07:00:00", 5.0, 30, elapsedDuration=30 * 60 + 100 * 60), at(2, THU, "10:00:00", 5.0, 30)]
+check("the break is from when the watch stopped, pauses included", shape(paused) == ({911: 10.0}, []), str(shape(paused)))
+two_devices = [at(1, THU, "07:00:00", 6.0, 36), at(2, THU, "07:00:20", 6.0, 36)]
+check("the same run from two devices is never added up", shape(two_devices)[0].get(911) == 6.0, str(shape(two_devices)))
+got = shape([at(1, THU, "07:00:00", 10.0, 60), at(2, THU, "08:10:00", 5.0, 30)])
+check("a whole session, then a run of its own size: not a cool-down, so they stay two", got[0].get(911) == 10.0, str(got))
+r = plan(EASY10, [at(1, THU, "07:00:00", 10.0, 60), at(2, THU, "08:10:00", 2.0, 12)], THU, metres=EASY5)
+c = app._row(row(r, 911), THU, None)
+check("a cool-down past the plan's distance never makes it Over", c["outcome"] == "on" and c["out_tone"] == "neutral"
+      and c["of_line"] == "12 of 10 km", str(c))
+r = plan(EASY10, [at(1, THU, "07:00:00", 13.0, 78), at(2, THU, "08:20:00", 1.0, 6)], THU, metres=EASY5)
+check("a main run that was itself over still is", app._row(row(r, 911), THU, None)["outcome"] == "over")
+double = [item(921, THU, "Easy 8 km", 95), item(922, THU, "Easy 4 km", 96)]
+got = shape(pair(60, 8.0, 4.0), double, {95: 8000, 96: 4000})
+check("two runs planned that day: each is its own", got == ({921: 8.0, 922: 4.0}, []), str(got))
+got = shape([at(1, THU, "09:00:00", 2.0, 12), at(2, THU, "09:30:00", 21.3, 82)], [item(931, THU, "Battersea Half Marathon race", 97)], {97: 21100})
+check("a race keeps its own distance", got == ({931: 21.3}, [2.0]), str(got))
+got = shape([at(1, THU, "07:00:00", 6.0, 36), at(2, THU, "07:40:00", 5.0, 30, "Easy 5 km")])
+check("started from tomorrow's workout: not added to today's", got[0].get(911) != 11.0, str(got))
+got = shape(pair(3), [item(941, WED, "Easy 10 km", 93)], {93: 10000})
+check("on a free day it catches up yesterday's 10", got == ({941: 10.0}, []), str(got))
+got = shape(pair(3, 5.0, 1.0), [item(942, SAT, "Easy 5 km", 94)], {94: 5000})
+check("added up it fits, or each is looked at by itself", got[0].get(942) in (5.0, 6.0), str(got))
+got = shape(pair(3, 5.0, 3.0), [item(942, SAT, "Easy 5 km", 94)], {94: 5000})
+check("added up it fits nothing: each is looked at by itself", got == ({942: 5.0}, [3.0]), str(got))
+
 print("\nundo puts the plan and the watch back")
 user_token = "tok-bart-0123456789"
 store.save_user("b***@example.com", "blob", user_token, email_hash="fp-bart")

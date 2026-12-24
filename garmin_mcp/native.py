@@ -1915,6 +1915,9 @@ def _match_fields(s: Mapping[str, Any], today: date) -> dict[str, Any]:
         out["matchLine"] = m["match_line"]
     if m.get("match_aid"):
         out["matchAid"] = str(m["match_aid"])
+    if m.get("parts"):
+        # A session saved as several recordings (Dec 24): the ones Change can take out of it.
+        out["matchParts"] = [{"aid": p["activity_id"], "label": p["label"]} for p in m["parts"]]
     if m.get("decided"):
         out["decided"] = m["decided"]
     if m.get("from_note"):

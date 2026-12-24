@@ -254,7 +254,7 @@ def partial_of(session: Mapping[str, Any] | None, workout: Mapping[str, Any] | N
 # -- what it counts for ---------------------------------------------------------------
 
 def effect(plan: Mapping[str, Any], row: Mapping[str, Any] | None, today: date,
-           partial: Mapping[str, Any] | None = None) -> dict[str, Any]:
+           partial: Mapping[str, Any] | None = None, part_of: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """What the run counts for: done on the plan (and what is next), a part of a session the plan
     still shows as not done, or not on the plan."""
     from . import app as app_mod
@@ -263,6 +263,10 @@ def effect(plan: Mapping[str, Any], row: Mapping[str, Any] | None, today: date,
         return {"head": "Part of the session",
                 "sub": f"Covered {partial['ran_km']:g} of {partial['planned_km']:g} km of {app_mod._display(partial['name'])}. "
                        "The plan still shows it as not done."}
+    if not row and part_of:
+        return {"head": "Part of the session",
+                "sub": f"Counted with your other {'run' if len(part_of['match']['runs']) == 2 else 'runs'} "
+                       f"that day as {app_mod._display(part_of.get('name'))}."}
     if not row:
         return {"head": "Not on the plan", "sub": "It counts toward this week's distance. Nothing on the plan changes."}
     status = str(row.get("status") or "")
@@ -396,6 +400,9 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
     activity = None if isinstance(activity, Exception) else activity
     sessions = app_mod._sessions(plan)
     row = next((s for s in sessions if s.get("activity_id") == activity_id), None)
+    # A cool-down recorded on its own counts with its session, whose own run is another recording (Dec 24).
+    part_of = None if row else next((s for s in sessions if any(
+        str(r.get("activity_id")) == str(activity_id) for r in (s.get("match") or {}).get("runs") or [])), None)
     if app_mod._is_ride(activity):
         # Nov 15: a ride opened as a run (pace, "Km by km", an easy-running
         # verdict against runs). A ride reads in its own terms.
@@ -503,7 +510,7 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
         when = f"{app_mod._short_date(started.date())} · {started.strftime('%H:%M')}"
     kicker = (f"{app_mod._short_date(started.date()).upper()} · {started.strftime('%H:%M')}" if started else "") + f" · {t['type_label'].upper()}"
     # A run Garmin gave no laps for has nothing to count: no "Counts as done" for it.
-    done = effect(plan, row, today or clock.today(), partial) if laps_in else None
+    done = effect(plan, row, today or clock.today(), partial, part_of) if laps_in else None
     share = (details.get("share_image") or {}).get("url")
     verdict = result.get("verdict")
     return drop_empty({

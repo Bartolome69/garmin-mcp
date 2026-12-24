@@ -1212,6 +1212,13 @@ def _range(monday: date) -> str:
 ON_TARGET = 0.10
 
 
+def _share_run(planned: Any, actual: Any, over_km: Any = None) -> float:
+    """How much of the plan was run. A warm-up or cool-down recorded on its own (Dec 24) fills a
+    session up but never takes it past its plan: over_km is what the session's own running came to."""
+    share = float(actual) / float(planned)
+    return share if over_km is None or share <= 1 else max(1.0, float(over_km) / float(planned))
+
+
 def _outcome(s: Mapping[str, Any], done: bool, status: str) -> str | None:
     """How a session went against its plan: on target, over, short or missed. None while it's ahead."""
     if status == "missed":
@@ -1222,7 +1229,7 @@ def _outcome(s: Mapping[str, Any], done: bool, status: str) -> str | None:
     if not planned or not actual:
         # Strength, or a run with no planned distance: done is done.
         return "on"
-    share = float(actual) / float(planned)
+    share = _share_run(planned, actual, (s.get("match") or {}).get("over_km"))
     return "over" if share > 1 + ON_TARGET else "short" if share < 1 - ON_TARGET else "on"
 
 
@@ -1342,13 +1349,19 @@ def _tone(m: Mapping[str, Any]) -> str | None:
     planned, actual = m.get("planned_km"), m.get("actual_km")
     if not planned or not actual:
         return None
-    return "neutral" if abs(float(actual) / float(planned) - 1) <= TONE_WITHIN else "amber"
+    return "neutral" if abs(_share_run(planned, actual, m.get("over_km")) - 1) <= TONE_WITHIN else "amber"
 
 
 def _short_name(s: Mapping[str, Any]) -> str:
     """"long run", "easy run": a session by its kind, short enough for one line; its name otherwise."""
     kind = str(s.get("type") or "")
     return f"{kind} run" if kind in ("long", "easy", "recovery") else _display(s.get("name"))
+
+
+def _part_label(r: Mapping[str, Any]) -> str:
+    """One recording of a session, in the Change menu: "Take out the 1.7 km run at 07:31"."""
+    size = f"{_km(r['km'])} km" if r.get("km") else f"{round(float(r.get('seconds') or 0) / 60)} min"
+    return f"Take out the {size} run" + (f" at {r['at']}" if r.get("at") else "")
 
 
 def _match_view(s: Mapping[str, Any], today: date) -> dict[str, Any]:
@@ -1391,6 +1404,14 @@ def _match_view(s: Mapping[str, Any], today: date) -> dict[str, Any]:
             line = moved_from or f"Run on {_dayname(date.fromisoformat(s['done_on']))}"
         elif reason == "ambiguous":
             line = f"Best fit of {m.get('candidates')} sessions" + (f" · {moved_from.lower()}" if moved_from else "")
+        runs = m.get("runs") or []
+        if runs:
+            # Dec 24: a session saved as several recordings. Said on its own, or after what else there is to say.
+            line = f"{line} · {len(runs)} runs" if line else f"{len(runs)} runs counted together"
+            reason = reason or "joined"
+            # The others can be taken out of it, from the Change menu: the longest is the session's own run.
+            out["parts"] = [{"activity_id": str(r["activity_id"]), "label": _part_label(r)} for r in runs
+                            if r.get("activity_id") and str(r["activity_id"]) != str(m.get("activity_id"))]
         if line:
             out["match_line"] = line
             out["line_reason"] = reason

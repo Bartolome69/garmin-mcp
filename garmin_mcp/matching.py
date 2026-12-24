@@ -202,7 +202,7 @@ def reopen(user_token: str, schedule_id: Any) -> dict[str, Any] | None:
 # type, nothing decided: the tick, the Over or Short tag and "7.8 of 12 km"
 # say it all, so no line. Shared by the view and activity_matched, so the
 # event counts exactly the lines people see.
-LINE_REASONS = ("moved", "ambiguous", "extra", "user_decision")
+LINE_REASONS = ("moved", "ambiguous", "extra", "user_decision", "joined")
 MOVED_REASONS = ("missed_catchup", "forward_pull")
 
 
@@ -224,6 +224,8 @@ def line_reason(row: Mapping[str, Any]) -> str | None:
         return "moved"
     if (m.get("candidates") or 1) > 1:
         return "ambiguous"
+    if m.get("runs"):
+        return "joined"
     return None
 
 
@@ -302,7 +304,8 @@ def record(ctx: Mapping[str, Any], result: Mapping[str, Any]) -> None:
             shown = line_reason(s)
             # A decision about the rest is a new line, so it's a new event (Nov 27).
             mark = (f"m:{m.get('activity_id')}:{s.get('schedule_id')}:{m.get('reason')}:{s.get('completion')}"
-                    + (f":{s['followup']}" if s.get("followup") else ""))
+                    + (f":{s['followup']}" if s.get("followup") else "")
+                    + (f":{len(m['runs'])} runs" if m.get("runs") else ""))
             if mark in seen:
                 continue
             seen.add(mark)
@@ -315,7 +318,7 @@ def record(ctx: Mapping[str, Any], result: Mapping[str, Any]) -> None:
                     "account": account, "reason": m.get("reason"), "completion": s.get("completion"),
                     "ratio": m.get("ratio"), "moved_days": m.get("moved_days") or 0,
                     "fixed_day": bool(s.get("fixed_day")), "session_type": s.get("type"),
-                    "candidates": m.get("candidates") or 1, "line_shown": shown or "none"})
+                    "candidates": m.get("candidates") or 1, "runs": len(m.get("runs") or ()) or 1, "line_shown": shown or "none"})
         for x in week.get("extra") or []:
             if x.get("question"):
                 mark = f"q:{x.get('activity_id')}"
