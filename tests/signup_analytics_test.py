@@ -105,8 +105,13 @@ def garmin_steps(claude_id: str) -> None:
           c.get(f"/connect/pick/nokia?flow={q}").status_code == 404 and len(since(mark, "watch_picked")) == 1)
 
     mark = len(SENT)
-    page = c.get(f"/connect?flow={q}&pick=1").text
-    r = c.get(f"/connect/pick/suunto?flow={q}")
+    # Only Polar's own sign-up on: every Intervals.icu device is still to come.
+    signups, watch_picker._signups = watch_picker._signups, lambda request, flow: {"polar": True}
+    try:
+        page = c.get(f"/connect?flow={q}&pick=1").text
+        r = c.get(f"/connect/pick/suunto?flow={q}")
+    finally:
+        watch_picker._signups = signups
     p = props(mark, "watch_picked")
     check("a device that isn't open: I want this on the list, counted as coming_soon, and a page that says so",
           "I want this" in page and "Coming soon" in page and r.status_code == 200 and "Suunto isn&rsquo;t open yet" in r.text
@@ -147,7 +152,11 @@ def garmin_steps(claude_id: str) -> None:
               p.get("watch") == watch and p.get("picked_from") == "app", json.dumps(p)[:300])
     known.cookies.set(watch_picker.WATCH_COOKIE, "suunto")
     mark = len(SENT)
-    known.get(f"/connect?flow={quote(flow2)}")
+    signups, watch_picker._signups = watch_picker._signups, lambda request, flow: {"polar": True}
+    try:
+        known.get(f"/connect?flow={quote(flow2)}")
+    finally:
+        watch_picker._signups = signups
     check("a Suunto owner shown the list because Suunto isn't on: the list says suunto, no pick",
           props(mark, "watch_picker_shown").get("watch") == "suunto" and not since(mark, "watch_picked"))
 

@@ -195,7 +195,7 @@ class ProviderSignup:
     # the switch that sends planned workouts on to the watch, when it's off.
     watch_step: Callable[[dict, str], str | None] | None = None
     # (credentials, request, flow) -> (words, button label, button href) when a new account
-    # shouldn't be made this way (Intervals.icu: a Garmin or Suunto owner, who has a better route).
+    # shouldn't be made this way (Intervals.icu: a Garmin owner, who has a better route).
     refuse_new: Callable[[dict, Request, str], tuple[str, str, str] | None] | None = None
     _consents: dict[str, float] = field(default_factory=lambda: BoundedDict(2000))
 
