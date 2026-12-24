@@ -422,6 +422,12 @@ def person(client: TestClient, email: str) -> tuple[str, dict]:
     return user_token, {"Authorization": f"Bearer {token}"}
 
 
+def forget_plans() -> None:
+    """Drop what each signed-in runner's session remembers, after the demo calendar is changed or put back by hand.
+    server.session is the local session here, outside a request, so forgetting that one left their plan as it was."""
+    for held in list(hosted._SESSIONS.values()):
+        held.forget()
+
 
 def grounding_checks() -> None:
     """Dec 16: Coach gave a readiness score, then "I need to correct my earlier message" with a lower one; offered to move a
@@ -1076,7 +1082,7 @@ def change_day_checks(client: Any, bart: dict[str, str]) -> None:
     finally:
         server.schedule_workout, server.get_session = faked
         DEMO.scheduled = before
-        server.session.forget()
+        forget_plans()
 
 
 def changed_card_checks(client: Any, bart: dict[str, str], day: str) -> None:
@@ -1184,7 +1190,7 @@ def several_checks(client: Any, bart: dict[str, str]) -> None:
     finally:
         server.schedule_workout, server.get_session = faked
         DEMO.scheduled = before
-        server.session.forget()
+        forget_plans()
 
 
 def _several_checks(client: Any, bart: dict[str, str]) -> None:
@@ -1353,7 +1359,7 @@ def direct_checks(client: Any, bart: dict[str, str]) -> None:
     finally:
         server.schedule_workout, server.get_session = faked
         DEMO.scheduled = before
-        server.session.forget()
+        forget_plans()
 
 
 def _direct_checks(client: Any, bart: dict[str, str]) -> None:
@@ -1509,7 +1515,7 @@ def _direct_checks(client: Any, bart: dict[str, str]) -> None:
     made = of(got, "made")
     new = [x for x in DEMO.scheduled if (x["date"], x["workoutId"]) in set(calendar()) - set(held)]
     DEMO.scheduled.remove(new[0])
-    server.session.forget()
+    forget_plans()
     gone = calendar()
     r = act(made[-1]["id"])
     check("a session changed since is left alone", r.status_code == 409 and "isn't where I put it" in r.json()["error"] and r.json()["undo"] is False
