@@ -3028,7 +3028,7 @@ def native_launch_checks(client, ios: dict) -> None:
               r.status_code == 200 and len(got) == before + 1 and all(p.get(k) == v for k, v in props.items())
               and p.get("source") == "native" and p.get("platform") == "ios" and p.get("app_version") == "1.4.0", f"{r.status_code} {p}")
         check(f"{name} drops whatever else came with it", not ({"text", "pace", "name"} & set(p))
-              and "knee" not in json.dumps(got[-1]) and "5:10" not in json.dumps(got[-1]), str(p))
+              and "knee" not in json.dumps(p) and "5:10" not in json.dumps(p), str(p))  # p, not the event: its timestamp can hold 5:10
     before = len(SENT)
     for body in ({"name": "native_paywall_shown", "properties": {}},
                  {"name": "native_screen_viewed", "properties": {"screen": "settings"}},
