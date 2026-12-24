@@ -23,6 +23,8 @@ export type Row = {
   compact?: true;
   /** Off its target: drawn in amber, with miss_text beside it. Never red. */
   soft?: true;
+  /** Recorded on its own (a cool-down saved as another run): the run this row opens. */
+  activity_id?: string;
   miss?: 'slow' | 'quick' | 'high';
   miss_text?: string;                 // "3 s/km slower than range"
   colour?: RunColour;
@@ -126,6 +128,8 @@ export type RunDetail = {
   date?: string;
   name: string;
   planned_line?: string;
+  /** A session saved as several runs: how it was counted, and the other runs, each with its own screen. */
+  outing?: { text: string; runs: { activity_id: string; text: string }[] };
   /** The server's word for the session: threshold, sub, intervals, long, easy, race, ... */
   type: string;
   type_label: string;                 // "Quality"

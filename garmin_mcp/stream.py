@@ -60,6 +60,24 @@ def parse_stream(details: Any) -> dict[str, list[float | None]]:
     return columns
 
 
+def join(parts: Sequence[tuple[Any, float, float]]) -> dict[str, Any] | None:
+    """Several recordings of one session as one, in Garmin's own shape (Dec 24): each given with the metres and
+    seconds of its laps, so the next starts where they end. None when any of them has no recording to join."""
+    keys = ("sumDistance", "sumDuration", "directHeartRate")
+    rows: list[dict[str, Any]] = []
+    metres = seconds = 0.0
+    for details, lap_metres, lap_seconds in parts:
+        columns = parse_stream(details)
+        distance, clock = columns.get("sumDistance"), columns.get("sumDuration") or columns.get("sumElapsedDuration")
+        if not distance or not clock:
+            return None
+        heart = columns.get("directHeartRate") or [None] * len(distance)
+        rows += [{"metrics": [None if d is None else d + metres, None if t is None else t + seconds, h]}
+                 for d, t, h in zip(distance, clock, heart)]
+        metres, seconds = metres + lap_metres, seconds + lap_seconds
+    return {"metricDescriptors": [{"key": k, "metricsIndex": i} for i, k in enumerate(keys)], "activityDetailMetrics": rows}
+
+
 def _mean(values: Sequence[float | None]) -> float | None:
     present = [v for v in values if v is not None]
     return sum(present) / len(present) if present else None

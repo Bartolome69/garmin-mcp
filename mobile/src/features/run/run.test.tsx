@@ -635,3 +635,41 @@ describe(`How did that feel? on Run detail (Dec 18), ${os}`, () => {
     expect(screen.queryByTestId('feel')).toBeNull();
   });
 });
+
+describe('a session saved as two runs (Dec 24)', () => {
+  const two = (): RunDetail => {
+    const d = CASES.sharpener_4x1km;
+    return {
+      ...d, outing: { text: '2 runs counted together', runs: [{ activity_id: '5003', text: '07:46 · 2.0 km' }] },
+      planned_and_run: d.planned_and_run!.map((r) => (r.label === 'Cool down' ? { ...r, activity_id: '5003' } : r)),
+    };
+  };
+  const open = async (d: RunDetail) => {
+    const onOpen = jest.fn();
+    const utils = await render(<ThemeProvider><RunView res={of(d)} coach={false} onAsk={jest.fn()} onOpen={onOpen} /></ThemeProvider>);
+    return { ...utils, onOpen };
+  };
+
+  it('says so under the title, and the other run opens', async () => {
+    const { onOpen, toJSON } = await open(two());
+    expect(within(screen.getByTestId('outing')).getByText('2 runs counted together')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('outing-5003'));
+    expect(onOpen).toHaveBeenCalledWith('5003');
+    expect(smallTargets(toJSON())).toEqual([]);
+    expect(unnamed(a11yElements(toJSON()))).toEqual([]);
+  });
+
+  it('the cool-down row is a button that opens its run; the other rows are not', async () => {
+    const { onOpen } = await open(two());
+    const steps = within(screen.getByTestId('steps'));
+    expect(steps.getAllByRole('button')).toHaveLength(1);
+    await fireEvent.press(steps.getByRole('button', { name: /^Cool down/ }));
+    expect(onOpen).toHaveBeenCalledWith('5003');
+  });
+
+  it('a run saved once has neither', async () => {
+    await open(CASES.sharpener_4x1km);
+    expect(screen.queryByTestId('outing')).toBeNull();
+    expect(within(screen.getByTestId('steps')).queryAllByRole('button')).toHaveLength(0);
+  });
+});

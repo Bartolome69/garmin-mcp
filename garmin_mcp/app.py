@@ -668,7 +668,8 @@ async def _done_today(plan: Mapping[str, Any], today: date) -> dict[str, Any] | 
         return_exceptions=True)
     short = None
     if not isinstance(laps, Exception):
-        result = analysis.analyse(None if isinstance(workout, Exception) else workout, laps, s.get("type"))
+        result = analysis.analyse(None if isinstance(workout, Exception) else workout, laps, s.get("type"),
+                                  **run_detail.listed_runs(s))
         short = result.get("short")
     started = str(((activity if isinstance(activity, dict) else {}).get("summaryDTO") or {}).get("startTimeLocal") or "")
     at = started[11:16] if len(started) >= 16 else None

@@ -21,6 +21,7 @@ snapshot tests and sample data are generated from.
 
 from __future__ import annotations
 
+import base64
 import copy
 import json
 import os
@@ -322,6 +323,139 @@ check("no-heart-rate run: three tiles, no heart rate anywhere, a verdict with no
       and [i["kind"] for i in s5["insights"]] == ["evenness"]
       and s5["compare"]["text"] == "3:50 vs 3:52 on 25 Nov: quicker" and "hr" not in s5["compare"]
       and "hr" not in s5["compare"]["this"] and "hr" not in s5["compare"]["before"], str(s5.get("compare")))
+
+# -- a session saved as several recordings (Dec 24) --------------------------------------------
+
+print("A session saved as several recordings")
+os.environ["GARMIN_MCP_MATCH_V2"] = "all"
+COOL = 5003
+
+
+def cool_down_apart(data: dict[str, Any], cut: int = 1, cool_laps: Any = None, recording: bool = True) -> None:
+    """The sharpener saved after its last recovery (cut 1) or its last rep (cut 2), its cool-down a run of its own."""
+    main = next(a for a in data["activities"] if a["activityId"] == 5002)
+    cool = copy.deepcopy(main)
+    laps = cool_laps or [{**main["laps"][-1], "lapIndex": 1, "intensityType": "INTERVAL"}]
+    cool.update(activityId=COOL, activityName="Running", startTimeLocal="2026-12-01 07:46:00", averageHR=138, laps=laps,
+                distance=sum(l["distance"] for l in laps), duration=sum(l["duration"] for l in laps),
+                recording={"segments": main["recording"]["segments"][-1:]} if recording else None)
+    cool.pop("workoutId", None)
+    gone = main["laps"][-cut:]
+    main["laps"] = main["laps"][:-cut]
+    main["recording"]["segments"] = main["recording"]["segments"][:-cut]
+    main["distance"] -= sum(l["distance"] for l in gone)
+    main["duration"] -= sum(l["duration"] for l in gone)
+    data["activities"].append(cool)
+
+
+world = opened("sharpener_4x1km", cool_down_apart)
+j, part = world.run(), world.run(COOL)
+native_j = world.native().json()["detail"]
+cool_row = j["planned_and_run"][-1]
+check("the page is the whole session: the same numbers, chart and splits as when it was one recording",
+      all(j.get(k) == s1.get(k) for k in ("stats", "verdict", "insights", "compare", "km", "seconds", "splits", "chart", "effect"))
+      and "completion" not in j, [k for k in s1 if j.get(k) != s1[k]])
+check("the cool-down row is what was run, and opens that run; no other row opens anything",
+      {k: v for k, v in cool_row.items() if k != "activity_id"} == s1["planned_and_run"][-1] and cool_row["activity_id"] == str(COOL)
+      and not any("activity_id" in r for r in j["planned_and_run"][:-1]), str(cool_row))
+check("it says so under the title, with the other run", j["outing"] == {
+    "text": "2 runs counted together", "runs": [{"activity_id": str(COOL), "text": "07:46 · 2.0 km"}]}, str(j.get("outing")))
+check("the phone app is sent the same", all(native_j.get(k) == j.get(k) for k in ("stats", "planned_and_run", "outing", "splits")))
+card = json.loads(base64.urlsafe_b64decode(j["share_url"].split("#")[-1] + "=="))
+check("the shared card is of the whole session", card["f"][:2] == [["8.8", "km"], ["42:49", "time"]] and len(card["l"]) == 10, str(card["f"]))
+check("the cool-down's own page says what it was part of, and links back",
+      part["effect"]["head"] == "Part of the session" and part["stats"][0]["v"] == "2.0"
+      and part["outing"] == {"text": "Counted together with", "runs": [{"activity_id": "5002", "text": "Sharpener 4 × 1 km"}]},
+      str(part.get("outing")))
+check("nothing reads as NaN or 0:00", sensible(j) and sensible(part))
+
+mi = opened("sharpener_4x1km", cool_down_apart, miles=True).run()
+check("in miles, the other run is too", mi["outing"]["runs"][0]["text"] == "07:46 · 1.2 mi" and mi["stats"][0]["v"] == "5.4", str(mi["outing"]))
+
+short_mi = opened("sharpener_4x1km", lambda d: cool_down_apart(
+    d, cool_laps=[{"distance": 1610.0, "duration": 540.0, "intensityType": "ACTIVE", "averageHR": 130}]), miles=True).run()
+check("a cool-down shorter than planned says so, in the person's own unit", short_mi["planned_and_run"][-1]["note"] == "1 of 1.2 mi",
+      str(short_mi["planned_and_run"][-1]))
+
+early = opened("sharpener_4x1km", lambda d: cool_down_apart(d, cut=2)).run()
+check("saved on the last rep, before its recovery: the cool-down is still the cool-down, not the recovery",
+      early["planned_and_run"][-1]["label"] == "Cool down" and early["planned_and_run"][-1]["pace"] == "5:25"
+      and early["stats"][0]["v"] == "8.6" and "completion" not in early, str(early["planned_and_run"][-2:]))
+
+km_laps = [{"lapIndex": 1, "intensityType": "ACTIVE", "distance": 1000.0, "duration": 330.0, "averageHR": 138},
+           {"lapIndex": 2, "intensityType": "ACTIVE", "distance": 700.0, "duration": 231.0, "averageHR": 134}]
+lapped = opened("sharpener_4x1km", lambda d: cool_down_apart(d, cool_laps=km_laps, recording=False)).run()
+check("a cool-down the watch lapped by the km is one row, and a run with no recording still counts",
+      [r["label"] for r in lapped["planned_and_run"]][-2:] == ["Recovery", "Cool down"] and lapped["planned_and_run"][-1]["hr"] == 136
+      and lapped["planned_and_run"][-1]["note"] == "1.7 of 2 km"
+      and lapped["stats"][0]["v"] == "8.5" and lapped["splits"], str(lapped["planned_and_run"][-1]))
+
+
+def unreadable(data: dict[str, Any]) -> None:
+    cool_down_apart(data)
+    data["activities"][-1]["laps"] = None
+
+
+lost = opened("sharpener_4x1km", unreadable).run()
+check("a cool-down whose laps can't be read still counts, from the match's own figures",
+      lost["stats"][0]["v"] == "8.8" and lost["planned_and_run"][-1]["pace"] == "5:25" and "hr" not in lost["planned_and_run"][-1],
+      str(lost["planned_and_run"][-1]))
+
+
+def lap(metres: float, seconds: float, mark: str = "", hr: int = 140) -> dict[str, Any]:
+    return {"distance": metres, "duration": seconds, "intensityType": mark, "averageHR": hr}
+
+
+def step(kind: str, metres: float) -> dict[str, Any]:
+    return {"type": "ExecutableStepDTO", "stepType": {"stepTypeKey": kind}, "endCondition": {"conditionTypeKey": "distance"},
+            "endConditionValue": metres}
+
+
+def session(*steps: Any) -> dict[str, Any]:
+    return {"workoutSegments": [{"workoutSteps": [{**s, "stepOrder": i} for i, s in enumerate(steps, 1)]}]}
+
+
+REPS = session(step("warmup", 2000), {"type": "RepeatGroupDTO", "numberOfIterations": 4,
+                                      "workoutSteps": [{**step("interval", 1000), "stepOrder": 1}, {**step("recovery", 200), "stepOrder": 2}]},
+               step("cooldown", 2000))
+WARM, REP, JOG = lap(2000, 660, "WARMUP"), lap(1000, 230, "INTERVAL"), lap(200, 90, "RECOVERY")
+
+
+def rows_of(workout: Any, main: list[Any], kind: str = "threshold", before: Any = (), after: Any = ()) -> tuple[dict[str, Any], list[Any]]:
+    got = analysis.analyse(workout, main, kind, before=[analysis.other_laps(x, 1) for x in before],
+                           after=[analysis.other_laps(x, 2) for x in after])
+    return got, [(r["label"], r.get("pace") or r.get("note"), r.get("activity_id")) for r in got.get("planned_and_run") or [] if r["kind"] != "recovery"]
+
+
+got, rows = rows_of(REPS, [REP, JOG] * 4, before=[[lap(1800, 600, "INTERVAL")]], after=[[lap(1700, 600, "INTERVAL")]])
+check("a warm-up and a cool-down both saved apart are both their own rows, and the reps are untouched",
+      [r[0] for r in rows] == ["Warm up", "Rep 1", "Rep 2", "Rep 3", "Rep 4", "Cool down"] and (rows[0][2], rows[-1][2]) == ("1", "2")
+      and got["stats"][0]["v"] == "8.3" and got["stats"][2]["v"] == "3:50" and "completion" not in got, str(rows))
+got, rows = rows_of(REPS, [WARM, REP, JOG, REP, JOG], after=[[REP, JOG, REP, JOG, lap(2000, 700, "COOLDOWN")]])
+check("a workout stopped and started again half way: the last reps are the last reps",
+      [(r[0], r[1]) for r in rows[1:5]] == [(f"Rep {n}", "3:50") for n in (1, 2, 3, 4)] and rows[-1] == ("Cool down", "5:50", "2"), str(rows))
+got, rows = rows_of(REPS, [WARM, REP, JOG, REP, JOG], after=[[lap(1000, 360, "ACTIVE"), lap(700, 250, "ACTIVE")]])
+check("two reps, then a jog home: the jog is the cool-down and never a slow rep 3",
+      [r[1] for r in rows if r[0] in ("Rep 3", "Rep 4")] == ["Not run", "Not run"] and rows[-1][0] == "Cool down" and rows[-1][2] == "2"
+      and got["completion"]["reps_done"] == 2, str(rows))
+got, rows = rows_of(REPS, [WARM, *[REP, JOG] * 4, lap(2000, 700, "COOLDOWN")], after=[[lap(1500, 520, "INTERVAL")]])
+check("a jog after a session that had its cool-down is run on after it, not against a target",
+      rows[-2][0] == "Cool down" and rows[-1][0] == "Ran on" and rows[-1][2] == "2" and got["stats"][0]["v"] == "10.3", str(rows))
+got, rows = rows_of(REPS, [WARM, *[REP, JOG] * 4, lap(2000, 700, "COOLDOWN")], before=[[lap(1500, 520, "INTERVAL")]])
+check("a jog before a session that had its warm-up is a line of its own", rows[0] == ("Also run", "5:47", "1") and rows[1][0] == "Warm up", str(rows))
+EASY = session(step("interval", 10000))
+for name, where in (("after", "after"), ("before", "before")):
+    got, rows = rows_of(EASY, [lap(5000, 1650, "INTERVAL")], "easy", **{where: [[lap(5000, 1700, "INTERVAL")]]})
+    check(f"an easy 10 km run as 5 and 5 ({name}): one row of all of it",
+          len(rows) == 1 and got["stats"][0]["v"] == "10.0" and got["stats"][2]["v"] == "5:35" and "extra" not in got, str(rows))
+got, rows = rows_of(None, [lap(5000, 1650)], "easy", after=[[lap(1000, 400)]])
+check("with no steps to read, the totals and splits are still the whole session's",
+      got["stats"][0]["v"] == "6.0" and len(got["splits"]) == 6 and not rows, str(got["stats"]))
+same = analysis.analyse(REPS, [WARM, *[REP, JOG] * 4], "threshold")
+check("a session saved once reads exactly as before", same["completion"]["not_run"] == ["Cool down"]
+      and not any("activity_id" in r for r in same["planned_and_run"]))
+os.environ.pop("GARMIN_MCP_MATCH_V2")
+
 missed_world = opened("missed_session")
 day = missed_world.client.get("/app/api/session/2026-11-30", headers=missed_world.auth).json()
 check("a session with no run at all has no run screen: its day says missed (native keeps its Session screen for it)",

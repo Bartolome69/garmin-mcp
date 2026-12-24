@@ -176,8 +176,11 @@ def _fits(step: Mapping[str, Any], lap: Mapping[str, Any]) -> bool:
 
 def _joined(laps: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """Several laps as one: their distance and time together, heart rate by time."""
+    # Laps of one other recording of the session keep whose they are (outing_pairs).
+    of = {l.get("of") for l in laps}
     return {"metres": sum(l["metres"] for l in laps), "seconds": sum(l["seconds"] for l in laps),
-            "hr": _weighted_hr(laps), "mark": laps[0].get("mark", "")}
+            "hr": _weighted_hr(laps), "mark": laps[0].get("mark", ""),
+            **({"of": laps[0]["of"]} if len(of) == 1 and None not in of else {})}
 
 
 def _take(step: Mapping[str, Any], laps: Sequence[Mapping[str, Any]], i: int
@@ -350,6 +353,74 @@ def pairing(steps: Sequence[dict[str, Any]], laps: Sequence[dict[str, Any]]
                           "note": " ".join(notes)}
 
 
+# -- A session saved as several recordings (Dec 24) -------------------------------------
+# The run saved after the last rep, the cool-down recorded on its own. The main recording is
+# lined up with the steps as any run is; the others are put where they belong around it.
+
+def other_laps(raw_laps: Any, activity_id: Any) -> list[dict[str, Any]]:
+    """Another recording's laps, each saying whose it is. A plain run's laps are marked as work or not
+    by habit of the watch, which says nothing about the step it was: only a recording with recoveries
+    or a warm-up or cool-down of its own keeps its marks."""
+    laps = _laps(raw_laps)
+    keep = _structured(laps)
+    return [{**l, "of": str(activity_id), "mark": l["mark"] if keep else ""} for l in laps]
+
+
+def _structured(laps: Sequence[Mapping[str, Any]]) -> bool:
+    marks = {l.get("mark") for l in laps}
+    return "interval" in marks and bool(marks & {"recovery", "rest", "warmup", "cooldown"})
+
+
+def outing_pairs(steps: Sequence[dict[str, Any]], before: Sequence[Sequence[dict[str, Any]]], lead: Sequence[dict[str, Any]],
+                 after: Sequence[Sequence[dict[str, Any]]]
+                 ) -> tuple[list[tuple[dict[str, Any], dict[str, Any] | None]], list[dict[str, Any]], dict[str, Any]]:
+    """pairing(), for a session saved as several recordings: the main one's laps, and those run before and after it.
+
+    A run before it is the warm-up when the main one started without one; a run after it is the cool-down when the
+    main one stopped before it, or the rest of the reps when it was run as a workout too. Either tops up a step it was
+    cut short of. Anything else is shown as run beside the plan, never against a target.
+    """
+    early = [l for part in before for l in part]
+    head: list[tuple[dict[str, Any], dict[str, Any] | None]] = []
+    if early and len(steps) > 1 and steps[0]["kind"] == "warmup" and lead and not (
+            lead[0]["mark"] == "warmup" or lead[0]["mark"] in ("", "active") and _loose(steps, lead)):
+        pairs, over, alignment = pairing(steps[1:], lead)
+        if pairs:
+            head, early = [(steps[0], _joined(early))], []
+    if not head:
+        pairs, over, alignment = pairing(steps, lead)
+    if not pairs:
+        return pairs, over, alignment
+    pairs, over = list(pairs), list(over)
+
+    def top_up(i: int | None, laps: Sequence[dict[str, Any]]) -> bool:
+        step, lap = pairs[i] if i is not None else (None, None)
+        if lap is None or step.get("rep") or not _nearer(step, [lap], _joined(laps)):
+            return False
+        pairs[i] = (step, _joined([lap, *laps]))
+        return True
+
+    if early:
+        first = next((i for i, (s, _) in enumerate(pairs) if s["kind"] not in (*_RESTING, "extra")), None)
+        if not top_up(first, early):
+            head = [(dict(_EXTRA_STEP), _joined(early))]
+    for laps in after:
+        if not laps:
+            continue
+        running = [i for i, (s, _) in enumerate(pairs) if s["kind"] not in (*_RESTING, "extra")]
+        left = next((i for i in running if pairs[i][1] is None), None)
+        last = running[-1] if running else None
+        rest = _loose([s for s, _ in pairs[left:]], laps) if left is not None and _structured(laps) else None
+        if rest and any(l is not None for s, l in rest[0] if s["kind"] != "extra"):
+            pairs[left:] = rest[0]
+            over += rest[1]
+        elif last is not None and pairs[last][1] is None and pairs[last][0]["kind"] == "cooldown":
+            pairs[last] = (pairs[last][0], _joined(laps))
+        elif over or not top_up(last, laps):
+            over += laps
+    return head + pairs, over, alignment
+
+
 def _stride_steps(pairs: Sequence[tuple[dict[str, Any], dict[str, Any] | None]]) -> list[dict[str, Any]]:
     """The reps that are strides: two or more, each short, in a run that has a
     longer running part as well. Empty when the reps are the session."""
@@ -455,7 +526,11 @@ def _rows(pairs: list[tuple[dict[str, Any], dict[str, Any] | None]], after: list
     for step, lap in pairs:
         if step["kind"] == "extra":
             if lap and lap["seconds"]:
-                rows.append(drop_empty({"label": "Extra lap", "kind": "extra", "compact": True, "note": "Not part of the plan",
+                # A run of its own that counts with the session (Dec 24) isn't a stray lap.
+                own = lap.get("of")
+                rows.append(drop_empty({"label": "Also run" if own else "Extra lap", "kind": "extra", "compact": True,
+                                        "note": step_distance(lap["metres"], km_fmt=".1f") if own else "Not part of the plan",
+                                        "activity_id": own,
                                         "duration": _time(lap["seconds"]),
                                         "pace": pace(lap["seconds"] / lap["metres"] * 1000) if lap["metres"] else None,
                                         "hr": round(lap["hr"]) if lap.get("hr") else None}))
@@ -485,6 +560,11 @@ def _rows(pairs: list[tuple[dict[str, Any], dict[str, Any] | None]], after: list
             continue
         note, way = _miss(step["target"], lap)
         planned = step["amount"] or f"{lap['metres'] / 1000:.1f} km"
+        if lap.get("of") and step.get("metres") and abs(lap["metres"] - step["metres"]) > step["metres"] * 0.05:
+            # A cool-down saved on its own is rarely the planned length: what was run of it (Dec 24).
+            ran = step_distance(lap["metres"], km_fmt=".1f")
+            same = ran.split()[-1] == planned.split()[-1]
+            planned = f"{ran.split()[0] if same else ran} of {planned}"
         rows.append(drop_empty({
             "label": label,
             "kind": step["kind"],
@@ -499,6 +579,8 @@ def _rows(pairs: list[tuple[dict[str, Any], dict[str, Any] | None]], after: list
             "target": _target_text(step["target"]),
             "pace": pace(lap["seconds"] / lap["metres"] * 1000) if lap["metres"] else None,
             "hr": round(lap["hr"]) if lap.get("hr") else None,
+            # Recorded on its own: the run this row opens (Dec 24).
+            "activity_id": lap.get("of"),
             "_lap": lap,
             "_target": step["target"],
         }))
@@ -511,6 +593,7 @@ def _rows(pairs: list[tuple[dict[str, Any], dict[str, Any] | None]], after: list
             "duration": _time(lap["seconds"]),
             "pace": pace(lap["seconds"] / lap["metres"] * 1000),
             "hr": round(lap["hr"]) if lap.get("hr") else None,
+            "activity_id": lap.get("of"),
         }))
     return rows
 
@@ -955,19 +1038,25 @@ def _mi_row(row: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def analyse(workout: Mapping[str, Any] | None, raw_laps: Any, kind: str | None = None,
-            recording: Any = None, story: bool = False) -> dict[str, Any]:
+            recording: Any = None, story: bool = False, before: Sequence[Sequence[dict[str, Any]]] = (),
+            after: Sequence[Sequence[dict[str, Any]]] = ()) -> dict[str, Any]:
     """The analysis screen's numbers for one run, against its workout when it has one.
 
     With story, also the run screen's chart and its lines on what the run shows
     (run_view), and the figures it's compared on with the last one like it.
+
+    before and after: the laps (other_laps) of the session's other recordings, when it was
+    saved as several (Dec 24). The totals and splits cover them all; recording is then theirs
+    joined (stream.join). The reps are still the reps.
     """
-    laps = _laps(raw_laps)
+    lead = _laps(raw_laps)
+    laps = [l for part in before for l in part] + lead + [l for part in after for l in part]
     total_m = sum(l["metres"] for l in laps)
     total_s = sum(l["seconds"] for l in laps)
     steps = planned_steps(workout) if workout else []
     # How the laps line up with the steps: strictly where they do, looser where a lap was
     # pressed by hand, and not at all where they can't be made to (1 Dec).
-    pairs_, after_, alignment = pairing(steps, laps) if steps and laps else ([], [], None)
+    pairs_, after_, alignment = outing_pairs(steps, before, lead, after) if steps and laps else ([], [], None)
     paired = (pairs_, after_) if pairs_ else None
     rows = _rows(*paired) if paired else []
     # Stride laps go apart in the splits, as one row.

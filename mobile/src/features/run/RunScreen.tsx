@@ -3,7 +3,7 @@
 // the server sent something to share: the run's one-line summary (and its share link). "Ask the coach
 // about this run", the screen's one primary, is there whenever the Coach is on and opens the Coach
 // with the run's question started (the server's, else the app's words for it) and the run as its context.
-import { Stack, useRouter } from 'expo-router';
+import { Stack, usePathname, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Share } from 'react-native';
 
@@ -31,6 +31,7 @@ export function ShareRunButton({ detail, onShare }: { detail?: RunDetail; onShar
 export function RunScreen({ id, fetcher }: { id: string; fetcher?: Parameters<typeof useRun>[1] }) {
   const { flags } = useFlags();
   const router = useRouter();
+  const pathname = usePathname();
   const run = useRun(id, fetcher, flags.coach_enabled);
   // The header shows its edge once the run scrolls under it (owner's list, item 10): the header is the
   // screen's own colour with no shadow, so a card passing under it read as cut off, not scrolled.
@@ -51,10 +52,12 @@ export function RunScreen({ id, fetcher }: { id: string; fetcher?: Parameters<ty
     const day = (detail.when ?? '').split(' ').slice(0, 2).join(' ');
     router.push({ pathname: '/coach', params: { run: id, label: [day, detail.name].filter(Boolean).join(' · '), draft: ask, entry: 'run' } });
   };
+  // Another run of the same session, in this tab's own stack: /plan/run/1 opens /plan/run/2.
+  const onOpen = (other: string) => router.push(`${pathname.slice(0, pathname.lastIndexOf('/'))}/${encodeURIComponent(other)}` as Href);
   return (
     <>
       <Stack.Screen options={{ title: '', headerShadowVisible: scrolled, headerRight: detail && (detail.share_text || detail.share_url) ? () => <ShareRunButton detail={detail} onShare={share} /> : undefined }} />
-      {res ? <RunView res={res} coach={!!ask} onAsk={onAsk} onScrolled={setScrolled} feel={felt.feel && felt.save ? { value: felt.feel, save: felt.save } : null} />
+      {res ? <RunView res={res} coach={!!ask} onAsk={onAsk} onOpen={onOpen} onScrolled={setScrolled} feel={felt.feel && felt.save ? { value: felt.feel, save: felt.save } : null} />
         : <LoadState what="this run" failure={run.failure} provider={run.provider} error={run.error} onRetry={run.refresh} testID="run-missing" />}
     </>
   );

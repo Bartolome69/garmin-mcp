@@ -10,7 +10,7 @@
 // is the server's (model.ts). A section whose data the server left out is not drawn, and a value the run
 // lacks is "—".
 import { useEffect, useRef } from 'react';
-import { ScrollView, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
 import { track } from '../../analytics/analytics';
 import { layout } from '../../theme/calm';
@@ -58,7 +58,24 @@ function statusLine(d: RunDetail): { tone: StatusTone | null; word: string } | n
   return { tone: head === 'Counts as done' ? 'good' : null, word: head };
 }
 
-function Header({ d, take }: { d: RunDetail; take: string | null }) {
+/** A session saved as several runs: "2 runs counted together", then each of the others, opening its own screen. */
+function Outing({ outing, onOpen }: { outing: NonNullable<RunDetail['outing']>; onOpen?: (id: string) => void }) {
+  return (
+    <View testID="outing" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 }}>
+      <Text variant="t12" tone="muted">{outing.text}</Text>
+      {outing.runs.map((r) => (
+        <Pressable key={r.activity_id} testID={`outing-${r.activity_id}`} disabled={!onOpen} accessibilityRole="button" accessibilityLabel={r.text}
+          accessibilityHint="Opens this run" onPress={() => onOpen?.(r.activity_id)}
+          style={({ pressed }) => ({ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 2, opacity: pressed ? 0.6 : 1 })}>
+          <Text variant="t12" weight="semibold" numeric>{r.text}</Text>
+          {onOpen ? <Icon name="chevronRight" size={14} tone="muted" /> : null}
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function Header({ d, take, onOpen }: { d: RunDetail; take: string | null; onOpen?: (id: string) => void }) {
   const line = statusLine(d);
   return (
     <View style={{ gap: 16 }}>
@@ -69,6 +86,7 @@ function Header({ d, take }: { d: RunDetail; take: string | null }) {
         </View>
         <Text variant="t28" accessibilityRole="header">{d.name}</Text>
         {d.planned_line ? <Text variant="t12" tone="muted">{d.planned_line}</Text> : null}
+        {d.outing?.runs.length ? <Outing outing={d.outing} onOpen={onOpen} /> : null}
       </View>
       <View style={{ gap: 4 }}>
         {line?.tone ? <Status testID="run-status" tone={line.tone} word={line.word} />
@@ -106,7 +124,7 @@ export function StatRow({ stats, plans = true }: { stats: Stat[]; plans?: boolea
 const repPlan = (d: RunDetail): string | null =>
   d.chart?.band?.kind === 'pace' && d.chart.band.text ? `${d.chart.band.text} ${d.pace_unit ?? '/km'}` : null;
 
-function Detail({ d, coach, onAsk, feel }: { d: RunDetail; coach: boolean; onAsk: () => void; feel?: FeelProps | null }) {
+function Detail({ d, coach, onAsk, feel, onOpen }: { d: RunDetail; coach: boolean; onAsk: () => void; feel?: FeelProps | null; onOpen?: (id: string) => void }) {
   const view = d.view ?? (d.planned_and_run ? 'steps' : 'plain');
   const chart = d.chart?.mode === 'steps' && (d.chart.parts?.length ?? 0) >= 2 ? d.chart : null;
   const rows = view === 'steps' && d.planned_and_run?.length ? d.planned_and_run : null;
@@ -117,7 +135,7 @@ function Detail({ d, coach, onAsk, feel }: { d: RunDetail; coach: boolean; onAsk
   const trend = view === 'easy' && d.easy_trend?.text ? d.easy_trend.text.replace(/^Today['’]s[^.]*\.\s*/, '') || null : null;
   return (
     <>
-      <Header d={d} take={take} />
+      <Header d={d} take={take} onOpen={onOpen} />
       {coach ? (
         // "How did that feel?" and the screen's one primary, under the take.
         <View testID="run-coach" style={{ gap: 12 }}>
@@ -144,7 +162,7 @@ function Detail({ d, coach, onAsk, feel }: { d: RunDetail; coach: boolean; onAsk
         <Card testID="planned-and-run">
           <SectionLabel right={plan ? <Text variant="t12" tone="muted" numeric>{`target ${plan}`}</Text> : undefined}>Planned and run</SectionLabel>
           {chart ? <PlannedChart chart={chart} /> : null}
-          <StepTable d={d} rows={rows} />
+          <StepTable d={d} rows={rows} onOpen={onOpen} />
         </Card>
       ) : d.alignment?.note ? <Text testID="alignment-note" variant="t12" tone="muted">{d.alignment.note}</Text> : null}
       <CompareCard compare={d.compare} unit={d.pace_unit ?? '/km'} />
@@ -174,8 +192,10 @@ function Older({ res }: { res: RunResponse }) {
 }
 
 /** `coach`: the Coach is on (the screen decides; with it off nothing of the Coach's is drawn). */
-export function RunView({ res, coach, onAsk, onScrolled, feel = null }: {
+export function RunView({ res, coach, onAsk, onScrolled, onOpen, feel = null }: {
   res: RunResponse; coach: boolean; onAsk: () => void;
+  /** Opens another run the session was saved as (its cool-down on its own). */
+  onOpen?: (id: string) => void;
   feel?: FeelProps | null;
   /** Whether the content has scrolled under the header (the screen draws the header's edge then: RunScreen). */
   onScrolled?: (scrolled: boolean) => void;
@@ -196,7 +216,7 @@ export function RunView({ res, coach, onAsk, onScrolled, feel = null }: {
     <ScrollView testID="run" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
       onScroll={onScrolled ? onScroll : undefined} scrollEventThrottle={onScrolled ? 32 : undefined}
       contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: 4, paddingBottom: 24, gap: layout.cardGap }}>
-      {res.detail ? <Detail d={res.detail} coach={coach} onAsk={onAsk} feel={feel} /> : <Older res={res} />}
+      {res.detail ? <Detail d={res.detail} coach={coach} onAsk={onAsk} feel={feel} onOpen={onOpen} /> : <Older res={res} />}
     </ScrollView>
   );
 }
