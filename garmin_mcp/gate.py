@@ -98,6 +98,9 @@ REQUEST: contextvars.ContextVar[str | None] = contextvars.ContextVar("garmin_req
 # The app screen being opened, set by server.one_screen (Dec 22): Today asks several tools at once, and
 # as requests of their own they queued behind each other for the person's two slots. One screen, one request.
 SCREEN: contextvars.ContextVar[str | None] = contextvars.ContextVar("garmin_screen", default=None)
+# Reads nobody is looking at yet (Dec 24): Today's race card, a tab fetched ahead of a tap. They held both of
+# the person's slots while the screen on view waited 3 to 6 s for one, so they leave a slot free for it.
+BEHIND: contextvars.ContextVar[bool] = contextvars.ContextVar("garmin_behind", default=False)
 
 
 class GateError(RuntimeError):
@@ -157,6 +160,11 @@ class Gate:
         self._cond = threading.Condition()
         # owner -> {request -> calls in flight}
         self._in_flight: dict[str, dict[str, int]] = {}
+        # owner -> which of those requests are behind the screen on view (BEHIND)
+        self._behind: dict[str, set[str]] = {}
+        # owner -> the requests waiting for a slot, first come first: (ticket, behind the screen on view)
+        self._line: dict[str, dict[int, bool]] = {}
+        self._tickets = 0
         self._own = 0
         self._cooldown: dict[str, float] = {}
         self._waiting = 0
@@ -195,7 +203,7 @@ class Gate:
             raise GarminRateLimited(_rate_message(left))
         limit = self.timeout if timeout is None else timeout
         request = REQUEST.get() or self._one_off()
-        with timing.part("queue"):
+        with timing.part("slot"):
             self._take_slot(owner, request, limit)
         released = [False]
 
@@ -260,18 +268,45 @@ class Gate:
 
     def _take_slot(self, owner: str, request: str, limit: float) -> None:
         deadline = self._clock() + limit
+        behind = BEHIND.get()
         with self._cond:
-            mine = self._in_flight.setdefault(owner, {})
-            while request not in mine and len(mine) >= self.per_user:
-                remaining = deadline - self._clock()
-                if remaining <= 0:
-                    if not mine:
-                        self._in_flight.pop(owner, None)
-                    telemetry.count("garmin_user_capped")
-                    raise GarminBusy(YOURS_BUSY)
-                self._cond.wait(timeout=remaining)
+            self._tickets += 1
+            ticket = self._tickets
+            line = self._line.setdefault(owner, {})
+            line[ticket] = behind
+            try:
+                while not self._may_go(owner, request, ticket, behind):
+                    remaining = deadline - self._clock()
+                    if remaining <= 0:
+                        telemetry.count("garmin_user_capped")
+                        raise GarminBusy(YOURS_BUSY)
+                    self._cond.wait(timeout=remaining)
                 mine = self._in_flight.setdefault(owner, {})
-            mine[request] = mine.get(request, 0) + 1
+                mine[request] = mine.get(request, 0) + 1
+                if behind:
+                    self._behind.setdefault(owner, set()).add(request)
+            finally:
+                line.pop(ticket, None)
+                if not line:
+                    self._line.pop(owner, None)
+                else:
+                    self._cond.notify_all()  # whoever was next after this one may be able to go too
+
+    def _may_go(self, owner: str, request: str, ticket: int, behind: bool) -> bool:
+        """Whether this call may start: its request already has a slot, or one is free and it is next.
+
+        The screen on view goes before anything behind it, and what is behind it leaves a slot free for it.
+        Within each, first come first served: reads made one after another behind an answer (session.refresh_later)
+        took the slot back each time before a waiting one woke (Dec 24)."""
+        mine = self._in_flight.get(owner, {})
+        if request in mine:
+            return True
+        if len(mine) >= self.per_user:
+            return False
+        if behind and len(self._behind.get(owner, ())) >= max(1, self.per_user - 1):
+            return False
+        return not any((other < ticket and theirs == behind) or (behind and not theirs)
+                       for other, theirs in self._line.get(owner, {}).items())
 
     def _give_slot(self, owner: str, request: str) -> None:
         with self._cond:
@@ -281,6 +316,11 @@ class Gate:
                 mine[request] = n
             else:
                 mine.pop(request, None)
+                behind = self._behind.get(owner)
+                if behind:
+                    behind.discard(request)
+                    if not behind:
+                        self._behind.pop(owner, None)
             if not mine:
                 self._in_flight.pop(owner, None)
             self._cond.notify_all()

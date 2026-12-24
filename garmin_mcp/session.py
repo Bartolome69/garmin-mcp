@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import garmin_cache, telemetry, timing, tracing
-from .gate import GateError, gate, http_status, signins
+from .gate import BEHIND, REQUEST, GateError, gate, http_status, signins
 
 log = logging.getLogger(__name__)
 
@@ -187,7 +187,7 @@ def cap_refreshes(client: Any) -> None:
         return
 
     def capped(*args: Any, **kwargs: Any) -> Any:
-        with signins.slot():
+        with timing.part("renew"), signins.slot():
             return refresh(*args, **kwargs)
 
     capped._capped = True  # type: ignore[attr-defined]
@@ -603,6 +603,9 @@ class GarminSession:
 
         def read() -> None:
             timing.leave()
+            # Nobody waits for this: each read is a request of its own, behind any screen's.
+            REQUEST.set(None)
+            BEHIND.set(True)
             try:
                 if self._client is not None and gate.cooling(self._owner or "local") <= 0:
                     self._fetch(key, fn)
