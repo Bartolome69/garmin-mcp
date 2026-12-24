@@ -229,7 +229,7 @@ def test_edges(client: TestClient) -> None:
           forged.json().get("outcome") == "anonymous" and not leaks(SENT[before:]))
     unknown = post(client, event("customer.subscription.deleted", {"id": "sub_never_seen", "status": "canceled"}))
     check("a subscription we never saw a checkout for is 200 and does nothing", unknown.json().get("outcome") == "unknown")
-    other = post(client, event("invoice.paid", {"id": "in_1"}))
+    other = post(client, event("customer.created", {"id": "cus_1"}))
     check("other event types are 200 and ignored", other.status_code == 200 and other.json().get("outcome") == "ignored")
     pending = post(client, event("checkout.session.completed",
                                  {**checkout(support.ref_for("slow-bank"), "payment", 600), "payment_status": "unpaid"}))
@@ -258,6 +258,74 @@ def test_edges(client: TestClient) -> None:
           failed.status_code == 500 and retried.json().get("outcome") == "paid", (failed.status_code, retried.text))
 
 
+def test_renewals_and_refunds(client: TestClient) -> None:
+    ref = support.ref_for("renewing-fingerprint")
+    post(client, event("checkout.session.completed", checkout(ref, "subscription", 400, "sub_renews")))
+
+    def invoice(reason: str, sub: str, amount: int = 400, price: str = "price_back", new_shape: bool = True) -> dict:
+        body = {"id": "in_x", "billing_reason": reason, "amount_paid": amount, "currency": "gbp",
+                "customer_email": "payer@example.com", "customer_name": "Pat Payer"}
+        if new_shape:
+            return {**body, "parent": {"type": "subscription_details", "subscription_details": {"subscription": sub}},
+                    "lines": {"data": [{"pricing": {"price_details": {"price": price}}}]}}
+        return {**body, "subscription": sub, "lines": {"data": [{"price": {"id": price}}]}}
+
+    def renewals(body: dict) -> tuple[str, list[dict]]:
+        before = len(SENT)
+        outcome = post(client, body).json().get("outcome")
+        return outcome, sent("supporter_payment_renewed", before)
+
+    outcome, got = renewals(event("invoice.paid", invoice("subscription_create", "sub_renews")))
+    check("a subscription's first invoice is the checkout again: ignored", outcome == "ignored" and not got, outcome)
+    for new_shape in (True, False):
+        outcome, got = renewals(event("invoice.paid", invoice("subscription_cycle", "sub_renews", new_shape=new_shape)))
+        check(f"a renewal is one supporter_payment_renewed of 4 gbp under the person ({'new' if new_shape else 'old'} invoice shape)",
+              outcome == "renewed" and len(got) == 1 and got[0]["distinct_id"] == ref
+              and {k: got[0]["properties"].get(k) for k in ("kind", "amount", "currency")}
+              == {"kind": "monthly", "amount": 4.0, "currency": "gbp"}, (outcome, got))
+        check("and nothing of the customer is passed on", not leaks(got))
+    body = event("invoice.paid", invoice("subscription_cycle", "sub_before_tracking"))
+    outcome, got = renewals(body)
+    check("a renewal of a monthly from before the webhook is counted, anonymously",
+          outcome == "renewed" and len(got) == 1 and got[0]["distinct_id"] == "anonymous", (outcome, got))
+    outcome, got = renewals(body)
+    check("the same renewal delivered twice counts once", outcome == "duplicate" and not got)
+    outcome, got = renewals(event("invoice.paid", invoice("subscription_cycle", "sub_renews", amount=0)))
+    check("a renewal that charged nothing sends nothing", outcome == "unchanged" and not got)
+    outcome, got = renewals({**event("invoice.paid", invoice("subscription_cycle", "sub_renews")), "livemode": False})
+    check("a test-mode renewal sends nothing", outcome == "test" and not got)
+
+    now = int(time.time())
+    store.save_pro_subscription(support.ref_for("pro-fingerprint"), plan="monthly", status="active", subscription="sub_pro",
+                                customer="cus_pro", price=None, current_period_end=None, updated_at=now)
+    outcome, got = renewals(event("invoice.paid", invoice("subscription_cycle", "sub_pro", 499)))
+    check("a Daash Pro renewal, by its subscription, is not Back Daash money", outcome == "pro" and not got)
+    os.environ["DAASH_PRO_PRICE_MONTHLY"] = "price_pro"
+    for new_shape in (True, False):
+        outcome, got = renewals(event("invoice.paid", invoice("subscription_cycle", "sub_unseen", 499, "price_pro", new_shape)))
+        check("nor is one by its price", outcome == "pro" and not got)
+    os.environ.pop("DAASH_PRO_PRICE_MONTHLY")
+
+    def refunds(total: int, earlier: int | None, **more) -> tuple[str, list[dict]]:
+        before = len(SENT)
+        body = event("charge.refunded", {"id": "ch_x", "amount": 600, "amount_refunded": total, "currency": "gbp",
+                                         "billing_details": {"email": "payer@example.com", "name": "Pat Payer"}, **more})
+        if earlier is not None:
+            body["data"]["previous_attributes"] = {"amount_refunded": earlier}
+        outcome = post(client, body).json().get("outcome")
+        return outcome, sent("supporter_payment_refunded", before)
+
+    outcome, got = refunds(600, 0)
+    check("a refund is one supporter_payment_refunded of what was given back, with no customer detail",
+          outcome == "refunded" and len(got) == 1 and got[0]["distinct_id"] == "anonymous"
+          and got[0]["properties"].get("amount") == 6.0 and got[0]["properties"].get("currency") == "gbp"
+          and not leaks(got), (outcome, got))
+    outcome, got = refunds(600, 200)
+    check("a second part refund counts only its own part", got and got[0]["properties"]["amount"] == 4.0, got)
+    outcome, got = refunds(499, 0, customer="cus_pro")
+    check("a Daash Pro refund is not taken off Back Daash money", outcome == "pro" and not got)
+
+
 def test_forget() -> None:
     ref = analytics.distinct_id("forget-me")
     store.note_support_click(ref, "beer", "app", "you")
@@ -274,6 +342,7 @@ def main() -> int:
         test_beer_and_idempotency(client)
         test_monthly_and_cancel(client)
         test_edges(client)
+        test_renewals_and_refunds(client)
     test_forget()
     print()
     print(f"{len(FAILURES)} check(s) failed" if FAILURES else "all checks passed")

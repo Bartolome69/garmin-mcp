@@ -15,8 +15,16 @@ signature checks out:
   subscription id kept from their checkout. One supporter_status_changed
   event, only when their status actually changed (Stripe sends updates on
   every renewal too).
+- invoice.paid (Dec 24): the monthly renewed. One supporter_payment_renewed
+  event (kind monthly, amount, currency). Only a renewal: the first invoice of
+  a subscription is the checkout already counted above. A renewal of a monthly
+  whose checkout we never saw is counted under the anonymous id.
+- charge.refunded (Dec 24): money given back. One supporter_payment_refunded
+  event (amount, currency), the amount of this refund alone, always under the
+  anonymous id: a charge doesn't say who it was.
+So revenue is completed + renewed - refunded.
 
-Both set supporter_status (active or cancelled), supporter_kind (beer or
+The first two set supporter_status (active or cancelled), supporter_kind (beer or
 monthly) and supporter_since (the date of their first payment) on the
 person. Nothing from Stripe's customer details goes anywhere: no email, name,
 address or message. Only the fields read below are ever looked at.
@@ -58,7 +66,9 @@ TOUCH_WINDOW = 24 * 3600
 
 PAID_EVENTS = ("checkout.session.completed", "checkout.session.async_payment_succeeded")
 SUBSCRIPTION_EVENTS = ("customer.subscription.updated", "customer.subscription.deleted")
-HANDLED = PAID_EVENTS + SUBSCRIPTION_EVENTS
+RENEWED_EVENT = "invoice.paid"
+REFUNDED_EVENT = "charge.refunded"
+HANDLED = PAID_EVENTS + SUBSCRIPTION_EVENTS + (RENEWED_EVENT, REFUNDED_EVENT)
 
 # Stripe's subscription statuses, as the two words PostHog gets. Anything else (incomplete) changes nothing.
 _ACTIVE = {"active", "trialing", "past_due"}
@@ -129,6 +139,12 @@ def handle(event: Mapping[str, Any], now: int | None = None) -> str:
         created = event.get("created") if isinstance(event.get("created"), int) else now
         if kind_of in PAID_EVENTS:
             return _paid(obj, created, now)
+        if kind_of in (RENEWED_EVENT, REFUNDED_EVENT):
+            if event.get("livemode") is False:
+                return "test"  # Stripe's test mode (a Daash Pro test-card run) is never revenue
+            if kind_of == RENEWED_EVENT:
+                return _renewed(obj)
+            return _refunded(obj, (event.get("data") or {}).get("previous_attributes"))
         return _subscription(kind_of, obj, now, created)
     except Exception:
         # Let Stripe retry: forget the id, and say nothing of the payload in the log.
@@ -172,6 +188,63 @@ def _paid(session: Mapping[str, Any], created: int, now: int) -> str:
     analytics.capture_person("supporter_payment_completed", ref,
                              {k: v for k, v in properties.items() if v is not None}, _person_props(state))
     return "paid"
+
+
+def _invoice_subscription(invoice: Mapping[str, Any]) -> str | None:
+    """The subscription an invoice is for: on the invoice in older Stripe API versions, under parent from 2025-03-31."""
+    if isinstance(invoice.get("subscription"), str):
+        return invoice["subscription"]
+    parent = invoice.get("parent")
+    details = parent.get("subscription_details") if isinstance(parent, Mapping) else None
+    found = details.get("subscription") if isinstance(details, Mapping) else None
+    return found if isinstance(found, str) else None
+
+
+def _invoice_prices(invoice: Mapping[str, Any]) -> list[str]:
+    """The Price ids on an invoice's lines, in the older shape (price.id) and the newer (pricing.price_details.price)."""
+    lines = invoice.get("lines")
+    found = []
+    for line in (lines.get("data") if isinstance(lines, Mapping) else None) or []:
+        if not isinstance(line, Mapping):
+            continue
+        price, pricing = line.get("price"), line.get("pricing")
+        details = pricing.get("price_details") if isinstance(pricing, Mapping) else None
+        for value in (price.get("id") if isinstance(price, Mapping) else None,
+                      details.get("price") if isinstance(details, Mapping) else None):
+            if isinstance(value, str):
+                found.append(value)
+    return found
+
+
+def _renewed(invoice: Mapping[str, Any]) -> str:
+    if invoice.get("billing_reason") != "subscription_cycle":
+        return "ignored"  # subscription_create is the checkout, already counted
+    sub_id = _invoice_subscription(invoice)
+    if (sub_id and store.pro_subscription(subscription=sub_id)) or any(map(pro.plan_for_price, _invoice_prices(invoice))):
+        return "pro"
+    currency = str(invoice.get("currency") or "").lower()[:3]
+    amount = _amount(invoice.get("amount_paid"), currency)
+    if not amount:
+        return "unchanged"  # nothing was charged (a free month, or credit)
+    before = store.supporter(subscription=sub_id) if sub_id else None
+    analytics.capture_person("supporter_payment_renewed", before["ref"] if before else "anonymous",
+                             {"kind": "monthly", "amount": amount, "currency": currency})
+    return "renewed"
+
+
+def _refunded(charge: Mapping[str, Any], previous: Any) -> str:
+    customer = charge.get("customer")
+    if isinstance(customer, str) and store.pro_customer(customer):
+        return "pro"
+    # amount_refunded is the charge's running total, so a second part refund takes off what it was before.
+    total = charge.get("amount_refunded")
+    earlier = previous.get("amount_refunded") if isinstance(previous, Mapping) else None
+    currency = str(charge.get("currency") or "").lower()[:3]
+    amount = _amount(total - (earlier if isinstance(earlier, int) else 0) if isinstance(total, int) else None, currency)
+    if not amount or amount < 0:
+        return "unchanged"
+    analytics.capture_person("supporter_payment_refunded", "anonymous", {"amount": amount, "currency": currency})
+    return "refunded"
 
 
 def _subscription(kind_of: str, sub: Mapping[str, Any], now: int, created: int | None = None) -> str:
