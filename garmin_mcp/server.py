@@ -7,6 +7,7 @@ the password or the cached token.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import copy
 import functools
@@ -1720,9 +1721,26 @@ def _run(fn: Callable[[Any], Any]) -> Any:
     return providers.current().run(fn)
 
 
+# A read waits for its turn (gate.py) on a worker thread, and there are 40 of those for everyone. What is behind
+# a screen (gate.BEHIND) waits longest, so it has threads of its own and never leaves a screen on view without one.
+BEHIND_THREADS = 32
+_behind_threads: "weakref.WeakKeyDictionary[Any, anyio.CapacityLimiter]" = weakref.WeakKeyDictionary()
+
+
+def _threads() -> "anyio.CapacityLimiter | None":
+    """The threads this read may wait on; None is everyone's."""
+    if not gate_mod.BEHIND.get():
+        return None
+    loop = asyncio.get_running_loop()
+    limiter = _behind_threads.get(loop)
+    if limiter is None:
+        limiter = _behind_threads[loop] = anyio.CapacityLimiter(BEHIND_THREADS)
+    return limiter
+
+
 async def _call(fn: Callable[[Any], Any]) -> Any:
     """Run a blocking Garmin call on a worker thread, reauthenticating if needed."""
-    return await anyio.to_thread.run_sync(functools.partial(_run, fn))
+    return await anyio.to_thread.run_sync(functools.partial(_run, fn), limiter=_threads())
 
 
 # How long a read may be answered from memory. Anything
@@ -1779,9 +1797,12 @@ def _pulled_week() -> tuple[date_cls, date_cls] | None:
     return monday, monday + timedelta(days=6)
 
 
-async def one_screen() -> None:
+async def one_screen(behind: bool = False) -> None:
     """Count every Garmin read this app screen makes as one of the person's requests (gate.py), and
-    sign in to Garmin before they start: they all need it, and each would hold a pool thread waiting."""
+    sign in to Garmin before they start: they all need it, and each would hold a pool thread waiting.
+    behind: nobody is looking at it yet, so it leaves a slot for the screen on view."""
+    if behind:
+        gate_mod.BEHIND.set(True)
     screen = uuid.uuid4().hex
     gate_mod.SCREEN.set(screen)
     gate_mod.REQUEST.set(screen)
@@ -1808,7 +1829,7 @@ async def _read(key: Any, ttl: float, fn: Callable[[Any], Any]) -> Any:
     An official-only account's answers come from the store, so nothing is
     remembered for them: the store is already as quick, and always current.
     """
-    return await anyio.to_thread.run_sync(functools.partial(_remembered, key, ttl, fn))
+    return await anyio.to_thread.run_sync(functools.partial(_remembered, key, ttl, fn), limiter=_threads())
 
 
 # Tools that change something in Garmin. After any of them, success or not,

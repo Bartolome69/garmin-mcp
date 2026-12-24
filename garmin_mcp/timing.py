@@ -96,7 +96,9 @@ def figures(screen: Screen | None, seconds: float) -> dict[str, Any]:
     slowest = max(reads, key=lambda r: r[0], default=None)
     every = covered([(b, e) for _, b, e, _ in parts])
     return {
-        "signin_s": spent("signin"), "garmin_s": spent("garmin"), "saved_s": spent("saved"), "queue_s": spent("queue"),
+        "signin_s": spent("signin"), "garmin_s": spent("garmin"), "saved_s": spent("saved"), "queue_s": spent("slot", "queue"),
+        # Dec 24: which wait queue_s was: the person's own other requests, or a free thread.
+        "slot_s": spent("slot"), "thread_s": spent("queue"), "renew_s": spent("renew"),
         # Neither waiting on Garmin nor on any of the above: Daash's own work.
         "own_s": round(max(0.0, seconds - every), 2),
         "garmin_reads": len(reads), "garmin_retries": retries,

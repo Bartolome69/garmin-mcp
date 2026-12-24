@@ -3121,6 +3121,8 @@ def _safe(handler):
         screen = (path[len("v1/"):] if path.startswith("v1/") else path).split("/")[0]
         started = time.monotonic()
         timed = timing.start()
+        if request.headers.get("x-daash-ahead") == "1":
+            gate_mod.BEHIND.set(True)  # a tab fetched ahead: the screen on view goes first
         pulled = request.method == "GET" and request.headers.get("x-daash-fresh") == "1"
         if pulled:
             # Pulled down to refresh (Nov 13): the person asked for Garmin's
@@ -5043,12 +5045,27 @@ def _not_goal(races: list[dict[str, Any]]) -> set[str]:
     return {k for k, v in states.items() if v["not_goal"]}
 
 
+async def _race_ahead(today: date) -> bool:
+    """Whether the calendar has any race the card could be about. Without one (Dec 24) a few months of the
+    calendar, mostly remembered from Today, are all that's read: the card's numbers take two years of activities."""
+    until = today + timedelta(weeks=min(training_plan.RACE_WEEKS_AHEAD, training_plan.MAX_WEEKS_AHEAD))
+    try:
+        months = await server_mod._calendar_months(today, today + timedelta(weeks=training_plan.RACE_WEEKS_AHEAD))
+    except Exception:  # noqa: BLE001 - no calendar, no race to offer a plan for
+        return False
+    return any((e.get("distance_km") or 0) >= RACE_PROMPT_MIN_KM and today < date.fromisoformat(e["date"]) <= until
+               for e in training_plan.calendar_events(months, today, until))
+
+
 async def race_prompt_payload() -> dict[str, Any]:
     """The one race worth a card on Today, or nothing."""
     me = crews.current()
     if not builder_on() or me is None:
         return {}
     today = clock.today()
+    await server_mod.one_screen(behind=True)
+    if not await _race_ahead(today):
+        return {}
     inputs, fit = await _build_inputs(today)
     starts = date.fromisoformat(inputs["starts"])
     horizon = today + timedelta(weeks=training_plan.MAX_WEEKS_AHEAD)

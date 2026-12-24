@@ -1862,6 +1862,11 @@ def race_prompt_checks() -> None:
     try:
         with TestClient(hosted.build_app(), base_url="http://localhost") as client:
             race_day = starts + _td(weeks=9, days=6)
+            # Dec 24: with no race the card could be about, two years of activities aren't read for it: that
+            # read held up Today, beside it.
+            check("no race on the calendar: no card, and nothing more is read",
+                  client.get("/app/api/race-prompt", headers=auth).json() == {} and not app_routes._BUILD_INPUTS)
+            hosted._drop_session(user_token)  # the race added next is seen at once, not in 15 minutes
             DEMO.scheduled.append({"itemType": "event", "date": race_day.isoformat(), "title": "Riverside Half",
                                    "distance": 21097.5, "primaryEvent": True})
             DEMO.scheduled.append({"itemType": "event", "date": (race_day - _td(days=7)).isoformat(), "title": "Park 5K",
