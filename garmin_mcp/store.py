@@ -2827,6 +2827,13 @@ def pro_subscription(ref: str | None = None, subscription: str | None = None) ->
     return dict(zip(_PRO_KEYS, row)) if row else None
 
 
+def pro_customer(customer: str) -> bool:
+    """Whether a Stripe customer id is a Daash Pro subscriber's."""
+    with _connect() as conn:
+        return conn.execute("SELECT 1 FROM pro_subscriptions WHERE stripe_customer = ? LIMIT 1",
+                            (customer,)).fetchone() is not None
+
+
 def save_pro_subscription(ref: str, *, plan: str, status: str, subscription: str | None, customer: str | None,
                           price: str | None, current_period_end: int | None, updated_at: int,
                           now: int | None = None) -> bool:
