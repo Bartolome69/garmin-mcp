@@ -167,12 +167,14 @@ def main() -> int:
           "Which device do you use?" not in page and "Use another device (COROS, Wahoo, Polar&hellip;)" in page
           and f'/connect?flow={quote(flow, safe="")}&amp;pick=1' in page and "/intervals/signup" not in page, page[-1500:])
     page = c.get(f"/connect?flow={quote(flow)}&pick=1").text
-    check("Use another device: the list, COROS to a guide, Garmin to Garmin, Suunto not on",
+    check("Use another device: the list, COROS and Suunto to a guide, Garmin to Garmin, nothing coming soon",
           "Which device do you use?" in page and f'href="/connect/pick/coros?flow={quote(flow, safe="")}"' in page
           and c.get(f"/connect/pick/coros?flow={quote(flow)}").headers.get("location")
           == f"/connect/watch/coros?flow={quote(flow, safe='')}"
+          and c.get(f"/connect/pick/suunto?flow={quote(flow)}").headers.get("location")
+          == f"/connect/watch/suunto?flow={quote(flow, safe='')}"
           and c.get(f"/connect/pick/garmin?flow={quote(flow)}").headers.get("location")
-          == f"/connect?flow={quote(flow, safe='')}&watch=garmin" and "/intervals/signup" not in page and "Coming soon" in page, page[-1500:])
+          == f"/connect?flow={quote(flow, safe='')}&watch=garmin" and "/intervals/signup" not in page and "Coming soon" not in page, page[-1500:])
     guide = c.get(f"/connect/watch/coros?flow={quote(flow)}").text
     check("the COROS guide: continue, or make an account, connect COROS, tick Upload planned workouts; not Strava",
           f'href="/intervals/signup?flow={quote(flow, safe="")}"' in guide and "Connect your COROS" in guide
@@ -181,9 +183,13 @@ def main() -> int:
     polar = c.get(f"/connect/watch/polar?flow={quote(flow)}").text
     check("the Polar guide says workouts can't reach the watch, and asks for no tick",
           "can&rsquo;t take workouts" in polar and "Upload planned workouts" not in polar)
-    check("no guide for Garmin or Suunto, or for a browser not invited",
+    suunto = c.get(f"/connect/watch/suunto?flow={quote(flow)}").text
+    check("the Suunto guide: connect Suunto in Intervals.icu, tick Upload planned workouts, continue",
+          f'href="/intervals/signup?flow={quote(flow, safe="")}"' in suunto and "<strong>Suunto</strong>" in suunto
+          and "Upload planned workouts" in suunto, suunto[-1500:])
+    check("no guide for Garmin, or for a browser not invited",
           c.get(f"/connect/watch/garmin?flow={quote(flow)}").status_code == 404
-          and c.get(f"/connect/watch/suunto?flow={quote(flow)}").status_code == 404
+          and client().get(f"/connect/watch/suunto?flow={quote(flow)}").status_code == 404
           and client().get(f"/connect/watch/coros?flow={quote(flow)}").status_code == 404)
     check("another browser still sees nothing",
           "Which device do you use?" not in client().get(f"/connect?flow={quote(flow)}").text)
@@ -212,8 +218,9 @@ def main() -> int:
           "Which device do you use?" not in page and f"/connect?flow={q}&amp;pick=1" in page, page[-800:])
     c.cookies.set(watch_picker.WATCH_COOKIE, "suunto")
     r = c.get(f"/connect?flow={quote(flow)}")
-    check("Suunto remembered but its sign-up isn't on here: the list, as before",
-          r.status_code == 200 and "Which device do you use?" in r.text)
+    check("Suunto remembered: straight to its Intervals.icu guide",
+          r.status_code == 303 and r.headers.get("location") == f"/connect/watch/suunto?flow={q}",
+          f"{r.status_code} {r.headers.get('location')}")
     c.cookies.set(watch_picker.WATCH_COOKIE, "nokia")
     r = c.get(f"/connect?flow={quote(flow)}")
     check("an unknown watch in the cookie is ignored: Garmin first, as with none",
@@ -314,7 +321,7 @@ def main() -> int:
         check("from the Daash app, signed up before: straight back to the app",
               r.status_code == 303 and r.headers.get("location", "").startswith(app_redirect), str(r.status_code))
 
-    print("Garmin and Suunto owners are sent to their own sign-in")
+    print("Garmin owners are sent to Garmin's sign-in; Suunto owners are let in")
     handler_get, handler_post = base.Handler.do_GET, base.Handler.do_POST
     record = {"id": "i55", "icu_garmin_health": True, "icu_garmin_training": True}
 
@@ -339,13 +346,15 @@ def main() -> int:
               "Daash connects to Garmin directly" in r.text and f"/connect?flow={quote(flow, safe='')}&amp;watch=garmin"
               in r.text and not store.provider_users("intervals", "i55") and STAND_IN.revoked, r.text[-700:])
         record.clear()
-        record.update({"id": "i55", "suunto_sync_activities": True})
+        record.update({"id": "i56", "suunto_sync_activities": True})
         _, state = to_intervals(c, flow)
         r = back(c, state)
-        check("fed only by Suunto (Suunto sign-up not on here): told why, nothing made",
-              "Daash connects to Suunto directly" not in r.text and "direct Suunto sign-in" in r.text
-              and not store.provider_users("intervals", "i55"), r.text[-500:])
-        record.update({"coros_user_id": "c-9", "icu_garmin_health": True})
+        check("fed only by Suunto: let in", store.provider_users("intervals", "i56") != []
+              and "name=email" in r.text, r.text[-500:])
+        check("... and the Allow page says to tick Upload planned workouts in the Suunto box",
+              "in the Suunto box" in r.text, r.text[-900:])
+        record.clear()
+        record.update({"id": "i55", "coros_user_id": "c-9", "icu_garmin_health": True})
         _, state = to_intervals(c, flow)
         r = back(c, state)
         check("with a COROS connected too: let in", store.provider_users("intervals", "i55") != []

@@ -4294,9 +4294,9 @@ async def connect_form(request: Request) -> Response:
             return jump
     if watch_picker.wanted(request, flow, watch):
         # Dec 17: with another sign-up on, the watch comes first, so Garmin owners sign in with
-        # Garmin, Suunto owners with Suunto, and the rest go through Intervals.icu with a guide.
+        # Garmin and the rest go through Intervals.icu with a guide (or a brand's own sign-up).
         # Asked (again), so nothing is picked until they do; except a watch named on daash.run whose
-        # way in isn't on here (Suunto): the list's events say which it was.
+        # way in isn't on here: the list's events say which it was.
         provider_signup.note_watch(request, watch)
         for name, _ in offered:
             provider_signup.funnel_event(f"{name}_offer_shown", request)
