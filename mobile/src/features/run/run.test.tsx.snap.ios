@@ -544,25 +544,6 @@ exports[`snapshot: Run Detail easy_run on ios dark: run-easy_run-dark-ios 1`] = 
               "color": "#A6A59F",
               "fontFamily": "Geist-Medium",
               "fontSize": 12,
-              "fontVariant": [
-                "tabular-nums",
-              ],
-              "fontWeight": "normal",
-              "letterSpacing": 0.24,
-              "lineHeight": 16,
-            }
-          }
-          testID="easy-trend"
-        >
-          Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm: 5 s/km quicker, for a lower heart rate.
-        </Text>
-        <Text
-          maxFontSizeMultiplier={2}
-          style={
-            {
-              "color": "#A6A59F",
-              "fontFamily": "Geist-Medium",
-              "fontSize": 12,
               "fontWeight": "normal",
               "letterSpacing": 0.24,
               "lineHeight": 16,

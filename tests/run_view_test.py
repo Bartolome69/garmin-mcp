@@ -170,7 +170,7 @@ check("quicker for a lower heart rate says so, with both sets of numbers",
 level = run_view.easy_trend({"km": 10, "p": then["p"] - 2, "hr": then["hr"]}, then)
 mixed = run_view.easy_trend({"km": 10, "p": then["p"] - 10, "hr": then["hr"] + 6}, then)
 check("level says so too since 1 Dec, as one line (pace at heart rate against then)",
-      level and level["direction"] == "level" and level["head"] == "Easy running is steady." and level["text"].endswith("at 140 bpm, so this run was much the same."),
+      level and level["direction"] == "level" and level["head"] == "Much the same as your easy runs a month ago." and level["text"].endswith("at 140 bpm, so this run was much the same."),
       str(level))
 check("quicker for a higher heart rate is mixed, and says both",
       mixed and mixed["direction"] == "mixed" and mixed["head"] == "Quicker than your easy runs a month ago, with a higher heart rate."
@@ -180,7 +180,10 @@ check("slower for a lower heart rate names what it is measured against",
       slower and slower["head"] == "Slower than your easy runs a month ago, with a lower heart rate.", str(slower))
 check("slower at the same heart rate is said too",
       (run_view.easy_trend({"km": 10, "p": then["p"] + 8, "hr": then["hr"]}, then) or {}).get("head")
-      == "Easy running is costing more than a month ago.")
+      == "Slower than your easy runs a month ago, at the same heart rate.")
+check("the same pace for a lower heart rate names both, and what it is measured against",
+      (run_view.easy_trend({"km": 10, "p": then["p"], "hr": then["hr"] - 5}, then) or {}).get("head")
+      == "The same pace as your easy runs a month ago, with a lower heart rate.")
 check("fewer than three easy runs then says nothing", run_view.easy_then([act(8, 305, 140), act(8, 300, 139)]) is None)
 check("a short easy run today says nothing", run_view.easy_trend({"km": 3, "p": 280, "hr": 130}, then) is None)
 

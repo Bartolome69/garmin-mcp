@@ -669,16 +669,16 @@ def easy_trend(steady: Mapping[str, Any] | None, then: Mapping[str, Any] | None,
     better = (dp <= -5 and dh <= 1) or (dh <= -3 and dp <= 3)
     worse = (dp >= 5 and dh >= -1) or (dh >= 3 and dp >= -3)
     per, unit = units.per(), units.unit()  # only what is said is in the person's unit; better/worse were judged per km
+    pace_dir = _direction(dp, TREND_PACE_S, ("quicker", "slower"))
+    hr_dir = _direction(dh, COMPARE_HR_BPM, ("lower", "higher"))
+    # Said in full (Dec 25): the head stands alone as the coach's take, with no numbers under it.
+    against = ("The same pace as" if pace_dir == "same" else f"{pace_dir.capitalize()} than") + " your easy runs a month ago"
+    against += ", at the same heart rate." if hr_dir == "same" else f", with a {hr_dir} heart rate."
     if better == worse:
-        pace_dir = _direction(dp, TREND_PACE_S, ("quicker", "slower"))
-        hr_dir = _direction(dh, COMPARE_HR_BPM, ("lower", "higher"))
         level = pace_dir == "same" and hr_dir == "same"
         shown_km = round(steady["km"] / per, 1)
         what = f"Your steady {shown_km:g} {unit}" if long_run else f"Today's {shown_km:g} {unit}"
-        # Said in full (Dec 25): the head stands alone as the coach's take, away from the numbers it rests on.
-        hr_said = {"same": "at the same heart rate"}.get(hr_dir, f"with a {hr_dir} heart rate")
-        against = ("The same pace as" if pace_dir == "same" else f"{pace_dir.capitalize()} than") + " your easy runs a month ago"
-        return {"head": "Easy running is steady." if level else f"{against}, {hr_said}.",
+        return {"head": "Much the same as your easy runs a month ago." if level else against,
                 "direction": "level" if level else "mixed", "tone": "muted",
                 "text": f"{what}: {pace(steady['p'] * per)} at {steady['hr']} bpm. Your {then['runs']} easy runs 3 to 7 weeks ago "
                         f"averaged {pace(then['p'] * per)} at {then['hr']} bpm, so this run was {delta_phrase(pace_dir, hr_dir)}."}
@@ -686,12 +686,12 @@ def easy_trend(steady: Mapping[str, Any] | None, then: Mapping[str, Any] | None,
         tail = (f"{abs(round(dp * per))} s/{unit} quicker, for a lower heart rate" if dp <= -5 and dh <= -2
                 else f"{abs(round(dp * per))} s/{unit} quicker, at the same heart rate" if dp <= -5
                 else f"the same pace, {abs(dh)} bpm lower")
-        head = "Easy running is getting quicker." if dp <= -5 else "Easy running is costing less."
+        head = "Easy running is getting quicker." if dp <= -5 else against
     else:
         tail = (f"{round(dp * per)} s/{unit} slower, for a higher heart rate" if dp >= 5 and dh >= 2
                 else f"{round(dp * per)} s/{unit} slower, at the same heart rate" if dp >= 5
                 else f"the same pace, {dh} bpm higher")
-        head = "Easy running is costing more than a month ago."
+        head = against
     shown_km = round(steady["km"] / per, 1)
     what = f"Your steady {shown_km:g} {unit}" if long_run else f"Today's {shown_km:g} {unit}"
     return {"direction": "better" if better else "worse", "tone": "easy" if better else "muted", "head": head,

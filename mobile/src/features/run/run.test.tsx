@@ -13,7 +13,7 @@ import { usePersonaWeek } from '../../testing/persona/mocks';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors, sessionType } from '../../theme/calm';
 import { analysedRuns, sampleRunDetail } from '../sample/runs';
-import { compareSentence, numbersOf, paceOf, runQuestion, runStatus, trendNumbers, type Row, type RunDetail, type RunResponse } from './model';
+import { compareSentence, numbersOf, paceOf, runQuestion, runStatus, type Row, type RunDetail, type RunResponse } from './model';
 import { CHART_HEIGHT, chartWords, paceScale } from './PlannedChart';
 import { ShareRunButton, shareContent } from './RunScreen';
 import { KmChart, kmWords } from './KmChart';
@@ -254,14 +254,15 @@ describe(`Run Detail on ${os}: the five runs`, () => {
     expect(screen.getByLabelText('Rep 1, 3 km, target 3:48–3:58, pace 3:53 per km, 164 bpm')).toBeTruthy();
   });
 
-  it('an easy run: verdict, counts as done, stats with its recent easy runs as numbers, planned and run km by km, splits', async () => {
+  it('an easy run: verdict, counts as done, stats, planned and run km by km, splits', async () => {
     const { toJSON } = await draw(res('easy_run'));
-    const order = ids(toJSON()).filter((t) => ['run-status', 'verdict', 'stats', 'easy-trend', 'planned-and-run', 'km-chart', 'steps', 'splits'].includes(t));
-    expect(order).toEqual(['run-status', 'verdict', 'stats', 'easy-trend', 'planned-and-run', 'km-chart', 'steps', 'splits']);
+    const order = ids(toJSON()).filter((t) => ['run-status', 'verdict', 'stats', 'planned-and-run', 'km-chart', 'steps', 'splits'].includes(t));
+    expect(order).toEqual(['run-status', 'verdict', 'stats', 'planned-and-run', 'km-chart', 'steps', 'splits']);
     for (const gone of ['planned-chart', 'insights', 'compare']) expect(screen.queryByTestId(gone)).toBeNull();
-    // The trend's headline is the coach's take; under the stats, its numbers without the first sentence the tiles already show.
+    // The comparison with earlier easy runs is the coach's take at the top, never a second line under the stats (Dec 25).
     expect(screen.queryByText('Against your recent easy runs')).toBeNull();
-    expect(screen.getByTestId('easy-trend')).toHaveTextContent(/^Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm/);
+    expect(screen.queryByText(/easy runs 3 to 7 weeks ago/)).toBeNull();
+    expect(screen.getByTestId('credit')).toHaveTextContent('Garmin Forerunner 265');
     expect(screen.getByLabelText('137 bpm avg, 120–145 easy range')).toBeTruthy();
   });
 
@@ -272,7 +273,6 @@ describe(`Run Detail on ${os}: the five runs`, () => {
     expect(screen.getByLabelText('Cool down, Not run, target 120–145 bpm')).toBeTruthy();
     expect(screen.getByTestId('run-status')).toHaveTextContent('Part of the session');
     expect(screen.queryByTestId('compare')).toBeNull();
-    expect(screen.queryByTestId('easy-trend')).toBeNull();
     expect(redMarks(toJSON(), 'dark')).toEqual([]);
   });
 
@@ -458,7 +458,7 @@ describe(`Run Detail on ${os}: missing data`, () => {
       type: 'run', type_label: 'Run', colour: 'easy', effect: { head: 'Not on the plan', sub: 'This run was not part of your plan.' } };
     const { toJSON } = await draw(of(d));
     expect(screen.getByText('Not on the plan')).toBeTruthy();
-    for (const gone of ['planned-and-run', 'steps', 'insights', 'compare', 'easy-trend']) expect(screen.queryByTestId(gone)).toBeNull();
+    for (const gone of ['planned-and-run', 'steps', 'insights', 'compare']) expect(screen.queryByTestId(gone)).toBeNull();
     expect(screen.getByTestId('splits-toggle')).toBeTruthy();
     expect(screen.getByTestId('stats')).toBeTruthy();
     expect(texts(toJSON()).join(' ')).not.toMatch(/NaN|undefined/);
@@ -468,7 +468,6 @@ describe(`Run Detail on ${os}: missing data`, () => {
     const d: RunDetail = { ...CASES.easy_run, effect: { head: 'Not on the plan', sub: 'It counts toward this week’s distance. Nothing on the plan changes.' } };
     await draw(of(d));
     expect(d.view).toBe('easy');
-    expect(screen.getByTestId('easy-trend')).toBeTruthy();
     expect(screen.getByTestId('run-status')).toHaveTextContent(/Not on the plan$/);
     expect(screen.getByTestId('run-status')).not.toHaveTextContent(/Counts as done/);
   });
@@ -736,12 +735,5 @@ describe(`Run Detail on ${os}: a run without reps, km by km (Dec 25)`, () => {
 
   it('miles: the chart and its words say miles', () => {
     expect(kmWords(ranOn().chart!, true)).toMatch(/^Pace for each mile: .* The plan ended after mile 6\./);
-  });
-
-  it('the trend drops its whole first sentence, a distance with a decimal too', () => {
-    const rest = 'Your 16 easy runs 3 to 7 weeks ago averaged 5:10 at 127 bpm, so this run was slower, with a lower heart rate.';
-    expect(trendNumbers(`Today's 8.5 km: 5:26 at 120 bpm. ${rest}`)).toBe(rest);
-    expect(trendNumbers(`Today's 8 km: 5:26 at 120 bpm. ${rest}`)).toBe(rest);
-    expect(trendNumbers(`Your steady 16.2 km: 5:26 at 120 bpm. ${rest}`)).toBe(`Your steady 16.2 km: 5:26 at 120 bpm. ${rest}`);
   });
 });

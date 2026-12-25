@@ -220,12 +220,6 @@ export function runQuestion(d: Pick<RunDetail, 'coach' | 'when' | 'name' | 'race
   return day ? `How did my run on ${day} (${d.name}) go against the plan?` : `How did my run (${d.name}) go against the plan?`;
 }
 
-/**
- * An easy run against the runner's earlier easy runs, as numbers: the server's line without its first sentence
- * ("Today's 8.5 km: 5:26 at 120 bpm."), which the stats above it already show.
- */
-export const trendNumbers = (text: string): string => text.replace(/^Today['’]s .*? bpm\.\s*/, '');
-
 /** Seconds as "m:ss" (a target band's edges: 225 is "3:45"). */
 export function paceOf(seconds: number): string {
   const s = Math.round(seconds);

@@ -1717,13 +1717,6 @@ function lastTimeView(c) {
   </div>${c.note ? `<span class="meta compare-note" style="font-size:13px">${esc(c.note)}</span>` : ""}</section>`;
 }
 
-// An easy run against its recent easy runs, as numbers under the stats: the server's line without its first sentence,
-// which the stats already show. Its headline is the take's.
-function trendLine(d) {
-  const t = d.view === "easy" && d.easy_trend && d.easy_trend.text ? d.easy_trend.text.replace(/^Today['’]s .*? bpm\.\s*/, "") : "";
-  return t ? `<span class="meta easy-trend" style="font-size:13px">${esc(t)}</span>` : "";
-}
-
 // Today's Done today card, with the Coach: the run's analysis (the run page's own, cached, so opening the run is
 // instant), then its take, How did that feel? and Ask the coach about this run inside the card. Nothing on a failure.
 async function doneTake() {
@@ -1772,8 +1765,6 @@ function analysisView(d, from, panel = false) {
   const coached = coachOn(d);
   if (coached) parts.push(`<section class="run-take" id="run-feel" aria-label="How did that feel?">${takeHtml(d, ask.html, false)}</section>`);
   parts.push(statsRow(d.stats));
-  const trendNote = trendLine(d);
-  if (trendNote) parts.push(trendNote);
   if (d.race) parts.push(raceView(d.race));
   const chart = runChart(d.chart, d.colour);
   if (chart && !d.planned_and_run) parts.push(`<section class="stack"><span class="section-title">${esc(d.chart_title || (MILES ? "Mile by mile" : "Km by km"))}</span>${chart}</section>`);
@@ -2052,7 +2043,7 @@ function analysisPanel(d, ask) {
   return `<h2 class="title-xl" style="font-size:32px">${esc(d.name)}</h2>${d.planned_line ? `<span class="meta planned-line">${esc(d.planned_line)}</span>` : ""}${outingLine(d.outing)}${credit(d)}
     ${runHead(d, 19)}
     ${coachOn(d) ? `<section class="run-take" id="panel-take" aria-label="How did that feel?">${takeHtml(d, ask.html, false)}</section>` : ""}
-    ${statsRow(d.stats)}${trendLine(d)}
+    ${statsRow(d.stats)}
     ${d.race ? raceView(d.race) : ""}
     ${runChart(d.chart, d.colour)}
     ${lastTimeView(d.compare)}

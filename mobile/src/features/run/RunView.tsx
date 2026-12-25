@@ -4,7 +4,7 @@
 // and, with the Coach on, the take as its second line (the one thing the run showed and what it means, the
 // same words Today's Done today card shows: today/coachNote.ts), then "How did that feel?" and the one primary,
 // "Ask the coach", where a runner who wants more goes. Everything under that is numbers: the stats card
-// with the rep plan (and, for an easy run, its recent easy runs), "Planned and run" (the rep bars
+// with the rep plan, "Planned and run" (the rep bars
 // against the target band, or a run without reps km by km with its heart rate, and the step table; "Km by km" alone
 // for a run with no plan), "Last time" (the same kind of session before,
 // as a table), the splits (closed). Share is the small icon in the header (RunScreen). Every word and number
@@ -28,7 +28,7 @@ import { RaceCards } from './RaceCards';
 import { shown } from './format';
 import { CompareCard } from './Insights';
 import { KmChart, kmsOf } from './KmChart';
-import { chipType, runStatus, trendNumbers, type RunDetail, type RunResponse, type Stat } from './model';
+import { chipType, runStatus, type RunDetail, type RunResponse, type Stat } from './model';
 import { PlannedChart } from './PlannedChart';
 import { Splits } from './Splits';
 import { StepTable } from './StepTable';
@@ -135,8 +135,6 @@ function Detail({ d, coach, onAsk, feel, onOpen }: { d: RunDetail; coach: boolea
   const miles = d.unit === 'mi';
   const plan = repPlan(d);
   const take = coach ? afterText(d) : null;
-  // The easy run against the runner's recent easy runs, as numbers. Its headline is the take's.
-  const trend = view === 'easy' && d.easy_trend?.text ? trendNumbers(d.easy_trend.text) || null : null;
   return (
     <>
       <Header d={d} take={take} onOpen={onOpen} />
@@ -149,13 +147,12 @@ function Detail({ d, coach, onAsk, feel, onOpen }: { d: RunDetail; coach: boolea
           </View>
         </View>
       ) : null}
-      {d.stats.length || d.credit || trend ? (
+      {d.stats.length || d.credit ? (
         <Card testID="stats-card">
           {d.stats.length ? <StatRow stats={d.stats} plans={!plan} /> : null}
-          {plan || d.credit || trend ? (
+          {plan || d.credit ? (
             <View style={{ gap: 2 }}>
               {plan ? <Text testID="rep-plan" variant="t12" tone="muted" numeric>{`Rep plan ${plan}`}</Text> : null}
-              {trend ? <Text testID="easy-trend" variant="t12" tone="muted" numeric>{trend}</Text> : null}
               {d.credit ? <Text testID="credit" variant="t12" tone="muted">{d.credit}</Text> : null}
             </View>
           ) : null}
