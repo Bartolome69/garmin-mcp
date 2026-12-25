@@ -44,9 +44,15 @@ export type Part = {
   y: number;                          // where the bar's top edge sits, 0..1 down from the top
   pace?: string;
   hr_text?: string;
+  /** A km chart's own (fractions, 0..1 up from the floor): the bar's height, its heart-rate point's. */
+  h?: number;
+  hy?: number;
+  /** A stride on a km chart: the bar it fell in, and how far along it. */
+  bar?: number;
+  frac?: number;
 };
 
-export type Band = { kind: 'pace' | 'hr'; lo: number; hi: number; text: string; top?: number; bottom?: number };
+export type Band = { kind: 'pace' | 'hr'; lo: number; hi: number; text: string; top?: number; bottom?: number; ylo?: number; yhi?: number };
 
 export type Chart = {
   mode: 'steps' | 'km';
@@ -54,6 +60,10 @@ export type Chart = {
   band?: Band;
   caption?: string;
   floor?: number;
+  /** A km chart: the run's whole distance, how many bars the plan covered (only when the run went past it), and its strides ("6 × strides"). */
+  total_km?: number;
+  plan_ends?: number;
+  strides?: string;
 };
 
 export type RepInsight = { kind: 'opening' | 'fade' | 'drift' | 'evenness'; head: string; text: string; tone: 'note' | 'good'; value: number };
@@ -209,6 +219,12 @@ export function runQuestion(d: Pick<RunDetail, 'coach' | 'when' | 'name' | 'race
   const day = (d.when ?? '').split(' · ')[0];
   return day ? `How did my run on ${day} (${d.name}) go against the plan?` : `How did my run (${d.name}) go against the plan?`;
 }
+
+/**
+ * An easy run against the runner's earlier easy runs, as numbers: the server's line without its first sentence
+ * ("Today's 8.5 km: 5:26 at 120 bpm."), which the stats above it already show.
+ */
+export const trendNumbers = (text: string): string => text.replace(/^Today['’]s .*? bpm\.\s*/, '');
 
 /** Seconds as "m:ss" (a target band's edges: 225 is "3:45"). */
 export function paceOf(seconds: number): string {

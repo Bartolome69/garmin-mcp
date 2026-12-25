@@ -585,6 +585,1378 @@ exports[`snapshot: Run Detail easy_run on ios dark: run-easy_run-dark-ios 1`] = 
             "gap": 12,
             "padding": 14,
           },
+          undefined,
+        ]
+      }
+      testID="planned-and-run"
+    >
+      <Text
+        accessibilityRole="header"
+        maxFontSizeMultiplier={2}
+        style={
+          {
+            "color": "#A6A59F",
+            "flexShrink": 1,
+            "fontFamily": "GeistMono-Regular",
+            "fontSize": 12,
+            "fontWeight": "normal",
+            "letterSpacing": 0.72,
+            "lineHeight": 16,
+            "textTransform": "uppercase",
+          }
+        }
+      >
+        Planned and run
+      </Text>
+      <View
+        style={
+          {
+            "gap": 10,
+          }
+        }
+      >
+        <View
+          accessibilityLabel="Pace for each km: 5:23, 5:22, 5:23, 5:22, 5:18, 5:17, 5:18, 5:17. Heart rate 130 to 142, target 120 to 145."
+          accessibilityRole="image"
+          accessible={true}
+          onLayout={[Function]}
+          style={
+            {
+              "height": 216,
+              "width": "100%",
+            }
+          }
+          testID="km-chart"
+        >
+          <RNSVGSvgView
+            accessibilityElementsHidden={true}
+            bbHeight={216}
+            bbWidth={318}
+            focusable={false}
+            height={216}
+            importantForAccessibility="no-hide-descendants"
+            style={
+              [
+                {
+                  "backgroundColor": "transparent",
+                  "borderWidth": 0,
+                },
+                {
+                  "flex": 0,
+                  "height": 216,
+                  "width": 318,
+                },
+              ]
+            }
+            width={318}
+          >
+            <RNSVGGroup
+              fill={
+                {
+                  "payload": 4278190080,
+                  "type": 0,
+                }
+              }
+            >
+              <RNSVGGroup
+                fill={
+                  {
+                    "payload": 4278190080,
+                    "type": 0,
+                  }
+                }
+              >
+                <RNSVGRect
+                  fill={
+                    {
+                      "payload": 4287414415,
+                      "type": 0,
+                    }
+                  }
+                  height={49.284400000000005}
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  rx={3}
+                  testID="km-bar-0"
+                  width={37.125}
+                  x={0}
+                  y={72.7156}
+                />
+                <RNSVGText
+                  content={null}
+                  dx={[]}
+                  dy={[]}
+                  fill={
+                    {
+                      "payload": 4294243310,
+                      "type": 0,
+                    }
+                  }
+                  font={
+                    {
+                      "fontFamily": "GeistMono-Regular",
+                      "fontFeatureSettings": "tnum",
+                      "fontSize": 12,
+                      "fontWeight": "500",
+                      "textAnchor": "middle",
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  rotate={[]}
+                  x={
+                    [
+                      18.5625,
+                    ]
+                  }
+                  y={
+                    [
+                      67.7156,
+                    ]
+                  }
+                >
+                  <RNSVGTSpan
+                    content="5:23"
+                    dx={[]}
+                    dy={[]}
+                    fill={
+                      {
+                        "payload": 4278190080,
+                        "type": 0,
+                      }
+                    }
+                    font={{}}
+                    rotate={[]}
+                    x={[]}
+                    y={[]}
+                  />
+                </RNSVGText>
+              </RNSVGGroup>
+              <RNSVGGroup
+                fill={
+                  {
+                    "payload": 4278190080,
+                    "type": 0,
+                  }
+                }
+              >
+                <RNSVGRect
+                  fill={
+                    {
+                      "payload": 4287414415,
+                      "type": 0,
+                    }
+                  }
+                  height={50.93119999999999}
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  rx={3}
+                  testID="km-bar-1"
+                  width={37.125}
+                  x={40.125}
+                  y={71.06880000000001}
+                />
+                <RNSVGText
+                  content={null}
+                  dx={[]}
+                  dy={[]}
+                  fill={
+                    {
+                      "payload": 4294243310,
+                      "type": 0,
+                    }
+                  }
+                  font={
+                    {
+                      "fontFamily": "GeistMono-Regular",
+                      "fontFeatureSettings": "tnum",
+                      "fontSize": 12,
+                      "fontWeight": "500",
+                      "textAnchor": "middle",
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  rotate={[]}
+                  x={
+                    [
+                      58.6875,
+                    ]
+                  }
+                  y={
+                    [
+                      66.06880000000001,
+                    ]
+                  }
+                >
+                  <RNSVGTSpan
+                    content="5:22"
+                    dx={[]}
+                    dy={[]}
+                    fill={
+                      {
+                        "payload": 4278190080,
+                        "type": 0,
+                      }
+                    }
+                    font={{}}
+                    rotate={[]}
+                    x={[]}
+                    y={[]}
+                  />
+                </RNSVGText>
+              </RNSVGGroup>
+              <RNSVGGroup
+                fill={
+                  {
+                    "payload": 4278190080,
+                    "type": 0,
+                  }
+                }
+              >
+                <RNSVGRect
+                  fill={
+                    {
+                      "payload": 4287414415,
+                      "type": 0,
+                    }
+                  }
+                  height={49.284400000000005}
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  rx={3}
+                  testID="km-bar-2"
+                  width={37.125}
+                  x={80.25}
+                  y={72.7156}
+                />
+                <RNSVGText
+                  content={null}
+                  dx={[]}
+                  dy={[]}
+                  fill={
+                    {
+                      "payload": 4294243310,
+                      "type": 0,
+                    }
+                  }
+                  font={
+                    {
+                      "fontFamily": "GeistMono-Regular",
+                      "fontFeatureSettings": "tnum",
+                      "fontSize": 12,
+                      "fontWeight": "500",
+                      "textAnchor": "middle",
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  rotate={[]}
+                  x={
+                    [
+                      98.8125,
+                    ]
+                  }
+                  y={
+                    [
+                      67.7156,
+                    ]
+                  }
+                >
+                  <RNSVGTSpan
+                    content="5:23"
+                    dx={[]}
+                    dy={[]}
+                    fill={
+                      {
+                        "payload": 4278190080,
+                        "type": 0,
+                      }
+                    }
+                    font={{}}
+                    rotate={[]}
+                    x={[]}
+                    y={[]}
+                  />
+                </RNSVGText>
+              </RNSVGGroup>
+              <RNSVGGroup
+                fill={
+                  {
+                    "payload": 4278190080,
+                    "type": 0,
+                  }
+                }
+              >
+                <RNSVGRect
+                  fill={
+                    {
+                      "payload": 4287414415,
+                      "type": 0,
+                    }
+                  }
+                  height={50.93119999999999}
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  rx={3}
+                  testID="km-bar-3"
+                  width={37.125}
+                  x={120.375}
+                  y={71.06880000000001}
+                />
+                <RNSVGText
+                  content={null}
+                  dx={[]}
+                  dy={[]}
+                  fill={
+                    {
+                      "payload": 4294243310,
+                      "type": 0,
+                    }
+                  }
+                  font={
+                    {
+                      "fontFamily": "GeistMono-Regular",
+                      "fontFeatureSettings": "tnum",
+                      "fontSize": 12,
+                      "fontWeight": "500",
+                      "textAnchor": "middle",
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  rotate={[]}
+                  x={
+                    [
+                      138.9375,
+                    ]
+                  }
+                  y={
+                    [
+                      66.06880000000001,
+                    ]
+                  }
+                >
+                  <RNSVGTSpan
+                    content="5:22"
+                    dx={[]}
+                    dy={[]}
+                    fill={
+                      {
+                        "payload": 4278190080,
+                        "type": 0,
+                      }
+                    }
+                    font={{}}
+                    rotate={[]}
+                    x={[]}
+                    y={[]}
+                  />
+                </RNSVGText>
+              </RNSVGGroup>
+              <RNSVGGroup
+                fill={
+                  {
+                    "payload": 4278190080,
+                    "type": 0,
+                  }
+                }
+              >
+                <RNSVGRect
+                  fill={
+                    {
+                      "payload": 4287414415,
+                      "type": 0,
+                    }
+                  }
+                  height={57.5}
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  rx={3}
+                  testID="km-bar-4"
+                  width={37.125}
+                  x={160.5}
+                  y={64.5}
+                />
+                <RNSVGText
+                  content={null}
+                  dx={[]}
+                  dy={[]}
+                  fill={
+                    {
+                      "payload": 4294243310,
+                      "type": 0,
+                    }
+                  }
+                  font={
+                    {
+                      "fontFamily": "GeistMono-Regular",
+                      "fontFeatureSettings": "tnum",
+                      "fontSize": 12,
+                      "fontWeight": "500",
+                      "textAnchor": "middle",
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  rotate={[]}
+                  x={
+                    [
+                      179.0625,
+                    ]
+                  }
+                  y={
+                    [
+                      59.5,
+                    ]
+                  }
+                >
+                  <RNSVGTSpan
+                    content="5:18"
+                    dx={[]}
+                    dy={[]}
+                    fill={
+                      {
+                        "payload": 4278190080,
+                        "type": 0,
+                      }
+                    }
+                    font={{}}
+                    rotate={[]}
+                    x={[]}
+                    y={[]}
+                  />
+                </RNSVGText>
+              </RNSVGGroup>
+              <RNSVGGroup
+                fill={
+                  {
+                    "payload": 4278190080,
+                    "type": 0,
+                  }
+                }
+              >
+                <RNSVGRect
+                  fill={
+                    {
+                      "payload": 4287414415,
+                      "type": 0,
+                    }
+                  }
+                  height={59.1468}
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  rx={3}
+                  testID="km-bar-5"
+                  width={37.125}
+                  x={200.625}
+                  y={62.8532}
+                />
+                <RNSVGText
+                  content={null}
+                  dx={[]}
+                  dy={[]}
+                  fill={
+                    {
+                      "payload": 4294243310,
+                      "type": 0,
+                    }
+                  }
+                  font={
+                    {
+                      "fontFamily": "GeistMono-Regular",
+                      "fontFeatureSettings": "tnum",
+                      "fontSize": 12,
+                      "fontWeight": "500",
+                      "textAnchor": "middle",
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  rotate={[]}
+                  x={
+                    [
+                      219.1875,
+                    ]
+                  }
+                  y={
+                    [
+                      57.8532,
+                    ]
+                  }
+                >
+                  <RNSVGTSpan
+                    content="5:17"
+                    dx={[]}
+                    dy={[]}
+                    fill={
+                      {
+                        "payload": 4278190080,
+                        "type": 0,
+                      }
+                    }
+                    font={{}}
+                    rotate={[]}
+                    x={[]}
+                    y={[]}
+                  />
+                </RNSVGText>
+              </RNSVGGroup>
+              <RNSVGGroup
+                fill={
+                  {
+                    "payload": 4278190080,
+                    "type": 0,
+                  }
+                }
+              >
+                <RNSVGRect
+                  fill={
+                    {
+                      "payload": 4287414415,
+                      "type": 0,
+                    }
+                  }
+                  height={57.5}
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  rx={3}
+                  testID="km-bar-6"
+                  width={37.125}
+                  x={240.75}
+                  y={64.5}
+                />
+                <RNSVGText
+                  content={null}
+                  dx={[]}
+                  dy={[]}
+                  fill={
+                    {
+                      "payload": 4294243310,
+                      "type": 0,
+                    }
+                  }
+                  font={
+                    {
+                      "fontFamily": "GeistMono-Regular",
+                      "fontFeatureSettings": "tnum",
+                      "fontSize": 12,
+                      "fontWeight": "500",
+                      "textAnchor": "middle",
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  rotate={[]}
+                  x={
+                    [
+                      259.3125,
+                    ]
+                  }
+                  y={
+                    [
+                      59.5,
+                    ]
+                  }
+                >
+                  <RNSVGTSpan
+                    content="5:18"
+                    dx={[]}
+                    dy={[]}
+                    fill={
+                      {
+                        "payload": 4278190080,
+                        "type": 0,
+                      }
+                    }
+                    font={{}}
+                    rotate={[]}
+                    x={[]}
+                    y={[]}
+                  />
+                </RNSVGText>
+              </RNSVGGroup>
+              <RNSVGGroup
+                fill={
+                  {
+                    "payload": 4278190080,
+                    "type": 0,
+                  }
+                }
+              >
+                <RNSVGRect
+                  fill={
+                    {
+                      "payload": 4287414415,
+                      "type": 0,
+                    }
+                  }
+                  height={59.1468}
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  rx={3}
+                  testID="km-bar-7"
+                  width={37.125}
+                  x={280.875}
+                  y={62.8532}
+                />
+                <RNSVGText
+                  content={null}
+                  dx={[]}
+                  dy={[]}
+                  fill={
+                    {
+                      "payload": 4294243310,
+                      "type": 0,
+                    }
+                  }
+                  font={
+                    {
+                      "fontFamily": "GeistMono-Regular",
+                      "fontFeatureSettings": "tnum",
+                      "fontSize": 12,
+                      "fontWeight": "500",
+                      "textAnchor": "middle",
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  rotate={[]}
+                  x={
+                    [
+                      299.4375,
+                    ]
+                  }
+                  y={
+                    [
+                      57.8532,
+                    ]
+                  }
+                >
+                  <RNSVGTSpan
+                    content="5:17"
+                    dx={[]}
+                    dy={[]}
+                    fill={
+                      {
+                        "payload": 4278190080,
+                        "type": 0,
+                      }
+                    }
+                    font={{}}
+                    rotate={[]}
+                    x={[]}
+                    y={[]}
+                  />
+                </RNSVGText>
+              </RNSVGGroup>
+              <RNSVGGroup
+                fill={
+                  {
+                    "payload": 4278190080,
+                    "type": 0,
+                  }
+                }
+              >
+                <RNSVGRect
+                  fill={
+                    {
+                      "payload": 452260846,
+                      "type": 0,
+                    }
+                  }
+                  height={34.286399999999986}
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  rx={4}
+                  testID="hr-band"
+                  width={318}
+                  x={0}
+                  y={149.4864}
+                />
+                <RNSVGPath
+                  d="M18.6 170.1 58.7 164.6 98.8 161.8 138.9 159.1 179.1 157.7 219.2 156.3 259.3 155.0 299.4 153.6"
+                  fill={null}
+                  propList={
+                    [
+                      "fill",
+                      "stroke",
+                      "strokeWidth",
+                      "strokeLinecap",
+                      "strokeLinejoin",
+                    ]
+                  }
+                  stroke={
+                    {
+                      "payload": 4293059035,
+                      "type": 0,
+                    }
+                  }
+                  strokeLinecap={1}
+                  strokeLinejoin={1}
+                  strokeWidth={1.8}
+                  testID="hr-line"
+                />
+                <RNSVGText
+                  content={null}
+                  dx={[]}
+                  dy={[]}
+                  fill={
+                    {
+                      "payload": 4293059035,
+                      "type": 0,
+                    }
+                  }
+                  font={
+                    {
+                      "fontFamily": "GeistMono-Regular",
+                      "fontFeatureSettings": "tnum",
+                      "fontSize": 12,
+                      "fontWeight": "500",
+                      "textAnchor": "middle",
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  rotate={[]}
+                  x={
+                    [
+                      18.5625,
+                    ]
+                  }
+                  y={
+                    [
+                      164.0592,
+                    ]
+                  }
+                >
+                  <RNSVGTSpan
+                    content="130"
+                    dx={[]}
+                    dy={[]}
+                    fill={
+                      {
+                        "payload": 4278190080,
+                        "type": 0,
+                      }
+                    }
+                    font={{}}
+                    rotate={[]}
+                    x={[]}
+                    y={[]}
+                  />
+                </RNSVGText>
+                <RNSVGText
+                  content={null}
+                  dx={[]}
+                  dy={[]}
+                  fill={
+                    {
+                      "payload": 4293059035,
+                      "type": 0,
+                    }
+                  }
+                  font={
+                    {
+                      "fontFamily": "GeistMono-Regular",
+                      "fontFeatureSettings": "tnum",
+                      "fontSize": 12,
+                      "fontWeight": "500",
+                      "textAnchor": "middle",
+                    }
+                  }
+                  propList={
+                    [
+                      "fill",
+                    ]
+                  }
+                  rotate={[]}
+                  x={
+                    [
+                      299.4375,
+                    ]
+                  }
+                  y={
+                    [
+                      147.6,
+                    ]
+                  }
+                >
+                  <RNSVGTSpan
+                    content="142"
+                    dx={[]}
+                    dy={[]}
+                    fill={
+                      {
+                        "payload": 4278190080,
+                        "type": 0,
+                      }
+                    }
+                    font={{}}
+                    rotate={[]}
+                    x={[]}
+                    y={[]}
+                  />
+                </RNSVGText>
+              </RNSVGGroup>
+              <RNSVGText
+                content={null}
+                dx={[]}
+                dy={[]}
+                fill={
+                  {
+                    "payload": 4289111455,
+                    "type": 0,
+                  }
+                }
+                font={
+                  {
+                    "fontFamily": "GeistMono-Regular",
+                    "fontFeatureSettings": "tnum",
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "textAnchor": "start",
+                  }
+                }
+                propList={
+                  [
+                    "fill",
+                  ]
+                }
+                rotate={[]}
+                x={
+                  [
+                    0,
+                  ]
+                }
+                y={
+                  [
+                    210,
+                  ]
+                }
+              >
+                <RNSVGTSpan
+                  content="Km 1"
+                  dx={[]}
+                  dy={[]}
+                  fill={
+                    {
+                      "payload": 4278190080,
+                      "type": 0,
+                    }
+                  }
+                  font={{}}
+                  rotate={[]}
+                  x={[]}
+                  y={[]}
+                />
+              </RNSVGText>
+              <RNSVGText
+                content={null}
+                dx={[]}
+                dy={[]}
+                fill={
+                  {
+                    "payload": 4289111455,
+                    "type": 0,
+                  }
+                }
+                font={
+                  {
+                    "fontFamily": "GeistMono-Regular",
+                    "fontFeatureSettings": "tnum",
+                    "fontSize": 12,
+                    "fontWeight": "500",
+                    "textAnchor": "end",
+                  }
+                }
+                propList={
+                  [
+                    "fill",
+                  ]
+                }
+                rotate={[]}
+                x={
+                  [
+                    318,
+                  ]
+                }
+                y={
+                  [
+                    210,
+                  ]
+                }
+              >
+                <RNSVGTSpan
+                  content="Km 8"
+                  dx={[]}
+                  dy={[]}
+                  fill={
+                    {
+                      "payload": 4278190080,
+                      "type": 0,
+                    }
+                  }
+                  font={{}}
+                  rotate={[]}
+                  x={[]}
+                  y={[]}
+                />
+              </RNSVGText>
+            </RNSVGGroup>
+          </RNSVGSvgView>
+        </View>
+        <View
+          style={
+            {
+              "columnGap": 16,
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+              "rowGap": 6,
+            }
+          }
+          testID="km-key"
+        >
+          <View
+            style={
+              {
+                "alignItems": "center",
+                "flexDirection": "row",
+                "gap": 6,
+              }
+            }
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "#8CC08F",
+                  "borderRadius": 2,
+                  "height": 10,
+                  "width": 12,
+                }
+              }
+            />
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                {
+                  "color": "#A6A59F",
+                  "fontFamily": "Geist-Medium",
+                  "fontSize": 12,
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
+              }
+            >
+              Km pace
+            </Text>
+          </View>
+          <View
+            style={
+              {
+                "alignItems": "center",
+                "flexDirection": "row",
+                "gap": 6,
+              }
+            }
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "#E2E1DB",
+                  "borderRadius": 2,
+                  "height": 2,
+                  "width": 12,
+                }
+              }
+            />
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                {
+                  "color": "#A6A59F",
+                  "fontFamily": "Geist-Medium",
+                  "fontSize": 12,
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
+              }
+            >
+              Heart rate
+            </Text>
+          </View>
+          <View
+            style={
+              {
+                "alignItems": "center",
+                "flexDirection": "row",
+                "gap": 6,
+              }
+            }
+          >
+            <View
+              style={
+                {
+                  "backgroundColor": "rgba(244, 243, 238, 0.1)",
+                  "borderRadius": 2,
+                  "height": 10,
+                  "width": 12,
+                }
+              }
+            />
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                {
+                  "color": "#A6A59F",
+                  "fontFamily": "Geist-Medium",
+                  "fontSize": 12,
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
+              }
+            >
+              Target 120–145
+            </Text>
+          </View>
+        </View>
+      </View>
+      <View
+        style={
+          {
+            "gap": 0,
+          }
+        }
+        testID="steps"
+      >
+        <View
+          accessibilityElementsHidden={true}
+          importantForAccessibility="no-hide-descendants"
+          style={
+            {
+              "flexDirection": "row",
+              "gap": 8,
+              "paddingBottom": 8,
+            }
+          }
+        >
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#A6A59F",
+                "flex": 1.5,
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
+            }
+          >
+            Step
+          </Text>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#A6A59F",
+                "flex": 1.15,
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
+            }
+          >
+            Target
+          </Text>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#A6A59F",
+                "flex": 0.75,
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+                "textAlign": "right",
+              }
+            }
+          >
+            Pace
+          </Text>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#A6A59F",
+                "flex": 0.5,
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+                "textAlign": "right",
+              }
+            }
+          >
+            HR
+          </Text>
+        </View>
+        <View
+          accessibilityLabel="Run, 8 km, target 120–145 bpm, pace 5:20 per km, 137 bpm"
+          accessible={true}
+          style={
+            {
+              "alignItems": "center",
+              "borderTopColor": "#3A3936",
+              "borderTopWidth": 1,
+              "flexDirection": "row",
+              "gap": 8,
+              "paddingVertical": 10,
+            }
+          }
+          testID="step-Run"
+        >
+          <View
+            style={
+              {
+                "alignItems": "flex-start",
+                "flex": 1.5,
+                "flexDirection": "row",
+                "gap": 6,
+              }
+            }
+          >
+            <View
+              style={
+                {
+                  "paddingTop": 3,
+                  "width": 16,
+                }
+              }
+              testID="mark-Run"
+            >
+              <View
+                accessibilityElementsHidden={false}
+                accessibilityLabel="Run, in target"
+                accessibilityRole="image"
+                accessible={true}
+                importantForAccessibility="yes"
+                style={
+                  {
+                    "alignItems": "center",
+                    "backgroundColor": "#8CC08F",
+                    "borderRadius": 8,
+                    "height": 16,
+                    "justifyContent": "center",
+                    "width": 16,
+                  }
+                }
+              >
+                <ViewManagerAdapter_SymbolModule
+                  accessible={false}
+                  animated={false}
+                  colors={[]}
+                  importantForAccessibility="no-hide-descendants"
+                  name="checkmark"
+                  size={11}
+                  style={
+                    {
+                      "height": 11,
+                      "width": 11,
+                    }
+                  }
+                  tint={4279637524}
+                  tintColor="#161614"
+                  type="monochrome"
+                />
+              </View>
+            </View>
+            <View
+              style={
+                {
+                  "flex": 1,
+                  "gap": 2,
+                }
+              }
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  {
+                    "color": "#F4F3EE",
+                    "fontFamily": "Geist-SemiBold",
+                    "fontSize": 15,
+                    "fontWeight": "normal",
+                    "lineHeight": 21,
+                  }
+                }
+              >
+                Run
+              </Text>
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  {
+                    "color": "#A6A59F",
+                    "fontFamily": "Geist-Medium",
+                    "fontSize": 12,
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                    "fontWeight": "normal",
+                    "letterSpacing": 0.24,
+                    "lineHeight": 16,
+                  }
+                }
+              >
+                8 km
+              </Text>
+            </View>
+          </View>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#E2E1DB",
+                "flex": 1.15,
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+              }
+            }
+          >
+            120–145 bpm
+          </Text>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#F4F3EE",
+                "flex": 0.75,
+                "fontFamily": "Geist-SemiBold",
+                "fontSize": 15,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "lineHeight": 21,
+                "textAlign": "right",
+              }
+            }
+          >
+            5:20
+          </Text>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#E2E1DB",
+                "flex": 0.5,
+                "fontFamily": "Geist-Medium",
+                "fontSize": 12,
+                "fontVariant": [
+                  "tabular-nums",
+                ],
+                "fontWeight": "normal",
+                "letterSpacing": 0.24,
+                "lineHeight": 16,
+                "textAlign": "right",
+              }
+            }
+          >
+            137
+          </Text>
+        </View>
+      </View>
+    </View>
+    <View
+      style={
+        [
+          {
+            "backgroundColor": "#222220",
+            "borderColor": "#3A3936",
+            "borderRadius": 12,
+            "borderWidth": 1,
+            "gap": 12,
+            "padding": 14,
+          },
           {
             "paddingVertical": 6,
           },

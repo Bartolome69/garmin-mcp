@@ -1720,7 +1720,7 @@ function lastTimeView(c) {
 // An easy run against its recent easy runs, as numbers under the stats: the server's line without its first sentence,
 // which the stats already show. Its headline is the take's.
 function trendLine(d) {
-  const t = d.view === "easy" && d.easy_trend && d.easy_trend.text ? d.easy_trend.text.replace(/^Today['’]s[^.]*\.\s*/, "") : "";
+  const t = d.view === "easy" && d.easy_trend && d.easy_trend.text ? d.easy_trend.text.replace(/^Today['’]s .*? bpm\.\s*/, "") : "";
   return t ? `<span class="meta easy-trend" style="font-size:13px">${esc(t)}</span>` : "";
 }
 

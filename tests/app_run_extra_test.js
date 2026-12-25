@@ -46,6 +46,8 @@ const RUN = {
     parts: SECS.map((s, i) => { const p = i === 14 ? 281 : s; return { k: "km", s, p, pace: `${Math.floor(p / 60)}:${String(p % 60).padStart(2, "0")}`, hr: HRS[i], label: i === 14 ? "0.2" : String(i + 1) }; }) }),
   planned_and_run: [{ label: "Run", kind: "interval", note: "12 km", target: "120–145 bpm", pace: "5:03", hr: 136, colour: "easy" },
     { label: "Ran on", kind: "extra", note: "2.2 km after the workout", pace: "4:35", hr: 147, colour: "rec" }],
+  view: "easy", easy_trend: { head: "Quicker than your easy runs a month ago, with a higher heart rate.", direction: "mixed", tone: "muted",
+    text: "Today's 14.2 km: 4:59 at 138 bpm. Your 9 easy runs 3 to 7 weeks ago averaged 5:10 at 134 bpm, so this run was quicker, with a higher heart rate." },
   km: 14.2, assistant: "Claude", ask: { claude: "https://claude.ai/new?q=x", chatgpt: "https://chatgpt.com/?q=x", claude_app: "claude://claude.ai/new?q=x" },
 };
 
@@ -92,6 +94,8 @@ async function open(browser, hash, answers, look = {}) {
     const stats = await p.page.$$eval(".stats4 > div", (xs) => xs.map((x) => [...x.children].map((c) => c.textContent)));
     check("the planned distance is said once, in the header; heart rate shows its easy range",
       JSON.stringify(stats) === JSON.stringify([["14.2", "km", ""], ["1:10:34", "time", ""], ["4:59", "/km avg", ""], ["138", "bpm avg", "120–145 easy range"]]), JSON.stringify(stats));
+    check("the comparison drops its whole first sentence, a distance with a decimal too (Dec 25)",
+      (await p.page.textContent(".easy-trend")).startsWith("Your 9 easy runs 3 to 7 weeks ago"), await p.page.textContent(".easy-trend"));
     const chart = await p.page.$eval(".run-chart svg", (svg) => {
       const bars = [...svg.querySelectorAll("rect")].filter((r) => r.getAttribute("rx") === "3");
       const dash = [...svg.querySelectorAll("line")].find((l) => l.getAttribute("stroke-dasharray") === "4 3");
