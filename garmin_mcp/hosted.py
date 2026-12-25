@@ -365,6 +365,7 @@ def _where(request: Request) -> dict[str, str]:
 # folds the ones that need the same answer from the person together.
 FAILURE_CATEGORY = {
     "bad_credentials": "wrong_credentials",
+    "not_accepted": "likely_wrong_credentials",
     "account_locked": "account_locked",
     "account_paused": "account_locked",
     "password_change_required": "password_change_required",
@@ -590,6 +591,42 @@ class _AccountAnswer(Exception):
         super().__init__(f"Garmin answered {answer} for this account")
 
 
+# Dec 25: Garmin's older sign-in page (the library's "widget" method) is what lets nearly everyone
+# in, from the first address. It gives a wrong password no answer of its own: it just shows the form
+# again, and the library asks the web sign-in's API for the real answer. When that API wants a CAPTCHA
+# there is no answer, and Daash used to say "it is not your password" and try three more addresses.
+# Those tries almost never got anyone in. So the form coming back and then a refusal
+# is its own result: most likely the email or password, though Garmin hasn't said so.
+class _NotAccepted(Exception):
+    """Garmin showed its sign-in form again, then refused to say why."""
+
+    def __init__(self) -> None:
+        super().__init__("Garmin showed its sign-in form again and gave no reason")
+
+
+_WIDGET_TITLE = re.compile(r"unexpected title '(.*)'", re.S)
+
+
+def _widget_answer(exc: BaseException) -> str:
+    """What the widget page showed, as one fixed word, or "" when it never got that far.
+
+    "form_again" is Garmin's own sign-in page, titled "GARMIN Authentication Application",
+    returned where "Success" should be. Any other page is "other_page": the title itself is
+    never kept."""
+    found = _WIDGET_TITLE.search(str(exc))
+    if not found:
+        return ""
+    return "form_again" if "authentication application" in found.group(1).lower() else "other_page"
+
+
+def _attempt_reason(exc: BaseException, trace: dict[str, Any]) -> str:
+    """_failure_reason, knowing what the attempt saw on the way."""
+    reason = _failure_reason(exc)
+    if trace.get("form_again") and reason in ("blocked_by_garmin", "rate_limited"):
+        return "not_accepted"
+    return reason
+
+
 # Once Garmin's sign-in server answers a proxied attempt with 403 or 429, that
 # address is spent. garminconnect would carry on through its other sign-in
 # methods regardless, some with 10 to 20 seconds of deliberate waiting, which
@@ -804,6 +841,11 @@ def _trace_methods(cls: Any) -> None:
                 return result
             except BaseException as exc:
                 outcome = _outcome(exc)
+                shown = _widget_answer(exc) if _short == "widget" else ""
+                if shown:
+                    outcome = f"{outcome}/{shown}"
+                    if trace is not None and shown == "form_again":
+                        trace["form_again"] = True
                 raise
             finally:
                 if trace is not None:
@@ -3526,7 +3568,10 @@ def _notify_forever() -> None:
 # sign-in was fine. It signs in as an account that doesn't exist, through the
 # proxy like anyone connecting, and passes when Garmin answers that the email
 # and password are wrong: the last step of a sign-in, so everything before it
-# works. Reported as sign_in_check, which the connection alert reads. Only
+# works. Dec 25: or when Garmin takes the details and shows its form again, the
+# page that lets real people in, even if the last step then wants a CAPTCHA:
+# that alone had the alert saying sign-in was down while everyone got in.
+# Reported as sign_in_check, which the connection alert reads. Only
 # where reports go somewhere: a copy run for one person has no one to tell.
 SIGNIN_CHECK_EVERY = 3600
 # After a restart, long enough for a deploy's own checks to finish first.
@@ -3557,13 +3602,13 @@ def signin_check_once(email: str | None = None) -> dict[str, Any]:
                 client.login()
                 reason = "signed in"
             except Exception as exc:  # noqa: BLE001 - every failure is a result here
-                reason = _failure_reason(exc)
+                reason = _attempt_reason(exc, trace)
         reasons.append(reason)
         # Only an answer about the address is worth another address.
         if reason not in _ADDRESS_REASONS:
             break
     result = {
-        "ok": "bad_credentials" in reasons,
+        "ok": "bad_credentials" in reasons or "not_accepted" in reasons,
         "kind": "unknown_account",
         "reasons": reasons,
         "tries": len(reasons),
@@ -3908,6 +3953,8 @@ _EMAIL_HINT_SCRIPT = """<script>
   }
   input.addEventListener("blur", check);
   input.addEventListener("input", function () { if (!hint.hidden) check(); });
+  // Back after a failed try, the email is filled in and the cursor is in the password.
+  if (input.value) check();
 })();
 </script>"""
 
@@ -4170,7 +4217,7 @@ SOCIAL_NOTE_AFTER_WRONG = os.environ.get("GARMIN_SOCIAL_NOTE_AFTER_WRONG", "1") 
 
 
 # Where a reset link sits, as password_reset_link_clicked records it (Nov 16).
-RESET_PLACEMENTS = ("under_field", "after_failure", "locked", "turned_away", "password_change")
+RESET_PLACEMENTS = ("under_field", "after_failure", "locked", "turned_away", "password_change", "not_accepted")
 
 
 def _reset_link(text: str | None = None, placement: str = "under_field",
@@ -4507,6 +4554,8 @@ def _failure_reason(exc: BaseException) -> str:
     """
     if isinstance(exc, _AccountAnswer):
         return "password_change_required" if exc.answer == "PASSWORD_CHANGE_REQUIRED" else "account_locked"
+    if isinstance(exc, _NotAccepted):
+        return "not_accepted"
     name = type(exc).__name__
     text = str(exc).lower()
     status = _http_status(exc)
@@ -4647,6 +4696,20 @@ def _signin_error(
             + "</div>"
             + _garmin_instead(flow)
             + _try_again(flow)
+        )
+    if reason == "not_accepted":
+        # Dec 25: probably the email or password, but Garmin hasn't said so, and once in a while it
+        # is Garmin being difficult. So nothing here claims either: every line is true both ways.
+        return (
+            f"<div class=err><strong>{T('Garmin didn&rsquo;t accept that sign-in.')}</strong> "
+            + T("It didn&rsquo;t say why, but it&rsquo;s most often a typo in the email or a different password. Check both below. It&rsquo;s your Garmin Connect password (the one for the Garmin app), not your email password.")
+            + " " + T("If you&rsquo;re sure both are right, wait a few minutes and try again.")
+            + f'<span class=reset-cta>{_reset_link(T("Reset your Garmin password"), "not_accepted", failures, button=True)}</span>'
+            + (f'<p class="note social" id=social-note>{T("Signed in to Garmin with Apple or Google? Set a Garmin password in Garmin Connect first, then come back.")}</p>' if SOCIAL_NOTE_AFTER_WRONG else "")
+            + "</div>"
+            + ("" if inline else typed)
+            + _garmin_instead(flow, "password")
+            + ("" if inline else _try_again(flow))
         )
     if reason == "bad_credentials":
         # Nov 14: 47 people in a week, 36 of whom got in a few minutes later.
@@ -5992,6 +6055,9 @@ async def _connect_attempt(request: Request, form: Any, email: str, password: st
                     # help, and more tries only keep the pause going.
                     retry_suppressed = True
                     raise
+                if traces and _attempt_reason(exc, traces[-1]) == "not_accepted":
+                    # Another address gets the same form back.
+                    raise _NotAccepted() from exc
                 unreachable += reason == "proxy_failed"
                 time_left = tries < SIGNIN_TRIES and time.monotonic() - started < SIGNIN_BUDGET
                 if reason == "proxy_failed" and (unreachable >= 2 or not time_left):
@@ -6027,7 +6093,7 @@ async def _connect_attempt(request: Request, form: Any, email: str, password: st
         paused = not egress and not account_paused and not wrong_before
         if paused:
             _pause_sign_ins(reason)
-        offered = reason in ("rate_limited", "blocked_by_garmin") and _fallback_ok(flow)
+        offered = reason in ("rate_limited", "blocked_by_garmin", "not_accepted") and _fallback_ok(flow)
         _failed(reason, email, request=request, flow=flow, **took(), **_error_detail(exc),
                 **({"fallback": True} if offered else {}),
                 **({"wrong_before": True} if wrong_before else {}),
@@ -6036,8 +6102,8 @@ async def _connect_attempt(request: Request, form: Any, email: str, password: st
                 # Dec 11: the page's language and the kind of address, to see where wrong
                 # passwords cluster. A group's name only, never the address.
                 **({"lang": i18n.current(), "email_domain_group": _email_domain_group(email)}
-                   if reason == "bad_credentials" else {}))
-        if reason == "bad_credentials":
+                   if reason in ("bad_credentials", "not_accepted") else {}))
+        if reason in ("bad_credentials", "not_accepted"):
             # The form again, under what went wrong, with the email kept.
             return _password_form(flow, email=email, status=400, failures=failures, reveal=True, notice=_signin_error(
                 exc, flow, paused=paused, tries=tries, email=email, inline=True,
