@@ -158,8 +158,8 @@ const texts = (page, sel) => page.$$eval(sel, (xs) => xs.map((x) => x.textConten
     const E = answer("easy_run");
     const e = await open(browser, E);
     const et = await texts(e.page, ".section-title");
-    check("pace at heart rate against the easy runs before: one line under the stats, numbers only",
-      !et.includes("Against your recent easy runs") && (await e.page.textContent(".easy-trend")).startsWith("Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm: 5 s/km quicker, for a lower heart rate."), JSON.stringify(et));
+    check("no comparison with earlier easy runs under the stats: the take at the top says it (Dec 25)",
+      !et.includes("Against your recent easy runs") && !(await e.page.textContent("body")).includes("easy runs 3 to 7 weeks ago"), JSON.stringify(et));
     check("no comparison with last time, no rep insights", !et.includes("Compared with last time") && !et.includes("What it shows"), JSON.stringify(et));
     // The km chart's bars and heart-rate line stand where the server put them (h and hy are shares of the bar and line regions).
     const kmBars = await e.page.$$eval(".run-chart svg rect[rx='3']", (xs) => xs.map((r) => Number(r.getAttribute("y"))));

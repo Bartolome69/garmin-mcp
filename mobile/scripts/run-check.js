@@ -113,6 +113,7 @@ async function grow(page, rootId) {
         const where = `${name} at ${width} pt, ${size * 100}% text`;
         const r = await measure(page, 'run', SMALL);
         report(where, r);
+        if (r && name === 'run-easy') check(['planned-and-run', 'km-chart', 'steps'].every((t) => r.ids.includes(t)), `${where}: planned and run is drawn km by km`);
         if (r && name === 'run-sharpener') {
           const want = ['run-header', 'run-status', 'verdict', 'stats-card', 'planned-and-run', 'planned-chart', 'steps', 'splits-toggle'];
           check(want.every((t) => r.ids.includes(t)) && !r.ids.includes('splits-table'), `${where}: every section is drawn, the splits closed`);

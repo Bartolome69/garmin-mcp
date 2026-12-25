@@ -100,11 +100,11 @@ describe('11. From Today', () => {
     expect(today.getByTestId('day-2026-11-26').props.accessibilityRole).toBe('button');
     await fireEvent.press(today.getByTestId('day-2026-11-26'));
     const run = within(await screen.findByTestId('run'));
-    // An easy run: its pace at heart rate against recent easy runs, no chart and no step table.
+    // An easy run: planned and run, km by km.
     expect(run.getAllByRole('header')[0]).toHaveTextContent('Easy run 8 km');
-    expect(run.getByTestId('easy-trend')).toBeTruthy();
     expect(run.queryByTestId('planned-chart')).toBeNull();
-    expect(run.queryByTestId('steps')).toBeNull();
+    expect(run.getByTestId('km-chart')).toBeTruthy();
+    expect(run.getByTestId('steps')).toBeTruthy();
   });
 });
 

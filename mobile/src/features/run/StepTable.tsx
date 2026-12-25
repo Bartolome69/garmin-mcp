@@ -20,6 +20,9 @@ const MARK = 16;
 const NOT_RUN = 'Not run';
 const IS_REP = new Set(['interval', 'strides']);
 
+/** An easy run's own miss is a heart rate over its target, so it is never called short of it. */
+const missWord = (r: Row) => (!r.rep && r.miss === 'high' ? 'over target' : 'short of target');
+
 /** What a screen reader says for a row: every cell, and an off-target rep says how far off. */
 export function rowWords(r: Row, paceUnit: string | undefined, hasHr: boolean): string {
   const unit = perUnit(paceUnit);
@@ -29,7 +32,7 @@ export function rowWords(r: Row, paceUnit: string | undefined, hasHr: boolean): 
   const notRun = r.note === NOT_RUN && !r.pace;
   return [r.label, notRun ? NOT_RUN : r.amount ?? r.note, r.target ? `target ${r.target}` : null,
     r.pace ? `pace ${r.pace} ${unit}` : null, hasHr && r.hr ? `${r.hr} bpm` : null,
-    r.soft ? `short of target${r.miss_text ? `: ${r.miss_text}` : ''}` : null].filter(Boolean).join(', ');
+    r.soft ? `${missWord(r)}${r.miss_text ? `: ${r.miss_text}` : ''}` : null].filter(Boolean).join(', ');
 }
 
 /** The row's mark, the same as over the chart's bars: "!" (amber) for any step short of its target, a check (green) for a rep run inside it, else none. */
@@ -40,7 +43,7 @@ export function rowMark(r: Row): MarkName | null {
 }
 
 /** What a row's mark says on its own: "Rep 4, short of target". */
-export const markLabel = (r: Row, mark: MarkName) => `${r.label}, ${mark === 'check' ? 'in target' : 'short of target'}`;
+export const markLabel = (r: Row, mark: MarkName) => `${r.label}, ${mark === 'check' ? 'in target' : missWord(r)}`;
 
 type RowProps = { r: Row; d: RunDetail; hasHr: boolean; onOpen?: (id: string) => void };
 
@@ -100,8 +103,10 @@ function StepRow({ r, d, hasHr, onOpen }: RowProps) {
   );
 }
 
-/** The key under the table: "✓ in target · ! short of target", whenever the table has a mark. */
+/** The key under the table: "✓ in target · ! short of target", whenever the table has a mark. A run without reps
+ * has a row or two and its status line above already says On target, so only a miss is named there. */
 export function legendMarks(rows: Row[]): MarkName[] {
+  if (!rows.some((r) => r.rep)) return rows.some((r) => rowMark(r) === 'bang') ? ['bang'] : [];
   return rows.some((r) => rowMark(r) != null) ? ['check', 'bang'] : [];
 }
 
@@ -110,6 +115,8 @@ const LEGEND_WORDS: Record<MarkName, string> = { check: 'in target', up: MARK_WO
 export function StepTable({ d, rows, onOpen }: { d: RunDetail; rows: Row[]; onOpen?: (id: string) => void }) {
   const hasHr = d.has_hr !== false;
   const legend = legendMarks(rows);
+  const missed = rows.filter((r) => rowMark(r) === 'bang').map(missWord);
+  const words = (m: MarkName) => (m === 'bang' && missed.length && missed.every((w) => w === 'over target') ? 'over target' : LEGEND_WORDS[m]);
   return (
     <View testID="steps" style={{ gap: 0 }}>
       <View style={{ flexDirection: 'row', gap: 8, paddingBottom: 8 }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
@@ -124,12 +131,12 @@ export function StepTable({ d, rows, onOpen }: { d: RunDetail; rows: Row[]; onOp
       })}
       {legend.length ? (
         // Read too: a screen reader hears the key once, after the rows (each row also says its own miss).
-        <View testID="steps-legend" accessible accessibilityLabel={`Key: ${legend.map((m) => LEGEND_WORDS[m]).join(', ')}`}
+        <View testID="steps-legend" accessible accessibilityLabel={`Key: ${legend.map(words).join(', ')}`}
           style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6, paddingTop: 12 }}>
           {legend.map((m) => (
             <View key={m} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Mark mark={m} tone={m === 'check' ? 'good' : 'warn'} />
-              <Text variant="t12" tone="muted">{LEGEND_WORDS[m]}</Text>
+              <Text variant="t12" tone="muted">{words(m)}</Text>
             </View>
           ))}
         </View>

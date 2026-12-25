@@ -4,8 +4,9 @@
 // and, with the Coach on, the take as its second line (the one thing the run showed and what it means, the
 // same words Today's Done today card shows: today/coachNote.ts), then "How did that feel?" and the one primary,
 // "Ask the coach", where a runner who wants more goes. Everything under that is numbers: the stats card
-// with the rep plan (and, for an easy run, its recent easy runs), "Planned and run" for a structured session
-// (the rep bars against the target band and the step table), "Last time" (the same kind of session before,
+// with the rep plan, "Planned and run" (the rep bars
+// against the target band, or a run without reps km by km with its heart rate, and the step table; "Km by km" alone
+// for a run with no plan), "Last time" (the same kind of session before,
 // as a table), the splits (closed). Share is the small icon in the header (RunScreen). Every word and number
 // is the server's (model.ts). A section whose data the server left out is not drawn, and a value the run
 // lacks is "—".
@@ -26,6 +27,7 @@ import { Text } from '../../ui/Text';
 import { RaceCards } from './RaceCards';
 import { shown } from './format';
 import { CompareCard } from './Insights';
+import { KmChart, kmsOf } from './KmChart';
 import { chipType, runStatus, type RunDetail, type RunResponse, type Stat } from './model';
 import { PlannedChart } from './PlannedChart';
 import { Splits } from './Splits';
@@ -127,12 +129,12 @@ const repPlan = (d: RunDetail): string | null =>
 function Detail({ d, coach, onAsk, feel, onOpen }: { d: RunDetail; coach: boolean; onAsk: () => void; feel?: FeelProps | null; onOpen?: (id: string) => void }) {
   const view = d.view ?? (d.planned_and_run ? 'steps' : 'plain');
   const chart = d.chart?.mode === 'steps' && (d.chart.parts?.length ?? 0) >= 2 ? d.chart : null;
-  const rows = view === 'steps' && d.planned_and_run?.length ? d.planned_and_run : null;
+  // A run without reps is drawn km by km, with where its plan ended (Dec 25, as on the web).
+  const kms = kmsOf(d.chart).length ? d.chart! : null;
+  const rows = view !== 'plain' && d.planned_and_run?.length ? d.planned_and_run : null;
+  const miles = d.unit === 'mi';
   const plan = repPlan(d);
   const take = coach ? afterText(d) : null;
-  // The easy run against the runner's recent easy runs, as numbers: the server's line without its first
-  // sentence ("Today's 8 km: 5:20 at 137 bpm."), which the stats above already show. Its headline is the take's.
-  const trend = view === 'easy' && d.easy_trend?.text ? d.easy_trend.text.replace(/^Today['’]s[^.]*\.\s*/, '') || null : null;
   return (
     <>
       <Header d={d} take={take} onOpen={onOpen} />
@@ -145,13 +147,12 @@ function Detail({ d, coach, onAsk, feel, onOpen }: { d: RunDetail; coach: boolea
           </View>
         </View>
       ) : null}
-      {d.stats.length || d.credit || trend ? (
+      {d.stats.length || d.credit ? (
         <Card testID="stats-card">
           {d.stats.length ? <StatRow stats={d.stats} plans={!plan} /> : null}
-          {plan || d.credit || trend ? (
+          {plan || d.credit ? (
             <View style={{ gap: 2 }}>
               {plan ? <Text testID="rep-plan" variant="t12" tone="muted" numeric>{`Rep plan ${plan}`}</Text> : null}
-              {trend ? <Text testID="easy-trend" variant="t12" tone="muted" numeric>{trend}</Text> : null}
               {d.credit ? <Text testID="credit" variant="t12" tone="muted">{d.credit}</Text> : null}
             </View>
           ) : null}
@@ -161,10 +162,16 @@ function Detail({ d, coach, onAsk, feel, onOpen }: { d: RunDetail; coach: boolea
       {rows ? (
         <Card testID="planned-and-run">
           <SectionLabel right={plan ? <Text variant="t12" tone="muted" numeric>{`target ${plan}`}</Text> : undefined}>Planned and run</SectionLabel>
-          {chart ? <PlannedChart chart={chart} /> : null}
+          {chart ? <PlannedChart chart={chart} /> : kms ? <KmChart chart={kms} colour={d.colour} miles={miles} /> : null}
           <StepTable d={d} rows={rows} onOpen={onOpen} />
         </Card>
-      ) : d.alignment?.note ? <Text testID="alignment-note" variant="t12" tone="muted">{d.alignment.note}</Text> : null}
+      ) : kms ? (
+        <Card testID="km-by-km">
+          <SectionLabel>{miles ? 'Mile by mile' : 'Km by km'}</SectionLabel>
+          <KmChart chart={kms} colour={d.colour} miles={miles} />
+        </Card>
+      ) : null}
+      {!rows && d.alignment?.note ? <Text testID="alignment-note" variant="t12" tone="muted">{d.alignment.note}</Text> : null}
       <CompareCard compare={d.compare} unit={d.pace_unit ?? '/km'} />
       {d.splits?.length ? <Splits d={d} rows={d.splits} /> : null}
     </>
