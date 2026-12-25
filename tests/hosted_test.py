@@ -87,6 +87,7 @@ SLOW_EMAIL_2 = "tardy@example.com"
 WRONG_PASSWORD_EMAIL = "wrongpw@example.com"
 RATE_LIMITED_EMAIL = "toomany@example.com"
 BLOCKED_EMAIL = "blocked@example.com"
+NOT_ACCEPTED_EMAIL = "not-accepted@gamil.com"  # Garmin's form again, then a CAPTCHA where the answer should be
 # Garmin's own lock, as its sign-in page says it and the library raises it:
 # as a wrong password, with the page's title in the message (Nov 14).
 LOCKED_TITLE_EMAIL = "garminlock@example.com"
@@ -195,6 +196,12 @@ def fake_build_client(*, prompt_mfa, email=None, password=None):
                     "Login failed: 403 Client Error: Forbidden for url: "
                     "https://sso.garmin.com/sso/signin"
                 )
+            if email == NOT_ACCEPTED_EMAIL:
+                trace = hosted._EGRESS.trace
+                trace["steps"].append("widget:other/form_again:6.0")
+                trace["form_again"] = True
+                raise GarminConnectConnectionError(
+                    "All login strategies exhausted: _Refused: Garmin refused this sign-in address (HTTP 403)")
             if email == LOCKED_TITLE_EMAIL:
                 raise GarminConnectAuthenticationError("Widget authentication failed: 'Account Locked'")
             if email in (PASSWORD_CHANGE_EMAIL, ACCOUNT_LOCKED_ANSWER_EMAIL):
@@ -1085,6 +1092,32 @@ async def main() -> int:
                   "turned this sign-in away" in body and f"{n - 1} other addresses" in body
                   and "paused" not in body and hosted._pause_left() == 0)
 
+            # Dec 25: the form shown again and then a refusal is most likely the email or password. One
+            # address, the form back with the email in it, and never "it is not your password".
+            EGRESS.clear()
+            hosted._ATTEMPTS.clear()
+            sent_before = len(SENT)
+            code, body = await anyio_run(signin, NOT_ACCEPTED_EMAIL)
+            time.sleep(0.3)
+            events = SENT[sent_before:]
+            failed = [e["properties"] for e in events if e["event"] == "sign_in_failed"]
+            check("the form again and then a refusal is not retried, and pauses nobody",
+                  code == 400 and len(EGRESS) == 1 and hosted._pause_left() == 0
+                  and "sign_in_retried" not in [e["event"] for e in events], f"status {code} {len(EGRESS)}")
+            check("the page asks to check both, keeps the email, and claims neither cause as certain",
+                  "didn&rsquo;t accept that sign-in" in body and "Check both below" in body
+                  and "wait a few minutes and try again" in body and f'value="{NOT_ACCEPTED_EMAIL}"' in body
+                  and "is not your password" not in body and "password didn&rsquo;t work" not in body
+                  and "turned this sign-in away" not in body and "data-placement=not_accepted" in body, body[:300])
+            check("and it has its own reason, not counted as a wrong password Garmin confirmed",
+                  [f.get("reason") for f in failed] == ["not_accepted"]
+                  and failed[0].get("category") == "likely_wrong_credentials"
+                  and hosted._wrong_password_count(NOT_ACCEPTED_EMAIL) == 0, str(failed))
+            quiet = hosted.signin_check_once(NOT_ACCEPTED_EMAIL)
+            check("the server's test sign-in passes on it, from one address",
+                  quiet["ok"] and quiet["reasons"] == ["not_accepted"], str(quiet))
+            hosted._ATTEMPTS.clear()
+
             # Dec 16: Garmin asking for a password change, or saying the account is locked, is about
             # the account: no other address, and the page says what to do instead of "try again".
             for addr, reason, words in (
@@ -1425,6 +1458,31 @@ async def main() -> int:
             traced = hosted._traced([trace])
             check("each attempt's trace says how each method ended, once each",
                   outcomes == ["widget:429", "portal:ok", "portal_try:other/CAPTCHA_REQUIRED@200"], str(trace))
+            # What the widget showed, by fixed words: only Garmin's own sign-in page counts.
+            shown = [hosted._widget_answer(Exception(m)) for m in (
+                "Widget login: unexpected title 'GARMIN Authentication Application'",
+                "Widget login: unexpected title 'Just a moment secret@example.com'",
+                "Widget login: missing CSRF token", "Widget signin POST returned 429")]
+            check("only Garmin's own form coming back is read as the form again",
+                  shown == ["form_again", "other_page", "", ""], str(shown))
+
+            class Widget:
+                def _widget_web_login(self, email: str, password: str) -> None:
+                    raise sys.modules["garminconnect"].GarminConnectConnectionError(
+                        "Widget login: unexpected title 'GARMIN Authentication Application'")
+
+            hosted._trace_methods(Widget)
+            with hosted.login_egress(proxy_user + "@geo.example.net:12321") as seen:
+                try:
+                    Widget()._widget_web_login("a", "b")
+                except Exception:
+                    pass
+            refused_exc = Exception("exhausted: _Refused: Garmin refused this sign-in address (HTTP 403)")
+            check("the trace carries it, and it only changes the meaning of a refusal",
+                  seen.get("form_again") is True and seen["steps"][0].startswith("widget:other/form_again:")
+                  and hosted._attempt_reason(refused_exc, seen) == "not_accepted"
+                  and hosted._attempt_reason(refused_exc, {"steps": []}) == "blocked_by_garmin"
+                  and hosted._attempt_reason(Exception("timed out"), seen) == "timeout", str(seen))
             check("the trace counts the library's waits, and carries nothing typed",
                   0.04 <= trace["waited"] < 0.5 and traced["waited_s"] == [round(trace["waited"], 1)]
                   and "secret" not in json.dumps(traced), str(traced))
@@ -1526,7 +1584,7 @@ async def main() -> int:
         check("failed sign-ins carry the right one-word reason",
               {"throttled", "bad_credentials", "rate_limited", "blocked_by_garmin", "paused"} <= reasons
               and reasons <= {"throttled", "blocked_by_garmin", "rate_limited",
-                              "bad_credentials", "other", "mfa_rejected", "paused",
+                              "not_accepted", "bad_credentials", "other", "mfa_rejected", "paused",
                               "account_paused", "account_locked", "mfa_expired",
                               "password_change_required"},
               str(reasons))

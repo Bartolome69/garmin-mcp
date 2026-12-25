@@ -222,6 +222,14 @@ KO: dict[str, str] = {
         "비밀번호 문제가 아니에요. Garmin이 비밀번호를 확인하기도 전에 요청을 거부했는데, 회원님이 "
         "한 일 때문이 아니라 Daash가 접속하는 위치 때문이에요. 로그인을 {minutes}분 동안 중단했으니 "
         "그 뒤나 오늘 중에 다시 시도해 주세요.",
+    # Dec 25: Garmin showed its form again and gave no reason: most often the details, not certainly.
+    "Garmin didn&rsquo;t accept that sign-in.": "Garmin이 이 로그인을 받아들이지 않았어요.",
+    "It didn&rsquo;t say why, but it&rsquo;s most often a typo in the email or a different password. Check both below. "
+    "It&rsquo;s your Garmin Connect password (the one for the Garmin app), not your email password.":
+        "Garmin이 이유를 알려 주지는 않았지만, 대부분 이메일 오타이거나 비밀번호가 다른 경우예요. 아래에서 둘 다 "
+        "확인해 주세요. 이메일 비밀번호가 아니라 Garmin 앱에서 쓰는 Garmin Connect 비밀번호예요.",
+    "If you&rsquo;re sure both are right, wait a few minutes and try again.":
+        "둘 다 확실히 맞다면 몇 분 뒤에 다시 시도해 주세요.",
     "That password didn&rsquo;t work.": "비밀번호가 맞지 않아요.",
     "It&rsquo;s your Garmin Connect password (the one for the Garmin app), not your email password. {reset}.":
         "Garmin 앱에서 쓰는 Garmin Connect 비밀번호를 입력해야 해요. 이메일 비밀번호가 아니에요. {reset}.",
