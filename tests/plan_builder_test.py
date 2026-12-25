@@ -295,8 +295,35 @@ def output_checks() -> None:
     check("no reason says the level", not any(w in y["t"].lower() for y in pv["whys"] for w in ("regular", "experienced", "new runner")))
 
 
+def start_checks() -> None:
+    race = [{"name": "Spring Half", "date": "2027-03-21", "km": 21.1, "tier": "A"}]
+    opts = pb.start_options(answers(races=race), TODAY)
+    check("a start can be any Monday from the soonest to 3 weeks out",
+          opts[0] == date(2026, 11, 9) and opts[-1] == date(2027, 3, 1) and all(d.weekday() == 0 for d in opts), str(opts))
+    late = answers(races=race, start="2027-01-04")
+    s = pb.shape(late, TODAY)
+    check("a picked start is where the plan starts, still ending on race day", (s.start, s.weeks) == (date(2027, 1, 4), 11), f"{s.start} {s.weeks}")
+    sent = pb.create_args(late, FIT, TODAY)["sessions"]
+    check("and nothing is sent before it", sent[0]["date"] >= "2027-01-04" and sent[-1]["date"] == "2027-03-21", sent[0]["date"])
+    check("the preview says so", pb.preview(late, FIT, TODAY)["sub"].startswith("11 weeks · 4 Jan to 21 Mar"))
+    for bad in ("2027-03-08", "2026-11-02", "2027-01-05", "soon", None):
+        check(f"a start the plan can't have ({bad}) is the soonest", pb.shape(answers(races=race, start=bad), TODAY).start == date(2026, 11, 9))
+    far = answers(races=[{"name": "Autumn Marathon", "date": "2027-09-26", "km": 42.2, "tier": "A"}])
+    check("a far race's soonest start is 26 weeks before it", pb.start_options(far, TODAY)[0] == pb.shape(far, TODAY).start)
+    check("the calendar's reach is the one plans are checked against", pb.AHEAD_WEEKS == training_plan.MAX_WEEKS_AHEAD)
+    for back in range(7):
+        now = TODAY + timedelta(days=back)
+        last = pb.start_options(answers(races=[]), now)[-1]
+        end = last + timedelta(weeks=pb.OPEN_WEEKS, days=-1)
+        check(f"with no race, the last start fits the calendar and the next wouldn't ({now:%a})",
+              end <= now + timedelta(weeks=30) < end + timedelta(weeks=1), f"{last} {end}")
+    after = pb.start_options(answers(races=[]), TODAY, date(2027, 9, 6))
+    check("after a long plan there's still one start", after == [date(2027, 9, 6)], str(after))
+
+
 def main() -> int:
     shape_checks()
+    start_checks()
     length_checks()
     plan_checks()
     style_checks()

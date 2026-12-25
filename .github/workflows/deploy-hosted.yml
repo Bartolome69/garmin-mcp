@@ -271,6 +271,7 @@ jobs:
           node tests/app_run_take_test.js
           node tests/app_not100_test.js
           node tests/app_purpose_test.js
+          node tests/app_plan_start_test.js
           node tests/app_run_extra_test.js
           node tests/app_run_strides_test.js
           node tests/app_run_detail_test.js

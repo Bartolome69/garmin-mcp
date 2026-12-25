@@ -4610,6 +4610,23 @@ def _replacing(inputs: Mapping[str, Any], starts: date) -> dict[str, Any] | None
     return {"count": count, "from": _short_date(starts)} if count else None
 
 
+def _start_choice(a: plan_builder.Answers, today: date, starts: date) -> dict[str, Any] | None:
+    """When the plan starts, and every other Monday it could: the days step and the preview show it."""
+    days = plan_builder.start_options(a, today, starts)
+    if not days:
+        return None
+    goal = plan_builder.goal_race(a)
+    options = []
+    for d in days:
+        end = goal.day if goal else d + timedelta(weeks=plan_builder.OPEN_WEEKS, days=-1)
+        weeks = (end - d).days // 7 + 1
+        options.append({"date": d.isoformat(), "said": _short_date(d),
+                        "note": f"{weeks} weeks, to {_short_date(end)}"})
+    picked = plan_builder.chosen_start(a, today, starts)
+    chosen = options[days.index(picked)] if picked else options[0]
+    return {**chosen, "picked": picked is not None and picked != days[0], "options": options}
+
+
 def _answers(body: Any, inputs: Mapping[str, Any], after: date | None = None) -> plan_builder.Answers:
     raw = (body or {}).get("answers") if isinstance(body, dict) else None
     if not isinstance(raw, dict):
@@ -4660,6 +4677,11 @@ async def build_plan_payload(body: Any) -> dict[str, Any]:
         elif goal.day > horizon:
             out["race_note"] = (f"{_takes_ahead()} up to 30 weeks ahead, so a plan can reach races until "
                                 f"{_short_date(horizon)}. Come back nearer the time for this one.")
+    replacing = bool((body or {}).get("replace"))
+    if not (out.get("too_close") or out.get("race_note")):
+        out["start"] = _start_choice(a, today, starts)
+        # A plan in place of the one running now takes its sessions off from its own start, not before.
+        out["replacing"] = _replacing(inputs, plan_builder.chosen_start(a, today, starts) or starts) if replacing else None
     if a.style == "pick":
         out["picked"] = plan_builder.pick_style(a, fit)[1]
     if a.injury == "hurts" or (goal and (out.get("too_close") or out.get("race_note"))):
@@ -4672,10 +4694,10 @@ async def build_plan_payload(body: Any) -> dict[str, Any]:
     if (body or {}).get("preview"):
         out["preview"] = plan_builder.preview(a, fit, today, starts, inputs.get("usual_days") or (),
                                               inputs.get("parkrun_day"))
-        replacing = (inputs.get("plan") or {}).get("labels") if (body or {}).get("replace") else None
-        out["elsewhere"] = await _elsewhere(a, fit, today, starts, inputs, replacing)
-        if not out["elsewhere"] and inputs.get("waits") and not (body or {}).get("replace"):
-            out["waits"] = {**inputs["waits"], "starts": _short_date(starts)}
+        labels = (inputs.get("plan") or {}).get("labels") if replacing else None
+        out["elsewhere"] = await _elsewhere(a, fit, today, starts, inputs, labels)
+        if not out["elsewhere"] and inputs.get("waits") and not replacing:
+            out["waits"] = {**inputs["waits"], "starts": _short_date(s.start)}
         elif not out["elsewhere"] and inputs.get("other_plan"):
             out["other_plan"] = inputs["other_plan"]
     return out
@@ -4796,7 +4818,8 @@ def _track_built(who: str, job: Mapping[str, Any], resume: bool, reason: str | N
     # sent: how far it got before stopping, so a retry's share of the work shows.
     _track("app_plan_built", drop_empty({"ok": reason is None, "reason": reason, "weeks": job.get("weeks"),
                                          "sessions": job["total"], "sent": job.get("sent") or 0 if reason else None,
-                                         "resumed": resume or None, "replace": bool(job.get("replace")) or None,
+                                         "resumed": resume or None, "start_later": job.get("later") or None,
+                                         "replace": bool(job.get("replace")) or None,
                                          "from": job.get("from")}), who)
 
 
@@ -4862,11 +4885,15 @@ async def build_send(body: Any) -> dict[str, Any]:
         first, last = date.fromisoformat(sessions[0]["date"]), date.fromisoformat(sessions[-1]["date"])
         taken = set(training_plan.plans_in(await server_mod._plan_calendar(first, last)))
         args["label"] = _free_label(args["goal"], taken)
-        weeks = (date.fromisoformat(sessions[-1]["date"]) - starts).days // 7 + 1
+        begins = plan_builder.shape(a, today, starts).start
+        picked = plan_builder.chosen_start(a, today, starts)
+        weeks = (last - begins).days // 7 + 1
         first_row = plan_builder.preview(a, fit, today, starts, inputs.get("usual_days") or ())["first"]
         job = _SENDS[who] = {"state": "sending", "sent": 0, "total": len(sessions), "label": args["label"],
                              "weeks": weeks, "first": first_row, "created": [], "first_date": sessions[0]["date"],
-                             "replace": {"labels": inputs["plan"]["labels"], "from": starts.isoformat()} if replace else None,
+                             "replace": {"labels": inputs["plan"]["labels"], "from": (picked or starts).isoformat()} if replace else None,
+                             # Weeks later than the soonest it could have started, when the runner picked a start.
+                             "later": (picked - plan_builder.start_options(a, today, starts)[0]).days // 7 if picked else None,
                              "from": _from((body or {}).get("from")),
                              # Dec 21: runs from elsewhere on its days, as the page asked: off first, or both.
                              "existing": "replace" if (body or {}).get("existing") == "replace" else "keep"}
@@ -4917,7 +4944,8 @@ async def remove_running_plan(body: Any) -> dict[str, Any]:
 def _send_status(job: Mapping[str, Any]) -> dict[str, Any]:
     return drop_empty({"state": job["state"], "sent": job.get("sent", 0), "total": job["total"],
                        "weeks": job.get("weeks"), "first": job.get("first"), "said": job.get("said"),
-                       "first_date": job.get("first_date"), "replaced": bool(job.get("replace")) or None})
+                       "first_date": job.get("first_date"), "replaced": bool(job.get("replace")) or None,
+                       "replaced_later": bool(job.get("replace") and job.get("later")) or None})
 
 
 async def build_send_status() -> dict[str, Any]:
