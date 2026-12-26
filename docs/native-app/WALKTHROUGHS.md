@@ -171,7 +171,7 @@ These can't be shown in Jest or on the web build (its tab bar and switch are oth
    then tap the switch itself: each tap toggles exactly once. Android: the on track is the
    text colour and the thumb the background colour; iOS: the system
    green. Notifications' four switches behave the same.
-3. **The Coach's chips.** On an empty conversation (New conversation, then confirm), at the
+3. **The Coach's chips.** On an empty conversation (More, Clear conversation, then confirm), at the
    default and the largest text size: every chip is whole and a long one wraps inside its
    chip. Chips show on an empty conversation only (calm restyle).
 4. **Red and orange.** Today has no red at all. Its one primary is *"See the session"*, in the
@@ -216,7 +216,7 @@ Each screen of the restyle, heard top to bottom (dark, sample data, Coach on unl
    element stating the estimate, range and goal), the snapshot tiles, Fitness (Easy / Quality /
    Long when the data exists), Weekly volume (one element stating each week's km), PBs and
    firsts. There is no primary button on this screen.
-7. **Coach.** *"Pilot · only you can see this"*, *"Coach"*, *"New conversation"*, *"More"*. Replies
+7. **Coach.** *"Pilot · only you can see this"*, *"Coach"*, *"Conversation options"*. Replies
    are plain text; your messages are bubbles; links under a reply (*"See the run"*, *"See the
    session"*); thumbs are named. The composer: *"Ask about your training"*, then *"Send"* (said
    as disabled until there are words; *"Stop"* while a reply streams).

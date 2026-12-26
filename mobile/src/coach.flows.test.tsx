@@ -392,15 +392,15 @@ describe('5. No message limit', () => {
     expect(screen.queryByTestId('coach-limit')).toBeNull();
     expect(screen.queryByText(/limit|Plus/i)).toBeNull();
   });
-  it('a web thread with no times (the pilot’s) folds into Earlier', async () => {
+  it('a web thread with no times (the pilot’s) sits under Earlier, all of it', async () => {
     const web: ServerMessage[] = Array.from({ length: 12 }, (_, i) => [
       { id: 2 * i + 1, role: 'user', text: `Web question ${i + 1}`, status: 'sent' },
       { id: 2 * i + 2, role: 'assistant', text: `Web answer ${i + 1}`, status: 'done' },
     ]).flat();
     await openCoach(new FakeCoach({ messages: web }));
-    expect(await screen.findByTestId('coach-earlier')).toHaveTextContent(/Earlier · 24 messages/);
+    expect(await screen.findByTestId('question-1')).toBeTruthy();
+    expect(screen.getByTestId('coach-day')).toHaveTextContent('Earlier');
     expect(screen.queryByTestId('coach-remaining')).toBeNull();
-    expect(screen.queryByTestId('question-1')).toBeNull();
   });
 });
 

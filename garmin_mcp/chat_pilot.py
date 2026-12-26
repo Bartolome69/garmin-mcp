@@ -145,10 +145,11 @@ def env() -> dict[str, Any]:
         "daily_cap": _int("CHAT_DAILY_MESSAGE_CAP", 30),
         # Replies being written at once, across everyone: past it a send is turned away, not queued.
         "max_turns": max(1, _int("CHAT_MAX_CONCURRENT_TURNS", 24)),
-        "context_messages": _int("CHAT_CONTEXT_MESSAGES", 20),
-        # How far back the model reads the conversation (Dec 8): last month's chat about last month's plan
-        # misleads more than it helps. All of it stays in the app; what lasts is in Coach memory.
-        "context_days": _int("CHAT_CONTEXT_DAYS", 7),
+        # How far back the model reads the conversation: one running chat, so it should know what was said in it
+        # (Dec 26; 20 messages and 7 days before that). Not further: last season's chat about last season's plan
+        # misleads more than it helps (Dec 8), and what lasts is in Coach memory. Every message has its day on it.
+        "context_messages": _int("CHAT_CONTEXT_MESSAGES", 60),
+        "context_days": _int("CHAT_CONTEXT_DAYS", 30),
         "max_tool_calls": _int("CHAT_MAX_TOOL_CALLS", 8),
         # Per model call, the model's thinking included (Dec 8): at 1,024 a third of replies ran out, often
         # before a word of the answer, and showed only "(cut off)".
@@ -2353,6 +2354,9 @@ def _recent(rows: list[dict[str, Any]], days: int, now: float | None = None) -> 
     return [r for r in rows if int(r.get("created_at") or 0) >= since]
 
 
+# How far back "you've said that already" looks (coach_repeats.py), however much more the model reads.
+REPEAT_MESSAGES, REPEAT_DAYS = 20, 7
+
 LOOKED_UP = "looked_up"
 LOOKUPS_KEPT = 8
 
@@ -2923,7 +2927,8 @@ class Turn:
         said += await store.store_async(_turn_note, system, _recent(earlier, cfg["context_days"]), self.topic, self.person)
         if not (self.ask or self.starter or reviewing or self.weekly or self.handoff):
             # What it has said already, so it isn't said again (coach_repeats.py, Dec 23). A review has its own shape.
-            replies = [r["content"] for r in _recent(earlier, cfg["context_days"])
+            # The last few only: a figure or a line from three weeks ago is worth saying again.
+            replies = [r["content"] for r in _recent(earlier[-REPEAT_MESSAGES:], REPEAT_DAYS)
                        if r.get("role") == "assistant" and (r.get("content") or "").strip()]
             about = coach_repeats.note(self.text, replies, pending=self.guard.pending, sore=self.topic == "unwell_injury")
             if about:

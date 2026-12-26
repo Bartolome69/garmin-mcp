@@ -158,12 +158,13 @@ async function toNot100Toast(page, base) {
   await page.waitForSelector(pick('not100-toast'), { timeout: 30000 });
 }
 
-/** The Coach on an empty conversation (chips show on an empty thread only): New conversation, then Clear conversation. */
+/** The Coach on an empty conversation (chips show on an empty thread only): More, then Clear conversation, and its confirm. */
 async function toEmptyCoach(page, base) {
   await page.goto(`${base}/today`);
   await page.getByRole('tab', { name: 'Coach' }).click({ timeout: 20000 });
-  await page.waitForSelector(pick('coach-new'), { timeout: 20000 });
-  await tapId(page, 'coach-new');
+  await page.waitForSelector(pick('coach-more'), { timeout: 20000 });
+  await tapId(page, 'coach-more');
+  await tapId(page, 'menu-clear');
   await tapId(page, 'button-Clear conversation');
   await page.waitForSelector(pick('coach-chips'), { timeout: 20000 });
 }

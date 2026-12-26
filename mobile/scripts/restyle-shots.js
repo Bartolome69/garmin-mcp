@@ -49,8 +49,6 @@ async function toCoach(page) {
   else await tab.first().click({ timeout: 10000 });
   const ok = await page.waitForSelector(sel('coach-send'), { timeout: 15000 }).then(() => true, () => false);
   if (!ok) return 'the Coach tab is off in this build';
-  const earlier = page.locator(sel('coach-earlier'));
-  if (await earlier.count()) await earlier.last().dispatchEvent('click');
   await page.waitForTimeout(500);
   return null;
 }

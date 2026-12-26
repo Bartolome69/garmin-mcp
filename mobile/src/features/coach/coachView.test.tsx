@@ -4,7 +4,7 @@
 // proposals as words and text links, and the states.
 import { describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { Platform, StyleSheet, Text as RNText } from 'react-native';
+import { FlatList, Platform, StyleSheet, Text as RNText } from 'react-native';
 
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors } from '../../theme/calm';
@@ -43,12 +43,12 @@ const SERVER_STARTERS = ['How did my last run go?', 'Am I on track for my race?'
   'Am I recovered enough for a hard session today?', 'What’s on my plan this weekend?'];
 
 function draw({ messages = THREAD, offline = false, streaming = false, brand = true, starters = SHORT_STARTERS, latest = null as LatestChips,
-  showEarlier = false, authFailure = null as 'signedOut' | 'reconnect' | null, cards = { 6: { proposal: EASIER, canReview: true, batch: null } } as Record<string, CardState> } = {}) {
-  const actions = Object.fromEntries(['send', 'sendAgain', 'retry', 'removeContext', 'feedback', 'whyDown', 'review', 'decline', 'inPlan', 'resend', 'showEarlier',
-    'editMemory', 'retryLoad', 'endSearch', 'clearFilter', 'openLink', 'newConversation', 'more', 'stop', 'handoff', 'followup', 'saveFeel', 'undo'].map((k) => [k, jest.fn()])) as unknown as CoachActions;
+  authFailure = null as 'signedOut' | 'reconnect' | null, cards = { 6: { proposal: EASIER, canReview: true, batch: null } } as Record<string, CardState> } = {}) {
+  const actions = Object.fromEntries(['send', 'sendAgain', 'retry', 'removeContext', 'feedback', 'whyDown', 'review', 'decline', 'inPlan', 'resend',
+    'editMemory', 'retryLoad', 'endSearch', 'clearFilter', 'openLink', 'more', 'stop', 'handoff', 'followup', 'saveFeel', 'undo'].map((k) => [k, jest.fn()])) as unknown as CoachActions;
   return render(
     <ThemeProvider>
-      <CoachView rows={threadRows(withLinks(messages), NOW, showEarlier)} empty={!messages.length} starters={starters}
+      <CoachView rows={threadRows(withLinks(messages), NOW)} empty={!messages.length} starters={starters}
         offline={offline} streaming={streaming} context={null} searching={false} query="" onQuery={() => {}} filter={null}
         cards={cards} brand={brand} actions={actions} loadFailed={null} authFailure={authFailure} latest={latest} />
     </ThemeProvider>,
@@ -66,10 +66,10 @@ const nodes = (t: unknown): Node[] => {
 const primaryFills = (t: unknown, _scheme: 'dark' | 'light') => nodes(t).filter((n) => n.props.accessibilityRole === 'button' && [colors.accent, colors.text].includes(StyleSheet.flatten(n.props.style)?.backgroundColor)).length;
 
 describe.each(['dark'] as const)(`The Coach on ${os}, %s`, (scheme) => {
-  it('one thread: older days collapsed, today with its tags, a reply in words, a proposal as words and links', async () => {
+  it('one thread: every day with its tags, a reply in words, a proposal as words and links', async () => {
     const { toJSON } = await draw({});
-    expect(screen.getByTestId('coach-earlier').props.accessibilityLabel).toBe('Earlier · 2 messages since Wed. Show');
-    expect(screen.getAllByTestId('context-tag').map((t) => t.props.accessibilityLabel)).toEqual(['From Today · Back off']);
+    expect(screen.getAllByTestId('coach-day').map((d) => d.props.children)).toEqual(['Wed 25 · 17:00', 'Today · 07:00']);
+    expect(screen.getAllByTestId('context-tag').map((t) => t.props.accessibilityLabel)).toEqual(['About · Wed 25 · 6 × 800 m', 'From Today · Back off']);
     expect(screen.queryByTestId('chart-4')).toBeNull();
     expect(within(screen.getByTestId('proposal-6')).getByLabelText('FRI 27: 3 × 2 km at threshold, becomes Easy 6 km')).toBeTruthy();
     expect(toJSON()).toMatchSnapshot(`coach-${scheme}-${os}`);
@@ -83,15 +83,12 @@ describe.each(['dark'] as const)(`The Coach on ${os}, %s`, (scheme) => {
     const behind = await draw({ brand: false });
     expect(primaryFills(behind.toJSON(), scheme)).toBe(0);
   });
-  it('the header: the 28 title alone (no label over it), "New conversation" (a secondary pill) and More, each a full target', async () => {
+  it('the header: the 28 title alone (no label over it) and More; one conversation, so no button starts another', async () => {
     const { actions } = await draw({});
     expect(screen.queryByTestId('coach-pilot')).toBeNull();
     expect(screen.queryByText('Your training, in plain words')).toBeNull();
     expect(screen.getByRole('header', { name: 'Coach' })).toBeTruthy();
-    const pill = StyleSheet.flatten(screen.getByTestId('coach-new').props.style);
-    expect([pill.backgroundColor, pill.borderRadius, pill.minHeight >= MIN_TOUCH]).toEqual(['transparent', 999, true]);
-    await fireEvent.press(screen.getByTestId('coach-new'));
-    expect(actions.newConversation).toHaveBeenCalled();
+    expect(screen.queryByText('New conversation')).toBeNull();
     expect(screen.getByTestId('coach-more').props.accessibilityLabel).toBe('Conversation options');
     await fireEvent.press(screen.getByTestId('coach-more'));
     expect(actions.more).toHaveBeenCalled();
@@ -100,7 +97,7 @@ describe.each(['dark'] as const)(`The Coach on ${os}, %s`, (scheme) => {
 
 describe(`Messages are words only on ${os}`, () => {
   it('a reply is plain text on the background: no card, no border, no source chips', async () => {
-    await draw({ showEarlier: true });
+    await draw({});
     const reply = StyleSheet.flatten(screen.getByTestId('coach-reply-4').props.style);
     expect([reply.backgroundColor, reply.borderWidth]).toEqual([undefined, undefined]);
     expect(screen.queryByTestId('sources')).toBeNull();
@@ -112,7 +109,7 @@ describe(`Messages are words only on ${os}`, () => {
     expect([q.alignSelf, q.borderWidth, q.borderColor]).toEqual(['flex-end', 1, colors.line]);
   });
   it('a reply to a question about a run carries a plain link that opens it; the server’s own links win', async () => {
-    const { actions } = await draw({ showEarlier: true });
+    const { actions } = await draw({});
     const link = screen.getByTestId('coach-link-run-r');
     expect(within(link).getByText('See the run')).toBeTruthy();
     expect(link.props.accessibilityRole).toBe('button');
@@ -122,12 +119,12 @@ describe(`Messages are words only on ${os}`, () => {
     // A reply to an untagged question has none.
     expect(screen.queryByTestId('reply-links-4')).toBeNull();
     const own: CoachMessage[] = [THREAD[0], { ...THREAD[1], links: [{ kind: 'session', id: 's1', label: 'See tomorrow’s session' }] }];
-    await draw({ messages: own, showEarlier: true, cards: {} });
+    await draw({ messages: own, cards: {} });
     expect(within(screen.getByTestId('coach-link-session-s1')).getByText('See tomorrow’s session')).toBeTruthy();
     expect(screen.queryByTestId('coach-link-run-r')).toBeNull();
   });
   it('thumbs are plain 44 pt icons, no ring', async () => {
-    await draw({ showEarlier: true });
+    await draw({});
     const up = within(screen.getByTestId('coach-reply-4')).getByTestId('thumb-up');
     const s = StyleSheet.flatten(up.props.style);
     expect([s.width >= MIN_TOUCH, s.height >= MIN_TOUCH, s.borderWidth]).toEqual([true, true, undefined]);
@@ -139,7 +136,7 @@ describe(`Messages are words only on ${os}`, () => {
 describe(`A thumbs-down on ${os}`, () => {
   const reply = () => within(screen.getByTestId('coach-reply-4'));
   it('sends the thumb at once, then asks what was wrong in its sheet; no box under the reply', async () => {
-    const { actions } = await draw({ showEarlier: true });
+    const { actions } = await draw({});
     await fireEvent.press(reply().getByTestId('thumb-down'));
     expect(actions.feedback).toHaveBeenCalledWith('4', 'down');
     expect(actions.whyDown).toHaveBeenCalledWith('4');
@@ -148,14 +145,14 @@ describe(`A thumbs-down on ${os}`, () => {
     expect(screen.queryByText('What was wrong?')).toBeNull();
   });
   it('a thumbs-up is sent and opens nothing', async () => {
-    const { actions } = await draw({ showEarlier: true });
+    const { actions } = await draw({});
     await fireEvent.press(reply().getByTestId('thumb-up'));
     expect(actions.feedback).toHaveBeenLastCalledWith('4', 'up');
     expect(actions.whyDown).not.toHaveBeenCalled();
   });
   it('the chosen thumb is the lit one, from the message (kept with the thread, or the server’s rating)', async () => {
     const msgs: CoachMessage[] = [THREAD[0], { ...THREAD[1], id: '4', feedback: 'down' }];
-    await draw({ messages: msgs, showEarlier: true, cards: {} });
+    await draw({ messages: msgs, cards: {} });
     expect(reply().getByTestId('thumb-down').props.accessibilityState).toEqual({ selected: true });
     expect(reply().getByTestId('thumb-up').props.accessibilityState).toEqual({ selected: false });
   });
@@ -170,7 +167,7 @@ describe(`Did this help? on ${os}`, () => {
     { id: '4', role: 'assistant', text: 'A rest day.', status: 'done', at: NOW - 50_000 },
   ];
   it('only the latest reply asks, with Yes and No as full targets that send the same rating', async () => {
-    const { actions } = await draw({ messages: TWO, showEarlier: true, cards: {} });
+    const { actions } = await draw({ messages: TWO, cards: {} });
     expect(screen.getAllByText('Did this help?')).toHaveLength(1);
     const last = within(screen.getByTestId('coach-reply-4'));
     expect(last.getByText('Yes')).toBeTruthy();
@@ -181,12 +178,12 @@ describe(`Did this help? on ${os}`, () => {
     expect(actions.feedback).toHaveBeenCalledWith('4', 'up');
   });
   it('stops asking once rated, once the runner writes again, and while a reply streams', async () => {
-    const rows = (m: CoachMessage[]) => threadRows(m, NOW, true);
+    const rows = (m: CoachMessage[]) => threadRows(m, NOW);
     expect(askingReply(rows(TWO))).toBe('4');
     expect(askingReply(rows([...TWO.slice(0, 3), { ...TWO[3], feedback: 'down' }]))).toBeNull();
     expect(askingReply(rows(TWO.slice(0, 3)))).toBeNull();
     expect(askingReply(rows([...TWO.slice(0, 3), { ...TWO[3], status: 'streaming' }]))).toBeNull();
-    await draw({ messages: TWO, showEarlier: true, streaming: true, cards: {} });
+    await draw({ messages: TWO, streaming: true, cards: {} });
     expect(screen.queryByText('Did this help?')).toBeNull();
   });
 });
@@ -316,12 +313,26 @@ describe(`The Coach's suggestion chips on ${os}`, () => {
 });
 
 describe(`The Coach's states on ${os}`, () => {
-  it('Show opens the earlier days', async () => {
-    const { actions } = await draw();
-    await fireEvent.press(screen.getByTestId('coach-earlier'));
-    expect(actions.showEarlier).toHaveBeenCalled();
-    await draw({ showEarlier: true });
-    expect(screen.getAllByTestId('coach-day').map((d) => d.props.children)).toEqual(['Wed 25 · 17:00', 'Today · 07:00']);
+  it('opens on the latest message: a long thread is drawn whole, and only scrolling up stops it following the end', async () => {
+    const long: CoachMessage[] = Array.from({ length: 60 }, (_, i) => ({ id: `${i + 1}`, role: i % 2 ? 'assistant' : 'user', text: `Message ${i + 1}`,
+      status: i % 2 ? 'done' : 'sent', at: NOW - (60 - i) * H }));
+    const end = jest.spyOn(FlatList.prototype, 'scrollToEnd').mockImplementation(() => {});
+    try {
+      await draw({ messages: long, cards: {} });
+      expect(screen.getByText('Message 1')).toBeTruthy();
+      expect(screen.getByText('Message 60')).toBeTruthy();
+      const list = screen.getByTestId('coach-thread');
+      const at = (y: number, height: number) => fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 390, height }, layoutMeasurement: { width: 390, height: 600 } } });
+      const grows = async (height: number) => { end.mockClear(); await fireEvent(list, 'contentSizeChange', 390, height); return end.mock.calls.length > 0; };
+      await at(1000, 1600);
+      await at(1000, 5000);   // the thread grew under it: not the runner
+      expect(await grows(5000)).toBe(true);
+      await at(4400, 5000);
+      await at(2000, 5000);   // the runner scrolls up to read
+      expect(await grows(5100)).toBe(false);
+      await at(4500, 5100);   // and back to the end
+      expect(await grows(5200)).toBe(true);
+    } finally { end.mockRestore(); }
   });
   it('send: disabled while empty, enabled with words, sends them and empties the field', async () => {
     const { actions } = await draw();

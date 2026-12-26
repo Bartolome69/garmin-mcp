@@ -669,10 +669,11 @@ def sent_day_checks() -> None:
           not any(m["text"].startswith("[Sent") for m in chat_pilot._history(rows, 20)))
     check("the prompt says what the mark means", "[Sent Sun 6 Dec]" in chat_pilot.PROMPT and "not today" in chat_pilot.PROMPT)
     now = at(tue, 9)
-    old = [{"role": "user", "content": "Plan me a 10k block", "created_at": now - 9 * 86400},
-           {"role": "assistant", "content": "Here's a 10k block.", "created_at": now - 9 * 86400}]
-    kept = chat_pilot._recent(old + rows, 7, now)
-    check("the model reads the last 7 days of the conversation, not older", kept == rows and chat_pilot.env()["context_days"] == 7, kept)
+    old = [{"role": "user", "content": "Plan me a 10k block", "created_at": now - 31 * 86400},
+           {"role": "assistant", "content": "Here's a 10k block.", "created_at": now - 31 * 86400}]
+    kept = chat_pilot._recent(old + rows, chat_pilot.env()["context_days"], now)
+    check("the model reads the last 30 days of the conversation, not older", kept == rows and chat_pilot.env()["context_days"] == 30, kept)
+    check("and up to 60 messages of it", chat_pilot.env()["context_messages"] == 60, chat_pilot.env()["context_messages"])
     check("0 days keeps it all", chat_pilot._recent(old + rows, 0, now) == old + rows)
 
 

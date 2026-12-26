@@ -16,7 +16,7 @@ import { useFlags } from '../../flags/FlagsProvider';
 import { CoachUnavailable, type CoachApi, type ReplyFeedback } from './api';
 import { useMemory } from './MemoryProvider';
 import { MEMORY_KINDS, type MemoryKind } from './memory';
-import { mergeThread, retain, type CoachMessage, type ContextTag, type FeelLevel, type HandoffTarget } from './model';
+import { mergeThread, type CoachMessage, type ContextTag, type FeelLevel, type HandoffTarget } from './model';
 import { CoachApiContext, defaultCoachApi } from './source';
 import { applyEvent, ERROR_WORDS, type Turn } from './sse';
 
@@ -73,8 +73,6 @@ export type CoachContext = {
   setQuery: (q: string) => void;
   filter: ContextTag | null;
   setFilter: (t: ContextTag | null) => void;
-  showEarlier: boolean;
-  setShowEarlier: (v: boolean) => void;
 };
 
 const Ctx = createContext<CoachContext | null>(null);
@@ -99,7 +97,6 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [filter, setFilter] = useState<ContextTag | null>(null);
-  const [showEarlier, setShowEarlier] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const local = useRef(0);
   const abort = useRef<AbortController | null>(null);
@@ -117,7 +114,7 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
       setProvider(null);
       setError(null);
       if (answer.starters?.length) setStarters(answer.starters);
-      const merged = retain(mergeThread(ref.current, answer.messages ?? []), clock());
+      const merged = mergeThread(ref.current, answer.messages ?? []);
       ref.current = merged;
       setMessages(merged);
       if (db) await kv(db).set(THREAD_KEY, { messages: merged, starters: answer.starters ?? [] } satisfies Cached).catch(() => {});
@@ -137,7 +134,7 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
     (async () => {
       const cached = db ? await kv(db).get<Cached>(THREAD_KEY).catch(() => null) : null;
       if (live && cached && !ref.current.length) {
-        const kept = retain(cached.messages ?? [], clock());
+        const kept = cached.messages ?? [];
         ref.current = kept;
         setMessages(kept);
         setStarters(cached.starters ?? []);
@@ -298,8 +295,8 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
     linkProposal: (messageId, proposalId) => {
       commit(ref.current.map((m) => (m.id === messageId ? { ...m, proposalId } : m)));
     },
-    searching, setSearching, query, setQuery, filter, setFilter, showEarlier, setShowEarlier,
-  }), [messages, starters, loaded, failure, provider, error, streaming, context, refresh, send, commit, api, searching, query, filter, showEarlier, toast]);
+    searching, setSearching, query, setQuery, filter, setFilter,
+  }), [messages, starters, loaded, failure, provider, error, streaming, context, refresh, send, commit, api, searching, query, filter, toast]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
