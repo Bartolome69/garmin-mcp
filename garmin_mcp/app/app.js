@@ -6050,12 +6050,13 @@ function chatLog() {
   return chips + items + error + proWaitCard();
 }
 
+// One running conversation (Dec 26): nothing here starts another or clears it. Messages go after 90 days, or with the
+// account (the privacy page).
 function drawChat() {
   document.body.dataset.screen = "chat";
   const typing = document.activeElement && document.activeElement.id === "chat-input";
   $("screen").innerHTML = `<div class="chat-wrap">
-    <header class="section-head" style="align-items:center"><h1 class="headline">Coach</h1>
-      <button type="button" class="pill" id="chat-more" style="height:44px;width:44px;padding:0;justify-content:center;font-size:18px;border-color:transparent" aria-label="Conversation options" aria-haspopup="dialog"><span aria-hidden="true">⋯</span></button></header>
+    <header class="section-head" style="align-items:center"><h1 class="headline">Coach</h1></header>
     <div class="chat-log" id="chat-log">${chatLog()}</div>
     <form class="chat-bar" id="chat-form" autocomplete="off"><p class="chat-left meta" id="chat-left" ${proLeftText() ? "" : "hidden"}>${esc(proLeftText())}</p><div class="chat-bar-in">
       <textarea id="chat-input" class="field" rows="1" maxlength="2000" placeholder="Move a session, add a one-off, or check your data" aria-label="Message to Coach"></textarea>
@@ -6086,7 +6087,6 @@ function drawChat() {
     input.value = ""; CS.draft = ""; CS.ask = null; grow();
     chatSend(t, false, ask);
   };
-  $("chat-more").onclick = chatMenu;
   $("chat-log").onclick = chatClick;
   feelWire($("chat-log"), drawLog);
   $("chat-log").oninput = chatReasonInput;
@@ -6758,36 +6758,6 @@ async function chatFeedback(id, value) {
     if (m.reasonOpen) { m.reasonDraft = ""; m.reasonCode = ""; }
     drawLog();
   } catch (e) { if (e instanceof SignedOut) return route(); m.feedback = before; drawLog(); toast(e.message); }
-}
-
-// One running conversation (Dec 26): nothing on the screen starts another. Clearing it is here, and asks first, as in
-// the native app ("New conversation" used to wipe the thread on one tap).
-function chatMenu() {
-  sheet(`<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">One conversation</span>
-      <span class="meta" style="line-height:1.5">Coach keeps one running chat with you. Scroll up for earlier days.</span></div>
-    <div class="stack-8"><a class="pill" href="${KNOWS_HREF}" data-close>What the coach knows</a>
-      <button type="button" class="pill" id="chat-clear" ${CS.busy || !CS.messages.length ? "disabled" : ""}>Clear conversation</button>
-      <button type="button" class="pill" data-close>Close</button></div>`, (holder, close) => {
-    holder.querySelector("#chat-clear").onclick = () => { close(); chatClearSheet(); };
-  });
-}
-
-function chatClearSheet() {
-  sheet(`<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Clear the conversation?</span>
-      <span class="meta" style="line-height:1.5">Every message goes from Coach. What the coach knows and your plan stay, and nothing changes on your ${onGarmin() ? "watch" : "device"}.</span></div>
-    <div class="pills"><button type="button" class="pill" data-close>Keep it</button><button type="button" class="pill red" id="chat-clear-go">Clear conversation</button></div>`, (holder, close) => {
-    const go = holder.querySelector("#chat-clear-go");
-    holder.querySelector("[data-close]").focus();
-    go.onclick = async () => {
-      if (CS.busy) return;
-      go.disabled = true;
-      try {
-        await api("chat/new", { method: "POST", body: "{}", read: true });
-        CS.messages = []; CS.error = null;
-        close(); drawChat();
-      } catch (e) { close(); if (e instanceof SignedOut) return route(); toast(e.message); }
-    };
-  });
 }
 
 // -- routing ------------------------------------------------------------------

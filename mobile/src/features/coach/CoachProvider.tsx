@@ -63,8 +63,6 @@ export type CoachContext = {
   toast: string | null;
   showToast: (words: string) => void;
   dismissToast: () => void;
-  /** Clears the thread once the server has; false (and the thread kept) if it couldn't. */
-  clear: () => Promise<boolean>;
   /** A proposal card's staged proposal, so the card can follow it through the watch queue. */
   linkProposal: (messageId: string, proposalId: string) => void;
   searching: boolean;
@@ -279,19 +277,6 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
     toast,
     showToast: (words) => setToast(words),
     dismissToast: () => setToast(null),
-    clear: async () => {
-      // Clear conversation: the thread goes once the server's has (else the next load brings it back);
-      // memory and the plan stay.
-      try { await api.clear(); } catch (err) {
-        if (failureKind(err) === 'offline') setFailure('offline');
-        return false;
-      }
-      commit([]);
-      setFilter(null);
-      setQuery('');
-      setSearching(false);
-      return true;
-    },
     linkProposal: (messageId, proposalId) => {
       commit(ref.current.map((m) => (m.id === messageId ? { ...m, proposalId } : m)));
     },

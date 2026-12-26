@@ -1,5 +1,5 @@
 // The Coach's stack: the one conversation (its own in-content header, design N08: no
-// native title bar), its sheets (menu, filter, clear, and what was wrong after a thumbs-down) and the shared diff a proposal
+// native title bar), its sheets (menu, filter, and what was wrong after a thumbs-down) and the shared diff a proposal
 // opens. Navigation uses the text colour, never the accent.
 import { Stack } from 'expo-router';
 import { Platform } from 'react-native';
@@ -23,7 +23,6 @@ export default function CoachLayout() {
       <Stack.Screen name="index" options={{ title: 'Coach', headerShown: false }} />
       <Stack.Screen name="menu" options={sheet} />
       <Stack.Screen name="filter" options={sheet} />
-      <Stack.Screen name="clear" options={sheet} />
       <Stack.Screen name="why" options={sheet} />
       <Stack.Screen name="new-week" options={{ title: 'New week', headerBackTitle: 'Coach' }} />
     </Stack>

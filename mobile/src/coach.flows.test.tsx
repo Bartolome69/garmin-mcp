@@ -20,7 +20,6 @@ import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-rout
 import type { ReactNode } from 'react';
 
 import TabsLayout from './app/(tabs)/_layout';
-import CoachClear from './app/(tabs)/coach/clear';
 import CoachFilter from './app/(tabs)/coach/filter';
 import CoachIndex from './app/(tabs)/coach/index';
 import CoachLayout from './app/(tabs)/coach/_layout';
@@ -97,7 +96,7 @@ function app(coach: CoachApi, garmin = new FakeGarmin(), flags: Flags = ON) {
     '(tabs)/plan/_layout': PlanLayout, '(tabs)/plan/index': PlanIndex, '(tabs)/plan/builder': PlanBuilder,
     '(tabs)/plan/run/[id]': PlanRun, '(tabs)/plan/session/[id]': PlanSession,
     '(tabs)/coach/_layout': CoachLayout, '(tabs)/coach/index': CoachIndex, '(tabs)/coach/menu': CoachMenu,
-    '(tabs)/coach/filter': CoachFilter, '(tabs)/coach/clear': CoachClear, '(tabs)/coach/why': CoachWhy,
+    '(tabs)/coach/filter': CoachFilter, '(tabs)/coach/why': CoachWhy,
     '(tabs)/coach/new-week': CoachNewWeek,
     '(tabs)/you/_layout': YouLayout, '(tabs)/you/index': YouIndex, '(tabs)/you/memory': YouMemory,
     '(tabs)/you/memory-edit': YouMemoryEdit, '(tabs)/you/memory-clear': YouMemoryClear,
@@ -489,7 +488,7 @@ describe('7b. Signed out', () => {
       { id: 2, role: 'assistant', text: 'This week you’ve run 28 of 54 km planned.', status: 'done', at: nowS() },
     ] });
     const api: CoachApi = { thread: () => fake.thread(), decide: (i, d) => fake.decide(i, d), feedback: (i, v) => fake.feedback(i, v),
-      clear: () => fake.clear(), send: async () => { throw new NotSignedIn(); } };
+      send: async () => { throw new NotSignedIn(); } };
     await openCoach(api);
     await screen.findByTestId('question-1');
     await ask('And the tempo?');
@@ -545,30 +544,13 @@ describe('9. The ⋯ menu', () => {
     expect(screen.queryByTestId('question-3')).toBeNull();
     await fireEvent.press(screen.getByTestId('button-Show all'));
 
+    // One running conversation (Dec 26): the menu doesn't offer to clear it.
     await fireEvent.press(screen.getByTestId('coach-more'));
-    await fireEvent.press(await screen.findByTestId('menu-clear'));
-    await fireEvent.press(await screen.findByTestId('button-Keep it'));
-    expect(screen.getByTestId('question-1')).toBeTruthy();
-    expect(fake.cleared).toBe(0);
-    await fireEvent.press(screen.getByTestId('coach-more'));
-    await fireEvent.press(await screen.findByTestId('menu-clear'));
-    await fireEvent.press(await screen.findByTestId('button-Clear conversation'));
-    expect(await screen.findByTestId('coach-empty')).toBeTruthy();
-    expect(fake.cleared).toBe(1);
+    expect(within(await screen.findByTestId('coach-menu')).queryByText(/clear/i)).toBeNull();
+    await fireEvent.press(within(screen.getByTestId('coach-menu')).getByTestId('button-Close'));
     await act(async () => { router.push('/you/memory'); });
     expect(within(await screen.findByTestId('memory-list')).getByText('No runs on Fridays')).toBeTruthy();
     expect(fake.known).toHaveLength(5);
-  });
-  it('a clear the server couldn’t make keeps the thread and says so', async () => {
-    const fake = new FakeCoach({ messages: thread, clearFails: true });
-    await openCoach(fake);
-    await fireEvent.press(await screen.findByTestId('coach-more'));
-    await fireEvent.press(await screen.findByTestId('menu-clear'));
-    await fireEvent.press(await screen.findByTestId('button-Clear conversation'));
-    expect(await screen.findByTestId('coach-clear-error')).toHaveTextContent(/Couldn’t clear the conversation\. It’s still here\. Try again in a moment\./);
-    await fireEvent.press(screen.getByTestId('button-Keep it'));
-    expect(await screen.findByTestId('question-1')).toBeTruthy();
-    expect(fake.messages).toHaveLength(4);
   });
 });
 
@@ -703,7 +685,7 @@ describe('13. The Coach tab shows only the server’s numbers', () => {
     fake.messages.map((m) => [m.context, m.proposal, m.request]),
   ]);
   const recording = (fake: FakeCoach, events: CoachEvent[]): CoachApi => ({
-    thread: () => fake.thread(), decide: (i, d) => fake.decide(i, d), feedback: (i, v) => fake.feedback(i, v), clear: () => fake.clear(),
+    thread: () => fake.thread(), decide: (i, d) => fake.decide(i, d), feedback: (i, v) => fake.feedback(i, v),
     send: (b, on) => fake.send(b, (e) => { events.push(e); on(e); }),
   });
 

@@ -2354,8 +2354,9 @@ def _recent(rows: list[dict[str, Any]], days: int, now: float | None = None) -> 
     return [r for r in rows if int(r.get("created_at") or 0) >= since]
 
 
-# How far back "you've said that already" looks (coach_repeats.py), however much more the model reads.
-REPEAT_MESSAGES, REPEAT_DAYS = 20, 7
+# How far back the app's own checks look, however much more the model reads: what a reply has said already
+# (coach_repeats.py), and which card it can be talking about.
+NEAR_MESSAGES, REPEAT_DAYS = 20, 7
 
 LOOKED_UP = "looked_up"
 LOOKUPS_KEPT = 8
@@ -2870,7 +2871,9 @@ class Turn:
                 latest.append(r)
         self.guard.confirmed = frozenset(r["tool"] for r in latest if r.get("status") == "done")
         self.guard.accepted = frozenset(r["tool"] for r in latest if r.get("status") == "done_unverified")
-        self.waiting_cards = [r for r in earlier if r.get("role") == "action" and r.get("status") == "pending"
+        # The last few only, as before the model read further back (Dec 26): a card from far up the thread made "I've
+        # proposed that day" pass as true with no card made for it.
+        self.waiting_cards = [r for r in earlier[-NEAR_MESSAGES:] if r.get("role") == "action" and r.get("status") == "pending"
                               and (r.get("created_at") or 0) >= time.time() - ACTION_TTL]
         self.guard.pending = bool(self.waiting_cards)
         self.guard.card = "\n".join(str(r.get("content") or "") for r in self.waiting_cards)
@@ -2928,7 +2931,7 @@ class Turn:
         if not (self.ask or self.starter or reviewing or self.weekly or self.handoff):
             # What it has said already, so it isn't said again (coach_repeats.py, Dec 23). A review has its own shape.
             # The last few only: a figure or a line from three weeks ago is worth saying again.
-            replies = [r["content"] for r in _recent(earlier[-REPEAT_MESSAGES:], REPEAT_DAYS)
+            replies = [r["content"] for r in _recent(earlier[-NEAR_MESSAGES:], REPEAT_DAYS)
                        if r.get("role") == "assistant" and (r.get("content") or "").strip()]
             about = coach_repeats.note(self.text, replies, pending=self.guard.pending, sore=self.topic == "unwell_injury")
             if about:
@@ -4598,7 +4601,8 @@ async def api_feel_save(request: Request) -> Response:
 
 @mcp.custom_route(PREFIX + "/new", methods=["POST"])
 async def api_chat_new(request: Request) -> Response:
-    """Start a fresh thread; the old one is kept, and anything it still proposes expires."""
+    """Start a fresh thread; the old one is kept, and anything it still proposes expires. Neither app offers it since
+    Dec 26 (one running conversation); native apps from before that still call it, and so do the scripts."""
     gate = _gate()
     if gate is None:
         return _not_found()

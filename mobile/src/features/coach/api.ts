@@ -7,7 +7,6 @@
 //   POST /app/api/chat/action     {id, decision: "decline" | "applied" | "undo"} (see below)
 //   POST /app/api/chat/feedback   {id, value: "up" | "down", reason?, note?}  (only with "down": reason is one of wrong,
 //                                 too_generic, too_long, didnt_answer; note is the runner's own words, at most 1000 characters)
-//   POST /app/api/chat/new        the pilot's fresh thread: the app's "Clear conversation"
 //   POST /app/api/chat/handoff    {id, target: "plan_builder" | "llm"}: a handoff button was tapped (counted, nothing else)
 //   GET  /app/api/chat/feel?activity_id=  how a run felt (Dec 18): {feel: {activity_id, level, note}}, level null when unsaid
 //   POST /app/api/chat/feel       {activity_id, level: easy | ok | hard | very_hard, note?, where: run | coach}: kept per
@@ -89,7 +88,6 @@ export interface CoachApi {
   decide(id: string, decision: Decision): Promise<{ status: string; message?: string; undone?: boolean; undo?: boolean; partial?: boolean }>;
   /** A thumb; a thumbs-down may carry a reason chip and the runner's own words (the server stores them with the reply's id). */
   feedback(id: string, value: 'up' | 'down', detail?: ReplyFeedback): Promise<void>;
-  clear(): Promise<void>;
   /** What the coach knows (You). Optional: a stand-in without it shows nothing. */
   knows?(): Promise<KnownAnswer>;
   /** Forget one line (You); answers what is left. */
@@ -200,7 +198,6 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
       const note = down && detail?.note ? detail.note.trim().slice(0, 1000) : '';
       await postJson(`${CHAT}/feedback`, { id: Number(id), value, ...(reason ? { reason } : {}), ...(note ? { note } : {}) });
     },
-    clear: async () => { await postJson(`${CHAT}/new`, {}); },
     knows: async () => known(await getJson<ServerLines>(`${CHAT}/memory`)),
     forgetLine: async (id) => known(await deleteJson<ServerLines>(`${CHAT}/memory/${encodeURIComponent(id)}`)),
     addLine: async (text, kind, moved) => known(await postJson<ServerLines>(`${CHAT}/memory/add`, { text, ...(kind ? { kind } : {}), ...(moved ? { moved: true } : {}) })),

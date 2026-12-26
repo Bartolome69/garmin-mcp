@@ -171,7 +171,7 @@ These can't be shown in Jest or on the web build (its tab bar and switch are oth
    then tap the switch itself: each tap toggles exactly once. Android: the on track is the
    text colour and the thumb the background colour; iOS: the system
    green. Notifications' four switches behave the same.
-3. **The Coach's chips.** On an empty conversation (More, Clear conversation, then confirm), at the
+3. **The Coach's chips.** On an empty conversation (a new account; on the web export, `?coach=empty`), at the
    default and the largest text size: every chip is whole and a long one wraps inside its
    chip. Chips show on an empty conversation only (calm restyle).
 4. **Red and orange.** Today has no red at all. Its one primary is *"See the session"*, in the

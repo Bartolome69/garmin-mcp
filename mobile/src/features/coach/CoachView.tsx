@@ -1,6 +1,6 @@
 // The Coach tab (design N08): one conversation under an in-content header (the 28 title
-// "Coach" alone, like Plan and You (Dec 6), and a small More button for search, filter, memory
-// and clear). It opens on the latest message, with the days before above it (Dec 26). Messages are words only: the coach's
+// "Coach" alone, like Plan and You (Dec 6), and a small More button for search, filter and
+// memory). It opens on the latest message, with the days before above it (Dec 26). Messages are words only: the coach's
 // replies are plain 15 pt text on the background (no card, no border, no chart, no source chips),
 // the runner's own words a bordered bubble on the right. When a reply is about a run or a session,
 // a plain link under it opens Run detail or Session detail. Thumbs are plain 44 pt icons. A proposed
@@ -76,7 +76,7 @@ export type CoachActions = {
   clearFilter: () => void;
   /** A link under a reply: Run detail or Session detail. */
   openLink: (link: CoachLink) => void;
-  /** The header's More button: search, filter, memory, clear. */
+  /** The header's More button: search, filter, memory. */
   more: () => void;
   /** A handoff's button (Dec 8): the plan builder, or Claude or ChatGPT (their link, or the connect guide). */
   handoff?: (m: CoachMessage, target: HandoffTarget) => void;
@@ -390,8 +390,7 @@ function Banner({ testID, children, onPress, label }: { testID: string; children
 }
 
 /**
- * The in-content header: the title and More. There is one conversation, so nothing here starts another (Dec 26);
- * clearing it is in More, behind its confirm.
+ * The in-content header: the title and More. There is one conversation, so nothing here starts another or clears it (Dec 26).
  */
 function Header({ actions, top }: { actions: CoachActions; top: number }) {
   const { colors } = useTheme();

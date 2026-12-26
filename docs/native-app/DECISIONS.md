@@ -971,18 +971,18 @@ guard, 28 Nov. Built on `claude/native-app-m9`, alongside M10 (Plus).
   Plan's builder ("Build it in Plan"); a move, schedule or removal opens Plan
   with "open the session above and use Move, Swap or Skip". It also offers Not
   now.
-- **One thread.** There's no New chat. "Clear conversation" is the pilot's
-  `/new`, behind a confirm. It leaves memory and the plan alone. The thread is
+- **One thread.** There's no New chat, and since Dec 26 no Clear conversation
+  either (Bart: nobody needs it, and it makes for a poor experience). Messages go
+  after 90 days or with the account. `/new` stays on the server for older
+  builds. The thread is
   cached on the phone (`coach:thread`), so it opens offline. **Changed Dec 26:**
   it opens on the latest message with every day above it, under its own
   separator, and holds what the server sends (the last 100 messages). Before,
   days before today folded into "Earlier · N messages since Wed · Show" and the
   phone kept 14 days, so a day with nothing said yet opened on an empty screen.
-  The header's "New conversation" pill went too: Clear conversation is in More.
+  The header's "New conversation" pill went too.
   A message with no time (`at: null`, never "now") sits under "Earlier" and
-  keeps the server's order. Clear conversation clears the phone's copy only once `/new` succeeds;
-  offline, the sheet says clearing needs a connection, and a failure keeps the
-  thread and says so.
+  keeps the server's order.
 - **Context tags** come from four places:
   - Today's "Ask why": "From Today · Back off";
   - post-run's "Ask about this run": "About · Wed 25 · 6 × 800 m";
