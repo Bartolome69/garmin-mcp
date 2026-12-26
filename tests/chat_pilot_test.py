@@ -1287,7 +1287,10 @@ def _several_checks(client: Any, bart: dict[str, str]) -> None:
     ahead = [x for w in SEEN_PLAN[-1]["weeks"] for x in w.get("sessions") or [] if str(x.get("date"))[:10] >= soon and x.get("schedule_id")
              and x.get("type") != "race" and not str(x.get("status")).startswith("done")]
     days = [str(x["date"])[:10] for x in ahead]
-    c, d = [x for x in ahead if days.count(str(x["date"])[:10]) == 1][:2]
+    alone = [x for x in ahead if days.count(str(x["date"])[:10]) == 1]
+    c = alone[0]
+    # Two different workouts: on a Saturday the first two are the same easy run, which a list can't add twice.
+    d = next(x for x in alone if x["workout_id"] != c["workout_id"])
     dc, dd = str(c["date"])[:10], str(d["date"])[:10]
     card = propose(("change_several", {"changes": [{"action": "move", "schedule_id": c["schedule_id"], "to": dd},
                                                    {"action": "move", "schedule_id": d["schedule_id"], "to": dc}]}))
