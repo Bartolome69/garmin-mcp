@@ -201,6 +201,20 @@ const texts = (page, sel) => page.$$eval(sel, (xs) => xs.map((x) => x.textConten
     check("a run saved once has no such line and no linked row", !(await one.page.$(".outing")) && !(await one.page.$("a.cmp")));
     await one.ctx.close();
 
+    // -- a run well short of its session (Dec 26) -----------------------------------------------
+    console.log("a run well short of its session");
+    const planned12 = answer("easy_run");
+    const sr = await open(browser, { ...planned12, effect: { ...planned12.effect, short: { text: "8 of 12 km", on: "Heart rate on target" } } });
+    check("the status line says what was on target, how much was run, and that it counts",
+      (await sr.page.textContent(".run-status")).trim() === "Heart rate on target · 8 of 12 km · Counts as done", await sr.page.textContent(".run-status"));
+    check("how much was run is in amber, the rest is not", await sr.page.evaluate(() => {
+      const line = document.querySelector(".run-status"), part = line.querySelector(".run-short");
+      return !!part && getComputedStyle(part).color !== getComputedStyle(line).color;
+    }));
+    await sr.ctx.close();
+    const wh = await open(browser, planned12);
+    check("a whole run reads as before", (await wh.page.textContent(".run-status")).trim() === "On target · Counts as done", await wh.page.textContent(".run-status"));
+    await wh.ctx.close();
   } finally {
     await browser.close();
   }

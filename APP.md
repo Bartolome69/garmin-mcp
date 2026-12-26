@@ -804,7 +804,8 @@ rate points `hy` and the easy range `ylo`/`yhi`, all shares of the region
 they are drawn in, from `run_view.km_geometry`), `planned_and_run` (rows in the order they
 were run, recoveries and extra laps as `compact` rows), `insights`,
 `compare`, `easy_trend`, `alignment`, `completion`, `partial_of`, `effect`
-(with `next`), `splits`, `has_hr`, `unit` and `pace_unit`, `share_url`,
+(with `next`, and `short` when the run was under 85% of its session: `text` "8 of 12 km",
+`on` "Heart rate on target", for the status line), `splits`, `has_hr`, `unit` and `pace_unit`, `share_url`,
 `share_text`, `credit`, and `coach` only for people with the Coach.
 
 **Rep insights** (`run_view.rep_insights`): only those that apply, at most

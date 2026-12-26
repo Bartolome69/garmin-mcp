@@ -321,6 +321,23 @@ def outing(row: Mapping[str, Any] | None, part_of: Mapping[str, Any] | None) -> 
             "runs": [{"activity_id": str(r["activity_id"]), "text": _run_words(r)} for r in others]}
 
 
+# -- a run shorter than its session (Dec 26) --------------------------------------------
+
+def short_of(row: Mapping[str, Any] | None, steps: Sequence[Mapping[str, Any]] | None) -> dict[str, Any] | None:
+    """{text: "8 of 12 km", on: "Heart rate on target"} for a run the plan's match counts as partial (under 85%
+    of the session), else None. "On target" beside a run a third short read as if the whole session was done:
+    on says what was on target, from what the steps asked for, for the status line to use in its place."""
+    from . import app as app_mod
+
+    match = (row or {}).get("match") or {}
+    if (row or {}).get("completion") != "partial" or not match.get("actual_km") or not match.get("planned_km"):
+        return None
+    targets = [str(s["target"]) for s in steps or [] if s.get("target") and not s.get("compact")]
+    kinds = {"Heart rate" if "bpm" in t else "Pace" for t in targets}
+    return drop_empty({"text": f"{app_mod._km(match['actual_km'])} of {app_mod._km(match['planned_km'])} km",
+                       "on": f"{kinds.pop()} on target" if len(kinds) == 1 else None})
+
+
 # -- what it counts for ---------------------------------------------------------------
 
 def effect(plan: Mapping[str, Any], row: Mapping[str, Any] | None, today: date,
@@ -609,6 +626,9 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
     kicker = (f"{app_mod._short_date(started.date()).upper()} · {started.strftime('%H:%M')}" if started else "") + f" · {t['type_label'].upper()}"
     # A run Garmin gave no laps for has nothing to count: no "Counts as done" for it.
     done = effect(plan, row, today or clock.today(), partial, part_of) if laps_in else None
+    short = short_of(row, result.get("planned_and_run")) if done else None
+    if short:
+        done = {**done, "short": {**short, "text": share_mod.miles_text(short["text"]) if miles else short["text"]}}
     share = (details.get("share_image") or {}).get("url")
     verdict = result.get("verdict")
     return drop_empty({
