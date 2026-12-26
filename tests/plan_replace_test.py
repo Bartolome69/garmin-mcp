@@ -14,6 +14,7 @@ but was counted as built, and the app said done.
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import secrets
@@ -41,6 +42,36 @@ def _client_auth(email: str) -> dict[str, str]:
     store.save_oauth_token(token, kind="access", client_id="test", subject=user_token, scopes="",
                            resource=None, expires_at=int(time.time()) + 3600)
     return {"Authorization": f"Bearer {token}"}
+
+
+def later_start_checks(client, auth, answers, monday) -> None:
+    """Dec 25: a picked start. The plan running now carries on until the new one begins."""
+    soonest, picked = monday + timedelta(days=7), monday + timedelta(days=21)
+    later = {**answers, "start": picked.isoformat()}
+
+    def ask(a, **more):
+        return client.post("/app/api/build/plan", headers=auth, content=json.dumps({"answers": a, "replace": True, **more})).json()
+
+    plain, moved = ask(answers), ask(later, preview=True)
+    start = plain.get("start") or {}
+    check("the builder says when the plan starts: the soonest Monday, until another is picked",
+          start.get("date") == soonest.isoformat() and start.get("picked") is False and len(start.get("options") or []) > 5, str(start)[:300])
+    check("in words, the weekday once", str(start.get("said")).split()[:2] == ["Mon", str(soonest.day)], str(start.get("said")))
+    check("a picked start is said back, with the weeks it leaves",
+          (moved.get("start") or {}).get("date") == picked.isoformat() and "12 weeks" in moved["start"].get("note", ""), str(moved.get("start"))[:300])
+    check("the preview starts there", (moved["preview"]["weeks"][0]).get("starts") == picked.isoformat())
+    check("and fewer of the old plan's sessions go", 0 < (moved.get("replacing") or {}).get("count", 0) < plain["replacing"]["count"],
+          f"{moved.get('replacing')} {plain.get('replacing')}")
+    dates = lambda: sorted((x["date"], str(x.get("title"))) for x in base.DEMO.scheduled  # noqa: E731
+                           if monday.isoformat() <= x["date"] < picked.isoformat() and x.get("itemType") != "event")
+    kept = dates()
+    status = _send(client, auth, later)
+    check("it goes on", status.get("state") == "done" and status.get("replaced_later") and status.get("weeks") == 12, str(status))
+    check("its first session is in the picked week", picked.isoformat() <= str(status.get("first_date")) < (picked + timedelta(days=7)).isoformat(),
+          str(status.get("first_date")))
+    check("everything before the picked start stays", kept and dates() == kept, f"{len(kept)} {len(dates())}")
+    built = base.posted("app_plan_built")[-1:]
+    check("and how much later it starts is counted", built and built[0]["properties"].get("start_later") == 2, str(built))
 
 
 def _send(client, auth, answers) -> dict:
@@ -86,6 +117,11 @@ def main() -> int:
             before = client.get("/app/api/plan", headers=auth).json().get("block") or {}
             check("before: Plan shows the old plan, counting down to its race",
                   str(before.get("name")).startswith("Your plan to") and "race" in str(before.get("dates")), str(before))
+            kept = copy.deepcopy(base.DEMO.scheduled)
+            later_start_checks(client, auth, answers, monday)
+            base.DEMO.scheduled[:] = kept
+            app_routes._SENDS.clear()
+            app_routes._BUILD_INPUTS.clear()
             swap = client.get("/app/api/build?replace=1", headers=auth).json()
             check("on a Tuesday, the change starts next Monday", swap.get("starts") == (monday + timedelta(days=7)).isoformat(),
                   str(swap.get("starts")))

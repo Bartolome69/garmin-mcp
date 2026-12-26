@@ -863,6 +863,9 @@ body.desk .b-grip { display: none; }
 .b-rowbtn:hover, .b-tap:hover { background: var(--hover-soft); }
 .b-rowbtn:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .b-tap { cursor: pointer; }
+.b-start-go { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; color: var(--ink-2); }
+.b-starts { flex: 0 1 auto; padding: 2px; }
+.b-starts .b-opt { flex-shrink: 0; }
 .b-race.out { opacity: 0.55; grid-template-columns: 44px minmax(0, 1fr); }
 .b-resume { display: flex; flex-direction: column; gap: 2px; }
 .b-resume-go { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; border-radius: var(--radius);

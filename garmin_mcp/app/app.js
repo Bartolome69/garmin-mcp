@@ -5038,7 +5038,7 @@ function freshAnswers(i) {
   return {
     avg_km: i.avg_km || 0, longest_km: i.longest_km || 0, level: i.level || "regular",
     races: (i.races || []).map((r) => ({ ...r, tier: inside.includes(r) ? r.tier : "C" })), goal_time: null, open: !inside.some((r) => r.tier === "A"),
-    open_goal: "faster", open_distance: "half", days: i.days || 4, out: [], long_day: i.long_day ?? 6,
+    open_goal: "faster", open_distance: "half", days: i.days || 4, out: [], long_day: i.long_day ?? 6, start: null,
     amount: "build", injury: "none", style: i.level === "new" ? "steady" : "balanced", note: "",
   };
 }
@@ -5056,7 +5056,7 @@ document.addEventListener("change", (e) => {
 
 function sendable() {
   const a = B.answers;
-  const keep = ["avg_km", "longest_km", "level", "goal_time", "open_goal", "open_distance", "days", "out", "long_day", "amount", "injury", "style"];
+  const keep = ["avg_km", "longest_km", "level", "goal_time", "open_goal", "open_distance", "days", "out", "long_day", "amount", "injury", "style", "start"];
   return { ...Object.fromEntries(keep.map((k) => [k, a[k]])),
     races: a.races.filter((r) => !outside(r)).map((r) => ({ name: r.name, date: r.date, km: r.km, tier: a.open && r.tier === "A" ? "B" : r.tier })) };
 }
@@ -5162,7 +5162,7 @@ async function showBuild(step, params = new URLSearchParams()) {
   B.step = step;
   if (opened) track("build_opened", { from: B.from, step, resumed: resumed ? "yes" : "no", replace: B.replace ? "yes" : "no", typed: B.inputs.none ? "yes" : "no" });
   drawBuild();
-  if (["2", "4", "6", "7"].includes(step)) refreshBuild();
+  if (["2", "3", "4", "6", "7"].includes(step)) refreshBuild();
 }
 
 async function refreshBuild() {
@@ -5171,7 +5171,9 @@ async function refreshBuild() {
     const d = await buildAsk(step === "7");
     if (B.step !== step || mine !== B.asked) return;
     // Each answer replaces what the last one said about the race and the goal.
-    B.plan = { ...B.plan, chips: null, verdict: null, too_close: null, race_note: null, picked: null, problem: null, failure: null, ...d };
+    B.plan = { ...B.plan, chips: null, verdict: null, too_close: null, race_note: null, picked: null, problem: null, failure: null, start: null, replacing: null, ...d };
+    // A start the plan can no longer have (the race moved, say) goes back to the soonest.
+    if (d.start && B.answers.start && d.start.date !== B.answers.start) B.answers.start = null;
     if (step === "4" && d.amounts && !d.amounts.some((o) => o.id === B.answers.amount)) B.answers.amount = d.amounts.length > 1 ? "build" : "keep";
     if (step === "6" && !d.faster_ok && B.answers.style === "faster") B.answers.style = "balanced";
     if (step === "7" && d.preview) B.sel = d.preview.peak_week - 1;
@@ -5265,6 +5267,40 @@ function step2c() {
     + (a.open_goal === "faster" ? `<div class="stack-8"><span class="strong">Which distance</span>${seg(DISTS.map(([id, l]) => [id, l]), a.open_distance, "openDist")}</div>` : "");
 }
 
+// When the plan starts, on the days step and the preview: the soonest Monday until another is picked.
+function startCard() {
+  const st = B.plan && B.plan.start;
+  if (!st) return "";
+  return `<div class="card b-list"><button type="button" class="b-row b-rowbtn" data-b="start" aria-haspopup="dialog"><span class="stack-tight" style="gap:2px;min-width:0"><span class="strong">Starts ${esc(st.said)}</span><span class="meta">${esc(st.note)}</span></span><span class="b-val b-start-go">Change ${ICON.right(14)}</span></button></div>`;
+}
+
+function startSheet() {
+  const st = B.plan && B.plan.start;
+  if (!st) return;
+  const goal = goalRace();
+  const sub = goal ? `Plans start on a Monday. The later it starts, the shorter the build to ${goal.name}.` : "Plans start on a Monday.";
+  sheet(`<span class="b-grip"></span><div class="b-split" style="align-items:center"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">When should it start?</span>
+      <button type="button" class="b-close" aria-label="Close" data-close>${svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>')}</button></div>
+    <span class="meta" style="line-height:1.45">${esc(sub)}</span>
+    <div class="sheet-list stack-8 b-starts" role="radiogroup" aria-labelledby="sheet-title">${st.options.map((o, k) => { const on = o.date === st.date;
+      return `<button type="button" class="b-opt" ${radio(on)} data-start="${esc(o.date)}">${ring(on)}<span class="stack-tight" style="gap:3px;min-width:0"><span class="b-opt-top"><span class="b-opt-t">${esc(o.said)}</span>${k ? "" : '<span class="b-tag">SOONEST</span>'}</span><span class="b-opt-d">${esc(o.note)}</span></span></button>`; }).join("")}</div>`, (holder, close) => {
+    const list = holder.querySelector(".b-starts"), current = list.querySelector('[aria-checked="true"]');
+    current.focus({ preventScroll: true });
+    list.scrollTop = Math.max(0, current.offsetTop - list.offsetTop - 60);
+    list.querySelectorAll("[data-start]").forEach((b) => { b.onclick = () => {
+      close();
+      const k = st.options.findIndex((o) => o.date === b.dataset.start);
+      if (st.options[k].date === st.date) return;
+      B.answers.start = k ? st.options[k].date : null;
+      // The rest of the preview is for the old start until the server answers.
+      B.plan = { ...B.plan, start: { ...st, ...st.options[k] }, preview: null };
+      B.existing = null;  // other weeks, so what is already on them is asked again
+      buildDid("start", { weeks: k });
+      saveAnswers(); B.keepScroll = true; drawBuild(); refreshBuild();
+    }; });
+  });
+}
+
 function step3() {
   const a = B.answers, i = B.inputs;
   return heading("Which days work", i.none ? "Pick what fits your week." : "Filled in from the days you've run lately.")
@@ -5273,7 +5309,8 @@ function step3() {
       <div class="b-week">${DOW.map((l, d) => `<button type="button" class="b-day out ${a.out.includes(d) ? "on" : ""}" aria-pressed="${a.out.includes(d)}" data-b="out" data-v="${d}">${l}</button>`).join("")}</div></div>
     <div class="stack-8"><div class="b-split"><span class="strong">Long run day</span><span class="meta">${i.none ? "Most people pick a weekend day" : `Your long runs were on ${DAY_LONG[i.long_day ?? 6]}s`}</span></div>
       <div class="b-week">${DOW.map((l, d) => `<button type="button" class="b-day long ${a.long_day === d ? "on" : ""}" aria-pressed="${a.long_day === d}" ${a.out.includes(d) ? "disabled" : ""} data-b="long" data-v="${d}">${l}</button>`).join("")}</div></div>
-    ${i.parkrun_day != null ? `<span class="meta" style="font-size:14px;line-height:1.5">${DAY_LONG[i.parkrun_day]} parkrun counts as one of your days. It stays easy in the weeks before a race.</span>` : ""}`;
+    ${i.parkrun_day != null ? `<span class="meta" style="font-size:14px;line-height:1.5">${DAY_LONG[i.parkrun_day]} parkrun counts as one of your days. It stays easy in the weeks before a race.</span>` : ""}
+    ${B.plan?.start ? `<div class="stack-8"><span class="strong">When it starts</span>${startCard()}</div>` : ""}`;
 }
 
 function amountSpark(from, to, flat, lo, hi) {
@@ -5375,11 +5412,11 @@ function whyList(pv) {
 }
 
 function step7() {
-  const p = B.plan || {}, pv = p.preview;
+  const a = B.answers, p = B.plan || {}, pv = p.preview;
   if (!pv) return p.failure ? heading("Your plan", "") + amber(esc(p.failure)) : `<div class="skeleton" style="min-height:60px;max-width:70%"></div><div class="skeleton" style="min-height:260px"></div><div class="skeleton"></div>`;
-  const rp = B.replace && B.inputs.replacing;
-  return heading(pv.title, pv.sub)
-    + (rp ? `<span class="b-replace">Replaces the ${rp.count} sessions of your current plan from ${esc(rp.from)}. Weeks you've already run stay.</span>` : "")
+  const rp = B.replace && p.replacing;
+  return heading(pv.title, pv.sub) + startCard()
+    + (rp ? `<span class="b-replace">Replaces the ${rp.count} sessions of your current plan from ${esc(rp.from)}. ${a.start ? "Everything before then stays." : "Weeks you've already run stay."}</span>` : "")
     + elsewhereBlock(p) + chart(pv) + weekCard(pv)
     + (desktop() ? "" : whyList(pv))
     + `<span class="b-disclaim">General guidance for healthy adults, not medical advice. If you're unwell or pregnant, check with a doctor first.</span>`
@@ -5422,7 +5459,7 @@ function summary() {
     : a.races.filter((r) => r.tier !== "C").sort((x, y) => x.date.localeCompare(y.date)).map((r) => `${r.name} (${r.tier})`).join(" · ") + (a.goal_time ? ` · goal ${a.goal_time}` : "");
   const amount = (B.plan?.amounts || []).find((o) => o.id === a.amount);
   const rows = [["1", "Your running", `${D(a.avg_km)} ${U()} a week · longest ${D(a.longest_km)} ${U()}`], ["2", "Races", races || "None marked"],
-    ["3", "Days", `${a.days} a week · long run ${DOW[a.long_day]}`], ["4", "How much", amount ? amount.t : a.amount === "keep" ? `Around ${D(a.avg_km)} ${U()}` : "Build steadily"],
+    ["3", "Days", `${a.days} a week · long run ${DOW[a.long_day]}${B.plan?.start ? ` · starts ${B.plan.start.said}` : ""}`], ["4", "How much", amount ? amount.t : a.amount === "keep" ? `Around ${D(a.avg_km)} ${U()}` : "Build steadily"],
     ["5", "Injuries", INJURIES.find((x) => x[0] === a.injury)[1]], ["6", "Style", STYLE_OPTS.find((x) => x.id === a.style).t]];
   return `<span class="strong">Your plan so far</span><div class="card b-list">${rows.map(([s, l, v], k) => { const n = k + 1, cur = n === now, done = n <= reached && !cur;
     return `<button type="button" class="b-sum ${cur ? "cur" : ""} ${k ? "" : "first"}" data-b="${n <= reached && !cur ? "jump" : ""}" data-v="${s}" ${n > reached ? "disabled" : ""} ${cur ? 'aria-current="step"' : ""}>
@@ -5442,7 +5479,7 @@ function footer() {
     : out("That's not right", "edit") + light("Looks right", "next1", 1.2),
     2: light(as > 1 && !a.open ? "Continue anyway" : "Looks right", "next2").replace("<button", blocked ? "<button disabled" : "<button"),
     "2c": light("Continue", "next2c"), 3: light("Looks right", "next3"), 4: light("Continue", "next4"), 5: light("Continue", "next5"),
-    6: light("Continue", "next6"), 7: `<button type="button" class="pill tall red" style="flex:1" data-b="send" ${B.plan?.preview && adult() && (!B.plan.elsewhere || B.existing) ? "" : "disabled"}>${B.replace && B.inputs.replacing ? "Replace my plan" : onGarmin() ? "Put it on my Garmin" : "Put it on my calendar"}</button>` }[s];
+    6: light("Continue", "next6"), 7: `<button type="button" class="pill tall red" style="flex:1" data-b="send" ${B.plan?.preview && adult() && (!B.plan.elsewhere || B.existing) ? "" : "disabled"}>${B.replace && B.plan?.replacing ? "Replace my plan" : onGarmin() ? "Put it on my Garmin" : "Put it on my calendar"}</button>` }[s];
   if (!buttons) return "";
   return `<div class="b-foot"><div class="b-foot-in"><div class="pills">${buttons}</div>${s === "7" ? `<span class="meta" style="font-size:12.5px;text-align:center">Nothing goes to your watch until you tap this.</span>` : ""}</div></div>`;
 }
@@ -5613,6 +5650,7 @@ function buildAction(act, el) {
     case "prev": case "next": { buildDid("chart", {}, true); const n = B.plan.preview.weeks.length; B.sel = Math.max(0, Math.min(n - 1, (B.sel ?? 0) + (act === "prev" ? -1 : 1)));
       B.keepScroll = true; drawBuild(); document.querySelector(`[data-b="${act}"]`).focus(); return; }
     case "jump": buildDid(el.closest(".b-whyrow") ? "why" : "jump", { to: v }); return go(v);
+    case "start": return startSheet();
     case "existing": buildDid("existing", { choice: v }); B.existing = v; B.keepScroll = true; return drawBuild();
     case "send": buildDid("send", { replace: B.replace ? "yes" : "no", existing: B.plan?.elsewhere ? B.existing : undefined }); return sendPlan(false);
     case "retry": buildDid("retry", { step: "error" }); return sendPlan(true);
@@ -5680,7 +5718,7 @@ function buildSendView(step) {
     }, 900);
   } else if (step === "done") {
     body = `<div class="b-centre"><span class="b-done">${ICON.check(26).replace('stroke-width="3.4"', 'stroke-width="3"')}</span><div class="stack-8"><h1 class="b-h1">${onGarmin() ? "On your watch at its next sync" : `On ${esc(CAL())}`}</h1>
-      <span class="b-lead">${j.total} sessions over ${j.weeks} weeks. ${esc(j.first || "")}${j.replaced ? " This week's sessions stay as they were." : ""}</span></div></div>`;
+      <span class="b-lead">${j.total} sessions over ${j.weeks} weeks. ${esc(j.first || "")}${j.replaced_later ? " Your current plan carries on until then." : j.replaced ? " This week's sessions stay as they were." : ""}</span></div></div>`;
     // The first run within the week is what Today shows next; a plan starting later opens on its first week.
     const first = j.first_date ? day(j.first_date) : null;
     const soon = first && !j.replaced && (first - day(isoToday())) / 864e5 <= 7;
