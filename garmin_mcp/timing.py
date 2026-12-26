@@ -99,6 +99,8 @@ def figures(screen: Screen | None, seconds: float) -> dict[str, Any]:
         "signin_s": spent("signin"), "garmin_s": spent("garmin"), "saved_s": spent("saved"), "queue_s": spent("slot", "queue"),
         # Dec 24: which wait queue_s was: the person's own other requests, or a free thread.
         "slot_s": spent("slot"), "thread_s": spent("queue"), "renew_s": spent("renew"),
+        # Dec 26: the wait for the person's sign-in to be made, and for a renewed one to be saved.
+        "lock_s": spent("lock"), "save_s": spent("save"),
         # Neither waiting on Garmin nor on any of the above: Daash's own work.
         "own_s": round(max(0.0, seconds - every), 2),
         "garmin_reads": len(reads), "garmin_retries": retries,

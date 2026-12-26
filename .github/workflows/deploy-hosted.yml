@@ -124,6 +124,7 @@ jobs:
           python tests/push_test.py
           python tests/plan_checks_test.py
           python tests/gate_test.py
+          python tests/token_save_test.py
           python tests/cache_test.py
           python tests/today_first_load_test.py
           python tests/restart_test.py
