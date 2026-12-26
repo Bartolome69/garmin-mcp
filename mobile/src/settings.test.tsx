@@ -109,10 +109,19 @@ describe('dark only', () => {
 });
 
 describe('You lists every setting', () => {
-  it('Activities, notifications, the ways to Training settings and to Settings and account, and the independence line', async () => {
+  it('Activities, the goal race, feedback, the ways to Training settings and to Settings and account, and the independence line', async () => {
     await open('You');
-    for (const id of ['row-activities', 'row-notifications', 'row-training', 'row-account']) expect(screen.getByTestId(id)).toBeTruthy();
+    for (const id of ['row-activities', 'row-goal', 'row-feedback', 'row-training', 'row-account']) expect(screen.getByTestId(id)).toBeTruthy();
+    // No row while nothing sends them (Dec 26).
+    expect(screen.queryByText('Notifications')).toBeNull();
     expect(screen.getAllByText('Daash is independent and not endorsed by any watch maker.').length).toBeGreaterThan(0);
+  });
+
+  it('changing the goal race puts the question in the Coach’s box, not sent', async () => {
+    await open('You');
+    await fireEvent.press(screen.getByTestId('row-goal'));
+    expect(await screen.findByDisplayValue('I\'d like to change my goal race.')).toBeTruthy();
+    expect(screen).toHavePathname('/coach');
   });
 
   it('You is short: Training settings and the account open as pages, and none of their rows are on You', async () => {

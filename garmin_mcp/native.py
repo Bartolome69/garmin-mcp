@@ -38,6 +38,7 @@ code "reconnect_needed" when Garmin needs signing in again, a readable
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import copy
 import functools
 import json
@@ -57,6 +58,7 @@ from . import clock, coach_memory, language, metrics, plan_builder, race_result,
 from . import run_detail as run_detail_mod
 from . import server as server_mod
 from . import share as share_mod
+from . import zones as zones_mod
 from .bounded import BoundedDict
 from .formatting import drop_empty
 from .purpose import label as run_purpose_label, purpose as run_purpose
@@ -2884,10 +2886,96 @@ def _run_effort(a: Mapping[str, Any]) -> dict[str, Any]:
 PROVIDERS = ("garmin",)
 
 
+# Heart rate zones and threshold pace change rarely: read at most this often for You.
+TRAINING_MEMORY = 3600
+
+
+async def _you_training() -> dict[str, Any]:
+    """You's Training settings from Garmin: each zone's lower bound, and threshold pace with the day Garmin set it.
+    Two reads, not get_fitness's ten. What Garmin doesn't have is left out, and the app then says "From Garmin"."""
+    hr, lactate = await asyncio.gather(
+        server_mod._read(("you_hr_zones",), TRAINING_MEMORY, lambda c: c.get_heart_rate_zones()),
+        server_mod._read(("you_lactate",), TRAINING_MEMORY, lambda c: c.get_lactate_threshold(latest=True)),
+        return_exceptions=True)
+    zones = (None if isinstance(hr, BaseException) else zones_mod.heart_rate(hr, "running")) or {}
+    found = (lactate.get("speed_and_heart_rate") if isinstance(lactate, Mapping) else None) or {}
+    speed = metrics.threshold_speed(found.get("speed"))
+    as_of = app_mod._day_of(found.get("calendarDate")) if speed else None
+    return {k: v for k, v in {
+        "zones": [z["bpm"][0] for z in zones.get("zones") or []] or None,
+        "thresholdPace": round(1000 / speed) if speed else None,
+        "thresholdUpdated": as_of.isoformat() if as_of else None,
+    }.items() if v is not None}
+
+
+async def _you_profile(token: str) -> dict[str, Any] | None:
+    """Who is signed in, as the web app's You names them: the crew's name for them, else Garmin's first name, else
+    the masked email; and the month they joined."""
+    user = await store.store_async(store.get_user, token) if token else None
+    if user is None:
+        return None
+    name = ""
+    if app_mod.crews.available() and app_mod.crews.in_crew():
+        with contextlib.suppress(Exception):
+            week = app_mod.crews.week(today=clock.today())
+            name = next((m.get("name") for m in week.get("members") or [] if m.get("you")), None) or ""
+    if not name:
+        with contextlib.suppress(Exception):
+            full = await server_mod._call(lambda c: getattr(c, "full_name", None))
+            name = full if isinstance(full, str) else ""
+    name = name.split()[0] if name.split() else user.email_masked
+    since = datetime.fromtimestamp(user.created_at, tz=clock.zone() or timezone.utc)
+    return {"name": name, "since": since.strftime("%Y-%m")}
+
+
+async def _you_assistants(token: str) -> list[dict[str, Any]]:
+    """Claude and ChatGPT, each connected or not, as on the web app's You."""
+    from . import oauth
+
+    apps = {oauth.app_for_client(c) for c in await store.store_async(store.clients_for, token)} if token else set()
+    return [{"name": name, "connected": name in apps} for name in ("Claude", "ChatGPT")]
+
+
+async def _you_goal(today: date) -> dict[str, Any] | None:
+    """The leading plan's goal race while it is ahead: {name, date, target}. None when there is none. The plan is
+    the one Plan shows (_summary), without the race prediction that needs another read."""
+    plan = await _plan(today, remember=True)
+    if plan.leading == "stored":
+        goal = plan.lead.get("goal") or {}
+    else:
+        goal = (plan.season or {}).get("goal") or {}
+    day = plan_frame.race_day(goal.get("date"))
+    if not day or day < today:
+        return None
+    found = _goal_km(plan)
+    target = found[2] if found else goal.get("target")
+    return {"name": goal.get("name") or (found[1] if found else None) or "Goal race", "date": day.isoformat(),
+            **({"target": str(target)} if target else {})}
+
+
 async def connections_payload(today: date) -> dict[str, Any]:
+    """Connections, and what You shows above and around it. Each of You's parts is left out when it can't be read:
+    the app then hides it or says "From Garmin", and the connections still come."""
     from . import official
 
     token = official.current() or ""
+    parts = {"profile": _you_profile(token), "assistants": _you_assistants(token), "goalRace": _you_goal(today)}
+    if not server_mod._on_intervals():
+        parts["training"] = _you_training()
+    view, *found = await asyncio.gather(_connections(today, token), *parts.values(), return_exceptions=True)
+    if isinstance(view, BaseException):
+        raise view
+    for key, value in zip(parts, found):
+        if isinstance(value, BaseException):
+            log.info("You's %s not read (%s)", key, type(value).__name__)
+        elif value is not None or key == "goalRace":   # null: no goal race, so You offers to set one
+            view[key] = value
+    return view
+
+
+async def _connections(today: date, token: str) -> dict[str, Any]:
+    from . import official
+
     person = _person()
     device, acts = await asyncio.gather(_device(), _activities(today - timedelta(days=30), today), return_exceptions=True)
     gone = False
@@ -2920,8 +3008,13 @@ async def connections_payload(today: date) -> dict[str, Any]:
     kept = [tuple(p) for p in prefs.get("kept_apart") or [] if isinstance(p, list) and len(p) == 2]
     if server_mod._on_intervals():
         return await _intervals_connections(acts if isinstance(acts, list) else [], gone, now, kept, prefs)
-    return connections.view([garmin], prefs.get("priority") or ["garmin"], activities, now,
+    view = connections.view([garmin], prefs.get("priority") or ["garmin"], activities, now,
                             kept_apart=kept, coming=[str(c) for c in prefs.get("coming") or []][:20])
+    if garmin.device or synced:
+        # The watch's own time as it reads there, with no offset: the app prints it as written.
+        view["providers"][0]["sync"] = {"device": garmin.device,
+                                        "syncedAt": synced.strftime("%Y-%m-%dT%H:%M") if synced else None}
+    return view
 
 
 async def _intervals_connections(acts: list[Mapping[str, Any]], gone: bool, now: datetime,

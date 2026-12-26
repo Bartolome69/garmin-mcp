@@ -1726,6 +1726,31 @@ def ask_checks() -> None:
     check("with nothing known it still says where it came from", "screen" in chat_pilot.ask_note(None, {}))
 
 
+def native_ask_checks() -> None:
+    """The native app's tag (Dec 26): {kind, id, label} says which run or session a question is about."""
+    ask = chat_pilot.native_ask
+    run = ask({"kind": "run", "id": "25163176203", "label": "About \u00b7 someone@example.com"}, "How did my run on Sun 22 Nov (Add-on 5 km) go?")
+    check("a run's tag is an ask about that run, reviewed, and its label goes nowhere",
+          run == {"where": "run", "context": {"activity_id": 25163176203}, "review": True}, str(run))
+    check("an Intervals.icu run's id is kept as written", ask({"kind": "run", "id": "i123"}, "How was it?")["context"] == {"activity_id": "i123"})
+    moved = ask({"kind": "run", "id": "25163176203"}, "Can you move Friday's session after this?")
+    check("a change asked for under a run's tag knows the run but isn't a review of it",
+          moved["context"] and moved["review"] is False and chat_pilot.coach_review.detect("Can you move Friday's session after this?", moved, False) is None, str(moved))
+    for sid, want in (("g771", {"schedule_id": 771}), ("ob-2026-12-01", {"date": "2026-12-01"}), ("pAB12-2026-12-03", {"date": "2026-12-03"}),
+                      ("rest-2026-12-04", {"date": "2026-12-04"}), ("x880001", {"activity_id": 880001}), ("nonsense", {}), (None, {})):
+        got = ask({"kind": "session", "id": sid}, "Should I change this?")
+        check(f"a session's tag: {sid}", got["where"] == "session" and got["context"] == want, str(got))
+    check("readiness says only where it was asked", ask({"kind": "readiness", "id": None}, "Why?") == {"where": "readiness", "context": {}, "review": True})
+    check("no tag, or one Daash doesn't know, is no ask", ask(None, "Hi") is None and ask({"kind": "crew"}, "Hi") is None and ask("run", "Hi") is None)
+    check("a whole plan asked for under a tag still goes to the plan builder",
+          ask({"kind": "session", "id": "g771"}, "Build me a marathon plan") is None)
+    plan = {"weeks": [{"sessions": [{"schedule_id": 771, "workout_id": 555, "date": "2026-12-01"}]}]}
+    check("a session known by Garmin's schedule id gets its day and workout from the plan",
+          chat_pilot._with_day({"schedule_id": 771}, plan) == {"date": "2026-12-01", "workout_id": 555, "schedule_id": 771})
+    check("and one no longer on the plan stays as it was", chat_pilot._with_day({"schedule_id": 9}, plan) == {"schedule_id": 9}
+          and chat_pilot._with_day({"schedule_id": 9}, None) == {"schedule_id": 9})
+
+
 def crew_unit_checks() -> None:
     """The crew's card as the model sees it (Nov 29): what it needs, nothing private or link-like."""
     empty = [[] for _ in range(7)]
@@ -2152,6 +2177,7 @@ def main() -> int:
     miles_checks()
     clock_checks()
     ask_checks()
+    native_ask_checks()
     crew_unit_checks()
     client = TestClient(hosted.build_app(), base_url="http://localhost")
     bart_token, bart = person(client, "bart@example.com")
@@ -2319,6 +2345,20 @@ def main() -> int:
                                                               "context": {"activity_id": "²"}})
     check("an id int() can't read is dropped, not a 500", r.status_code == 200 and events(r.text)[-1][0] == "done"
           and "activity_id" not in scripted.history[-1]["text"], f"{r.status_code} {r.text[-200:]}")
+    # The native app (Dec 26): its tag alone, as every installed version sends it.
+    planned = next(s for w in client.get("/app/api/v1/plan", headers=bart).json()["weeks"] for d in w["days"] for s in d["sessions"]
+                   if str(s["id"]).startswith("g") and not s.get("done"))
+    scripted = use_script([{"text": "Keep it."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "Should I change this?", "starter": False, "direct": True,
+                                                          "context": {"kind": "session", "id": planned["id"], "label": "About \u00b7 SECRETLABEL"}})
+    said = scripted.history[-1]["text"]
+    check("native: a question from a session says which one, with its day", said.startswith("Should I change this?")
+          and "session screen" in said and f"schedule_id {planned['id'][1:]}" in said and "that day" not in said and "SECRETLABEL" not in said, said)
+    sent = posted("chat_message_sent")[-1]["properties"]
+    check("native: and is counted as asked from there", sent.get("source") == "ask" and sent.get("where") == "session", str(sent))
+    scripted = use_script([{"text": "Well paced."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "Was that any good?", "context": {"kind": "run", "id": "25163176203", "label": "x"}})
+    check("native: a question from a run is a review of that run", "run block" in scripted.history[-1]["text"], scripted.history[-1]["text"])
     scripted = use_script([{"text": "Ok."}])
     client.post("/app/api/chat/send", headers=bart, json={"text": "Typed myself"})
     check("a typed message is source typed", posted("chat_message_sent")[-1]["properties"].get("source") == "typed")

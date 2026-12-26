@@ -1390,6 +1390,35 @@ def connections_checks(client: TestClient, auth: dict) -> None:
           and garmin.get("state") == "live" and garmin.get("status", "").startswith("Connected to Garmin · Forerunner 265"),
           r.text[:200])
     check("its activities are this month's", view.get("activities") and view.get("priority") == ["garmin"])
+    sync = garmin.get("sync") or {}
+    check("You: the watch and its last sync as fields, with no offset", sync.get("device") == "Forerunner 265"
+          and re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", sync.get("syncedAt") or ""), str(sync))
+    profile = view.get("profile") or {}
+    check("You: who is signed in, and since when", profile.get("name") and " " not in profile["name"]
+          and re.fullmatch(r"\d{4}-\d{2}", profile.get("since") or ""), str(profile))
+    training = view.get("training") or {}
+    check("You: zones as five lower bounds, threshold pace in seconds and its day",
+          len(training.get("zones") or []) == 5 and training["zones"] == sorted(training["zones"])
+          and 120 < (training.get("thresholdPace") or 0) < 600 and training.get("thresholdUpdated") == "2026-09-21", str(training))
+    check("You: both assistants, each connected or not", [a.get("name") for a in view.get("assistants") or []] == ["Claude", "ChatGPT"]
+          and all(isinstance(a.get("connected"), bool) for a in view["assistants"]), str(view.get("assistants")))
+    plan = client.get("/app/api/v1/plan", headers=auth).json().get("plan") or {}
+    goal = view.get("goalRace")
+    check("You: the goal race is the one Plan counts down to", "goalRace" in view
+          and ((goal or {}).get("name"), (goal or {}).get("date")) == (plan.get("name") if plan.get("raceDate") else None, plan.get("raceDate")),
+          f"{goal} {plan.get('name')} {plan.get('raceDate')}")
+    real = native._you_training, native._you_goal
+
+    async def broken(*_a: Any) -> Any:
+        raise RuntimeError("Garmin didn't answer")
+
+    native._you_training = native._you_goal = broken
+    try:
+        less = client.get("/app/api/v1/connections", headers=auth)
+        check("a part of You that can't be read is left out, and the rest still comes", less.status_code == 200
+              and "training" not in less.json() and "goalRace" not in less.json() and less.json().get("providers"), less.text[:200])
+    finally:
+        native._you_training, native._you_goal = real
     check("an order naming an unknown source is refused",
           client.post("/app/api/v1/connections/priority", headers=auth, json={"order": ["strava"]}).status_code == 400)
     check("the order saves", client.post("/app/api/v1/connections/priority", headers=auth, json={"order": ["garmin"]}).json() == {"ok": True})
