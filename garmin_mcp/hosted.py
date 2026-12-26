@@ -2394,6 +2394,7 @@ def session_for(user_token: str) -> GarminSession:
         reconnect_hint=RECONNECT_HINT,
         on_lapsed=lambda: _lapsed_in_use(user_token),
         owner=user_token,
+        save_wait=0.5,  # usually a few ms; a busy database doesn't hold up a screen (Dec 26)
     )
     _SESSIONS[user_token] = created
     _cap_sessions()
