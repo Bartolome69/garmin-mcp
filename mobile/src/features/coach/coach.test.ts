@@ -185,12 +185,13 @@ describe('the stream', () => {
       { id: 60, role: 'action', text: 'Create…', status: 'pending', tool: 'create_workout', diff } as ServerMessage]);
     expect(merged.map((m) => [m.role, !!m.handoff, m.diff ?? null])).toEqual([['handoff', true, null], ['action', false, diff]]);
   });
-  it('Build it in Plan opens the goal step with the race as far as the message said; the goal step reads it (Dec 8)', () => {
+  it('Build it in Plan opens the plan builder with the race as far as the message said, in place of the plan only when that was chosen (Dec 26)', () => {
     const base = { reason: 'race' as const, has_plan: false, primary: { target: 'plan_builder' as const, label: 'Build it in Plan', replace: false },
       secondary: { target: 'llm' as const, label: 'Ask Claude or ChatGPT', connected: false, assistant: null, url: 'https://daash.run/', note: null } };
     expect(handoffRoute({ ...base, prefill: { dist: 'half', km: 21.1, name: 'Half marathon', date: '2027-04-26' } })).toEqual({
-      pathname: '/onboarding/goal', params: { from: 'plan', coach: '1', race_name: 'Half marathon', race_km: '21.0975', race_date: '2027-04-26' } });
-    expect(handoffRoute({ ...base, reason: 'block', prefill: {} }).params).toEqual({ from: 'plan', coach: '1' });
+      pathname: '/build', params: { from: 'coach', coach: '1', dist: 'half', name: 'Half marathon', date: '2027-04-26' } });
+    expect(handoffRoute({ ...base, reason: 'block', prefill: {} }).params).toEqual({ from: 'coach', coach: '1' });
+    expect(handoffRoute({ ...base, primary: { ...base.primary, replace: true }, prefill: {} }).params).toMatchObject({ replace: '1' });
     expect(coachGoal('Half marathon', '21.0975', '2027-04-26')).toEqual({ kind: 'race', name: 'Half marathon', km: 21.0975, date: '2027-04-26', target: null });
     expect(coachGoal('Marathon', '42.195', 'April')).toMatchObject({ date: '' });
     expect(coachGoal(undefined, undefined, undefined)).toBeNull();

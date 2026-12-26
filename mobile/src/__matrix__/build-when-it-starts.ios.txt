@@ -1,0 +1,17 @@
+# Build · when it starts · ios
+# /build/start
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0 (behind the sheet: 0 on 1 screen)
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "When should it start?"
+text "Plans start on a Monday. The later it starts, the shorter the build to Harbour Half."
+radio "Mon 25 Jan, soonest. 15 weeks, to Sun 9 May" [selected]
+radio "Mon 1 Feb. 14 weeks, to Sun 9 May"
+radio "Mon 8 Feb. 13 weeks, to Sun 9 May"
+radio "Mon 15 Feb. 12 weeks, to Sun 9 May"
+radio "Mon 22 Feb. 11 weeks, to Sun 9 May"
+radio "Mon 1 Mar. 10 weeks, to Sun 9 May"

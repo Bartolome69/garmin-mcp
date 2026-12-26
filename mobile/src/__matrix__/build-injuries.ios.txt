@@ -1,0 +1,18 @@
+# Build · injuries · ios
+# /build/5
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+progressbar "Step 5 of 7" = 5 of 7
+header "Anything hurting?"
+text "The plan builds more gently if something’s not right."
+radio "None. Running feels fine." [selected]
+radio "A niggle now. Something’s a bit sore but you can run easy."
+radio "Coming back from injury. You’ve had time off and are running again."
+radio "Something hurts now. It hurts to run, or it gets worse as you go."
+button "Continue"

@@ -4783,9 +4783,21 @@ async def _send(who: str, args: dict[str, Any], resume: bool) -> None:
         job.update(state="error", said=_garmin_said(str(result["error"])))
         _track_built(who, job, resume, _fail_reason(str(result["error"])))
     else:
+        if job.get("starts"):
+            await _native_plan_ends(job["starts"])
         job.update(state="done", sent=job["total"])
         _track_built(who, job, resume, None)
         _watch_sent("app_builder", int(job.get("total") or 0), who)
+
+
+async def _native_plan_ends(starts: str) -> None:
+    """The native app's own plan (made in its first-run steps) gives way to the one just sent."""
+    from . import native
+
+    try:
+        await native.new_plan_from(starts)
+    except Exception:  # noqa: BLE001 - the plan is on the calendar either way
+        log.warning("plan builder: the app's own plan wasn't ended", exc_info=True)
 
 
 def _uses_zones(sessions: list[dict[str, Any]]) -> bool:
@@ -4891,6 +4903,7 @@ async def build_send(body: Any) -> dict[str, Any]:
         first_row = plan_builder.preview(a, fit, today, starts, inputs.get("usual_days") or ())["first"]
         job = _SENDS[who] = {"state": "sending", "sent": 0, "total": len(sessions), "label": args["label"],
                              "weeks": weeks, "first": first_row, "created": [], "first_date": sessions[0]["date"],
+                             "starts": begins.isoformat(),
                              "replace": {"labels": inputs["plan"]["labels"], "from": (picked or starts).isoformat()} if replace else None,
                              # Weeks later than the soonest it could have started, when the runner picked a start.
                              "later": (picked - plan_builder.start_options(a, today, starts)[0]).days // 7 if picked else None,

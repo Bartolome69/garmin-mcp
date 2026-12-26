@@ -103,9 +103,11 @@ planned session falls back to.
 | GET | `/app/api/plan-choice/form` | — | `{km, days[], long_day}` (prefill from Garmin) | Plan with Claude/ChatGPT form |
 | POST | `/app/api/plan-choice/link` | the form's answers | `{prompt, claude, chatgpt, claude_app}` (links only; no model call) | same |
 | GET | `/app/api/build` | `?replace=1` | `avg_km`, `longest_km`, `longest_on`, `bars[]`, `days`, `level`, `level_line`, `predictions[]`, `races[]`, `usual_days[]`, `long_day`, `faster_ok`, `starts`, `after`, `after_said`, `thin`, `plan_goal`, `window` {from, to, said}, `replacing`, `today`, `assistant`, `ask`; `404` when the builder is off | Builder, step 1 |
-| POST | `/app/api/build/plan` | `{answers…}` (the seven steps) | goal times, amounts and a week-by-week preview; writes nothing | Builder preview |
-| POST | `/app/api/build/send` | `{answers, retry, replace}` | `{state: running\|done\|failed, sent, total, said…}`; starts a background job that puts the plan on Garmin | "Put it on my Garmin" |
+| POST | `/app/api/build/plan` | `{answers, preview, replace}` (the seven steps; `answers.start` is a Monday, or absent for the soonest) | goal times, amounts, `start` {date, said, note, picked, options[]} and a week-by-week preview; writes nothing | Builder preview |
+| POST | `/app/api/build/send` | `{answers, retry, replace, from, existing}` | `{state: sending\|done\|error, sent, total, weeks, first_date, said…}`; starts a background job that puts the plan on Garmin | "Put it on my Garmin" |
 | GET | `/app/api/build/send` | — | the job's state (`none` when there's none) — polled every couple of seconds | Sending progress |
+
+The native app uses all four (`mobile/src/features/planBuilder/source.ts`, routes `mobile/src/app/build/`). On a `404` it falls back to the shorter first-run steps, and with no `start` in the answer it shows no start.
 
 The builder is on for preview accounts, or everyone with `GARMIN_MCP_BUILDER=1`.
 

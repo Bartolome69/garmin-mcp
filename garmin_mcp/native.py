@@ -424,10 +424,33 @@ def _built(person: str, stored: Mapping[str, Any]) -> Any:
     return _BUILT[key]
 
 
+def _still_running(stored: Mapping[str, Any] | None, today: date) -> Mapping[str, Any] | None:
+    """The stored plan, or None from the day a plan made in the full builder took over from it."""
+    until = (stored or {}).get("until")
+    return None if until and today.isoformat() >= until else stored
+
+
+async def new_plan_from(starts: str) -> None:
+    """The full builder put a plan on the calendar starting on `starts` (app._send). The plan the app keeps
+    holds weeks that were never sent, so it ends there: without this it would go on leading, its weeks drawn
+    beside the new plan's."""
+    person = _person()
+    stored = await store.store_async(store.native_plan, person)
+    if not stored:
+        return
+    until = min(starts, str(stored.get("until") or starts))
+    await store.store_async(store.save_native_plan, person, {**stored, "until": until})
+    # A new plan of record: no week of it has been changed yet.
+    prefs = await store.store_async(store.native_prefs, person)
+    if prefs.get("edited"):
+        await store.store_async(store.save_native_prefs, person, {k: v for k, v in prefs.items() if k != "edited"})
+
+
 def _stored_sessions(person: str, stored: Mapping[str, Any] | None) -> list[dict[str, Any]]:
     """The stored plan's sessions, each with the id the app uses for it."""
     if not stored:
         return []
+    until = stored.get("until")
     built = _built(person, stored)
     easy = onboarding.easy_range(stored["basis"])
     removed = set(stored.get("removed") or [])
@@ -436,7 +459,7 @@ def _stored_sessions(person: str, stored: Mapping[str, Any] | None) -> list[dict
         for r in week["rows"]:
             d = r["date"]
             sid = f"ob-{d.isoformat()}" if i == 0 else f"p{stored['label']}-{d.isoformat()}"
-            if sid in removed:
+            if sid in removed or (until and d.isoformat() >= until):
                 continue
             v = onboarding.row_view(r, easy)
             # Its minutes come from its own steps and paces, so planned and recorded load sit on one scale.
@@ -453,6 +476,7 @@ class Plan:
 
     def __init__(self, garmin: Mapping[str, Any], stored: Mapping[str, Any] | None, person: str, today: date) -> None:
         self.garmin = garmin or {}
+        stored = _still_running(stored, today)
         self.stored = stored
         self.today = today
         self.person = person
@@ -487,13 +511,15 @@ class Plan:
         # the weeks sent so far, so Garmin's season would read as a block ending with them. The
         # stored plan stays the source of truth for its weeks, phases, race day and headline;
         # Garmin's calendar gives only the sessions.
-        self.stored_leads = bool(stored and self.season and any(
+        # A plan made in the full builder since then is the one the runner means, from the day it's sent.
+        followed = bool(stored and stored.get("until") and self.season)
+        self.stored_leads = bool(stored and self.season and not followed and any(
             (b or {}).get("label") == stored.get("label") for b in self.season["blocks"]))
         # One plan leads, decided here and nowhere else: its weeks, phases, race day, peak and
         # predicted time are what Today, Block, Trends and the reveal all show. The plan made
         # in the app leads unless a plan was started on Garmin after it (in a chat, say): the
         # newer plan is the one the runner means.
-        if stored and (self.stored_leads or not self.season or self.season["first"] <= date.fromisoformat(stored["made_on"])):
+        if stored and not followed and (self.stored_leads or not self.season or self.season["first"] <= date.fromisoformat(stored["made_on"])):
             self.leading = "stored"
             self.season = None
         else:
@@ -2994,7 +3020,7 @@ def _coded(item: Mapping[str, Any]) -> str | None:
 async def removal_preview(today: date) -> dict[str, Any]:
     """What Remove this plan would take off, read only: remove_plan's own read for each Daash plan code."""
     person = _person()
-    stored = await store.store_async(store.native_plan, person)
+    stored = _still_running(await store.store_async(store.native_plan, person), today)
     sessions, kept, days, codes = 0, 0, [], []
     try:
         items = await server_mod._plan_calendar(today, today + server_mod.PLAN_SCAN_AHEAD)

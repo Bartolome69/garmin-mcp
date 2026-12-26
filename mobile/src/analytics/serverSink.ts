@@ -17,8 +17,8 @@ import { identityHeaders } from '../api/identity';
 import type { EventName, EventProps } from './analytics';
 import { installId } from './install';
 
-// A rule is a short list of known words, or 'boolean' for a yes/no answer.
-type Rule = readonly string[] | 'boolean';
+// A rule is a short list of known words, 'boolean' for a yes/no answer, or 'small' for a whole number up to 30.
+type Rule = readonly string[] | 'boolean' | 'small';
 /** You's rows, a part of the server's own list (YOU_ROWS in garmin_mcp/app.py). */
 export const YOU_ROWS = ['refresh', 'connections', 'priority', 'activities', 'widgets', 'notifications', 'feedback',
   'coach_switch', 'coach', 'training', 'settings', 'data_use', 'help', 'sign_out', 'delete'] as const;
@@ -30,6 +30,22 @@ export const RUN_PURPOSES = [
   'long', 'long_fast', 'sub_threshold', 'threshold', 'steady', 'progression', 'marathon_pace',
   'race_pace', 'vo2_max', 'speed', 'hills', 'fartlek', 'race', 'none',
 ] as const;
+const YES_NO = ['yes', 'no'] as const;
+const BUILD_STEPS = ['1', '2', '2c', '3', '4', '5', '6', '7', 'hurt'] as const;
+/** Where the builder is opened from: a part of the server's BUILD_FROM (garmin_mcp/app.py). */
+const BUILD_FROM = ['today', 'plan', 'change', 'coach', 'direct'] as const;
+const DISTANCES = ['5k', '10k', 'half', 'marathon', 'ultra', 'other'] as const;
+// What an event may say besides: sent when it is a known word, left out when it isn't.
+const EXTRA: Partial<Record<EventName, Record<string, Rule>>> = {
+  build_step: {
+    days: 'small', races: 'small', style: ['steady', 'balanced', 'faster', 'pick'], amount: ['keep', 'build', 'more'], gentle: YES_NO, open: YES_NO, typed: YES_NO,
+    level: ['new', 'regular', 'exp'], dist: DISTANCES, goal: ['time', 'no time', 'faster', 'base', 'fit'], verdict: ['realistic', 'stretch', 'ambitious'],
+  },
+  build_action: {
+    reason: ['no plan', 'out of range', 'too close'], to: [...BUILD_STEPS, 'today', 'week', 'plan'], weeks: 'small', dist: DISTANCES,
+    typed: YES_NO, replace: YES_NO, existing: ['replace', 'keep'], choice: ['replace', 'keep'],
+  },
+};
 const ALLOWED: Partial<Record<EventName, Record<string, Rule>>> = {
   app_opened: { source: ['native'] },
   coach_opened: { entry: ['today', 'plan', 'run', 'tab'] },
@@ -43,6 +59,9 @@ const ALLOWED: Partial<Record<EventName, Record<string, Rule>>> = {
   native_screen_viewed: { screen: ['today', 'plan', 'progress', 'coach', 'you', 'session', 'run'] },
   native_watch_send: { result: ['ok', 'failed'], where: ['session', 'plan', 'today'] },
   native_coach_message_sent: {},
+  build_opened: { from: BUILD_FROM, step: BUILD_STEPS, resumed: YES_NO, replace: YES_NO, typed: YES_NO },
+  build_step: { step: BUILD_STEPS, from: BUILD_FROM, replace: YES_NO },
+  build_action: { action: ['numbers', 'add race', 'start', 'why', 'chart', 'existing', 'blocked', 'jump', 'send', 'retry', 'landing'], step: BUILD_STEPS },
 };
 
 /** The events that may go before sign-in, under the install id. */
@@ -61,18 +80,21 @@ export const postSignedOut: Post = async (path, body, init) => {
   return null;
 };
 
+type Known = Record<string, string | number | boolean>;
+const fits = (rule: Rule, value: unknown): boolean => (rule === 'boolean' ? typeof value === 'boolean'
+  : rule === 'small' ? Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 30
+    : typeof value === 'string' && rule.includes(value));
+const known = (rules: Record<string, Rule>, props: EventProps): Known =>
+  Object.fromEntries(Object.entries(rules).filter(([key, rule]) => fits(rule, props[key])).map(([key]) => [key, props[key]]));
+
 /** The payload for the server, or null when the event isn't one that goes or says something it shouldn't. */
-export function serverPayload(event: EventName, props: EventProps): { name: string; properties: Record<string, string | boolean> } | null {
+export function serverPayload(event: EventName, props: EventProps): { name: string; properties: Known } | null {
   const rules = ALLOWED[event];
   if (!rules) return null;
-  const properties: Record<string, string | boolean> = {};
-  for (const [key, rule] of Object.entries(rules)) {
-    const value = props[key];
-    if (rule === 'boolean' ? typeof value === 'boolean' : typeof value === 'string' && rule.includes(value)) properties[key] = value as string | boolean;
-  }
+  const properties = known(rules, props);
   // An event whose own word isn't one of the known ones isn't sent: better a gap than a wrong count.
   if (Object.keys(properties).length !== Object.keys(rules).length) return null;
-  return { name: event, properties };
+  return { name: event, properties: { ...properties, ...known(EXTRA[event] ?? {}, props) } };
 }
 
 export function serverSink(post: Post = postJson, signedOut: Post = postSignedOut, install: () => string | null = installId) {

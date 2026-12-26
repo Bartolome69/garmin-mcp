@@ -1,0 +1,16 @@
+# Build · sending · ios
+# /build/send
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Sending to Garmin"
+header "Putting it on your Garmin"
+progressbar "15 of 59 sessions" = 15 of 59
+text "15 of 59 sessions"
+text "About a minute"
+text "You can leave this screen. It carries on, and Plan shows it when it’s done."
+button "Leave it running"
