@@ -53,11 +53,7 @@ from starlette.responses import JSONResponse, Response
 
 from . import app as app_mod
 from . import gate as gate_mod
-<<<<<<< Updated upstream
-from . import clock, coach_memory, language, metrics, plan_builder, race_result, recovery, store, stream, swimming, training_plan, units
-=======
-from . import calibrated, clock, coach_memory, language, metrics, plan_builder, race_result, recovery, store, stream, training_plan, units
->>>>>>> Stashed changes
+from . import calibrated, clock, coach_memory, language, metrics, plan_builder, race_result, recovery, store, stream, swimming, training_plan, units
 from . import run_detail as run_detail_mod
 from . import server as server_mod
 from . import share as share_mod
