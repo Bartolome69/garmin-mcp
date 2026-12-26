@@ -1,0 +1,18 @@
+# Build · style · android
+# /build/6
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+progressbar "Step 6 of 7" = 6 of 7
+header "How you like to train"
+text "All of these get you there. They differ in how hard the hard days are."
+radio "Steady. Mostly easy, with one harder day a week. Based on 80/20 training"
+radio "Balanced. Two harder days a week, paced from your race times. Based on Jack Daniels style paces" [selected]
+radio "Faster. Several controlled threshold sessions, kept in check by heart rate. Based on Norwegian singles style"
+radio "Pick for me. Chosen from your days, races and history."
+button "Continue"

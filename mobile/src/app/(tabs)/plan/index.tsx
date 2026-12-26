@@ -1,4 +1,4 @@
-import { useIsFocused, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
@@ -33,11 +33,19 @@ export default function PlanScreen() {
   const [tab, setTab] = useState<PlanTab>('Week');
   const [shown, setShown] = useState<string | null>(null);
   const vm = plan.shown;
+  // Opened on a week (the plan builder's "See the first week"): shown once, then the arrows have it.
+  const { week } = useLocalSearchParams<{ week?: string }>();
+  useEffect(() => {
+    if (!week) return;
+    setTab('Week');
+    setShown(week);
+    router.setParams({ week: undefined });
+  }, [week, router]);
 
   if (!vm) return <TodayEmpty error={plan.error} failure={plan.failure} provider={plan.provider} what="your plan" testID="plan" onRetry={plan.refresh} />;
   // A new runner with no plan: the empty state, not a blank week.
   if (noPlanAhead(vm)) {
-    return <EmptyPlan brand={focused} ask={vm.askPlan} onCreate={() => router.push('/onboarding/goal?from=plan')} onWeekByWeek={() => router.push('/plan/builder')} />;
+    return <EmptyPlan brand={focused} ask={vm.askPlan} onCreate={() => router.push('/build?from=plan')} onWeekByWeek={() => router.push('/plan/builder')} />;
   }
   return (
     <>

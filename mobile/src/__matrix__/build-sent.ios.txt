@@ -1,0 +1,13 @@
+# Build · sent · ios
+# /build/send
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "On your watch at its next sync"
+text "59 sessions over 15 weeks. Week 1 starts Mon 25 Jan, with an easy 6 km on Tuesday."
+button "See your first run"

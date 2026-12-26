@@ -1,0 +1,14 @@
+# Build · get it looked at · android
+# /build/hurt
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Get it looked at first"
+text "A plan won’t help while something hurts. See a physio or your GP, and come back when you can run easy without pain. Your answers are saved."
+button "Find a physio near you"
+button "Done for now"

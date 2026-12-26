@@ -65,6 +65,7 @@ export default function LifeHappened() {
     // A fragment, not a wrapper: the sheet fits its content (fitToContents). The drawn dialog is the web's only.
     <>
       <LifeSheet today={today} busy={busy} brand={!dialog} removing={removing}
+        onRebuild={() => { router.back(); router.push('/build?replace=1&from=change'); }}
         onRemove={preview ? confirmRemove : undefined} removeNote={cannotRemoveWords(support)}
         onSee={async (reason, since) => {
           setBusy(true);

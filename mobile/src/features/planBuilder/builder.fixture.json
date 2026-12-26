@@ -1,0 +1,3066 @@
+{
+ "_generated": "scripts/domain_fixtures.py; do not edit",
+ "_anchor": "2026-11-23",
+ "_today": "2026-11-27",
+ "cases": {
+  "inputs": {
+   "avg_km": 32,
+   "longest_km": 14,
+   "longest_on": "Sun 22 Nov",
+   "bars": [
+    {
+     "l": "26 OCT",
+     "v": 29
+    },
+    {
+     "l": "2 NOV",
+     "v": 34
+    },
+    {
+     "l": "9 NOV",
+     "v": 31
+    },
+    {
+     "l": "16 NOV",
+     "v": 34
+    }
+   ],
+   "days": 4,
+   "level": "regular",
+   "level_line": "Most weeks, for over a year",
+   "predictions": [
+    {
+     "l": "5K",
+     "v": "24:10"
+    },
+    {
+     "l": "10K",
+     "v": "50:30"
+    },
+    {
+     "l": "Half",
+     "v": "1:52:30"
+    },
+    {
+     "l": "Marathon",
+     "v": "3:57:30"
+    }
+   ],
+   "races": [
+    {
+     "id": "g0",
+     "key": "g0",
+     "name": "Riverside 10K",
+     "date": "2027-01-24",
+     "km": 10.0,
+     "meta": "10 km",
+     "tier": "B"
+    },
+    {
+     "id": "g1",
+     "key": "g1",
+     "name": "Harbour Half",
+     "date": "2027-03-14",
+     "km": 21.1,
+     "meta": "Half marathon \u00b7 Garmin's main race",
+     "tier": "A"
+    }
+   ],
+   "usual_days": [
+    1,
+    3,
+    5,
+    6
+   ],
+   "long_day": 6,
+   "faster_ok": true,
+   "starts": "2026-11-30",
+   "window": {
+    "from": "2026-11-30",
+    "to": "2027-06-25",
+    "said": null
+   },
+   "today": "2026-11-27"
+  },
+  "chips": [
+   "1:52",
+   "1:48",
+   "1:42"
+  ],
+  "verdicts": {
+   "1:52": {
+    "kind": "realistic",
+    "chip": "Realistic",
+    "why": "Matches Garmin's 1:52 prediction from your recent runs."
+   },
+   "1:48": {
+    "kind": "stretch",
+    "chip": "A stretch",
+    "why": "4 minutes under Garmin's 1:52. Doable with steady building."
+   },
+   "1:42": {
+    "kind": "ambitious",
+    "chip": "Very ambitious",
+    "why": "10 minutes under your prediction. The plan trains you from where you are, and we'll check again on the way."
+   }
+  },
+  "picked": "Balanced fits best: 4 days a week, a goal half and a B 10K leave room for two harder days.",
+  "options": [
+   {
+    "date": "2026-11-30",
+    "said": "Mon 30 Nov",
+    "note": "15 weeks, to Sun 14 Mar"
+   },
+   {
+    "date": "2026-12-07",
+    "said": "Mon 7 Dec",
+    "note": "14 weeks, to Sun 14 Mar"
+   },
+   {
+    "date": "2026-12-14",
+    "said": "Mon 14 Dec",
+    "note": "13 weeks, to Sun 14 Mar"
+   },
+   {
+    "date": "2026-12-21",
+    "said": "Mon 21 Dec",
+    "note": "12 weeks, to Sun 14 Mar"
+   },
+   {
+    "date": "2026-12-28",
+    "said": "Mon 28 Dec",
+    "note": "11 weeks, to Sun 14 Mar"
+   },
+   {
+    "date": "2027-01-04",
+    "said": "Mon 4 Jan",
+    "note": "10 weeks, to Sun 14 Mar"
+   }
+  ],
+  "plans": {
+   "2026-11-30": {
+    "amounts": [
+     {
+      "id": "keep",
+      "peak": 32,
+      "t": "Keep around 32 km",
+      "d": "Same as now. Enough to finish the half comfortably."
+     },
+     {
+      "id": "build",
+      "peak": 51,
+      "t": "Build steadily to about 51 km",
+      "rec": true,
+      "d": "About 10% a week, with an easier week every fourth. Best fit for Harbour Half."
+     },
+     {
+      "id": "more",
+      "peak": 57,
+      "t": "Build more, to about 57 km",
+      "d": "For a faster time. More running on tired legs in the peak weeks."
+     }
+    ],
+    "preview": {
+     "title": "Your half plan",
+     "sub": "15 weeks \u00b7 30 Nov to 14 Mar \u00b7 4 days a week",
+     "weeks": [
+      {
+       "n": 1,
+       "starts": "2026-11-30",
+       "phase": "Base",
+       "km": 32,
+       "dates": "30 Nov \u2013 6 Dec",
+       "month": "NOV",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 2 \u00d7 6 min",
+         "km": 7,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 13,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 12,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 2,
+       "starts": "2026-12-07",
+       "phase": "Base",
+       "km": 35,
+       "dates": "7 Dec \u2013 13 Dec",
+       "month": "DEC",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 2 \u00d7 8 min",
+         "km": 8,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 14,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 13,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 3,
+       "starts": "2026-12-14",
+       "phase": "Base",
+       "km": 39,
+       "dates": "14 Dec \u2013 20 Dec",
+       "month": "DEC",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 6 min",
+         "km": 8,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 16,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 15,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 4,
+       "starts": "2026-12-21",
+       "phase": "Base",
+       "km": 29,
+       "dates": "21 Dec \u2013 27 Dec",
+       "month": "DEC",
+       "race": null,
+       "recovery": true,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 6 min",
+         "km": 8,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 12,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 9,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 5,
+       "starts": "2026-12-28",
+       "phase": "Base",
+       "km": 39,
+       "dates": "28 Dec \u2013 3 Jan",
+       "month": "DEC",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 6 min",
+         "km": 8,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 16,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 15,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 6,
+       "starts": "2027-01-04",
+       "phase": "Build",
+       "km": 43,
+       "dates": "4 Jan \u2013 10 Jan",
+       "month": "JAN",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 8 min",
+         "km": 9,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 17,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 16,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 7,
+       "starts": "2027-01-11",
+       "phase": "Build",
+       "km": 46,
+       "dates": "11 Jan \u2013 17 Jan",
+       "month": "JAN",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 4 \u00d7 8 min",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 19,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 16,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 8,
+       "starts": "2027-01-18",
+       "phase": "Build",
+       "km": 26,
+       "dates": "18 Jan \u2013 24 Jan",
+       "month": "JAN",
+       "race": "B",
+       "recovery": true,
+       "sessions": [
+        {
+         "kind": "race",
+         "type": "Race \u00b7 B",
+         "name": "Riverside 10K",
+         "km": 10,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "3 easy runs",
+         "km": 16,
+         "day": "Tue, Thu, Sat"
+        }
+       ]
+      },
+      {
+       "n": 9,
+       "starts": "2027-01-25",
+       "phase": "Build",
+       "km": 47,
+       "dates": "25 Jan \u2013 31 Jan",
+       "month": "JAN",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 10 min",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 19,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 17,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 10,
+       "starts": "2027-02-01",
+       "phase": "Build",
+       "km": 50,
+       "dates": "1 Feb \u2013 7 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 2 \u00d7 15 min",
+         "km": 10,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 20,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 20,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 11,
+       "starts": "2027-02-08",
+       "phase": "Peak",
+       "km": 51,
+       "dates": "8 Feb \u2013 14 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Half pace 2 \u00d7 3 km",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 20,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 20,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 12,
+       "starts": "2027-02-15",
+       "phase": "Peak",
+       "km": 38,
+       "dates": "15 Feb \u2013 21 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": true,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Half pace 2 \u00d7 4 km",
+         "km": 13,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 15,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 10,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 13,
+       "starts": "2027-02-22",
+       "phase": "Peak",
+       "km": 51,
+       "dates": "22 Feb \u2013 28 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Half pace 3 \u00d7 3 km",
+         "km": 14,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 20,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 17,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 14,
+       "starts": "2027-03-01",
+       "phase": "Taper",
+       "km": 36,
+       "dates": "1 Mar \u2013 7 Mar",
+       "month": "MAR",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Half pace 3 \u00d7 2 km",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 16,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 9,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 15,
+       "starts": "2027-03-08",
+       "phase": "Taper",
+       "km": 27,
+       "dates": "8 Mar \u2013 14 Mar",
+       "month": "MAR",
+       "race": "A",
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "race",
+         "type": "Race \u00b7 A",
+         "name": "Harbour Half",
+         "km": 21,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "Short easy runs, legs fresh",
+         "km": 6,
+         "day": "Tue, Thu"
+        }
+       ]
+      }
+     ],
+     "peak_week": 13,
+     "peak_km": 51,
+     "start_km": 32,
+     "now_km": 32,
+     "style": "balanced",
+     "style_why": null,
+     "count": 59,
+     "weeks_n": 15,
+     "first": "Week 1 starts Mon 30 Nov, with an easy 6 km on Tuesday.",
+     "whys": [
+      {
+       "k": "RACES",
+       "t": "Harbour Half is the goal. The Riverside 10K in week 8 gets a short taper, not a full one.",
+       "step": "2"
+      },
+      {
+       "k": "GOAL TIME",
+       "t": "No goal time, so sessions are paced from Garmin's predictions.",
+       "step": "2"
+      },
+      {
+       "k": "DAYS",
+       "t": "4 days a week, long run on Sunday, no day off.",
+       "step": "3"
+      },
+      {
+       "k": "HOW MUCH",
+       "t": "Peaks at 51 km in week 11: about 10% a week from your 32 km, with an easier week every fourth.",
+       "step": "4"
+      },
+      {
+       "k": "LONG RUN",
+       "t": "Long run tops out at 20 km: enough for a half, in 2 km steps from your 14 km.",
+       "step": "4"
+      },
+      {
+       "k": "INJURIES",
+       "t": "None, so the build starts straight away.",
+       "step": "5"
+      },
+      {
+       "k": "STYLE",
+       "t": "Balanced: one harder day a week, paced from your 50:30 10K prediction.",
+       "step": "6"
+      }
+     ],
+     "checks": [],
+     "phases": [
+      {
+       "label": "BASE",
+       "weeks": 5
+      },
+      {
+       "label": "BUILD",
+       "weeks": 5
+      },
+      {
+       "label": "PEAK",
+       "weeks": 3
+      },
+      {
+       "label": "TAPER",
+       "weeks": 2
+      }
+     ]
+    }
+   },
+   "2026-12-07": {
+    "amounts": [
+     {
+      "id": "keep",
+      "peak": 32,
+      "t": "Keep around 32 km",
+      "d": "Same as now. Enough to finish the half comfortably."
+     },
+     {
+      "id": "build",
+      "peak": 51,
+      "t": "Build steadily to about 51 km",
+      "rec": true,
+      "d": "About 10% a week, with an easier week every fourth. Best fit for Harbour Half."
+     },
+     {
+      "id": "more",
+      "peak": 57,
+      "t": "Build more, to about 57 km",
+      "d": "For a faster time. More running on tired legs in the peak weeks."
+     }
+    ],
+    "preview": {
+     "title": "Your half plan",
+     "sub": "14 weeks \u00b7 7 Dec to 14 Mar \u00b7 4 days a week",
+     "weeks": [
+      {
+       "n": 1,
+       "starts": "2026-12-07",
+       "phase": "Base",
+       "km": 32,
+       "dates": "7 Dec \u2013 13 Dec",
+       "month": "DEC",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 2 \u00d7 6 min",
+         "km": 7,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 13,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 12,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 2,
+       "starts": "2026-12-14",
+       "phase": "Base",
+       "km": 35,
+       "dates": "14 Dec \u2013 20 Dec",
+       "month": "DEC",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 2 \u00d7 8 min",
+         "km": 8,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 14,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 13,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 3,
+       "starts": "2026-12-21",
+       "phase": "Base",
+       "km": 39,
+       "dates": "21 Dec \u2013 27 Dec",
+       "month": "DEC",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 6 min",
+         "km": 8,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 16,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 15,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 4,
+       "starts": "2026-12-28",
+       "phase": "Base",
+       "km": 29,
+       "dates": "28 Dec \u2013 3 Jan",
+       "month": "DEC",
+       "race": null,
+       "recovery": true,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 6 min",
+         "km": 8,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 12,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 9,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 5,
+       "starts": "2027-01-04",
+       "phase": "Base",
+       "km": 39,
+       "dates": "4 Jan \u2013 10 Jan",
+       "month": "JAN",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 6 min",
+         "km": 8,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 16,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 15,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 6,
+       "starts": "2027-01-11",
+       "phase": "Build",
+       "km": 43,
+       "dates": "11 Jan \u2013 17 Jan",
+       "month": "JAN",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 8 min",
+         "km": 9,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 17,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 16,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 7,
+       "starts": "2027-01-18",
+       "phase": "Build",
+       "km": 35,
+       "dates": "18 Jan \u2013 24 Jan",
+       "month": "JAN",
+       "race": "B",
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "race",
+         "type": "Race \u00b7 B",
+         "name": "Riverside 10K",
+         "km": 10,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "3 easy runs",
+         "km": 25,
+         "day": "Tue, Thu, Sat"
+        }
+       ]
+      },
+      {
+       "n": 8,
+       "starts": "2027-01-25",
+       "phase": "Build",
+       "km": 35,
+       "dates": "25 Jan \u2013 31 Jan",
+       "month": "JAN",
+       "race": null,
+       "recovery": true,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 4 \u00d7 8 min",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 13,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 11,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 9,
+       "starts": "2027-02-01",
+       "phase": "Build",
+       "km": 47,
+       "dates": "1 Feb \u2013 7 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 10 min",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 19,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 17,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 10,
+       "starts": "2027-02-08",
+       "phase": "Peak",
+       "km": 51,
+       "dates": "8 Feb \u2013 14 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Half pace 2 \u00d7 3 km",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 20,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 20,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 11,
+       "starts": "2027-02-15",
+       "phase": "Peak",
+       "km": 51,
+       "dates": "15 Feb \u2013 21 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Half pace 2 \u00d7 4 km",
+         "km": 13,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 20,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 18,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 12,
+       "starts": "2027-02-22",
+       "phase": "Peak",
+       "km": 38,
+       "dates": "22 Feb \u2013 28 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": true,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Half pace 3 \u00d7 3 km",
+         "km": 14,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 15,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 9,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 13,
+       "starts": "2027-03-01",
+       "phase": "Taper",
+       "km": 36,
+       "dates": "1 Mar \u2013 7 Mar",
+       "month": "MAR",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Half pace 3 \u00d7 2 km",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 16,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 9,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 14,
+       "starts": "2027-03-08",
+       "phase": "Taper",
+       "km": 27,
+       "dates": "8 Mar \u2013 14 Mar",
+       "month": "MAR",
+       "race": "A",
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "race",
+         "type": "Race \u00b7 A",
+         "name": "Harbour Half",
+         "km": 21,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "Short easy runs, legs fresh",
+         "km": 6,
+         "day": "Tue, Thu"
+        }
+       ]
+      }
+     ],
+     "peak_week": 11,
+     "peak_km": 51,
+     "start_km": 32,
+     "now_km": 32,
+     "style": "balanced",
+     "style_why": null,
+     "count": 55,
+     "weeks_n": 14,
+     "first": "Week 1 starts Mon 7 Dec, with an easy 6 km on Tuesday.",
+     "whys": [
+      {
+       "k": "RACES",
+       "t": "Harbour Half is the goal. The Riverside 10K in week 7 gets a short taper, not a full one.",
+       "step": "2"
+      },
+      {
+       "k": "GOAL TIME",
+       "t": "No goal time, so sessions are paced from Garmin's predictions.",
+       "step": "2"
+      },
+      {
+       "k": "DAYS",
+       "t": "4 days a week, long run on Sunday, no day off.",
+       "step": "3"
+      },
+      {
+       "k": "HOW MUCH",
+       "t": "Peaks at 51 km in week 10: about 10% a week from your 32 km, with an easier week every fourth.",
+       "step": "4"
+      },
+      {
+       "k": "LONG RUN",
+       "t": "Long run tops out at 20 km: enough for a half, in 2 km steps from your 14 km.",
+       "step": "4"
+      },
+      {
+       "k": "INJURIES",
+       "t": "None, so the build starts straight away.",
+       "step": "5"
+      },
+      {
+       "k": "STYLE",
+       "t": "Balanced: one harder day a week, paced from your 50:30 10K prediction.",
+       "step": "6"
+      }
+     ],
+     "checks": [],
+     "phases": [
+      {
+       "label": "BASE",
+       "weeks": 5
+      },
+      {
+       "label": "BUILD",
+       "weeks": 4
+      },
+      {
+       "label": "PEAK",
+       "weeks": 3
+      },
+      {
+       "label": "TAPER",
+       "weeks": 2
+      }
+     ]
+    }
+   },
+   "2026-12-14": {
+    "amounts": [
+     {
+      "id": "keep",
+      "peak": 32,
+      "t": "Keep around 32 km",
+      "d": "Same as now. Enough to finish the half comfortably."
+     },
+     {
+      "id": "build",
+      "peak": 51,
+      "t": "Build steadily to about 51 km",
+      "rec": true,
+      "d": "About 10% a week, with an easier week every fourth. Best fit for Harbour Half."
+     },
+     {
+      "id": "more",
+      "peak": 57,
+      "t": "Build more, to about 57 km",
+      "d": "For a faster time. More running on tired legs in the peak weeks."
+     }
+    ],
+    "preview": {
+     "title": "Your half plan",
+     "sub": "13 weeks \u00b7 14 Dec to 14 Mar \u00b7 4 days a week",
+     "weeks": [
+      {
+       "n": 1,
+       "starts": "2026-12-14",
+       "phase": "Base",
+       "km": 32,
+       "dates": "14 Dec \u2013 20 Dec",
+       "month": "DEC",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 2 \u00d7 6 min",
+         "km": 7,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 13,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 12,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 2,
+       "starts": "2026-12-21",
+       "phase": "Base",
+       "km": 35,
+       "dates": "21 Dec \u2013 27 Dec",
+       "month": "DEC",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 2 \u00d7 8 min",
+         "km": 8,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 14,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 13,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 3,
+       "starts": "2026-12-28",
+       "phase": "Base",
+       "km": 39,
+       "dates": "28 Dec \u2013 3 Jan",
+       "month": "DEC",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 6 min",
+         "km": 8,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 16,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 15,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 4,
+       "starts": "2027-01-04",
+       "phase": "Base",
+       "km": 29,
+       "dates": "4 Jan \u2013 10 Jan",
+       "month": "JAN",
+       "race": null,
+       "recovery": true,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 6 min",
+         "km": 8,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 12,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 9,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 5,
+       "starts": "2027-01-11",
+       "phase": "Build",
+       "km": 39,
+       "dates": "11 Jan \u2013 17 Jan",
+       "month": "JAN",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 8 min",
+         "km": 9,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 16,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 13,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 6,
+       "starts": "2027-01-18",
+       "phase": "Build",
+       "km": 32,
+       "dates": "18 Jan \u2013 24 Jan",
+       "month": "JAN",
+       "race": "B",
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "race",
+         "type": "Race \u00b7 B",
+         "name": "Riverside 10K",
+         "km": 10,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "3 easy runs",
+         "km": 22,
+         "day": "Tue, Thu, Sat"
+        }
+       ]
+      },
+      {
+       "n": 7,
+       "starts": "2027-01-25",
+       "phase": "Build",
+       "km": 46,
+       "dates": "25 Jan \u2013 31 Jan",
+       "month": "JAN",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 4 \u00d7 8 min",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 18,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 17,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 8,
+       "starts": "2027-02-01",
+       "phase": "Build",
+       "km": 35,
+       "dates": "1 Feb \u2013 7 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": true,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 10 min",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 14,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 10,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 9,
+       "starts": "2027-02-08",
+       "phase": "Peak",
+       "km": 47,
+       "dates": "8 Feb \u2013 14 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Half pace 2 \u00d7 3 km",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 19,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 17,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 10,
+       "starts": "2027-02-15",
+       "phase": "Peak",
+       "km": 51,
+       "dates": "15 Feb \u2013 21 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Half pace 2 \u00d7 4 km",
+         "km": 13,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 20,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 18,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 11,
+       "starts": "2027-02-22",
+       "phase": "Peak",
+       "km": 51,
+       "dates": "22 Feb \u2013 28 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Half pace 3 \u00d7 3 km",
+         "km": 14,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 20,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 17,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 12,
+       "starts": "2027-03-01",
+       "phase": "Taper",
+       "km": 36,
+       "dates": "1 Mar \u2013 7 Mar",
+       "month": "MAR",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Half pace 3 \u00d7 2 km",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 16,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 9,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 13,
+       "starts": "2027-03-08",
+       "phase": "Taper",
+       "km": 27,
+       "dates": "8 Mar \u2013 14 Mar",
+       "month": "MAR",
+       "race": "A",
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "race",
+         "type": "Race \u00b7 A",
+         "name": "Harbour Half",
+         "km": 21,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "Short easy runs, legs fresh",
+         "km": 6,
+         "day": "Tue, Thu"
+        }
+       ]
+      }
+     ],
+     "peak_week": 11,
+     "peak_km": 51,
+     "start_km": 32,
+     "now_km": 32,
+     "style": "balanced",
+     "style_why": null,
+     "count": 51,
+     "weeks_n": 13,
+     "first": "Week 1 starts Mon 14 Dec, with an easy 6 km on Tuesday.",
+     "whys": [
+      {
+       "k": "RACES",
+       "t": "Harbour Half is the goal. The Riverside 10K in week 6 gets a short taper, not a full one.",
+       "step": "2"
+      },
+      {
+       "k": "GOAL TIME",
+       "t": "No goal time, so sessions are paced from Garmin's predictions.",
+       "step": "2"
+      },
+      {
+       "k": "DAYS",
+       "t": "4 days a week, long run on Sunday, no day off.",
+       "step": "3"
+      },
+      {
+       "k": "HOW MUCH",
+       "t": "Peaks at 51 km in week 10: about 10% a week from your 32 km, with an easier week every fourth.",
+       "step": "4"
+      },
+      {
+       "k": "LONG RUN",
+       "t": "Long run tops out at 20 km: enough for a half, in 2 km steps from your 14 km.",
+       "step": "4"
+      },
+      {
+       "k": "INJURIES",
+       "t": "None, so the build starts straight away.",
+       "step": "5"
+      },
+      {
+       "k": "STYLE",
+       "t": "Balanced: one harder day a week, paced from your 50:30 10K prediction.",
+       "step": "6"
+      }
+     ],
+     "checks": [],
+     "phases": [
+      {
+       "label": "BASE",
+       "weeks": 4
+      },
+      {
+       "label": "BUILD",
+       "weeks": 4
+      },
+      {
+       "label": "PEAK",
+       "weeks": 3
+      },
+      {
+       "label": "TAPER",
+       "weeks": 2
+      }
+     ]
+    }
+   },
+   "2026-12-21": {
+    "amounts": [
+     {
+      "id": "keep",
+      "peak": 32,
+      "t": "Keep around 32 km",
+      "d": "Same as now. Enough to finish the half comfortably."
+     },
+     {
+      "id": "build",
+      "peak": 51,
+      "t": "Build steadily to about 51 km",
+      "rec": true,
+      "d": "About 10% a week, with an easier week every fourth. Best fit for Harbour Half."
+     }
+    ],
+    "preview": {
+     "title": "Your half plan",
+     "sub": "12 weeks \u00b7 21 Dec to 14 Mar \u00b7 4 days a week",
+     "weeks": [
+      {
+       "n": 1,
+       "starts": "2026-12-21",
+       "phase": "Base",
+       "km": 32,
+       "dates": "21 Dec \u2013 27 Dec",
+       "month": "DEC",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 2 \u00d7 6 min",
+         "km": 7,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 13,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 12,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 2,
+       "starts": "2026-12-28",
+       "phase": "Base",
+       "km": 35,
+       "dates": "28 Dec \u2013 3 Jan",
+       "month": "DEC",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 2 \u00d7 8 min",
+         "km": 8,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 14,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 13,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 3,
+       "starts": "2027-01-04",
+       "phase": "Base",
+       "km": 39,
+       "dates": "4 Jan \u2013 10 Jan",
+       "month": "JAN",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 6 min",
+         "km": 8,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 16,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 15,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 4,
+       "starts": "2027-01-11",
+       "phase": "Base",
+       "km": 29,
+       "dates": "11 Jan \u2013 17 Jan",
+       "month": "JAN",
+       "race": null,
+       "recovery": true,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 6 min",
+         "km": 8,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 12,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 9,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 5,
+       "starts": "2027-01-18",
+       "phase": "Build",
+       "km": 29,
+       "dates": "18 Jan \u2013 24 Jan",
+       "month": "JAN",
+       "race": "B",
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "race",
+         "type": "Race \u00b7 B",
+         "name": "Riverside 10K",
+         "km": 10,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "3 easy runs",
+         "km": 19,
+         "day": "Tue, Thu, Sat"
+        }
+       ]
+      },
+      {
+       "n": 6,
+       "starts": "2027-01-25",
+       "phase": "Build",
+       "km": 43,
+       "dates": "25 Jan \u2013 31 Jan",
+       "month": "JAN",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 8 min",
+         "km": 9,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 17,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 16,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 7,
+       "starts": "2027-02-01",
+       "phase": "Build",
+       "km": 46,
+       "dates": "1 Feb \u2013 7 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 4 \u00d7 8 min",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 19,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 16,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 8,
+       "starts": "2027-02-08",
+       "phase": "Build",
+       "km": 35,
+       "dates": "8 Feb \u2013 14 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": true,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 10 min",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 14,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 10,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 9,
+       "starts": "2027-02-15",
+       "phase": "Peak",
+       "km": 47,
+       "dates": "15 Feb \u2013 21 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Half pace 2 \u00d7 3 km",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 19,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 17,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 10,
+       "starts": "2027-02-22",
+       "phase": "Peak",
+       "km": 51,
+       "dates": "22 Feb \u2013 28 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Half pace 2 \u00d7 4 km",
+         "km": 13,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 20,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 18,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 11,
+       "starts": "2027-03-01",
+       "phase": "Taper",
+       "km": 36,
+       "dates": "1 Mar \u2013 7 Mar",
+       "month": "MAR",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Half pace 3 \u00d7 2 km",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 16,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 9,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 12,
+       "starts": "2027-03-08",
+       "phase": "Taper",
+       "km": 27,
+       "dates": "8 Mar \u2013 14 Mar",
+       "month": "MAR",
+       "race": "A",
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "race",
+         "type": "Race \u00b7 A",
+         "name": "Harbour Half",
+         "km": 21,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "Short easy runs, legs fresh",
+         "km": 6,
+         "day": "Tue, Thu"
+        }
+       ]
+      }
+     ],
+     "peak_week": 10,
+     "peak_km": 51,
+     "start_km": 32,
+     "now_km": 32,
+     "style": "balanced",
+     "style_why": null,
+     "count": 47,
+     "weeks_n": 12,
+     "first": "Week 1 starts Mon 21 Dec, with an easy 6 km on Tuesday.",
+     "whys": [
+      {
+       "k": "RACES",
+       "t": "Harbour Half is the goal. The Riverside 10K in week 5 gets a short taper, not a full one.",
+       "step": "2"
+      },
+      {
+       "k": "GOAL TIME",
+       "t": "No goal time, so sessions are paced from Garmin's predictions.",
+       "step": "2"
+      },
+      {
+       "k": "DAYS",
+       "t": "4 days a week, long run on Sunday, no day off.",
+       "step": "3"
+      },
+      {
+       "k": "HOW MUCH",
+       "t": "Peaks at 51 km in week 10: about 10% a week from your 32 km, with an easier week every fourth.",
+       "step": "4"
+      },
+      {
+       "k": "LONG RUN",
+       "t": "Long run tops out at 20 km: enough for a half, in 2 km steps from your 14 km.",
+       "step": "4"
+      },
+      {
+       "k": "INJURIES",
+       "t": "None, so the build starts straight away.",
+       "step": "5"
+      },
+      {
+       "k": "STYLE",
+       "t": "Balanced: one harder day a week, paced from your 50:30 10K prediction.",
+       "step": "6"
+      }
+     ],
+     "checks": [],
+     "phases": [
+      {
+       "label": "BASE",
+       "weeks": 4
+      },
+      {
+       "label": "BUILD",
+       "weeks": 4
+      },
+      {
+       "label": "PEAK",
+       "weeks": 2
+      },
+      {
+       "label": "TAPER",
+       "weeks": 2
+      }
+     ]
+    }
+   },
+   "2026-12-28": {
+    "amounts": [
+     {
+      "id": "keep",
+      "peak": 32,
+      "t": "Keep around 32 km",
+      "d": "Same as now. Enough to finish the half comfortably."
+     },
+     {
+      "id": "build",
+      "peak": 47,
+      "t": "Build steadily to about 47 km",
+      "rec": true,
+      "d": "About 10% a week, with an easier week every fourth. Best fit for Harbour Half."
+     }
+    ],
+    "preview": {
+     "title": "Your half plan",
+     "sub": "11 weeks \u00b7 28 Dec to 14 Mar \u00b7 4 days a week",
+     "weeks": [
+      {
+       "n": 1,
+       "starts": "2026-12-28",
+       "phase": "Base",
+       "km": 32,
+       "dates": "28 Dec \u2013 3 Jan",
+       "month": "DEC",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 2 \u00d7 6 min",
+         "km": 7,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 13,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 12,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 2,
+       "starts": "2027-01-04",
+       "phase": "Base",
+       "km": 35,
+       "dates": "4 Jan \u2013 10 Jan",
+       "month": "JAN",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 2 \u00d7 8 min",
+         "km": 8,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 14,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 13,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 3,
+       "starts": "2027-01-11",
+       "phase": "Base",
+       "km": 39,
+       "dates": "11 Jan \u2013 17 Jan",
+       "month": "JAN",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 6 min",
+         "km": 8,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 16,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 15,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 4,
+       "starts": "2027-01-18",
+       "phase": "Base",
+       "km": 29,
+       "dates": "18 Jan \u2013 24 Jan",
+       "month": "JAN",
+       "race": null,
+       "recovery": true,
+       "sessions": [
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "4 easy runs",
+         "km": 29,
+         "day": "Tue, Thu, Sat, Sun"
+        }
+       ]
+      },
+      {
+       "n": 5,
+       "starts": "2027-01-25",
+       "phase": "Build",
+       "km": 39,
+       "dates": "25 Jan \u2013 31 Jan",
+       "month": "JAN",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 8 min",
+         "km": 9,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 16,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 13,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 6,
+       "starts": "2027-02-01",
+       "phase": "Build",
+       "km": 42,
+       "dates": "1 Feb \u2013 7 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 4 \u00d7 8 min",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 17,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 14,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 7,
+       "starts": "2027-02-08",
+       "phase": "Build",
+       "km": 47,
+       "dates": "8 Feb \u2013 14 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 10 min",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 19,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 17,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 8,
+       "starts": "2027-02-15",
+       "phase": "Peak",
+       "km": 35,
+       "dates": "15 Feb \u2013 21 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": true,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Half pace 2 \u00d7 3 km",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 14,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 10,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 9,
+       "starts": "2027-02-22",
+       "phase": "Peak",
+       "km": 47,
+       "dates": "22 Feb \u2013 28 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Half pace 2 \u00d7 4 km",
+         "km": 13,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 19,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 15,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 10,
+       "starts": "2027-03-01",
+       "phase": "Taper",
+       "km": 33,
+       "dates": "1 Mar \u2013 7 Mar",
+       "month": "MAR",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Half pace 3 \u00d7 2 km",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 15,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 7,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 11,
+       "starts": "2027-03-08",
+       "phase": "Taper",
+       "km": 27,
+       "dates": "8 Mar \u2013 14 Mar",
+       "month": "MAR",
+       "race": "A",
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "race",
+         "type": "Race \u00b7 A",
+         "name": "Harbour Half",
+         "km": 21,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "Short easy runs, legs fresh",
+         "km": 6,
+         "day": "Tue, Thu"
+        }
+       ]
+      }
+     ],
+     "peak_week": 9,
+     "peak_km": 47,
+     "start_km": 32,
+     "now_km": 32,
+     "style": "balanced",
+     "style_why": null,
+     "count": 43,
+     "weeks_n": 11,
+     "first": "Week 1 starts Mon 28 Dec, with an easy 6 km on Tuesday.",
+     "whys": [
+      {
+       "k": "RACES",
+       "t": "Harbour Half is the goal.",
+       "step": "2"
+      },
+      {
+       "k": "GOAL TIME",
+       "t": "No goal time, so sessions are paced from Garmin's predictions.",
+       "step": "2"
+      },
+      {
+       "k": "DAYS",
+       "t": "4 days a week, long run on Sunday, no day off.",
+       "step": "3"
+      },
+      {
+       "k": "HOW MUCH",
+       "t": "Peaks at 47 km in week 7: about 10% a week from your 32 km, with an easier week every fourth.",
+       "step": "4"
+      },
+      {
+       "k": "LONG RUN",
+       "t": "Long run tops out at 19 km: enough for a half, in 2 km steps from your 14 km.",
+       "step": "4"
+      },
+      {
+       "k": "INJURIES",
+       "t": "None, so the build starts straight away.",
+       "step": "5"
+      },
+      {
+       "k": "STYLE",
+       "t": "Balanced: one harder day a week, paced from your 50:30 10K prediction.",
+       "step": "6"
+      }
+     ],
+     "checks": [],
+     "phases": [
+      {
+       "label": "BASE",
+       "weeks": 4
+      },
+      {
+       "label": "BUILD",
+       "weeks": 3
+      },
+      {
+       "label": "PEAK",
+       "weeks": 2
+      },
+      {
+       "label": "TAPER",
+       "weeks": 2
+      }
+     ]
+    }
+   },
+   "2027-01-04": {
+    "amounts": [
+     {
+      "id": "keep",
+      "peak": 32,
+      "t": "Keep around 32 km",
+      "d": "Same as now. Enough to finish the half comfortably."
+     },
+     {
+      "id": "build",
+      "peak": 47,
+      "t": "Build steadily to about 47 km",
+      "rec": true,
+      "d": "About 10% a week, with an easier week every fourth. Best fit for Harbour Half."
+     }
+    ],
+    "preview": {
+     "title": "Your half plan",
+     "sub": "10 weeks \u00b7 4 Jan to 14 Mar \u00b7 4 days a week",
+     "weeks": [
+      {
+       "n": 1,
+       "starts": "2027-01-04",
+       "phase": "Base",
+       "km": 32,
+       "dates": "4 Jan \u2013 10 Jan",
+       "month": "JAN",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 2 \u00d7 6 min",
+         "km": 7,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 13,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 12,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 2,
+       "starts": "2027-01-11",
+       "phase": "Base",
+       "km": 35,
+       "dates": "11 Jan \u2013 17 Jan",
+       "month": "JAN",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 2 \u00d7 8 min",
+         "km": 8,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 14,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 13,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 3,
+       "starts": "2027-01-18",
+       "phase": "Base",
+       "km": 39,
+       "dates": "18 Jan \u2013 24 Jan",
+       "month": "JAN",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "4 easy runs",
+         "km": 39,
+         "day": "Tue, Thu, Sat, Sun"
+        }
+       ]
+      },
+      {
+       "n": 4,
+       "starts": "2027-01-25",
+       "phase": "Build",
+       "km": 29,
+       "dates": "25 Jan \u2013 31 Jan",
+       "month": "JAN",
+       "race": null,
+       "recovery": true,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 8 min",
+         "km": 9,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 12,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 8,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 5,
+       "starts": "2027-02-01",
+       "phase": "Build",
+       "km": 38,
+       "dates": "1 Feb \u2013 7 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 4 \u00d7 8 min",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 16,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 11,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 6,
+       "starts": "2027-02-08",
+       "phase": "Build",
+       "km": 43,
+       "dates": "8 Feb \u2013 14 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Tempo 3 \u00d7 10 min",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 17,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 15,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 7,
+       "starts": "2027-02-15",
+       "phase": "Peak",
+       "km": 47,
+       "dates": "15 Feb \u2013 21 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Half pace 2 \u00d7 3 km",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 19,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 17,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 8,
+       "starts": "2027-02-22",
+       "phase": "Peak",
+       "km": 35,
+       "dates": "22 Feb \u2013 28 Feb",
+       "month": "FEB",
+       "race": null,
+       "recovery": true,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Half pace 2 \u00d7 4 km",
+         "km": 13,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 14,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 8,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 9,
+       "starts": "2027-03-01",
+       "phase": "Taper",
+       "km": 33,
+       "dates": "1 Mar \u2013 7 Mar",
+       "month": "MAR",
+       "race": null,
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "hard",
+         "type": "Harder",
+         "name": "Half pace 3 \u00d7 2 km",
+         "km": 11,
+         "day": "Thu"
+        },
+        {
+         "kind": "long",
+         "type": "Long",
+         "name": "Long run",
+         "km": 15,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "2 easy runs",
+         "km": 7,
+         "day": "Tue, Sat"
+        }
+       ]
+      },
+      {
+       "n": 10,
+       "starts": "2027-03-08",
+       "phase": "Taper",
+       "km": 27,
+       "dates": "8 Mar \u2013 14 Mar",
+       "month": "MAR",
+       "race": "A",
+       "recovery": null,
+       "sessions": [
+        {
+         "kind": "race",
+         "type": "Race \u00b7 A",
+         "name": "Harbour Half",
+         "km": 21,
+         "day": "Sun"
+        },
+        {
+         "kind": "easy",
+         "type": "Easy",
+         "name": "Short easy runs, legs fresh",
+         "km": 6,
+         "day": "Tue, Thu"
+        }
+       ]
+      }
+     ],
+     "peak_week": 7,
+     "peak_km": 47,
+     "start_km": 32,
+     "now_km": 32,
+     "style": "balanced",
+     "style_why": null,
+     "count": 39,
+     "weeks_n": 10,
+     "first": "Week 1 starts Mon 4 Jan, with an easy 6 km on Tuesday.",
+     "whys": [
+      {
+       "k": "RACES",
+       "t": "Harbour Half is the goal.",
+       "step": "2"
+      },
+      {
+       "k": "GOAL TIME",
+       "t": "No goal time, so sessions are paced from Garmin's predictions.",
+       "step": "2"
+      },
+      {
+       "k": "DAYS",
+       "t": "4 days a week, long run on Sunday, no day off.",
+       "step": "3"
+      },
+      {
+       "k": "HOW MUCH",
+       "t": "Peaks at 47 km in week 7: about 10% a week from your 32 km, with an easier week every fourth.",
+       "step": "4"
+      },
+      {
+       "k": "LONG RUN",
+       "t": "Long run tops out at 19 km: enough for a half, in 2 km steps from your 14 km.",
+       "step": "4"
+      },
+      {
+       "k": "INJURIES",
+       "t": "None, so the build starts straight away.",
+       "step": "5"
+      },
+      {
+       "k": "STYLE",
+       "t": "Balanced: one harder day a week, paced from your 50:30 10K prediction.",
+       "step": "6"
+      }
+     ],
+     "checks": [],
+     "phases": [
+      {
+       "label": "BASE",
+       "weeks": 3
+      },
+      {
+       "label": "BUILD",
+       "weeks": 3
+      },
+      {
+       "label": "PEAK",
+       "weeks": 2
+      },
+      {
+       "label": "TAPER",
+       "weeks": 2
+      }
+     ]
+    }
+   }
+  }
+ }
+}

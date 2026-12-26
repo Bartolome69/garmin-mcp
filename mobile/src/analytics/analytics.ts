@@ -5,7 +5,8 @@
 
 export type EventName = 'share_session' | 'today_share_tapped' | 'app_opened' | 'coach_opened' | 'race_result_viewed' | 'run_purpose_seen' | 'you_row_tapped'
   | 'native_first_open' | 'native_signin_started' | 'native_signin_result' | 'native_onboarding_step'
-  | 'native_screen_viewed' | 'native_watch_send' | 'native_coach_message_sent';
+  | 'native_screen_viewed' | 'native_watch_send' | 'native_coach_message_sent'
+  | 'build_opened' | 'build_step' | 'build_action';
 // share_session: { source: 'today_card' | 'plan_row' | 'session', include_targets: boolean }. Where the share was started
 // (Dec 7: `source`, in place of the old button names in `where`). Not "include_paces":
 // the filter below drops any key with "pace" in it, which is the point of it.
@@ -23,6 +24,10 @@ export type EventName = 'share_session' | 'today_share_tapped' | 'app_opened' | 
 // native_screen_viewed: { screen: 'today' | 'plan' | 'progress' | 'coach' | 'you' | 'session' | 'run' }. Once per screen per app session (screens.ts).
 // native_watch_send: { result: 'ok' | 'failed', where: 'session' | 'plan' | 'today' }. A confirmed send's first outcome; nothing about the workout.
 // native_coach_message_sent: no properties, never the message.
+// The plan builder (Dec 26), the web app's own three events and words (garmin_mcp/app/app.js, buildDid), so both count together:
+// build_opened: { from, step, resumed, replace, typed }. build_step: { step, from, replace }, and on the preview what was picked, in known words.
+// build_action: { action, step } and one detail: why it was blocked, which step a reason opened, how many weeks later it starts.
+// Never a race's name or day, a distance run or a time.
 
 /** What an event may carry: where it came from and what was chosen. Never a health value. */
 export type EventProps = Record<string, string | number | boolean>;

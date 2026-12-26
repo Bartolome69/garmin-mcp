@@ -19,6 +19,8 @@ import { localToday, setTodayForTests } from '../data/today';
 import { sampleImport, sampleReveal } from '../features/sample/onboarding';
 import { sampleRace } from '../features/sample/race';
 import { samplePlanVM } from '../features/sample/planVM';
+import { sampleSource } from '../features/planBuilder/source';
+import { freshAnswers, sendable } from '../features/planBuilder/model';
 import { weekOneProposal } from '../features/onboarding/week1';
 import { findSession } from '../features/plan/model';
 import { DeviceShareIO, ShareIOContext, type ShareIO } from '../features/share/io';
@@ -140,6 +142,8 @@ export type ScreenCase = {
   data?: DataMode;
   /** The Coach's server for this case (state cases: empty, offline, streaming). */
   coachApi?: () => CoachApi;
+  /** Something done before the app opens, on the case's day. */
+  before?: () => Promise<void>;
   /** Something done once the screen is up (send a message, so the reply is streaming). */
   setup?: () => Promise<void>;
 };
@@ -151,6 +155,13 @@ async function sendWeekOne() {
   await act(async () => { await watchQueue().pump(); });
   await screen.findByTestId('success-check');
 }
+
+/** The plan builder's sample plan, being sent: asked about `looks` times already (four and it is done). */
+const sendPlan = (looks: number) => async () => {
+  const inputs = await sampleSource.inputs(false);
+  await sampleSource.send({ answers: sendable(freshAnswers(inputs), inputs), retry: false, replace: false, from: 'plan', existing: null });
+  for (let k = 0; k < looks; k += 1) await sampleSource.status();
+};
 
 export const SCREENS: ScreenCase[] = [
   // The sample's day (an intervals day): the next session's "See the session" is Today's one primary (the share icon, the quiet one, is not).
@@ -237,6 +248,22 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Onboarding · landed, sending', route: 'onboarding/landed', url: '/onboarding/landed', id: 'ob-landed' },
   // Week 1 confirmed and on the watch: the success screen, listing what was sent (milestone 14).
   { name: 'Onboarding · landed', route: 'onboarding/landed', url: '/onboarding/landed', id: 'ob-landed', primary: 'accent', setup: sendWeekOne },
+  // The plan builder: one ink button on each step, and the red one on the last, once "18 or over" is ticked.
+  { name: 'Build · your running', route: 'build/index', url: '/build?from=plan', id: 'build-1', primary: 'accent' },
+  { name: 'Build · races', route: 'build/[step]', url: '/build/2', id: 'build-2', primary: 'accent' },
+  { name: 'Build · no race', route: 'build/[step]', url: '/build/2c', id: 'build-2c', primary: 'accent' },
+  { name: 'Build · days and start', route: 'build/[step]', url: '/build/3', id: 'build-3', primary: 'accent' },
+  { name: 'Build · how much', route: 'build/[step]', url: '/build/4', id: 'build-4', primary: 'accent' },
+  { name: 'Build · injuries', route: 'build/[step]', url: '/build/5', id: 'build-5', primary: 'accent' },
+  { name: 'Build · style', route: 'build/[step]', url: '/build/6', id: 'build-6', primary: 'accent' },
+  { name: 'Build · get it looked at', route: 'build/[step]', url: '/build/hurt', id: 'build-hurt', primary: 'accent' },
+  { name: 'Build · your plan', route: 'build/[step]', url: '/build/7', id: 'build-7', primary: 'accent',
+    setup: async () => { await fireEvent.press(await screen.findByTestId('build-adult')); } },
+  { name: 'Build · when it starts', route: 'build/start', url: '/build/start', id: 'build-start-sheet', sheet: true },
+  { name: 'Build · my numbers', route: 'build/numbers', url: '/build/numbers', id: 'build-numbers-sheet', sheet: true, primary: 'accent' },
+  { name: 'Build · add a race', route: 'build/race', url: '/build/race', id: 'build-race-sheet', sheet: true, primary: 'accent' },
+  { name: 'Build · sending', route: 'build/send', url: '/build/send', id: 'build-sending', before: sendPlan(0) },
+  { name: 'Build · sent', route: 'build/send', url: '/build/send', id: 'build-done', primary: 'accent', before: sendPlan(4) },
   { name: 'Sign-in return, not finished', route: 'oauth/callback', url: '/oauth/callback?error=server_error', id: 'oauth-problem', primary: 'accent' },
   { name: 'New week (diff)', route: '(tabs)/plan/new-week', url: '/plan/new-week?id=', id: 'diff', staged: true, primary: 'accent' },
   { name: 'New week from Today (diff)', route: '(tabs)/today/new-week', url: '/today/new-week?id=', id: 'diff', staged: true, primary: 'accent' },
@@ -290,6 +317,7 @@ export async function openScreen(c: ScreenCase, scheme: 'dark' = 'dark', coach =
   if (window) setWindow(window);
   dataMode.current = c.data ?? 'ok';
   const map = app(scheme, coach, { api: c.coachApi?.(), day: c.day });
+  await c.before?.();
   if (c.staged) {
     await renderRouter(map, { initialUrl: '/plan' });
     await screen.findByTestId('week-title');

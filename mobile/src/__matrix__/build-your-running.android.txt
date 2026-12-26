@@ -1,0 +1,27 @@
+# Build · your running · android
+# /build?from=plan
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines:  (1 line)
+progressbar "Step 1 of 7" = 1 of 7
+header "Your running lately"
+text "From Garmin, last 4 weeks. Change anything that looks off."
+text "Weekly distance, last 4 weeks"
+text "32 km"
+group "The last 4 weeks: 29, 34, 31, 34"
+button "Longest recent run, 14 km, Sun 17 Jan"
+group "Recent races, None in the last 12 weeks"
+button "How often you run, 4 days, Most weeks, for over a year"
+header "Garmin’s race predictions"
+group "5K, 24:10"
+group "10K, 50:30"
+group "Half, 1:52:30"
+group "Marathon, 3:57:30"
+button "Change"
+button "Looks right"
+button "Cancel"
