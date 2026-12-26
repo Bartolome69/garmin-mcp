@@ -53,7 +53,7 @@ from starlette.responses import JSONResponse, Response
 
 from . import app as app_mod
 from . import gate as gate_mod
-from . import clock, coach_memory, language, metrics, plan_builder, race_result, recovery, store, stream, swimming, training_plan, units
+from . import calibrated, clock, coach_memory, language, metrics, plan_builder, race_result, recovery, store, stream, swimming, training_plan, units
 from . import run_detail as run_detail_mod
 from . import server as server_mod
 from . import share as share_mod
@@ -2864,6 +2864,11 @@ async def run_payload(activity_id: int, coach: bool = False, today: date | None 
     kind = str((activity.get("activityTypeDTO") or {}).get("typeKey") or flat.get("type") or "").lower()
     if not any(r in kind for r in recovery.RUNS):
         raise Refused(NOT_RUN, 404)
+    # A treadmill run corrected in Garmin: its laps and recording still say what the watch first measured (Dec 26).
+    corrected = calibrated.indoor_metres(activity)
+    splits = calibrated.laps(splits, corrected)
+    if corrected:
+        recording = await gate_mod.gate.cpu(calibrated.recording, recording, corrected)
     # Parses the recording: on the pool's threads, not the event loop (Dec 13).
     samples = await gate_mod.gate.cpu(_samples, None if isinstance(recording, BaseException) else recording)
     if len(samples) < 2:
