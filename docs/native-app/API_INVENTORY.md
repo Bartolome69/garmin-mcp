@@ -286,6 +286,16 @@ pinned by `mobile/src/api/contract.test.ts` and `mobile/src/live.flows.test.tsx`
 - Additive: an older server answers both 404 (the catch-all), which the app reads as "this server can't remove plans" and keeps
   *"Change this plan"* with no Remove.
 
+## Native v1: Plan rows and recent activities (Dec 26)
+
+Additive, Dec 26 (what the web week's row says): a done session also carries `donePace` ("5:15/km"), `doneTime` ("44m 42s") and
+`plannedMinutes`; any session may carry `optional: true` and `alsoOn` ("Wed 16", a hard session whose workout is on another day of
+the week too, `app._twins`). With no plan and nothing ahead, `v1/plan` and `v1/today` carry `recent: {runs: [{runId?, title, when,
+line, type}], note?, source?}` beside `askPlan`: the last five activities of any sport (`app._recent_runs`), `runId` on runs only.
+
+`GET /app/api/v1/runs` lists the last 12 weeks of runs. `?sport=all` (Dec 26, Activities) adds every other sport, each with
+`sport`, `opens: false`, `totalKm` (null where distance says nothing) and, for a swim, `distance` ("1,500 m").
+
 ## Native v1: Run Detail (`?detail=1`, Dec 1)
 
 `GET /app/api/v1/runs/{id}?detail=1` answers `{"id": "<activity id>", "detail": {...}}`:

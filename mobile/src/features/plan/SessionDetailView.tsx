@@ -22,6 +22,7 @@ import { TypeTag } from '../../ui/session/TypeTag';
 import { structureSegments, WorkoutBar } from '../../ui/session/WorkoutBar';
 import { Text } from '../../ui/Text';
 import { WatchCard } from '../watch/WatchCard';
+import type { Readiness } from '../today/model';
 import type { Basis, PlanSession } from './model';
 import { StepsCard } from './StepsCard';
 import { READABLE } from '../../ui/Screen';
@@ -59,7 +60,7 @@ function MoveRow({ actions }: { actions: SessionActions }) {
   );
 }
 
-export function SessionDetailView({ session, basis, coach, step, onStep, adjust = false, adjusting = false, device = null, error = null, retrying = false, brand = true, actions }: {
+export function SessionDetailView({ session, basis, coach, step, onStep, adjust = false, adjusting = false, device = null, error = null, retrying = false, readiness = null, brand = true, actions }: {
   session: PlanSession;
   basis: Basis | null;
   coach: boolean;
@@ -75,6 +76,8 @@ export function SessionDetailView({ session, basis, coach, step, onStep, adjust 
   /** The last send's failure in words, from the watch queue. */
   error?: string | null;
   retrying?: boolean;
+  /** This morning's readiness, for a session that is today's and still to run (the web app shows it there too). */
+  readiness?: Readiness | null;
   /** false while a sheet is open over the screen. */
   brand?: boolean;
   actions: SessionActions;
@@ -116,6 +119,18 @@ export function SessionDetailView({ session, basis, coach, step, onStep, adjust 
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Button label="Easier" small disabled={step <= -MAX_STEP} onPress={() => onStep(step - 1)} />
             <Button label="Harder" small disabled={step >= MAX_STEP} onPress={() => onStep(step + 1)} />
+          </View>
+        </Card>
+      ) : null}
+      {readiness?.word && !session.done && session.type !== 'rest' ? (
+        <Card testID="session-readiness">
+          <SectionLabel>Readiness</SectionLabel>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            {readiness.garminScore != null ? <Text variant="t28" numeric>{String(readiness.garminScore)}</Text> : null}
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <Text variant="t15" weight="semibold" tone={readiness.decision === 'back_off' ? 'warn' : 'text'}>{readiness.word}</Text>
+              <Text variant="t12" tone="text2">{readiness.summary}</Text>
+            </View>
           </View>
         </Card>
       ) : null}

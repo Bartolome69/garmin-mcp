@@ -37,7 +37,8 @@ export default function PlanScreen() {
   if (!vm) return <TodayEmpty error={plan.error} failure={plan.failure} provider={plan.provider} what="your plan" testID="plan" onRetry={plan.refresh} />;
   // A new runner with no plan: the empty state, not a blank week.
   if (noPlanAhead(vm)) {
-    return <EmptyPlan brand={focused} ask={vm.askPlan} onCreate={() => router.push('/onboarding/goal?from=plan')} onWeekByWeek={() => router.push('/plan/builder')} />;
+    return <EmptyPlan brand={focused} ask={vm.askPlan} recent={vm.recent}
+      onOpenRun={(id) => router.push({ pathname: '/plan/run/[id]', params: { id } })} onCreate={() => router.push('/onboarding/goal?from=plan')} onWeekByWeek={() => router.push('/plan/builder')} />;
   }
   return (
     <>
