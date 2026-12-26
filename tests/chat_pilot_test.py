@@ -1311,8 +1311,9 @@ def _several_checks(client: Any, bart: dict[str, str]) -> None:
           and r.json()["message"].startswith("Sent from the app: all 2 changes.") and len(DEMO.scheduled) == len(before), r.text)
     r = client.post("/app/api/chat/action", headers=bart, json={"id": card["id"], "decision": "confirm"})
     check("and a Confirm after it changes nothing", {(s["date"], s["workoutId"]) for s in DEMO.scheduled} == now, r.text[:200])
+    # On two days: some days of the week the two sessions are the same workout, which can't go on one day twice.
     card = propose(("change_several", {"changes": [
-        {"action": "add", "workout_id": c["workout_id"], "date": soon}, {"action": "add", "workout_id": d["workout_id"], "date": soon}]}))
+        {"action": "add", "workout_id": c["workout_id"], "date": soon}, {"action": "add", "workout_id": d["workout_id"], "date": dc if dc != soon else dd}]}))
     check("a list with a workout to add has no such review: the app finishes it in Plan", "proposal" not in card, str(card)[:300])
 
     # One move is the same (Dec 22): the app reviews and sends it, and the web app's Confirm still runs the stored call.

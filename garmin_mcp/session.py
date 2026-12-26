@@ -38,6 +38,9 @@ def _seconds(name: str, default: float) -> float:
 # Remembered answers per session. Past this many the one remembered longest
 # ago goes (Nov 25: least recently written, not the whole lot at once).
 MEMO_LIMIT = 400
+# Saves renewed Garmin sign-ins (GarminSession._save). Python lets it finish before the process ends.
+_saver = ThreadPoolExecutor(max_workers=1, thread_name_prefix="garmin-token")
+SLOW_SAVE_S = 1.0
 # Reads made after an answer has gone out, so the next one is current (refresh_later).
 # One at a time for the whole server: nobody is waiting on them.
 _refresher = ThreadPoolExecutor(max_workers=1, thread_name_prefix="garmin-refresh")
@@ -333,6 +336,7 @@ class GarminSession:
         reconnect_hint: str | None = None,
         on_lapsed: Callable[[], None] | None = None,
         owner: str | None = None,
+        save_wait: float | None = None,
     ) -> None:
         """
         tokenstore: where the Garmin session comes from. None means the local
@@ -347,6 +351,8 @@ class GarminSession:
             This replaces the local-install advice in that one case.
         on_lapsed: called when Garmin has refused the stored session for good.
         owner: whose session this is, for the per-person limits in gate.py.
+        save_wait: how long a call waits for on_refresh, in seconds, before it carries on and leaves the save
+            to finish behind it. None waits for it, as a session thrown away after its call must.
         """
         self._lock = threading.RLock()
         self._memo: "OrderedDict[Any, tuple[float, Any]]" = OrderedDict()
@@ -365,6 +371,9 @@ class GarminSession:
         self._tokenstore = tokenstore
         self._on_refresh = on_refresh
         self._saved_blob: str | None = None
+        self._saving_blob: str | None = None
+        self._save_wait = save_wait
+        self._save_lock = threading.Lock()
         self._reconnect_hint = reconnect_hint
         self._on_lapsed = on_lapsed
         self._owner = owner
@@ -420,11 +429,7 @@ class GarminSession:
         self._client = client
         self._source = "cached token" if resumed else "password login"
 
-        if self._on_refresh is not None:
-            with contextlib.suppress(Exception):
-                blob = client.client.dumps()
-                self._on_refresh(blob)
-                self._saved_blob = blob
+        self._save_if_renewed()
         self._connected_at = time.time()
         log.info("Garmin session established via %s", self._source)
         return client
@@ -448,10 +453,14 @@ class GarminSession:
             close_client(client)
 
     def client(self) -> Any:
-        with self._lock:
+        with timing.part("lock"):
+            self._lock.acquire()
+        try:
             if self._client is None:
                 self._connect()
             return self._client
+        finally:
+            self._lock.release()
 
     def run(self, fn: Callable[[Any], Any]) -> Any:
         """Run `fn` against a live client, retrying once through a fresh login.
@@ -469,8 +478,7 @@ class GarminSession:
             result = gate.call(self._owner, lambda: self._call(fn))
         except GateError as exc:
             raise GarminError(str(exc)) from None
-        with self._lock:
-            self._save_if_renewed()
+        self._save_if_renewed()
         return result
 
     def _lapsed(self) -> None:
@@ -486,14 +494,41 @@ class GarminSession:
         left the stored copy holding the old one, so the next restart resumed
         from a token Garmin had already retired and the person had to sign in
         again. Comparing first keeps this to one write per renewal.
+
+        Never under the session's lock, and one call at most waits for it (Dec 26): a write that finds the
+        database locked is tried for 15 s, and all of the person's screens waited behind it.
         """
-        if self._on_refresh is None or self._client is None:
+        client = self._client
+        if self._on_refresh is None or client is None:
             return
         with contextlib.suppress(Exception):
-            blob = self._client.client.dumps()
-            if blob != self._saved_blob:
-                self._on_refresh(blob)
-                self._saved_blob = blob
+            blob = client.client.dumps()
+            with self._save_lock:
+                if blob in (self._saved_blob, self._saving_blob):
+                    return
+                self._saving_blob = blob
+                saving = _saver.submit(self._save, blob)
+            with timing.part("save"):
+                saving.result(timeout=self._save_wait)
+
+    def _save(self, blob: str) -> None:
+        """on_refresh, on the one thread that saves: a person's renewals land in the order they were made."""
+        began = time.monotonic()
+        try:
+            self._on_refresh(blob)
+            self._saved_blob = blob
+        except Exception as exc:  # noqa: BLE001 - the next call finds it unsaved and tries again
+            log.warning("a renewed Garmin session could not be saved (%s)", type(exc).__name__)
+        finally:
+            with self._save_lock:
+                if self._saving_blob == blob:
+                    self._saving_blob = None
+            took = time.monotonic() - began
+            if took >= SLOW_SAVE_S:
+                with contextlib.suppress(Exception):
+                    from . import analytics
+                    analytics.capture("garmin_token_save_slow", "daash-server", {
+                        "seconds": round(took, 1), "saved": self._saved_blob == blob, "$process_person_profile": False})
 
     @property
     def owner(self) -> str | None:
