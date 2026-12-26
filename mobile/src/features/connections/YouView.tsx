@@ -1,10 +1,10 @@
 // You (the restyle, N09): the runner's initial, name and "On Daash since"; the watch card (the
 // first of their sources: its name, "Synced 07:02 today", Refresh, and what goes where). Then, since
-// Dec 23, what people open most: Connections, runs, notifications and feedback, the Coach, and rows
+// Dec 23, what people open most: Connections, the goal race (Dec 26), runs and feedback, the Coach, and rows
 // into Training settings and Settings and account (assistants, privacy, help, Sign out), which are
 // pages of their own. Every row is one card style: surface, radius 16, lines between rows.
-// The header, watch sync, assistants and zones/threshold are typed placeholders: with a server
-// that does not send them the block is hidden or the row says "From Garmin", never a number.
+// The header, watch sync, goal race, assistants and zones/threshold come with Connections: when the
+// server does not send one (an older server, or Garmin didn't answer) the block is hidden or the row says "From Garmin", never a number.
 import { Children, isValidElement, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 
@@ -21,8 +21,9 @@ import { Mark, Status } from '../../ui/Status';
 import { Text } from '../../ui/Text';
 import {
   initial, needsReconnect, paceWords, sinceWords, syncedWords, watchProvider, youSummary, zonesWords,
-  type ConnectionsVM, type Provider, type TrainingSettings,
+  type ConnectionsVM, type GoalRace, type Provider, type TrainingSettings,
 } from './model';
+import { dayDate } from '../../domain/format';
 import { unitName } from '../../domain/units';
 import { useUnits } from '../../ui/useUnits';
 
@@ -147,6 +148,20 @@ function TrustCard({ p, primary, brand, onReconnect }: { p: Provider; primary: b
   );
 }
 
+/** The race the plan builds to, its day and target, and the way to change it; "Set one" with none. */
+function GoalSection({ goal, onPress }: { goal: GoalRace | null; onPress?: () => void }) {
+  return (
+    <Section label="Goal race">
+      <RowsCard testID="you-goal">
+        {goal
+          ? <Row testID="row-goal" title={goal.name} sub={[dayDate(goal.date), goal.target ? `Target ${goal.target}` : null].filter(Boolean).join(' · ')}
+              value={onPress ? 'Change' : undefined} onPress={onPress} />
+          : <Row testID="row-goal" title="No goal race" value={onPress ? 'Set one' : undefined} onPress={onPress} />}
+      </RowsCard>
+    </Section>
+  );
+}
+
 /** Training as Garmin has it; what the server does not send reads "From Garmin". */
 export function TrainingRows({ training, today }: { training?: TrainingSettings | null; today: string }) {
   useUnits();
@@ -166,7 +181,6 @@ export function TrainingRows({ training, today }: { training?: TrainingSettings 
         {pace
           ? <Row testID="training-threshold" title="Threshold pace" sub={updated ? `${from}, updated ${updatedWords(updated, today)}` : from} value={pace} />
           : <Row testID="training-threshold" title="Threshold pace" value={from} />}
-        <Row testID="training-goal" title="Goal race" sub="Set when you make a plan" />
       </RowsCard>
       {where ? <Text testID="training-where" variant="t12" tone="text2">{`Change your zones and threshold pace in ${where}.`}</Text> : null}
     </View>
@@ -224,10 +238,10 @@ export function YouView({ vm, brand, today = localToday(), actions, children, se
   vm: ConnectionsVM | null; brand: boolean;
   /** The device's day, "YYYY-MM-DD": "Synced 07:02 today", "since Sep". */
   today?: string;
-  actions: { connections: () => void; reconnect: (p: Provider) => void; refresh?: () => void; priority?: () => void };
+  actions: { connections: () => void; reconnect: (p: Provider) => void; refresh?: () => void; priority?: () => void; goal?: () => void };
   /** The Coach rows, after the settings. */
   children?: ReactNode;
-  /** Activities, widgets, notifications and feedback, under Connections. */
+  /** Activities, widgets and feedback, under the goal race. */
   settings?: ReactNode;
   /** The ways to Training settings and Settings and account, last. */
   more?: ReactNode;
@@ -261,6 +275,7 @@ export function YouView({ vm, brand, today = localToday(), actions, children, se
           {actions.priority ? <Row testID="row-priority" title="Source priority" sub="Which source wins when a run comes twice" onPress={actions.priority} /> : null}
         </RowsCard>
       </Section>
+      {vm && vm.goalRace !== undefined ? <GoalSection goal={vm.goalRace} onPress={actions.goal} /> : null}
       {settings}
       {children}
       {more}

@@ -2556,6 +2556,48 @@ def ask_note(where: str | None, context: Mapping[str, Any], held: bool = False) 
     return f"[Asked from {screen} with Ask the coach.{about} Don't mention ids to the runner.]"
 
 
+# The native app's tag over a question ("About · Wed 25 · 6 × 800 m"), sent as {kind, id, label}. Until Dec 26 it was
+# dropped, so "should I change this?" from a session reached the model with no word of which one.
+NATIVE_WHERE = {"run": "run", "session": "session", "readiness": "readiness", "today": "today", "proposal": "plan"}
+_SESSION_DAY = re.compile(r"(?:ob|rest|p[^\s-][^\s]*)-(\d{4}-\d{2}-\d{2})")
+# A change asked for under a run's tag: told which run, but not answered as a review of it.
+_CHANGE_ASKED = re.compile(r"\b(?:move|swap|shift|switch|resched\w*|postpone|skip|cancel|replace|adjust|delete|remove|add|create"
+                           r"|schedule)\b", re.I)
+
+
+def native_ask(raw: Any, text: str) -> dict[str, Any] | None:
+    """The native app's tag as an ask: {where, context, review}. None for no tag, and for a message that is about
+    the plan or the week as a whole whatever it was tagged with (those have their own answers).
+
+    A session's id is the app's own (native.Plan): "g" and Garmin's schedule id, or a day's for one not on Garmin.
+    The label is for the runner's eyes, so it is never passed on."""
+    if not isinstance(raw, Mapping) or raw.get("kind") not in NATIVE_WHERE:
+        return None
+    if coach_scope.plan_intent(text, _today()) is not None or coach_week.detect(text):
+        return None
+    kind, sid = raw["kind"], str(raw.get("id") or "")
+    known: dict[str, Any] = {}
+    if kind == "run":
+        known = {"activity_id": sid}
+    elif kind == "session":
+        day = _SESSION_DAY.fullmatch(sid)
+        known = {"date": day.group(1)} if day else {"schedule_id": sid[1:]} if sid[:1] == "g" \
+            else {"activity_id": sid[1:]} if sid[:1] == "x" else {}
+    # A run's name can hold any word ("Add-on 5 km"): the app's own question has it in brackets.
+    asked = re.sub(r"\([^)]*\)", " ", text)
+    return {"where": NATIVE_WHERE[kind], "context": ask_context(known), "review": not _CHANGE_ASKED.search(asked)}
+
+
+def _with_day(context: Mapping[str, Any], plan: Any) -> dict[str, Any]:
+    """An ask's planned session with its day and workout from the plan already read, when it came with neither."""
+    out = dict(context)
+    if out.get("schedule_id") and not out.get("date") and isinstance(plan, Mapping):
+        found = next((s for s in app_routes._sessions(plan) if str(s.get("schedule_id")) == str(out["schedule_id"])), None)
+        if found:
+            out = {**ask_context({"date": str(found.get("date") or "")[:10], "workout_id": found.get("workout_id")}), **out}
+    return out
+
+
 # -- one turn ----------------------------------------------------------------------
 
 def failure_where(exc: BaseException | None) -> dict[str, str]:
@@ -2919,7 +2961,7 @@ class Turn:
                                           has_plan=HANDOFF_HAS_PLAN if running else "")
         said = self.text
         if self.ask:
-            said = f"{said}\n\n{ask_note(self.ask.get('where'), self.ask.get('context') or {}, held=self.held is not None)}"
+            said = f"{said}\n\n{ask_note(self.ask.get('where'), _with_day(self.ask.get('context') or {}, plan), held=self.held is not None)}"
         said += await store.store_async(_turn_note, system, _recent(earlier, cfg["context_days"]), self.topic, self.person)
         if not (self.ask or self.starter or reviewing or self.weekly or self.handoff):
             # What it has said already, so it isn't said again (coach_repeats.py, Dec 23). A review has its own shape.
@@ -4083,6 +4125,8 @@ async def api_chat_send(request: Request) -> Response:
     if body.get("source") == "ask" and not starter:
         where = str(body.get("where") or "")
         ask = {"where": where if WHERE.fullmatch(where) else None, "context": ask_context(body.get("context"))}
+    elif not starter:
+        ask = native_ask(body.get("context"), text)
     turn = Turn(token, person, text, starter, ask, followup=followup)
     turn.platform = app_routes._platform(request)
     # The app says it can show a change made straight away and its Undo (Dec 22); one that doesn't keeps every card.

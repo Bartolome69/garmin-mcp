@@ -225,7 +225,8 @@ describe(`You on ${os}`, () => {
     expect(screen.getByLabelText('Other assistant, Not connected')).toBeTruthy();
     expect(screen.getByLabelText('Heart rate zones, From Garmin, Z1 100, Z2 120, Z3 140, Z4 155, Z5 170 bpm')).toBeTruthy();
     expect(screen.getByLabelText('Threshold pace, 4:05 /km, From Garmin, updated Sun 15 Nov')).toBeTruthy();
-    expect(screen.getByLabelText('Goal race, Set when you make a plan')).toBeTruthy();
+    // The goal race is on You itself (Dec 26), not among the settings read from Garmin.
+    expect(screen.queryByText('Goal race')).toBeNull();
   });
 
   it('a server that sends none of it: no header block, no assistants, "From Garmin" and never a number', async () => {
@@ -246,6 +247,23 @@ describe(`You on ${os}`, () => {
     expect(screen.getByLabelText('Heart rate zones, From Garmin')).toBeTruthy();
     expect(screen.getByLabelText('Threshold pace, From Garmin')).toBeTruthy();
     expect(screen.queryByText(/bpm/)).toBeNull();
+  });
+
+  it('the goal race with its day and target and a way to change it; Set one with none; no row when the server says nothing', async () => {
+    const goal = jest.fn();
+    const at = (goalRace?: ConnectionsVM['goalRace']) => (
+      <ThemeProvider><YouView vm={{ ...FULL, goalRace }} brand today={TODAY} actions={{ connections: jest.fn(), reconnect: jest.fn(), goal }} /></ThemeProvider>
+    );
+    const { rerender } = await render(at({ name: 'Spring Half', date: '2027-03-14', target: '1:35:00' }));
+    await fireEvent.press(screen.getByLabelText('Spring Half, Change, Sun 14 Mar · Target 1:35:00'));
+    expect(goal).toHaveBeenCalledTimes(1);
+    await rerender(at({ name: 'Spring Half', date: '2027-03-14' }));
+    expect(screen.getByLabelText('Spring Half, Change, Sun 14 Mar')).toBeTruthy();
+    await rerender(at(null));
+    await fireEvent.press(screen.getByLabelText('No goal race, Set one'));
+    expect(goal).toHaveBeenCalledTimes(2);
+    await rerender(at(undefined));
+    expect(screen.queryByTestId('row-goal')).toBeNull();
   });
 
   it('no Crew, no chat-assistant brand names: assistant names come from the server only', async () => {
