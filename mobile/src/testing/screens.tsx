@@ -52,7 +52,7 @@ export const COACH_MESSAGES = (): ServerMessage[] => [
 
 const APP_DIR = path.join(__dirname, '..', 'app');
 
-/** Every route file under src/app, as expo-router names it ('(tabs)/today/index', 'coach/clear', …). */
+/** Every route file under src/app, as expo-router names it ('(tabs)/today/index', 'coach/filter', …). */
 export function routeFiles(dir = APP_DIR, base = ''): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const rel = base ? `${base}/${e.name}` : e.name;
@@ -61,8 +61,8 @@ export function routeFiles(dir = APP_DIR, base = ''): string[] {
   }).sort();
 }
 
-/** Screens (not layouts) a runner can land on. The root index only redirects; +native-intent only rewrites links. */
-export const screenRoutes = () => routeFiles().filter((r) => !/(^|\/)_layout$/.test(r) && r !== 'index' && r !== '+native-intent');
+/** Screens (not layouts) a runner can land on. The root index and the old coach/clear only redirect; +native-intent only rewrites links. */
+export const screenRoutes = () => routeFiles().filter((r) => !/(^|\/)_layout$/.test(r) && r !== 'index' && r !== '(tabs)/coach/clear' && r !== '+native-intent');
 
 const realShare = new DeviceShareIO();
 
@@ -127,7 +127,7 @@ export type ScreenCase = {
   from?: string;
   /**
    * Has a primary action, and what kind: 'accent' (the orange button: every primary action) or 'danger' (the red fill, only for
-   * a destructive action: Clear conversation, Clear memory). Exactly one such fill at rest; screens without one have none.
+   * a destructive action: Clear memory). Exactly one such fill at rest; screens without one have none.
    */
   primary?: 'accent' | 'danger';
   /** The primary is a Coach action, so it is there only with the Coach on (Run Detail's Ask the coach). */
@@ -219,7 +219,6 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Coach · from a run', route: '(tabs)/coach/index', url: `/coach?run=${SAMPLE_IDS.runWed}&label=Wed%2020%20%C2%B7%206%20%C3%97%20800%20m`, id: 'coach', coachOnly: true, primary: 'accent' },
   { name: 'Coach · menu', route: '(tabs)/coach/menu', url: '/coach/menu', id: 'coach-menu', sheet: true, coachOnly: true },
   { name: 'Coach · filter', route: '(tabs)/coach/filter', url: '/coach/filter', id: 'coach-filter-sheet', sheet: true, coachOnly: true },
-  { name: 'Coach · clear', route: '(tabs)/coach/clear', url: '/coach/clear', id: 'coach-clear-sheet', sheet: true, coachOnly: true, primary: 'danger' },
   // After a thumbs-down: what was wrong (chips and a note). Send is off until a chip or a word is given, so no fill at rest.
   { name: 'Coach · what was wrong', route: '(tabs)/coach/why', url: '/coach/why?id=4', id: 'why-sheet', sheet: true, coachOnly: true },
   // One list, the server's (Dec 6): What the coach knows, or Training preferences with the Coach off.

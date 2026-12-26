@@ -1,7 +1,7 @@
 // The primary button and the accent FAB ("New workout"): the one primary, the accent fill with its own
 // label, never the danger red (red is for destruction), 48 high with radius 12, a pressed state that keeps
 // its label at 4.5:1, and no fill behind a sheet or a waiting move. Every primary action in the app is
-// kind="primary"; kind="danger" is the red fill, for a destructive confirm (Clear conversation, Clear memory,
+// kind="primary"; kind="danger" is the red fill, for a destructive confirm (Clear memory,
 // Remove from watch). Secondary is a 1 px muted outline, radius 12.
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
