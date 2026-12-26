@@ -5,7 +5,7 @@ import { serverPayload } from '../../analytics/serverSink';
 import { setUnits } from '../../domain/units';
 import FIXTURE from './builder.fixture.json';
 import {
-  addRace, chartSpoken, coachPrefill, elsewhereWords, freshAnswers, goalRace, landing, raceProblem, replaceLine, sendable, setDays, setInjury, setTier, stepKm,
+  addRace, chartSpoken, coachPrefill, elsewhereWords, pickRace, freshAnswers, goalRace, landing, raceProblem, replaceLine, sendable, setDays, setInjury, setTier, stepKm,
   timeLeft, toggleOut, twoGoals, usableDraft, type Inputs, type Preview,
 } from './model';
 
@@ -65,6 +65,18 @@ describe('from the Coach', () => {
     const added = coachPrefill(fresh(), I, { dist: 'half', date: '2027-04-11', name: 'City Half' }, 'u1');
     expect(goalRace(added.answers, I)?.name).toBe('City Half');
     expect(coachPrefill(fresh(), I, { dist: 'half', month: '2027-05', name: 'City Half' }, 'u1').ask).toEqual({ name: 'City Half', dist: 'half', month: '2027-05' });
+  });
+});
+
+describe('from Today’s race card', () => {
+  it('that race is the goal and the main one before it a build-up race; one not on the calendar changes nothing', () => {
+    const i = { ...I, races: (I.races ?? []).map((r, n) => ({ ...r, key: `k${n}` })) };
+    const a = freshAnswers(i);
+    const other = a.races.find((r) => r.tier !== 'A' && r.date >= I.starts)!;
+    const got = pickRace(a, i, other.key!)!;
+    expect(goalRace(got, i)?.key).toBe(other.key);
+    expect(got.races.filter((r) => r.tier === 'A')).toHaveLength(1);
+    expect(pickRace(a, i, 'gone')).toBeNull();
   });
 });
 

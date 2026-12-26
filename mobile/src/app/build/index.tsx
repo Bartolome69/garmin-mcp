@@ -1,6 +1,6 @@
 // The builder opens here: what it was opened with, then step 1, the runner's own numbers. From (`from`) Today,
 // Plan, Change this plan (`replace=1`: in place of the plan running now) or the Coach (`coach=1`, with the race as
-// far as the message named it). A server without the builder answers 404: the shorter first-run steps are used.
+// far as the message named it), or Today's race card (`race`, the calendar race's key). A server without the builder answers 404: the shorter first-run steps are used.
 import { Redirect, Stack, useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 import { Pressable, View } from 'react-native';
@@ -23,8 +23,8 @@ export default function BuildStart() {
   // Behind an open sheet, or another step, its button loses its fill.
   const brand = useIsFocused();
   const { open, enter } = b;
-  const { from, replace, coach, dist, date, month, name } = params;
-  useEffect(() => { open({ from, replace, coach, dist, date, month, name }); }, [open, from, replace, coach, dist, date, month, name]);
+  const { from, replace, coach, dist, date, month, name, race } = params;
+  useEffect(() => { open({ from, replace, coach, dist, date, month, name, race }); }, [open, from, replace, coach, dist, date, month, name, race]);
   const ready = !!b.answers;
   useFocusEffect(useCallback(() => { if (ready) enter('1'); }, [ready, enter]));
 
