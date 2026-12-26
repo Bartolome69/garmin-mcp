@@ -2,7 +2,7 @@
 // and a km runner's screens are exactly as they were. Each fixed component gets a miles fixture and the same
 // fixture in km. Rendered on iOS and on Android (this suite runs once per platform).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { render, screen, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Platform, View } from 'react-native';
 
 import { setTodayForTests } from '../../data/today';
@@ -171,13 +171,30 @@ describe(`Runs list and a finished run for a runner on miles on ${os}`, () => {
   const runs = [{ id: '1', when: 'Sun 29 Nov · 07:05', typeLabel: 'Long', type: 'long', title: 'Long run', totalKm: 14, duration: '1:11:00' }] as never;
   it('the activities list says 8.7 mi, spoken too', async () => {
     setUnits('mi');
-    await render(<ThemeProvider><ActivitiesView runs={runs} onOpen={jest.fn()} /></ThemeProvider>);
+    await render(<ThemeProvider><ActivitiesView items={runs} onOpen={jest.fn()} /></ThemeProvider>);
     expect(screen.getByText('Sun 29 Nov · 07:05 · 8.7 mi · 1:11:00')).toBeTruthy();
     expect(screen.getByTestId('activity-1').props.accessibilityLabel).toBe('Long, Long run, Sun 29 Nov · 07:05, 8.7 mi, 1:11:00');
   });
   it('km: 14 km', async () => {
-    await render(<ThemeProvider><ActivitiesView runs={runs} onOpen={jest.fn()} /></ThemeProvider>);
+    await render(<ThemeProvider><ActivitiesView items={runs} onOpen={jest.fn()} /></ThemeProvider>);
     expect(screen.getByText('Sun 29 Nov · 07:05 · 14 km · 1:11:00')).toBeTruthy();
+  });
+  it('other sports show their own figures and open nothing: a ride in the runner\'s unit, a swim in its pool\'s, strength by time', async () => {
+    setUnits('mi');
+    const onOpen = jest.fn();
+    const base = { when: 'Sat 28 Nov · 09:00', type: 'other', opens: false, totalKm: null };
+    const items = [...(runs as object[]),
+      { ...base, id: '2', typeLabel: 'Ride', title: 'Morning ride', totalKm: 40, duration: '1:30:00' },
+      { ...base, id: '3', typeLabel: 'Swim', title: 'Pool swim', distance: '1,500 m', duration: '32:10' },
+      { ...base, id: '4', type: 'strength', typeLabel: 'Strength', title: 'Gym', duration: '44:42' }] as never;
+    await render(<ThemeProvider><ActivitiesView items={items} onOpen={onOpen} /></ThemeProvider>);
+    expect(screen.getByText('Sat 28 Nov · 09:00 · 24.9 mi · 1:30:00')).toBeTruthy();
+    expect(screen.getByText('Sat 28 Nov · 09:00 · 1,500 m · 32:10')).toBeTruthy();
+    expect(screen.getByText('Sat 28 Nov · 09:00 · 44:42')).toBeTruthy();
+    for (const id of ['2', '3', '4']) await fireEvent.press(screen.getByTestId(`activity-${id}`));
+    expect(onOpen).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('activity-1'));
+    expect(onOpen).toHaveBeenCalledWith('1');
   });
   // The run's analysis is already in miles from the server (unit: "mi"): it is said as it came, never turned twice.
   const detail = { id: '1', name: 'Long run', unit: 'mi', pace_unit: '/mi', km: 8.7, type: 'long', stats: [{ v: '8.7', l: 'mi' }, { v: '1:11:02', l: 'time' }, { v: '8:09', l: '/mi avg' }, { v: '143', l: 'bpm avg' }], when: 'Sun 29 Nov · 07:05', verdict: 'On target' } as unknown as RunDetail;

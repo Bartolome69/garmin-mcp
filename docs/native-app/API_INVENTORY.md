@@ -88,6 +88,10 @@ A day holding a run or ride that isn't on the plan carries `extras: [{id, date, 
 km, minutes, sub ("Not on the plan · 28:40"), runId}]` beside its sessions (a rest day stays a rest day). A week with extras
 sends `doneKm` with the extra runs in it (rides aside), and its `summary` counts them too; such a run is never the `runId` a
 planned session falls back to.
+
+The same two routes, additive (Dec 26, the web week's progress line): `doneKm` is the web's whole figure whenever Garmin's
+week has a total; `headingKm` is the web's "on course for" (`app._week_heading`), this week only and only when it differs
+from the plan; `hard: {done, planned}` counts the web's hard sessions (no long run, nothing optional), `null` when there are none.
 | POST | `/app/api/match` | `{action: session\|extra\|undo, activity_id, schedule_id?}` | `{message, watch_said?}`; `404` when match-v2 is off for the person | Run counted as… |
 | POST | `/app/api/partial` | `{choice: leave\|add\|skip\|reopen, schedule_id}` | `{message, watch_said?, undo?}` | After a partial run |
 | GET | `/app/api/race-prompt` | — | `{}` or a card: `key`, `case` (no_plan\|close\|after), `weeks_out`, `name`, `when`, `title`, `sub`, `facts[]`, `cta`, `row_sub`, `mode` (card\|row) | Today's race card |
@@ -283,6 +287,16 @@ pinned by `mobile/src/api/contract.test.ts` and `mobile/src/live.flows.test.tsx`
   (`sessions`, `planned`, `partial`, `failed`).
 - Additive: an older server answers both 404 (the catch-all), which the app reads as "this server can't remove plans" and keeps
   *"Change this plan"* with no Remove.
+
+## Native v1: Plan rows and recent activities (Dec 26)
+
+Additive, Dec 26 (what the web week's row says): a done session also carries `donePace` ("5:15/km"), `doneTime` ("44m 42s") and
+`plannedMinutes`; any session may carry `optional: true` and `alsoOn` ("Wed 16", a hard session whose workout is on another day of
+the week too, `app._twins`). With no plan and nothing ahead, `v1/plan` and `v1/today` carry `recent: {runs: [{runId?, title, when,
+line, type}], note?, source?}` beside `askPlan`: the last five activities of any sport (`app._recent_runs`), `runId` on runs only.
+
+`GET /app/api/v1/runs` lists the last 12 weeks of runs. `?sport=all` (Dec 26, Activities) adds every other sport, each with
+`sport`, `opens: false`, `totalKm` (null where distance says nothing) and, for a swim, `distance` ("1,500 m").
 
 ## Native v1: Run Detail (`?detail=1`, Dec 1)
 

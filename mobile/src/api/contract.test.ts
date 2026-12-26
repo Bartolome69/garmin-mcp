@@ -21,7 +21,7 @@ import { PERSONA_PLAN } from '../testing/persona/plan';
 import { planSource, weekSource } from '../features/plan/source';
 import { fetchRemovalPreview, postRemovePlan, type RemovalPreview } from '../features/plan/removePlan';
 import { progressSource } from '../features/progress/source';
-import { runListSource, runSource } from '../features/run/source';
+import { activityListSource, runSource } from '../features/run/source';
 import { analysedRuns } from '../features/sample/runs';
 import { PERSONA_TODAY } from '../testing/persona/today';
 import { todaySource } from '../features/today/source';
@@ -127,11 +127,11 @@ describe('reads', () => {
     expect(got).toEqual(older);
     expect(got.detail).toBeUndefined();
   });
-  it('Activities: GET /app/api/v1/runs, a bare array, newest first', async () => {
+  it('Activities: GET /app/api/v1/runs?sport=all, a bare array, newest first', async () => {
     const list = [{ id: '12345678901', when: 'Wed 25 Nov · 06:30', typeLabel: 'Intervals', type: 'intervals', title: '6 × 800 m', totalKm: 10.2, duration: '57:04' }];
     reply(list);
-    await expect(runListSource()()).resolves.toEqual(list);
-    expect(last()).toMatchObject({ path: '/app/api/v1/runs', method: 'GET' });
+    await expect(activityListSource()()).resolves.toEqual(list);
+    expect(last()).toMatchObject({ path: '/app/api/v1/runs?sport=all', method: 'GET' });
   });
   it('Connections: GET /app/api/v1/connections, the ConnectionsVM as it comes', async () => {
     const vm = (CONNECTIONS as unknown as { cases: { android: unknown } }).cases.android;

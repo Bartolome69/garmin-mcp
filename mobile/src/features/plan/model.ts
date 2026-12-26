@@ -75,6 +75,14 @@ export type PlanSession = {
   outcome?: SessionOutcome | null;
   /** The km it planned, beside distanceKm (for a run session, what was run): "12.4 of 10 km". Sent with `outcome`. */
   plannedKm?: number | null;
+  /** What a done session's row says beside its distance: "5:15/km", or with no distance its time ("44m 42s") against the minutes planned. Absent from an older server. */
+  donePace?: string | null;
+  doneTime?: string | null;
+  plannedMinutes?: number | null;
+  /** Optional: skipping it is not missing it. */
+  optional?: boolean;
+  /** A hard session whose workout is on another day of this week too ("Wed 16"): likely a move that went wrong. */
+  alsoOn?: string | null;
   /**
    * Matching (the web week's line, server app._match_view): one muted line when it adds something ("Moved from Wed 9",
    * "Rest left as is", "Best fit of 2 sessions"), ending in Change. Absent when there is nothing to say, and from an older server.
@@ -115,6 +123,14 @@ export type ExtraRun = {
   question?: { text: string; options: MatchPick[] } | null;
 };
 
+/** The runs done lately, newest first, shown where there is no plan (the web app's list). */
+export type RecentRuns = {
+  runs?: { runId?: string; title: string; when?: string; line?: string; type: SessionType }[];
+  /** Why some runs can't be shown (Strava's, through Intervals.icu). */
+  note?: string;
+  source?: string;
+};
+
 export type PlanDay = {
   date: string;
   dow: string;                   // "MON"
@@ -139,6 +155,10 @@ export type PlanWeek = {
   /** Typed optional totals for the progress bar (design N05). Absent: done km is the done sessions' distances, planned km the plan model's. */
   doneKm?: number | null;
   plannedKm?: number | null;
+  /** Where this week is heading, done plus what is still to come: this week only, and only when it differs from the plan (server app._week_heading). */
+  headingKm?: number | null;
+  /** The hard sessions as the web week counts them; null when it has none. Absent from an older server: the app counts its own. */
+  hard?: { done: number; planned: number } | null;
   /** The sessions a run can be counted as instead, in a week where something was matched. Absent otherwise. */
   pick?: MatchPick[] | null;
 };
@@ -200,6 +220,8 @@ export type PlanVM = {
   plan?: PlanSummary | null;
   /** With no plan: the assistant last used (Claude or ChatGPT) and a link asking it to build one. Absent from an older server. */
   askPlan?: { assistant: string; url: string } | null;
+  /** With no plan: the runs done lately. Absent when there are none, and from an older server. */
+  recent?: RecentRuns | null;
 };
 
 /**

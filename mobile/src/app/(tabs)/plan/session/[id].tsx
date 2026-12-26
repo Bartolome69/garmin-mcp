@@ -9,6 +9,7 @@ import { fromWorkout } from '../../../../features/builder/editor';
 import { findSession } from '../../../../features/plan/model';
 import { usePlan } from '../../../../features/plan/PlanProvider';
 import { SessionDetailView } from '../../../../features/plan/SessionDetailView';
+import { useTodayReadiness } from '../../../../features/today/TodayProvider';
 import { replacedBy } from '../../../../features/watch/apply';
 import { sendProposal, skipProposal, unwatchProposal } from '../../../../features/watch/proposals';
 import { useWatch } from '../../../../features/watch/WatchProvider';
@@ -30,6 +31,7 @@ export default function SessionScreen() {
   // After Easier / Harder went through, the plan fetched next has the new version under a new
   // id: this screen follows it there rather than saying the session has gone.
   const session = plan.shown ? findSession(plan.shown, id) ?? replacedBy(plan.shown, watch.ops, id) : null;
+  const readiness = useTodayReadiness(session?.date);
   const sid = session?.id ?? id;
   const op = watch.opFor(sid);
   // run_purpose_seen: once for each session opened, not per render, and not for one already run.
@@ -73,6 +75,7 @@ export default function SessionScreen() {
         device={watch.connection.device}
         error={op?.state === 'failed' ? op.error : null}
         retrying={op?.state === 'failed' && op.nextAttemptAt != null}
+        readiness={readiness}
         brand={focused}
         actions={{
           send: () => {

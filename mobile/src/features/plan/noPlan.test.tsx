@@ -53,6 +53,19 @@ describe('Plan with no plan', () => {
     expect(screen.getByTestId('button-Or plan week by week')).toBeTruthy();
   });
 
+  it('lists what was done lately: a run opens, another sport doesn\'t, and a note says what can\'t be shown', async () => {
+    const onOpenRun = jest.fn();
+    const recent = { runs: [{ runId: '9', title: 'Lunch run', when: 'Mon 7 Dec · 12:30', line: '5.3 km · 5:20 /km · 28m 40s', type: 'easy' as const },
+      { title: 'Pool swim', when: 'Sun 6 Dec · 08:00', type: 'other' as const }], note: 'Some came from Strava.' };
+    await render(wrap(<EmptyPlan brand ask={ASK} recent={recent} onOpenRun={onOpenRun} onCreate={jest.fn()} onWeekByWeek={jest.fn()} />));
+    expect(screen.getByText('Recent activities')).toBeTruthy();
+    expect(screen.getByText('Some came from Strava.')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('recent-1'));
+    expect(onOpenRun).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('recent-9'));
+    expect(onOpenRun).toHaveBeenCalledWith('9');
+  });
+
   const week = (sessions: Partial<PlanVM['weeks'][number]['days'][number]['sessions'][number]>[]) =>
     ({ days: [{ sessions }] }) as unknown as PlanVM['weeks'][number];
   const vm = (over: Partial<PlanVM>): PlanVM => ({ today: '2026-12-08', currentWeek: '2026-12-07', weeks: [week([])],
