@@ -1130,6 +1130,11 @@ check("Garmin's own answers are left as they were, and a second look says the sa
       sum(l["distance"] for l in kept) == 8000.0 and w.run()["stats"] == fixed["stats"])
 nd = w.native()
 check("the phone app's run says the same", nd.json()["detail"]["stats"] == fixed["stats"], nd.text[:200])
+mi = opened("easy_run", tweak=treadmill(8800.0), miles=True).run()
+check("in miles: the corrected distance and pace too, and the miles add up to it",
+      tile(mi, "mi") == "5.5" and tile(mi, "/mi avg") == analysis.pace(secs / 8.8 * units.KM_PER_MI)
+      and len(mi["splits"]) == 6 and mi["splits"][-1]["km"] == "0.5"
+      and sum(s["seconds"] for s in mi["splits"]) == secs, (mi["stats"], mi["splits"]))
 check("an outdoor run is never rescaled",
       tile(opened("easy_run", tweak=treadmill(8800.0, "running")).run(), "km") == "8.0")
 check("a total too far from the laps to be a correction is left alone",
