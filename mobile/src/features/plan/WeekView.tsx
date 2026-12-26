@@ -478,11 +478,9 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, widt
         <Text testID="swipe-hint" variant="t12" tone="muted" style={{ textAlign: 'center' }}>Swipe for other weeks.</Text>
         <View style={{ gap: 12 }}>
           <Text variant="t15" tone="text2">{onGarmin() ? 'Change anything here and the watch follows.' : `Change anything here and ${onWhat()} follows.`}</Text>
-          {/* The screen's one fill: "Ask the coach" (coach on) or "New workout"; it loses its fill while a move waits for its decision or a sheet is open. */}
+          {/* The screen's one fill: "Ask the coach" (coach on), or with it off "New workout" beside the title (PlanView); it loses its fill while a move waits for its decision or a sheet is open. */}
           {primaryCoach ? <Button label="Ask the coach" kind="primary" full brand={accent} onPress={actions.askCoach} /> : null}
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-            {primaryCoach ? <Button label="New workout" icon="add" small full onPress={actions.newWorkout} />
-              : <Button label="New workout" kind="primary" icon="add" small full brand={accent} onPress={actions.newWorkout} />}
             <Button label="Life happened" small full onPress={actions.life} />
           </View>
         </View>

@@ -82,6 +82,19 @@ export function targetsLine(s: PlanSession): string {
   return [km, s.minutes != null ? `~${s.minutes} min` : null, s.hrText ?? null, s.paceText ?? null].filter(Boolean).join(' · ');
 }
 
+/**
+ * A done session's line, as the web week has it: "10.1 of 10 km · 5:15/km", and with no distance "~27 min · 44m 42s done".
+ * Null when the server sent neither pace nor time (an older one): the row then keeps its targets line.
+ */
+export function doneLine(s: PlanSession): string | null {
+  if (!s.done || (!s.donePace && !s.doneTime)) return null;
+  if (s.distanceKm == null) {
+    return [s.plannedMinutes != null ? `~${s.plannedMinutes} min` : null, s.doneTime ? `${s.doneTime} done` : null].filter(Boolean).join(' · ') || null;
+  }
+  const km = s.plannedKm != null ? `${fmtKm(s.distanceKm)} of ${fmtKm(s.plannedKm)} km` : `${fmtKm(s.distanceKm)} km`;
+  return [km, s.donePace].filter(Boolean).join(' · ');
+}
+
 /** The right-hand figure of a Next week row: "10 km", or "~27 min" for a session with no distance. */
 export function nextWeekFigure(s: PlanSession): string | null {
   if (s.distanceKm != null) return `${fmtKm(s.distanceKm)} km`;
@@ -106,7 +119,7 @@ export function outcomeLine(s: PlanSession): OutcomeLine | null {
   const planned = s.plannedKm ?? null;
   if (o === 'missed') return { word: 'Missed', detail: planned != null ? `${fmtKm(planned)} km planned` : null, off: true };
   const ran = s.distanceKm;
-  const detail = ran != null && planned != null ? `${fmtKm(ran)} of ${fmtKm(planned)} km` : null;
+  const detail = doneLine(s) ?? (ran != null && planned != null ? `${fmtKm(ran)} of ${fmtKm(planned)} km` : null);
   const off = ran != null && planned ? Math.abs(ran / planned - 1) > TONE_WITHIN : true;
   return { word: o === 'over' ? 'Over' : 'Short', detail, off };
 }

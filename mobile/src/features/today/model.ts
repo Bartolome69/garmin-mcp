@@ -4,6 +4,7 @@
 import { addDays, DAYS, weekday } from '../../domain/format';
 import type { RevealSession } from '../onboarding/model';
 import { planModel, weekLabel } from '../plan/planModel';
+import type { RecentRuns } from '../plan/model';
 import type { PlanSummary } from '../plan/summary';
 
 export type Decision = 'push' | 'hold' | 'back_off';
@@ -115,6 +116,8 @@ export type TodayVM = {
   planStart?: { date: string; label: string; fill: RevealSession[] } | null;
   /** With no plan: the assistant last used (Claude or ChatGPT) and a link asking it to build one. Absent from an older server. */
   askPlan?: { assistant: string; url: string } | null;
+  /** With no plan: the runs done lately. Absent when there are none, and from an older server. */
+  recent?: RecentRuns | null;
 };
 
 /**

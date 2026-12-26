@@ -23,7 +23,7 @@ import {
 import { fetchConnections } from './features/connections/source';
 import { importRuns, makePlan, CASES as ONBOARDING } from './features/onboarding/source';
 import { planSource } from './features/plan/source';
-import { runListSource, runSource } from './features/run/source';
+import { activityListSource, runSource } from './features/run/source';
 import { todaySource } from './features/today/source';
 import { proposalSource } from './features/watch/proposals';
 import { FakeGarmin } from './features/watch/transport';
@@ -90,7 +90,7 @@ describe('a fresh preview build, first launch', () => {
     global.fetch = fetchSpy as unknown as typeof fetch;
     try {
       const signedOut = [
-        todaySource(false)(), planSource(false)(), runSource('2026-11-25-intervals')(), runListSource()(),
+        todaySource(false)(), planSource(false)(), runSource('2026-11-25-intervals')(), activityListSource()(),
         fetchConnections(), importRuns(), makePlan(ONBOARDING.import, { kind: 'fit' }, false), proposalSource(false)({ kind: 'easier' }),
       ];
       for (const p of signedOut) await expect(p).rejects.toBeInstanceOf(NotSignedIn);

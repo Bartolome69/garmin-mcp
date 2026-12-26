@@ -44,28 +44,137 @@ exports[`snapshot on android Block: plan-Block-android 1`] = `
       <View
         style={
           {
-            "gap": 2,
+            "alignItems": "center",
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "gap": 12,
+            "justifyContent": "space-between",
             "paddingHorizontal": 16,
           }
         }
       >
-        <Text
-          accessibilityRole="header"
-          maxFontSizeMultiplier={2}
+        <View
           style={
             {
-              "color": "#F4F3EE",
-              "fontFamily": "Geist-Bold",
-              "fontSize": 34,
-              "fontWeight": "normal",
-              "letterSpacing": -1.19,
-              "lineHeight": 36,
+              "gap": 2,
             }
           }
-          testID="plan-title"
         >
-          Plan
-        </Text>
+          <Text
+            accessibilityRole="header"
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-Bold",
+                "fontSize": 34,
+                "fontWeight": "normal",
+                "letterSpacing": -1.19,
+                "lineHeight": 36,
+              }
+            }
+            testID="plan-title"
+          >
+            Plan
+          </Text>
+        </View>
+        <View
+          accessibilityRole="button"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
+          accessible={true}
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          style={
+            [
+              {
+                "alignItems": "center",
+                "backgroundColor": "transparent",
+                "borderColor": "#4A4844",
+                "borderRadius": 999,
+                "borderWidth": 1,
+                "flexBasis": "auto",
+                "flexDirection": "row",
+                "flexGrow": 0,
+                "gap": 6,
+                "justifyContent": "center",
+                "minHeight": 48,
+                "opacity": 1,
+                "paddingHorizontal": 14,
+              },
+              undefined,
+            ]
+          }
+          testID="button-New workout"
+        >
+          <View
+            accessible={false}
+            collapsable={false}
+            importantForAccessibility="no-hide-descendants"
+            style={
+              [
+                {
+                  "height": 24,
+                  "width": 24,
+                },
+                undefined,
+              ]
+            }
+          >
+            <Text
+              aria-hidden={true}
+              style={
+                {
+                  "color": "#F4F3EE",
+                  "fontFamily": "MaterialSymbols_400Regular",
+                  "fontSize": 24,
+                  "lineHeight": 24,
+                }
+              }
+            >
+              
+            </Text>
+          </View>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-SemiBold",
+                "fontSize": 15,
+                "fontWeight": "normal",
+                "lineHeight": 21,
+                "textAlign": "center",
+              }
+            }
+          >
+            New workout
+          </Text>
+        </View>
       </View>
       <View
         style={
@@ -3604,28 +3713,137 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
       <View
         style={
           {
-            "gap": 2,
+            "alignItems": "center",
+            "flexDirection": "row",
+            "flexWrap": "wrap",
+            "gap": 12,
+            "justifyContent": "space-between",
             "paddingHorizontal": 16,
           }
         }
       >
-        <Text
-          accessibilityRole="header"
-          maxFontSizeMultiplier={2}
+        <View
           style={
             {
-              "color": "#F4F3EE",
-              "fontFamily": "Geist-Bold",
-              "fontSize": 34,
-              "fontWeight": "normal",
-              "letterSpacing": -1.19,
-              "lineHeight": 36,
+              "gap": 2,
             }
           }
-          testID="plan-title"
         >
-          Plan
-        </Text>
+          <Text
+            accessibilityRole="header"
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-Bold",
+                "fontSize": 34,
+                "fontWeight": "normal",
+                "letterSpacing": -1.19,
+                "lineHeight": 36,
+              }
+            }
+            testID="plan-title"
+          >
+            Plan
+          </Text>
+        </View>
+        <View
+          accessibilityRole="button"
+          accessibilityState={
+            {
+              "busy": undefined,
+              "checked": undefined,
+              "disabled": undefined,
+              "expanded": undefined,
+              "selected": undefined,
+            }
+          }
+          accessibilityValue={
+            {
+              "max": undefined,
+              "min": undefined,
+              "now": undefined,
+              "text": undefined,
+            }
+          }
+          accessible={true}
+          collapsable={false}
+          focusable={true}
+          onBlur={[Function]}
+          onClick={[Function]}
+          onFocus={[Function]}
+          onResponderGrant={[Function]}
+          onResponderMove={[Function]}
+          onResponderRelease={[Function]}
+          onResponderTerminate={[Function]}
+          onResponderTerminationRequest={[Function]}
+          onStartShouldSetResponder={[Function]}
+          style={
+            [
+              {
+                "alignItems": "center",
+                "backgroundColor": "#DD2C25",
+                "borderColor": "#DD2C25",
+                "borderRadius": 999,
+                "borderWidth": 1,
+                "flexBasis": "auto",
+                "flexDirection": "row",
+                "flexGrow": 0,
+                "gap": 6,
+                "justifyContent": "center",
+                "minHeight": 48,
+                "opacity": 1,
+                "paddingHorizontal": 14,
+              },
+              undefined,
+            ]
+          }
+          testID="button-New workout"
+        >
+          <View
+            accessible={false}
+            collapsable={false}
+            importantForAccessibility="no-hide-descendants"
+            style={
+              [
+                {
+                  "height": 24,
+                  "width": 24,
+                },
+                undefined,
+              ]
+            }
+          >
+            <Text
+              aria-hidden={true}
+              style={
+                {
+                  "color": "#FFFFFF",
+                  "fontFamily": "MaterialSymbols_400Regular",
+                  "fontSize": 24,
+                  "lineHeight": 24,
+                }
+              }
+            >
+              
+            </Text>
+          </View>
+          <Text
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#FFFFFF",
+                "fontFamily": "Geist-SemiBold",
+                "fontSize": 15,
+                "fontWeight": "normal",
+                "lineHeight": 21,
+                "textAlign": "center",
+              }
+            }
+          >
+            New workout
+          </Text>
+        </View>
       </View>
       <View
         style={
@@ -9937,103 +10155,6 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                   }
                 }
               >
-                <View
-                  accessibilityRole="button"
-                  accessibilityState={
-                    {
-                      "busy": undefined,
-                      "checked": undefined,
-                      "disabled": undefined,
-                      "expanded": undefined,
-                      "selected": undefined,
-                    }
-                  }
-                  accessibilityValue={
-                    {
-                      "max": undefined,
-                      "min": undefined,
-                      "now": undefined,
-                      "text": undefined,
-                    }
-                  }
-                  accessible={true}
-                  collapsable={false}
-                  focusable={true}
-                  onBlur={[Function]}
-                  onClick={[Function]}
-                  onFocus={[Function]}
-                  onResponderGrant={[Function]}
-                  onResponderMove={[Function]}
-                  onResponderRelease={[Function]}
-                  onResponderTerminate={[Function]}
-                  onResponderTerminationRequest={[Function]}
-                  onStartShouldSetResponder={[Function]}
-                  style={
-                    [
-                      {
-                        "alignItems": "center",
-                        "backgroundColor": "#DD2C25",
-                        "borderColor": "#DD2C25",
-                        "borderRadius": 999,
-                        "borderWidth": 1,
-                        "flexBasis": 0,
-                        "flexDirection": "row",
-                        "flexGrow": 1,
-                        "gap": 6,
-                        "justifyContent": "center",
-                        "minHeight": 48,
-                        "opacity": 1,
-                        "paddingHorizontal": 14,
-                      },
-                      undefined,
-                    ]
-                  }
-                  testID="button-New workout"
-                >
-                  <View
-                    accessible={false}
-                    collapsable={false}
-                    importantForAccessibility="no-hide-descendants"
-                    style={
-                      [
-                        {
-                          "height": 24,
-                          "width": 24,
-                        },
-                        undefined,
-                      ]
-                    }
-                  >
-                    <Text
-                      aria-hidden={true}
-                      style={
-                        {
-                          "color": "#FFFFFF",
-                          "fontFamily": "MaterialSymbols_400Regular",
-                          "fontSize": 24,
-                          "lineHeight": 24,
-                        }
-                      }
-                    >
-                      
-                    </Text>
-                  </View>
-                  <Text
-                    maxFontSizeMultiplier={2}
-                    style={
-                      {
-                        "color": "#FFFFFF",
-                        "fontFamily": "Geist-SemiBold",
-                        "fontSize": 15,
-                        "fontWeight": "normal",
-                        "lineHeight": 21,
-                        "textAlign": "center",
-                      }
-                    }
-                  >
-                    New workout
-                  </Text>
-                </View>
                 <View
                   accessibilityRole="button"
                   accessibilityState={

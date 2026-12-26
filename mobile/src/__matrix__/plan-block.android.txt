@@ -8,6 +8,7 @@ red outside the primary: none
 clipped: none
 cut to lines: none
 header "Plan"
+button "New workout"
 tab "Week"
 tab "Block" [selected]
 header "London Marathon · 20 weeks"
@@ -47,6 +48,7 @@ red outside the primary: none
 clipped: none
 cut to lines: none
 header "Plan"
+button "New workout"
 tab "Week"
 tab "Block" [selected]
 header "London Marathon · 20 weeks"

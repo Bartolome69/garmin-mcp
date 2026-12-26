@@ -100,6 +100,25 @@ def next_after_sunday() -> None:
     check("with no session left in the plan, nothing is next", native._waiting(over, TODAY) == [])
 
 
+async def row_labels() -> None:
+    """Dec 26: what the web row says beside a done session's distance, and its two labels."""
+    done = session(1, 0, "Easy run", "easy", 10.0, "done", 10.1, 901) | {"actual_pace": "5:15 /km", "actual": "53m 02s"}
+    gym = session(2, 1, "Strength", "strength", None, "done", None, 902) | {"actual": "44m 42s", "planned_min": 27}
+    late = MONDAY + timedelta(days=1)
+    plan = native.Plan({"weeks": [{"starts": MONDAY.isoformat(), "sessions": [
+        done, gym, session(3, 2, "Threshold", "threshold", 9.0, "ahead") | {"workout_id": 77}, session(4, 3, "Threshold", "threshold", 9.0, "ahead") | {"workout_id": 77},
+        session(5, 4, "Shakeout", "easy", 4.0, "ahead") | {"optional": True}]}]}, None, "extras-test", late)
+    week = await native._week_view(plan, MONDAY, late, None, None, {})
+    s = [d["sessions"][0] for d in week["days"]]
+    check("a done run says its pace beside its km", s[0].get("donePace") == "5:15/km" and s[0]["plannedKm"] == 10.0, str(s[0]))
+    check("a done strength session says its time against the minutes planned",
+          s[1].get("doneTime") == "44m 42s" and s[1].get("plannedMinutes") == 27 and "donePace" not in s[1], str(s[1]))
+    check("a hard session on two days names the other day on each",
+          (s[2].get("alsoOn"), s[3].get("alsoOn")) == ("Thu 3", "Wed 2"), str((s[2].get("alsoOn"), s[3].get("alsoOn"))))
+    check("an optional session says so, and nothing else carries either label",
+          s[4].get("optional") is True and "alsoOn" not in s[4] and not any(k in x for x in s[:2] for k in ("optional", "alsoOn")), str(s[4]))
+
+
 async def main() -> int:
     joined_session()
     plan = native.Plan(GARMIN, None, "extras-test", TODAY)
@@ -160,6 +179,7 @@ async def main() -> int:
 
     await moved_week()
     next_after_sunday()
+    await row_labels()
 
     print("\nall checks passed" if not failures else f"\n{len(failures)} failed")
     return 1 if failures else 0

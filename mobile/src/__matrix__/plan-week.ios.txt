@@ -9,6 +9,7 @@ red outside the primary: none
 clipped: none
 cut to lines: none
 header "Plan"
+button "New workout"
 tab "Week" [selected]
 tab "Block"
 header "Week 7 of 20, Build"
@@ -28,7 +29,6 @@ button "Sun 24, Long run 23 km, Long · 23 km · 5:10–5:20 per km, On your wat
 text "Swipe for other weeks."
 text "Change anything here and the watch follows."
 button "Ask the coach"
-button "New workout"
 button "Life happened"
 header "Next week"
 text "53 km planned"
@@ -51,6 +51,7 @@ red outside the primary: none
 clipped: none
 cut to lines: none
 header "Plan"
+button "New workout"
 tab "Week" [selected]
 tab "Block"
 header "Week 7 of 20, Build"
@@ -69,7 +70,6 @@ group "Sat 23, Rest day, Rest · Recovery"
 button "Sun 24, Long run 23 km, Long · 23 km · 5:10–5:20 per km, On your watch"
 text "Swipe for other weeks."
 text "Change anything here and the watch follows."
-button "New workout"
 button "Life happened"
 header "Next week"
 text "53 km planned"
