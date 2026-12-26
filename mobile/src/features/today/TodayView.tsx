@@ -24,6 +24,7 @@ import { PlanStartCard } from './PlanStartCard';
 import { ReadinessCard } from './ReadinessStrip';
 import { SessionCard } from './SessionCard';
 import { UpdatingBar, type Updating } from './UpdatingBar';
+import { RecentRunsCard } from '../plan/RecentRunsCard';
 import { WeekStrip } from './WeekStrip';
 import { READABLE } from '../../ui/Screen';
 
@@ -140,6 +141,7 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
           : <Card testID="session-card"><Text variant="t15" weight="semibold">Rest day</Text>
             <Text variant="t12" tone="muted">Nothing planned today. Rest counts toward your active week.</Text></Card>}
       {coach && (note?.when === 'before' || (!note && !vm.done)) ? <CoachNoteCard note={note} onAsk={actions.askCoach} /> : null}
+      {vm.askPlan && !vm.session ? <RecentRunsCard recent={vm.recent} onOpen={actions.openRun} /> : null}
       <ReadinessCard readiness={vm.readiness} stacked={xl} onReadiness={actions.how} onSignal={actions.signal} />
       <WeekStrip week={vm.week} today={vm.date} onRun={actions.openRun} onPlanned={actions.openPlanned} />
     </ScrollView>

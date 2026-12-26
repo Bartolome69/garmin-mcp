@@ -30,17 +30,26 @@ export function runSource(id: string, coach = false): () => Promise<RunResponse>
   };
 }
 
-/** A recorded run as Activities lists it. */
+/** A recorded run, as Activities and Progress list it. */
 export type RunListItem = { id: string; when: string; typeLabel: string; type: SessionType; title: string; totalKm: number; duration: string };
 
+/** Anything recorded, as Activities lists it: a run, or another sport, which has its figures and no screen to open (opens false). */
+export type ActivityListItem = Omit<RunListItem, 'totalKm' | 'duration'> & {
+  totalKm: number | null; duration: string | null;
+  /** A swim's own distance, in its pool's unit: "1,500 m". */
+  distance?: string;
+  /** false: no screen for it here. Absent on a run. */
+  opens?: boolean;
+};
+
 /**
- * Activities: recent runs, newest first: GET /app/api/v1/runs (the last 12 weeks, each with
- * the activity id Run Detail opens by). With sample data the sample's runs; otherwise a failure
+ * Activities: every sport, newest first: GET /app/api/v1/runs?sport=all (the last 12 weeks, each run with
+ * the activity id Run Detail opens by; an older server ignores the ask and sends the runs). With sample data the sample's runs; otherwise a failure
  * shows the list's error state.
  */
-export function runListSource(): () => Promise<RunListItem[]> {
+export function activityListSource(): () => Promise<ActivityListItem[]> {
   return async () => {
-    if (!sampleData()) return getJson<RunListItem[]>('/app/api/v1/runs');
+    if (!sampleData()) return getJson<ActivityListItem[]>('/app/api/v1/runs?sport=all');
     return Object.entries(sampleRuns(localToday())).reverse()
       .map(([id, r]) => ({ id, when: r.when, typeLabel: r.typeLabel, type: r.type, title: r.title, totalKm: r.totalKm, duration: r.duration }));
   };

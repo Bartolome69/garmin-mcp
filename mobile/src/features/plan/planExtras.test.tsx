@@ -8,7 +8,7 @@ import { ThemeProvider } from '../../theme/ThemeProvider';
 import { planAt, planVM } from '../../testing/plans';
 import type { ExtraRun, PlanSession, PlanVM } from './model';
 import { PlanView, type PlanActions } from './PlanView';
-import { extraLine, outcomeLine, weekProgress } from './weekProgress';
+import { doneLine, extraLine, outcomeLine, weekProgress } from './weekProgress';
 
 const session = (over: Partial<PlanSession>): PlanSession => ({
   id: 'x', date: '2026-11-30', type: 'easy', typeLabel: 'Easy', title: '8 km easy', sub: 'Easy · 8 km', distanceKm: 8,
@@ -30,6 +30,18 @@ describe('outcomeLine', () => {
     expect(outcomeLine(session({ outcome: 'on', plannedKm: 8 }))).toBeNull();
     expect(outcomeLine(session({ done: false }))).toBeNull();
     expect(outcomeLine(session({}))).toBeNull();
+  });
+});
+
+describe('doneLine', () => {
+  it('says what was run of what was planned with the pace, or a strength session\'s time against its minutes', () => {
+    expect(doneLine(session({ distanceKm: 10.1, plannedKm: 10, donePace: '5:15/km', doneTime: '53m 02s' }))).toBe('10.1 of 10 km · 5:15/km');
+    expect(doneLine(session({ type: 'strength', distanceKm: null, plannedMinutes: 27, doneTime: '44m 42s' }))).toBe('~27 min · 44m 42s done');
+    expect(doneLine(session({ plannedKm: 8 }))).toBeNull();
+    expect(doneLine(session({ done: false, donePace: '5:15/km' }))).toBeNull();
+  });
+  it('is part of Over and Short, once', () => {
+    expect(outcomeLine(session({ outcome: 'short', distanceKm: 4.8, plannedKm: 6, donePace: '5:26/km' }))?.detail).toBe('4.8 of 6 km · 5:26/km');
   });
 });
 
@@ -88,6 +100,18 @@ describe('the Week tab', () => {
     await draw(vm, actions());
     expect(screen.getByTestId(`outcome-${over.id}`)).toBeTruthy();
     expect(screen.getByText('Over · 12.4 of 10 km')).toBeTruthy();
+  });
+
+  it('a done session says its pace, an optional one says so, and a doubled workout names its other day', async () => {
+    const { vm } = withExtras();
+    const week = vm.weeks.find((w) => w.start === vm.currentWeek)!;
+    week.days[1].sessions = [session({ id: 'g1', date: week.days[1].date, distanceKm: 10.1, plannedKm: 10, outcome: 'on', donePace: '5:15/km' })];
+    week.days[5].sessions = [session({ id: 'g2', date: week.days[5].date, done: false, optional: true, alsoOn: 'Wed 16' })];
+    await draw(vm, actions());
+    expect(screen.getByText('10.1 of 10 km · 5:15/km')).toBeTruthy();
+    expect(screen.getByTestId('optional-g2')).toBeTruthy();
+    expect(screen.getByTestId('also-g2')).toHaveTextContent('Also on Wed 16. Open one to skip it.');
+    expect(screen.queryByTestId('optional-g1')).toBeNull();
   });
 
   it('draws as before when the server sends neither (an older server)', async () => {

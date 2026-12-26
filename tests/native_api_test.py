@@ -1339,6 +1339,24 @@ def runs_checks(client: TestClient, auth: dict) -> None:
     check("each run carries its own ISO day, the same day its 'when' prints (Progress puts runs in weeks by it)",
           all(re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(x.get("date"))) and x["when"].split(" · ")[0].split(" ", 1)[1]
               == f"{int(x['date'][8:])} {native.MONTHS[int(x['date'][5:7]) - 1]}" for x in runs), str(runs[:2]))
+    # Dec 26: Activities asks for every sport; without the ask the list is the runs above, as older apps and Progress read it.
+    every = client.get("/app/api/v1/runs?sport=all", headers=auth).json()
+    gym = [x for x in every if x["type"] == "strength"]
+    check("?sport=all adds the other sports to the same runs", [x for x in every if x.get("opens") is not False] == runs
+          and bool(gym) and all(x["typeLabel"] == "Strength" and x["totalKm"] is None and x["duration"] for x in gym), str(gym[:1]))
+    at = _datetime(2026, 12, 20, 9, 5)
+
+    def other(key: str, **more: Any) -> dict:
+        return native._other_row({"activityId": 7, "activityType": {"typeKey": key}, "duration": 3600.0, **more}, at)
+
+    ride, swim = other("road_biking", distance=42160.0), other("open_water_swimming", distance=1500.0)
+    pool = other("lap_swimming", distance=914.4, poolLength=22.86, unitOfPoolLength={"unitKey": "yard"})
+    check("a ride has its km, a swim its metres, a yard pool its yards, and none of them opens",
+          (ride["typeLabel"], ride["totalKm"]) == ("Ride", 42.2) and (swim["typeLabel"], swim["distance"], swim["totalKm"]) == ("Swim", "1,500 m", None)
+          and not any(x["opens"] for x in (ride, swim, pool)), str((ride, swim, pool)))
+    check("the yard pool", pool["distance"] == "1,000 yd", str(pool))
+    check("a sport with no name of its own here is said as Garmin has it", other("multi_sport")["typeLabel"] == "Multi sport"
+          and other("indoor_rowing")["title"] == "Indoor rowing")
     # Dec 22: Progress's tiles read each run's moving seconds, average heart rate and zone times, when the source has them.
     check("each run carries its moving seconds, and its heart rate and five zone times where the watch recorded them",
           all(isinstance(x.get("seconds"), int) and x["seconds"] > 0 for x in runs)
@@ -1937,6 +1955,18 @@ def remove_plan_checks(client: TestClient, auth: dict) -> None:
               and ask.get("url", "").startswith(("https://claude.ai/new?q=", "https://chatgpt.com/?q=")), json.dumps(ask))
         today_ask = client.get("/app/api/v1/today", headers=auth).json().get("askPlan") or {}
         check("remove: and Today offers the same", today_ask == ask, json.dumps(today_ask))
+        # Dec 26: with no plan and nothing ahead, what was done lately shows on both, as on the web app; only a run opens.
+        check("remove: with a workout of their own still ahead, neither is the empty screen, so no recent list", "recent" not in plan)
+        real_waiting = native._waiting
+        native._waiting = lambda *a, **k: []
+        try:
+            lately = client.get("/app/api/v1/plan", headers=auth).json().get("recent") or {}
+            today_lately = client.get("/app/api/v1/today", headers=auth).json().get("recent") or {}
+        finally:
+            native._waiting = real_waiting
+        check("remove: with nothing ahead, Plan and Today list what was done lately", bool(lately.get("runs")) and len(lately["runs"]) <= 5
+              and all(x.get("title") and x.get("type") for x in lately["runs"])
+              and all("runId" not in x for x in lately["runs"] if x["type"] != "easy") and today_lately == lately, json.dumps(lately)[:300])
 
         # -- idempotent, and honest when what is left isn't Daash's -------------------------------------------
         unscheduled, deleted = len(DEMO.unscheduled), len(DEMO.deleted)

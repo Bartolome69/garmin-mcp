@@ -7,17 +7,20 @@ import { ScrollView } from 'react-native';
 import { layout } from '../../theme/calm';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useScreenInsets } from '../../ui/safeArea';
+import type { RecentRuns } from './model';
 import { NoPlanCard, type AskPlan } from './NoPlanCard';
+import { RecentRunsCard } from './RecentRunsCard';
 
-export function EmptyPlan({ brand, ask = null, onCreate, onWeekByWeek }: {
-  brand: boolean; ask?: AskPlan | null; onCreate?: () => void; onWeekByWeek: () => void;
+export function EmptyPlan({ brand, ask = null, recent = null, onOpenRun, onCreate, onWeekByWeek }: {
+  brand: boolean; ask?: AskPlan | null; recent?: RecentRuns | null; onOpenRun?: (id: string) => void; onCreate?: () => void; onWeekByWeek: () => void;
 }) {
   const { colors } = useTheme();
   const insets = useScreenInsets();
   return (
     <ScrollView testID="plan-empty" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingHorizontal: layout.screenMargin, paddingTop: 16 + insets.top, paddingBottom: 16 + insets.bottom }}>
+      contentContainerStyle={{ paddingHorizontal: layout.screenMargin, paddingTop: 16 + insets.top, paddingBottom: 16 + insets.bottom, gap: layout.cardGap }}>
       <NoPlanCard brand={brand} ask={ask} onCreate={onCreate} onWeekByWeek={onWeekByWeek} testID="plan-no-plan" />
+      <RecentRunsCard recent={recent} onOpen={onOpenRun} />
     </ScrollView>
   );
 }

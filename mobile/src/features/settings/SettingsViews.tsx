@@ -13,7 +13,7 @@ import { Icon } from '../../ui/Icon';
 import { ListGroup, ListRow, SectionTitle, SwitchRow } from '../../ui/List';
 import { TypeTag } from '../../ui/session/TypeTag';
 import { Text } from '../../ui/Text';
-import type { RunListItem } from '../run/source';
+import type { ActivityListItem } from '../run/source';
 import { MEDICAL } from '../watch/proposals';
 import { NOTIFICATION_KINDS, type NotificationKind, type NotificationPrefs } from './notifications';
 import { READABLE } from '../../ui/Screen';
@@ -60,7 +60,7 @@ export function SettingsSection({ notificationsOn, actions }: {
   return (
     <View style={{ gap: 16 }} testID="you-settings">
       <Group label="Runs">
-        <Row testID="row-activities" title="Activities" sub="Your recent runs" onPress={actions.activities} />
+        <Row testID="row-activities" title="Activities" sub="Your recent activities" onPress={actions.activities} />
         <Row testID="row-widgets" title="Widgets" sub="Readiness, week and countdown" onPress={actions.widgets} />
       </Group>
       <Group label="Settings">
@@ -204,32 +204,37 @@ export function HelpView({ actions }: { actions: { trouble: () => void; see: () 
   );
 }
 
-/** Recent runs, newest first; each opens its post-run screen. */
-export function ActivitiesView({ runs, onOpen }: { runs: RunListItem[]; onOpen: (id: string) => void }) {
+/** Recent activities in every sport, newest first; a run opens its post-run screen, the rest have none here. */
+export function ActivitiesView({ items, onOpen }: { items: ActivityListItem[]; onOpen: (id: string) => void }) {
   useUnits();
-  if (!runs.length) {
+  if (!items.length) {
     return (
       <Page testID="activities">
-        <Text testID="activities-empty" variant="t15" weight="semibold" accessibilityRole="header">No runs yet</Text>
-        <Text variant="t15" tone="muted">Runs come back from Garmin after each sync and show here.</Text>
+        <Text testID="activities-empty" variant="t15" weight="semibold" accessibilityRole="header">No activities yet</Text>
+        <Text variant="t15" tone="muted">Activities come back from your watch after each sync and show here.</Text>
       </Page>
     );
   }
   return (
     <Page testID="activities">
       <ListGroup>
-        {runs.map((r) => (
-          <Pressable key={r.id} testID={`activity-${r.id}`} accessibilityRole="button" onPress={() => onOpen(r.id)}
-            accessibilityLabel={`${r.typeLabel}, ${r.title}, ${r.when}, ${distanceText(r.totalKm)}, ${r.duration}`}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 12, paddingHorizontal: 16 }}>
-            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <TypeTag type={r.type} label={r.typeLabel} size={12} testID={`activity-type-${r.id}`} />
-              <Text variant="t15" weight="semibold" own>{r.title}</Text>
-              <Text variant="t12" tone="muted" numeric>{`${r.when} · ${distanceText(r.totalKm)} · ${r.duration}`}</Text>
-            </View>
-            <Icon name="chevronRight" size={16} tone="muted" />
-          </Pressable>
-        ))}
+        {items.map((r) => {
+          const opens = r.opens !== false;
+          const figures = [r.when, r.distance ?? (r.totalKm != null ? distanceText(r.totalKm) : null), r.duration].filter(Boolean);
+          return (
+            <Pressable key={r.id} testID={`activity-${r.id}`} accessible accessibilityRole={opens ? 'button' : undefined} disabled={!opens}
+              onPress={opens ? () => onOpen(r.id) : undefined}
+              accessibilityLabel={[r.typeLabel, r.title, ...figures].join(', ')}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 12, paddingHorizontal: 16 }}>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <TypeTag type={r.type} label={r.typeLabel} size={12} testID={`activity-type-${r.id}`} />
+                <Text variant="t15" weight="semibold" own>{r.title}</Text>
+                <Text variant="t12" tone="muted" numeric>{figures.join(' · ')}</Text>
+              </View>
+              {opens ? <Icon name="chevronRight" size={16} tone="muted" /> : null}
+            </Pressable>
+          );
+        })}
       </ListGroup>
     </Page>
   );
