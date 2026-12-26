@@ -1539,6 +1539,23 @@ def _garmin_week(plan: Plan, monday: date) -> Mapping[str, Any]:
     return next((w for w in plan.garmin.get("weeks") or [] if w.get("starts") == monday.isoformat()), {})
 
 
+def _on_course(plan: Plan, week: Mapping[str, Any], monday: date, today: date) -> int | float | None:
+    """Where this week is heading, the web week's own figure (app._week_heading), or None. Not while part of the
+    week is only in the app: Garmin's sessions alone would say too little is still to come."""
+    sunday = monday + timedelta(days=6)
+    if monday != _monday(today) or any(s["source"] == "stored" and monday <= s["date"] <= sunday and not s["done"]
+                                       and s["type"] != "rest" for s in plan.sessions):
+        return None
+    return app_mod._week_heading(week, float(week.get("run_km") or 0), float(week.get("planned_km") or 0))
+
+
+def _hard_count(sessions: Sequence[Mapping[str, Any]]) -> dict[str, int] | None:
+    """The week's hard sessions and how many are done, counted as the web week counts them (app._week_view):
+    threshold, intervals and races, never a long run or an optional session."""
+    hard = [s for s in sessions if s["type"] in ("tempo", "intervals", "race") and not (s.get("garmin") or {}).get("optional")]
+    return {"done": sum(1 for s in hard if s["done"]), "planned": len(hard)} if hard else None
+
+
 def _extra_view(x: Mapping[str, Any], today: date | None = None) -> dict[str, Any]:
     """A run or ride not on the plan, as the web app's week lists it (app._extra_row): it counts in the
     week's done km, so it shows on its day too. Opens its run by runId; nothing about it can be moved.
@@ -1864,7 +1881,17 @@ async def _week_view(plan: Plan, monday: date, today: date, zones: Any, synced: 
             "summary": (f"{_range_words(monday)} · {training_plan.shown_km(done_km):g} of "
                         f"{training_plan.shown_km(planned_km):g} km · {done_n} of {planned_n} done"),
             "days": days, "status": "ok"}
-    if extras:
+    # The progress line, as the web week says it (Dec 26): "53 of 79 km · on course for 76" and "1 of 1 hard".
+    # Null, not left out, when no session is hard: only an older server's silence makes the app count for itself.
+    view["hard"] = _hard_count(week_sessions)
+    garmin_week = _garmin_week(plan, monday)
+    if garmin_week.get("run_km") is not None:
+        run_km = float(garmin_week["run_km"])
+        view["doneKm"] = training_plan.shown_km(run_km)
+        heading = _on_course(plan, garmin_week, monday, today)
+        if heading is not None:
+            view["headingKm"] = heading
+    elif extras:
         # The bar's done km with the extras in it; without extras the app adds up the done sessions as before.
         view["doneKm"] = round(done_km, 1)
     pick = _match_pick(week_sessions, extras)

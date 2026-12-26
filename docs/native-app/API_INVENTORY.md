@@ -88,6 +88,10 @@ A day holding a run or ride that isn't on the plan carries `extras: [{id, date, 
 km, minutes, sub ("Not on the plan · 28:40"), runId}]` beside its sessions (a rest day stays a rest day). A week with extras
 sends `doneKm` with the extra runs in it (rides aside), and its `summary` counts them too; such a run is never the `runId` a
 planned session falls back to.
+
+The same two routes, additive (Dec 26, the web week's progress line): `doneKm` is the web's whole figure whenever Garmin's
+week has a total; `headingKm` is the web's "on course for" (`app._week_heading`), this week only and only when it differs
+from the plan; `hard: {done, planned}` counts the web's hard sessions (no long run, nothing optional), `null` when there are none.
 | POST | `/app/api/match` | `{action: session\|extra\|undo, activity_id, schedule_id?}` | `{message, watch_said?}`; `404` when match-v2 is off for the person | Run counted as… |
 | POST | `/app/api/partial` | `{choice: leave\|add\|skip\|reopen, schedule_id}` | `{message, watch_said?, undo?}` | After a partial run |
 | GET | `/app/api/race-prompt` | — | `{}` or a card: `key`, `case` (no_plan\|close\|after), `weeks_out`, `name`, `when`, `title`, `sub`, `facts[]`, `cta`, `row_sub`, `mode` (card\|row) | Today's race card |

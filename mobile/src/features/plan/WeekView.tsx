@@ -1,7 +1,7 @@
 // Plan · Week (design N05, keeping #54): the header Block shares (PlanHeader: the title of the week shown,
 // "Week 7 of 20 · Build", from the plan model, the same words Block says for the same dates, with round
 // previous and next buttons, the days "Next week · 30 Nov to 6 Dec", "Back to this week" away from this
-// week), the progress bar ("19 of 60 km", "1 of 2 hard"), the drag hint until it has been used or seen on a
+// week), the progress bar ("19 of 60 km · on course for 58", "1 of 2 hard"), the drag hint until it has been used or seen on a
 // few launches (dragHint.ts), the days in one card (a horizontal swipe between
 // weeks across the whole block, hold and drag to move a session, with the back-to-back warning before
 // anything changes), then "Ask the coach" (the one primary), "New workout" and "Life happened", the
@@ -26,7 +26,7 @@ import { NextWeekCard } from './NextWeekCard';
 import { PlanHeader } from './PlanHeader';
 import { useDragHint } from './dragHint';
 import { BACK_TO_THIS_WEEK, planModel, spoken, THIS_WEEK, weekHeading, weekRangeWords, weekTitle, type PlanModel } from './planModel';
-import { hardWords, nextSessionId, plannedKmOf, progressKmWords, progressShare, weekProgress } from './weekProgress';
+import { hardWords, headingWords, nextSessionId, plannedKmOf, progressKmWords, progressShare, weekProgress } from './weekProgress';
 import type { Pending } from './PlanProvider';
 import type { WeekSlots } from './useWeeks';
 import type { SlotView } from './weekStore';
@@ -338,7 +338,8 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, widt
   const rangeLine = [head.relativeWord, weekRangeWords(monday)].filter(Boolean).join(' · ');
   const secondLine = ownLine || !week ? rangeLine : head.relativeWord ? `${head.relativeWord} · ${week.summary}` : week.summary;
   const kmWords = ownLine ? progressKmWords(progress) : null;
-  const kmLine = kmWords ? unitText(kmWords) : null;  // split into a bold figure and the rest below, so it is turned whole, here
+  const headingLine = ownLine ? headingWords(progress) : null;
+  const kmLine = kmWords ? [unitText(kmWords), headingLine].filter(Boolean).join(' · ') : null;  // split into a bold figure and the rest below, so it is turned whole, here
   const hardLine = ownLine ? hardWords(progress) : null;
   const share = ownLine ? progressShare(progress) : null;
   // Next week: the card under this week, while the plan has a week after it.

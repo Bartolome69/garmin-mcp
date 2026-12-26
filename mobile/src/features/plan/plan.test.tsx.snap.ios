@@ -4017,7 +4017,7 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
             }
           >
             <View
-              accessibilityLabel="28.5 of 34 km, 1 of 3 hard"
+              accessibilityLabel="28.5 of 34 km, 1 of 2 hard"
               accessible={true}
               style={
                 {
@@ -4126,7 +4126,7 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                   >
                     1
                   </Text>
-                   of 3 hard
+                   of 2 hard
                 </Text>
               </View>
             </View>

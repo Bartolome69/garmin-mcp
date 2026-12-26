@@ -139,6 +139,10 @@ export type PlanWeek = {
   /** Typed optional totals for the progress bar (design N05). Absent: done km is the done sessions' distances, planned km the plan model's. */
   doneKm?: number | null;
   plannedKm?: number | null;
+  /** Where this week is heading, done plus what is still to come: this week only, and only when it differs from the plan (server app._week_heading). */
+  headingKm?: number | null;
+  /** The hard sessions as the web week counts them; null when it has none. Absent from an older server: the app counts its own. */
+  hard?: { done: number; planned: number } | null;
   /** The sessions a run can be counted as instead, in a week where something was matched. Absent otherwise. */
   pick?: MatchPick[] | null;
 };
