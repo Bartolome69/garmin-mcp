@@ -21,6 +21,7 @@ snapshot tests and sample data are generated from.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import copy
 import json
@@ -60,7 +61,7 @@ os.environ.pop("CHAT_PILOT_USER_IDS", None)
 # decides who has it, so these checks can turn it on and off for one person.
 os.environ["CHAT_PILOT_OPEN"] = "0"
 
-from garmin_mcp import analysis, garmin_cache, run_detail, run_view, session as session_mod, store, units  # noqa: E402
+from garmin_mcp import analysis, calibrated, garmin_cache, run_detail, run_view, session as session_mod, store, units  # noqa: E402
 from tests.fake_garmin import FakeGarmin, _stream  # noqa: E402
 
 failures: list[str] = []
@@ -161,6 +162,7 @@ from urllib.parse import unquote  # noqa: E402
 import garmin_mcp.hosted as hosted  # noqa: E402
 from garmin_mcp import app as app_routes  # noqa: E402
 from garmin_mcp import native as native_routes  # noqa: E402
+from garmin_mcp import server as server_mod  # noqa: E402
 from starlette.testclient import TestClient  # noqa: E402
 
 _clients: dict[str, tuple[Any, dict[str, str]]] = {}
@@ -1092,6 +1094,65 @@ nr = opened("easy_run").run()
 check("a run that is not a race has no race block and keeps the checked-in verdict", "race" not in nr and nr["type"] != "race", nr.get("type"))
 rn = opened("race_battersea_half").native()
 check("the phone app's detail carries the same race block", rn.status_code == 200 and rn.json()["detail"]["race"] == b["race"], rn.text[:200])
+
+print("a treadmill run corrected in Garmin (Dec 26)")
+
+
+def treadmill(metres=None, kind="treadmill_running"):
+    """The easy run on a treadmill: Garmin's total corrected to metres, its laps and recording as the watch measured."""
+    def tweak(d):
+        a = next(a for a in d["activities"] if a["activityId"] == d["run"])
+        a["activityType"] = {**a["activityType"], "typeKey": kind}
+        if metres:
+            a["distance"] = metres
+    return tweak
+
+
+def tile(answer, label):
+    return next((s["v"] for s in answer["stats"] if s["l"] == label), None)
+
+
+as_measured = opened("easy_run", tweak=treadmill()).run()
+w = opened("easy_run", tweak=treadmill(8800.0))
+fixed = w.run()
+secs = as_measured["seconds"]
+check("not corrected: the laps' own distance", tile(as_measured, "km") == "8.0", as_measured["stats"])
+check("corrected: the distance and pace are Garmin's total, over the same time and heart rate",
+      tile(fixed, "km") == "8.8" and tile(fixed, "/km avg") == analysis.pace(secs / 8.8)
+      and fixed["seconds"] == secs and tile(fixed, "bpm avg") == tile(as_measured, "bpm avg"), fixed["stats"])
+check("corrected: the kilometres add up to it, each its own pace, in the same total time",
+      len(fixed["splits"]) == 9 and fixed["splits"][-1]["km"] == "0.8"
+      and sum(s["seconds"] for s in fixed["splits"]) == secs, fixed["splits"])
+check("corrected: the comparison with a month ago is made at the corrected pace",
+      analysis.pace(secs / 8.8) in fixed["easy_trend"]["text"] and fixed["easy_trend"] != as_measured["easy_trend"], fixed["easy_trend"])
+kept = w.garmin.acts[w.data["run"]]["laps"]
+check("Garmin's own answers are left as they were, and a second look says the same",
+      sum(l["distance"] for l in kept) == 8000.0 and w.run()["stats"] == fixed["stats"])
+nd = w.native()
+check("the phone app's run says the same", nd.json()["detail"]["stats"] == fixed["stats"], nd.text[:200])
+check("an outdoor run is never rescaled",
+      tile(opened("easy_run", tweak=treadmill(8800.0, "running")).run(), "km") == "8.0")
+check("a total too far from the laps to be a correction is left alone",
+      tile(opened("easy_run", tweak=treadmill(20000.0)).run(), "km") == "8.0")
+w = opened("easy_run", tweak=treadmill(8800.0))
+today_line = w.client.get("/app/api/today", headers=w.auth).json().get("done_today") or {}
+check("Today's line has the corrected distance", "8.8 km" in str(today_line.get("line")), today_line)
+connected = session_mod.GarminSession()
+connected._client = w.garmin
+bound = session_mod.use_session(connected)
+told = asyncio.run(server_mod._activity_details(w.data["run"]))
+session_mod._current_session.reset(bound)
+check("what Claude and the Coach read agrees with itself: the total, the laps and the reps",
+      told["summary"]["distance_km"] == 8.8 and abs(sum(l["distance_km"] for l in told["splits"]) - 8.8) < 0.05
+      and told.get("reps", {}).get("total_km", 8.8) == 8.8, {k: told.get(k) for k in ("summary", "reps", "splits")})
+raw = {"lapDTOs": [{"distance": 1000.0, "duration": 300.0, "averageSpeed": 3.33}]}
+check("a run known by its list distance: scaled without a position, left alone with one",
+      calibrated.listed_laps(raw, 1.1)["lapDTOs"][0]["distance"] == 1100.0
+      and calibrated.listed_laps({"lapDTOs": [{**raw["lapDTOs"][0], "startLatitude": 51.5}]}, 1.1)["lapDTOs"][0]["distance"] == 1000.0
+      and raw["lapDTOs"][0]["distance"] == 1000.0)
+check("a session saved as several recordings: its main run's own distance, not the total",
+      calibrated.row_km({"activity_id": 1, "actual_km": 10.0, "match": {"runs": [
+          {"activity_id": 1, "km": 8.0}, {"activity_id": 2, "km": 2.0}]}}) == 8.0)
 
 print("Garmin reads: no more than the web app's own")
 w = opened("sharpener_4x1km")

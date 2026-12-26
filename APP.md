@@ -76,6 +76,8 @@ only knows the API below.
 - `garmin_mcp/analysis.py`: planned against run for one session, worked out
   from the raw laps and the workout's steps. No model, so the same run always
   gets the same verdict, and every number comes from the same laps so they add up.
+  A treadmill run corrected in Garmin (Calibrate & Save, or an edited distance) has only its
+  total changed there: `garmin_mcp/calibrated.py` scales the laps and recording to it first.
 - `garmin_mcp/run_detail.py` and `run_view.py`: the run screen's one analysis,
   read by the web app and the phone app alike (see "The run screen's
   analysis").
