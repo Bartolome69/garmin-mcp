@@ -174,8 +174,6 @@ export type FakeCoachOptions = {
   hold?: boolean;
   /** No answer at all for the thread (offline on open). */
   offlineThread?: boolean;
-  /** /new fails (offline): the thread stays on the server. */
-  clearFails?: boolean;
   /** The paces the Coach builds workouts with: the runner's, as the server would. Default: a 10K of 45:00. */
   efforts?: Efforts;
   /** What the coach knows at the start (You's list). */
@@ -215,7 +213,6 @@ export class FakeCoach implements CoachApi {
   memoryOffline: boolean;
   /** Every line sent to /memory/add: [text, kind, moved]. */
   added: [string, MemoryKind | null, boolean][] = [];
-  cleared = 0;
   /** How runs felt (Dec 18), by run, and every save: [run, level, note, where]. */
   feels = new Map<string, RunFeel>();
   feelSaves: [string, FeelLevel, string, 'run' | 'coach'][] = [];
@@ -225,7 +222,6 @@ export class FakeCoach implements CoachApi {
   private hold: boolean;
   private releases: (() => void)[] = [];
   offlineThread: boolean;
-  clearFails: boolean;
   private found: Efforts;
 
   constructor(o: FakeCoachOptions = {}) {
@@ -234,7 +230,6 @@ export class FakeCoach implements CoachApi {
     this.failures = [...(o.failures ?? [])];
     this.hold = !!o.hold;
     this.offlineThread = !!o.offlineThread;
-    this.clearFails = !!o.clearFails;
     this.found = o.efforts ?? defaultEfforts();
     this.known = [...(o.known ?? [])];
     this.memoryOffline = !!o.memoryOffline;
@@ -392,12 +387,6 @@ export class FakeCoach implements CoachApi {
     const said = /“(.+)”/.exec(m.text)?.[1];
     if (m.tool === 'update_coach_notes' && said) this.known.push({ id: `k${this.nextId++}`, text: said, kind: null });
     return { status: 'done', message: 'Done, and I checked it.' };
-  }
-
-  async clear() {
-    if (this.clearFails) throw new Offline();
-    this.cleared += 1;
-    this.messages = [];
   }
 }
 

@@ -1,7 +1,7 @@
 // Buttons (design system): one shape, the 44 pill. primary is the red pill, the one main action of a screen or sheet
 // ("Ask the coach"), white words; inverse is the ink pill with ground words, for the other main actions ("See the
 // session", "Send"); secondary is a 1 px outline in the button grey; danger is the destructive fill, for an action that
-// cannot be undone ("Clear conversation", "Clear memory") or removes something ("Remove from watch"), never a primary.
+// cannot be undone ("Clear memory") or removes something ("Remove from watch"), never a primary.
 // A screen has at most one red pill.
 // All are at least 44 pt / 48 dp tall. A screen behind an open sheet passes brand={false}
 // (the prop means "has its fill").

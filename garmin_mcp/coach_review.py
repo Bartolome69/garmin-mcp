@@ -174,7 +174,7 @@ def detect(text: str, ask: Mapping[str, Any] | None, starter: bool) -> ReviewAsk
         return ReviewAsk(None, None, "text") if text == LAST_RUN_STARTER else None
     if ask:
         ctx = ask.get("context") or {}
-        if run_id(ctx.get("activity_id")) is not None:
+        if run_id(ctx.get("activity_id")) is not None and ask.get("review") is not False:
             day = None
             try:
                 day = date.fromisoformat(str(ctx.get("date")))

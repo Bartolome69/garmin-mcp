@@ -349,7 +349,7 @@ signed-in person (never a self-hosted `local` runner). Code in
   or `error`), `POST /app/api/chat/action` (`confirm` or `decline` one proposed
   change, `undo` one made straight away), `POST /app/api/chat/feedback` (`up` or `down`), `POST
   /app/api/chat/new` (a fresh thread; the old one is kept, anything it still
-  proposes expires).
+  proposes expires; no longer offered in either app since Dec 26).
 - **Reads** are the MCP tool functions themselves (`server.get_plan`,
   `get_activities`, `get_readiness`, `get_sleep_data`...), offered to the model
   with the MCP tools' own descriptions and schemas. Nothing is registered as a

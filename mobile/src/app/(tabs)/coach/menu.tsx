@@ -5,7 +5,7 @@ import { useMemory } from '../../../features/coach/MemoryProvider';
 import { shownCount } from '../../../features/coach/memory';
 import { MenuSheet } from '../../../features/coach/Sheets';
 
-// The ⋯ menu: search, filter by run or session, memory, clear (build prompt, section 5.10).
+// The ⋯ menu: search, filter by run or session, memory (build prompt, section 5.10; clearing went Dec 26).
 export default function CoachMenu() {
   const coach = useCoach();
   const memory = useMemory();
@@ -15,7 +15,6 @@ export default function CoachMenu() {
       search: () => { coach.setFilter(null); coach.setSearching(true); router.back(); },
       filter: () => router.replace('/coach/filter'),
       memory: () => { router.back(); router.push('/you/memory'); },
-      clear: () => router.replace('/coach/clear'),
       close: () => router.back(),
     }} />
   );

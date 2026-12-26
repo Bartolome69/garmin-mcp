@@ -1,6 +1,6 @@
 // The Coach tab (design N08): one conversation under an in-content header (the 28 title
-// "Coach" alone, like Plan and You (Dec 6), a secondary "New conversation" pill and a
-// small More button for search, filter, memory and clear). Messages are words only: the coach's
+// "Coach" alone, like Plan and You (Dec 6), and a small More button for search, filter and
+// memory). It opens on the latest message, with the days before above it (Dec 26). Messages are words only: the coach's
 // replies are plain 15 pt text on the background (no card, no border, no chart, no source chips),
 // the runner's own words a bordered bubble on the right. When a reply is about a run or a session,
 // a plain link under it opens Run detail or Session detail. Thumbs are plain 44 pt icons. A proposed
@@ -70,16 +70,13 @@ export type CoachActions = {
   /** Finish a proposal in Plan (inPlanFor says where and what to do there). */
   inPlan: (m: CoachMessage) => void;
   resend: (opId: string) => void;
-  showEarlier: () => void;
   editMemory: (id: string) => void;
   retryLoad: () => void;
   endSearch: () => void;
   clearFilter: () => void;
   /** A link under a reply: Run detail or Session detail. */
   openLink: (link: CoachLink) => void;
-  /** The header's "New conversation" pill (the clear confirm, which asks first). */
-  newConversation: () => void;
-  /** The header's More button: search, filter, memory, clear. */
+  /** The header's More button: search, filter, memory. */
   more: () => void;
   /** A handoff's button (Dec 8): the plan builder, or Claude or ChatGPT (their link, or the connect guide). */
   handoff?: (m: CoachMessage, target: HandoffTarget) => void;
@@ -216,7 +213,7 @@ const sameCard = (a: CardState, b: CardState) => a.proposal === b.proposal && a.
   && a.batch?.state === b.batch?.state && a.batch?.at === b.batch?.at && a.batch?.error === b.batch?.error && a.batch?.opId === b.batch?.opId;
 const NO_CARD: CardState = { proposal: null, canReview: false, batch: null };
 
-const rowKey = (r: ThreadRow, i: number) => (r.kind === 'message' ? r.m.id : r.kind === 'earlier' ? 'earlier' : `day-${r.label}-${i}`);
+const rowKey = (r: ThreadRow, i: number) => (r.kind === 'message' ? r.m.id : `day-${r.label}-${i}`);
 
 /** A proposal's action as a text link; the test id keeps the button's name the flows already press. */
 const Act = ({ label, onPress }: { label: string; onPress: () => void }) => <TextLink label={label} testID={`button-${label}`} onPress={onPress} />;
@@ -393,9 +390,7 @@ function Banner({ testID, children, onPress, label }: { testID: string; children
 }
 
 /**
- * The in-content header: caps label, 28 title, the "New conversation" pill and More. The label and title take what the
- * pill leaves (the label wraps onto two lines at 390 pt, as drawn); when even that is too narrow (360 pt at large text)
- * the pill and More wrap under the title. Nothing is cut and nothing sits on anything else.
+ * The in-content header: the title and More. There is one conversation, so nothing here starts another or clears it (Dec 26).
  */
 function Header({ actions, top }: { actions: CoachActions; top: number }) {
   const { colors } = useTheme();
@@ -406,7 +401,6 @@ function Header({ actions, top }: { actions: CoachActions; top: number }) {
           <Text variant="t34" accessibilityRole="header">Coach</Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1, marginLeft: 'auto' }}>
-          <Button label="New conversation" testID="coach-new" small onPress={actions.newConversation} style={{ borderRadius: 999, flexShrink: 1 }} />
           <IconButton icon="more" label="Conversation options" testID="coach-more" onPress={actions.more} />
         </View>
       </View>
@@ -473,8 +467,14 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
 
   // Stay on the newest message while the runner is there: as replies stream in, and when the
   // keyboard shrinks the list. Scrolling up to read stops it until they're back at the end.
+  // Only moving up stops it: while a long thread is laid out, the list also reports a position that is short of the end
+  // because the end moved, and taking that for the runner's would leave the Coach open part way up.
   const pinned = useRef(true);
+  const lastY = useRef(0);
   const toEnd = useCallback(() => { if (pinned.current && !searching && !filter) list.current?.scrollToEnd?.({ animated: false }); }, [searching, filter]);
+
+  // Opened with a question about a run or a session, or a draft: back to the end, where it will be asked.
+  useEffect(() => { if (context || draft) { pinned.current = true; toEnd(); } }, [context, draft, toEnd]);
 
   const submit = (words: string, starter = false) => {
     if (!words.trim() || streaming || blocked) return;
@@ -486,16 +486,6 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
   const asking = streaming || searching || filter ? null : askingReply(rows);
 
   const renderRow = ({ item: r }: { item: ThreadRow }) => {
-    if (r.kind === 'earlier') {
-      return (
-        <Pressable testID="coach-earlier" accessibilityRole="button" accessibilityLabel={`${r.label}. Show`} onPress={actions.showEarlier}
-          style={{ minHeight: MIN_TOUCH, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 8, paddingHorizontal: 12,
-            borderRadius: 999, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line }}>
-          <Text variant="t12" tone="muted">{r.label}</Text>
-          <Text variant="t12" weight="semibold" style={{ fontWeight: '600' }}>Show</Text>
-        </Pressable>
-      );
-    }
     if (r.kind === 'day') return <Text testID="coach-day" variant="label" accessibilityRole="header" style={{ alignSelf: 'center', paddingVertical: 4 }} numeric>{r.label}</Text>;
     const m = r.m;
     if (m.role === 'user') return <Question m={m} actions={actions} blocked={blocked} />;
@@ -578,11 +568,15 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
         ListHeaderComponent={top ?? undefined} ListFooterComponent={footer ?? undefined} style={{ flex: 1 }}
         contentContainerStyle={{ ...READABLE, ...pad, paddingVertical: 16, gap: 16 }}
         keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled"
-        initialNumToRender={20} windowSize={11} removeClippedSubviews={false}
+        // Every row at once (the server sends at most 100): the end is then known, so the Coach opens on the latest message.
+        initialNumToRender={Math.max(20, rows.length)} windowSize={11} removeClippedSubviews={false}
         onContentSizeChange={toEnd} onLayout={toEnd}
         onScroll={(e) => {
           const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-          pinned.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - 48;
+          const atEnd = contentOffset.y + layoutMeasurement.height >= contentSize.height - 48;
+          if (atEnd) pinned.current = true;
+          else if (contentOffset.y < lastY.current) pinned.current = false;
+          lastY.current = contentOffset.y;
         }}
         scrollEventThrottle={64} />
 

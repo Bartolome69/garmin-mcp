@@ -116,6 +116,7 @@ describe('12. Coach on', () => {
     await fireEvent.press(within(await screen.findByTestId('coach-ask')).getByTestId('button-Ask the coach'));
     expect(await screen.findByTestId('coach')).toBeTruthy();
     expect(screen.getByTestId('composer').props.value).toBe('How did my run on Wed 25 Nov (Sharpener 4 × 1 km) go against the plan?');
-    expect(screen.getByTestId('context-tag').props.accessibilityLabel).toBe('About · Wed 25 · Sharpener 4 × 1 km');
+    // The composer's tag comes last: the questions above keep theirs.
+    expect(screen.getAllByTestId('context-tag').pop()!.props.accessibilityLabel).toBe('About · Wed 25 · Sharpener 4 × 1 km');
   });
 });

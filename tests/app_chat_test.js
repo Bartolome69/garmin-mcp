@@ -101,7 +101,7 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
     await page.waitForTimeout(600);
     check("the screen is called Coach, and nothing on it says Chat", (await page.textContent("h1.headline")).trim() === "Coach"
       && !(await page.textContent(".chat-wrap")).includes("Chat")
-      && (await page.textContent("#chat-new")).trim() === "New conversation", await page.textContent(".chat-wrap > .section-head"));
+      && !(await page.textContent(".chat-wrap")).includes("New conversation"), await page.textContent(".chat-wrap > .section-head"));
     const chips = await page.$$eval("[data-starter]", (b) => b.map((x) => x.textContent.trim()));
     check("an empty thread shows the starter chips", chips.join("|") === STARTERS.join("|"), chips);
     await page.screenshot({ path: path.join(SHOTS, "chat-empty.png") });
@@ -261,6 +261,27 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
     await page.press("#chat-input", "Enter");
     await page.waitForSelector("[data-act=undo]", { timeout: 9000 }).catch(() => {});
     check("a cut-off stream still ends with how the change went", (await page.$$("[data-act=undo]")).length === 1, await page.innerText("#chat-log"));
+    check("no page threw an error", !errors.length, errors);
+    await ctx.close();
+  }
+
+  // One running conversation (Dec 26): it opens on the last message with the days before above it, and nothing
+  // on the screen starts another or clears it.
+  console.log("one conversation: opens at the end, with no way to start another or clear it");
+  {
+    const day = 86400, start = Math.floor(Date.now() / 1000) - 4 * day;
+    const history = Array.from({ length: 40 }, (_, i) => ({ id: i + 1, role: i % 2 ? "assistant" : "user", status: i % 2 ? "done" : "sent",
+      text: `Message ${i + 1}. An invented line long enough to wrap on a phone, so the thread is taller than the screen.`, at: start + Math.floor(i / 10) * day + i }));
+    const { ctx, page, errors } = await open(browser, { chat: true, history });
+    await page.goto("http://localhost/app/#/plan");
+    await page.waitForTimeout(1000);
+    await page.click("#tabs a[href='#/chat']");
+    await page.waitForTimeout(700);
+    check("every day is there, none folded away", (await page.$$("#chat-log .msg")).length === 40 && (await page.$$(".chat-day")).length === 4, await page.$$eval(".chat-day", (d) => d.map((x) => x.textContent)));
+    const seenLast = () => page.evaluate(() => { const b = [...document.querySelectorAll("#chat-log .msg")].pop().getBoundingClientRect(); return b.top < innerHeight && b.bottom > 0; });
+    check("it opens on the latest message", await seenLast());
+    await page.screenshot({ path: path.join(SHOTS, "chat-one-thread.png") });
+    check("nothing clears it or starts another", !/clear|new conversation/i.test(await page.textContent(".chat-wrap")) && (await page.$$(".section-head button")).length === 0);
     check("no page threw an error", !errors.length, errors);
     await ctx.close();
   }
