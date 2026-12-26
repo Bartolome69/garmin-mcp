@@ -29,10 +29,11 @@ os.environ.setdefault("GARMIN_MCP_TOOLS_V2", "all")
 import tests.app_test as base  # noqa: E402  (the demo account, its store and the clock set to a Monday)
 import time_machine  # noqa: E402
 
-from garmin_mcp import app as app_routes, server, session as session_mod, store, training_plan  # noqa: E402
+from garmin_mcp import app as app_routes, native, server, session as session_mod, store, training_plan  # noqa: E402
 from starlette.testclient import TestClient  # noqa: E402
 
 check, failures = base.check, base.failures
+PERSON = store.email_fingerprint("replace@example.test")
 
 
 def _client_auth(email: str) -> dict[str, str]:
@@ -84,6 +85,40 @@ def _send(client, auth, answers) -> dict:
             break
         time.sleep(0.1)
     return status
+
+
+def native_plan_checks(client, auth, answers, monday) -> None:
+    """Dec 26: the native app's first-run plan is kept on the server and sent a week at a time. A plan from
+    the full builder has to take over from it, not sit beside its unsent weeks."""
+    v1 = "/app/api/v1/"
+    found = client.post(v1 + "onboarding/import", headers=auth, json={}).json()
+    race = (monday + timedelta(weeks=14, days=6)).isoformat()
+    made = client.post(v1 + "onboarding/plan", headers=auth, json={
+        "answers": found.get("answers"), "basis": found.get("basis"),
+        "goal": {"kind": "race", "name": "Spring half", "date": race, "km": 21.0975, "target": None}})
+    check("the first-run plan is made and kept", made.status_code == 200, made.text[:200])
+    label = store.native_plan(PERSON)["label"]
+    starts = monday + timedelta(days=21)
+
+    def kept_weeks() -> list[str]:
+        plan = client.get(v1 + "plan", headers=auth).json()
+        return [d["date"] for w in plan["weeks"] for d in w["days"] for s in d["sessions"]
+                if s["id"].startswith((f"p{label}-", "ob-"))]
+
+    before = kept_weeks()
+    check("its unsent weeks are on native Plan", any(d >= starts.isoformat() for d in before), str(before))
+    app_routes._SENDS.clear()
+    app_routes._BUILD_INPUTS.clear()
+    status = _send(client, auth, {**answers, "start": starts.isoformat()})
+    check("a plan from the builder starts later", status.get("state") == "done", str(status))
+    after = kept_weeks()
+    check("the first-run plan keeps the weeks before it, and none from its start",
+          after and all(d < starts.isoformat() for d in after), str(after))
+    plan = client.get(v1 + "plan", headers=auth).json()
+    check("and it no longer leads", (plan.get("summary") or {}).get("name") != made.json()["plan"]["name"], str(plan.get("summary"))[:200])
+    held = store.native_plan(PERSON)
+    check("once the new plan has begun, the first-run plan is over",
+          native._still_running(held, starts - timedelta(days=1)) is held and native._still_running(held, starts) is None)
 
 
 def cut_short_checks() -> None:
@@ -157,6 +192,7 @@ def main() -> int:
             check("and is counted as not built",
                   built and built[0]["properties"].get("ok") is False
                   and built[0]["properties"].get("reason") == "needs answer", str(built))
+            native_plan_checks(client, auth, answers, monday)
     finally:
         traveller.stop()
         os.environ.pop("GARMIN_MCP_PREVIEW", None)

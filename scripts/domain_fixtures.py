@@ -34,6 +34,7 @@ from datetime import timezone  # noqa: E402
 from zoneinfo import ZoneInfo  # noqa: E402
 
 from garmin_mcp.purpose import purpose  # noqa: E402
+from garmin_mcp import plan_builder  # noqa: E402
 from garmin_mcp.domain import adjust, backtoback, coach_guard, connections, dedupe, onboarding, paces, plan_frame, postrun, proposal  # noqa: E402
 from garmin_mcp.domain import workout as workout_rules  # noqa: E402
 from garmin_mcp.domain.model import Activity, finish_time, mmss  # noqa: E402
@@ -647,6 +648,49 @@ def sample_plan_case() -> dict:
     }
 
 
+def builder_case() -> dict:
+    """What the plan builder's screens are given in sample data: an invented runner's numbers and races
+    (GET /app/api/build), and the answer for each Monday the plan could start (POST /app/api/build/plan),
+    from the real engine. The two routes in garmin_mcp/app.py wrap the same calls."""
+    def said(d: date) -> str:
+        return f"{plan_builder.DAY_NAMES[d.weekday()][:3]} {d.day} {d:%b}"
+
+    monday = plan_builder.first_monday(TODAY)
+    races = [{"id": "g0", "key": "g0", "name": "Riverside 10K", "date": day(8 * 7 + 6).isoformat(), "km": 10.0, "meta": "10 km", "tier": "B"},
+             {"id": "g1", "key": "g1", "name": "Harbour Half", "date": day(15 * 7 + 6).isoformat(), "km": 21.1,
+              "meta": "Half marathon · Garmin's main race", "tier": "A"}]
+    fit = plan_builder.Fitness(predictions={"5k": 1450, "10k": 3030, "half": 6750, "marathon": 14250}, threshold_pace=302, threshold_hr=168,
+                               recent_race=None)
+    usual = (1, 3, 5, 6)
+    raw = {"avg_km": 32, "longest_km": 14, "level": "regular", "days": 4, "out": [], "long_day": 6, "amount": "build", "injury": "none",
+           "style": "balanced", "goal_time": None, "races": races}
+    first = plan_builder.Answers.from_json(raw)
+    goal = plan_builder.goal_race(first)
+    options = []
+    for d in plan_builder.start_options(first, TODAY, monday)[:6]:
+        weeks = (goal.day - d).days // 7 + 1
+        options.append({"date": d.isoformat(), "said": said(d), "note": f"{weeks} weeks, to {said(goal.day)}"})
+    plans = {}
+    for o in options:
+        a = plan_builder.Answers.from_json({**raw, "start": o["date"]})
+        plans[o["date"]] = {"amounts": plan_builder.amounts(a, plan_builder.shape(a, TODAY, monday), fit),
+                            "preview": plan_builder.preview(a, fit, TODAY, monday, usual, None)}
+    return {
+        "inputs": {
+            "avg_km": 32, "longest_km": 14, "longest_on": said(day(-1)),
+            "bars": [{"l": f"{d.day} {d:%b}".upper(), "v": v} for d, v in ((day(-7 * (4 - i)), v) for i, v in enumerate((29, 34, 31, 34)))],
+            "days": 4, "level": "regular", "level_line": "Most weeks, for over a year",
+            "predictions": [{"l": "5K", "v": "24:10"}, {"l": "10K", "v": "50:30"}, {"l": "Half", "v": "1:52:30"}, {"l": "Marathon", "v": "3:57:30"}],
+            "races": races, "usual_days": list(usual), "long_day": 6, "faster_ok": True, "starts": monday.isoformat(),
+            "window": {"from": monday.isoformat(), "to": (TODAY + timedelta(weeks=30)).isoformat(), "said": None}, "today": TODAY.isoformat()},
+        "chips": [c["time"] for c in plan_builder.goal_chips(goal.dist, goal.km, fit)],
+        "verdicts": {c["time"]: plan_builder.goal_verdict(plan_builder.goal_secs(c["time"], goal.dist), goal.dist, goal.km, fit)
+                     for c in plan_builder.goal_chips(goal.dist, goal.km, fit)},
+        "picked": plan_builder.pick_style(plan_builder.Answers.from_json({**raw, "style": "pick"}), fit)[1],
+        "options": options, "plans": plans,
+    }
+
+
 def plan_surfaces_case() -> dict:
     """One plan, and the plan object each surface gives for it: the reveal on the day it's made,
     then Plan (Block and Trends) and Today on later days. Apart from the week they're asked in, all equal."""
@@ -777,11 +821,11 @@ FILES = {"paces.json": paces_cases, "backtoback.json": backtoback_cases, "propos
          "postrun.json": postrun_cases, "connections.json": connections_cases, "dedupe.json": dedupe_cases,
          "onboarding.json": onboarding_cases, "coach_replies.json": coach_reply_cases, "times.json": times_cases,
          "workouts.json": workout_cases, "sample_plan.json": sample_plan_case, "plan_surfaces.json": plan_surfaces_case,
-         "plan_frames.json": plan_frames_case}
+         "plan_frames.json": plan_frames_case, "builder.json": builder_case}
 # The fixtures that hold the persona's dates: each says the Monday they're counted from and the
 # persona's today, so the app can move them to the phone's current week.
 ANCHORED = ("backtoback.json", "proposals.json", "postrun.json", "connections.json", "dedupe.json", "onboarding.json",
-            "plan_surfaces.json")
+            "plan_surfaces.json", "builder.json")
 # The app's development build reads its own copy: Metro bundles only what's inside mobile/.
 # A checkout without the app (the server branch before the native app lands) checks the
 # server's fixtures only.
@@ -792,7 +836,8 @@ COPIES = {"proposals.json": ROOT / "mobile" / "src" / "features" / "watch" / "pr
           "onboarding.json": ROOT / "mobile" / "src" / "features" / "onboarding" / "onboarding.fixture.json",
           "coach_replies.json": ROOT / "mobile" / "src" / "domain" / "replies.fixture.json",
           "sample_plan.json": ROOT / "mobile" / "src" / "features" / "sample" / "plan.fixture.json",
-          "plan_frames.json": ROOT / "mobile" / "src" / "features" / "plan" / "planFrames.fixture.json"}
+          "plan_frames.json": ROOT / "mobile" / "src" / "features" / "plan" / "planFrames.fixture.json",
+          "builder.json": ROOT / "mobile" / "src" / "features" / "planBuilder" / "builder.fixture.json"}
 
 
 def main(argv: list[str]) -> int:

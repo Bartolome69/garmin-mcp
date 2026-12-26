@@ -1,0 +1,31 @@
+# Build · races · ios
+# /build/2
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+progressbar "Step 2 of 7" = 2 of 7
+header "Your races"
+text "From your Garmin calendar. Mark one A: that’s the goal."
+group "Riverside 10K, 21 MAR, 10 km"
+radio "Riverside 10K, A race"
+radio "Riverside 10K, B race" [selected]
+radio "Riverside 10K, C race"
+group "Harbour Half, 9 MAY, Half marathon · Garmin's main race"
+radio "Harbour Half, A race" [selected]
+radio "Harbour Half, B race"
+radio "Harbour Half, C race"
+text "A: the goal. B: matters, gets a short taper. C: for fun, run through it."
+button "Add a race"
+header "Goal time for Harbour Half"
+text "Optional"
+radio "Goal time 1:52"
+radio "Goal time 1:48"
+radio "Goal time 1:42"
+radio "No time" [selected]
+button "No race in mind"
+button "Looks right"

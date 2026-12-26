@@ -86,6 +86,8 @@ import YouLayout from './app/(tabs)/you/_layout';
 import YouIndex from './app/(tabs)/you/index';
 import YouTrouble from './app/(tabs)/you/trouble';
 import OnboardingLayout from './app/onboarding/_layout';
+import BuildLayout from './app/build/_layout';
+import BuildStart from './app/build/index';
 import OnboardingGoal from './app/onboarding/goal';
 import OnboardingIndex from './app/onboarding/index';
 import OnboardingLanded from './app/onboarding/landed';
@@ -102,6 +104,8 @@ import type { Db } from './db/types';
 import { NOTIFICATIONS_KEY, ONBOARDED_KEY } from './features/onboarding/OnboardingProvider';
 import { localToday } from './data/today';
 import { addDays } from './domain/format';
+import { ApiError } from './api/errors';
+import { builderSource, sampleSource } from './features/planBuilder/source';
 import { CASES } from './features/onboarding/source';
 import { memoryStore } from './features/watch/store';
 import { FakeGarmin, type Outcome } from './features/watch/transport';
@@ -130,6 +134,7 @@ function app(db: Db, garmin: FakeGarmin, flags: Flags = DEFAULT_FLAGS) {
   return {
     _layout: () => <Root />,
     index: Index,
+    'build/_layout': BuildLayout, 'build/index': BuildStart,
     'onboarding/_layout': OnboardingLayout, 'onboarding/index': OnboardingIndex, 'onboarding/try': OnboardingTry,
     'onboarding/goal': OnboardingGoal, 'onboarding/paces': OnboardingPaces, 'onboarding/questions': OnboardingQuestions,
     'onboarding/result': OnboardingResult, 'onboarding/reveal': OnboardingReveal, 'onboarding/landed': OnboardingLanded,
@@ -577,7 +582,11 @@ describe('3. The other ways through', () => {
   });
 });
 
-describe('4. Plan\'s "Create a plan"', () => {
+describe('4. Plan\'s "Create a plan", on a server without the plan builder (src/planBuilder.flows.test.tsx has the builder)', () => {
+  const real = builderSource.current;
+  beforeEach(() => { builderSource.current = () => ({ ...sampleSource, inputs: async () => { throw new ApiError('Not found', 404, false); } }); });
+  afterEach(() => { builderSource.current = real; });
+
   it('starts the steps, with Cancel back to Plan', async () => {
     mockEmptyPlan = true;
     await kv(db).set(ONBOARDED_KEY, true);

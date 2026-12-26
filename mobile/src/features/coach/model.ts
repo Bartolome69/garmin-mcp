@@ -138,13 +138,10 @@ export type Handoff = {
 export type HandoffTarget = 'plan_builder' | 'llm';
 
 /** Where Build it in Plan goes: the plan builder's goal step, with the race filled in as far as the message said. */
-export function handoffRoute(h: Handoff): { pathname: '/onboarding/goal'; params: Record<string, string> } {
-  const p = h.prefill ?? {};
-  const params: Record<string, string> = { from: 'plan', coach: '1' };
-  if (p.name) params.race_name = p.name;
-  if (p.km) params.race_km = String(p.dist === 'marathon' ? 42.195 : p.dist === 'half' ? 21.0975 : p.km);
-  if (p.date) params.race_date = p.date;
-  return { pathname: '/onboarding/goal', params };
+export function handoffRoute(h: Handoff): { pathname: '/build'; params: Record<string, string> } {
+  const { dist, date, month, name } = h.prefill ?? {};
+  const said = Object.fromEntries(Object.entries({ dist, date, month, name }).filter((e): e is [string, string] => !!e[1]));
+  return { pathname: '/build', params: { from: 'coach', coach: '1', ...(h.primary.replace ? { replace: '1' } : {}), ...said } };
 }
 
 /** A message as the server's GET /app/api/chat sends it (chat_pilot._view), plus what the v1 adds. */

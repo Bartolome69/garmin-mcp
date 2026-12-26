@@ -1,0 +1,23 @@
+# Build · add a race · ios
+# /build/race
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0 (behind the sheet: 0 on 1 screen)
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Add a race"
+text "Name"
+textfield "Name"
+text "Date"
+textfield "Date"
+text "Type it like 14 Mar 2027."
+header "Distance"
+tab "5K"
+tab "10K" [selected]
+tab "Half"
+tab "Marathon"
+tab "Ultra"
+button "Add it"

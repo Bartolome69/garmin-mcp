@@ -1,0 +1,22 @@
+# Build · no race · android
+# /build/2c
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+progressbar "Step 2 of 7" = 2 of 7
+header "No race? Pick a goal"
+text "The plan runs 12 weeks, then you can plan the next."
+radio "Get faster at a distance. Sharper sessions aimed at one distance." [selected]
+radio "Build a base. More easy running, ready for a race plan later."
+radio "General fitness. A steady mix, about the same each week."
+header "Which distance"
+tab "5K"
+tab "10K"
+tab "Half" [selected]
+tab "Marathon"
+button "Continue"

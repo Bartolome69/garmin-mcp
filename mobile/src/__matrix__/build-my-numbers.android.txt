@@ -1,0 +1,27 @@
+# Build · my numbers · android
+# /build/numbers
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0 (behind the sheet: 0 on 1 screen)
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Adjust your numbers"
+text "Weekly average"
+text "Last 4 weeks"
+button "Weekly average, less"
+text "32 km" (live polite)
+button "Weekly average, more"
+text "Longest recent run"
+text "Last 6 weeks"
+button "Longest recent run, less"
+text "14 km" (live polite)
+button "Longest recent run, more"
+header "Running regularly for"
+radio "Under 6 months"
+radio "Up to 2 years" [selected]
+radio "2 years +"
+text "Only changes this plan. Garmin keeps its own numbers."
+button "Save"

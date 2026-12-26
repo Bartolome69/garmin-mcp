@@ -1,0 +1,17 @@
+# Build · how much · ios
+# /build/4
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+progressbar "Step 4 of 7" = 4 of 7
+header "How much to build"
+text "You’re running 32 km a week. The line shows each option from now to its peak."
+radio "Keep around 32 km. Same as now. Enough to finish the half comfortably."
+radio "Build steadily to about 51 km, suggested. About 10% a week, with an easier week every fourth. Best fit for Harbour Half." [selected]
+radio "Build more, to about 57 km. For a faster time. More running on tired legs in the peak weeks."
+button "Continue"

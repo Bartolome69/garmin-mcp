@@ -1,0 +1,39 @@
+# Build · your plan · android
+# /build/7
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+progressbar "Step 7 of 7" = 7 of 7
+header "Your half plan"
+text "15 weeks · 25 Jan to 9 May · 4 days a week"
+button "Starts Mon 25 Jan. 15 weeks, to Sun 9 May. Change"
+text "Weekly distance"
+text "32 to 51 km"
+text "Peaks in week 13. Base 5 weeks · Build 5 · Peak 3 · Taper 2"
+image "Weekly distance over 15 weeks: 32 km in week 1, up to 51 km in week 13. You run 32 km a week now. Race weeks 8 and 15."
+text "Dashed line: you now, 32 km. Dot: race week. Tap a week."
+button "Previous week"
+group "Week 13 of 15 · Peak 19 Apr – 25 Apr" (live polite)
+button "Next week"
+text "51 km"
+text "+13 km on last week"
+group "Harder · Thu Half pace 3 × 3 km 14 km"
+group "Long · Sun Long run 20 km"
+group "Easy · Tue, Sat 2 easy runs 17 km"
+header "Why it looks like this"
+button "Races. Harbour Half is the goal. The Riverside 10K in week 8 gets a short taper, not a full one."
+button "Goal time. No goal time, so sessions are paced from Garmin's predictions."
+button "Days. 4 days a week, long run on Sunday, no day off."
+button "How much. Peaks at 51 km in week 11: about 10% a week from your 32 km, with an easier week every fourth."
+button "Long run. Long run tops out at 20 km: enough for a half, in 2 km steps from your 14 km."
+button "Injuries. None, so the build starts straight away."
+button "Style. Balanced: one harder day a week, paced from your 50:30 10K prediction."
+text "General guidance for healthy adults, not medical advice. If you’re unwell or pregnant, check with a doctor first."
+checkbox "I’m 18 or over" [checked]
+button "Put it on my Garmin"
+text "Nothing goes to your watch until you tap this."

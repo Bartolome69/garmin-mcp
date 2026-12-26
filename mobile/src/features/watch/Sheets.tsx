@@ -211,8 +211,10 @@ export function ConfirmSheet({ p, connection, onConfirm, onBack, problem = null 
 }
 
 /** Life happened: what changed, and since when. Nothing changes until you confirm. */
-export function LifeSheet({ today, busy, onSee, onRemove, removing = false, removeNote = null, brand = true }: {
+export function LifeSheet({ today, busy, onSee, onRebuild, onRemove, removing = false, removeNote = null, brand = true }: {
   today: string; busy: boolean; onSee: (reason: Reason, since: string) => void;
+  /** The plan builder, for a plan in this one's place. Nothing goes until it is sent from there. */
+  onRebuild?: () => void;
   /** Remove this plan (destructive, after a confirm): only when the server can remove the plan. */
   onRemove?: () => void;
   removing?: boolean;
@@ -277,6 +279,7 @@ export function LifeSheet({ today, busy, onSee, onRemove, removing = false, remo
       </View>
       <Button label={busy ? 'Working it out…' : 'See the new week'} kind="primary" brand={brand} disabled={busy || removing} onPress={() => onSee(reason, since)} />
       <Text variant="t12" tone="muted">{MEDICAL}</Text>
+      {onRebuild ? <Button label="Build a new plan instead" onPress={onRebuild} disabled={busy || removing} testID="plan-rebuild" /> : null}
       {onRemove ? <RemovePlanRow onPress={onRemove} removing={removing} /> : null}
       {removeNote ? <Text testID="remove-note" variant="t12" tone="muted">{removeNote}</Text> : null}
     </View>
