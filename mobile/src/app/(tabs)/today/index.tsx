@@ -13,6 +13,7 @@ import { updatingFor } from '../../../features/today/UpdatingBar';
 import { useTodayRun } from '../../../features/today/useTodayRun';
 import { useRunFeel } from '../../../features/coach/useRunFeel';
 import { TodayEmpty, TodayView, type TodayActions } from '../../../features/today/TodayView';
+import { RaceSlot } from '../../../features/today/RaceCard';
 import { fillProposal } from '../../../features/onboarding/week1';
 import { applyToToday } from '../../../features/watch/apply';
 import { useWatch } from '../../../features/watch/WatchProvider';
@@ -98,6 +99,9 @@ export default function TodayScreen() {
   const failedLabel = data?.session ? n100.failed.find((f) => f.day === data.session!.date)?.label ?? null : null;
   const not100Failed = useMemo(() => (failedLabel ? { label: failedLabel } : null), [failedLabel]);
 
+  // Kept the same element, so TodayView stays memoised.
+  const race = useMemo(() => <RaceSlot brand={focused} onBuild={(key) => router.push({ pathname: '/build', params: { from: 'race', race: key } })} />, [focused, router]);
+
   if (!data) return <TodayEmpty error={error} failure={today.failure} provider={today.provider} onRetry={refresh} />;
   return (
     <>
@@ -105,6 +109,7 @@ export default function TodayScreen() {
         vm={data}
         coach={flags.coach_enabled}
         note={note}
+        race={race}
         feel={feel}
         brand={focused}
         fontScale={fontScale}

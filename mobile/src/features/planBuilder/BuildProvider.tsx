@@ -12,13 +12,15 @@ import { useDb } from '../../db/DbContext';
 import { kv } from '../../db/kv';
 import { clearPlanCaches } from '../plan/removePlan';
 import {
-  ADULT_KEY, coachPrefill, distWord, DRAFT_KEY, freshAnswers, goalRace, outside, reconcile, sendable, startClock, stepNumber, tickClock, usableDraft,
+  ADULT_KEY, coachPrefill, distWord, DRAFT_KEY, freshAnswers, goalRace, outside, pickRace, reconcile, sendable, startClock, stepNumber, tickClock, usableDraft,
   type Answers, type CoachRace, type Draft, type Inputs, type PlanAnswer, type SendClock, type SendJob, type StepId,
 } from './model';
 import { builderSource } from './source';
 
 /** What the builder is opened with (its first screen's params). */
-export type OpenWith = { from?: string; replace?: string; coach?: string; dist?: string; date?: string; month?: string; name?: string };
+export type OpenWith = { from?: string; replace?: string; coach?: string; dist?: string; date?: string; month?: string; name?: string;
+  /** The calendar race it is for, by its key (Today's race card). */
+  race?: string };
 
 export type BuildContext = {
   /** null until the runner's numbers are in. */
@@ -89,7 +91,7 @@ export function BuildProvider({ children }: { children: ReactNode }) {
 
   const replace = opened?.replace === '1';
   const from = opened?.from || 'direct';
-  const home = from === 'today' ? '/today' as const : '/plan' as const;
+  const home = from === 'today' || from === 'race' ? '/today' as const : '/plan' as const;
   // The latest of what an answer coming back late is checked against.
   const now = useRef<{ inputs: Inputs | null; answers: Answers | null; step: StepId; ask: number; previewOf: string | null }>(
     { inputs: null, answers: null, step: '1', ask: 0, previewOf: null });
@@ -118,13 +120,15 @@ export function BuildProvider({ children }: { children: ReactNode }) {
       const again = w.replace === '1';
       const [i, draft, grown] = await Promise.all([builderSource.current().inputs(again),
         db ? kv(db).get<Draft>(DRAFT_KEY).catch(() => null) : null, db ? kv(db).get<boolean>(ADULT_KEY).catch(() => null) : null]);
-      const kept = usableDraft(draft, i, again, Date.now());
+      // Opened for one race: a plan of its own, not a draft of another.
+      const kept = w.race ? null : usableDraft(draft, i, again, Date.now());
       let a = kept ?? freshAnswers(i);
       if (w.coach === '1' && (w.dist || w.date || w.month)) {
         const said = coachPrefill(a, i, w, `u${Date.now()}`);
         a = said.answers;
         setCoachRace(said.ask);
       }
+      if (w.race) a = pickRace(a, i, w.race) ?? a;
       now.current.inputs = i;
       keepAdult(!!grown);
       setResumed(!!kept);

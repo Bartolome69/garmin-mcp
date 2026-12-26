@@ -252,6 +252,13 @@ export function coachPrefill(a: Answers, i: Inputs, said: { dist?: string; date?
   return { answers: a, ask: { name: said.name ?? '', dist, month: said.date?.slice(0, 7) ?? said.month ?? null } };
 }
 
+/** From Today's race card: that race is the goal, and any other main race becomes a build-up one. Null when it isn't on the calendar read. */
+export function pickRace(a: Answers, i: Inputs, key: string): Answers | null {
+  const hit = a.races.find((r) => r.key === key && !outside(r, i));
+  return hit ? settle({ ...a, open: false,
+    races: a.races.map((r) => (r.id === hit.id ? { ...r, tier: 'A' as const } : r.tier === 'A' ? { ...r, tier: 'B' as const } : r)) }, i, hit.id) : null;
+}
+
 // -- words ----------------------------------------------------------------------------------
 
 export const levelLine = (a: Answers, i: Inputs): string => (i.level === a.level && i.level_line ? i.level_line : LEVEL_LINES[a.level]);

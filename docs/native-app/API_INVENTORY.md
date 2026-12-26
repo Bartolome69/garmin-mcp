@@ -95,7 +95,7 @@ from the plan; `hard: {done, planned}` counts the web's hard sessions (no long r
 | POST | `/app/api/match` | `{action: session\|extra\|undo, activity_id, schedule_id?}` | `{message, watch_said?}`; `404` when match-v2 is off for the person | Run counted as… |
 | POST | `/app/api/partial` | `{choice: leave\|add\|skip\|reopen, schedule_id}` | `{message, watch_said?, undo?}` | After a partial run |
 | GET | `/app/api/race-prompt` | — | `{}` or a card: `key`, `case` (no_plan\|close\|after), `weeks_out`, `name`, `when`, `title`, `sub`, `facts[]`, `cta`, `row_sub`, `mode` (card\|row) | Today's race card |
-| POST | `/app/api/race-prompt` | `{key, action: cta\|snooze\|not_goal, case}` | `{message}` or `{ok}` | Race card buttons |
+| POST | `/app/api/race-prompt` | `{key, action: cta\|snooze\|not_goal, case}` | `{message}` or `{ok}` | Race card buttons (the native Today too, Dec 26: its button opens `/build?from=race&race=<key>`) |
 
 ## Plan and plan builder
 

@@ -2,7 +2,7 @@
 // tests render it on both platforms, Coach on and off, at 200%. In order: the header (caps label, the title in
 // 28, the watch's name), Done today (when the server sends today's run), the next session with the screen's one
 // primary ("See the session"), Readiness, This week.
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import { Platform, RefreshControl, ScrollView, View } from 'react-native';
 
 import type { Freshness } from '../../data/freshness';
@@ -61,12 +61,14 @@ export type TodayActions = {
 
 // Memoised: the screen keeps its props the same while nothing Today shows changed (a watch-queue
 // tick for another day's session, a refresh that brought the same day), so it doesn't redraw.
-export const TodayView = memo(function TodayView({ vm, coach = false, note = null, feel = null, brand, fontScale, fresh, error, actions, failure = null, provider = null, not100Failed = null, updating = null, topInset = 0, bottomInset = 0, os = Platform.OS }: {
+export const TodayView = memo(function TodayView({ vm, coach = false, note = null, race = null, feel = null, brand, fontScale, fresh, error, actions, failure = null, provider = null, not100Failed = null, updating = null, topInset = 0, bottomInset = 0, os = Platform.OS }: {
   vm: TodayVM;
   /** The Coach switch: with it on, the coach card (today's note and "Ask the coach"); off, nothing of the Coach's. */
   coach?: boolean;
   /** Today's coach note (coachNote.ts): after the Done today card once the run is read back, else under the session. */
   note?: CoachNote | null;
+  /** A race on the calendar that no plan covers (RaceCard.tsx), first under the header as on the web. */
+  race?: ReactNode;
   /** "How did that feel?" for today's run (Dec 18), inside the Done today card with the coach's take. Coach on only. */
   feel?: FeelProps | null;
   /** false while a sheet is open over Today */
@@ -120,6 +122,7 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
       {error && !updating ? (
         <Text variant="t12" tone="muted" testID="refresh-error">{`Couldn’t refresh just now. ${fresh?.label ?? ''}`.trim()}</Text>
       ) : null}
+      {race}
       {/* With the Coach on, the coach's take on today's run is part of its Done today card (Dec 18): one unit. */}
       {doneCard ? <DoneTodayCard done={vm.done!} onOpen={() => actions.openRun!(vm.done!.runId)}
         take={coach ? { text: note?.when === 'after' ? note.text : null, onAsk: actions.askCoach, feel } : null} /> : null}
