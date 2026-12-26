@@ -6050,12 +6050,13 @@ function chatLog() {
   return chips + items + error + proWaitCard();
 }
 
+// One running conversation (Dec 26): nothing here starts another or clears it. Messages go after 90 days, or with the
+// account (the privacy page).
 function drawChat() {
   document.body.dataset.screen = "chat";
   const typing = document.activeElement && document.activeElement.id === "chat-input";
   $("screen").innerHTML = `<div class="chat-wrap">
-    <header class="section-head" style="align-items:center"><h1 class="headline">Coach</h1>
-      <button type="button" class="pill" id="chat-new" style="height:36px;font-size:13.5px" ${CS.busy ? "disabled" : ""}>New conversation</button></header>
+    <header class="section-head" style="align-items:center"><h1 class="headline">Coach</h1></header>
     <div class="chat-log" id="chat-log">${chatLog()}</div>
     <form class="chat-bar" id="chat-form" autocomplete="off"><p class="chat-left meta" id="chat-left" ${proLeftText() ? "" : "hidden"}>${esc(proLeftText())}</p><div class="chat-bar-in">
       <textarea id="chat-input" class="field" rows="1" maxlength="2000" placeholder="Move a session, add a one-off, or check your data" aria-label="Message to Coach"></textarea>
@@ -6086,7 +6087,6 @@ function drawChat() {
     input.value = ""; CS.draft = ""; CS.ask = null; grow();
     chatSend(t, false, ask);
   };
-  $("chat-new").onclick = chatNew;
   $("chat-log").onclick = chatClick;
   feelWire($("chat-log"), drawLog);
   $("chat-log").oninput = chatReasonInput;
@@ -6111,9 +6111,8 @@ function drawLog() {
     if (!log) return;
     const near = chatNear();
     log.innerHTML = chatLog();
-    const send = $("chat-send"), fresh_ = $("chat-new");
+    const send = $("chat-send");
     if (send) { send.disabled = CS.busy; send.textContent = CS.busy ? "…" : "Send"; }
-    if (fresh_) fresh_.disabled = CS.busy;
     proLeftDraw();
     if (CS.paywall) proWire(log);
     if (near) scrollChat();
@@ -6759,15 +6758,6 @@ async function chatFeedback(id, value) {
     if (m.reasonOpen) { m.reasonDraft = ""; m.reasonCode = ""; }
     drawLog();
   } catch (e) { if (e instanceof SignedOut) return route(); m.feedback = before; drawLog(); toast(e.message); }
-}
-
-async function chatNew() {
-  if (CS.busy) return;
-  try {
-    await api("chat/new", { method: "POST", body: "{}", read: true });
-    CS.messages = []; CS.error = null;
-    drawChat();
-  } catch (e) { if (e instanceof SignedOut) return route(); toast(e.message); }
 }
 
 // -- routing ------------------------------------------------------------------

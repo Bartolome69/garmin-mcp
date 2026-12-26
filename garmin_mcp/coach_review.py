@@ -43,6 +43,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any, Iterable, Mapping, Sequence
 
+from . import calibrated
 from . import server as server_mod
 from . import training_plan
 from .domain import plan_frame
@@ -173,7 +174,7 @@ def detect(text: str, ask: Mapping[str, Any] | None, starter: bool) -> ReviewAsk
         return ReviewAsk(None, None, "text") if text == LAST_RUN_STARTER else None
     if ask:
         ctx = ask.get("context") or {}
-        if run_id(ctx.get("activity_id")) is not None:
+        if run_id(ctx.get("activity_id")) is not None and ask.get("review") is not False:
             day = None
             try:
                 day = date.fromisoformat(str(ctx.get("date")))
@@ -769,6 +770,7 @@ async def gather(rv: ReviewAsk, held: Held, *, person: str | None = None, today:
                 fetch.append(sid)
         for sid in fetch:
             jobs[f"s{sid}"] = _quiet(read_splits(sid), min(seconds, 3.0))
+        ran = {run_id(s["activity_id"]): calibrated.row_km(s) for s in sims}
     if jobs:
         done = dict(zip(jobs, await asyncio.gather(*jobs.values())))
         if _ok(done.get("workout")):
@@ -776,6 +778,7 @@ async def gather(rv: ReviewAsk, held: Held, *, person: str | None = None, today:
         for sid in fetch:
             laps = done.get(f"s{sid}")
             if _ok(laps):
+                laps = calibrated.listed_laps(laps, ran.get(sid))
                 # Read fine: its summary, or an empty one when it has no laps (kept all the same).
                 summary_ = lap_summary(laps, _hard(row)) or {"reps": [], "drift": None}
                 raw["similar"][sid] = summary_

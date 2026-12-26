@@ -22,7 +22,7 @@ import asyncio
 from datetime import date, datetime, timedelta
 from typing import Any, Awaitable, Callable, Mapping, Sequence
 
-from . import analysis, race_result, run_view, stream, units
+from . import analysis, calibrated, race_result, run_view, stream, units
 from . import gate as gate_mod
 from . import server as server_mod
 from . import share as share_mod
@@ -165,6 +165,7 @@ async def last_like(plan: Mapping[str, Any], row: Mapping[str, Any] | None, acti
                                              app_mod._workout(last.get("workout_id")), return_exceptions=True)
         if isinstance(laps, Exception):
             continue
+        laps = calibrated.listed_laps(laps, calibrated.row_km(last))
         workout = None if isinstance(workout, Exception) else workout
         figures = analysis.analyse(workout, laps, last.get("type"), story=True).get("figures")
         if not _usable(figures, row.get("type") if row else None):
@@ -280,7 +281,9 @@ async def read_runs(runs: Sequence[Mapping[str, Any]]) -> list[tuple[Any, Any]]:
         *(server_mod._call(lambda c, aid=aid: c.get_activity_splits(aid)) for aid in ids),
         *(server_mod._call(lambda c, aid=aid: c.get_activity_details(aid, 2000, 0)) for aid in ids), return_exceptions=True)
     found = [None if isinstance(f, BaseException) else f for f in found]
-    return list(zip(found[:len(ids)], found[len(ids):]))
+    # A treadmill cool-down's corrected distance is in the match's own figures.
+    return [(calibrated.listed_laps(laps, r.get("km")), rec)
+            for r, laps, rec in zip(runs, found[:len(ids)], found[len(ids):])]
 
 
 def _lap_items(raw: Any) -> list[Any]:
@@ -465,6 +468,11 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
     plan = {} if isinstance(plan, Exception) or app_mod._error(plan) else plan
     recording = None if isinstance(recording, Exception) else recording
     activity = None if isinstance(activity, Exception) else activity
+    # A treadmill run corrected in Garmin: its laps and recording still say what the watch first measured (Dec 26).
+    corrected = calibrated.indoor_metres(activity)
+    laps = calibrated.laps(laps, corrected)
+    if corrected:
+        recording = await gate_mod.gate.cpu(calibrated.recording, recording, corrected)
     sessions = app_mod._sessions(plan)
     row = next((s for s in sessions if s.get("activity_id") == activity_id), None)
     # A cool-down recorded on its own counts with its session, whose own run is another recording (Dec 24).

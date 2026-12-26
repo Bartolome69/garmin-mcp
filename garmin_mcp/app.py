@@ -32,7 +32,7 @@ from urllib.parse import quote
 from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
 
-from . import analysis, units, crews, cycling, easy_check, feeling, plan_builder, plan_checks, preview, run_detail, store, training_plan
+from . import analysis, calibrated, units, crews, cycling, easy_check, feeling, plan_builder, plan_checks, preview, run_detail, store, training_plan
 from .domain import plan_frame
 from . import gate as gate_mod
 from . import plan as plan_mod
@@ -668,6 +668,8 @@ async def _done_today(plan: Mapping[str, Any], today: date) -> dict[str, Any] | 
         return_exceptions=True)
     short = None
     if not isinstance(laps, Exception):
+        # The list's own distance, read every few minutes: a treadmill run corrected since shows as corrected.
+        laps = calibrated.listed_laps(laps, calibrated.row_km(s))
         result = analysis.analyse(None if isinstance(workout, Exception) else workout, laps, s.get("type"),
                                   **run_detail.listed_runs(s))
         short = result.get("short")

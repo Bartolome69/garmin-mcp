@@ -9,7 +9,6 @@ red outside the primary: none
 clipped: none
 cut to lines: none
 header "Coach"
-button "New conversation"
 button "Conversation options"
 header "Today · 12:18"
 group "About · Wed 20 · 6 × 800 m"

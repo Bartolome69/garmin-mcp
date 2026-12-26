@@ -1,4 +1,4 @@
-// You › Training settings: units, week start, zones, threshold pace and goal race, as Garmin has them. On You itself
+// You › Training settings: units, week start, zones and threshold pace, as Garmin has them. On You itself
 // from 3 Dec; a page of its own again since Dec 23, when You was made short.
 import { localToday } from '../../../data/today';
 import { useConnections } from '../../../features/connections/ConnectionsProvider';

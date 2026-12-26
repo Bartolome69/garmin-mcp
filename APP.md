@@ -76,6 +76,8 @@ only knows the API below.
 - `garmin_mcp/analysis.py`: planned against run for one session, worked out
   from the raw laps and the workout's steps. No model, so the same run always
   gets the same verdict, and every number comes from the same laps so they add up.
+  A treadmill run corrected in Garmin (Calibrate & Save, or an edited distance) has only its
+  total changed there: `garmin_mcp/calibrated.py` scales the laps and recording to it first.
 - `garmin_mcp/run_detail.py` and `run_view.py`: the run screen's one analysis,
   read by the web app and the phone app alike (see "The run screen's
   analysis").
@@ -347,7 +349,7 @@ signed-in person (never a self-hosted `local` runner). Code in
   or `error`), `POST /app/api/chat/action` (`confirm` or `decline` one proposed
   change, `undo` one made straight away), `POST /app/api/chat/feedback` (`up` or `down`), `POST
   /app/api/chat/new` (a fresh thread; the old one is kept, anything it still
-  proposes expires).
+  proposes expires; no longer offered in either app since Dec 26).
 - **Reads** are the MCP tool functions themselves (`server.get_plan`,
   `get_activities`, `get_readiness`, `get_sleep_data`...), offered to the model
   with the MCP tools' own descriptions and schemas. Nothing is registered as a

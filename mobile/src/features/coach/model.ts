@@ -29,7 +29,7 @@ export type CoachMessage = {
   status: MessageStatus;
   /**
    * When it was written (ms). null: not known. The pilot sends no time, so a message
-   * this phone didn't write or see written has none; it collapses into "Earlier" and
+   * this phone didn't write or see written has none; it sits under "Earlier" and
    * never counts toward today's limit (never "now", which would put a whole web thread
    * under Today and use up the free messages on first open).
    */
@@ -223,21 +223,7 @@ export function mergeThread(local: CoachMessage[], server: ServerMessage[]): Coa
   return out;
 }
 
-// -- retention, days, the collapsed past ------------------------------------------------
-
-export const RETAIN_DAYS = 14;
-const DAY_MS = 86_400_000;
-
-/**
- * The phone keeps the last 14 days of the thread (build prompt, section 16's default); memory carries the rest.
- * A message with no time can't be judged here: it stays while the server still sends it (TODO(server): `at`).
- */
-export function retain(messages: CoachMessage[], now: number, days = RETAIN_DAYS): CoachMessage[] {
-  return messages.filter((m) => m.at == null || m.at >= now - days * DAY_MS);
-}
-
-/** Written before today, or at a time the phone doesn't know. */
-const isEarlier = (m: CoachMessage, today: string) => m.at == null || dayOf(m.at) < today;
+// -- days -----------------------------------------------------------------------------------
 
 /** Local calendar day, as YYYY-MM-DD. */
 export function dayOf(ms: number): string {
@@ -253,27 +239,18 @@ export const hhmm = (ms: number) => {
 const dayWords = (ms: number) => { const iso = dayOf(ms); return `${DAYS[weekday(iso)]} ${parseDate(iso).d}`; };
 
 export type ThreadRow =
-  | { kind: 'earlier'; count: number; label: string }
   | { kind: 'day'; label: string }
   | { kind: 'message'; m: CoachMessage };
 
 /**
- * The thread as drawn: days before today collapse into "Earlier · 14 messages since
- * Mon · Show"; today's (or every day's, once shown) open with a separator.
+ * The thread as drawn: all of it, each day opening with a separator. One running conversation (Dec 26):
+ * days before today used to fold into "Earlier · 14 messages since Mon", which opened on an empty screen.
  */
-export function threadRows(messages: CoachMessage[], now: number, showEarlier: boolean): ThreadRow[] {
+export function threadRows(messages: CoachMessage[], now: number): ThreadRow[] {
   const today = dayOf(now);
-  const earlier = messages.filter((m) => isEarlier(m, today));
   const rows: ThreadRow[] = [];
-  if (earlier.length && !showEarlier) {
-    const first = earlier.find((m) => m.at != null);
-    // "since Mon" only when every earlier message has a time: an undated one may be older.
-    const since = first?.at != null && earlier.every((m) => m.at != null) ? ` since ${DAYS[weekday(dayOf(first.at))]}` : '';
-    rows.push({ kind: 'earlier', count: earlier.length, label: `Earlier · ${earlier.length} message${earlier.length === 1 ? '' : 's'}${since}` });
-  }
   let day: string | null = null;
   for (const m of messages) {
-    if (!showEarlier && isEarlier(m, today)) continue;
     const d = m.at == null ? '' : dayOf(m.at);
     if (d !== day) {
       day = d;

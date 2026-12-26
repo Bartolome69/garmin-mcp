@@ -23,7 +23,7 @@ import { COACH_MESSAGES } from '../../testing/screens';
 import { PERSONA_PLAN_COACH } from '../../testing/persona/plan';
 import { PERSONA_TODAY_COACH } from '../../testing/persona/today';
 import { coachGoal } from '../onboarding/model';
-import { contextFrom, dayOf, filterByTag, handoffRoute, linkFor, mergeThread, retain, searchThread, tagKey, tagsOf, threadRows, withLinks,
+import { contextFrom, dayOf, filterByTag, handoffRoute, linkFor, mergeThread, searchThread, tagKey, tagsOf, threadRows, withLinks,
   type CoachMessage, type ServerMessage } from './model';
 import { applyEvent, createSseParser, toEvent, type CoachEvent, type Turn } from './sse';
 import { groupLines, kindLabel, kindsFor, memoryItemsStore, moveToServer, personaKnown, savedWords, shownCount, type MemoryItem, type MemoryKind } from './memory';
@@ -50,19 +50,11 @@ describe('the thread', () => {
     msg('6', 'assistant', 'HRV is below your range.', NOW - 2 * H + 1000),
   ];
 
-  it('older days collapse into "Earlier · N messages since <day>"; today opens with its separator', () => {
-    const rows = threadRows(thread, NOW, false);
-    expect(rows[0]).toEqual({ kind: 'earlier', count: 4, label: 'Earlier · 4 messages since Wed' });
-    expect(rows[1]).toEqual({ kind: 'day', label: 'Today · 07:00' });
-    expect(rows.filter((r) => r.kind === 'message').map((r) => r.kind === 'message' && r.m.id)).toEqual(['5', '6']);
-  });
-  it('shown, every day has its own separator', () => {
-    const days = threadRows(thread, NOW, true).filter((r) => r.kind === 'day').map((r) => r.kind === 'day' && r.label);
+  it('every message is there, older days included, and every day has its own separator', () => {
+    const rows = threadRows(thread, NOW);
+    expect(rows.filter((r) => r.kind === 'message').map((r) => r.kind === 'message' && r.m.id)).toEqual(['1', '2', '3', '4', '5', '6']);
+    const days = rows.filter((r) => r.kind === 'day').map((r) => r.kind === 'day' && r.label);
     expect(days).toEqual(['Wed 25 · 09:00', 'Thu 26 · 09:00', 'Today · 07:00']);
-  });
-  it('keeps the last 14 days (section 16’s default); memory carries the rest', () => {
-    const old = msg('0', 'user', 'old', NOW - 15 * 24 * H);
-    expect(retain([old, ...thread], NOW).map((m) => m.id)).toEqual(thread.map((m) => m.id));
   });
   it('search finds words in any case; filter keeps the exchanges about one run', () => {
     expect(searchThread(thread, 'TEMPO').map((m) => m.id)).toEqual(['5']);
@@ -89,20 +81,20 @@ describe('the thread by day', () => {
     { id: 2 * i + 1, role: 'user', text: `q${i}`, status: 'sent' },
     { id: 2 * i + 2, role: 'assistant', text: `a${i}`, status: 'done' },
   ]).flat();
-  it('a pilot thread with no times: nothing counts toward today, it all collapses into Earlier, and retention keeps it', () => {
+  it('a pilot thread with no times: nothing counts toward today, it all sits under Earlier', () => {
     const merged = mergeThread([], pilot);
     expect(merged.every((m) => m.at == null)).toBe(true);
     expect(merged.map((m) => m.id)).toEqual(pilot.map((m) => String(m.id)));
-    expect(threadRows(merged, NOW, false)).toEqual([{ kind: 'earlier', count: 24, label: 'Earlier · 24 messages' }]);
-    expect(threadRows(merged, NOW, true)[0]).toEqual({ kind: 'day', label: 'Earlier' });
-    expect(retain(merged, NOW)).toHaveLength(24);
+    const rows = threadRows(merged, NOW);
+    expect(rows[0]).toEqual({ kind: 'day', label: 'Earlier' });
+    expect(rows).toHaveLength(25);
   });
   it('messages this phone sent keep their time through a merge; undated ones come first', () => {
     const local = [msg('25', 'user', 'today’s', NOW - H)];
     const merged = mergeThread(local, [...pilot, { id: 25, role: 'user', text: 'today’s', status: 'sent' }]);
     expect(merged[merged.length - 1]).toMatchObject({ id: '25', at: NOW - H });
-    const rows = threadRows(merged, NOW, false);
-    expect(rows.map((r) => r.kind)).toEqual(['earlier', 'day', 'message']);
+    const rows = threadRows(merged, NOW);
+    expect(rows.filter((r) => r.kind === 'day').map((r) => r.kind === 'day' && r.label)).toEqual(['Earlier', 'Today · 08:00']);
   });
 });
 

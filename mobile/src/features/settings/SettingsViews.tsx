@@ -36,7 +36,7 @@ export function Page({ testID, children }: { testID: string; children: React.Rea
 }
 
 export type SettingsActions = {
-  widgets: () => void; activities: () => void; notifications: () => void;
+  widgets: () => void; activities: () => void;
   privacy: () => void; help: () => void; signOut: () => void;
   /** Send feedback: the form that emails the note to support. */
   feedback?: () => void;
@@ -53,20 +53,22 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-/** You's rows people open most, under Connections (Dec 23): their runs, notifications and feedback. */
-export function SettingsSection({ notificationsOn, actions }: {
-  notificationsOn: number; actions: Pick<SettingsActions, 'activities' | 'widgets' | 'notifications' | 'feedback'>;
-}) {
+/**
+ * You's rows people open most (Dec 23): their runs and feedback. Notifications has no row until the server sends
+ * them (Dec 26): its four switches were only kept on the phone, and the row said "4 of 4 on". The screen is kept.
+ */
+export function SettingsSection({ actions }: { actions: Pick<SettingsActions, 'activities' | 'widgets' | 'feedback'> }) {
   return (
     <View style={{ gap: 16 }} testID="you-settings">
       <Group label="Runs">
         <Row testID="row-activities" title="Activities" sub="Your recent activities" onPress={actions.activities} />
         <Row testID="row-widgets" title="Widgets" sub="Readiness, week and countdown" onPress={actions.widgets} />
       </Group>
-      <Group label="Settings">
-        <Row testID="row-notifications" title="Notifications" value={notificationsOn ? `${notificationsOn} of 4 on` : 'Off'} onPress={actions.notifications} />
-        {actions.feedback ? <Row testID="row-feedback" title="Send feedback" sub="What’s working, what isn’t, what’s missing" onPress={actions.feedback} /> : null}
-      </Group>
+      {actions.feedback ? (
+        <Group label="Daash">
+          <Row testID="row-feedback" title="Send feedback" sub="What’s working, what isn’t, what’s missing" onPress={actions.feedback} />
+        </Group>
+      ) : null}
     </View>
   );
 }

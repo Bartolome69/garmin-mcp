@@ -152,25 +152,10 @@ async function drag(page, id, rows) {
   await shot(page, 'privacy');
   await page.close();
 
-  // The Sign out sheet (secondary since 3 Dec: signing out is not the main action) and the Coach's Clear conversation (red).
+  // The Sign out sheet (secondary since 3 Dec: signing out is not the main action).
   page = await open('/you/sign-out', MID_PLAN, 'sign-out-sheet');
   await shot(page, 'sign-out');
   await page.close();
-  // (Reached through the Coach tab: a direct load of /coach is redirected to Today before the flags have arrived.)
-  page = await open('/today', MID_PLAN, 'today');
-  await page.getByText('Coach', { exact: true }).first().click();
-  if (await page.waitForSelector('[data-testid="coach-more"]', { timeout: 10000 }).then(() => true, () => false)) {
-    await page.waitForTimeout(600);
-    await click(page, 'coach-more');
-    await page.waitForTimeout(600);
-    if (await has(page, 'menu-clear')) {
-      await click(page, 'menu-clear');
-      await page.waitForTimeout(900);
-      await shot(page, 'coach-clear');
-    } else skip('coach-clear', 'no Clear conversation in the menu');
-    await page.close();
-  } else { skip('coach-clear', 'the Coach tab is off in this build'); await page.close(); }
-
   // At 360 wide (the narrow phone), the screens whose buttons changed shape (a rect 48 high in place of the 44 high pill): the waiting move's
   // banner, the watch card on a session, and Today's readiness card. Each is checked for text cut off inside a button and for sideways scroll.
   const narrow = async (name, url, day, wait, steps) => {

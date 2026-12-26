@@ -24,8 +24,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const ACCENT = 'rgb(221, 44, 37)';
 // You and its two pages (Dec 23), and what each has to say.
 const PAGES = [
-  ['/you', 'you', ['Refresh', 'Synced', 'Activities', 'Notifications', 'Training settings', 'Settings and account']],
-  ['/you/training', 'training', ['Heart rate zones', 'Threshold pace', 'Goal race', 'Units']],
+  ['/you', 'you', ['Refresh', 'Synced', 'Activities', 'Goal race', 'Training settings', 'Settings and account']],
+  ['/you/training', 'training', ['Heart rate zones', 'Threshold pace', 'Units']],
   ['/you/account', 'account', ['Assistants', 'What Daash uses', 'Help', 'Sign out']],
 ];
 

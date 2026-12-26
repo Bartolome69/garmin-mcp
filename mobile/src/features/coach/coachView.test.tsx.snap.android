@@ -76,78 +76,6 @@ exports[`Follow-up chips and the run's feel under the latest reply (Dec 18) on a
         }
       >
         <View
-          accessibilityRole="button"
-          accessibilityState={
-            {
-              "busy": undefined,
-              "checked": undefined,
-              "disabled": undefined,
-              "expanded": undefined,
-              "selected": undefined,
-            }
-          }
-          accessibilityValue={
-            {
-              "max": undefined,
-              "min": undefined,
-              "now": undefined,
-              "text": undefined,
-            }
-          }
-          accessible={true}
-          collapsable={false}
-          focusable={true}
-          onBlur={[Function]}
-          onClick={[Function]}
-          onFocus={[Function]}
-          onResponderGrant={[Function]}
-          onResponderMove={[Function]}
-          onResponderRelease={[Function]}
-          onResponderTerminate={[Function]}
-          onResponderTerminationRequest={[Function]}
-          onStartShouldSetResponder={[Function]}
-          style={
-            [
-              {
-                "alignItems": "center",
-                "backgroundColor": "transparent",
-                "borderColor": "#4A4844",
-                "borderRadius": 999,
-                "borderWidth": 1,
-                "flexBasis": "auto",
-                "flexDirection": "row",
-                "flexGrow": 0,
-                "gap": 6,
-                "justifyContent": "center",
-                "minHeight": 48,
-                "opacity": 1,
-                "paddingHorizontal": 14,
-              },
-              {
-                "borderRadius": 999,
-                "flexShrink": 1,
-              },
-            ]
-          }
-          testID="coach-new"
-        >
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              {
-                "color": "#F4F3EE",
-                "fontFamily": "Geist-SemiBold",
-                "fontSize": 15,
-                "fontWeight": "normal",
-                "lineHeight": 21,
-                "textAlign": "center",
-              }
-            }
-          >
-            New conversation
-          </Text>
-        </View>
-        <View
           accessibilityLabel="Conversation options"
           accessibilityRole="button"
           accessibilityState={
@@ -1578,7 +1506,7 @@ exports[`Follow-up chips and the run's feel under the latest reply (Dec 18) on a
 </View>
 `;
 
-exports[`The Coach on android, dark one thread: older days collapsed, today with its tags, a reply in words, a proposal as words and links: coach-dark-android 1`] = `
+exports[`The Coach on android, dark one thread: every day with its tags, a reply in words, a proposal as words and links: coach-dark-android 1`] = `
 <View
   onLayout={[Function]}
   style={
@@ -1653,78 +1581,6 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
           }
         }
       >
-        <View
-          accessibilityRole="button"
-          accessibilityState={
-            {
-              "busy": undefined,
-              "checked": undefined,
-              "disabled": undefined,
-              "expanded": undefined,
-              "selected": undefined,
-            }
-          }
-          accessibilityValue={
-            {
-              "max": undefined,
-              "min": undefined,
-              "now": undefined,
-              "text": undefined,
-            }
-          }
-          accessible={true}
-          collapsable={false}
-          focusable={true}
-          onBlur={[Function]}
-          onClick={[Function]}
-          onFocus={[Function]}
-          onResponderGrant={[Function]}
-          onResponderMove={[Function]}
-          onResponderRelease={[Function]}
-          onResponderTerminate={[Function]}
-          onResponderTerminationRequest={[Function]}
-          onStartShouldSetResponder={[Function]}
-          style={
-            [
-              {
-                "alignItems": "center",
-                "backgroundColor": "transparent",
-                "borderColor": "#4A4844",
-                "borderRadius": 999,
-                "borderWidth": 1,
-                "flexBasis": "auto",
-                "flexDirection": "row",
-                "flexGrow": 0,
-                "gap": 6,
-                "justifyContent": "center",
-                "minHeight": 48,
-                "opacity": 1,
-                "paddingHorizontal": 14,
-              },
-              {
-                "borderRadius": 999,
-                "flexShrink": 1,
-              },
-            ]
-          }
-          testID="coach-new"
-        >
-          <Text
-            maxFontSizeMultiplier={2}
-            style={
-              {
-                "color": "#F4F3EE",
-                "fontFamily": "Geist-SemiBold",
-                "fontSize": 15,
-                "fontWeight": "normal",
-                "lineHeight": 21,
-                "textAlign": "center",
-              }
-            }
-          >
-            New conversation
-          </Text>
-        </View>
         <View
           accessibilityLabel="Conversation options"
           accessibilityRole="button"
@@ -1821,9 +1677,40 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
     data={
       [
         {
-          "count": 2,
-          "kind": "earlier",
-          "label": "Earlier · 2 messages since Wed",
+          "kind": "day",
+          "label": "Wed 25 · 17:00",
+        },
+        {
+          "kind": "message",
+          "m": {
+            "at": 1795626000000,
+            "context": {
+              "id": "r",
+              "kind": "run",
+              "label": "About · Wed 25 · 6 × 800 m",
+            },
+            "id": "1",
+            "role": "user",
+            "status": "sent",
+            "text": "Why did rep 6 feel harder?",
+          },
+        },
+        {
+          "kind": "message",
+          "m": {
+            "at": 1795626000000,
+            "id": "2",
+            "links": [
+              {
+                "id": "r",
+                "kind": "run",
+                "label": "See the run",
+              },
+            ],
+            "role": "assistant",
+            "status": "done",
+            "text": "Rep 6 peaked at 172 bpm, 4 above rep 5.",
+          },
         },
         {
           "kind": "day",
@@ -1918,85 +1805,429 @@ exports[`The Coach on android, dark one thread: older days collapsed, today with
         onLayout={[Function]}
         style={null}
       >
-        <View
-          accessibilityLabel="Earlier · 2 messages since Wed. Show"
-          accessibilityRole="button"
-          accessibilityState={
-            {
-              "busy": undefined,
-              "checked": undefined,
-              "disabled": undefined,
-              "expanded": undefined,
-              "selected": undefined,
-            }
-          }
-          accessibilityValue={
-            {
-              "max": undefined,
-              "min": undefined,
-              "now": undefined,
-              "text": undefined,
-            }
-          }
-          accessible={true}
-          collapsable={false}
-          focusable={true}
-          onBlur={[Function]}
-          onClick={[Function]}
-          onFocus={[Function]}
-          onResponderGrant={[Function]}
-          onResponderMove={[Function]}
-          onResponderRelease={[Function]}
-          onResponderTerminate={[Function]}
-          onResponderTerminationRequest={[Function]}
-          onStartShouldSetResponder={[Function]}
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={2}
           style={
             {
-              "alignItems": "center",
-              "borderColor": "#3A3936",
-              "borderRadius": 999,
-              "borderStyle": "dashed",
-              "borderWidth": 1,
-              "columnGap": 8,
-              "flexDirection": "row",
-              "flexWrap": "wrap",
-              "justifyContent": "center",
-              "minHeight": 48,
-              "paddingHorizontal": 12,
+              "alignSelf": "center",
+              "color": "#A6A59F",
+              "fontFamily": "GeistMono-Regular",
+              "fontSize": 12,
+              "fontVariant": [
+                "tabular-nums",
+              ],
+              "fontWeight": "normal",
+              "letterSpacing": 0.72,
+              "lineHeight": 16,
+              "paddingVertical": 4,
+              "textTransform": "uppercase",
             }
           }
-          testID="coach-earlier"
+          testID="coach-day"
+        >
+          Wed 25 · 17:00
+        </Text>
+      </View>
+      <View
+        onFocusCapture={[Function]}
+        onLayout={[Function]}
+        style={null}
+      >
+        <View
+          style={
+            {
+              "alignSelf": "stretch",
+              "gap": 6,
+            }
+          }
+        >
+          <View
+            accessibilityLabel="About · Wed 25 · 6 × 800 m"
+            accessible={true}
+            style={
+              {
+                "alignItems": "center",
+                "alignSelf": "flex-end",
+                "borderColor": "#3A3936",
+                "borderRadius": 999,
+                "borderWidth": 1,
+                "flexDirection": "row",
+                "gap": 6,
+                "minHeight": 28,
+                "paddingHorizontal": 10,
+                "paddingVertical": 4,
+              }
+            }
+            testID="context-tag"
+          >
+            <View
+              accessible={false}
+              collapsable={false}
+              importantForAccessibility="no-hide-descendants"
+              style={
+                [
+                  {
+                    "height": 24,
+                    "width": 24,
+                  },
+                  undefined,
+                ]
+              }
+            >
+              <Text
+                aria-hidden={true}
+                style={
+                  {
+                    "color": "#A6A59F",
+                    "fontFamily": "MaterialSymbols_400Regular",
+                    "fontSize": 24,
+                    "lineHeight": 24,
+                  }
+                }
+              >
+                
+              </Text>
+            </View>
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                {
+                  "color": "#A6A59F",
+                  "flexShrink": 1,
+                  "fontFamily": "Geist-Medium",
+                  "fontSize": 12,
+                  "fontVariant": [
+                    "tabular-nums",
+                  ],
+                  "fontWeight": "normal",
+                  "letterSpacing": 0.24,
+                  "lineHeight": 16,
+                }
+              }
+            >
+              About · Wed 25 · 6 × 800 m
+            </Text>
+          </View>
+          <View
+            style={
+              {
+                "alignSelf": "flex-end",
+                "backgroundColor": "#222220",
+                "borderColor": "#3A3936",
+                "borderRadius": 20,
+                "borderWidth": 1,
+                "maxWidth": "85%",
+                "opacity": 1,
+                "paddingHorizontal": 14,
+                "paddingVertical": 12,
+              }
+            }
+            testID="question-1"
+          >
+            <Text
+              maxFontSizeMultiplier={2}
+              style={
+                {
+                  "color": "#F4F3EE",
+                  "fontFamily": "Geist-Regular",
+                  "fontSize": 15,
+                  "fontWeight": "normal",
+                  "lineHeight": 22,
+                }
+              }
+            >
+              Why did rep 6 feel harder?
+            </Text>
+          </View>
+        </View>
+      </View>
+      <View
+        onFocusCapture={[Function]}
+        onLayout={[Function]}
+        style={null}
+      >
+        <View
+          style={
+            {
+              "alignSelf": "stretch",
+              "gap": 8,
+            }
+          }
+          testID="coach-reply-2"
         >
           <Text
             maxFontSizeMultiplier={2}
             style={
               {
-                "color": "#A6A59F",
-                "fontFamily": "Geist-Medium",
-                "fontSize": 12,
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-Regular",
+                "fontSize": 15,
                 "fontWeight": "normal",
-                "letterSpacing": 0.24,
-                "lineHeight": 16,
+                "lineHeight": 22,
               }
             }
+            testID="reply-text-2"
           >
-            Earlier · 2 messages since Wed
+            Rep 6 peaked at 172 bpm, 4 above rep 5.
           </Text>
-          <Text
-            maxFontSizeMultiplier={2}
+          <View
+            testID="reply-links-2"
+          >
+            <View
+              accessibilityHint="Opens the run"
+              accessibilityLabel="See the run"
+              accessibilityRole="button"
+              accessibilityState={
+                {
+                  "busy": undefined,
+                  "checked": undefined,
+                  "disabled": false,
+                  "expanded": undefined,
+                  "selected": undefined,
+                }
+              }
+              accessibilityValue={
+                {
+                  "max": undefined,
+                  "min": undefined,
+                  "now": undefined,
+                  "text": undefined,
+                }
+              }
+              accessible={true}
+              collapsable={false}
+              focusable={true}
+              onBlur={[Function]}
+              onClick={[Function]}
+              onFocus={[Function]}
+              onResponderGrant={[Function]}
+              onResponderMove={[Function]}
+              onResponderRelease={[Function]}
+              onResponderTerminate={[Function]}
+              onResponderTerminationRequest={[Function]}
+              onStartShouldSetResponder={[Function]}
+              style={
+                [
+                  {
+                    "alignItems": "center",
+                    "alignSelf": "flex-start",
+                    "flexDirection": "row",
+                    "gap": 4,
+                    "minHeight": 48,
+                    "opacity": 1,
+                  },
+                  undefined,
+                ]
+              }
+              testID="coach-link-run-r"
+            >
+              <Text
+                maxFontSizeMultiplier={2}
+                style={
+                  {
+                    "color": "#F4F3EE",
+                    "flexShrink": 1,
+                    "fontFamily": "Geist-SemiBold",
+                    "fontSize": 15,
+                    "fontVariant": [
+                      "tabular-nums",
+                    ],
+                    "fontWeight": "normal",
+                    "lineHeight": 21,
+                  }
+                }
+              >
+                See the run
+              </Text>
+              <View
+                accessible={false}
+                collapsable={false}
+                importantForAccessibility="no-hide-descendants"
+                style={
+                  [
+                    {
+                      "height": 16,
+                      "width": 16,
+                    },
+                    undefined,
+                  ]
+                }
+              >
+                <Text
+                  aria-hidden={true}
+                  style={
+                    {
+                      "color": "#A6A59F",
+                      "fontFamily": "MaterialSymbols_400Regular",
+                      "fontSize": 16,
+                      "lineHeight": 16,
+                    }
+                  }
+                >
+                  
+                </Text>
+              </View>
+            </View>
+          </View>
+          <View
             style={
               {
-                "color": "#F4F3EE",
-                "fontFamily": "Geist-SemiBold",
-                "fontSize": 12,
-                "fontWeight": "normal",
-                "letterSpacing": 0.24,
-                "lineHeight": 16,
+                "alignItems": "center",
+                "flexDirection": "row",
+                "flexWrap": "wrap",
+                "gap": 8,
+                "marginLeft": -10,
               }
             }
           >
-            Show
-          </Text>
+            <View
+              accessibilityLabel="Helpful"
+              accessibilityRole="button"
+              accessibilityState={
+                {
+                  "busy": undefined,
+                  "checked": undefined,
+                  "disabled": undefined,
+                  "expanded": undefined,
+                  "selected": false,
+                }
+              }
+              accessibilityValue={
+                {
+                  "max": undefined,
+                  "min": undefined,
+                  "now": undefined,
+                  "text": undefined,
+                }
+              }
+              accessible={true}
+              collapsable={false}
+              focusable={true}
+              onBlur={[Function]}
+              onClick={[Function]}
+              onFocus={[Function]}
+              onResponderGrant={[Function]}
+              onResponderMove={[Function]}
+              onResponderRelease={[Function]}
+              onResponderTerminate={[Function]}
+              onResponderTerminationRequest={[Function]}
+              onStartShouldSetResponder={[Function]}
+              style={
+                {
+                  "alignItems": "center",
+                  "backgroundColor": "transparent",
+                  "borderRadius": 24,
+                  "height": 48,
+                  "justifyContent": "center",
+                  "width": 48,
+                }
+              }
+              testID="thumb-up"
+            >
+              <View
+                accessible={false}
+                collapsable={false}
+                importantForAccessibility="no-hide-descendants"
+                style={
+                  [
+                    {
+                      "height": 24,
+                      "width": 24,
+                    },
+                    undefined,
+                  ]
+                }
+              >
+                <Text
+                  aria-hidden={true}
+                  style={
+                    {
+                      "color": "#E2E1DB",
+                      "fontFamily": "MaterialSymbols_400Regular",
+                      "fontSize": 24,
+                      "lineHeight": 24,
+                    }
+                  }
+                >
+                  
+                </Text>
+              </View>
+            </View>
+            <View
+              accessibilityLabel="Not helpful"
+              accessibilityRole="button"
+              accessibilityState={
+                {
+                  "busy": undefined,
+                  "checked": undefined,
+                  "disabled": undefined,
+                  "expanded": undefined,
+                  "selected": false,
+                }
+              }
+              accessibilityValue={
+                {
+                  "max": undefined,
+                  "min": undefined,
+                  "now": undefined,
+                  "text": undefined,
+                }
+              }
+              accessible={true}
+              collapsable={false}
+              focusable={true}
+              onBlur={[Function]}
+              onClick={[Function]}
+              onFocus={[Function]}
+              onResponderGrant={[Function]}
+              onResponderMove={[Function]}
+              onResponderRelease={[Function]}
+              onResponderTerminate={[Function]}
+              onResponderTerminationRequest={[Function]}
+              onStartShouldSetResponder={[Function]}
+              style={
+                {
+                  "alignItems": "center",
+                  "backgroundColor": "transparent",
+                  "borderRadius": 24,
+                  "height": 48,
+                  "justifyContent": "center",
+                  "width": 48,
+                }
+              }
+              testID="thumb-down"
+            >
+              <View
+                accessible={false}
+                collapsable={false}
+                importantForAccessibility="no-hide-descendants"
+                style={
+                  [
+                    {
+                      "height": 24,
+                      "width": 24,
+                    },
+                    undefined,
+                  ]
+                }
+              >
+                <Text
+                  aria-hidden={true}
+                  style={
+                    {
+                      "color": "#E2E1DB",
+                      "fontFamily": "MaterialSymbols_400Regular",
+                      "fontSize": 24,
+                      "lineHeight": 24,
+                    }
+                  }
+                >
+                  
+                </Text>
+              </View>
+            </View>
+          </View>
         </View>
       </View>
       <View

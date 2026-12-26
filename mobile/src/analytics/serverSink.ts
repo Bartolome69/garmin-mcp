@@ -20,7 +20,7 @@ import { installId } from './install';
 // A rule is a short list of known words, 'boolean' for a yes/no answer, or 'small' for a whole number up to 30.
 type Rule = readonly string[] | 'boolean' | 'small';
 /** You's rows, a part of the server's own list (YOU_ROWS in garmin_mcp/app.py). */
-export const YOU_ROWS = ['refresh', 'connections', 'priority', 'activities', 'widgets', 'notifications', 'feedback',
+export const YOU_ROWS = ['refresh', 'connections', 'priority', 'goal_race', 'activities', 'widgets', 'notifications', 'feedback',
   'coach_switch', 'coach', 'training', 'settings', 'data_use', 'help', 'sign_out', 'delete'] as const;
 export type YouRow = (typeof YOU_ROWS)[number];
 

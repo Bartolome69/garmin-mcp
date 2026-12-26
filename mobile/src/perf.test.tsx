@@ -57,7 +57,6 @@ class TokenCoach implements CoachApi {
   thread = () => this.fake.thread();
   decide = (id: string, d: string) => this.fake.decide(id, d);
   feedback = (id: string, v: 'up' | 'down') => this.fake.feedback(id, v);
-  clear = () => this.fake.clear();
   send(_body: unknown, onEvent: (e: CoachEvent) => void): Promise<void> {
     this.emit = onEvent;
     onEvent({ type: 'start', userId: '900', id: '901' });

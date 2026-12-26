@@ -7,7 +7,7 @@ import { createContext } from 'react';
 
 import { serverCoachApi, type CoachApi } from './api';
 import { devThread, FakeCoach, sampleKnown } from './fake';
-import { fullKnown, simulatedMemoryFull } from './simMemory';
+import { fullKnown, simulatedCoachEmpty, simulatedMemoryFull } from './simMemory';
 import { sampleData } from '../../data/sample';
 
 /** Tests hand the provider their own Coach here. */
@@ -17,7 +17,7 @@ let shared: CoachApi | null = null;
 let sample: CoachApi | null = null;
 
 export function defaultCoachApi(): CoachApi {
-  if (sampleData()) return (sample ??= new FakeCoach({ messages: devThread(Date.now()), followups: true, known: simulatedMemoryFull(true) ? fullKnown() : sampleKnown() }));
+  if (sampleData()) return (sample ??= new FakeCoach({ messages: simulatedCoachEmpty(true) ? [] : devThread(Date.now()), followups: true, known: simulatedMemoryFull(true) ? fullKnown() : sampleKnown() }));
   return (shared ??= serverCoachApi());
 }
 

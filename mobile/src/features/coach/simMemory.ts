@@ -2,6 +2,7 @@
 // starts with the sample's server already keeping 12 lines and two older items still on the phone, so the move
 // (memory.ts, moveToServer) leaves them as "Not saved yet". Inert everywhere else: a native build never reads it,
 // nor does a web page without the switch or without sample data. Synthetic lines only.
+// `?coach=empty` starts the sample's Coach with no conversation (the starter chips), as a new runner sees it.
 import { Platform } from 'react-native';
 
 import { webSearch } from '../../ui/simInsets';
@@ -15,6 +16,10 @@ export function memoryFullFor(os: string, sample: boolean, search: string): bool
 
 export const simulatedMemoryFull = (sample: boolean, os: string = Platform.OS): boolean =>
   os === 'web' && memoryFullFor(os, sample, webSearch());
+
+/** Whether this launch asks for a Coach with nothing said yet: the same limits, with `?coach=empty`. */
+export const simulatedCoachEmpty = (sample: boolean, os: string = Platform.OS): boolean =>
+  os === 'web' && sample && new URLSearchParams(webSearch()).get('coach') === 'empty';
 
 /** Twelve lines: the persona's, then a few the coach saved. */
 export function fullKnown(): KnownLine[] {

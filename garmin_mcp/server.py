@@ -51,7 +51,7 @@ from .formatting import (
     parse_date,
     rounded,
 )
-from . import analytics, conditions, crews, easy_check, strength, cycling, official, official_data, fitness_trends, gear, heart, hooks, metrics, wellness, zones, plan, plan_checks, preview, progress, recovery, share, store, stream, swimming, terrain, tracing, training_plan
+from . import analytics, calibrated, conditions, crews, easy_check, strength, cycling, official, official_data, fitness_trends, gear, heart, hooks, metrics, wellness, zones, plan, plan_checks, preview, progress, recovery, share, store, stream, swimming, terrain, tracing, training_plan
 from . import garmin_cache
 from . import plan_builder
 from . import matching, purpose_count
@@ -3225,6 +3225,11 @@ async def _activity_details(activity_id: int, together: bool = False) -> dict[st
         }
 
     summary = summary or {}
+    # A treadmill run corrected in Garmin: its laps and recording still say what the watch first measured (Dec 26).
+    corrected = calibrated.indoor_metres(summary)
+    if corrected:
+        splits = calibrated.laps(splits, corrected)
+        recording = await gate_mod.gate.cpu(calibrated.recording, recording, corrected)
     laps = (splits or {}).get("lapDTOs") or []
 
     flat = _flat_activity(summary)
