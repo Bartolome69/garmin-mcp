@@ -21,7 +21,7 @@ export type EventName = 'share_session' | 'today_share_tapped' | 'app_opened' | 
 // native_first_open: { platform: 'ios' | 'android' }. Once, on the first launch after install (install.ts).
 // native_signin_started, native_signin_result: { result: 'ok' | 'cancel' | 'error' }. signIn()'s own answer (api/auth.ts).
 // native_onboarding_step: { step: 'welcome' | 'goal' | 'questions' | 'paces' | 'result' | 'landed' }. Which screen, never an answer.
-// native_screen_viewed: { screen: 'today' | 'plan' | 'progress' | 'coach' | 'you' | 'session' | 'run' }. Once per screen per app session (screens.ts).
+// native_screen_viewed: { screen: 'today' | 'plan' | 'progress' | 'coach' | 'you' | 'session' | 'run' | 'confidence' }. Once per screen per app session (screens.ts).
 // native_watch_send: { result: 'ok' | 'failed', where: 'session' | 'plan' | 'today' }. A confirmed send's first outcome; nothing about the workout.
 // native_coach_message_sent: no properties, never the message.
 // The plan builder (Dec 26), the web app's own three events and words (garmin_mcp/app/app.js, buildDid), so both count together:
