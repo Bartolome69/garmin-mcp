@@ -72,6 +72,7 @@ from .workouts import (
     canonical_sport,
     drop_run_targets,
     find_exercises as search_exercises,
+    renamed_exercises,
     is_session_sport,
     uses_ftp,
 )
@@ -784,23 +785,27 @@ OFFICIAL_DESCRIPTIONS = {
         "  pool_length_meters: For a swim, a new pool length. Omit to keep it."
     ),
     "find_exercises": (
-        "Search Garmin's strength exercise catalogue by name. Matching ignores hyphens and "
-        "spacing, so \"pull up\" and \"pull-up\" both match.\n\n"
+        "Search Garmin's strength exercise catalogue by name, with the same matching as "
+        "create_strength_workout: plurals, word order, abbreviations (RDL, DB) and everyday names "
+        "work, and the best match comes first.\n\n"
         "Args:\n"
         "  query: Part of an exercise name, e.g. \"bench press\" or \"row\".\n"
         "  limit: How many matches to return. Defaults to 25."
     ),
     "create_strength_workout": (
         "Create a new strength workout in the user's Garmin workout library. It never edits an "
-        "existing one. Exercise names come from Garmin's catalogue; when a name matches more "
-        "than one exercise, the result lists the candidates and nothing is created.\n\n"
+        "existing one. Common exercise names work as typed (\"RDLs\", \"glute bridge\", \"DB step-ups\"), so "
+        "there's no need to search first. Say the equipment for split squats, Bulgarian split squats, "
+        "reverse lunges, hip thrusts and single-leg deadlifts or RDLs (\"Dumbbell Reverse Lunge\"): "
+        "Garmin only has them with it. If any name is unclear, nothing is created and one error "
+        "lists every name to change, with suggestions.\n\n"
         "Args:\n"
         "  name: Shown in Garmin Connect and on the watch.\n"
         "  exercises: Ordered list of blocks, each with \"exercise\" (catalogue name, e.g. "
         "\"Barbell Bench Press\"), \"sets\" (default 3), \"reps\" (default 10), \"rest_seconds\" "
         "(rest after each set, default 90) and optional \"weight_kg\". Example: "
         "[{\"exercise\": \"Barbell Bench Press\", \"sets\": 4, \"reps\": 8, \"rest_seconds\": 120, "
-        "\"weight_kg\": 70}, {\"exercise\": \"Cable Triceps Pushdown\", \"sets\": 3, \"reps\": 12, "
+        "\"weight_kg\": 70}, {\"exercise\": \"Triceps Press-down\", \"sets\": 3, \"reps\": 12, "
         "\"rest_seconds\": 60}]\n"
         "  description: Optional note stored with the workout."
     ),
@@ -4131,9 +4136,8 @@ async def update_workout(
 async def find_exercises(query: str, limit: int = 25) -> dict[str, Any]:
     """Search Garmin's exercise catalogue by name.
 
-    Use this before create_strength_workout when unsure what an exercise is
-    called, or when it reports that a name was ambiguous. Matching ignores
-    hyphens and spacing, so "pull up" and "pull-up" both work.
+    For when create_strength_workout can't place a name. It matches the same
+    way, best match first.
 
     Args:
         query: Part of an exercise name, e.g. "bench press" or "row".
@@ -4159,6 +4163,13 @@ async def find_exercises(query: str, limit: int = 25) -> dict[str, Any]:
     }
 
 
+def _exercises_used(exercises: Any) -> dict[str, Any]:
+    """Answer fields saying which Garmin exercise stands for a name it words differently, or nothing."""
+    used = renamed_exercises(exercises)
+    return {"exercises_used": used,
+            "about_exercises_used": "Garmin has these under another name. Tell the user which was used."} if used else {}
+
+
 @mcp.tool()
 @tool_errors
 async def create_strength_workout(
@@ -4171,10 +4182,10 @@ async def create_strength_workout(
     Adds a new workout; it never edits or replaces an existing one. Use
     schedule_workout afterwards to put it on a date so it syncs to the watch.
 
-    Exercise names come from Garmin's own catalogue. Common names usually work
-    as typed; if one is ambiguous this says so and lists the candidates rather
-    than guessing, since a wrong guess is the wrong movement on a watch. Call
-    find_exercises to search.
+    Common exercise names work as typed ("RDLs", "glute bridge"). Name the
+    equipment for split squats, reverse lunges, hip thrusts and single-leg
+    RDLs: Garmin only has them with it. Unclear names all come back in one
+    error with suggestions, and nothing is created.
 
     Args:
         name: Name shown in Garmin Connect and on the watch.
@@ -4189,7 +4200,7 @@ async def create_strength_workout(
                   "rest_seconds": 120, "weight_kg": 70},
                  {"exercise": "Barbell Overhead Press", "sets": 3, "reps": 10,
                   "rest_seconds": 90},
-                 {"exercise": "Cable Triceps Pushdown", "sets": 3, "reps": 12,
+                 {"exercise": "Triceps Press-down", "sets": 3, "reps": 12,
                   "rest_seconds": 60}]
         description: Optional note stored with the workout.
     """
@@ -4210,6 +4221,7 @@ async def create_strength_workout(
         "sport": "strength_training",
         "estimated_duration": duration(estimated),
         "summary": summary,
+        **_exercises_used(exercises),
         "note": (
             "The estimate is rough — a repetition is not a fixed length of time."
         ),
@@ -5289,6 +5301,8 @@ async def create_plan(
         if report:
             report(created, len(prepared))
 
+    used = _exercises_used([e for s in sessions if isinstance(s, dict) and isinstance(s.get("exercises"), list)
+                            for e in s["exercises"]])
     weeks = (plan.monday_of(last) - plan.monday_of(first)).days // 7 + 1
     # The plan's goal more than a week past its last session (Dec 17: an 8-week plan for a wedding 3 weeks
     # later read as 8 weeks in the chat and 11 in the app). Said to the model, so the chat says so too.
@@ -5308,6 +5322,7 @@ async def create_plan(
             f"Every session is on the Garmin calendar. Call get_plan with label {code} to show the user "
             f"the new block as a card, and end with: \"{ON_WATCH}\""
         ),
+        **used,
         **(checked or {}),
     }
     # Answer with the block as get_plan draws it, so the card shows the new
@@ -5346,6 +5361,7 @@ async def create_plan(
                 "Every session is on the Garmin calendar. The user sees the new block as a card above: "
                 f"sum it up in a sentence or two, and end with: \"{ON_WATCH}\""
             ),
+            **used,
             **(checked or {}),
         }
     return summary

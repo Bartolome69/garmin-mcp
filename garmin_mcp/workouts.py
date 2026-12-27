@@ -22,7 +22,7 @@ TARGET_POWER_ZONE = 2
 TARGET_HEART_RATE_ZONE = 4
 TARGET_PACE_ZONE = 6
 
-from . import language, swimming, tools_v2
+from . import exercise_names, language, swimming, tools_v2
 from .domain import workout as workout_rules
 from . import units
 from .formatting import HR_CAP_FLOOR, step_distance
@@ -929,171 +929,63 @@ def build_timed_steps(
 # cannot be done.
 
 
-def _normalise(term: str) -> str:
-    """Fold the spelling differences people actually type.
+class UnresolvedExercises(WorkoutError):
+    """The exercise names in a workout or a plan with no safe match, all of
+    them, so whoever sent them can put every one right in one go."""
 
-    The catalogue search is a plain substring match, so "pull up" finds nothing
-    while "pull-up" finds twenty-one. Nobody should have to know that. Plurals
-    fold too: the catalogue says "Lunge" and people say "lunges", and without
-    this "calf raises" matched only "Banded Calf Raises", a different movement.
-    """
-    # Nov 23: an apostrophe goes ("farmer's" and "farmers" are one word), and
-    # the joined spellings split ("pushups" is "push ups").
-    text = str(term).replace("-", " ").replace("_", " ").replace("'", "").replace("\u2019", "").lower()
-    words = [part for word in text.split() for part in _JOINED.get(word, word).split()]
-    return " ".join(_singular(word) for word in words)
+    def __init__(self, unresolved: Sequence[exercise_names.Unresolved]) -> None:
+        # The same gym session on 12 Mondays is one question, not twelve.
+        once: dict[str, exercise_names.Unresolved] = {}
+        for u in unresolved:
+            once.setdefault(str(u.asked).strip().lower(), u)
+        self.unresolved = list(once.values())
+        said = [self._one(u) for u in self.unresolved]
+        if len(said) == 1:
+            super().__init__(said[0])
+        else:
+            super().__init__(f"{len(said)} exercise names need changing, and nothing was created. Fix them all, "
+                             "then send it again once.\n" + "\n".join(f"- {line}" for line in said))
 
-
-# How people run these together, where Garmin hyphenates them.
-_JOINED = {f"{a}{b}{s}": f"{a} {b}{s}" for a, b in (("push", "up"), ("pull", "up"), ("chin", "up"), ("sit", "up"),
-                                                     ("step", "up"), ("pike", "up")) for s in ("", "s")}
-
-
-def _singular(word: str) -> str:
-    # "press" and "swiss" keep their s; "lunges" and "push-ups" lose it; Nov 23:
-    # "crunches" loses its es (it read "crunche", and missed "Crunch").
-    if len(word) > 4 and word.endswith(("ches", "shes", "xes", "sses")):
-        return word[:-2]
-    if len(word) > 2 and word.endswith("s") and not word.endswith("ss"):
-        return word[:-1]
-    return word
-
-
-# What runners call a movement where Garmin's catalogue calls the same movement
-# something else. Only the same movement: a near miss is the wrong exercise on
-# someone's watch, and those stay a question. Keys are as _normalise leaves them.
-EVERYDAY_NAMES = {
-    "glute bridge": "Hip Raise",
-    "single leg glute bridge": "Single-leg Hip Raise",
-    "wall sit": "Body-weight Wall Squat",
-    "clamshell": "Banded Clam Shells",
-    "clam shell": "Banded Clam Shells",
-    "bird dog": "Opposite Arm and Leg Balance",
-    "single leg calf raise": "Single-leg Standing Calf Raise",
-    "lat pulldown": "Lat Pull-down",
-}
-
-# Gym shorthand, spelled out (Nov 26).
-SHORTHAND = {
-    "db": "dumbbell", "dbs": "dumbbell", "bb": "barbell", "kb": "kettlebell", "kbs": "kettlebell",
-    "rdl": "romanian deadlift", "rdls": "romanian deadlift", "ohp": "overhead press",
-    "sl": "single leg", "bw": "body weight", "bodyweight": "body weight", "ez": "ez bar",
-}
-
-
-def _spelled_out(term: str) -> str:
-    return _normalise(" ".join(SHORTHAND.get(w, w) for w in str(term).replace("-", " ").lower().split()))
-
-
-def _plain_version(term: str, hits: list[dict[str, str]]) -> dict[str, str] | None:
-    """The one plain version among several: it has every word asked for and
-    at most one more, and is shorter than every other match. "Bench press"
-    is Bench Press; "split squat" between Dumbbell and Barbell stays a question."""
-    wanted = set(_normalise(term).split()) - _FILLER
-    fitting = [h for h in hits if wanted <= set(_normalise(h["name"]).split())
-               and len(_normalise(h["name"]).split()) <= len(wanted) + 1]
-    if not fitting:
-        return None
-    fitting.sort(key=lambda h: len(_normalise(h["name"]).split()))
-    shortest = len(_normalise(fitting[0]["name"]).split())
-    if any(len(_normalise(h["name"]).split()) == shortest for h in fitting[1:]):
-        return None
-    return fitting[0]
-
-
-# Words too common to say two names are alike.
-_FILLER = {"with", "and", "on", "the", "a", "of", "to", "in"}
-
-
-def _everyday(term: str) -> dict[str, str] | None:
-    from garminconnect import exercises as catalogue
-
-    garmin_name = EVERYDAY_NAMES.get(_normalise(term))
-    return catalogue.resolve(garmin_name) if garmin_name else None
+    # hosted.strength_check reads these fixed words to count which check failed.
+    @staticmethod
+    def _one(u: exercise_names.Unresolved) -> str:
+        if u.several:
+            return (f"{u.asked!r} matches several exercises: {', '.join(u.suggestions)}{' ...' if u.more else ''}. "
+                    "Use one of those names exactly.")
+        return (f"Garmin's exercise catalogue has nothing called {u.asked!r}. "
+                + (f"Closest names: {', '.join(u.suggestions)}. Use one of those names exactly "
+                   "if it is the same movement, or call find_exercises to search. "
+                   if u.suggestions else "Call find_exercises to search. ")
+                + "If Garmin has no such movement, pick a substitute or put it in the description.")
 
 
 def find_exercises(term: str, limit: int = 25) -> list[dict[str, str]]:
-    """Search Garmin's exercise catalogue, tolerant of hyphens, spacing and plurals."""
-    from garminconnect import exercises as catalogue
-
-    wanted = _normalise(term)
-    if not wanted:
-        return []
-    # Whole words first, so "abs" finds "X Abs" and not "Cable Crunch"; part
-    # words only when that finds nothing, so "plyo" still finds something.
-    hits = [
-        entry for entry in catalogue.EXERCISES
-        if f" {wanted} " in f" {_normalise(entry['name'])} "
-    ] or [
-        entry for entry in catalogue.EXERCISES
-        if wanted in _normalise(entry["name"])
-    ]
-    # Prefer the plainest name: an exact match, then the shortest, so "bench
-    # press" offers "Bench Press" before "Close-grip Barbell Bench Press".
-    hits.sort(key=lambda e: (_normalise(e["name"]) != wanted, len(e["name"])))
-    everyday = _everyday(term)
-    if everyday:
-        hits = [everyday, *(e for e in hits if e["name"] != everyday["name"])]
-    return hits[:limit]
-
-
-def _closest(term: str, limit: int = 5) -> list[str]:
-    """Catalogue names sharing the most words with what was asked for."""
-    from garminconnect import exercises as catalogue
-
-    wanted = set(_normalise(term).split()) - _FILLER
-    scored = []
-    for entry in catalogue.EXERCISES:
-        shared = len(wanted & set(_normalise(entry["name"]).split()))
-        if shared:
-            scored.append((-shared, len(entry["name"]), entry["name"]))
-    return [name for _, _, name in sorted(scored)[:limit]]
+    """Search Garmin's exercise catalogue, by the rules resolve_exercise uses."""
+    return exercise_names.search(term, limit)
 
 
 def resolve_exercise(name: str) -> dict[str, str]:
     """Turn what somebody called an exercise into a catalogue entry.
 
-    Raises WorkoutError naming the near misses rather than guessing, because a
-    wrong guess here is a workout on someone's watch with the wrong movement
-    in it.
+    Raises UnresolvedExercises naming the near misses rather than guessing,
+    because a wrong guess here is a workout on someone's watch with the wrong
+    movement in it.
     """
-    from garminconnect import exercises as catalogue
+    found = exercise_names.match(name)
+    if found is None:
+        raise UnresolvedExercises([exercise_names.suggest(name)])
+    return found.entry
 
-    exact = catalogue.resolve(str(name).strip()) or _everyday(name)
-    if exact:
-        return exact
 
-    if tools_v2.on() and _spelled_out(name) != _normalise(name):
-        # Nov 26: gym shorthand ("DB row", "RDL", "OHP") found nothing, or the
-        # wrong thing ("RDL" was only a circuit). Spelled out, it's searched as words.
-        name = _spelled_out(name)
-        exact = catalogue.resolve(name) or _everyday(name)
-        if exact:
-            return exact
-    hits = find_exercises(name)
-    if len(hits) == 1:
-        return hits[0]
-    if not hits:
-        near = _closest(name)
-        raise WorkoutError(
-            f"Garmin's exercise catalogue has nothing called {name!r}. "
-            + (f"Closest names: {', '.join(near)}. Use one of those names exactly "
-               "if it is the same movement, or call find_exercises to search. "
-               if near else "Call find_exercises to search. ")
-            + "If Garmin has no such movement, pick a substitute or put it in the description."
-        )
-    # Several matches, but one is exactly what was asked for.
-    for entry in hits:
-        if _normalise(entry["name"]) == _normalise(name):
-            return entry
-    plain = _plain_version(name, hits) if tools_v2.on() else None
-    if plain:
-        return plain
-    names = ", ".join(e["name"] for e in hits[:6])
-    raise WorkoutError(
-        f"{name!r} matches several exercises: {names}"
-        f"{' ...' if len(hits) > 6 else ''}. Use one of those names exactly."
-    )
+def renamed_exercises(exercises: Any) -> list[dict[str, str]]:
+    """The names Garmin says in other words, as asked and as used, so the user can be told."""
+    out: dict[str, dict[str, str]] = {}
+    for raw in exercises if isinstance(exercises, (list, tuple)) else []:
+        asked = str((raw.get("exercise") or raw.get("name") or "") if isinstance(raw, Mapping) else "").strip()
+        found = exercise_names.match(asked) if asked else None
+        if found and found.renamed:
+            out.setdefault(asked.lower(), {"asked": asked, "used": found.entry["name"]})
+    return list(out.values())
 
 
 def build_strength_workout(
@@ -1107,11 +999,9 @@ def build_strength_workout(
     if not exercises:
         raise WorkoutError("A strength workout needs at least one exercise.")
 
-    steps: list[Any] = []
-    lines: list[str] = []
-    order = 1
-    estimated = 0
-
+    # Every name first: one answer that lists them all takes one retry, not one each.
+    found: list[exercise_names.Match] = []
+    unresolved: list[exercise_names.Unresolved] = []
     for position, raw in enumerate(exercises, start=1):
         if not isinstance(raw, dict):
             raise WorkoutError(f"Exercise {position} should be an object, not {type(raw).__name__}.")
@@ -1119,7 +1009,21 @@ def build_strength_workout(
         if not wanted:
             raise WorkoutError(f"Exercise {position} is missing an 'exercise' name.")
 
-        entry = resolve_exercise(wanted)
+        match = exercise_names.match(wanted)
+        if match:
+            found.append(match)
+        else:
+            unresolved.append(exercise_names.suggest(wanted))
+    if unresolved:
+        raise UnresolvedExercises(unresolved)
+
+    steps: list[Any] = []
+    lines: list[str] = []
+    order = 1
+    estimated = 0
+
+    for position, (raw, match) in enumerate(zip(exercises, found), start=1):
+        entry = match.entry
         try:
             sets = int(raw.get("sets", 3))
             reps = int(raw.get("reps", 10))
@@ -1159,7 +1063,8 @@ def build_strength_workout(
         # Rough, and deliberately so — a rep is not a fixed length of time.
         estimated += int(sets * (reps * 3 + rest))
         load = f" @ {weight_kg:g}kg" if weight_kg is not None else ""
-        lines.append(f"  {sets}x{reps} {entry['name']}{load}, {int(rest)}s rest")
+        asked = f" (asked for as {str(raw.get('exercise') or raw.get('name')).strip()!r})" if match.renamed else ""
+        lines.append(f"  {sets}x{reps} {entry['name']}{load}, {int(rest)}s rest{asked}")
 
     workout = gw.StrengthWorkout(
         workoutName=language.clip(name, language.NAME_MAX),

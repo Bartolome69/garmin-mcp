@@ -61,7 +61,7 @@ from starlette.responses import Response, StreamingResponse
 from . import app as app_routes
 from . import clock
 from . import coach_days, coach_direct, coach_followups, coach_memory, coach_offers, coach_repeats, coach_review, coach_scope, coach_several, coach_topics, coach_week, crews
-from . import pro, reply_guard, run_feel
+from . import exercise_names, pro, reply_guard, run_feel
 from . import server as server_mod
 from . import share as share_mod
 from . import store
@@ -70,6 +70,7 @@ from .domain import coach_guard, plan_frame
 from .domain import workout as workout_rules
 from .formatting import drop_empty, parse_date
 from .server import mcp
+from .workouts import WorkoutError, build_strength_workout
 
 try:  # mcp >= 2.2 ships httpx2; older installs have httpx (as google_oauth.py does)
     import httpx2 as httpx
@@ -912,7 +913,9 @@ async def summarise(name: str, args: Mapping[str, Any], plan: Mapping[str, Any] 
             "save it to your Garmin workouts (not scheduled yet)"
         return f"Create the workout “{args.get('name', 'Workout')}” and {where}." + (f" Steps: {steps}." if steps else "")
     if name == "create_strength_workout":
-        moves = [str(e.get("name") or e.get("exercise") or "") for e in args.get("exercises") or []]
+        # Garmin's names, since those are what the watch shows.
+        moves = [str(e.get("exercise") or e.get("name") or "") for e in args.get("exercises") or []]
+        moves = [(found.entry["name"] if (found := exercise_names.match(m)) else m) if m else "" for m in moves]
         listed = ", ".join(m for m in moves[:6] if m) + ("…" if len(moves) > 6 else "")
         return (f"Create the strength session “{args.get('name', 'Strength')}” with {len(moves)} exercises"
                 f"{f' ({listed})' if listed else ''} and save it to your Garmin workouts (not scheduled yet).")
@@ -3355,6 +3358,13 @@ class Turn:
                 _track("chat_tool_called", {"tool": name, "ok": False, "invalid": True})
                 return tid, json.dumps(made), True
             args, card = made["args"], {"workout": made["workout"], "date": made["date"]}
+        if name == "create_strength_workout":
+            # The exercise names too: found out on Confirm, the runner has a failed card and nobody to fix it.
+            try:
+                build_strength_workout(str(args.get("name") or ""), args.get("exercises") or [], args.get("description"))
+            except WorkoutError as exc:
+                _track("chat_tool_called", {"tool": name, "ok": False, "invalid": True})
+                return tid, json.dumps({"error": str(exc)}, ensure_ascii=False), True
         summary = await summarise(name, args, plan, preview)
         if app_routes._APP_MILES.get():
             summary = share_mod.miles_text(summary)  # the card a runner confirms says miles too

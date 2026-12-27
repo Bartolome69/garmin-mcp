@@ -136,6 +136,7 @@ jobs:
           python tests/match_test.py
           python tests/pwa_test.py
           python tests/tools_v2_test.py
+          python tests/exercise_names_test.py
           python tests/providers_test.py
           python tests/provider_connect_test.py
           python tests/intervals_test.py

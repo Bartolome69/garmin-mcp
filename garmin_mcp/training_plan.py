@@ -28,7 +28,7 @@ from .domain import plan_frame
 from .formatting import DateError, drop_empty, duration, hr_text, pace_bounds_clocks, pace_per_km, pace_window, parse_date, step_distance
 from .plan import DEFAULT_MPS, category, monday_of, planned_distance_m
 from .progress import Actual, Planned, _times, is_fixed_day, looks_easy, match, match_v2
-from .workouts import (TIMED_SPORTS, WorkoutError, build_strength_workout, build_timed_workout, build_workout,
+from .workouts import (TIMED_SPORTS, UnresolvedExercises, WorkoutError, build_strength_workout, build_timed_workout, build_workout,
                        format_pace, timed_minutes)
 
 TAG_SEP = " · "
@@ -538,6 +538,8 @@ def prepare(
     marks = check_milestones(milestones)
     horizon = today + timedelta(weeks=MAX_WEEKS_AHEAD)
     prepared: list[dict[str, Any]] = []
+    # Exercise names with no safe match, from every gym session, so they're all put right in one retry.
+    unresolved: list[Any] = []
     for index, raw in enumerate(sessions, start=1):
         try:
             day = date.fromisoformat(parse_date(raw.get("date"), default_today=False))
@@ -577,6 +579,9 @@ def prepare(
                     tagged(name, code), sport, raw.get("steps") or [], None,
                     raw.get("pool_length_meters"), ftp,
                 )
+        except UnresolvedExercises as exc:
+            unresolved += exc.unresolved
+            continue
         except WorkoutError as exc:
             raise PlanError(f"Session {index} ({name}): {exc}") from exc
         phase = str(raw.get("phase") or "").strip()[:MAX_PHASE].replace("\n", " ") or None
@@ -584,6 +589,9 @@ def prepare(
             {"date": day, "name": name, "workout": workout, "summary": summary,
              "estimated": estimated, "note": raw.get("description"), "phase": phase}
         )
+
+    if unresolved:
+        raise PlanError(str(UnresolvedExercises(unresolved)))
 
     prepared.sort(key=lambda p: p["date"])
     first, last = prepared[0]["date"], prepared[-1]["date"]
