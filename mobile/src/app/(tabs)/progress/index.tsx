@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { getJson } from '../../../api/client';
 import { sampleData } from '../../../data/sample';
-import { SAMPLE_CONFIDENCE, type ConfidenceAnswer } from '../../../features/progress/confidence';
+import { sampleConfidence, type ConfidenceAnswer } from '../../../features/progress/confidence';
 import { Alert, Share } from 'react-native';
 
 import { kv } from '../../../db/kv';
@@ -39,11 +39,11 @@ export default function ProgressScreen() {
   } : undefined, [db, key]);
   const r = useResource(source, store, undefined, { key, foreground: true });
   const vm = useMemo(() => (r.data ? buildProgress({ plan: r.data.plan, runs: r.data.runs, today: localToday() }) : null), [r.data]);
-  const [confidence, setConfidence] = useState<ConfidenceAnswer | null>(null);
+  const [confidence, setConfidence] = useState<ConfidenceAnswer | null>(() => (sampleData() ? sampleConfidence() : null));
   useEffect(() => {
     let live = true;
     const load = sampleData()
-      ? Promise.resolve(SAMPLE_CONFIDENCE)
+      ? Promise.resolve(sampleConfidence())
       : getJson<ConfidenceAnswer>('/app/api/v1/confidence');
     load.then((answer) => { if (live) setConfidence(answer); }).catch(() => { if (live) setConfidence(null); });
     return () => { live = false; };

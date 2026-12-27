@@ -9,7 +9,7 @@ import { sampleData } from '../../../data/sample';
 import { useResource, type Cached, type ResourceStore } from '../../../data/resource';
 import { useFlags } from '../../../flags/FlagsProvider';
 import { ConfidenceView } from '../../../features/progress/ConfidenceView';
-import { SAMPLE_CONFIDENCE, type ConfidenceAnswer } from '../../../features/progress/confidence';
+import { sampleConfidence, type ConfidenceAnswer } from '../../../features/progress/confidence';
 import { goalQuestion } from '../../../features/connections/model';
 import { TodayEmpty } from '../../../features/today/TodayView';
 import { FailureBanner } from '../../../ui/StateViews';
@@ -20,7 +20,7 @@ export default function ConfidenceScreen() {
   const { flags } = useFlags();
   const key = 'confidence';
   const source = useMemo(() => async () => {
-    if (sampleData()) return SAMPLE_CONFIDENCE;
+    if (sampleData()) return sampleConfidence();
     return getJson<ConfidenceAnswer>('/app/api/v1/confidence');
   }, []);
   const store = useMemo<ResourceStore<ConfidenceAnswer> | undefined>(() => db ? {

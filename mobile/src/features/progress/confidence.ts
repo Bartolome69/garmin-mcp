@@ -1,5 +1,8 @@
 // Goal confidence: the server's answer (GET /app/api/v1/confidence), the same words the web app draws.
 // The score is a readiness score from recent training, not a chance of hitting the time.
+import { localToday } from '../../data/today';
+import { shortDate } from '../../domain/format';
+import { sampleRace } from '../sample/race';
 
 export type ConfidenceFactor = {
   key: string;
@@ -27,25 +30,28 @@ export type ConfidenceAnswer = {
   set_target: string | null;
 };
 
-/** Sample words for the sample account. Synthetic, like the rest of Progress's sample. */
-export const SAMPLE_CONFIDENCE: ConfidenceAnswer = {
-  state: 'ok',
-  race: { name: 'City Marathon', date: '2027-04-18', date_said: '18 Apr', km: 42.195, distance: 'Marathon', target: '3:10' },
-  score: 82,
-  score_said: '82',
-  band: 'on_track',
-  band_said: 'On track',
-  headline: 'Training supports your 3:10 goal for City Marathon.',
-  honest: 'This is a readiness score from your recent training, not a chance of hitting the time.',
-  estimate: { seconds: 11280, low: 10940, high: 11620, said: '3:08', range_said: '3:02–3:13' },
-  garmin: null,
-  factors: [
-    { key: 'pace', title: 'Race pace', tone: 'good', line: 'Recent efforts convert to about 3:08, inside your 3:10 target.', score: 86 },
-    { key: 'endurance', title: 'Endurance', tone: 'good', line: 'Longest recent run 32 km, enough for this race\'s long-run need of about 30 km.', score: 100 },
-    { key: 'volume', title: 'Volume', tone: 'good', line: 'About 62 km a week lately. This race usually wants around 55 km a week.', score: 100 },
-  ],
-  next_step: 'Keep the next long run and quality session as planned.',
-  how: 'Daash reads your recent races and hard efforts, weekly volume, longest runs, whether planned sessions got done, pace at a given heart rate, and how those have moved.',
-  finish_only: false,
-  set_target: null,
-};
+/** Sample words for the sample account. Synthetic, like the rest of Progress's sample. The race date follows the device's day. */
+export function sampleConfidence(today = localToday()): ConfidenceAnswer {
+  const race = sampleRace(today);
+  return {
+    state: 'ok',
+    race: { name: race.name, date: race.date, date_said: shortDate(race.date), km: race.km, distance: 'Marathon', target: race.target },
+    score: 82,
+    score_said: '82',
+    band: 'on_track',
+    band_said: 'On track',
+    headline: `Training supports your ${race.target} goal for ${race.name}.`,
+    honest: 'This is a readiness score from your recent training, not a chance of hitting the time.',
+    estimate: { seconds: 11280, low: 10940, high: 11620, said: '3:08', range_said: '3:02–3:13' },
+    garmin: null,
+    factors: [
+      { key: 'pace', title: 'Race pace', tone: 'good', line: `Recent efforts convert to about 3:08, inside your ${race.target} target.`, score: 86 },
+      { key: 'endurance', title: 'Endurance', tone: 'good', line: 'Longest recent run 32 km, enough for this race\'s long-run need of about 30 km.', score: 100 },
+      { key: 'volume', title: 'Volume', tone: 'good', line: 'About 62 km a week lately. This race usually wants around 55 km a week.', score: 100 },
+    ],
+    next_step: 'Keep the next long run and quality session as planned.',
+    how: 'Daash reads your recent races and hard efforts, weekly volume, longest runs, whether planned sessions got done, pace at a given heart rate, and how those have moved.',
+    finish_only: false,
+    set_target: null,
+  };
+}

@@ -5,7 +5,9 @@ import { render, screen } from '@testing-library/react-native';
 
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { ConfidenceSummary, ConfidenceView } from './ConfidenceView';
-import { SAMPLE_CONFIDENCE, type ConfidenceAnswer } from './confidence';
+import { sampleConfidence, type ConfidenceAnswer } from './confidence';
+
+const SAMPLE_CONFIDENCE = sampleConfidence();
 
 const draw = (answer: ConfidenceAnswer) => render(<ThemeProvider><ConfidenceView answer={answer} /></ThemeProvider>);
 
