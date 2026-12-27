@@ -14,11 +14,14 @@ The rules, in the order they're tried:
 3. Another word for the same movement (ALIASES, SWAPS): "press-up",
    "lateral lunge", "heel raise".
 4. "Bodyweight X", where Garmin has X and Weighted X: the plain one.
-5. Garmin's only version, when all it adds is the kind of movement:
+5. A dumbbell, barbell or kettlebell version Garmin doesn't have: the weighted
+   one, or else the plain one, with the weight kept beside it. "DB RDL" is
+   Romanian Deadlift, done with a dumbbell.
+6. Garmin's only version, when all it adds is the kind of movement:
    "clapping" is Clapping Push-up.
 
 Anything else is a question. Every word asked for has to be in the answer, so
-equipment that was named is never dropped or changed, and a version with
+equipment that was named is never changed or lost, and a version with
 equipment nobody named ("split squat" has only a dumbbell and a barbell one)
 is offered, not picked. The few names that do carry their own equipment are
 in IMPLIED_EQUIPMENT.
@@ -39,6 +42,8 @@ class Match(NamedTuple):
     entry: Entry
     # Garmin's name uses other words than the ones asked for, so the answer says which was used.
     renamed: bool
+    # The weight asked for, when Garmin's name leaves it out ("dumbbell"): the result and the step's note say it.
+    kit: str | None = None
 
 
 class Unresolved(NamedTuple):
@@ -248,9 +253,6 @@ NEAR: dict[str, tuple[str, ...]] = {
                                      "Single-leg Barbell Straight-leg Deadlift"),
     "single leg deadlift": ("Single-leg Romanian Deadlift with Dumbbell", "Single-leg Barbell Deadlift",
                             "Suspension Single-leg Deadlift"),
-    "dumbbell romanian deadlift": ("Dumbbell Straight-leg Deadlift", "Romanian Deadlift"),
-    "barbell romanian deadlift": ("Barbell Straight-leg Deadlift", "Romanian Deadlift"),
-    "kettlebell romanian deadlift": ("Kettlebell Deadlift", "Romanian Deadlift"),
     "pallof press": ("Cable Core Press",),
     "monster walk": ("Banded Lateral Band Walks", "Lateral Walks with Band at Ankles"),
     "clam": ("Banded Clam Shells", "Clam Bridge"),
@@ -279,7 +281,12 @@ EQUIPMENT = frozenset({
     "ez_bar", "trap_bar", "smith_machine", "body_bar", "plate", "foam_roller", "battle_rope", "tire", "sliding",
     "weighted", "sandbag", "sled", "ring", "rope", "towel", "machine", "bar", "bench", "box", "ladder", "chair", "ball",
 })
-# All that rule 5 may add, to a name with none: what kind of movement it is, never how it's done.
+# Weights that are held: the movement is the same whichever it is, so Garmin's name may leave them
+# out (Dec 27, on "DB RDL" and "DB goblet squat"). Bands, cables and balls change it, and stay a question.
+HELD = frozenset({"dumbbell", "barbell", "kettlebell"})
+# Held weights change these: a dumbbell push-up is done on the dumbbells.
+_NOT_HELD = frozenset({"push_up", "stretch"})
+# All that rule 6 may add, to a name with none: what kind of movement it is, never how it's done.
 _KINDS = frozenset({"squat", "lunge", "deadlift", "plank", "crunch", "raise", "curl", "press", "row", "stretch",
                     "push_up", "pull_up", "sit_up", "fly", "shrug", "kick", "lift", "extension", "pose"})
 
@@ -379,6 +386,17 @@ def match(asked: str) -> Match | None:
             found = _same_words(plain, asked)
             if found:
                 return Match(found, True)
+    # Garmin has it, but not with that weight. Its weighted version says more than its plain one.
+    held = [w for w in HELD if w in key]
+    if len(held) == 1 and not key & _NOT_HELD:
+        for extra in ({"weighted"}, set()):
+            for way in ways:
+                bare = way - {held[0]}
+                garmin = _aliases().get(bare) if not extra else None
+                found = _garmin(garmin) if garmin else _same_words(bare | extra, asked)
+                # "Clamshell" alone is Garmin's banded one, which isn't a dumbbell clamshell.
+                if found and bare and _key(found["name"]) & EQUIPMENT <= bare | extra:
+                    return Match(found, True, held[0])
     # Garmin's only version, give or take a weighted copy of it.
     fits = [n for n in _catalogue() if key < n.key and "weighted" not in n.key - key]
     if not key & _KINDS and len({n.key for n in fits}) == 1 and fits[0].key - key <= _KINDS and len(fits[0].key - key) == 1:

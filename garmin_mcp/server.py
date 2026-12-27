@@ -4167,7 +4167,8 @@ def _exercises_used(exercises: Any) -> dict[str, Any]:
     """Answer fields saying which Garmin exercise stands for a name it words differently, or nothing."""
     used = renamed_exercises(exercises)
     return {"exercises_used": used,
-            "about_exercises_used": "Garmin has these under another name. Tell the user which was used."} if used else {}
+            "about_exercises_used": "Garmin has these under another name. Tell the user which was used. "
+                                    "\"with\" is a weight Garmin's name leaves out; the step's note has it."} if used else {}
 
 
 @mcp.tool()

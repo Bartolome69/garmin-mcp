@@ -2,7 +2,7 @@
 
     python tests/exercise_names_test.py
 
-Everyday names resolve, a named piece of equipment is never dropped or
+Everyday names resolve, a named piece of equipment is never lost or
 changed, and what's still a question comes back all at once.
 """
 
@@ -26,7 +26,7 @@ os.environ["GARMIN_MCP_SECRET"] = Fernet.generate_key().decode()
 
 from garminconnect import exercises as catalogue  # noqa: E402
 
-from garmin_mcp import chat_pilot, clock, exercise_names, hosted, server, training_plan, workouts  # noqa: E402
+from garmin_mcp import chat_pilot, clock, exercise_names, hosted, official, server, training_plan, workouts  # noqa: E402
 
 failures: list[str] = []
 
@@ -51,7 +51,7 @@ def refused(*names: str) -> str:
 
 
 print("Garmin's own names")
-wrong = [e["name"] for e in catalogue.EXERCISES if exercise_names.match(e["name"]) != (e, False)]
+wrong = [e["name"] for e in catalogue.EXERCISES if exercise_names.match(e["name"]) != (e, False, None)]
 check("every catalogue name is itself", not wrong, wrong[:5])
 
 
@@ -110,12 +110,35 @@ changed = []
 for kit in ("dumbbell", "barbell", "kettlebell", "band", "cable", "trx", "swiss ball", "weighted"):
     for move in ("squat", "goblet squat", "split squat", "lunge", "reverse lunge", "step up", "calf raise", "deadlift", "RDL",
                  "single leg RDL", "glute bridge", "hip thrust", "plank", "side plank", "row", "clamshell", "wall sit"):
-        got, key = used(f"{kit} {move}"), exercise_names._key(f"{kit} {move}", asked=True)
-        if got and key not in carried and key & KIT != exercise_names._key(got) & KIT:
-            changed.append((kit, move, got))
+        found, key = exercise_names.match(f"{kit} {move}"), exercise_names._key(f"{kit} {move}", asked=True)
+        if not found or key in carried:
+            continue
+        got = exercise_names._key(found.entry["name"]) & KIT
+        # Garmin's name may leave out a held weight, and only when the match says so.
+        if key & KIT != got and not (found.kit == kit and kit in exercise_names.HELD and key & KIT - {kit} == got - {"weighted"}):
+            changed.append((kit, move, found))
 check("equipment that's asked for is in the answer, or it's a question", not changed, changed)
-for typed in ("single leg RDL", "single leg deadlift", "split squat", "reverse lunge", "DB RDL", "kettlebell goblet squat"):
+for typed in ("single leg RDL", "single leg deadlift", "split squat", "reverse lunge", "kettlebell split squat", "dumbbell hip thrust",
+              "banded goblet squat", "TRX RDL", "dumbbell clamshell", "dumbbell push up"):
     check(f"{typed!r} is asked, not picked", used(typed) is None, used(typed))
+
+print("\na weight Garmin's name leaves out")
+for typed, garmin, kit in (("DB RDL", "Romanian Deadlift", "dumbbell"), ("dumbbell romanian deadlifts", "Romanian Deadlift", "dumbbell"),
+                           ("DB goblet squat", "Goblet Squat", "dumbbell"), ("KB goblet squats", "Goblet Squat", "kettlebell"),
+                           ("barbell RDL", "Romanian Deadlift", "barbell"),
+                           ("dumbbell glute bridge", "Weighted Hip Raise", "dumbbell"),
+                           ("kettlebell turkish getup", "Turkish Get-up", "kettlebell")):
+    found = exercise_names.match(typed)
+    check(f"{typed!r} is {garmin} with {kit}", found is not None and (found.entry["name"], found.kit) == (garmin, kit), found)
+check("Garmin's own dumbbell version comes first", exercise_names.match("DB step-ups") == (catalogue.resolve("Dumbbell Step-up"), False, None))
+model, summary, _ = workouts.build_strength_workout("Gym", [{"exercise": "DB RDL", "weight_kg": 20}, {"exercise": "RDL"}])
+sets = [block["workoutSteps"][0] for block in model.to_dict()["workoutSegments"][0]["workoutSteps"]]
+check("the step's note says it, for that exercise only", [s.get("description") for s in sets] == ["Dumbbell", None], sets)
+check("so does the summary", "Romanian Deadlift (dumbbell) @ 20kg" in summary and summary.count("(dumbbell)") == 1, summary)
+check("and the list of what was used", workouts.renamed_exercises([{"exercise": "DB RDL"}])
+      == [{"asked": "DB RDL", "used": "Romanian Deadlift", "with": "dumbbell"}])
+official_sets = official.training_workout(model)["segments"][0]["steps"]
+check("the note goes through Garmin's official route too", "'description': 'Dumbbell'" in str(official_sets), official_sets)
 
 print("\nnames that are a question")
 said = refused("split squats")
@@ -181,8 +204,9 @@ check("every session's names come back together, once each", said.startswith("2 
 
 print("\nin-app Coach")
 line = asyncio.run(chat_pilot.summarise("create_strength_workout", {"name": "Gym", "exercises": [
-    {"exercise": "glute bridges"}, {"exercise": "DB step-ups"}]}, None))
-check("the card names what the watch will show", "(Hip Raise, Dumbbell Step-up)" in line, line)
+    {"exercise": "glute bridges"}, {"exercise": "DB step-ups"}, {"exercise": "DB RDL"}]}, None))
+check("the card names what the watch will show",
+      "(Hip Raise, Dumbbell Step-up, Romanian Deadlift (dumbbell))" in line, line)
 
 
 async def propose(names: list[str]) -> tuple[str, bool, list[str]]:

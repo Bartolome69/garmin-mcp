@@ -984,7 +984,8 @@ def renamed_exercises(exercises: Any) -> list[dict[str, str]]:
         asked = str((raw.get("exercise") or raw.get("name") or "") if isinstance(raw, Mapping) else "").strip()
         found = exercise_names.match(asked) if asked else None
         if found and found.renamed:
-            out.setdefault(asked.lower(), {"asked": asked, "used": found.entry["name"]})
+            out.setdefault(asked.lower(), {"asked": asked, "used": found.entry["name"],
+                                           **({"with": found.kit} if found.kit else {})})
     return list(out.values())
 
 
@@ -1057,6 +1058,9 @@ def build_strength_workout(
                 weight_kg=weight_kg,
             )
         )
+        if match.kit:
+            # Garmin's name leaves the weight out, so the step's note says it on the watch.
+            steps[-1].workoutSteps[0].description = match.kit.capitalize()
         # The helper documents this: the block takes three step orders.
         order += 3
 
@@ -1064,7 +1068,7 @@ def build_strength_workout(
         estimated += int(sets * (reps * 3 + rest))
         load = f" @ {weight_kg:g}kg" if weight_kg is not None else ""
         asked = f" (asked for as {str(raw.get('exercise') or raw.get('name')).strip()!r})" if match.renamed else ""
-        lines.append(f"  {sets}x{reps} {entry['name']}{load}, {int(rest)}s rest{asked}")
+        lines.append(f"  {sets}x{reps} {entry['name']}{f' ({match.kit})' if match.kit else ''}{load}, {int(rest)}s rest{asked}")
 
     workout = gw.StrengthWorkout(
         workoutName=language.clip(name, language.NAME_MAX),

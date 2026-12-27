@@ -915,7 +915,8 @@ async def summarise(name: str, args: Mapping[str, Any], plan: Mapping[str, Any] 
     if name == "create_strength_workout":
         # Garmin's names, since those are what the watch shows.
         moves = [str(e.get("exercise") or e.get("name") or "") for e in args.get("exercises") or []]
-        moves = [(found.entry["name"] if (found := exercise_names.match(m)) else m) if m else "" for m in moves]
+        found = [exercise_names.match(m) if m else None for m in moves]
+        moves = [f"{f.entry['name']}{f' ({f.kit})' if f.kit else ''}" if f else m for m, f in zip(moves, found)]
         listed = ", ".join(m for m in moves[:6] if m) + ("…" if len(moves) > 6 else "")
         return (f"Create the strength session “{args.get('name', 'Strength')}” with {len(moves)} exercises"
                 f"{f' ({listed})' if listed else ''} and save it to your Garmin workouts (not scheduled yet).")
