@@ -334,6 +334,9 @@ A strength session is logged set by set, in both apps: Start on Today or the ses
 the tabs, a saved workout, an exercise's history. There is no Progress tab here, so the Strength card, Exercises
 and the history are in Plan; the settings are in You, Training settings.
 
+- **One exercise, one row.** Garmin can send a superset with every round written out, each set a repeat of one.
+  `fromSets` in `planned.ts` folds rounds back into exercises and marks a superset. In the workout each is its own card:
+  the runner alternates, and the app never moves between them.
 - **The rules are one set of files**, the native app's (`mobile/src/features/strength/*.ts`). `strength-core.js`
   is made from them: change them there, then `npm run strength:web` in `mobile/`. CI fails when it is behind.
 - `strength.js` draws the screens and is loaded once someone is signed in. It keeps its state in localStorage
