@@ -1403,6 +1403,19 @@ def runs_checks(client: TestClient, auth: dict) -> None:
           client.get(f"/app/api/v1/runs/{first}?detail=1", headers=auth).json() == shown)
     r = client.get(f"/app/api/v1/runs/{strength['activityId']}?detail=1", headers=auth)
     check("a strength session still isn't a run with ?detail=1", r.status_code == 404 and r.json().get("error") == native.NOT_RUN, r.text[:120])
+    # Dec 28: an app that can draw a strength session asks for it; the web app always gets it.
+    r = client.get(f"/app/api/v1/runs/{strength['activityId']}?detail=1&strength=1", headers=auth)
+    lifted = (r.json().get("detail") or {})
+    check("a strength session opens for an app that can draw one", r.status_code == 200 and lifted.get("type") == "strength"
+          and lifted["strength"]["seconds"] == round(strength["duration"]) and lifted["strength"]["hr"] == strength["averageHR"], r.text[:300])
+    web = client.get(f"/app/api/run/{strength['activityId']}", headers=auth).json()
+    check("and in the web app", web.get("strength") == lifted.get("strength"), str(web)[:300])
+    day = strength["startTimeLocal"][:10]
+    r = client.get(f"/app/api/strength/watch?date={day}", headers=auth)
+    check("a day's strength recordings, with none of its runs", r.status_code == 200 and [a["activity_id"] for a in r.json()["activities"]] == [strength["activityId"]]
+          and r.json()["activities"][0]["hr"] == strength["averageHR"], r.text[:300])
+    check("that needs a day", client.get("/app/api/strength/watch?date=yesterday", headers=auth).status_code == 400)
+    check("and a sign-in", client.get(f"/app/api/strength/watch?date={day}").status_code == 401)
     r = client.get("/app/api/v1/runs/not-a-number", headers=auth)
     check("a made-up id is a 404", r.status_code == 404)
 

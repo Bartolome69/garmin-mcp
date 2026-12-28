@@ -76,6 +76,8 @@ export type DoneToday = {
   title: string;                 // "Easy run 8 km"
   summary: string;               // "8.0 km at 5:20 /km"
   status: 'on_target' | 'slightly_off';
+  /** A strength session the watch recorded: it opens as a workout and the coach's take on a run isn't for it. */
+  strength?: boolean;
   /** With slightly_off: what was off ("quicker than easy, HR above 140"). */
   note?: string | null;
 };

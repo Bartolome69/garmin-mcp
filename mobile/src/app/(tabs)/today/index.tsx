@@ -15,6 +15,7 @@ import { useRunFeel } from '../../../features/coach/useRunFeel';
 import { TodayEmpty, TodayView, type TodayActions } from '../../../features/today/TodayView';
 import { RaceSlot } from '../../../features/today/RaceCard';
 import { fillProposal } from '../../../features/onboarding/week1';
+import { strengthOf } from '../../../features/strength/watch';
 import { useTodayStrength } from '../../../features/strength/useTodayStrength';
 import { applyToToday } from '../../../features/watch/apply';
 import { useWatch } from '../../../features/watch/WatchProvider';
@@ -39,8 +40,9 @@ export default function TodayScreen() {
   const { flags } = useFlags();
   // Today's run once it's recorded (the server's match): read back, it fills Done today with its own numbers.
   const runId = applied ? todayRunId(applied) : null;
-  const run = useTodayRun(runId, flags.coach_enabled);
-  const data = useMemo(() => (applied && run && runId && !applied.done ? { ...applied, done: doneFromRun(run, runId) } : applied), [applied, run, runId]);
+  const read = useTodayRun(runId, flags.coach_enabled);
+  const run = strengthOf(read) ? null : read;
+  const data = useMemo(() => (applied && read && runId && !applied.done ? { ...applied, done: doneFromRun(read, runId) } : applied), [applied, read, runId]);
   const note = useMemo(() => (data ? coachNote(todayType(data), noteContext(data.plan, data.date), run, !!runId) : null), [data, run, runId]);
   // "How did that feel?" for today's run, in its Done today card with the coach's take (Dec 18).
   const felt = useRunFeel(runId, flags.coach_enabled);

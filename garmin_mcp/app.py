@@ -5279,6 +5279,7 @@ from . import provider_routes  # noqa: E402,F401
 from . import native  # noqa: E402,F401
 # The strength log both apps keep their workouts in (Dec 28).
 from . import strength_log  # noqa: E402,F401
+from . import strength_watch  # noqa: E402,F401
 
 
 # The web app's own files, registered last so the API's routes match first.

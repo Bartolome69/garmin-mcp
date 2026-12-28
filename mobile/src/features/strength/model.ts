@@ -65,6 +65,8 @@ export type Workout = {
   rest: Rest | null;
   exercises: StrengthExercise[];
   feel: Feel | null;
+  /** Its sets are being added after it was done (a watch timed it): the clock stands still and nothing rests. Gone once saved. */
+  past?: boolean;
 };
 
 /** An exercise as a plan or a past workout asks for it: what to do, before there is a set to tick. */
@@ -145,7 +147,7 @@ const onExercise = (w: Workout, id: string, f: (e: StrengthExercise) => Strength
   ({ ...w, exercises: w.exercises.map((e) => (e.id === id ? f(e) : e)) });
 
 /** Any change to the workout starts a paused clock again: they are back at it. */
-export const run = (w: Workout, now: number): Workout => (w.runningSince == null && w.endedAt == null ? { ...w, runningSince: now } : w);
+export const run = (w: Workout, now: number): Workout => (w.runningSince == null && w.endedAt == null && !w.past ? { ...w, runningSince: now } : w);
 
 /** Stops the clock at `at`, keeping what is on it. */
 export const pause = (w: Workout, at: number): Workout =>
@@ -158,7 +160,7 @@ export function tickSet(w: Workout, exerciseId: string, setId: string, now: numb
   const next = onExercise(run(w, now), exerciseId, (x) => ({ ...x, sets: x.sets.map((y) => (y.id === setId ? { ...y, doneAt: now } : y)) }));
   // Nothing left to rest for after the last set.
   const total = restFor(w, e);
-  return { ...next, rest: currentSet(next) && total > 0 ? { endsAt: now + total * 1000, total, exerciseId, setId } : null };
+  return { ...next, rest: !w.past && currentSet(next) && total > 0 ? { endsAt: now + total * 1000, total, exerciseId, setId } : null };
 }
 
 export function untickSet(w: Workout, exerciseId: string, setId: string): Workout {
@@ -292,7 +294,8 @@ export function repeatOf(w: Workout): PlannedWorkout {
 
 /** Finished: only what was ticked is kept. */
 export function finish(w: Workout, now: number, feel: Feel | null): Workout {
-  return { ...w, clock: elapsed(w, now), runningSince: null, endedAt: now, rest: null, feel,
+  const { past, ...kept } = w;
+  return { ...kept, clock: elapsed(w, now), runningSince: null, endedAt: past ? w.startedAt + w.clock * 1000 : now, rest: null, feel,
     exercises: w.exercises.map((e) => ({ ...e, sets: e.sets.filter(isDone) })).filter((e) => e.sets.length) };
 }
 

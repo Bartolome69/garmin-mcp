@@ -2,7 +2,7 @@
 // session's exercises (Today and the session screen), Progress's card, and the way in on a rest day.
 import { Pressable, View } from 'react-native';
 
-import { mmss } from '../../domain/format';
+import { dayDate, mmss } from '../../domain/format';
 import { layout } from '../../theme/calm';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, MIN_TOUCH } from '../../ui/Button';
@@ -77,8 +77,8 @@ export function InProgressCard({ w, now, brand, onResume, onDiscard }: { w: Work
   return (
     <Card testID="strength-in-progress">
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 12 }}>
-        <Text variant="label">Workout in progress</Text>
-        <Text variant="t12" numeric tone="muted">{paused ? `Paused at ${mmss(elapsed(w, now))}` : mmss(elapsed(w, now))}</Text>
+        <Text variant="label">{w.past ? 'Adding your sets' : 'Workout in progress'}</Text>
+        <Text variant="t12" numeric tone="muted">{w.past ? dayDate(w.date) : paused ? `Paused at ${mmss(elapsed(w, now))}` : mmss(elapsed(w, now))}</Text>
       </View>
       <View style={{ gap: 6 }}>
         <TypeTag type="strength" />
