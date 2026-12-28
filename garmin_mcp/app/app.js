@@ -1662,66 +1662,12 @@ function shareSheet(d, source) {
 }
 
 // -- the coach's take on a run (Dec 18) ---------------------------------------------------
-// The same words as the native app (mobile/src/features/today/coachNote.ts afterText): what the run showed that its
-// own distance and pace don't already say, from the server's analysis, then what it means for the plan, else what a
-// run like it is for. Inside Today's Done today card and at the top of the run's page. No model call: every number
-// is one the server sent, as it sent it. tests/app_run_take_test.js holds it to the native app's words.
-const TAKE_AFTER = {
-  easy: "Runs like this build your aerobic base without adding fatigue.",
-  recovery: "Runs like this help you absorb the harder days.",
-  long: "Long runs like this build the endurance you need on race day.",
-  tempo: "Threshold work like this raises the pace you can hold for a long time.",
-  intervals: "Reps like these keep your speed sharp while the volume builds.",
-};
-const takeType = (d) => ({ intervals: "intervals", threshold: "tempo", sub: "tempo", long: "long", race: "race", easy: "easy", recovery: "easy" })[d.type]
-  || ({ hard: "tempo", long: "long", race: "race", easy: "easy" })[d.colour] || "other";
-const takeRange = (plan) => {
-  const m = /(\d+(?::\d\d)?)\s*[–—-]\s*(\d+(?::\d\d)?)/.exec(plan || "");
-  if (!m) return null;
-  const n = (x) => (x.includes(":") ? Number(x.split(":")[0]) * 60 + Number(x.split(":")[1]) : Number(x));
-  return { text: `${m[1]}–${m[2]}`, lo: n(m[1]), hi: n(m[2]) };
-};
-
-const takeFirst = (text) => (/^.*?[.?](?=\s|$)/.exec(text || "") || [])[0] || null;
-
-function takeShowed(d) {
-  const reps = (d.planned_and_run || []).filter((r) => !r.compact && r.target && (r.kind === "interval" || r.kind === "strides"));
-  if (d.race) return takeFirst(d.race.story && d.race.story.text) || d.verdict || null;
-  const stepped = reps.length >= 2 && d.view !== "plain";
-  if (stepped && d.completion && d.completion.status === "partial") return `You ran ${d.completion.reps_done} of ${d.completion.reps_planned} reps.`;
-  const ran = reps.filter((r) => r.pace);
-  const off = ran.filter((r) => r.soft);
-  if (stepped && off.length) return `${ran.length - off.length} of ${reps.length} reps on target${off[0].miss_text ? `; ${off[0].label.toLowerCase()} was ${off[0].miss_text}` : ""}.`;
-  if (d.view === "easy" && d.easy_trend && d.easy_trend.head) return d.easy_trend.head;
-  const c = d.compare;
-  if (c && c.text && !c.note && c.day_text) {
-    const said = c.text.split(": ").pop().trim();
-    if (said && said !== c.text) return `${said[0].toUpperCase()}${said.slice(1)} than on ${c.day_text}.`;
-  }
-  if (stepped) {
-    const told = (d.insights || []).find((i) => i.tone === "note") || (d.insights || [])[0];
-    return (told && told.text) || d.verdict || null;
-  }
-  const hr = (d.stats || []).find((x) => x.l.startsWith("bpm") && /avg/.test(x.l));
-  const bpm = hr ? Number(hr.v) : NaN;
-  if (!hr || !Number.isFinite(bpm)) return null;
-  const range = takeRange(hr.plan);
-  if (range && /easy/.test(hr.plan || "")) {
-    if (bpm > range.hi) return `Heart rate averaged ${hr.v}, a little above your easy range of ${range.text}.`;
-    if (bpm >= range.lo) return `Heart rate stayed inside your easy range of ${range.text}.`;
-  }
-  return `Heart rate averaged ${hr.v}.`;
-}
-
-function runTake(d) {
-  if (!d || d.ride || d.sport) return null;
-  const showed = takeShowed(d);
-  if (!showed) return null;
-  const steps = (d.planned_and_run || []).filter((r) => !r.compact && r.target && r.pace);
-  const warn = d.view !== "plain" && steps.some((r) => r.soft);
-  const meaning = d.race ? takeFirst(d.race.recovery && d.race.recovery.text) : warn || (d.completion && d.completion.status === "partial") ? "One session doesn’t change the plan." : TAKE_AFTER[takeType(d)] || null;
-  return [showed, meaning].filter(Boolean).join(" ");
-}
+// The server's words (run_take.py, Dec 28), the same in the native app: what the run showed that its verdict and
+// numbers don't already say, then what to do about it. Sent only with the Coach on, and only when there is something
+// worth saying. Inside Today's Done today card and at the top of the run's page.
+const runTake = (d) => (d && d.take) || null;
+// What today's activity is called in Ask the coach about it: a swim or a ride isn't a run.
+const askWhat = (d) => (d.ride ? "ride" : d.sport === "swim" ? "swim" : d.sport ? "session" : "run");
 
 // The take's block: its label, the words, How did that feel? and the way into the Coach (ask: that button's html).
 // No heading of its own (Dec 18, Bart: heading, text, heading, text looked cobbled together): the take is the run's
@@ -1777,7 +1723,7 @@ function lastTimeView(c) {
 }
 
 // Today's Done today card, with the Coach: the run's analysis (the run page's own, cached, so opening the run is
-// instant), then its take, How did that feel? and Ask the coach about this run inside the card. Nothing on a failure.
+// instant), then its take, How did that feel? and Ask the coach about it inside the card. Nothing on a failure.
 async function doneTake() {
   const slot = $("done-take");
   if (!slot) return;
@@ -1788,7 +1734,7 @@ async function doneTake() {
     if (!here || here.dataset.run !== id) return;
     if (!d || !coachOn(d)) { here.hidden = true; here.innerHTML = ""; return; }
     here.hidden = false;
-    here.innerHTML = takeHtml(d, coachButton(d.coach, "take-ask", "Ask the coach about this run"));
+    here.innerHTML = takeHtml(d, coachButton(d.coach, "take-ask", `Ask the coach about this ${askWhat(d)}`));
     if (!here.dataset.wired) { here.dataset.wired = "1"; takeWire(here, d.activity_id); }
   };
   const hit = cache.get(path);

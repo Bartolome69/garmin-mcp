@@ -19,15 +19,18 @@ opened here costs Garmin nothing more than it always did.
 from __future__ import annotations
 
 import asyncio
+import logging
 from datetime import date, datetime, timedelta
 from typing import Any, Awaitable, Callable, Mapping, Sequence
 
-from . import analysis, calibrated, race_result, run_view, stream, units
+from . import analysis, calibrated, race_result, run_take, run_view, stream, units
 from . import gate as gate_mod
 from . import server as server_mod
 from . import share as share_mod
 from .formatting import drop_empty
 from .run_view import COMPARE_HR_BPM, COMPARE_PACE_S, delta_phrase  # noqa: F401 - the rules live with the lines they decide
+
+log = logging.getLogger(__name__)
 
 # Sessions drawn in the hard colour, and the race.
 HARD_TYPES = {"threshold", "sub", "intervals", "race"}
@@ -597,7 +600,7 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
             line = compare(figures, await asyncio.wait_for(like, LIKE_WAIT_S))
         except Exception:  # noqa: BLE001 - the line is left out, the run still reads
             line = None
-    trend = None
+    trend, earlier = None, None
     if then is not None:
         try:
             earlier = await asyncio.wait_for(then, LIKE_WAIT_S)
@@ -643,7 +646,7 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
         done = {**done, "short": {**short, "text": share_mod.miles_text(short["text"]) if miles else short["text"]}}
     share = (details.get("share_image") or {}).get("url")
     verdict = result.get("verdict")
-    return drop_empty({
+    answer = drop_empty({
         "activity_id": activity_id, "date": (row or {}).get("date") or (partial or {}).get("date"),
         "kicker": kicker.strip(" ·"), "when": when,
         "name": name, "planned_line": planned_line, "outing": session_runs, **t, "view": view,
@@ -668,6 +671,31 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
                                  else f"How did my run{app_mod._on_day(run_day)} ({name}) go against the plan?",
                                  activity_id=activity_id, date=app_mod._day_of(run_day) and run_day) if coach else None),
     })
+    # The Coach's line on the run (Dec 28), written here for both apps: with the Coach off it isn't sent.
+    if answer.get("coach") and not part_of:
+        said = coach_take(answer, plan, sessions, kind, figures, earlier, run_day, ran_km, today or clock.today())
+        if said:
+            answer["take"] = share_mod.miles_text(said) if miles else said
+    return answer
+
+
+def coach_take(answer: Mapping[str, Any], plan: Mapping[str, Any], sessions: Sequence[Mapping[str, Any]], kind: str | None,
+               figures: Mapping[str, Any] | None, earlier: Mapping[str, Any] | None, run_day: str, ran_km: float,
+               today: date) -> str | None:
+    """run_take.take with what surrounds the run: the next one on the plan, and how long since one this far."""
+    from . import app as app_mod
+
+    try:
+        day = date.fromisoformat(run_day)
+        nxt = run_take.next_run(sessions, day, today)
+        if nxt:
+            nxt = {**nxt, "name": app_mod._display(nxt["name"])}
+        longest = run_take.longest_in(plan, day, ran_km, answer["activity_id"]) if answer.get("view") != "steps" else None
+        return run_take.take(answer, kind=kind, figures=figures, then=earlier, nxt=nxt, longest=longest, today=today,
+                             turn=sum(map(int, filter(str.isdigit, str(answer["activity_id"])))))
+    except Exception:  # noqa: BLE001 - the run reads without its take
+        log.exception("coach take")
+        return None
 
 
 def _type_key(flat: Mapping[str, Any]) -> str:

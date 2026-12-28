@@ -1,7 +1,7 @@
 // The coach's take on a run in the PWA (Dec 18), in a real browser against a mocked API: inside Today's Done today
 // card (the run's row, then the take led by "Coach’s take", no heading of its own, How did that feel? and Ask the coach about this run, one
-// card), and at the top of the run's page with the same words. Coach on only. The words are the native app's for every
-// run-detail fixture (mobile/src/features/today/runTake.expected.json, written by the native app's own test).
+// card), and at the top of the run's page with the same words. Coach on only. The words are the server's for every
+// run-detail fixture (tests/fixtures/run_detail/takes.json, from garmin_mcp/run_take.py), the same the native app draws.
 // Run: node tests/app_run_take_test.js  (needs playwright and Chromium; SHOTS=dir to save screenshots)
 
 const fs = require("fs");
@@ -10,7 +10,7 @@ const { chromium } = require("playwright");
 
 const DIR = path.join(__dirname, "..", "garmin_mcp", "app");
 const FIX = path.join(__dirname, "fixtures", "run_detail");
-const TAKES = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "mobile", "src", "features", "today", "runTake.expected.json"), "utf8"));
+const TAKES = JSON.parse(fs.readFileSync(path.join(FIX, "takes.json"), "utf8"));
 const SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".webmanifest": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
 let failed = 0;
@@ -21,7 +21,7 @@ function check(name, ok, detail) {
 const said = (t) => (t || "").trim().replace(/^Coach’s take · /, "");
 const runOf = (name) => {
   const d = JSON.parse(fs.readFileSync(path.join(FIX, `${name}.expected.json`), "utf8"));
-  return { ...d, coach: { text: `How did my run (${d.name}) go against the plan?`, context: { activity_id: d.activity_id } } };
+  return { ...d, take: TAKES[name], coach: { text: `How did my run (${d.name}) go against the plan?`, context: { activity_id: d.activity_id } } };
 };
 const TODAY = (run) => ({
   today: "2026-12-17", kicker: "THU 17 DEC · WEEK 7 OF 25 · BASE", headline: "London in 128 days",
@@ -39,7 +39,7 @@ async function open(browser, { chat = true, run }) {
     if (u.hostname !== "localhost") return r.fulfill({ status: 200, body: "" });
     if (u.pathname === "/app/api/features") return r.fulfill({ json: chat ? { chat: true } : {} });
     if (u.pathname === "/app/api/today") return r.fulfill({ json: TODAY(run) });
-    if (u.pathname === `/app/api/run/${run.activity_id}`) return r.fulfill({ json: chat ? run : { ...run, coach: undefined } });
+    if (u.pathname === `/app/api/run/${run.activity_id}`) return r.fulfill({ json: chat ? run : { ...run, coach: undefined, take: undefined } });
     if (u.pathname === "/app/api/chat/feel" && r.request().method() === "GET") return r.fulfill({ json: { feel: { activity_id: run.activity_id, level: null, note: null } } });
     if (u.pathname === "/app/api/chat/feel") {
       const b = JSON.parse(r.request().postData());
@@ -68,7 +68,7 @@ async function open(browser, { chat = true, run }) {
     await page.goto("http://localhost/app/#/today");
     await page.waitForSelector(".done-unit .take-text", { timeout: 15000 });
     await page.waitForTimeout(400);
-    check("the take is the native app's words", said(await page.textContent(".done-unit .take-text")) === TAKES.easy_run, await page.textContent(".done-unit .take-text"));
+    check("the take is the server's words", said(await page.textContent(".done-unit .take-text")) === TAKES.easy_run, await page.textContent(".done-unit .take-text"));
     check("one card: the run's row, then the take", await page.evaluate(() => {
       const unit = document.querySelector(".done-unit");
       return !!unit.querySelector("a.row-button[href^='#/run/']") && !!unit.querySelector("[data-take]") && document.querySelectorAll(".done-unit").length === 1;
@@ -88,6 +88,17 @@ async function open(browser, { chat = true, run }) {
     check("choosing a level keeps the take's words", said(await page.textContent(".done-unit .take-text")) === TAKES.easy_run);
     check("saved with the run, where run", JSON.stringify(seen.feels[0]) === JSON.stringify({ activity_id: run.activity_id, level: "ok", where: "run" }), JSON.stringify(seen.feels));
     check("no page threw an error", !errors.length, errors);
+    await ctx.close();
+  }
+
+  console.log("Today with nothing worth saying, and after a swim or a ride");
+  for (const [what, extra] of [["run", {}], ["swim", { sport: "swim" }], ["session", { sport: "yoga" }], ["ride", { ride: true }]]) {
+    const { ctx, page, errors } = await open(browser, { run: { ...runOf("easy_run"), take: undefined, ...extra } });
+    await page.goto("http://localhost/app/#/today");
+    await page.waitForSelector(".done-unit [data-coach]", { timeout: 15000 });
+    check(`${what}: no take line, and Ask the coach about this ${what}`, (await page.$(".take-text")) === null
+      && (await page.textContent(".done-unit [data-coach]")).includes(`Ask the coach about this ${what}`), await page.textContent(".done-unit"));
+    check(`${what}: no page threw an error`, !errors.length, errors);
     await ctx.close();
   }
 
@@ -113,7 +124,7 @@ async function open(browser, { chat = true, run }) {
     await page.waitForTimeout(300);
     // Option C (Dec 19): the take is the verdict's second line, no label; #run-feel holds How did that feel? and the button.
     const text = await page.$eval(".run-take-line", (el) => el.textContent).catch(() => "(no take)");
-    check(`${name}: the native app's words`, said(text) === TAKES[name], text);
+    check(`${name}: the server's words`, said(text) === TAKES[name], text);
     check(`${name}: the verdict\'s second line, then Ask the coach, before the stats`, await page.evaluate(() => {
       const take = document.querySelector("#run-feel");
       const verdict = document.querySelector(".verdict");
