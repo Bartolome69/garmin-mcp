@@ -19,6 +19,10 @@ import { buildProgress } from '../../../features/progress/model';
 import { ProgressView, type ProgressOpen } from '../../../features/progress/ProgressView';
 import { progressSource, type ProgressData } from '../../../features/progress/source';
 import { TodayEmpty } from '../../../features/today/TodayView';
+import { StrengthProgressCard } from '../../../features/strength/cards';
+import { strengthCard } from '../../../features/strength/history';
+import { withLogged } from '../../../features/strength/logged';
+import { useStrength } from '../../../features/strength/StrengthProvider';
 import { useWatch } from '../../../features/watch/WatchProvider';
 import { FailureBanner } from '../../../ui/StateViews';
 
@@ -49,12 +53,17 @@ export default function ProgressScreen() {
     return () => { live = false; };
   }, [r.fetchedAt]);
 
+  // Strength is from this phone's own workouts, with the plan's sessions they were for.
+  const { saved, unit } = useStrength();
+  const strength = useMemo(() => strengthCard(saved, r.data?.plan ? withLogged(r.data.plan, saved) : null, localToday(), unit), [saved, r.data, unit]);
+
   if (!vm) return <TodayEmpty error={r.error} failure={r.failure} provider={r.provider} what="your progress" testID="progress" onRetry={r.refresh} />;
   const open = (OPEN.includes(params.open ?? '') ? params.open : null) as ProgressOpen;
   return (
     <>
       <FailureBanner failure={r.failure} provider={r.provider} onSignedIn={r.refresh} />
-      <ProgressView vm={vm} open={open} confidence={confidence} actions={{
+      <ProgressView vm={vm} open={open} confidence={confidence} strength={strength ? <StrengthProgressCard vm={strength} onExercises={() => router.push('/progress/exercises')}
+        onOpen={(id) => router.push({ pathname: '/progress/strength/[id]', params: { id } })} /> : null} actions={{
         openConfidence: () => router.push('/progress/confidence'),
         shareRecap: (message) => { Share.share({ message }).catch(() => {}); },
         askWeek: flags.coach_enabled ? () => router.push({ pathname: '/coach', params: { draft: 'This week\'s plan is a big step up on what I ran lately. Should I trim it? ', entry: 'plan' } }) : undefined,

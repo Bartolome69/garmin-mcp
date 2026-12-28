@@ -41,6 +41,14 @@ export const ICONS = {
   chevronUp: { ios: 'chevron.up', android: 'expand_less' },
   search: { ios: 'magnifyingglass', android: 'search' },
   link: { ios: 'link', android: 'link' },
+  swap: { ios: 'arrow.left.arrow.right', android: 'swap_horiz' },
+  list: { ios: 'list.bullet', android: 'format_list_bulleted' },
+  timer: { ios: 'timer', android: 'timer' },
+  note: { ios: 'note.text', android: 'sticky_note_2' },
+  trash: { ios: 'trash', android: 'delete' },
+  backspace: { ios: 'delete.left', android: 'backspace' },
+  cloudOff: { ios: 'icloud.slash', android: 'cloud_off' },
+  dumbbell: { ios: 'dumbbell', android: 'fitness_center' },
   bang: { ios: 'exclamationmark', android: 'priority_high' },
 } as const satisfies Record<string, { ios: SFSymbol; iosSelected?: SFSymbol; android: AndroidSymbol }>;
 

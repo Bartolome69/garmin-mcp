@@ -1,0 +1,47 @@
+# Session detail · strength · ios
+# /plan/session/sample-strength-a
+
+## dark · 100% · Coach on | dark · 200% · Coach on
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Strength · Today"
+button "Share this session as an image"
+header "Runner strength A"
+text "About 34 min · 5 exercises · last done Fri 15 Jan"
+group "1, Goblet squat, dumbbell, 3 × 10, 20 kg"
+group "2, Romanian deadlift, dumbbells, 3 × 8, 2 × 16 kg"
+group "3, Split squat, dumbbells, 3 × 8 each side, 2 × 10 kg"
+group "4, Standing calf raise, bodyweight, 3 × 15, Bodyweight"
+group "5, Plank, bodyweight, 3 × 45 s, Hold"
+text "Weights come from last time. Rest 90 s between sets, 60 s for the plank."
+button "Start workout"
+button "Move"
+button "Swap"
+button "Skip"
+button "Ask the coach"
+
+## dark · 100% · Coach off | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Strength · Today"
+button "Share this session as an image"
+header "Runner strength A"
+text "About 34 min · 5 exercises · last done Fri 15 Jan"
+group "1, Goblet squat, dumbbell, 3 × 10, 20 kg"
+group "2, Romanian deadlift, dumbbells, 3 × 8, 2 × 16 kg"
+group "3, Split squat, dumbbells, 3 × 8 each side, 2 × 10 kg"
+group "4, Standing calf raise, bodyweight, 3 × 15, Bodyweight"
+group "5, Plank, bodyweight, 3 × 45 s, Hold"
+text "Weights come from last time. Rest 90 s between sets, 60 s for the plank."
+button "Start workout"
+button "Move"
+button "Swap"
+button "Skip"

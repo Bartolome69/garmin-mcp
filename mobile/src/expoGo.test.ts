@@ -24,7 +24,7 @@ const EXPO_GO: (string | RegExp)[] = [
 ];
 // Native modules the app's own code may ask for, always through requireOptionalNativeModule
 // with a fallback: the widget bridge (mobile/native/widgets, needs the App Store / Play build).
-const OPTIONAL_NATIVE: Record<string, string> = { DaashWidgets: 'src/features/widgets/bridge.ts' };
+const OPTIONAL_NATIVE: Record<string, string> = { ExpoKeepAwake: 'src/features/strength/keepAwake.ts', DaashWidgets: 'src/features/widgets/bridge.ts' };
 
 const allowed = (name: string) => EXPO_GO.some((a) => (typeof a === 'string' ? a === name : a.test(name)));
 const pkgName = (spec: string) => (spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0]);

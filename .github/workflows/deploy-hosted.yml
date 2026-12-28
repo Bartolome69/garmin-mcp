@@ -252,20 +252,27 @@ jobs:
           python tests/goal_confidence_test.py
           python tests/native_api_test.py
           python tests/native_week_extras_test.py
+          python tests/strength_log_test.py
+          # The strength logger's exercise search is the list garminconnect ships.
+          python scripts/strength_catalogue.py --check
 
       # The plan card and the share page drawn in a real browser, the way a
       # chat draws them: a progress answer, an opened run's laps, sharing a run.
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Plan card
+      - name: Browser for the plan card
         # Only the headless browser, without --with-deps: on Oct 26 the apt
         # mirror took minutes per font package and held two deploys. GitHub's
         # Ubuntu image already has the libraries Chrome needs.
-        timeout-minutes: 8
+        timeout-minutes: 5
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install --only-shell chromium
+      - name: Plan card
+        # Normally about 6 minutes; a slow machine went past 8 with every check passing (Dec 23).
+        timeout-minutes: 15
+        run: |
           node tests/card_test.js
           node tests/card2_test.js
           node tests/app_ask_test.js
@@ -275,6 +282,8 @@ jobs:
           node tests/app_run_take_test.js
           node tests/app_not100_test.js
           node tests/app_purpose_test.js
+          # Dec 28: the strength logger, from Start to saved, offline, on two devices and signing out.
+          node tests/app_strength_test.js
           node tests/app_confidence_test.js
           node tests/app_pro_pilot_test.js
           node tests/app_plan_start_test.js

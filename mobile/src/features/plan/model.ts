@@ -98,6 +98,9 @@ export type PlanSession = {
   fromNote?: string | null;
   /** A partial run with nothing decided yet: what to do with the rest (POST /app/api/partial). */
   followup?: { text: string; add: string; scheduleId: number | null } | null;
+  /** A strength workout logged on this phone for it (strength/logged.ts, never the server's): its id, and "36 min · 14 sets". */
+  loggedId?: string | null;
+  loggedLine?: string | null;
 };
 
 /** A session a run can be counted as instead: the week's `pick` ("Wed · 6km easy"). */

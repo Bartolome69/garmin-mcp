@@ -1,0 +1,21 @@
+# Exercises · ios
+# /progress/exercises
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Strength"
+header "Exercises"
+button "Reverse lunge, dumbbells, Best 2 × 10 kg × 8 each side · 18 Jan"
+button "Step-up, dumbbells, Best 2 × 8 kg × 8 each side · 18 Jan"
+button "Single-leg glute bridge, bodyweight, Best 12 each side · 18 Jan"
+button "Dead bug, bodyweight, Best 10 each side · 18 Jan"
+button "Side plank, bodyweight, Longest 0:30 each side · 18 Jan"
+button "Goblet squat, dumbbell, Best 20 kg × 10 · 15 Jan"
+button "Romanian deadlift, dumbbells, Best 2 × 16 kg × 8 · 15 Jan"
+button "Split squat, dumbbells, Best 2 × 10 kg × 8 each side · 15 Jan"
+button "Standing calf raise, bodyweight, Best 15 · 15 Jan"
+button "Plank, bodyweight, Longest 0:45 · 15 Jan"

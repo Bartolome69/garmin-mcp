@@ -96,7 +96,7 @@ function cases(group: string) {
     for (const cell of cells) {
       await openScreen(c, cell.scheme, cell.coach, { fontScale: cell.text });
       const tree = screen.toJSON();
-      const { front, behind } = locate(tree, c.id);
+      const { front, behind } = locate(tree, c.up ?? c.id);
       const where = cellName(cell);
       const fills = brandFills(front, cell.scheme);
       const accents = accentButtons(front, cell.scheme);

@@ -75,6 +75,8 @@ async function open(browser, { miles = false, plan = { empty: true, build: true 
     await page.waitForSelector("[data-new-workout]");
     check("Plan with no plan offers one workout", (await page.textContent("#screen")).includes("Just one workout"));
     await page.click("[data-new-workout]");
+    // Dec 28: strength or a run is asked first.
+    await page.click('[data-st="run"]');
     await page.waitForSelector(".sheet.wb");
     check("the sheet is the builder", (await page.textContent("#sheet-title")).trim() === "New workout");
     const rows = await page.$$eval("#wb-steps [data-wb=type]", (s) => s.map((x) => x.value));
@@ -112,6 +114,8 @@ async function open(browser, { miles = false, plan = { empty: true, build: true 
 
     // The server says no: said in the sheet, and the next try is a new operation.
     await page.click("[data-new-workout]");
+    // Dec 28: strength or a run is asked first.
+    await page.click('[data-st="run"]');
     await page.waitForSelector(".sheet.wb");
     await page.click("#wb-send");
     await page.waitForTimeout(500);
@@ -172,6 +176,8 @@ async function open(browser, { miles = false, plan = { empty: true, build: true 
     await page.goto("http://localhost/app/#/plan");
     await page.waitForSelector("[data-new-workout]");
     await page.click("[data-new-workout]");
+    // Dec 28: strength or a run is asked first.
+    await page.click('[data-st="run"]');
     await page.waitForSelector(".sheet.wb");
     check("distances are in miles", (await page.inputValue('[data-wb=dist][data-path="0"]')) === "1"
       && (await page.$eval('[data-wb=len][data-path="0"]', (s) => s.selectedOptions[0].textContent)) === "mi");

@@ -20,7 +20,7 @@ import { colors } from './theme/calm';
 
 const CONTROL_ROLES = new Set(['button', 'link', 'radio', 'tab', 'checkbox', 'switch', 'adjustable', 'menuitem', 'textfield', 'tablist']);
 // Navigation chrome a screen reader meets before the title, as in the system's own modals.
-const CHROME = new Set(['Close', 'Back', 'Cancel']);
+const CHROME = new Set(['Close', 'Back', 'Cancel', 'Minimise workout']);
 
 /** How a route is presented, from its stack's layout file (the test renderer doesn't keep it). */
 function presentation(route: string): string | null {
@@ -43,7 +43,7 @@ function presentation(route: string): string | null {
 describe(`focus order on ${Platform.OS}`, () => {
   it.each(SCREENS.map((c) => [c.name, c] as const))('%s', async (_name, c) => {
     await openScreen(c, 'dark', true);
-    const { front, behind } = locate(screen.toJSON(), c.id);
+    const { front, behind } = locate(screen.toJSON(), c.up ?? c.id);
     const els = a11yElements(front);
     const title = headerTitle(front);
     expect(els.length).toBeGreaterThan(0);

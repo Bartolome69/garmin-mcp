@@ -9,16 +9,19 @@ import { signOut } from '../../api/session';
 import { useDb } from '../../db/DbContext';
 import { useFlags } from '../../flags/FlagsProvider';
 import { clearSamplePlan } from '../sample/plan';
+import { useStrength } from '../strength/StrengthProvider';
 import { useWatch } from '../watch/WatchProvider';
 
 export function useForgetRunner(): () => Promise<void> {
   const db = useDb();
   const watch = useWatch();
   const flags = useFlags();
+  const strength = useStrength();
   return useCallback(async () => {
     watch.reset();
     flags.reset();
+    await strength.reset();    // what was being written is written before the rows go
     clearSamplePlan();         // the sample goes back to its own plan
     await signOut(db).catch(() => {});
-  }, [db, watch, flags]);
+  }, [db, watch, flags, strength]);
 }

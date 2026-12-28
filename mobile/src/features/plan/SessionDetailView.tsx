@@ -8,6 +8,7 @@
 // between Move and Ask). With the Coach on, "Coach · why this session" and "Ask the coach"
 // follow them, below the fold. Changing targets or the day reaches the watch only through the
 // confirm sheet.
+import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { localToday } from '../../data/today';
@@ -27,6 +28,7 @@ import type { Basis, PlanSession } from './model';
 import { StepsCard } from './StepsCard';
 import { READABLE } from '../../ui/Screen';
 import { coachText } from '../coach/lines';
+import { dayDate } from '../../domain/format';
 import { isUpcoming, noun } from '../share/model';
 
 export { targetWords } from './StepsCard';
@@ -60,7 +62,7 @@ function MoveRow({ actions }: { actions: SessionActions }) {
   );
 }
 
-export function SessionDetailView({ session, basis, coach, step, onStep, adjust = false, adjusting = false, device = null, error = null, retrying = false, readiness = null, brand = true, actions }: {
+export function SessionDetailView({ session, basis, coach, step, onStep, adjust = false, adjusting = false, device = null, error = null, retrying = false, readiness = null, brand = true, strength = null, actions }: {
   session: PlanSession;
   basis: Basis | null;
   coach: boolean;
@@ -80,6 +82,8 @@ export function SessionDetailView({ session, basis, coach, step, onStep, adjust 
   readiness?: Readiness | null;
   /** false while a sheet is open over the screen. */
   brand?: boolean;
+  /** A strength session to do on the phone (features/strength): its exercises and Start take the place of the bar and the steps, and Start is the screen's one main action. */
+  strength?: { about: string; list: ReactNode; note: string; startLabel: string; onStart: () => void } | null;
   actions: SessionActions;
 }) {
   const { colors } = useTheme();
@@ -93,14 +97,14 @@ export function SessionDetailView({ session, basis, coach, step, onStep, adjust 
       contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: 4, paddingBottom: 24, gap: layout.cardGap }}>
       <View style={{ gap: 4 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, minHeight: 36 }}>
-          <TypeTag type={session.type} label={session.typeLabel} />
+          {strength ? <Text variant="label" own>{`Strength · ${session.date === localToday() ? 'Today' : dayDate(session.date)}`}</Text> : <TypeTag type={session.type} label={session.typeLabel} />}
           {shareable ? (
             <IconButton testID="share-session" variant="small" icon="share" onPress={actions.share!}
               label={`Share this ${noun(session.type)} as an image`} />
           ) : null}
         </View>
-        <Text variant="t28" accessibilityRole="header" numeric>{session.title}</Text>
-        <Text variant="t12" tone="muted" numeric>{d?.meta ?? session.sub}</Text>
+        <Text variant={strength ? 't34' : 't28'} accessibilityRole="header" numeric {...(strength ? { maxFontSizeMultiplier: 1.5 } : null)}>{session.title}</Text>
+        {strength ? <Text testID="strength-about" variant="t15" own tone="text2" numeric>{strength.about}</Text> : <Text variant="t12" tone="muted" numeric>{d?.meta ?? session.sub}</Text>}
       </View>
       {d?.purpose ? (
         // What the run is for (Dec 23): set as a finished run's verdict and take are (run/RunView.tsx), Coach on or off.
@@ -109,8 +113,15 @@ export function SessionDetailView({ session, basis, coach, step, onStep, adjust 
           <Text variant="t15" tone="text2">{d.purpose.text}</Text>
         </View>
       ) : null}
-      {d ? <WorkoutBar size="detail" segments={structureSegments(d.structure, session.type)} label={`Session structure: ${d.legend.join(', ') || session.title}`} /> : null}
-      {d ? <StepsCard steps={d.steps} type={session.type} basis={basis} step={step} /> : null}
+      {strength ? (
+        <>
+          {strength.list}
+          <Text testID="strength-note" variant="t12" own tone="muted" style={{ paddingHorizontal: 4 }}>{strength.note}</Text>
+          <Button label={strength.startLabel} kind="primary" brand={brand} onPress={strength.onStart} />
+        </>
+      ) : null}
+      {d && !strength ? <WorkoutBar size="detail" segments={structureSegments(d.structure, session.type)} label={`Session structure: ${d.legend.join(', ') || session.title}`} /> : null}
+      {d && !strength ? <StepsCard steps={d.steps} type={session.type} basis={basis} step={step} /> : null}
       {adjust && d?.adjustable && basis && !adjusting ? (
         <Card testID="adjust" style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
           <Text variant="t12" tone="text2" style={{ flex: 1, minWidth: 160 }} numeric>
@@ -135,7 +146,7 @@ export function SessionDetailView({ session, basis, coach, step, onStep, adjust 
         </Card>
       ) : null}
       {watch ? (
-        <WatchCard watch={watch} device={device} error={error} retrying={retrying} adjusted={!!adjusted} brand={brand}
+        <WatchCard watch={watch} device={device} error={error} retrying={retrying} adjusted={!!adjusted} brand={brand && !strength}
           onSend={actions.send} onResend={actions.resend} onRemove={actions.remove} onTrouble={actions.trouble} />
       ) : null}
       {!session.done && session.type !== 'rest' ? (

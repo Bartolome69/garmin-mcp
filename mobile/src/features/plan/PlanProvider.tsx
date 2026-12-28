@@ -9,6 +9,8 @@ import { onPlanChanged, planChanged } from '../../data/planChanged';
 import { onNewRuns, sawRuns } from '../../data/runsSeen';
 import { useResource, type Cached, type Resource, type ResourceStore } from '../../data/resource';
 import { useFlags } from '../../flags/FlagsProvider';
+import { withLogged } from '../strength/logged';
+import { useStrength } from '../strength/StrengthProvider';
 import { applyToPlan } from '../watch/apply';
 import { moveProposal } from '../watch/proposals';
 import { rolledBack, settledAt } from '../watch/queue';
@@ -131,8 +133,10 @@ export function PlanProvider({ children, fetcher, weekFetcher, removal = removal
   // fetch after it went through has it (so a moved session isn't drawn twice: the server's and ours).
   // The weeks asked for are part of it, so a session on any of them opens, moves and sends like one in the window.
   const merged = useMemo(() => (resource.data ? mergeWeeks(resource.data, weekSlots.held) : null), [resource.data, weekSlots.held]);
-  const base = useMemo(() => (merged ? applyToPlan(merged, watch.applied, watch.ops, resource.fetchedAt) : null),
-    [merged, watch.applied, watch.ops, resource.fetchedAt]);
+  // A strength session logged on this phone is done, over all of that (features/strength/logged.ts).
+  const { saved } = useStrength();
+  const base = useMemo(() => (merged ? withLogged(applyToPlan(merged, watch.applied, watch.ops, resource.fetchedAt), saved) : null),
+    [merged, watch.applied, watch.ops, resource.fetchedAt, saved]);
 
   // A move or swap that went through: Plan and Today ask the server again, which has the session under the id
   // Garmin gave it on its new day. One that changed nothing (refused before any of it went) snaps back, and says why.

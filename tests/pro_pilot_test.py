@@ -242,6 +242,8 @@ def main() -> int:
     for what, r in free.items():
         check(f"still free: {what}", r.status_code == 200, (r.status_code, r.text[:200]))
     check("every one of those ran", len(ran) == len(free), ran)
+    log = post("strength/sync", ann, {"since": 0, "changes": []})
+    check("still free: the strength log", log.status_code == 200 and log.json().get("workouts") == [], (log.status_code, log.text[:200]))
     check("the week and Today still read", get("plan", ann).status_code == 200 and get("today", ann).status_code == 200)
     outside = person("zoe@example.com")[2]
     check("someone outside the pilot: everything as before", "pro" not in get("today", outside).json()

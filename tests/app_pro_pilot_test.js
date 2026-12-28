@@ -48,6 +48,8 @@ async function open(browser, hash, { pro = null, dark = true, wide = false, serv
     const api = u.pathname.startsWith("/app/api/") ? u.pathname.slice("/app/api/".length) : null;
     if (api === "event") { seen.events.push(JSON.parse(r.request().postData() || "{}")); return r.fulfill({ json: { ok: true } }); }
     const withPro = (d) => (state.pro ? { ...d, pro: state.pro } : d);
+    // The strength log syncs by itself, on every screen (Dec 28).
+    if (api === "strength/sync") return r.fulfill({ json: { owner: "me", rev: 0, more: false, workouts: [], deleted: [], refused: [] } });
     if (api !== null && r.request().method() === "POST") {
       seen.posts.push(api);
       if (api === "pro/preview") { state.pro = { ...paid(), preview: JSON.parse(r.request().postData()).state }; return r.fulfill({ json: { pro: state.pro } }); }
@@ -165,7 +167,16 @@ const closeSheet = async (page) => { await page.click(".sheet [data-close]"); aw
       await o.go("#/build?replace=1&from=coach");
       check("and so does the builder's own address", (await sheetText(o.page)).includes("Change your plan here") && o.page.url().endsWith("#/plan/block"), o.page.url());
       await closeSheet(o.page);
-      check("New workout is free", await o.page.click("[data-new-workout]").then(() => o.page.waitForTimeout(150)).then(() => o.page.$("#wb-send")) !== null);
+      await o.page.click("[data-new-workout]");
+      await o.page.click('[data-st="run"]');
+      await o.page.waitForTimeout(150);
+      check("New workout is free: a run to build", (await o.page.$("#wb-send")) !== null);
+      await o.go("#/today");
+      await o.go("#/plan");
+      await o.page.click("[data-new-workout]");
+      await o.page.click('[data-st="log"]');
+      await o.page.waitForTimeout(300);
+      check("and strength to log", o.page.url().includes("#/strength") && !(await o.page.$(".pro-card, .sheet [data-pro-plan]")));
       await o.end("Plan");
     }
 

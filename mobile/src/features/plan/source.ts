@@ -4,6 +4,7 @@ import { sampleData } from '../../data/sample';
 import { localToday } from '../../data/today';
 import { sampleWeekReply, samplePlanVM } from '../sample/planVM';
 import { noteSource } from '../source';
+import { withSampleStrength } from '../strength/sample';
 import type { PlanVM } from './model';
 import { sampleIsRemoved } from './sampleRemoval';
 import type { WeekFetcher } from './useWeeks';
@@ -17,7 +18,7 @@ import type { WeekFetcher } from './useWeeks';
  */
 export function planSource(coach: boolean): (opts?: { fresh?: boolean }) => Promise<PlanVM> {
   return async (opts) => {
-    if (sampleData()) return sampleIsRemoved() ? noPlanVM(localToday()) : samplePlanVM(localToday(), coach);
+    if (sampleData()) return sampleIsRemoved() ? noPlanVM(localToday()) : withSampleStrength(samplePlanVM(localToday(), coach));
     // Everything is free: the server sends everyone the same full plan, so there is nothing to ask for beyond the Coach.
     const vm = await getJson<PlanVM>(`/app/api/v1/plan${coach ? '?coach=1' : ''}`, { fresh: opts?.fresh });
     noteSource(vm);

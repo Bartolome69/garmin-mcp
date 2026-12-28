@@ -24,6 +24,8 @@ import { PlanStartCard } from './PlanStartCard';
 import { ReadinessCard } from './ReadinessStrip';
 import { SessionCard } from './SessionCard';
 import { UpdatingBar, type Updating } from './UpdatingBar';
+import { LogLink } from '../strength/cards';
+import type { PlannedExercise } from '../strength/model';
 import { RecentRunsCard } from '../plan/RecentRunsCard';
 import { WeekStrip } from './WeekStrip';
 import { READABLE } from '../../ui/Screen';
@@ -59,9 +61,22 @@ export type TodayActions = {
   refresh: () => void;
 };
 
+export type TodayStrength = {
+  /** The workout in progress: its card, first under the header, with Today's one main action. */
+  inProgress: ReactNode;
+  /** Today's saved workout: its card, in place of the session it was for. */
+  done: ReactNode;
+  /** The workout in progress or saved is the one Today would ask for: its session card is left out. */
+  replacesSession: boolean;
+  /** The next session, when it is strength. onStart only on its own day. */
+  planned: { about: string; exercises: PlannedExercise[]; onStart?: () => void } | null;
+  /** Log a workout nobody planned: a quiet link, on a rest day. Absent while one is in progress. */
+  onLog?: () => void;
+};
+
 // Memoised: the screen keeps its props the same while nothing Today shows changed (a watch-queue
 // tick for another day's session, a refresh that brought the same day), so it doesn't redraw.
-export const TodayView = memo(function TodayView({ vm, coach = false, note = null, race = null, feel = null, brand, fontScale, fresh, error, actions, failure = null, provider = null, not100Failed = null, updating = null, topInset = 0, bottomInset = 0, os = Platform.OS }: {
+export const TodayView = memo(function TodayView({ vm, coach = false, note = null, race = null, feel = null, brand, fontScale, fresh, error, actions, failure = null, provider = null, not100Failed = null, updating = null, strength = null, topInset = 0, bottomInset = 0, os = Platform.OS }: {
   vm: TodayVM;
   /** The Coach switch: with it on, the coach card (today's note and "Ask the coach"); off, nothing of the Coach's. */
   coach?: boolean;
@@ -85,6 +100,8 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
   not100Failed?: { label: string } | null;
   /** The day drawn is an earlier one, while today's is fetched or after that failed: the bar over it. */
   updating?: Updating | null;
+  /** Strength on this phone (features/strength): the workout in progress, today's once it is saved, and what today's session holds. */
+  strength?: TodayStrength | null;
   /** Android draws no app bar over Today: the status bar's height, so the header starts under it. */
   topInset?: number;
   /** Android: the gesture bar's height, so the last card clears it. */
@@ -127,8 +144,10 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
       {doneCard ? <DoneTodayCard done={vm.done!} onOpen={() => actions.openRun!(vm.done!.runId)}
         take={coach ? { text: note?.when === 'after' ? note.text : null, onAsk: actions.askCoach, feel } : null} /> : null}
       {coach && !doneCard && note?.when === 'after' ? <CoachNoteCard note={note} onAsk={actions.askCoach} /> : null}
-      {vm.session ? (
-        <SessionCard session={vm.session} today={vm.date} brand={brand} stack={xl} onOpen={actions.openSession}
+      {strength?.inProgress}
+      {strength?.done}
+      {vm.session && !strength?.replacesSession ? (
+        <SessionCard session={vm.session} today={vm.date} brand={brand && !strength?.inProgress} strength={strength?.planned} stack={xl} onOpen={actions.openSession}
           onShare={actions.share && vm.session.date >= vm.date ? actions.share : undefined}
           onOptions={vm.session.not100 ? actions.options : undefined} prominent={!!vm.session.not100?.prominent}
           failed={not100Failed} onRetry={actions.retryNot100} onDismissFailed={actions.dismissNot100} onMove={actions.move} />
@@ -137,9 +156,15 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
         : vm.session ? null
           // No plan at all (the server sends askPlan only then): the ways to one, not a rest day (Dec 8).
           : vm.askPlan ? <NoPlanCard brand={brand} ask={vm.askPlan} onCreate={actions.createPlan} testID="today-no-plan" />
-          : ranToday ? null
-          : <Card testID="session-card"><Text variant="t15" weight="semibold">Rest day</Text>
-            <Text variant="t12" tone="muted">Nothing planned today. Rest counts toward your active week.</Text></Card>}
+          : ranToday || strength?.inProgress || strength?.done ? null
+          : <Card testID="session-card">
+              <Text variant="label">Today</Text>
+              <Text variant="t28">Rest day</Text>
+              <Text variant="t15" tone="text2">Nothing planned today. Rest counts toward your active week.</Text>
+              {strength?.onLog ? <View style={{ borderTopWidth: 1, borderTopColor: colors.line, marginHorizontal: -layout.cardPadding, paddingHorizontal: layout.cardPadding, paddingTop: 6, marginBottom: -6 }}><LogLink label="Log a strength workout" onPress={strength.onLog} /></View> : null}
+            </Card>}
+      {/* A rest day with the next session above: the same way in, on its own line. */}
+      {vm.session && vm.session.date > vm.date && !ranToday && strength?.onLog && vm.week.days.some((d) => d.today && d.type === 'rest') ? <LogLink label="Log a strength workout" onPress={strength.onLog} /> : null}
       {coach && (note?.when === 'before' || (!note && !vm.done)) ? <CoachNoteCard note={note} onAsk={actions.askCoach} /> : null}
       {vm.askPlan && !vm.session ? <RecentRunsCard recent={vm.recent} onOpen={actions.openRun} /> : null}
       <ReadinessCard readiness={vm.readiness} stacked={xl} onReadiness={actions.how} onSignal={actions.signal} />

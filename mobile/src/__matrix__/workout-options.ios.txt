@@ -1,0 +1,14 @@
+# Workout · options · ios
+# /strength/options
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0 (behind the sheet: 0 on 1 screen)
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Runner strength A"
+button "Rename workout"
+button "Default rest, 90 s"
+button "Discard workout"
+button "Close"

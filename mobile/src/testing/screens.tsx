@@ -4,7 +4,7 @@
 // route on disk has no entry). Test-only: imports the testing library.
 import fs from 'fs';
 import path from 'path';
-import { act, cleanup, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, cleanup, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 import { router, Stack } from 'expo-router';
 import type { ComponentType, ReactNode } from 'react';
 import { Dimensions } from 'react-native';
@@ -27,6 +27,8 @@ import { DeviceShareIO, ShareIOContext, type ShareIO } from '../features/share/i
 import { skipProposal } from '../features/watch/proposals';
 import { memoryStore, type WatchStore } from '../features/watch/store';
 import { FakeGarmin, type WatchTransport } from '../features/watch/transport';
+import { SAMPLE_A, setStrengthSceneForTests, type Scene } from '../features/strength/sample';
+import { StrengthProvider } from '../features/strength/StrengthProvider';
 import { useWatch, WatchProvider, type WatchContext } from '../features/watch/WatchProvider';
 import { DEFAULT_FLAGS } from '../flags/flags';
 import { FlagsProvider } from '../flags/FlagsProvider';
@@ -82,12 +84,14 @@ export function app(_scheme: 'dark' = 'dark', coach = true, opts: {
         <FlagsProvider initial={{ ...DEFAULT_FLAGS, coach_enabled: coach }}>
           <WatchProvider transport={opts.garmin ?? new FakeGarmin()} store={opts.watchStore ?? memoryStore()} auto={false} pollEveryMs={0}>
             <CoachApiContext.Provider value={opts.api ?? new FakeCoach({ messages: (opts.messages ?? COACH_MESSAGES)(), known: sampleKnown() })}>
+              <StrengthProvider>
               <Probe />
               <ShareIOContext.Provider value={opts.share ?? realShare}>
                 <AppFrame>
                   {children ?? <Stack screenOptions={{ headerShown: false }} />}
                 </AppFrame>
               </ShareIOContext.Provider>
+              </StrengthProvider>
             </CoachApiContext.Provider>
           </WatchProvider>
         </FlagsProvider>
@@ -142,10 +146,14 @@ export type ScreenCase = {
   data?: DataMode;
   /** The Coach's server for this case (state cases: empty, offline, streaming). */
   coachApi?: () => CoachApi;
+  /** Strength: what is on the sample runner's phone, and in the plan, for this case (features/strength/sample.ts). None when absent. */
+  scene?: Scene;
   /** Something done before the app opens, on the case's day. */
   before?: () => Promise<void>;
   /** Something done once the screen is up (send a message, so the reply is streaming). */
   setup?: () => Promise<void>;
+  /** The root once setup is done, when it went to another screen. */
+  up?: string;
 };
 
 /** Week 1 of the persona's new plan, confirmed and sent: the stand-in Garmin takes it and the watch has it at once. */
@@ -265,6 +273,34 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Build · add a race', route: 'build/race', url: '/build/race', id: 'build-race-sheet', sheet: true, primary: 'accent' },
   { name: 'Build · sending', route: 'build/send', url: '/build/send', id: 'build-sending', before: sendPlan(0) },
   { name: 'Build · sent', route: 'build/send', url: '/build/send', id: 'build-done', primary: 'accent', before: sendPlan(4) },
+  // The strength logger (Dec 28): today's session is strength in these, and `scene` says how far the workout has got.
+  { name: 'Today · strength', route: '(tabs)/today/index', url: '/today', id: 'planned-lines', scene: 'planned', primary: 'accent' },
+  { name: 'Today · workout paused', route: '(tabs)/today/index', url: '/today', id: 'strength-in-progress', scene: 'paused', primary: 'accent' },
+  { name: 'Today · workout minimised', route: '(tabs)/today/index', url: '/today', id: 'strength-in-progress', scene: 'mid', primary: 'accent' },
+  { name: 'Today · strength done', route: '(tabs)/today/index', url: '/today', id: 'strength-done', scene: 'saved' },
+  { name: 'Today · rest day', route: '(tabs)/today/index', url: '/today', id: 'log-strength', scene: 'rest' },
+  { name: 'Plan · Week, strength done', route: '(tabs)/plan/index', url: '/plan', id: 'week-title', scene: 'saved', primary: 'accent' },
+  { name: 'Session detail · strength', route: '(tabs)/plan/session/[id]', url: `/plan/session/${SAMPLE_A}`, id: 'planned-exercises', scene: 'planned', primary: 'accent' },
+  { name: 'New workout', route: '(tabs)/plan/new', url: '/plan/new', id: 'new-workout', sheet: true },
+  { name: 'Workout · just started', route: 'strength/index', url: '/strength', id: 'workout', scene: 'started' },
+  { name: 'Workout · first ever', route: 'strength/index', url: `/plan/session/${SAMPLE_A}`, id: 'planned-exercises', scene: 'first', setup: async () => { await fireEvent.press(within(screen.getByTestId('session')).getByTestId('button-Start workout')); await screen.findByTestId('workout-first'); }, up: 'workout-first' },
+  { name: 'Workout · resting', route: 'strength/index', url: '/strength', id: 'rest-bar', scene: 'mid', primary: 'accent' },
+  { name: 'Workout · rest done', route: 'strength/index', url: '/strength', id: 'rest-done', scene: 'rested' },
+  { name: 'Workout · late', route: 'strength/index', url: '/strength', id: 'workout', scene: 'late' },
+  { name: 'Workout · add exercise', route: 'strength/add', url: '/strength/add', id: 'add-exercise', scene: 'mid' },
+  { name: 'Workout · reorder', route: 'strength/order', url: '/strength/order', id: 'reorder', scene: 'mid', primary: 'accent' },
+  { name: 'Workout · exercise options', route: 'strength/exercise', url: '/strength', id: 'workout', scene: 'mid', sheet: true, setup: async () => { await fireEvent.press(screen.getAllByLabelText(/ options$/)[1]); }, up: 'exercise-menu' },
+  { name: 'Workout · options', route: 'strength/options', url: '/strength/options', id: 'workout-menu', scene: 'mid', sheet: true },
+  { name: 'Workout · sets not ticked', route: 'strength/unticked', url: '/strength/unticked', id: 'unticked', scene: 'late', primary: 'accent' },
+  { name: 'Workout · finish', route: 'strength/finish', url: '/strength/finish', id: 'finish', scene: 'late', primary: 'accent' },
+  { name: 'Workout · discard', route: 'discard-workout', url: '/discard-workout', id: 'discard-workout', scene: 'mid', primary: 'accent' },
+  { name: 'Saved workout (Today)', route: '(tabs)/today/strength/[id]', url: '/today/strength/sample-today', id: 'saved-workout', scene: 'saved', primary: 'accent' },
+  { name: 'Saved workout (Plan)', route: '(tabs)/plan/strength/[id]', url: '/plan/strength/sample-today', id: 'saved-workout', scene: 'saved', primary: 'accent' },
+  { name: 'Saved workout (Progress)', route: '(tabs)/progress/strength/[id]', url: '/progress/strength/sample-a1', id: 'saved-workout', primary: 'accent' },
+  { name: 'Exercise history (Today)', route: '(tabs)/today/exercise', url: '/today/exercise?key=goblet%20squat%7Cdumbbell', id: 'exercise-history', scene: 'saved' },
+  { name: 'Exercise history (Plan)', route: '(tabs)/plan/exercise', url: '/plan/exercise?key=plank%7Cbodyweight', id: 'exercise-history' },
+  { name: 'Exercise history (Progress)', route: '(tabs)/progress/exercise', url: '/progress/exercise?key=split%20squat%7Cdumbbells', id: 'exercise-history' },
+  { name: 'Exercises', route: '(tabs)/progress/exercises', url: '/progress/exercises', id: 'exercises' },
   { name: 'Sign-in return, not finished', route: 'oauth/callback', url: '/oauth/callback?error=server_error', id: 'oauth-problem', primary: 'accent' },
   { name: 'New week (diff)', route: '(tabs)/plan/new-week', url: '/plan/new-week?id=', id: 'diff', staged: true, primary: 'accent' },
   { name: 'New week from Today (diff)', route: '(tabs)/today/new-week', url: '/today/new-week?id=', id: 'diff', staged: true, primary: 'accent' },
@@ -317,6 +353,7 @@ export async function openScreen(c: ScreenCase, scheme: 'dark' = 'dark', coach =
   await cleanup();
   if (window) setWindow(window);
   dataMode.current = c.data ?? 'ok';
+  setStrengthSceneForTests(c.scene ?? null);
   const map = app(scheme, coach, { api: c.coachApi?.(), day: c.day });
   await c.before?.();
   if (c.staged) {
@@ -335,7 +372,7 @@ export async function openScreen(c: ScreenCase, scheme: 'dark' = 'dark', coach =
   const root = await screen.findByTestId(c.id, {}, { timeout: 10000 });
   if (!c.setup) return root;
   await c.setup();
-  return screen.findByTestId(c.id);
+  return screen.findByTestId(c.up ?? c.id);
 }
 
 /** The phone's window: width, height and text size (fontScale 2 is 200%). */
