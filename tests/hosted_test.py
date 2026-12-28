@@ -2060,7 +2060,7 @@ async def main() -> int:
             ride = await call(tester, "create_workout", {
                 "name": "Spin 30", "sport": "cycling", "date": "+3",
                 "steps": [{"type": "interval", "duration_seconds": 1800}]})
-            bad = await call(tester, "schedule_workout", {"workout_id": "abc", "date": "+1"})
+            bad = await call(tester, "schedule_workout", {"workout_id": "no-such-workout", "date": "+1"})
             for _ in range(60):
                 calls = [e for e in SENT[before:] if e["event"] == "tool_called"]
                 if len(calls) >= 6:
@@ -2080,7 +2080,7 @@ async def main() -> int:
               str([(c.get("tool"), c.get("success")) for c in calls]))
         check("a failed call says success: false with a category, never the message",
               calls[-1].get("error_category") == "invalid_input" and calls[-1].get("ok") is False
-              and "abc" not in json.dumps(calls[-1]) and all("error_category" not in c for c in calls[:-1]),
+              and "no-such-workout" not in json.dumps(calls[-1]) and all("error_category" not in c for c in calls[:-1]),
               str(calls[-1]))
         sends = [e["properties"] for e in SENT[before:] if e["event"] == "workout_sent_to_watch"]
         check("each workout on the watch is one event, with its tool, sport and chat app",
