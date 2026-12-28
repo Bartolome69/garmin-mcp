@@ -191,6 +191,8 @@ export const SCREENS: ScreenCase[] = [
   // Every section open, with the Long runs and the Quality tab (the "-open" boards).
   { name: 'Progress · long runs open', route: '(tabs)/progress/index', url: '/progress?open=long', id: 'long-detail' },
   { name: 'Progress · quality open', route: '(tabs)/progress/index', url: '/progress?open=quality', id: 'quality-detail' },
+  // Goal confidence: the same words as the web app's #/confidence, from the sample answer.
+  { name: 'Goal confidence', route: '(tabs)/progress/confidence', url: '/progress/confidence', id: 'confidence-screen' },
   { name: 'Plan · Week', route: '(tabs)/plan/index', url: '/plan', id: 'week-title', primary: 'accent' },
   { name: 'Plan · Block', route: '(tabs)/plan/index', url: '/plan', id: 'block', tab: 'Block' },
   { name: 'Session detail', route: '(tabs)/plan/session/[id]', url: `/plan/session/${SAMPLE_IDS.nextTempo}`, id: 'session', primary: 'accent' },

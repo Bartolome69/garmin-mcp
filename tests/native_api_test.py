@@ -202,6 +202,13 @@ def shape_checks(client: TestClient, auth: dict) -> None:
     r = client.get("/app/api/v1/plan", headers=auth)
     plan = r.json()
     check("Plan answers", r.status_code == 200, r.text[:200])
+    conf = client.get("/app/api/v1/confidence", headers=auth)
+    body = conf.json()
+    check("goal confidence answers without a model, and says it is not a chance",
+          conf.status_code == 200 and body.get("state") in ("ok", "insufficient", "no_goal")
+          and "not a chance" in str(body.get("honest") or ""), conf.text[:240])
+    check("the web app reads the same confidence answer",
+          client.get("/app/api/confidence", headers=auth).json().get("state") == body.get("state"))
     check("five weeks around this one, Monday first", [w["start"] for w in plan.get("weeks") or []] ==
           [(MONDAY + timedelta(weeks=i)).isoformat() for i in range(-1, 4)] and plan.get("currentWeek") == MONDAY.isoformat())
     check("every week has its seven days", all(len(w["days"]) == 7 for w in plan.get("weeks") or []))

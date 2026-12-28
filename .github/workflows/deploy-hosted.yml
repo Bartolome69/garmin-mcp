@@ -248,6 +248,7 @@ jobs:
           python tests/domain_test.py
           python scripts/domain_fixtures.py --check
           python tests/purpose_test.py
+          python tests/goal_confidence_test.py
           python tests/native_api_test.py
           python tests/native_week_extras_test.py
           python tests/strength_log_test.py
@@ -278,6 +279,7 @@ jobs:
           node tests/app_purpose_test.js
           # Dec 28: the strength logger, from Start to saved, offline, on two devices and signing out.
           node tests/app_strength_test.js
+          node tests/app_confidence_test.js
           node tests/app_plan_start_test.js
           node tests/app_run_extra_test.js
           node tests/app_run_strides_test.js

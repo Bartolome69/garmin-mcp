@@ -52,6 +52,7 @@ export default function YouScreen() {
         goal: tapped('goal_race', () => (coach
           ? router.push({ pathname: '/coach', params: { draft: goalQuestion(c.vm?.goalRace ?? null) } })
           : router.push('/onboarding/goal?from=plan'))),
+        confidence: tapped('goal_confidence', () => router.push('/progress/confidence')),
       }}>
       <CoachRows available={coachAvailable} coach={coach}
         onToggle={(on) => tapped('coach_switch', () => setCoachOff(!on))()} onOpen={tapped('coach', () => router.push('/you/memory'))} />

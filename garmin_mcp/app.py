@@ -2278,6 +2278,8 @@ async def you_payload() -> dict[str, Any]:
             row(_capital(race.get("name") or "Goal race"), _short_date(_day_of(race["date"])),
                 sub=f"Target {race['target']}" if race.get("target") else None,
                 ask="change") if race else row("No goal race", "Set one", ask="set", tone="red"),
+            row("Goal confidence", "How training supports the race", href="#/confidence",
+                word="goal_confidence") if race else None,
         ]),
         ("Crew", [
             row(member["crew"], f"{member['people']} people", href="#/crew",
@@ -3021,7 +3023,7 @@ PWA_EVENTS: dict[str, dict[str, Any]] = {
 YOU_ROWS = ("refresh", "connections", "goal_race", "back", "pro", "feedback", "notifications", "heads_up", "push_kind",
             "coach", "coach_plan", "coach_notes", "training", "settings", "run_time", "crew", "assistants", "assistant_opens", "theme", "past_runs",
             "home_code", "sign_out", "delete",
-            "priority", "coach_switch", "activities", "widgets", "data_use", "help")
+            "priority", "coach_switch", "activities", "widgets", "data_use", "help", "goal_confidence")
 PWA_EVENTS["you_row_tapped"] = {"row": YOU_ROWS}
 # Daash Pro's two: only while Pro is on, under the person's opaque id alone (no masked account on them).
 PRO_EVENTS = ("pro_paywall_viewed", "pro_checkout_started")
@@ -3033,7 +3035,7 @@ NATIVE_EVENTS: dict[str, dict[str, tuple[str, ...]]] = {
     "native_signin_started": {},
     "native_signin_result": {"result": ("ok", "cancel", "error")},
     "native_onboarding_step": {"step": ("welcome", "goal", "questions", "paces", "result", "landed")},
-    "native_screen_viewed": {"screen": ("today", "plan", "progress", "coach", "you", "session", "run")},
+    "native_screen_viewed": {"screen": ("today", "plan", "progress", "coach", "you", "session", "run", "confidence")},
     "native_watch_send": {"result": ("ok", "failed"), "where": ("session", "plan", "today")},
     "native_coach_message_sent": {},
 }
@@ -3045,7 +3047,7 @@ SUPPORT_EVENTS = ("support_prompt_shown", "support_link_clicked")
 # These also carry where it came from and the person's language (never anything they wrote).
 PLATFORM_EVENTS = ("app_opened", "coach_opened", "race_result_viewed", "run_purpose_seen", "you_row_tapped")
 # The screens a view can name: the app's own GET routes.
-APP_SCREENS = {"today", "session", "run", "plan", "crew", "you", "build"}
+APP_SCREENS = {"today", "session", "run", "plan", "crew", "you", "build", "confidence"}
 
 
 def _track(event: str, properties: Mapping[str, Any] | None = None, user_token: str | None = None) -> None:
@@ -3350,6 +3352,16 @@ async def api_plan(request: Request) -> Response:
     week = request.query_params.get("week")
     await server_mod.one_screen()
     return _json(await _credited(await _with_device(plan_payload(week if week and _DAY_RE.match(week) else None))))
+
+
+@mcp.custom_route(API_PREFIX + "confidence", methods=["GET"])
+@_safe
+async def api_confidence(request: Request) -> Response:
+    """How recent training supports the goal race. Cached plan and activities; no model."""
+    from . import clock, goal_confidence
+
+    await server_mod.one_screen()
+    return _json(await goal_confidence.payload(clock.today()))
 
 
 @mcp.custom_route(API_PREFIX + "crew", methods=["GET"])

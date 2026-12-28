@@ -2850,6 +2850,7 @@ function weekView(d) {
     <div class="card plan-list" id="plan-list">${rows}</div>
     <div class="week-foot"><span class="meta" style="flex:1;font-size:13.5px;line-height:1.4">${onGarmin() ? "Change anything here and the watch follows." : `Change anything here and ${esc(CAL())} follows.`}${dragHint(w) ? "" : " Hold a row to move it."}</span>${ask.html.replace("pill red tall", "pill red")}</div>
     ${w.current && d.next_week ? nextWeekPreview(d.next_week) : ""}
+    <a class="take-ask" href="#/confidence?from=plan">Goal confidence</a>
     ${d.manage && !desktop() ? `<a class="link-plain" href="#/plan/block" style="align-self:flex-start">Change or remove this plan</a>` : ""}`;
 }
 
@@ -2905,7 +2906,8 @@ function blockView(d) {
       ${phases}
       <div class="legend"><span><i class="run"></i>Run</span><span><i class="tick-l"></i>Was planned</span><span><i class="planned"></i>Planned</span>${b.bars.some((x) => x.race?.tier === "A") ? `<span><i class="flag-l">${FLAG(13)}</i>Goal race</span>` : ""}${b.bars.some((x) => x.race?.tier === "B") ? `<span><i class="flag-l b">${FLAG(10)}</i>Other races</span>` : ""}</div>
       <span class="meta tap-hint">Tap a week to see its sessions.</span>
-      <span class="block-verdict">${esc(b.verdict)}</span></div>
+      <span class="block-verdict">${esc(b.verdict)}</span>
+      <a class="take-ask" href="#/confidence?from=plan">Goal confidence</a></div>
     ${b.stats ? `<div class="card block-stats">${b.stats.map((x) => `<div><span class="l">${esc(x.l)}</span><span class="v">${esc(x.v)}</span>${x.sub ? `<span class="n">${esc(x.sub)}</span>` : ""}</div>`).join("")}</div>` : ""}
     ${b.phase_lines ? `<section class="stack-8" aria-label="Phases"><span class="section-title">The phases</span><div class="card phase-list">${b.phase_lines.map((p, i) => `<div class="ph-row ${p.current ? "now" : ""}">
         <span class="ph-head"><span class="ph-swatch b${i % 2}"></span><span class="strong">${esc(p.label)}</span><span class="meta">${esc(p.weeks)}${p.current ? " · now" : ""}</span></span>
@@ -3026,6 +3028,48 @@ window.addEventListener("resize", () => { fitPhases(); placeBarLabels(); });
 
 // Plan's way into the builder (Dec 9): one workout, step by step, to the watch.
 const NEW_WORKOUT = `<button type="button" class="pill" data-new-workout>New workout</button>`;
+
+// Goal confidence (garmin_mcp/goal_confidence.py): the server's readiness score, estimate, factors and next step.
+// The words are the server's. The score is not a chance of hitting the time, and the screen says so.
+function confidenceView(d, from) {
+  const back = from === "you" ? "#/you" : "#/plan";
+  const backWord = from === "you" ? "You" : "Plan";
+  const race = d.race;
+  const raceLine = race
+    ? `${esc(race.name)} · ${esc(race.distance)} · ${esc(race.date_said)}${race.target ? ` · target ${esc(race.target)}` : ""}`
+    : "";
+  const score = d.state === "ok"
+    ? `<div class="conf-score"><span class="conf-n">${esc(d.score_said)}</span><span class="conf-band ${esc(d.band)}">${esc(d.band_said)}</span></div>`
+    : `<div class="conf-score"><span class="conf-band">${esc(d.band_said)}</span></div>`;
+  const estimate = d.estimate
+    ? `<div class="card pad stack-tight"><span class="kicker">Daash estimate</span>
+        <span class="conf-est">${esc(d.estimate.said)}</span>
+        <span class="meta">Likely range ${esc(d.estimate.range_said)}</span>
+        ${d.garmin ? `<span class="meta">${esc(d.garmin.line)}</span>` : ""}</div>`
+    : (d.garmin ? `<div class="card pad"><span class="meta">${esc(d.garmin.line)}</span></div>` : "");
+  const factors = (d.factors || []).length
+    ? `<section class="stack-8"><span class="section-title">What this rests on</span><div class="card conf-factors">${d.factors.map((f) =>
+        `<div class="conf-factor"><span class="conf-dot ${esc(f.tone)}"></span><span class="stack-tight" style="gap:2px"><span class="strong">${esc(f.title)}</span><span class="meta">${esc(f.line)}</span></span></div>`).join("")}</div></section>`
+    : "";
+  return `<a class="back" href="${back}">${ICON.left()}${backWord}</a>
+    <header class="stack-tight" style="gap:6px"><span class="kicker">Goal confidence</span>
+      <h1 class="headline">${esc(d.headline)}</h1>
+      ${raceLine ? `<span class="meta">${raceLine}</span>` : ""}</header>
+    <div class="card pad stack" style="gap:10px">${score}<span class="meta">${esc(d.honest)}</span></div>
+    ${estimate}
+    ${factors}
+    <div class="card pad stack-tight"><span class="kicker">Next step</span><span class="strong">${esc(d.next_step)}</span>
+      ${d.set_target ? `<span class="meta">${esc(d.set_target)}</span><a class="take-ask" href="#/you">Set a target on You</a>` : ""}</div>
+    <details class="card pad conf-how"><summary>How this is calculated</summary><p class="meta" style="margin:8px 0 0">${esc(d.how)}</p></details>`;
+}
+
+async function showConfidence(params) {
+  const from = params.get("from") === "you" ? "you" : "plan";
+  tabs(from);
+  return show("confidence", (d) => {
+    $("screen").innerHTML = confidenceView(d, from);
+  }, (e) => failed(e.message, () => showConfidence(params)));
+}
 
 async function showPlan(view, params, quiet = false) {
   tabs("plan");
@@ -6867,6 +6911,7 @@ async function route(stay) {
   if (screen === "session" && /^\d{4}-\d{2}-\d{2}$/.test(arg || "")) return wide ? showPanel("session", arg, params) : showSession(arg, params);
   if (screen === "run" && /^\d+$/.test(arg || "")) return wide ? showPanel("run", arg, params) : showRun(arg, params);
   if (screen === "plan") return showPlan(arg === "block" ? "block" : "week", params);
+  if (screen === "confidence") return showConfidence(params);
   if (screen === "crew") return showCrew(params);
   if (screen === "you") return showYou();
   // #/coach is the same screen, by its name in the pilot.

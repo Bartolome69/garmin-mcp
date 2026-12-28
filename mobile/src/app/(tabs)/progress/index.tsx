@@ -2,7 +2,11 @@
 // the screen by buildProgress (features/progress/model.ts). `?open=easy|quality|long` opens every section
 // with that Fitness tab chosen (a deep link; the design's "-open" boards).
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+
+import { getJson } from '../../../api/client';
+import { sampleData } from '../../../data/sample';
+import { sampleConfidence, type ConfidenceAnswer } from '../../../features/progress/confidence';
 import { Alert, Share } from 'react-native';
 
 import { kv } from '../../../db/kv';
@@ -39,6 +43,15 @@ export default function ProgressScreen() {
   } : undefined, [db, key]);
   const r = useResource(source, store, undefined, { key, foreground: true });
   const vm = useMemo(() => (r.data ? buildProgress({ plan: r.data.plan, runs: r.data.runs, today: localToday() }) : null), [r.data]);
+  const [confidence, setConfidence] = useState<ConfidenceAnswer | null>(() => (sampleData() ? sampleConfidence() : null));
+  useEffect(() => {
+    let live = true;
+    const load = sampleData()
+      ? Promise.resolve(sampleConfidence())
+      : getJson<ConfidenceAnswer>('/app/api/v1/confidence');
+    load.then((answer) => { if (live) setConfidence(answer); }).catch(() => { if (live) setConfidence(null); });
+    return () => { live = false; };
+  }, [r.fetchedAt]);
 
   // Strength is from this phone's own workouts, with the plan's sessions they were for.
   const { saved, unit } = useStrength();
@@ -49,8 +62,9 @@ export default function ProgressScreen() {
   return (
     <>
       <FailureBanner failure={r.failure} provider={r.provider} onSignedIn={r.refresh} />
-      <ProgressView vm={vm} open={open} strength={strength ? <StrengthProgressCard vm={strength} onExercises={() => router.push('/progress/exercises')}
+      <ProgressView vm={vm} open={open} confidence={confidence} strength={strength ? <StrengthProgressCard vm={strength} onExercises={() => router.push('/progress/exercises')}
         onOpen={(id) => router.push({ pathname: '/progress/strength/[id]', params: { id } })} /> : null} actions={{
+        openConfidence: () => router.push('/progress/confidence'),
         shareRecap: (message) => { Share.share({ message }).catch(() => {}); },
         askWeek: flags.coach_enabled ? () => router.push({ pathname: '/coach', params: { draft: 'This week\'s plan is a big step up on what I ran lately. Should I trim it? ', entry: 'plan' } }) : undefined,
         trim: async () => {
