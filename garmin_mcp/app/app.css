@@ -1120,6 +1120,15 @@ body.desk .chat-left { max-width: 720px; }
 .pro-benefits { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14.5px; line-height: 1.4; }
 .pro-quiet { font-size: 12.5px; }
 .pro-row .mini-btn { flex-shrink: 0; text-decoration: none; }
+/* The app pilot (Dec 28): the block's own line, Today's teaser, and the lock on Goal confidence. */
+.pro-line { display: flex; align-items: center; gap: 12px; }
+.pro-line .mini-btn { flex-shrink: 0; background: transparent; font-family: inherit; cursor: pointer; }
+.pro-note { border-top: 1px solid var(--hairline); padding-top: 12px; line-height: 1.45; }
+.pro-teaser { display: flex; align-items: stretch; overflow: hidden; }
+.pro-teaser button { all: unset; box-sizing: border-box; cursor: pointer; }
+.pro-teaser .pro-teaser-go { flex: 1; min-width: 0; padding: 12px 0 12px 16px; display: flex; flex-direction: column; gap: 2px; }
+.pro-teaser .pro-teaser-x { width: 48px; min-height: 48px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+.pro-teaser button:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; border-radius: var(--radius); }
 body.desk .chat-bar-in, body.desk .chat-wrap { max-width: 720px; margin-left: auto; margin-right: auto; width: 100%; }
 body.desk[data-screen="chat"] main { padding-bottom: 120px; }
 
@@ -1209,5 +1218,13 @@ body.desk[data-screen="chat"] main { padding-bottom: 120px; }
 .conf-dot { width: 8px; height: 8px; border-radius: 4px; margin-top: 6px; flex: none; background: var(--muted); }
 .conf-dot.good { background: var(--easy); }
 .conf-dot.warn { background: var(--hard); }
+.conf-bar { height: 10px; border-radius: 5px; background: var(--sunken); width: 82%; }
+.conf-factor:nth-child(even) .conf-bar { width: 64%; }
+.conf-locked { -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); margin-bottom: -22px; }
+.conf-slot:empty { display: none; }
+.conf-teaser { display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; }
+.conf-teaser:hover { background: var(--hover); }
+.conf-teaser .conf-n { font-size: 34px; }
+.conf-teaser .conf-band { font-size: 14px; }
 .conf-how summary { cursor: pointer; font-weight: 600; font-size: 15px; }
 .conf-how summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }

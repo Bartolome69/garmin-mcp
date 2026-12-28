@@ -319,6 +319,10 @@ CREATE TABLE IF NOT EXISTS stripe_events (
 # event older than what is kept changes nothing. Stripe's ids stay here and never go to analytics.
 # pro_checkouts keeps each person's last tap on a Pro checkout button and their sign-in route then,
 # so the payment that follows can say which route paid (Stripe's events don't know the account).
+# pro_pilot (Dec 28) is who is in the app pilot: one row a person, written once under the cap, with when
+# they joined (Coach's free messages count from then) and when they last closed Today's teaser.
+# pro_preview is a tester's own row instead, so testers take none of the pilot's places: which state they
+# asked to see (real, free, limit, pro) and the same two times.
 PRO_SCHEMA = """
 CREATE TABLE IF NOT EXISTS pro_subscriptions (
     ref                 TEXT PRIMARY KEY,
@@ -337,6 +341,18 @@ CREATE TABLE IF NOT EXISTS pro_checkouts (
     route  TEXT NOT NULL,
     plan   TEXT NOT NULL,
     at     INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS pro_pilot (
+    ref                  TEXT PRIMARY KEY,
+    route                TEXT NOT NULL,
+    enrolled_at          INTEGER NOT NULL,
+    teaser_dismissed_at  INTEGER
+);
+CREATE TABLE IF NOT EXISTS pro_preview (
+    ref                  TEXT PRIMARY KEY,
+    state                TEXT NOT NULL,
+    enrolled_at          INTEGER NOT NULL,
+    teaser_dismissed_at  INTEGER
 );
 """
 
@@ -409,6 +425,7 @@ CREATE TABLE IF NOT EXISTS oauth_retired (
     retired_at  INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS oauth_retired_at ON oauth_retired (retired_at);
+CREATE INDEX IF NOT EXISTS oauth_retired_subject ON oauth_retired (subject);
 """
 RETIRED_KEPT = 30 * 86400
 
@@ -2874,6 +2891,94 @@ def pro_checkout_route(ref: str) -> str | None:
     return row[0] if row else None
 
 
+def pro_pilot(ref: str) -> dict[str, Any] | None:
+    """A person's place in the Daash Pro app pilot, or None."""
+    with _connect() as conn:
+        row = conn.execute("SELECT route, enrolled_at, teaser_dismissed_at FROM pro_pilot WHERE ref = ?", (ref,)).fetchone()
+    return dict(zip(("route", "enrolled_at", "teaser_dismissed_at"), row)) if row else None
+
+
+def pro_pilot_size() -> int:
+    with _connect() as conn:
+        return int(conn.execute("SELECT COUNT(*) FROM pro_pilot").fetchone()[0])
+
+
+def join_pro_pilot(ref: str, route: str, cap: int, now: int | None = None) -> bool:
+    """Give this person a place in the pilot. True only when this call wrote it: False when they already had
+    one, or when all `cap` places are taken. Counted and written in one transaction, so any number of
+    people opening the app at once can't pass the cap."""
+    now = int(time.time()) if now is None else now
+    with _connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if conn.execute("SELECT COUNT(*) FROM pro_pilot").fetchone()[0] >= cap:
+            return False
+        return conn.execute("INSERT OR IGNORE INTO pro_pilot (ref, route, enrolled_at) VALUES (?, ?, ?)",
+                            (ref, route, now)).rowcount > 0
+
+
+def pro_preview(ref: str) -> dict[str, Any] | None:
+    """What a tester asked to see (pro.py), or None before they first open the app."""
+    with _connect() as conn:
+        row = conn.execute("SELECT state, enrolled_at, teaser_dismissed_at FROM pro_preview WHERE ref = ?", (ref,)).fetchone()
+    return dict(zip(("state", "enrolled_at", "teaser_dismissed_at"), row)) if row else None
+
+
+def set_pro_preview(ref: str, state: str, restart: bool = False, now: int | None = None) -> None:
+    """Keep the state a tester asked for. `restart` also starts their free messages and Today's teaser again."""
+    now = int(time.time()) if now is None else now
+    with _connect() as conn:
+        conn.execute("INSERT INTO pro_preview (ref, state, enrolled_at) VALUES (?, ?, ?) "
+                     "ON CONFLICT(ref) DO UPDATE SET state = excluded.state"
+                     + (", enrolled_at = excluded.enrolled_at, teaser_dismissed_at = NULL" if restart else ""),
+                     (ref, state, now))
+
+
+def end_pro_preview(ref: str) -> None:
+    """A tester paid: back to their real state, so the app shows the subscription they just bought."""
+    with _connect() as conn:
+        conn.execute("UPDATE pro_preview SET state = 'real' WHERE ref = ?", (ref,))
+
+
+def dismiss_pro_teaser(ref: str, now: int | None = None) -> None:
+    now = int(time.time()) if now is None else now
+    with _connect() as conn:
+        for table in ("pro_pilot", "pro_preview"):
+            conn.execute(f"UPDATE {table} SET teaser_dismissed_at = ? WHERE ref = ?", (now, ref))
+
+
+# A renewed app sign-in is recorded when the old one is swept, some hours after it was used, so two of them
+# only show two different days when they are this far apart.
+RENEWALS_APART = 36 * 3600
+
+
+def got_value(user_token: str, person: str) -> str | None:
+    """How this person has already got something out of Daash, or None: "watch_send" for a workout that reached
+    their watch, "two_days" for use on two different days (UTC). From rows Daash already keeps: when they
+    first connected, their Coach messages, the weeks they used an assistant's tools, and the app's own
+    sign-in renewals. Opening the app now is not counted as one of the days."""
+    if has_sent_to_watch(person):
+        return "watch_send"
+    first = first_seen(person)
+    with _connect() as conn:
+        days = {r[0] for r in conn.execute(
+            "SELECT DISTINCT date(created_at, 'unixepoch') FROM chat_messages WHERE person = ? AND role = 'user' LIMIT 3",
+            (person,))}
+        weeks = [r[0] for r in conn.execute(
+            "SELECT week_start FROM usage_weeks WHERE person = ? AND tool_calls > 0 ORDER BY week_start DESC LIMIT 2", (person,))]
+        began = datetime.fromtimestamp(first, tz=timezone.utc).date().isoformat() if first else None
+        if began:
+            days.add(began)
+        # A whole week that began after the first of those days is another day of use, whichever it was.
+        if len(days) >= 2 or len(weeks) >= 2 or (weeks and days and weeks[0] > min(days)):
+            return "two_days"
+        earliest, latest = conn.execute(
+            "SELECT MIN(retired_at), MAX(retired_at) FROM oauth_retired WHERE subject = ? AND client_id = ? AND reason = 'rotated'",
+            (user_token, APP_CLIENT_ID)).fetchone()
+    if latest and latest - min(t for t in (earliest, first) if t) >= RENEWALS_APART:
+        return "two_days"
+    return None
+
+
 PLAN_CHOICES = ("chat", "app")
 
 
@@ -2997,6 +3102,8 @@ def forget_usage(user_token: str, email_hash: str | None) -> None:
         conn.execute("DELETE FROM supporters WHERE ref IN (?, ?)", refs)
         conn.execute("DELETE FROM pro_subscriptions WHERE ref IN (?, ?)", refs)
         conn.execute("DELETE FROM pro_checkouts WHERE ref IN (?, ?)", refs)
+        conn.execute("DELETE FROM pro_pilot WHERE ref IN (?, ?)", refs)
+        conn.execute("DELETE FROM pro_preview WHERE ref IN (?, ?)", refs)
 
 
 def save_heard_from(person: str, answer: str, assistant: str | None = None, where: str = "",

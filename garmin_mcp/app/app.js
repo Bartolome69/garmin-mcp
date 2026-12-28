@@ -92,6 +92,7 @@ const FACE = ["var(--long)", "var(--easy)", "var(--hard)", "var(--strength)"];
 let toastTimer;
 // An action (Nov 21: Undo after Not feeling 100%) keeps the toast up long enough to reach it.
 function toast(message, action) {
+  if (!message) return;  // a change Daash Pro stopped: its card says why
   const el = $("toast");
   el.textContent = message;
   if (action) {
@@ -336,6 +337,13 @@ async function apiCall(path, options = {}, retry = true) {
   if (!res.ok || body.error) {
     const err = new Error(body.error || "Something went wrong.");
     err.body = body;  // what else the answer said, as Not feeling 100%'s watch_failed (Nov 21)
+    // The page didn't know this change was behind Daash Pro (a session opened from a link, an old copy): the
+    // server did. The card opens once whoever asked has closed their own sheet.
+    if (body.code === "pro_required" && body.feature === "plan_edit" && body.pro) {
+      if (!path.startsWith("build")) err.message = "";
+      PRO = body.pro;
+      setTimeout(() => proSheet(PRO, "plan_edit"), 0);
+    }
     throw err;
   }
   // A change on Garmin: what the screens showed of the plan is out of date.
@@ -429,10 +437,11 @@ let calm = false;
 async function show(path, render, onFail, quiet = false) {
   const mine = ++showing;
   const hit = cache.get(path);
-  if (hit) { noteSource(hit); render(hit, true); ready(path, true); } else if (!quiet && !calm) loading();
+  if (hit) { noteSource(hit); notePro(path, hit); render(hit, true); ready(path, true); } else if (!quiet && !calm) loading();
   try {
     const d = await fresh(path);
     noteSource(d);
+    notePro(path, d);
     if (mine !== showing) return;
     // The same answer needs no redraw, unless the screen says it is still updating (Dec 22).
     if (hit && !document.querySelector("#screen > .updating") && JSON.stringify(hit) === JSON.stringify(d)) return;
@@ -875,7 +884,7 @@ function coachCard() {
 
 function todayView(d) {
   const p = todayParts(d);
-  return [p.head, `<div id="race-slot" hidden></div>`, p.done, p.next, coachCard(), nudge(), p.recent, p.crew, p.ready, p.week].filter(Boolean).join("");
+  return [p.head, `<div id="race-slot" hidden></div>`, p.done, p.next, proTeaser(), confSlot("today"), coachCard(), nudge(), p.recent, p.crew, p.ready, p.week].filter(Boolean).join("");
 }
 
 // Desktop: three weeks as a calendar, the phone's cards on the right.
@@ -890,7 +899,7 @@ function calendarView(d) {
       ${c.v ? `<span class="cal-v">${esc(c.v)}</span>` : ""}</a>`;
   };
   return `<div class="cal-top"><div class="stack-tight"><span class="kicker">${esc(d.kicker)}</span><h1 class="headline" style="font-size:28px">${esc(d.headline)}</h1>${credit(d)}</div>
-      <span class="meta">Drag a session to move it. ${esc(FOLLOWS())}</span></div>
+      <span class="meta">${proLocked("plan_edit") ? "Tap a session to open it." : `Drag a session to move it. ${esc(FOLLOWS())}`}</span></div>
     <div class="cal" id="cal"><div class="cal-row cal-head"><span></span>${dows.map((x) => `<span class="mono-label" style="font-size:11.5px;letter-spacing:0.06em;padding-left:4px">${x}</span>`).join("")}</div>
     ${(d.calendar || []).map((w) => `<div class="cal-row"><div class="cal-week"><span class="strong" style="font-size:13px;${w.current ? "color:var(--ink);font-weight:700" : ""}">${esc(w.label)}</span>
         ${w.km ? `<span class="meta" style="font-size:12.5px">${esc(w.km)}</span>` : ""}</div>
@@ -903,7 +912,7 @@ function calendarView(d) {
 function todayDesk(d) {
   const p = todayParts(d);
   return `<div class="desk-today"><div class="desk-main">${d.empty ? p.head + p.next + (p.recent || "") : calendarView(d)}</div>
-    <aside class="desk-side">${[`<div id="race-slot" hidden></div>`, p.done, d.empty ? "" : p.next, coachCard(), p.ready, p.crew, p.verdict].filter(Boolean).join("")}</aside></div>`;
+    <aside class="desk-side">${[`<div id="race-slot" hidden></div>`, p.done, d.empty ? "" : p.next, proTeaser(), confSlot("today"), coachCard(), p.ready, p.crew, p.verdict].filter(Boolean).join("")}</aside></div>`;
 }
 
 // The calendar and the cards beside it each stop under the top bar while the other scrolls (Dec 22).
@@ -956,6 +965,7 @@ function dragToMove(cal) {
     if (!day) return;
     e.preventDefault();
     const moving = from;
+    if (proLocked("plan_edit")) return proSheet(PRO, "plan_edit");
     try {
       const r = await api(`session/${moving.date}/move`, { method: "POST", body: JSON.stringify({ to: day.dataset.date, schedule_id: Number(moving.sid) || null, via: "drag" }) });
       store.set(DRAGGED, "1");
@@ -1029,6 +1039,8 @@ async function showToday(quiet = false) {
     if (d.empty && d.get_plan) wireGetPlan($("screen"), d, "today");
     racePrompt();
     doneTake();
+    confFill();
+    wireTeaser();
     warm();
   }, (e) => failed(e.message, showToday), quiet || base === "today");
 }
@@ -2290,14 +2302,14 @@ function wire(root) {
     b.onclick = () => { clearFailed(b.dataset.dismiss); route(true); };
   });
   root.querySelectorAll("[data-not100]").forEach((b) => {
-    b.onclick = () => { store.set(EDIT_HINT, "used"); notSheet(b.dataset.not100, b.dataset.sid, b.dataset.from, b.dataset.prominent === "1"); };
+    b.onclick = () => { if (proLocked("plan_edit")) return proSheet(PRO, "plan_edit"); store.set(EDIT_HINT, "used"); notSheet(b.dataset.not100, b.dataset.sid, b.dataset.from, b.dataset.prominent === "1"); };
   });
 }
 
 // Plans change: once, above Move and Easier, say what they do. Gone once
 // either is used or it's dismissed (Nov 11: 4 of 25 app users had changed a session).
 function editHint() {
-  if (desktop() || store.get(EDIT_HINT)) return "";
+  if (desktop() || store.get(EDIT_HINT) || proLocked("plan_edit")) return "";
   shownOnce("edit_hint_shown");
   return `<div class="card pad stack-tight" id="edit-hint" style="gap:8px"><span class="strong">Plans change. Yours can too.</span>
     <span class="meta" style="font-size:13.5px;line-height:1.45"><b>Move</b> it to another day, or tap <b>Not feeling 100%</b> for a lighter or easier version. ${onGarmin() ? "Your watch updates." : `${esc(CAL().replace(/^y/, "Y"))} updates.`}</span>
@@ -2310,6 +2322,8 @@ function wireHint(root) {
 }
 
 async function act(action, day, sid, button) {
+  // The pilot (Dec 28): changing the plan here is Daash Pro's; putting back a change already made isn't.
+  if (["move", "easier", "skip"].includes(action) && proLocked("plan_edit")) return proSheet(PRO, "plan_edit");
   if (action === "move" || action === "easier") store.set(EDIT_HINT, "used");
   if (action === "move") return moveSheet(day, sid, button.dataset.name);
   if (action === "skip") return skipSession(day, sid, button);
@@ -2714,6 +2728,7 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest && e.target.closest("[data-match],[data-partial]");
   if (!b) return;
   e.preventDefault();
+  if (b.getAttribute("data-partial") === "add" && proLocked("plan_edit")) return proSheet(PRO, "plan_edit");
   b.disabled = true;
   const match = b.getAttribute("data-match");
   const path = match ? "match" : "partial";
@@ -2734,7 +2749,7 @@ document.addEventListener("click", async (e) => {
 // Until someone has dragged a session once, the week says it can be done (Nov 11).
 const DRAGGED = "daash.dragged";
 function dragHint(w) {
-  return !store.get(DRAGGED) && w.days.some((day) => day.sessions.some((r) => r.movable));
+  return !proLocked("plan_edit") && !store.get(DRAGGED) && w.days.some((day) => day.sessions.some((r) => r.movable));
 }
 
 // A session taken off by Not feeling 100% stays in its day for a while, struck through, saying it left the watch.
@@ -2792,9 +2807,9 @@ function weekView(d) {
     ${progress}
     ${dragHint(w) ? `<div class="drag-hint">${ICON.grip()}<span>Hold a session, then drag it to another day.</span></div>` : ""}
     <div class="card plan-list" id="plan-list">${rows}</div>
-    <div class="week-foot"><span class="meta" style="flex:1;font-size:13.5px;line-height:1.4">${onGarmin() ? "Change anything here and the watch follows." : `Change anything here and ${esc(CAL())} follows.`}${dragHint(w) ? "" : " Hold a row to move it."}</span>${ask.html.replace("pill red tall", "pill red")}</div>
+    <div class="week-foot"><span class="meta" style="flex:1;font-size:13.5px;line-height:1.4">${proLocked("plan_edit") ? "Moving sessions here is part of Daash Pro. ChatGPT and Claude can still change your plan, free." : onGarmin() ? "Change anything here and the watch follows." : `Change anything here and ${esc(CAL())} follows.`}${dragHint(w) || proLocked("plan_edit") ? "" : " Hold a row to move it."}</span>${ask.html.replace("pill red tall", "pill red")}</div>
     ${w.current && d.next_week ? nextWeekPreview(d.next_week) : ""}
-    <a class="take-ask" href="#/confidence?from=plan">Goal confidence</a>
+    ${confSlot("plan", '<a class="take-ask" href="#/confidence?from=plan">Goal confidence</a>')}
     ${d.manage && !desktop() ? `<a class="link-plain" href="#/plan/block" style="align-self:flex-start">Change or remove this plan</a>` : ""}`;
 }
 
@@ -2844,7 +2859,9 @@ function blockView(d) {
       ${ask.coach ? ask.html.replace("pill red tall", "pill tall") : ""}
       <div class="plan-manage-row">${ask.coach ? "" : `<a class="link-plain" href="${esc(ask.href)}" target="_blank" rel="noopener">Ask ${esc(ask.name)} to change it</a>`}
       <button type="button" class="link-plain" data-remove-plan>Remove this plan</button></div></div>` : "";
-  return `<div class="card block-card"><div class="section-head"><span class="section-title">${esc(b.title)}</span><span class="meta">${U()} per week</span></div>
+  return `${proLocked("plan_edit") ? `<div class="card pad pro-line"><span class="grow"><span class="strong">Your block, read-only</span>
+      <span class="meta">Look through every week here. Changing it in the app is part of Daash Pro.</span></span>
+      <button type="button" class="mini-btn" data-pro-open="plan_edit">Daash Pro</button></div>` : ""}<div class="card block-card"><div class="section-head"><span class="section-title">${esc(b.title)}</span><span class="meta">${U()} per week</span></div>
       <div class="chart">${bands}<div class="bars" style="grid-template-columns:${cols}" aria-label="Distance for each week of the block. Tap a week to see its sessions.">${bars}</div></div>
       <div class="bar-nums" style="grid-template-columns:${cols}">${b.bars.map((x) => `<span class="${x.current ? "now" : ""}">${x.show_n ? x.n : ""}</span>`).join("")}</div>
       ${phases}
@@ -2976,8 +2993,8 @@ const NEW_WORKOUT = `<button type="button" class="pill" data-new-workout>New wor
 // Goal confidence (garmin_mcp/goal_confidence.py): the server's readiness score, estimate, factors and next step.
 // The words are the server's. The score is not a chance of hitting the time, and the screen says so.
 function confidenceView(d, from) {
-  const back = from === "you" ? "#/you" : "#/plan";
-  const backWord = from === "you" ? "You" : "Plan";
+  const back = `#/${from}`;
+  const backWord = from === "you" ? "You" : from === "today" ? "Today" : "Plan";
   const race = d.race;
   const raceLine = race
     ? `${esc(race.name)} · ${esc(race.distance)} · ${esc(race.date_said)}${race.target ? ` · target ${esc(race.target)}` : ""}`
@@ -3000,18 +3017,63 @@ function confidenceView(d, from) {
       <h1 class="headline">${esc(d.headline)}</h1>
       ${raceLine ? `<span class="meta">${raceLine}</span>` : ""}</header>
     <div class="card pad stack" style="gap:10px">${score}<span class="meta">${esc(d.honest)}</span></div>
-    ${estimate}
+    ${d.locked ? confLocked(d) : `${estimate}
     ${factors}
-    <div class="card pad stack-tight"><span class="kicker">Next step</span><span class="strong">${esc(d.next_step)}</span>
+    ${confNext(d)}`}`;
+}
+
+function confNext(d) {
+  return `<div class="card pad stack-tight"><span class="kicker">Next step</span><span class="strong">${esc(d.next_step)}</span>
       ${d.set_target ? `<span class="meta">${esc(d.set_target)}</span><a class="take-ask" href="#/you">Set a target on You</a>` : ""}</div>
     <details class="card pad conf-how"><summary>How this is calculated</summary><p class="meta" style="margin:8px 0 0">${esc(d.how)}</p></details>`;
 }
 
+// The pilot's lock (Dec 28): the names of what the score rests on, with nothing under them. The server didn't send
+// the rest, so there is no real figure here to uncover.
+function confLocked(d) {
+  const row = (title) => `<div class="conf-factor"><span class="conf-dot"></span><span class="stack-tight" style="gap:7px;flex:1"><span class="strong">${esc(title)}</span><span class="conf-bar" aria-hidden="true"></span></span></div>`;
+  return `<section class="conf-locked" aria-label="Locked: part of Daash Pro"><div class="card conf-factors">
+      ${["Estimated finish time", ...(d.behind || [])].slice(0, 4).map(row).join("")}</div></section>
+    <div class="card pad stack pro-card" role="region" aria-labelledby="pro-title">${proCardBody(d.pro || PRO, "confidence")}</div>`;
+}
+
+// The score and its band on Today, Plan and You, for people in the pilot. Filled after the screen has drawn, from
+// the summary alone; `otherwise` stands in its place until there is a score, and for good when there isn't one.
+function confSlot(from, otherwise = "") {
+  if (!PRO || !PRO.pilot || (PRO.status !== "pro" && !proLocked("confidence"))) return otherwise;
+  return `<div class="conf-slot" data-conf-slot="${from}">${otherwise}</div>`;
+}
+async function confFill() {
+  if (!document.querySelector("[data-conf-slot]")) return;
+  const path = "confidence?summary=1";
+  const draw = (d) => document.querySelectorAll("[data-conf-slot]").forEach((slot) => {
+    if (d.state !== "ok") return;
+    slot.innerHTML = `<a class="card pad conf-teaser" href="#/confidence?from=${slot.dataset.confSlot}">
+      <span class="conf-n">${esc(d.score_said)}</span><span class="grow"><span class="strong">Goal confidence</span>
+        <span class="conf-band ${esc(d.band)}">${esc(d.band_said)}</span><span class="meta">${esc(d.race ? `${d.race.name} · ${d.race.date_said}` : "")}</span></span>
+      ${ICON.right(16, "var(--muted)")}</a>`;
+    // On You the card says what the row under it did.
+    const row = slot.dataset.confSlot === "you" && document.querySelector('#screen [data-row="goal_confidence"]');
+    if (row) row.style.display = "none";
+  });
+  const hit = cache.get(path);
+  if (hit) draw(hit);
+  try {
+    const d = await fresh(path, true);
+    if (!hit || JSON.stringify(hit) !== JSON.stringify(d)) draw(d);
+  } catch (e) { /* the screens stand without it */ }
+}
+
 async function showConfidence(params) {
-  const from = params.get("from") === "you" ? "you" : "plan";
+  const from = ["you", "today"].includes(params.get("from")) ? params.get("from") : "plan";
+  let counted = false;
   tabs(from);
   return show("confidence", (d) => {
     $("screen").innerHTML = confidenceView(d, from);
+    if (!d.locked) return;
+    proWire($("screen"));
+    if (!counted) track("pro_paywall_viewed", { feature: "confidence" });
+    counted = true;
   }, (e) => failed(e.message, () => showConfidence(params)));
 }
 
@@ -3068,6 +3130,7 @@ async function showPlan(view, params, quiet = false) {
     }
     fitPhases($("screen"));
     placeBarLabels($("screen"));
+    confFill();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => placeBarLabels());
     if (desktop() || view !== "block") holdToMove($("plan-list"), d.today);
     if ($("plan-list")) wireShare($("plan-list"));
@@ -3283,6 +3346,13 @@ function holdToMove(list, today) {
     if (!row || e.button > 0) return;
     start = { x: e.clientX, y: e.clientY };
     timer = setTimeout(() => {
+      // Held by someone it is locked for: the card opens, and lifting the finger isn't a tap on it.
+      if (proLocked("plan_edit")) {
+        held = { at: start, fired: true };
+        // Some phones send no tap after a long hold: the next touch is a new one.
+        document.addEventListener("pointerdown", () => { held = null; }, { once: true, capture: true });
+        return proSheet(PRO, "plan_edit");
+      }
       dragging = { row, from: row.dataset.date, target: row.dataset.date, pointer: e.pointerId,
         grab: start.y - row.getBoundingClientRect().top };
       dragging.week = readWeek();
@@ -3556,7 +3626,7 @@ function proYouRow(p, i = 0) {
         <span class="meta" style="font-size:12.5px;line-height:1.4">${esc(PRO_PLAN_NAMES[p.plan] || "Active")}${p.plan ? ` · ${PRO_PRICES[p.plan] || ""}` : ""}</span></span>
       ${p.portal ? `<a class="mini-btn" href="${esc(p.portal)}" target="_blank" rel="noopener" data-pro-manage>Manage subscription</a>` : ""}</div>`;
   }
-  const said = p.status === "taste" && typeof p.left === "number"
+  const said = p.pilot ? `${proNames(p)} · ${PRO_PRICES.monthly}` : p.status === "taste" && typeof p.left === "number"
     ? `${p.left} free Coach message${p.left === 1 ? "" : "s"} left` : "Coach chat with no free-message limit";
   return `<button class="you-row ${i ? "" : "first"}" data-row="pro" data-you="pro">
       <span class="grow"><span style="font-size:15px;font-weight:500">Daash Pro</span>
@@ -3599,7 +3669,9 @@ function youSections(d) {
   return [
     group("Connections"),
     group("Goal race"),
+    confSlot("you"),
     section("Daash", daash),
+    proPreviewRow(d.pro),
     pushRow(d),
     section("Training", drawn(training)),
     section("", drawn([{ l: "Settings and account", sub: "Assistants, theme, your data and sign out", href: "#/you/settings", word: "settings" }])),
@@ -4035,6 +4107,7 @@ async function showYou() {
   if (asked.get("at") === "knows") history.replaceState(null, "", KNOWS_HREF);
   const draw = (d) => {
     const page = youPage();
+    if (!page) setTimeout(confFill, 0);
     $("screen").innerHTML = page === "coach" ? youCoachPage() : page === "training" ? youTrainingPage(d) : page === "settings" ? youSettingsPage(d) : youView(d);
     if (!page) $("refresh").onclick = () => { cache.drop((k) => k === "you"); toast(`Checked ${SRC()} again.`); showYou(); };
     $("screen").querySelectorAll("[data-you]").forEach((b) => {
@@ -4046,7 +4119,8 @@ async function showYou() {
           }
           if (b.dataset.you === "feedback") return feedbackSheet();
           if (b.dataset.you === "back") return backSheet(d.support);
-          if (b.dataset.you === "pro") return proSheet(d.pro);
+          if (b.dataset.you === "pro") return proSheet(d.pro, "you");
+          if (b.dataset.you.startsWith("preview-")) return proPreview(b.dataset.you.slice("preview-".length));
           if (b.dataset.you === "pair") return pairSheet();
           if (b.dataset.you === "push") {
             if (PWA && !pushIsOn()) return pushAsk("you");
@@ -5157,6 +5231,12 @@ function askAhead() {
 function go(step) { location.hash = `#/build${step && step !== "1" ? `/${step}` : ""}`; }
 
 async function showBuild(step, params = new URLSearchParams()) {
+  // Reached by an address or Coach's button rather than Plan's own (those are caught as they're tapped).
+  if (params.get("replace") === "1" && proLocked("plan_edit")) {
+    history.replaceState(null, "", "#/plan/block");
+    route();
+    return proSheet(PRO, "plan_edit");
+  }
   step = step || "1";
   const chosen = params.get("race");
   // A race added since Garmin was last read here: read it again.
@@ -5833,8 +5913,108 @@ if (new URLSearchParams(location.search).get("pro") === "success") {
 
 function proLeftText() {
   const p = CS.pro;
-  if (!p || p.status !== "taste" || typeof p.left !== "number" || p.left > 3) return "";
+  if (!p || p.status !== "taste" || typeof p.left !== "number" || (!p.pilot && p.left > 3)) return "";
   return `${p.left} free Coach message${p.left === 1 ? "" : "s"} left`;
+}
+
+// -- the app pilot (Dec 28) --
+// The pro object on the last screen that had one. Someone in the pilot has pilot: true, and gates naming what is
+// locked while they are free: confidence, plan_edit, coach. The server decides and refuses on its own; this only
+// says so before a runner has picked a day to move something to.
+let PRO = null;
+const PRO_SCREENS = ["today", "plan", "you", "confidence"];
+function notePro(path, d) {
+  if (d && !path.includes("summary") && PRO_SCREENS.includes(path.split(/[/?]/)[0])) PRO = d.pro || null;
+}
+function proLocked(gate) { return !!(PRO && PRO.pilot && (PRO.gates || []).includes(gate)); }
+
+// Every way into it that is a link or a button of its own: Change this plan, a draft of one, the block's own line.
+document.addEventListener("click", (e) => {
+  const at = e.target.closest && e.target.closest('[data-pro-open], a[href*="replace=1"]');
+  if (!at || !proLocked("plan_edit")) return;
+  e.preventDefault();
+  e.stopPropagation();
+  proSheet(PRO, at.dataset.proOpen || "plan_edit");
+}, true);
+
+const PRO_TITLES = { confidence: "See what your score rests on", plan_edit: "Change your plan here with Daash Pro",
+  today: "Get more from the app with Daash Pro", you: "Get more from the app with Daash Pro" };
+
+function proPilotTitle(p, feature) {
+  if (feature !== "coach") return PRO_TITLES[feature];
+  return p.left === 0 ? `You've used your ${p.free} free Coach message${p.free === 1 ? "" : "s"}` : "Coach with Daash Pro";
+}
+
+// What Pro opens for this account, the thing they were after first. The server leaves out of `gates` what an
+// account's connection can't do, so nothing here is promised to someone who wouldn't get it.
+function proPilotBenefits(p, feature) {
+  const follows = p.source === "intervals" ? "your Intervals.icu calendar follows" : "your watch follows";
+  const all = {
+    confidence: "Goal confidence in full: your estimated finish time, what the score rests on and what to do next",
+    plan_edit: `Your whole training block and week, changed here in the app, and ${follows}`,
+    coach: "Coach chat with no free-message limit (up to 30 messages a day)",
+  };
+  const gates = p.gates || [];
+  return [...gates].sort((a, b) => (b === feature) - (a === feature)).map((g) => all[g]);
+}
+function proNames(p) {
+  const names = { confidence: "Goal confidence", plan_edit: "plan changes", coach: "Coach" };
+  const said = (p.gates || []).map((g) => names[g]);
+  return said.length > 1 ? `${said.slice(0, -1).join(", ")} and ${said[said.length - 1]}` : "Coach with no free-message limit";
+}
+
+function proPilotBody(p, feature, id) {
+  const link = p.links && p.links.monthly;
+  const missing = p.unsellable && `Tester: no checkout button, because ${p.unsellable === "note" ? "DAASH_PRO_PRIVATE_NOTE" : "DAASH_PRO_LINK_MONTHLY"} isn't set.`;
+  return `<span class="kicker">Daash Pro</span>
+    <span class="strong" id="${id}" style="font-size:17px;font-weight:700">${esc(proPilotTitle(p, feature))}</span>
+    <ul class="pro-benefits">${proPilotBenefits(p, feature).map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
+    ${feature === "coach" ? '<span class="meta pro-quiet">Your earlier conversations stay here.</span>' : ""}
+    ${link ? `<div class="stack-8"><a class="pill tall light" href="${esc(link)}" rel="noopener" data-pro-plan="monthly" data-pro-feature="${feature}">Get Daash Pro · ${PRO_PRICES.monthly}</a></div>` : ""}
+    <span class="meta">Renews monthly at £4.99. Cancel any time. Daash in ChatGPT and Claude stays free.</span>
+    ${p.note ? `<span class="meta pro-quiet pro-note">${esc(p.note)}</span>` : ""}
+    ${missing ? `<span class="meta pro-quiet">${esc(missing)}</span>` : ""}`;
+}
+
+// Today's teaser: small, and gone for a week on every device once closed (the server keeps when).
+function proTeaser() {
+  if (!PRO || !PRO.pilot || !PRO.teaser) return "";
+  return `<section class="card pro-teaser" id="pro-teaser" aria-label="Daash Pro"><button type="button" class="pro-teaser-go" data-teaser="open">
+      <span class="strong">Daash Pro</span><span class="meta">${esc(proNames(PRO))} · ${PRO_PRICES.monthly}</span></button>
+    <button type="button" class="pro-teaser-x" data-teaser="close" aria-label="Hide for a week">${svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', 16)}</button></section>`;
+}
+function wireTeaser() {
+  const box = $("pro-teaser");
+  if (!box) return;
+  box.querySelector('[data-teaser="open"]').onclick = () => proSheet(PRO, "today");
+  box.querySelector('[data-teaser="close"]').onclick = () => {
+    box.remove();
+    PRO = { ...PRO, teaser: false };
+    const kept = cache.get("today");
+    if (kept) cache.put("today", { ...kept, pro: PRO });
+    api("pro/teaser", { method: "POST", body: "{}", read: true }).catch(() => {});
+  };
+}
+
+// Testers only (the server sends `preview` to nobody else, and refuses the switch from anyone else).
+const PREVIEW_STATES = { real: "My real state", free: "Free, just joined", limit: "Coach limit reached", pro: "Subscribed" };
+function proPreviewRow(p) {
+  if (!p || !p.preview) return "";
+  return `<section class="stack-8"><span class="kicker" style="font-size:11.5px;letter-spacing:0.08em;padding-left:2px">PRO PREVIEW, TESTERS ONLY</span>
+    <div class="card pad stack" style="gap:12px"><div class="chips" role="group" aria-label="See the app as">${Object.entries(PREVIEW_STATES).map(([k, l]) =>
+      `<button type="button" class="pill ${p.preview === k ? "light" : ""}" aria-pressed="${p.preview === k}" data-you="preview-${k}">${l}</button>`).join("")}</div>
+      <span class="meta">Then look at <a href="#/confidence?from=you">Goal confidence</a>, <a href="#/plan/block">the block</a>, <a href="#/coach">Coach</a> and <a href="#/today">Today</a>. Free also brings Today's card back and starts the free messages again.</span></div></section>`;
+}
+async function proPreview(state) {
+  try {
+    PRO = (await api("pro/preview", { method: "POST", body: JSON.stringify({ state }) })).pro;
+    CS.pro = PRO; CS.paywall = false; CS.loaded = false;
+    toast(`Showing: ${PREVIEW_STATES[state]}`);
+  } catch (e) {
+    if (e instanceof SignedOut) return route();
+    toast(e.message);
+  }
+  route(true);
 }
 
 // The Pro card: on Coach in place of the refusal, and in a sheet from the You row. Only what is true of Pro.
@@ -5853,9 +6033,10 @@ function proBenefits(p) {
 }
 
 function proCardBody(p, source) {
+  if (p && p.pilot) return proPilotBody(p, source, ["coach", "confidence"].includes(source) ? "pro-title" : "sheet-title");
   const links = (p && p.links) || {};
   const buttons = ["monthly", "yearly"].filter((plan) => links[plan]).map((plan, i) =>
-    `<a class="pill tall ${i ? "" : "light"}" href="${esc(links[plan])}" rel="noopener" data-pro-plan="${plan}" data-pro-source="${source}">${PRO_LABELS[plan]}</a>`).join("");
+    `<a class="pill tall ${i ? "" : "light"}" href="${esc(links[plan])}" rel="noopener" data-pro-plan="${plan}" data-pro-feature="${source}">${PRO_LABELS[plan]}</a>`).join("");
   return `<span class="kicker">Daash Pro</span>
     <span class="strong" id="${source === "you" ? "sheet-title" : "pro-title"}" style="font-size:17px;font-weight:700">${source === "coach" ? "You've used your free Coach messages" : "Coach with Daash Pro"}</span>
     <ul class="pro-benefits">${proBenefits(p).map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
@@ -5878,8 +6059,17 @@ function proWaitCard() {
 
 function proWire(root) {
   root.querySelectorAll("[data-pro-plan]").forEach((a) => {
-    a.addEventListener("click", () => track("pro_checkout_started", { plan: a.dataset.proPlan, source: a.dataset.proSource }));
+    a.addEventListener("click", () => track("pro_checkout_started", { plan: a.dataset.proPlan, feature: a.dataset.proFeature }));
   });
+}
+
+// They're on Pro now: the screens' last copies still have the locks on.
+function proFresh() { PRO = CS.pro; cache.drop((k) => PRO_SCREENS.includes(k.split(/[/?]/)[0])); }
+
+// The free messages are used: the card goes under the conversation, which stays as it was.
+function coachPaywall() {
+  if (!CS.paywall) track("pro_paywall_viewed", { feature: "coach" });
+  CS.paywall = true;
 }
 
 // Back from Stripe: ask again until the webhook has made them Pro, for about 20 seconds.
@@ -5892,7 +6082,7 @@ async function proRecheck() {
     if (d.pro) CS.pro = d.pro;
     if (d.pro && d.pro.status === "pro") {
       CS.proWait = "done"; CS.paywall = false; CS.error = null;
-      cache.drop((k) => k === "you");
+      proFresh();
       drawLog(); proLeftDraw();
       return;
     }
@@ -5909,9 +6099,9 @@ function proLeftDraw() {
   el.hidden = !t;
 }
 
-function proSheet(p) {
-  track("pro_paywall_viewed", { source: "you" });
-  sheet(`<div class="stack pro-card">${proCardBody(p, "you")}</div>
+function proSheet(p, feature) {
+  track("pro_paywall_viewed", { feature });
+  sheet(`<div class="stack pro-card">${proCardBody(p, feature)}</div>
     <div class="pills"><button class="pill" data-close>Close</button></div>`, (holder) => proWire(holder));
 }
 
@@ -5927,11 +6117,13 @@ async function showChat() {
     if (CS.busy) return;
     CS.messages = d.messages || []; CS.starters = d.starters || []; CS.loaded = true;
     CS.pro = d.pro || null;
-    if (CS.pro && CS.pro.status === "pro") CS.paywall = false;
+    if (CS.pro && CS.pro.status !== "free") CS.paywall = false;
+    // In the pilot the card is there on opening Coach too, not only after a message is refused.
+    if (CS.pro && CS.pro.pilot && CS.pro.status === "free" && CS.proWait !== "waiting") coachPaywall();
     if (document.body.dataset.screen === "chat") drawChat();
     if (CS.proWait === "waiting" && !CS.proRechecking) {
       CS.proRechecking = true;
-      if (CS.pro && CS.pro.status === "pro") { CS.proWait = "done"; cache.drop((k) => k === "you"); drawLog(); }
+      if (CS.pro && CS.pro.status === "pro") { CS.proWait = "done"; proFresh(); drawLog(); }
       else proRecheck();
     }
   } catch (e) {
@@ -6371,12 +6563,13 @@ async function chatSend(text, starter, ask, followup) {
       CS.error = CS.error || { message: "The answer stopped early. Try again?", retry: true };
     }
     live.local = false;
+    if (CS.pro && CS.pro.pilot && CS.pro.status === "free") coachPaywall();
   } catch (e) {
     if (e instanceof SignedOut) { CS.busy = false; return route(); }
     if (e.code === "pro_required") {
       // Daash Pro (Dec 21): not sent. The message goes back in the box, and the Pro card takes the error's place.
       CS.messages = CS.messages.filter((m) => m !== mine && m !== live);
-      CS.paywall = true;
+      coachPaywall();
       if (CS.pro) { CS.pro.status = "free"; CS.pro.left = 0; }
       else { try { CS.pro = (await api("chat")).pro || null; } catch (err) { /* the card still draws, without buttons */ } }
       if (!starter) {
@@ -6385,7 +6578,6 @@ async function chatSend(text, starter, ask, followup) {
         // Sized once the log has been drawn again, so the box grows to the whole message.
         if (input && !input.value) { input.value = text; requestAnimationFrame(() => requestAnimationFrame(() => input.dispatchEvent(new Event("input")))); }
       }
-      track("pro_paywall_viewed", { source: "coach" });
       return;
     }
     live.status = live.text ? "partial" : "failed";

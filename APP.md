@@ -451,6 +451,14 @@ signed-in person (never a self-hosted `local` runner). Code in
   (`CHAT_TURN_TIMEOUT_S`, 90) and a confirmed write (`CHAT_WRITE_TIMEOUT_S`,
   120). A stream that dies, or a phone that goes, saves what was said as
   `partial` (or `failed`) rather than leaving it hanging.
+- **Daash Pro** (`garmin_mcp/pro.py`, off by default; its switches are listed at
+  the top of that file). `DAASH_PRO=pilot` offers up to 200 people who already
+  use Daash £4.99 a month in the web app for Goal confidence's breakdown,
+  changing the plan in the app, and Coach past three messages. The server
+  enforces each one (`app.pro_gate`, `app.confidence_for`, `chat/send`) and
+  answers 402 `pro_required` with the `feature`; the page only asks sooner. The
+  chat connector's tools and the native apps' plan screens are never gated.
+  Tests: `tests/pro_pilot_test.py`, `tests/app_pro_pilot_test.js`.
 - **Memory**: the reply streams as it's written; nothing lives between
   requests but the rows, Garmin's fitness markers (an hour, per person) and, for
   run reviews, a small bounded map of earlier sessions' reps (below). Nothing

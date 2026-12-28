@@ -4066,10 +4066,9 @@ async def api_chat(request: Request) -> Response:
     views = [_view(r) for r in shown]
     await _latest_extras(shown, views, person, lang)
     answer = {"messages": views, "starters": coach_followups.starters(STARTERS, _today(), lang)}
-    # Dec 21: Daash Pro's state, only for the web app (no prices or checkout links in the native apps), only
-    # while Pro is on and this account is eligible.
-    if pro.mode() != "off" and app_routes._platform(request) == "pwa":
-        found = await store.store_async(pro.view, token, person)
+    # Dec 21: Daash Pro's state, only for the web app (no prices or checkout links in the native apps).
+    if app_routes._platform(request) == "pwa":
+        found = await store.store_async(pro.opened, token, person)
         if found:
             answer["pro"] = found
     return app_routes._json(answer)
@@ -4126,12 +4125,12 @@ async def api_chat_send(request: Request) -> Response:
                                           "It resets at midnight.", "code": "cap"}, 429)
     # Dec 21: Daash Pro (pro.py). Off by default; when on, an eligible account past its free messages and
     # without Pro is answered here, before the model is called. The daily cap above applies to Pro too.
-    refused = await store.store_async(pro.refused, token, person)
+    refused = await store.store_async(pro.locked, token, person, "coach")
     if refused:
         platform = app_routes._platform(request)
-        pro.paywall_hit(person, platform, refused["route"])
+        pro.paywall_hit(person, platform, refused, "coach")
         return app_routes._json({"error": pro.REFUSED_WEB if platform == "pwa" else pro.REFUSED_NATIVE,
-                                 "code": "pro_required"}, 402)
+                                 "code": "pro_required", "feature": "coach"}, 402)
     busy = _take_turn(person, cfg)
     if busy:
         _track("chat_busy", {"reason": busy})

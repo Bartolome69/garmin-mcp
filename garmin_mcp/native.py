@@ -3372,7 +3372,8 @@ async def api_confidence(request: Request) -> Response:
     from . import goal_confidence
 
     await server_mod.one_screen()
-    return _json(_sourced(await goal_confidence.payload(_today(request))))
+    # The native apps get the whole answer; the web app's lock can't be walked round by asking here instead.
+    return _json(_sourced(await app_mod.confidence_for(request, await goal_confidence.payload(_today(request)))))
 
 
 @mcp.custom_route(V1 + "plan/week", methods=["GET"])
@@ -3410,7 +3411,12 @@ async def api_plan_remove(request: Request) -> Response:
 @app_mod._safe
 @_typed
 async def api_watch_ops(request: Request) -> Response:
-    answer, status = await watch_op(await _body(request), _today(request))
+    body = await _body(request)
+    # The web app's workout builder only adds new workouts, which is free; anything else from it changes the plan.
+    if body.get("kind") != "add" or not str(body.get("session_id") or "").startswith("web-"):
+        if stopped := await app_mod.pro_gate(request, "plan_edit"):
+            return stopped
+    answer, status = await watch_op(body, _today(request))
     return _json({k: v for k, v in answer.items() if not k.startswith("_")}, status)
 
 

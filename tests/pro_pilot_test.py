@@ -1,0 +1,423 @@
+"""Daash Pro's app pilot (DAASH_PRO=pilot, Dec 28): who joins, what is locked, and that nobody else notices.
+
+What has to hold:
+- people join on opening the web app, only once they've got something out of Daash, on every sign-in route,
+  and never more than the cap, however many open it at once;
+- the server itself locks Goal confidence's detail, changes to the plan and Coach's fourth message, for them
+  alone; reading, sending to the watch, undoing, native apps and the chat connector's tools stay free;
+- Coach's free messages count from the day they joined;
+- the offer is monthly only, a yearly subscriber keeps theirs, and every subscriber keeps access in every mode;
+- switching DAASH_PRO off ends every lock and teaser at once; a failing check locks nobody out;
+- testers can look at each state and nobody else can; events carry feature, route and cohort and nothing personal.
+
+No model is called and nothing reaches Garmin or Stripe.
+
+    .venv/bin/python tests/pro_pilot_test.py
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+import threading
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from tests import pro_test as base  # noqa: E402  (its environment, scripted model, demo Garmin and Stripe helpers)
+from garmin_mcp import analytics, app as app_mod, goal_confidence, hosted, native, pro, store, support  # noqa: E402
+from starlette.responses import JSONResponse  # noqa: E402
+from starlette.testclient import TestClient  # noqa: E402
+
+check, person, posted, send, chat = base.check, base.person, base.posted, base.send, base.chat
+WEB, NATIVE = base.WEB, base.NATIVE
+DAY = 86400
+NOTE = "A private line for some accounts."
+ROUTES = {"password": None, "official": "official", "intervals": "intervals", "suunto": "suunto", "polar": "polar"}
+
+SCORED = {
+    "state": "ok", "race": {"name": "City Marathon", "date_said": "18 Apr", "target": "3:10"}, "score": 82, "score_said": "82",
+    "band": "on_track", "band_said": "On track", "headline": "Training supports your 3:10 goal for City Marathon.",
+    "honest": "A readiness score, not a chance.", "estimate": {"said": "3:08", "range_said": "3:02-3:13"},
+    "garmin": {"line": "Garmin's own prediction is 3:11."},
+    "factors": [{"key": "pace", "title": "Race pace", "tone": "good", "line": "Recent efforts convert to about 3:08.", "score": 86}],
+    "next_step": "Run 32 km on Sunday.", "how": "How it works.", "set_target": None, "finish_only": False, "units": "km"}
+
+
+def switch(**env: str | None) -> None:
+    for name, value in env.items():
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
+
+
+def used(person_id: str) -> None:
+    """Has had a workout on their watch: the quickest way to be someone the pilot may ask."""
+    with store._connect() as conn:
+        conn.execute("INSERT OR IGNORE INTO watch_sends (person, first_at) VALUES (?, ?)", (person_id, int(time.time()) - DAY))
+
+
+def joined(person_id: str) -> bool:
+    return store.pro_pilot(support.ref_for(person_id)) is not None
+
+
+def props(event: dict) -> dict:
+    return {k: v for k, v in event["properties"].items() if not k.startswith("$")}
+
+
+def main() -> int:
+    client = TestClient(hosted.build_app(), base_url="http://localhost")
+
+    def get(path: str, who: dict, extra: dict | None = None):
+        return client.get(f"/app/api/{path}", headers={**who, **(extra or WEB)})
+
+    def post(path: str, who: dict, body: dict, extra: dict | None = None):
+        return client.post(f"/app/api/{path}", headers={**who, **(extra or WEB)}, json=body)
+
+    async def scored(_today):
+        return json.loads(json.dumps(SCORED))
+
+    goal_confidence.payload = scored
+    ran: list[str] = []
+
+    async def edit(day, *_):
+        ran.append(day)
+        return {"message": "Done.", "date": day}
+
+    app_mod.move = edit  # what a change would do is tested elsewhere: here, only whether it is reached
+    app_mod._EDITS.update({k: edit for k in app_mod._EDITS})
+
+    async def not100(day, *_):
+        ran.append(day)
+        return {"message": "Done.", "watch_said": ""}
+
+    async def built(_body):
+        ran.append("build")
+        return {"state": "sending"}
+
+    async def op(_body, _today):
+        ran.append("op")
+        return {"synced": False}, 200
+
+    async def gone(_body):
+        ran.append("remove")
+        return {"removed": 1, "message": "Removed."}
+
+    app_mod.not_100_apply, app_mod.build_send, native.watch_op, app_mod.remove_running_plan = not100, built, op, gone
+    switch(DAASH_PRO=None, DAASH_PRO_PRIVATE_NOTE=NOTE)
+
+    # -- off, the default -------------------------------------------------------------------------
+    _, a_person, ann = person("ann@example.com")
+    used(a_person)
+    check("off: nobody joins and no screen has a pro object",
+          not any("pro" in get(p, ann).json() for p in ("today", "plan", "you", "confidence")) and not joined(a_person))
+    switch(DAASH_PRO="on")
+    get("today", ann)
+    check("on (the Coach-only offer) joins nobody to the pilot", not joined(a_person))
+    check("and locks neither Goal confidence nor plan changes", "locked" not in get("confidence", ann).json()
+          and post("session/2027-01-05/move", ann, {"to": "2027-01-06"}).status_code == 200)
+
+    # -- joining ----------------------------------------------------------------------------------
+    switch(DAASH_PRO="pilot")
+    base.SENT.clear()
+    get("today", ann, NATIVE)
+    check("the native app joins nobody", not joined(a_person))
+    mine = get("today", ann).json().get("pro") or {}
+    check("a workout already on their watch: joins on opening Today", joined(a_person) and mine.get("pilot") is True, mine)
+    check("with the three gates, three fresh messages and Today's teaser", mine["gates"] == ["confidence", "plan_edit", "coach"]
+          and mine["left"] == 3 and mine["free"] == 3 and mine["teaser"] is True and mine["status"] == "taste", mine)
+    check("monthly only", mine["links"]["yearly"] is None and mine["links"]["monthly"].startswith("https://buy.stripe.com/test_monthly?"), mine)
+    get("plan", ann), get("you", ann)
+    sent = posted("pro_pilot_enrolled")
+    check("pro_pilot_enrolled once, under the opaque id, with route, cohort and why", len(sent) == 1
+          and sent[0]["distinct_id"] == support.ref_for(a_person)
+          and props(sent[0]) == {"route": "official", "cohort": "pilot", "reason": "watch_send"}, sent)
+
+    b_token, b_person, ben = person("ben@example.com")
+    get("today", ben), get("plan", ben), chat(client, ben)
+    check("a brand-new person doesn't join", not joined(b_person) and "pro" not in get("today", ben).json())
+    base.earlier_messages(b_person, 1, days_ago=0)
+    get("today", ben)
+    check("nor on the day they connected, whatever they did that day", not joined(b_person))
+    check("and nothing is locked for them", "locked" not in get("confidence", ben).json()
+          and post("session/2027-01-05/skip", ben, {}).status_code == 200)
+    now = int(time.time())
+    with store._connect() as conn:
+        conn.execute("UPDATE people_ever SET first_at = ? WHERE person = ?", (now - 3 * DAY, b_person))
+    get("you", ben)
+    check("connected on one day, Coach on another: joins", joined(b_person))
+
+    c_token, c_person, _ = person("cat@example.com")
+    with store._connect() as conn:
+        conn.execute("UPDATE people_ever SET first_at = ? WHERE person = ?", (now - 20 * DAY, c_person))
+    check("connected long ago and never used since is not two days", store.got_value(c_token, c_person) is None)
+    store.count_usage(c_person, tool_calls=2, now=now - 8 * DAY)
+    check("an assistant's tools used in a later week is", store.got_value(c_token, c_person) == "two_days")
+    d_token, d_person, _ = person("dan@example.com")
+
+    def renewed(at: int) -> None:
+        with store._connect() as conn:
+            conn.execute("INSERT INTO oauth_retired (token_hash, client_id, subject, person, reason, retired_at) "
+                         "VALUES (?, 'daash-app', ?, ?, 'rotated', ?)", (f"h{at}", d_token, d_person, at))
+
+    renewed(now + 5 * 3600)
+    check("the app used twice in one day is not", store.got_value(d_token, d_person) is None)
+    renewed(now + 2 * DAY)
+    check("the app used on two days is", store.got_value(d_token, d_person) == "two_days")
+
+    # -- every sign-in route ------------------------------------------------------------------------
+    people: dict[str, tuple] = {}
+    for word, route in ROUTES.items():
+        token, pid, who = person(f"{word}@routes.example", route)
+        used(pid)
+        people[word] = (token, pid, who)
+        got = chat(client, who).get("pro") or {}
+        want = ["coach"] if word in ("suunto", "polar") else ["confidence", "plan_edit", "coach"]
+        check(f"{word}: joins, and is offered only what works there", joined(pid) and got.get("source") == word
+              and got.get("gates") == want, got)
+        check(f"{word}: the private line is {'there' if route is None else 'not there'}",
+              got.get("note") == (NOTE if route is None else None), got)
+    switch(DAASH_PRO_PRIVATE_NOTE=None)
+    _, e_person, eve = person("eve@example.com", None)
+    used(e_person)
+    check("without the line set, those accounts don't join and are locked out of nothing",
+          "pro" not in get("today", eve).json() and not joined(e_person)
+          and "locked" not in get("confidence", people["password"][2]).json())
+    switch(DAASH_PRO_PRIVATE_NOTE=NOTE, DAASH_PRO_LINK_MONTHLY=None)
+    check("with no way to pay, nobody is locked out", "locked" not in get("confidence", ann).json() and "pro" not in get("today", ann).json())
+    switch(DAASH_PRO_LINK_MONTHLY="https://buy.stripe.com/test_monthly")
+
+    # -- the locks, on the server ---------------------------------------------------------------------
+    base.SENT.clear()
+    shown = get("confidence", ann).json()
+    text = json.dumps({k: v for k, v in shown.items() if k != "pro"})
+    check("Goal confidence: the score, band and headline stay", shown["score"] == 82 and shown["band_said"] == "On track"
+          and shown["headline"] and shown["locked"] is True, shown)
+    check("the estimate, factors' findings, Garmin's prediction and next step never leave the server",
+          not any(w in text for w in ("3:08", "3:02", "3:11", "32 km", "convert")) and "estimate" not in shown and "factors" not in shown, text)
+    check("only the names of what's behind it", shown["behind"] == ["Race pace"], shown)
+    check("asking the native address from the web app is locked too", get("v1/confidence", ann).json().get("locked") is True)
+    full = get("v1/confidence", ann, NATIVE).json()
+    check("the native app has the whole answer", full.get("estimate") and "locked" not in full and "pro" not in full, full)
+    summary = get("confidence?summary=1", ann, {**WEB, "X-Daash-Ahead": "1"}).json()
+    check("the cards' summary is the score alone, and not a hit", summary["score"] == 82 and "estimate" not in summary
+          and "next_step" not in summary and len([e for e in posted("pro_paywall_hit")]) == 2, summary)
+    hit = posted("pro_paywall_hit")[0]
+    check("pro_paywall_hit names the feature, route and cohort, and carries nothing of the answer",
+          props(hit) == {"platform": "pwa", "feature": "confidence", "route": "official", "cohort": "pilot"}, hit)
+
+    async def sparse(_today):
+        return {**SCORED, "state": "insufficient", "score": None, "estimate": None}
+
+    goal_confidence.payload = sparse
+    check("with no score yet, what's missing is said and nothing is locked", "locked" not in get("confidence", ann).json()
+          and get("confidence", ann).json().get("next_step"))
+    goal_confidence.payload = scored
+
+    ran.clear()
+    refused = {
+        "move": post("session/2027-01-05/move", ann, {"to": "2027-01-06"}),
+        "easier": post("session/2027-01-05/easier", ann, {}),
+        "skip": post("session/2027-01-05/skip", ann, {}),
+        "not feeling 100%": post("not100/2027-01-05", ann, {"choice": "lighter"}),
+        "a new plan in place of this one": post("build/send", ann, {"replace": True}),
+        "taking a session off by the native address": post("v1/watch/ops", ann, {"kind": "remove", "session_id": "g12"}),
+    }
+    for what, r in refused.items():
+        check(f"plan changes: {what} is 402 plan_edit", r.status_code == 402 and r.json().get("code") == "pro_required"
+              and r.json().get("feature") == "plan_edit" and (r.json().get("pro") or {}).get("pilot"), r.text[:200])
+    check("and none of them reached the plan", ran == [], ran)
+    free = {
+        "sending it to the watch again": post("session/2027-01-05/resend", ann, {}),
+        "undoing a change": post("session/2027-01-05/undo", ann, {}),
+        "a first or next plan": post("build/send", ann, {}),
+        "a new workout from the builder": post("v1/watch/ops", ann, {"kind": "add", "session_id": "web-abc"}),
+        "removing the plan": post("plan/remove", ann, {"confirm": "remove"}),
+        "a move from the native app": post("v1/watch/ops", ann, {"kind": "remove", "session_id": "g12"}, NATIVE),
+    }
+    for what, r in free.items():
+        check(f"still free: {what}", r.status_code == 200, (r.status_code, r.text[:200]))
+    check("every one of those ran", len(ran) == len(free), ran)
+    check("the week and Today still read", get("plan", ann).status_code == 200 and get("today", ann).status_code == 200)
+    outside = person("zoe@example.com")[2]
+    check("someone outside the pilot: everything as before", "pro" not in get("today", outside).json()
+          and "locked" not in get("confidence", outside).json()
+          and post("session/2027-01-05/move", outside, {"to": "2027-01-06"}).status_code == 200)
+
+    # The gates live in the app's routes alone: the chat connector's modules never look at Pro.
+    server = (Path(base.ROOT) / "garmin_mcp" / "server.py").read_text()
+    check("the MCP tools know nothing of Pro", not re.search(r"import pro\b|\bpro\.\w|pro_gate", server))
+
+    # -- Coach: three, from the day they joined -----------------------------------------------------------
+    _, f_person, fay = person("fay@example.com")
+    base.earlier_messages(f_person, 25)
+    used(f_person)
+    check("25 messages before the pilot don't count", chat(client, fay)["pro"]["left"] == 3)
+    codes, lefts = [], []
+    for i in range(4):
+        codes.append(send(client, fay, f"m{i}").status_code)
+        lefts.append(chat(client, fay)["pro"]["left"])
+    check("three go through and the fourth is refused", codes == [200, 200, 200, 402] and lefts == [2, 1, 0, 0], (codes, lefts))
+    history = [m for m in chat(client, fay)["messages"] if m["role"] == "user"]
+    check("every earlier message stays readable", len(history) == 28, len(history))
+    words = send(client, fay, "native", NATIVE).json()
+    check("the native app's refusal has no price, link or pro object", "£" not in words["error"] and "http" not in words["error"]
+          and "pro" not in words and "Pro" not in words["error"], words)
+    outsider = [send(client, outside, f"o{i}").status_code for i in range(5)]
+    check("outside the pilot Coach is as before", outsider == [200] * 5, outsider)
+    switch(DAASH_PRO_PILOT_FREE_MESSAGES="5")
+    check("DAASH_PRO_PILOT_FREE_MESSAGES moves it", chat(client, fay)["pro"]["left"] == 2)
+    switch(DAASH_PRO_PILOT_FREE_MESSAGES=None)
+
+    # -- the teaser ------------------------------------------------------------------------------------
+    base.SENT.clear()
+    check("closing Today's teaser", post("pro/teaser", ann, {}).status_code == 200 and get("today", ann).json()["pro"]["teaser"] is False)
+    gone_ev = posted("pro_teaser_dismissed")
+    check("counts pro_teaser_dismissed", gone_ev and props(gone_ev[-1]) == {"feature": "today", "route": "official", "cohort": "pilot"}, gone_ev)
+    a_token = people and store.pro_pilot(support.ref_for(a_person))["teaser_dismissed_at"]
+    with store._connect() as conn:
+        conn.execute("UPDATE pro_pilot SET teaser_dismissed_at = ? WHERE ref = ?", (a_token - 7 * DAY + 60, support.ref_for(a_person)))
+    check("still hidden on the seventh day", get("today", ann).json()["pro"]["teaser"] is False)
+    with store._connect() as conn:
+        conn.execute("UPDATE pro_pilot SET teaser_dismissed_at = ? WHERE ref = ?", (a_token - 7 * DAY - 60, support.ref_for(a_person)))
+    check("back after seven", get("today", ann).json()["pro"]["teaser"] is True)
+
+    # -- the app's events --------------------------------------------------------------------------------
+    base.SENT.clear()
+    for feature in pro.FEATURES:
+        post("event", ann, {"name": "pro_paywall_viewed", "properties": {"feature": feature, "cohort": "none", "route": "x", "text": "hello"}})
+    seen = posted("pro_paywall_viewed")
+    check("pro_paywall_viewed for each feature, the route and cohort being the server's own",
+          sorted(props(e)["feature"] for e in seen) == sorted(pro.FEATURES)
+          and all(set(props(e)) == {"feature", "route", "cohort"} and props(e)["cohort"] == "pilot" and props(e)["route"] == "official"
+                  for e in seen), seen)
+    check("an unknown feature is refused", post("event", ann, {"name": "pro_paywall_viewed", "properties": {"feature": "crew"}}).status_code == 400)
+    post("event", outside, {"name": "pro_paywall_viewed", "properties": {"feature": "you"}})
+    check("someone outside the pilot sends none", len(posted("pro_paywall_viewed")) == len(pro.FEATURES))
+
+    # -- paying, cancelling ---------------------------------------------------------------------------------
+    base.SENT.clear()
+    ref = support.ref_for(a_person)
+    post("event", ann, {"name": "pro_checkout_started", "properties": {"feature": "confidence", "plan": "monthly"}})
+    check("pro_checkout_started has the feature", props(posted("pro_checkout_started")[-1])
+          == {"feature": "confidence", "plan": "monthly", "route": "official", "cohort": "pilot"})
+    r = base.stripe(client, base.checkout("evt_pilot", ref, sub="sub_pilot", created=now - 60))
+    check("the webhook gives them Pro", r.json().get("outcome") == "pro", r.text)
+    check("pro_subscribed says pilot", props(posted("pro_subscribed")[-1]).get("cohort") == "pilot")
+    mine = get("today", ann).json()["pro"]
+    check("everything opens: no gates, no teaser", mine["status"] == "pro" and mine["gates"] == [] and mine["teaser"] is False, mine)
+    check("Goal confidence is whole and changes go through", get("confidence", ann).json().get("estimate")
+          and post("session/2027-01-05/move", ann, {"to": "2027-01-06"}).status_code == 200)
+    event = base.sub_event("evt_ends", "sub_pilot", "active", created=now - 50, period_end=now + 20 * DAY)
+    event["data"]["object"]["cancel_at_period_end"] = True
+    event["data"]["previous_attributes"] = {"cancel_at_period_end": False}
+    base.stripe(client, event)
+    changed = posted("pro_status_changed")
+    check("cancelling ahead of the month's end is counted then", changed
+          and props(changed[-1]) == {"status": "cancel_scheduled", "plan": "monthly", "cohort": "pilot"}, changed)
+    check("and they keep Pro until it ends", get("today", ann).json()["pro"]["status"] == "pro")
+
+    _, g_person, gus = person("gus@example.com")
+    used(g_person)
+    base.stripe(client, base.checkout("evt_year", support.ref_for(g_person), plan_meta="pro_yearly", sub="sub_year"))
+    mine = get("you", gus).json().get("pro") or {}
+    check("a yearly subscriber keeps yearly and takes no place in the pilot", mine.get("status") == "pro"
+          and mine.get("plan") == "yearly" and not joined(g_person), mine)
+    stray = [e for e in base.SENT if e["event"].startswith("pro_") and any(
+        w in json.dumps(e) for w in ("@example", "sub_", "cus_", "m0", "City Marathon", "3:10", "buy.stripe"))]
+    check("no pro_ event has an address, a Stripe id, a race or a message in it", not stray, stray)
+
+    # -- a failing check ---------------------------------------------------------------------------------------
+    real = store.pro_pilot
+
+    def broken(_ref):
+        raise RuntimeError("database is locked")
+
+    store.pro_pilot = broken
+    try:
+        check("a failed check locks nobody out", "locked" not in get("confidence", ben).json()
+              and post("session/2027-01-05/move", ben, {"to": "2027-01-06"}).status_code == 200
+              and send(client, fay, "while it fails").status_code == 200 and get("today", ben).status_code == 200)
+    finally:
+        store.pro_pilot = real
+
+    # -- the cap, with everyone at once ---------------------------------------------------------------------------
+    taken = store.pro_pilot_size()
+    switch(DAASH_PRO_PILOT_CAP=str(taken + 5))
+    crowd = [person(f"crowd{i}@example.com") for i in range(24)]
+    for _, pid, _ in crowd:
+        used(pid)
+    start = threading.Barrier(len(crowd))
+
+    def open_app(token: str, pid: str) -> None:
+        start.wait()
+        pro.opened(token, pid)
+
+    threads = [threading.Thread(target=open_app, args=(t, pid)) for t, pid, _ in crowd]
+    [t.start() for t in threads], [t.join() for t in threads]
+    check("24 people at once for 5 places: exactly 5 join", store.pro_pilot_size() == taken + 5, store.pro_pilot_size() - taken)
+    late = next(who for _, pid, who in crowd if not joined(pid))
+    check("the rest see nothing of it", "pro" not in get("today", late).json())
+    check("those already in stay in", get("today", ben).json()["pro"]["pilot"] is True)
+    switch(DAASH_PRO_PILOT_CAP=None)
+    check("200 places unless said otherwise", pro.pilot_cap() == 200)
+
+    # -- testers ---------------------------------------------------------------------------------------------------
+    _, t_person, tia = person("tia@example.com")
+    base.earlier_messages(t_person, 12)
+    switch(DAASH_PRO="test", DAASH_PRO_TESTERS=analytics.distinct_id(t_person))
+    base.SENT.clear()
+    mine = get("today", tia).json().get("pro") or {}
+    check("test: a tester sees the pilot with no wait, and takes no place", mine.get("pilot") is True and mine.get("preview") == "real"
+          and mine["left"] == 3 and not joined(t_person), mine)
+    check("test: people in the pilot see none of it", "pro" not in get("today", ben).json() and "locked" not in get("confidence", ben).json())
+    check("test: nobody else can switch states", post("pro/preview", ben, {"state": "pro"}).status_code == 404
+          and store.pro_preview(support.ref_for(b_person)) is None)
+    check("an unknown state is refused", post("pro/preview", tia, {"state": "vip"}).status_code == 404)
+    limit = post("pro/preview", tia, {"state": "limit"}).json()["pro"]
+    check("limit: Coach's card without sending anything", limit["left"] == 0 and send(client, tia).status_code == 402, limit)
+    check("pro: everything open", post("pro/preview", tia, {"state": "pro"}).json()["pro"]["status"] == "pro"
+          and get("confidence", tia).json().get("estimate") and send(client, tia).status_code == 200)
+    post("pro/teaser", tia, {})
+    time.sleep(1.1)  # messages are counted by the second
+    fresh = post("pro/preview", tia, {"state": "free"}).json()["pro"]
+    check("free: messages and the teaser start again", fresh["left"] == 3 and fresh["teaser"] is True
+          and get("confidence", tia).json().get("locked") is True, fresh)
+    base.stripe(client, base.checkout("evt_tester", support.ref_for(t_person), sub="sub_tester"))
+    mine = get("you", tia).json()["pro"]
+    check("paying with a test card shows the real subscription", mine["preview"] == "real" and mine["status"] == "pro", mine)
+    cohorts = {props(e).get("cohort") for e in base.SENT if e["event"].startswith("pro_")}
+    check("every event a tester makes says tester", cohorts == {"tester"}, cohorts)
+    switch(DAASH_PRO_LINK_MONTHLY=None)
+    check("a tester with no link set is told which setting is missing", get("you", tia).json()["pro"]["unsellable"] == "link")
+    switch(DAASH_PRO_LINK_MONTHLY="https://buy.stripe.com/test_monthly", DAASH_PRO_TESTERS=None)
+
+    # -- switched off ------------------------------------------------------------------------------------------------
+    switch(DAASH_PRO="pilot")
+    check("(ben is locked before the switch)", get("confidence", ben).json().get("locked") is True)
+    base.SENT.clear()
+    for off in ("off", None):
+        switch(DAASH_PRO=off)
+        check(f"DAASH_PRO={off or 'unset'}: every lock and teaser is gone", "locked" not in get("confidence", ben).json()
+              and not any("pro" in get(p, ben).json() for p in ("today", "plan", "you"))
+              and post("session/2027-01-05/move", ben, {"to": "2027-01-06"}).status_code == 200
+              and send(client, fay, "after").status_code == 200)
+        mine = get("you", ann).json().get("pro") or {}
+        check("a subscriber keeps Pro and Manage subscription", mine.get("status") == "pro" and mine.get("portal"), mine)
+    check("and no pro_ event is sent", not [e for e in base.SENT if e["event"].startswith("pro_")])
+
+    # -- the account's end ---------------------------------------------------------------------------------------------
+    store.forget_usage(b_token, b_person)
+    check("deleting the account deletes their place", not joined(b_person))
+
+    print()
+    print(f"{len(base.failures)} check(s) failed" if base.failures else "all checks passed")
+    return 1 if base.failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
