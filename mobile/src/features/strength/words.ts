@@ -1,7 +1,7 @@
 // The logger's lines of words that need more than one workout, and the few figures round them: the same in both apps.
 import { dayDate, mmss } from '../../domain/format';
 import { lastOf } from './history';
-import { doneCount, exercisesWords, restWords, type PlannedExercise, type PlannedWorkout, type StrengthExercise, type Workout } from './model';
+import { doneCount, exercisesWords, inGroups, restWords, type PlannedExercise, type PlannedWorkout, type StrengthExercise, type Workout } from './model';
 import { aboutMinutes } from './planned';
 
 export const RESTS = [0, 30, 60, 90, 120, 180] as const;
@@ -22,10 +22,11 @@ export const workoutFigures = (w: Workout, seconds: number) => [
 /** The last saved workout of the same plan session's name: "last done Mon 21 Dec", and how long it took. */
 export const lastRun = (saved: Workout[], title: string): Workout | null => saved.find((w) => w.title === title && w.exercises.length) ?? null;
 
-/** "About 35 min · 5 exercises". */
+/** "About 35 min · 5 exercises", "About 35 min · 8 exercises, 4 supersets". */
 export function aboutLine(p: PlannedWorkout, saved: Workout[], defaultRest: number): string {
   if (!p.exercises.length) return 'Strength';
-  return `About ${aboutMinutes(p, defaultRest, lastRun(saved, p.title))} min · ${exercisesWords(p.exercises.length)}`;
+  const pairs = inGroups(p.exercises).filter((g) => g.length > 1).length;
+  return `About ${aboutMinutes(p, defaultRest, lastRun(saved, p.title))} min · ${exercisesWords(p.exercises.length)}${pairs ? `, ${pairs} ${pairs === 1 ? 'superset' : 'supersets'}` : ''}`;
 }
 
 /** "Weights come from last time. Rest 90 s between sets, 60 s for the plank." */
@@ -34,7 +35,8 @@ export function plannedNote(p: PlannedWorkout, saved: Workout[], defaultRest: nu
   const known = loaded.filter((e) => e.kg != null || lastOf(saved, e));
   const weights = !loaded.length ? null : known.length === loaded.length ? 'Weights come from last time.' : known.length ? 'Weights come from last time, where you’ve logged one.' : 'Add your weights as you go. They’re here next time.';
   const rests = new Map<number, PlannedExercise[]>();
-  for (const e of p.exercises) { const s = e.rest ?? defaultRest; rests.set(s, [...(rests.get(s) ?? []), e]); }
+  // In a superset, the rest that counts is the one after its last exercise.
+  for (const e of inGroups(p.exercises).map((g) => g[g.length - 1])) { const s = e.rest ?? defaultRest; rests.set(s, [...(rests.get(s) ?? []), e]); }
   const [main, ...others] = [...rests].sort((a, b) => b[1].length - a[1].length);
   const lower = (t: string) => `${t.charAt(0).toLowerCase()}${t.slice(1)}`;
   const odd = others.length === 1 && others[0][1].length === 1 ? `, ${restWords(others[0][0])} for the ${lower(others[0][1][0].name)}` : others.length ? ', unless an exercise says otherwise' : '';

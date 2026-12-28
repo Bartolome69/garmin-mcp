@@ -16,6 +16,9 @@ const GOBLET = "#/strength/exercise?key=goblet%20squat%7Cdumbbell&from=today&w=t
 const SHOTS = [
   { name: "00-today", scene: "planned", hash: "#/today", tall: true, also: true },
   { name: "01-planned", scene: "planned", hash: "#/session/2026-12-28?from=today", tall: true, also: true },
+  { name: "36-supersets-today", scene: "supersets", hash: "#/today", tall: true, also: true },
+  { name: "37-supersets-planned", scene: "supersets", hash: "#/session/2026-12-28?from=today", tall: true, also: true },
+  { name: "38-supersets-workout", scene: "supersets", hash: "#/today", step: press("start"), tall: true },
   { name: "02-started", scene: "started", hash: "#/strength" },
   { name: "03-keypad", scene: "started", hash: "#/strength", step: press("edit") },
   { name: "04-resting", scene: "mid", hash: "#/strength", also: true },

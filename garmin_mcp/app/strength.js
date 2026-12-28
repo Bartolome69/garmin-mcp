@@ -195,13 +195,13 @@ function setRow(e, s, i, last, current) {
 }
 
 function exerciseCard(w, e, current) {
-  const u = unit(), last = C.lastOf(S.saved, e), heads = C.columnHeads(e, u);
+  const u = unit(), last = C.lastOf(S.saved, e), heads = C.columnHeads(e, u), pair = C.supersetWords(w, e);
   const fresh = e.added && !e.sets.some(C.isDone);
   return `<section class="card st-ex ${fresh ? "fresh" : ""}" data-k="${e.id}" id="ex-${e.id}" aria-labelledby="exn-${e.id}">
     <div class="st-ex-head"><h2 class="st-ex-name" id="exn-${e.id}">${exName(e)}</h2>
       <button type="button" class="st-icon" data-st="ex-menu" data-e="${e.id}" aria-label="${esc(e.name)} options">${I.more()}</button></div>
     <div class="st-meta">${C.metaParts(w, e, u).map((p) => `<span>${esc(p)}</span>`).join("")}</div>
-    <div class="st-notes">${e.note ? `<p class="st-note">${esc(e.note)}</p>` : ""}</div>
+    <div class="st-notes">${pair ? `<p class="st-pair">${esc(pair)}</p>` : ""}${e.note ? `<p class="st-note">${esc(e.note)}</p>` : ""}</div>
     <div class="st-set st-heads" aria-hidden="true"><span>Set</span><span>Previous</span><span>${esc(heads.weight)}</span><span class="${e.perSide ? "wide" : ""}">${esc(heads.amount)}</span><span></span></div>
     <div class="st-sets">${e.sets.map((s, i) => setRow(e, s, i, last, current)).join("")}</div>
     <button type="button" class="st-add" data-st="add-set" data-e="${e.id}" aria-label="Add a set of ${esc(e.name)}">${I.add()}Add set</button></section>`;
@@ -292,7 +292,7 @@ function pickList(verb) {
   const listed = own && C.isAmong(typed, [...done.map((x) => x.movement), ...C.STAPLES, ...more.found]);
   const group = (title, rows) => (rows.length ? `<section class="stack" data-k="${title}"><h2 class="kicker">${title}</h2><div class="card st-rows">${rows.join("")}</div></section>` : "");
   return [
-    group("Recent", recent.map((x) => pickRow(x.movement, C.lastLine(x.last), verb, { ...C.repeatOf(x.last.workout).exercises.find((e) => C.movementKey(e) === x.key), note: null }))),
+    group("Recent", recent.map((x) => pickRow(x.movement, C.lastLine(x.last), verb, { ...C.repeatOf(x.last.workout).exercises.find((e) => C.movementKey(e) === x.key), note: null, superset: undefined }))),
     group("Runner staples", staples.map((s) => pickRow(s, s.group, verb, C.plannedStaple(s)))),
     group("More exercises", more.found.map((m) => pickRow(m, m.group, verb, C.plannedListed(m)))),
     more.total > more.found.length ? `<p class="meta" data-k="more" style="font-size:15px">${more.found.length} of ${more.total}. Type another word to narrow it down.</p>` : "",
@@ -578,7 +578,8 @@ function today(d) {
   }
   if (n && !out.replaces) {
     offered = plannedOf(n);
-    const rows = offered.exercises.map((e) => `<div><span>${esc(e.name)}</span><span>${esc(C.schemeText(e, e.sets, e.amount, true))}</span></div>`).join("");
+    const line = (e) => `<div><span>${esc(e.name)}</span><span>${esc(C.planScheme(e, true))}</span></div>`;
+    const rows = C.inGroups(offered.exercises).map((g) => (g.length > 1 ? `<div class="st-super" role="group" aria-label="Superset">${g.map(line).join("")}</div>` : line(g[0]))).join("");
     out.next = `<p class="st-note">${esc(C.aboutLine(offered, S.saved, S.settings.defaultRest))} · no watch needed</p>${rows ? `<div class="st-lines">${rows}</div>` : ""}
       ${n.date === now && !w ? btn("Start workout", "start", "red tall") : ""}`;
     out.starts = n.date === now && !w;
@@ -593,13 +594,14 @@ function session(d) {
   const p = plannedOf(d), u = unit();
   if (!p.exercises.length) return null;
   offered = p;
+  let n = 0;
   const last = C.sessionLastDone(S.saved, p.title);
   return { about: [C.aboutLine(p, S.saved, S.settings.defaultRest), last].filter(Boolean).join(" · "),
-    html: `<section class="stack" aria-label="Exercises"><div class="card st-rows">${p.exercises.map((e, i) => {
+    html: `<section class="stack" aria-label="Exercises"><div class="card st-rows">${C.inGroups(p.exercises).map((g) => (g.length > 1 ? `<div class="st-super-rows" role="group" aria-label="Superset"><span class="kicker">Superset</span>` : "") + g.map((e) => {
       const before = C.lastOf(S.saved, e), kg = before && before.sets[0] && before.sets[0].kg != null ? before.sets[0].kg : e.kg;
       const right = e.measure === "time" ? "Hold" : e.load === "body" ? "Bodyweight" : C.loadText(e, kg, u);
-      return `<div class="st-row st-plan"><span class="st-num">${i + 1}</span><span class="grow"><span class="strong">${exName(e)}</span><span class="st-sub">${esc(C.schemeText(e, e.sets, e.amount))}</span>${e.note ? `<span class="meta">${esc(e.note)}</span>` : ""}</span>${right ? `<span class="st-row-v">${esc(right)}</span>` : ""}</div>`;
-    }).join("")}</div><p class="meta" style="padding:0 2px;line-height:1.45">${esc(C.plannedNote(p, S.saved, S.settings.defaultRest))}</p></section>
+      return `<div class="st-row st-plan"><span class="st-num">${n += 1}</span><span class="grow"><span class="strong">${exName(e)}</span><span class="st-sub">${esc(C.planScheme(e))}</span>${e.note ? `<span class="meta">${esc(e.note)}</span>` : ""}</span>${right ? `<span class="st-row-v">${esc(right)}</span>` : ""}</div>`;
+    }).join("") + (g.length > 1 ? "</div>" : "")).join("")}</div><p class="meta" style="padding:0 2px;line-height:1.45">${esc(C.plannedNote(p, S.saved, S.settings.defaultRest))}</p></section>
     ${btn(S.active ? "Resume workout" : "Start workout", "start", "red tall")}` };
 }
 

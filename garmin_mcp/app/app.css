@@ -1224,6 +1224,7 @@ body.st-on .shell, body.st-on nav.tabs, body.st-on .topbar, body.st-on #ptr { di
 .st-kit { font-weight: 400; color: var(--muted); font-size: .8em; letter-spacing: 0; }
 .st-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; font-family: var(--mono); font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .st-note { margin: 0; font-size: 15px; line-height: 1.45; color: var(--ink-2); overflow-wrap: anywhere; }
+.st-pair { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
 .st-sets { display: flex; flex-direction: column; gap: 4px; }
 .st-set { display: grid; grid-template-columns: 30px minmax(0, 1fr) 72px 64px 44px; align-items: center; gap: 6px; padding: 4px 0; margin: 0 -5px; border: 1px solid transparent; border-radius: 8px; font-variant-numeric: tabular-nums; }
 .st-set.done { background: var(--tint-easy); }
@@ -1279,6 +1280,9 @@ body.st-on .shell, body.st-on nav.tabs, body.st-on .topbar, body.st-on #ptr { di
 .st-row { all: unset; box-sizing: border-box; width: 100%; min-height: 52px; padding: 10px 0; display: flex; align-items: center; gap: 12px; font-size: 15px; color: var(--ink); font-variant-numeric: tabular-nums; }
 button.st-row, a.st-row { cursor: pointer; }
 .st-row + .st-row, .st-rows-t + .st-row { border-top: 1px solid var(--hairline); }
+.st-super-rows > .kicker { display: block; padding-top: 12px; }
+.st-super-rows > .st-row + .st-row { border-top: 0; }
+.st-super-rows + .st-super-rows, .st-super-rows + .st-row, .st-row + .st-super-rows { border-top: 1px solid var(--hairline); }
 .st-row > svg { flex-shrink: 0; }
 .st-row .strong, .st-row-t { overflow-wrap: anywhere; }
 .st-row-v { color: var(--ink-2); text-align: right; }
@@ -1333,9 +1337,10 @@ button.st-row, a.st-row { cursor: pointer; }
 .st-key:active { background: var(--button); }
 .st-key:disabled { opacity: .3; }
 /* on Today, Plan and You */
-.st-lines { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--hairline); font-size: 15px; }
+.st-lines { display: flex; flex-direction: column; gap: 12px; padding-top: 12px; border-top: 1px solid var(--hairline); font-size: 15px; }
 .card.red .st-lines { border-color: var(--red-soft-line); }
-.st-lines > div { display: flex; gap: 12px; }
+.st-lines > div, .st-super > div { display: flex; gap: 12px; }
+.st-lines > .st-super { flex-direction: column; gap: 6px; padding-left: 10px; border-left: 2px solid var(--button); }
 .st-lines span:first-child { flex: 1; min-width: 0; }
 .st-lines span:last-child { min-width: 76px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .st-prog h2, .st-strength h2, .st-strength h3 { margin: 0; }

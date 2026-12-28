@@ -120,6 +120,7 @@ function dayDate(iso) {
 exports.plannedListed = exports.CATALOGUE_SHOWN = exports.catalogueSize = void 0;
 exports.searchCatalogue = searchCatalogue;
 exports.isAmong = isAmong;
+exports.onlyBody = onlyBody;
 // The search beyond the staples: Garmin's exercise list (catalogueNames.ts), read into exercises the first time it is
 // searched. It is in the app, so it works in a gym with no signal.
 const catalogueNames_1 = use("features/strength/catalogueNames");
@@ -181,6 +182,12 @@ function searchCatalogue(query, without = new Set()) {
 function isAmong(typed, list) {
     const own = (0, staples_1.movementFor)(typed), name = (0, staples_1.foldName)(own.name), any = !(0, staples_1.saysEquipment)(typed);
     return list.some((m) => (0, staples_1.foldName)(m.name) === name && (any || m.equipment === own.equipment));
+}
+const plain = (name) => name.toLowerCase().replace(/-/g, ' ').trim();
+/** Whether Garmin has an exercise of this name with the body alone and no weighted one: a pull up, not a squat. */
+function onlyBody(name) {
+    const said = (0, staples_1.foldName)(name), named = listed().filter((x) => x.said === said && x.m.equipment !== 'band');
+    return named.some((x) => plain(x.m.name) === plain(name)) && named.every((x) => x.m.load === 'body');
 }
 const plannedListed = (m) => {
     const { group: _group, ...rest } = m;
@@ -466,6 +473,9 @@ function withLogged(vm, saved) {
 "features/strength/model"(exports) {
 exports.FEEL_WORDS = exports.exercisesWords = exports.setsWords = exports.savedLine = exports.minutesOf = exports.restWords = exports.amountText = exports.endRest = exports.rename = exports.setNote = exports.setExerciseRest = exports.moveExercise = exports.addExercise = exports.pause = exports.run = exports.restLeft = exports.restFor = exports.doneCount = exports.allSets = exports.isDone = exports.movementKey = exports.newId = exports.AWAY_PAUSE_MS = exports.NEW_TITLE = exports.REST_STEP = exports.DEFAULT_REST = void 0;
 exports.elapsed = elapsed;
+exports.supersetOf = supersetOf;
+exports.inGroups = inGroups;
+exports.supersetWords = supersetWords;
 exports.currentSet = currentSet;
 exports.tickSet = tickSet;
 exports.untickSet = untickSet;
@@ -485,6 +495,7 @@ exports.finish = finish;
 exports.openSetWords = openSetWords;
 exports.loadText = loadText;
 exports.schemeText = schemeText;
+exports.planScheme = planScheme;
 exports.previousText = previousText;
 exports.setText = setText;
 exports.columnHeads = columnHeads;
@@ -525,9 +536,34 @@ exports.restFor = restFor;
 /** Whole seconds of rest left (0 once it is over); null with no rest. */
 const restLeft = (w, now) => (w.rest ? Math.max(0, Math.ceil((w.rest.endsAt - now) / 1000)) : null);
 exports.restLeft = restLeft;
+/** The exercises done in turn with the one at `i`, itself included, in order; only itself when it is on its own. */
+function supersetOf(list, i) {
+    const id = list[i]?.superset;
+    if (!id)
+        return list.slice(i, i + 1);
+    let from = i, to = i + 1;
+    while (from > 0 && list[from - 1].superset === id)
+        from -= 1;
+    while (to < list.length && list[to].superset === id)
+        to += 1;
+    return list.slice(from, to);
+}
+/** A list as its exercises on their own and its supersets, in order. */
+function inGroups(list) {
+    const out = [];
+    for (let i = 0; i < list.length; i += out[out.length - 1].length)
+        out.push(supersetOf(list, i));
+    return out;
+}
+/** "Superset with Pull up": the line on an exercise's card; null when it is on its own. */
+function supersetWords(w, e) {
+    const others = supersetOf(w.exercises, w.exercises.indexOf(e)).filter((x) => x !== e);
+    return others.length ? `Superset with ${others.map((x) => x.name).join(', ')}` : null;
+}
 /**
  * The set to do next: after the one ticked last, the next open one in the same exercise, else the first open one in the
- * workout. So a runner who does exercise 3 first is pointed at its next set and not back at exercise 1.
+ * workout. So a runner who does exercise 3 first is pointed at its next set and not back at exercise 1. That goes for a
+ * superset too: the runner takes its exercises in turn themselves, and the list doesn't move under them.
  */
 function currentSet(w) {
     let last = null, at = -1;
@@ -598,14 +634,14 @@ function removeSet(w, exerciseId, setId) {
     return w.rest?.setId === setId ? { ...next, rest: null } : next;
 }
 function exerciseFrom(p, last, added = false) {
-    const { sets, amount, kg, rest, note, ...movement } = p;
+    const { sets, amount, amounts, kg, rest, note, ...movement } = p;
     const past = last?.sets ?? [];
     return {
         ...movement, id: (0, exports.newId)('e'), rest, note, ...(added ? { added } : null),
         // Last time's numbers, set for set; a set it didn't have takes its last one. The plan's own count of sets stands.
         sets: Array.from({ length: sets }, (_, i) => {
             const s = past[Math.min(i, past.length - 1)];
-            return { id: (0, exports.newId)('s'), kg: movement.load === 'body' ? null : s?.kg ?? kg, amount: s && last.measure === p.measure ? s.amount : amount, doneAt: null };
+            return { id: (0, exports.newId)('s'), kg: movement.load === 'body' ? null : s?.kg ?? kg, amount: s && last.measure === p.measure ? s.amount : amounts?.[i] ?? amount, doneAt: null };
         }),
     };
 }
@@ -619,8 +655,8 @@ function swapExercise(w, id, to) {
     return { ...w, exercises: w.exercises.flatMap((e) => {
             if (e.id !== id)
                 return [e];
-            const done = e.sets.filter(exports.isDone);
-            return done.length ? [{ ...e, sets: done }, to] : [to];
+            const done = e.sets.filter(exports.isDone), now = e.superset ? { ...to, superset: e.superset } : to;
+            return done.length ? [{ ...e, sets: done }, now] : [now];
         }), rest: w.rest?.exerciseId === id ? null : w.rest };
 }
 /** Puts an exercise at a place in the list, the others closing up behind it. */
@@ -730,6 +766,14 @@ function loadText(m, kg, unit) {
 function schemeText(m, sets, amount, short = false) {
     return `${sets} × ${m.measure === 'time' ? holdWords(amount) : amount}${m.perSide ? (short ? ' each' : ' each side') : ''}`;
 }
+/** The same for a planned exercise: "3 × 6–10" where its sets differ. */
+function planScheme(e, short = false) {
+    const words = schemeText(e, e.sets, e.amount, short);
+    if (!e.amounts)
+        return words;
+    const low = Math.min(...e.amounts), high = Math.max(...e.amounts);
+    return words.replace(`× ${e.measure === 'time' ? holdWords(e.amount) : e.amount}`, `× ${e.measure === 'time' ? `${holdWords(low)}–${holdWords(high)}` : `${low}–${high}`}`);
+}
 /** A set as the Previous column has it: "20 × 10", "12", "0:45". */
 function previousText(m, s, unit) {
     if (!s)
@@ -780,6 +824,7 @@ exports.readAmount = readAmount;
 exports.exercisesOf = exercisesOf;
 exports.plannedFrom = plannedFrom;
 exports.aboutMinutes = aboutMinutes;
+const catalogue_1 = use("features/strength/catalogue");
 const model_1 = use("features/strength/model");
 const staples_1 = use("features/strength/staples");
 /** "10 reps", "45 s", "1:30", "2 min" as a count; null for a step with neither (until lap). */
@@ -802,7 +847,7 @@ function asLastTime(m, saved) {
     const last = saved.flatMap((w) => w.exercises).find((e) => (0, staples_1.foldName)(e.name) === name && e.measure === m.measure);
     return last ? { ...m, equipment: last.equipment, load: last.load } : m;
 }
-function exerciseOf(step, sets, rest, saved) {
+function setOf(step, rest, saved) {
     const count = readAmount(step.name);
     const [label, ...notes] = step.detail.split(' · ');
     if (!count || !label?.trim())
@@ -812,23 +857,68 @@ function exerciseOf(step, sets, rest, saved) {
     const kit = /^(dumbbell|barbell|kettlebell)$/i.test(note) ? note : null;
     const pause = rest ? readAmount(rest.name) : null;
     const read = (0, staples_1.movementFor)(label, { timed: count.timed, kit });
-    return { ...(kit || (0, staples_1.saysEquipment)(label) ? read : asLastTime(read, saved)), sets, amount: count.amount, kg: null, rest: pause?.timed ? pause.amount : null, note: kit ? null : note || null };
+    return { ...(kit || (0, staples_1.saysEquipment)(label) ? read : asLastTime(!read.equipment && (0, catalogue_1.onlyBody)(read.name) ? { ...read, equipment: 'bodyweight', load: 'body' } : read, saved)), sets: 1, amount: count.amount, kg: null, rest: pause?.timed ? pause.amount : null, note: kit ? null : note || null };
+}
+const same = (a, b) => (0, model_1.movementKey)(a) === (0, model_1.movementKey)(b) && a.measure === b.measure && a.note === b.note;
+/** How many sets from `i` make one round, when the sets after them do the same again; 0 when nothing repeats. */
+function roundAt(sets, i) {
+    for (let n = 1; i + 2 * n <= sets.length; n += 1)
+        if (sets.slice(i, i + n).every((s, k) => same(s, sets[i + n + k])))
+            return n;
+    return 0;
+}
+/**
+ * Sets in the order they are done, as exercises. The same one again is one more set of it, and exercises taken in turn
+ * (A, B, A, B, A, B) are a superset of A and B. Garmin holds a workout either way: as a repeat, or with each round written out.
+ */
+function fromSets(sets) {
+    const out = [];
+    for (let i = 0, n = 0; i < sets.length;) {
+        const round = roundAt(sets, i) || 1;
+        const again = (at) => sets.slice(at, at + round).findIndex((s, k) => !same(s, sets[i + k]));
+        let end = i + round;
+        while (end + round <= sets.length && again(end) < 0)
+            end += round;
+        // The last round can stop part way, unless what is left starts a superset of its own.
+        if (end > i + round && !roundAt(sets, end)) {
+            const part = again(end);
+            end = part < 0 ? sets.length : end + part;
+        }
+        const found = [];
+        for (const s of sets.slice(i, end)) {
+            const its = found.find((f) => same(f[0], s));
+            if (its)
+                its.push(s);
+            else
+                found.push([s]);
+        }
+        if (found.length > 1)
+            n += 1;
+        found.forEach((its, k) => {
+            const amounts = its.map((s) => s.amount), rest = its.find((s) => s.rest != null)?.rest ?? null;
+            out.push({ ...its[0], sets: its.length, ...(amounts.some((a) => a !== amounts[0]) ? { amounts } : null),
+                // Straight on to the next one, where the plan has no rest between them.
+                rest: rest ?? (k < found.length - 1 ? 0 : null), ...(found.length > 1 ? { superset: `s${n}` } : null) });
+        });
+        i = end;
+    }
+    return out;
 }
 /** A planned strength session's exercises, in order; empty when the server sent none that can be read. */
 function exercisesOf(steps, saved = []) {
-    const out = [];
+    const sets = [];
     for (const item of steps) {
         const rows = item.kind === 'repeat' ? item.steps : [item];
-        rows.forEach((row, i) => {
+        const once = rows.flatMap((row, i) => {
             if (row.kind === 'rest' || row.kind === 'recovery')
-                return;
+                return [];
             const after = rows[i + 1];
-            const e = exerciseOf(row, item.kind === 'repeat' ? item.times : 1, after && (after.kind === 'rest' || after.kind === 'recovery') ? after : undefined, saved);
-            if (e)
-                out.push(e);
+            return setOf(row, after && (after.kind === 'rest' || after.kind === 'recovery') ? after : undefined, saved) ?? [];
         });
+        for (let n = item.kind === 'repeat' ? item.times : 1; n > 0; n -= 1)
+            sets.push(...once);
     }
-    return out;
+    return fromSets(sets);
 }
 function plannedFrom(s, saved = []) {
     if (s.type !== 'strength')
@@ -1071,11 +1161,12 @@ exports.workoutFigures = workoutFigures;
 /** The last saved workout of the same plan session's name: "last done Mon 21 Dec", and how long it took. */
 const lastRun = (saved, title) => saved.find((w) => w.title === title && w.exercises.length) ?? null;
 exports.lastRun = lastRun;
-/** "About 35 min · 5 exercises". */
+/** "About 35 min · 5 exercises", "About 35 min · 8 exercises, 4 supersets". */
 function aboutLine(p, saved, defaultRest) {
     if (!p.exercises.length)
         return 'Strength';
-    return `About ${(0, planned_1.aboutMinutes)(p, defaultRest, (0, exports.lastRun)(saved, p.title))} min · ${(0, model_1.exercisesWords)(p.exercises.length)}`;
+    const pairs = (0, model_1.inGroups)(p.exercises).filter((g) => g.length > 1).length;
+    return `About ${(0, planned_1.aboutMinutes)(p, defaultRest, (0, exports.lastRun)(saved, p.title))} min · ${(0, model_1.exercisesWords)(p.exercises.length)}${pairs ? `, ${pairs} ${pairs === 1 ? 'superset' : 'supersets'}` : ''}`;
 }
 /** "Weights come from last time. Rest 90 s between sets, 60 s for the plank." */
 function plannedNote(p, saved, defaultRest) {
@@ -1083,7 +1174,8 @@ function plannedNote(p, saved, defaultRest) {
     const known = loaded.filter((e) => e.kg != null || (0, history_1.lastOf)(saved, e));
     const weights = !loaded.length ? null : known.length === loaded.length ? 'Weights come from last time.' : known.length ? 'Weights come from last time, where you’ve logged one.' : 'Add your weights as you go. They’re here next time.';
     const rests = new Map();
-    for (const e of p.exercises) {
+    // In a superset, the rest that counts is the one after its last exercise.
+    for (const e of (0, model_1.inGroups)(p.exercises).map((g) => g[g.length - 1])) {
         const s = e.rest ?? defaultRest;
         rests.set(s, [...(rests.get(s) ?? []), e]);
     }
@@ -1144,6 +1236,7 @@ export const foldName = use("features/strength/staples").foldName;
 export const fromKg = use("features/strength/weight").fromKg;
 export const gridFor = use("features/strength/words").gridFor;
 export const historyOf = use("features/strength/history").historyOf;
+export const inGroups = use("features/strength/model").inGroups;
 export const isAmong = use("features/strength/catalogue").isAmong;
 export const isDone = use("features/strength/model").isDone;
 export const isPending = use("features/strength/sync").isPending;
@@ -1173,6 +1266,7 @@ export const newId = use("features/strength/model").newId;
 export const newSync = use("features/strength/sync").newSync;
 export const nudgeEntry = use("features/strength/entry").nudgeEntry;
 export const nudgeRest = use("features/strength/model").nudgeRest;
+export const onlyBody = use("features/strength/catalogue").onlyBody;
 export const openSetWords = use("features/strength/model").openSetWords;
 export const parseDate = use("domain/format").parseDate;
 export const pause = use("features/strength/model").pause;
@@ -1182,6 +1276,7 @@ export const plannedFrom = use("features/strength/planned").plannedFrom;
 export const plannedListed = use("features/strength/catalogue").plannedListed;
 export const plannedNote = use("features/strength/words").plannedNote;
 export const plannedStaple = use("features/strength/staples").plannedStaple;
+export const planScheme = use("features/strength/model").planScheme;
 export const pressKey = use("features/strength/entry").pressKey;
 export const previousText = use("features/strength/model").previousText;
 export const queryWords = use("features/strength/staples").queryWords;
@@ -1220,6 +1315,8 @@ export const STAPLES = use("features/strength/staples").STAPLES;
 export const startClock = use("features/strength/words").startClock;
 export const startWorkout = use("features/strength/model").startWorkout;
 export const strengthCard = use("features/strength/history").strengthCard;
+export const supersetOf = use("features/strength/model").supersetOf;
+export const supersetWords = use("features/strength/model").supersetWords;
 export const swapExercise = use("features/strength/model").swapExercise;
 export const SYNC_PATH = use("features/strength/sync").SYNC_PATH;
 export const tickSet = use("features/strength/model").tickSet;
