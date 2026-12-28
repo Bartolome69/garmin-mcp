@@ -9,7 +9,7 @@ name: Mobile app
 # Android, the race date holds in four time zones, Metro can bundle the app for
 # both, and the web build passes every layout check (npm run layout: the five
 # tabs and every restyled screen at 360 and 390 pt, 100% and 200% text).
-# Playwright's Chromium is installed in this job. No store builds (those run on
+# Playwright's Chromium is installed in the layout job. No store builds (those run on
 # EAS), and it never deploys; the hosted server's workflows don't watch mobile/.
 
 on:
@@ -79,6 +79,21 @@ jobs:
           EXPO_OFFLINE: "1"
           CI: "1"
         run: npx expo export --platform ios --platform android --output-dir "$RUNNER_TEMP/expo-export"
+
+  # Beside the rest, not after it: together they had reached the 20 minutes (Dec 28).
+  layout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Install
+        working-directory: mobile
+        run: npm ci --no-audit --no-fund
       - name: Layout (npm run layout, 12 checks) - Today, Plan Week and Block for a 12-, 20-, 25- and 26-week plan, Run and Session detail, Progress, Coach, You, the tab bar, the shared components and the workout editor, at 360 and 390 pt, 100% and 200% text
         working-directory: mobile
         env:
