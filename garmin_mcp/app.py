@@ -39,6 +39,7 @@ from . import plan as plan_mod
 from . import server as server_mod
 from . import share as share_mod
 from . import timing
+from .analytics import AI_CLIENTS
 from .formatting import drop_empty
 from .purpose import LABELS as PURPOSE_LABELS, label as purpose_label, purpose
 from .bounded import BoundedDict
@@ -3004,6 +3005,8 @@ PWA_EVENTS: dict[str, dict[str, Any]] = {
     "pwa_install_prompt_result": {"result": ("accepted", "dismissed", "acknowledged"), "platform": _PLATFORMS},
     "pwa_installed": {"platform": _PLATFORMS, "via": ("prompt", "browser", "first_standalone_open")},
     "app_opened": {"source": ("pwa", "chat", "push", "web", "email", "native"), "standalone": bool,
+                   # Dec 28: the chat app its link was given in.
+                   "ai_client": AI_CLIENTS,
                    "tool": ("get_plan", "create_workout", "schedule_workout", "create_plan", "get_progress",
                             "get_activity_details", "get_session")},
     "push_permission_prompt_shown": {"trigger": ("installed", "remind_me", "you"), "platform": _PLATFORMS},
@@ -3057,7 +3060,8 @@ PLATFORM_EVENTS = ("app_opened", "coach_opened", "race_result_viewed", "run_purp
 APP_SCREENS = {"today", "session", "run", "plan", "crew", "you", "build", "confidence"}
 
 
-def _track(event: str, properties: Mapping[str, Any] | None = None, user_token: str | None = None) -> None:
+def _track(event: str, properties: Mapping[str, Any] | None = None, user_token: str | None = None,
+           visitor: str | None = None) -> None:
     from . import analytics, official
 
     token = user_token or official.current()
@@ -3066,7 +3070,37 @@ def _track(event: str, properties: Mapping[str, Any] | None = None, user_token: 
         analytics.capture(event, None, dict(properties or {}))
         return
     analytics.capture(event, user.email_hash or token, {
-        "account": user.email_masked, **dict(properties or {})})
+        "account": user.email_masked, **dict(properties or {})}, visitor=visitor)
+
+
+def _said_utm(request: Request, said: Mapping[str, Any], cookies: bool = True) -> dict[str, str]:
+    """The website campaign this visit came with (Dec 28), as two short tokens or nothing.
+
+    The page says it on every call, empty when this visit has none, and then the cookies are
+    left alone: they last six hours, so they can be from an earlier visit. They are read only
+    for a page that doesn't say (a copy of the app from before this, or the native app).
+    """
+    from . import analytics, hosted
+
+    if "utm_source" in said or "utm_medium" in said:
+        return drop_empty({key: analytics.utm_value(str(said.get(key) or "")) for key in ("utm_source", "utm_medium")})
+    return hosted._visit_utm(request) if cookies else {}
+
+
+async def _garmin_signed_in(request: Request, said: Mapping[str, Any]) -> None:
+    """app_signed_in after Garmin's own sign-in. New: the account was made during this sign-in, going
+    by how long ago the page says it set off for Garmin (an hour at most; half an hour when it doesn't say)."""
+    from . import official
+
+    token = official.current()
+    user = await store.store_async(store.get_user, token) if token else None
+    took = said.get("took")
+    known = isinstance(took, (int, float)) and not isinstance(took, bool) and took >= 0
+    since = time.time() - (min(took, 3600) + 5 if known else 1800)
+    _track("app_signed_in", drop_empty({
+        "method": "garmin", "platform": _signin_platform(request),
+        "account_status": ("new" if user.created_at >= since else "existing") if user else None,
+        **_said_utm(request, said), "layout": _layout(request), "home_screen": _home(request)}))
 
 
 async def _pro_event(name: str, said: Mapping[str, Any]) -> Response:
@@ -3542,6 +3576,9 @@ async def api_event(request: Request) -> Response:
             return _json({"error": "Unknown row."}, 400)
         extra = ({"platform": _platform(request), "lang": _lang_of_request()} if name in PLATFORM_EVENTS
                  else {"surface": "app"} if name in SUPPORT_EVENTS else {})
+        if name == "app_opened":
+            extra |= _said_utm(request, said, cookies=False)
+            await _note_install(request, keep.get("standalone") is True)
         _track(name, drop_empty({**keep, "layout": _layout(request), "home_screen": _home(request), **extra}))
         if name == "support_link_clicked" and keep.get("type") and keep.get("placement"):
             # Dec 14: the last tap, so a payment that follows can say what led to it.
@@ -3561,7 +3598,11 @@ async def api_event(request: Request) -> Response:
             "shell": said.get("shell") if said.get("shell") in ("phone", "network") else None,
             "worker": said.get("worker") is True, "net": net if net in ("slow-2g", "2g", "3g", "4g") else None,
             "source": said.get("source") if _FROM.fullmatch(str(said.get("source") or "")) else None,
+            **_said_utm(request, said, cookies=False),
             "layout": _layout(request), "home_screen": _home(request)}))
+        return _json({"ok": True})
+    if name == "signed_in":
+        await _garmin_signed_in(request, said)
         return _json({"ok": True})
     # choice: Back to my chat or New chat; saved: whether a chat was remembered.
     keep = {k: str(v)[:40] for k, v in said.items() if k in _EVENT_KEYS}
@@ -3703,6 +3744,32 @@ HEADS_UP_SAID = {
 }
 
 
+async def _note_install(request: Request, standalone: bool) -> None:
+    """The app was opened from a phone's home screen (Dec 28): remembered here, because an iPhone's
+    home-screen app shares nothing with Safari, where the next link from a chat or an email opens."""
+    from . import official
+
+    token = official.current()
+    platform = _signin_platform(request)
+    if not token or _layout(request) == "native" or not (standalone or _home(request)) or platform not in store.INSTALL_PLATFORMS:
+        return
+    try:
+        user = await store.store_async(store.get_user, token)
+        if user:
+            await store.store_async(store.note_app_install, user.email_hash or token, platform)
+    except Exception:  # noqa: BLE001 - a hint's memory never fails the open
+        log.debug("app install not noted", exc_info=True)
+
+
+def _installed_here(request: Request, user_token: str | None) -> bool:
+    """In a phone's browser, for someone who uses the home-screen app on that kind of phone (blocking)."""
+    platform = _signin_platform(request)
+    if not user_token or _home(request) or platform not in store.INSTALL_PLATFORMS:
+        return False
+    user = store.get_user(user_token)
+    return bool(user) and store.has_app_install(user.email_hash or user_token, platform)
+
+
 async def _push(request: Request) -> Response:
     from . import official, push
 
@@ -3712,8 +3779,9 @@ async def _push(request: Request) -> Response:
         on = await asyncio.to_thread(store.has_push, user_token) if user_token else False
         when = await asyncio.to_thread(store.heads_up_for, user_token) if on else None
         kinds = await asyncio.to_thread(store.push_kinds_for, user_token) if on and pwa else None
+        installed = await asyncio.to_thread(_installed_here, request, user_token)
         return _json(drop_empty({"key": await asyncio.to_thread(push.public_key), "on_somewhere": on, "heads_up": when,
-                                 "pwa": pwa or None, "kinds": kinds}))
+                                 "pwa": pwa or None, "kinds": kinds, "installed": installed or None}))
     try:
         body = await request.json()
     except ValueError:
@@ -4105,85 +4173,155 @@ def _tokens(subject: str) -> dict[str, Any]:
             "client_id": oauth.APP_CLIENT_ID}
 
 
+# Links from an email, as opposed to a chat's card (BAR-69 adds the welcome series; Dec 28: the
+# fresh link someone asks for in place of a spent one).
+EMAIL_SOURCES = ("weekly_email", "welcome_email", "fresh_email")
+
+
+def _link_dead(source: str | None, result: str) -> str:
+    """What to say about a link that no longer signs anyone in, by where it was given."""
+    if source == "weekly_email":
+        return {"expired": "That link has expired: links in the weekly email work for 7 days.",
+                "used": "That link from your email has already been used: each one works once."}.get(
+            result, "That link from your email doesn't work any more.")
+    if source in EMAIL_SOURCES:
+        return {"expired": "That link has expired: links in our emails work for 24 hours.",
+                "used": "That link has already been used: each one works once."}.get(
+            result, "That link doesn't work any more.")
+    # Dec 18: a chat card's link is made when the card is drawn and works once, for 15 minutes; one
+    # written into an answer works for two hours (Dec 28).
+    lasts = "2 hours" if source in server_mod.CHAT_LINK_SOURCES else "15 minutes"
+    return {"expired": f"That link from the chat has expired: they last {lasts}.",
+            "used": "That link from the chat has already been used: each one works once."}.get(
+        result, "That link from the chat doesn't work.")
+
+
+async def _session_here(request: Request) -> tuple[str | None, store.User | None, bool]:
+    """(user token, account, whether a sign-in was sent at all) for the browser asking. The sign-in
+    routes ask for no token, so the middleware hasn't looked: checked here, never taken on the page's word."""
+    from . import hosted
+
+    bearer = hosted._bearer(request.scope)
+    row = await store.store_async(store.load_oauth_token, bearer, "access") if bearer else None
+    token = row["subject"] if row else None
+    user = await store.store_async(store.get_user, token) if token else None
+    return (token if user else None), user, bool(bearer)
+
+
 @mcp.custom_route(SIGN_IN_PREFIX + "handoff", methods=["POST"])
 async def sign_in_handoff(request: Request) -> Response:
+    """Spend a link's single-use code and sign this browser in.
+
+    Dec 28: a browser that is signed in already sends its own sign-in too. Signed in as the
+    link's account: nothing is spent and it carries on. Signed in as someone else: nothing is
+    spent until the person says to switch (409, then the same call with switch).
+    """
     # Not paced like the email code: 32 random characters can't be guessed,
     # and someone tapping Open in Daash a few times shouldn't be locked out.
+    from . import analytics, hosted
+
     try:
         asked = await request.json() or {}
     except ValueError:
         asked = {}
+    asked = asked if isinstance(asked, dict) else {}
     code = str(asked.get("code") or "")
     source = str(asked.get("source") or "")
     source = source if _FROM.fullmatch(source) else None
     # Nov 16: which link of the weekly email, and that it came from it.
     link = str(asked.get("link") or "")
-    came = drop_empty({"source": source, "link": link if _FROM.fullmatch(link) else None,
-                       "utm_source": "weekly_email" if source == "weekly_email" else None})
+    link = link if _FROM.fullmatch(link) else None
+    client = analytics.ai_client(str(asked.get("ai") or ""))
+    came = drop_empty({"source": source, "link": link,
+                       "utm_source": "weekly_email" if source == "weekly_email" else None,
+                       "ai_client": client if client != "unknown" or source not in EMAIL_SOURCES else None})
+    opened = {**came, "platform": _signin_platform(request),
+              "in_app_browser": hosted._device(request).get("browser") == "in-app",
+              "standalone": asked.get("standalone") is True}
     # Nov 23: a link given in a chat (its card, or the app card on a workout push)
-    # is a deep link; one in an email is a magic link.
-    method = "magic_link" if source == "weekly_email" else "deep_link"
+    # is a deep link; one in an email is a magic link (BAR-69: the welcome series' too).
+    method = "magic_link" if source in EMAIL_SOURCES else "deep_link"
+
+    here, me, sent = await _session_here(request)
+    if sent and me is None:
+        # Its sign-in has lapsed: the app renews it and asks again. Nothing spent, nothing counted.
+        return _json({"error": "Signed out.", "result": "session"}, 401)
+    if asked.get("signed_in") and not sent:
+        # A copy of the app from before Dec 28, signed in, telling us it was opened: it has no use
+        # for the code, so the link is left unspent for a browser that has.
+        _track("app_magic_link_opened", {"result": "already_signed_in", **opened, "account_match": "none"},
+               (await store.store_async(store.peek_handoff, code))[0] if code else None)
+        return _json({"ok": True})
+    match = "none"
+    if me is not None:
+        subject, state = await store.store_async(store.peek_handoff, code)
+        owner = await store.store_async(store.get_user, subject) if subject else None
+        if owner is None:
+            _track("app_magic_link_opened", {"result": "invalid", **opened, "account_match": "none"}, here)
+            return _json({"ok": True})
+        if subject == here or (owner.email_hash and owner.email_hash == me.email_hash):
+            _track("app_magic_link_opened", {"result": "already_signed_in", **opened, "account_match": "same"}, here)
+            return _json({"ok": True})
+        match = "different"
+        if asked.get("switch") is not True:
+            _track("app_magic_link_opened", {"result": "switch_asked", **opened, "account_match": match}, subject)
+            # Whose link it is, masked, only while it would sign in as them anyway.
+            return _json(drop_empty({
+                "error": "This link is for another Daash account.", "result": "different", "state": state,
+                "said": None if state == "unused" else _link_dead(source, state),
+                "signed_in_as": me.email_masked, "link_for": owner.email_masked if state == "unused" else None}), 409)
     subject, result = (await store.store_async(store.redeem_handoff, code)) if code else (None, "invalid")
     if result == "success" and (await store.store_async(store.get_user, subject)) is None:
         result = "invalid"  # the account has gone since the link was made
     # Nov 15: what became of each magic link, against the person it was for.
-    if asked.get("signed_in") and result == "success":
-        # The app was signed in already: the link is spent, nothing changes.
-        _track("app_magic_link_opened", {"result": "already_signed_in", **came}, subject)
-        return _json({"ok": True})
-    method = "magic_link" if source in EMAIL_SOURCES else method  # BAR-69: the welcome series' links too
-    _track("app_magic_link_opened", {"result": result, **came}, subject if result != "invalid" else None)
+    _track("app_magic_link_opened", {"result": result, **opened, "account_match": match},
+           subject if result != "invalid" else None)
     if result != "success":
         _track("app_sign_in_failed", {"method": method, "reason": result})
-        if source == "welcome_email":
-            # BAR-69: a spent or expired welcome link offers to email a fresh one, never a dead end.
-            # "invalid" (unknown, or long gone) falls back to signing in by email code or Garmin.
-            said = {"expired": "That link has expired: links in our emails work for 24 hours.",
-                    "used": "That link has already been used: each one works once."}.get(
-                result, "That link doesn't work any more.")
-            return _json({"error": said, "result": result, "fresh": result in ("used", "expired")}, 401)
-        if source == "weekly_email":
-            # Email links are often opened hours later, after the code has gone.
-            said = ("That link from your email has expired: it signs you in until midnight (UK time) on the day it's sent."
-                    if result in ("expired", "invalid") else "That link from your email has already been used.")
-        else:
-            # Dec 18: a chat card's link is made when the card is drawn and works once, for 15
-            # minutes, so a card tapped later, or tapped again in a browser that isn't signed in,
-            # was a dead end. It offers the welcome links' fresh email now: one tap mails a new
-            # link to the address the account is under, so a stale link still signs nobody in.
-            said = {"expired": "That link from the chat has expired: they last 15 minutes.",
-                    "used": "That link from the chat has already been used: each one works once.",
-                    "invalid": "That link from the chat doesn't work."}[result]
-            return _json({"error": said, "result": result, "fresh": result in ("used", "expired")}, 401)
-        return _json({"error": said, "result": result}, 401)
-    _track("app_signed_in", {"method": method, **came}, subject)
+        # A spent or expired link offers to email a fresh one, never a dead end: the welcome emails'
+        # (BAR-69), a chat's (Dec 18) and the weekly email's (Dec 28). It goes to the address the account
+        # is under, so a stale link still signs nobody in. "invalid" (unknown, or long gone) falls back
+        # to signing in by email code or Garmin.
+        return _json({"error": _link_dead(source, result), "result": result, "fresh": result in ("used", "expired")}, 401)
+    _track("app_signed_in", drop_empty({"method": method, **came, "platform": opened["platform"],
+                                        "account_status": "existing",
+                                        "fresh_link": True if source in EMAIL_SOURCES and link == "fresh" else None}), subject)
     return _json(_tokens(subject))
-
-
-# Links from an email, as opposed to a chat's card (BAR-69 adds the welcome series).
-EMAIL_SOURCES = ("weekly_email", "welcome_email")
 
 
 @mcp.custom_route(SIGN_IN_PREFIX + "fresh", methods=["POST"])
 async def sign_in_fresh(request: Request) -> Response:
-    """Email a fresh sign-in link in place of a spent or expired welcome link (BAR-69).
+    """Email a fresh sign-in link in place of a spent or expired one (BAR-69; Dec 28: the weekly email's too).
 
     The fresh link goes to the address the account is under, never to anyone typed here, so this
     signs nobody in; paced per address so it can't be a way to flood someone's inbox. The store
-    and Resend run off the event loop.
+    and Resend run off the event loop. Each ask is one app_fresh_link_requested with what came of
+    it (it replaced welcome_fresh_link_sent, Dec 28).
     """
     from . import analytics, hosted
 
-    if hosted._too_many_attempts(hosted._client_address(request)):
-        return _json({"error": "Too many tries from here. Wait a few minutes."}, 429)
     try:
         asked = await request.json() or {}
     except ValueError:
         asked = {}
+    asked = asked if isinstance(asked, dict) else {}
+    source = str(asked.get("source") or "")
+
+    def count(result: str, person: str | None = None) -> None:
+        if _signin_room(request):
+            analytics.capture("app_fresh_link_requested", person, {
+                "source": source if source in server_mod.LINK_SOURCES else "other", "result": result})
+
+    if hosted._too_many_attempts(hosted._client_address(request)):
+        count("limited")
+        return _json({"error": "Too many tries from here. Wait a few minutes."}, 429)
     code = str(asked.get("code") or "")
-    result = await asyncio.to_thread(hosted.send_fresh_link, code) if re.fullmatch(r"[\w-]{16,64}", code) else "unknown"
+    code = code if re.fullmatch(r"[\w-]{16,64}", code) else ""
+    subject = (await store.store_async(store.peek_handoff, code))[0] if code else None
+    owner = await store.store_async(store.get_user, subject) if subject else None
+    result = await asyncio.to_thread(hosted.send_fresh_link, code) if code else "unknown"
+    count(result, (owner.email_hash or subject) if owner else None)
     if result == "sent":
-        analytics.capture("welcome_fresh_link_sent", None, {"$process_person_profile": False})
         return _json({"ok": True, "said": "Done. A fresh link is on its way to your email. It works for 24 hours."})
     said = {"limited": "A fresh link has already been sent for this one. Check your email, or sign in below.",
             "failed": "That didn't send. Try again in a minute, or sign in below."}.get(
@@ -4224,7 +4362,9 @@ async def sign_in_pair(request: Request) -> Response:
         said = {"expired": "That code has expired. Get a new one: they last 10 minutes.",
                 "used": "That code has already been used. Get a new one."}.get(result, "That code isn't right.")
         return _json({"error": said, "result": result}, 401)
-    _track("app_signed_in", {"method": "pair_code"}, subject)
+    # Joined to the website visit it followed only now that it has worked, as Garmin's sign-in is.
+    _track("app_signed_in", {"method": "pair_code", "platform": _signin_platform(request), "account_status": "existing",
+                             **_said_utm(request, body)}, subject, visitor=hosted._visitor(request))
     return _json(_tokens(subject))
 
 
@@ -4262,6 +4402,10 @@ async def sign_in_email(request: Request) -> Response:
     return _json(said)
 
 
+# Why a code that was once right no longer is, as app_sign_in_failed says it.
+EMAIL_CODE_DEAD = {"expired": "expired code", "locked": "too many tries"}
+
+
 @mcp.custom_route(SIGN_IN_PREFIX + "verify", methods=["POST"])
 async def sign_in_verify(request: Request) -> Response:
     from . import hosted
@@ -4279,11 +4423,14 @@ async def sign_in_verify(request: Request) -> Response:
         _track("app_sign_in_failed", {"method": "email", "reason": "wrong code"})
         return _json({"error": "That code isn't right. Check the latest email."}, 401)
     if checked != "ok":
+        if checked in EMAIL_CODE_DEAD:
+            _track("app_sign_in_failed", {"method": "email", "reason": EMAIL_CODE_DEAD[checked]})
         return _json({"error": "That code has expired or had too many tries. Send a new one."}, 401)
     accounts = await store.store_async(store.tokens_for, fingerprint)
     if not accounts:
         return _json({"error": "That email has no Daash account. Sign in with Garmin instead."}, 401)
-    _track("app_signed_in", {"method": "email"}, accounts[-1])
+    _track("app_signed_in", {"method": "email", "platform": _signin_platform(request), "account_status": "existing",
+                             **_said_utm(request, body)}, accounts[-1], visitor=hosted._visitor(request))
     return _json(_tokens(accounts[-1]))
 
 
@@ -4297,12 +4444,18 @@ SIGNIN_METHODS = ("garmin", "email_code", "other_watch")
 # whether the browser could keep renewals to one tab at a time (Web Locks).
 SIGNED_OUT_REASONS = ("renewal_refused", "refused_after_renewal")
 SIGNED_OUT_TABS = ("locked", "unlocked")
+# Dec 28: why coming back from Garmin's sign-in didn't sign the app in (finishSignIn in app.js).
+CALLBACK_REASONS = ("state_mismatch", "missing_state", "access_denied", "token_failed", "storage_unavailable",
+                    "network_error")
 _SIGNIN_HITS: dict[str, list[float]] = BoundedDict(5000)
 
 
 def _signin_platform(request: Request) -> str:
     from . import hosted
 
+    said = _platform(request)
+    if said in ("ios", "android"):
+        return said  # the native app names its phone; its requests carry no browser
     system = hosted._device(request).get("os")
     if system == "ios":
         return "ios"
@@ -4335,8 +4488,9 @@ def _stamp_visit(response: JSONResponse, request: Request, name: str, value: str
 
 @mcp.custom_route(SIGN_IN_PREFIX + "event", methods=["POST"])
 async def sign_in_event(request: Request) -> Response:
-    """app_signin_viewed and app_signin_clicked, from the page, with no token yet; and
-    app_signed_out, when the app has just lost its sign-in on its own."""
+    """app_signin_viewed and app_signin_clicked, from the page, with no token yet;
+    app_signed_out, when the app has just lost its sign-in on its own; and
+    app_signin_callback_failed, when coming back from Garmin's sign-in went wrong."""
     from . import analytics, hosted
 
     try:
@@ -4353,15 +4507,21 @@ async def sign_in_event(request: Request) -> Response:
                        or analytics.visitor_id(str(body.get("visitor") or "")))
             analytics.capture_as(name, visitor, {"reason": reason, "tabs": tabs, "platform": _signin_platform(request)})
         return _json({"ok": ok})
+    if name == "app_signin_callback_failed":
+        reason = body.get("reason")
+        ok = reason in CALLBACK_REASONS and _signin_room(request)
+        if ok:
+            visitor = hosted._visitor(request) or analytics.visitor_id(str(body.get("visitor") or ""))
+            analytics.capture_as(name, visitor, {"reason": reason, "platform": _signin_platform(request),
+                                                 **_said_utm(request, body)})
+        return _json({"ok": ok})
     variant = body.get("variant")
     method = body.get("method")
     ok = (name in ("app_signin_viewed", "app_signin_clicked") and variant in SIGNIN_VARIANTS
           and (name == "app_signin_viewed" or method in SIGNIN_METHODS) and _signin_room(request))
     # What this page says, else the cookie kept for the Garmin redirect.
-    source = (analytics.utm_value(str(body.get("utm_source") or ""))
-              or analytics.utm_value(request.cookies.get(hosted.UTM_SOURCE_COOKIE, "")))
-    medium = (analytics.utm_value(str(body.get("utm_medium") or ""))
-              or analytics.utm_value(request.cookies.get(hosted.UTM_MEDIUM_COOKIE, "")))
+    utm = _said_utm(request, body)
+    source, medium = utm.get("utm_source"), utm.get("utm_medium")
     visitor = analytics.visitor_id(request.cookies.get(hosted.VISITOR_COOKIE, "")) or analytics.visitor_id(str(body.get("visitor") or ""))
     props = {"variant": variant, "platform": _signin_platform(request)}
     if name == "app_signin_clicked":
