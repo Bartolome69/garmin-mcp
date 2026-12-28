@@ -498,6 +498,7 @@ exports.schemeText = schemeText;
 exports.planScheme = planScheme;
 exports.previousText = previousText;
 exports.setText = setText;
+exports.doneLines = doneLines;
 exports.columnHeads = columnHeads;
 exports.metaParts = metaParts;
 // A strength workout as the phone keeps it: a workout holds exercises, an exercise holds sets. Everything here is pure
@@ -785,6 +786,16 @@ function previousText(m, s, unit) {
 function setText(m, s, unit) {
     const load = loadText(m, s.kg, unit);
     return `${load ? `${load} × ` : ''}${(0, exports.amountText)(m, s.amount)}${m.perSide ? ' each side' : ''}`;
+}
+/**
+ * What was done of an exercise, in as few lines as say it: "3 × 8 each side · 2 × 12 kg" when every set was the same,
+ * else a line a set ("20 kg × 10", "6 reps").
+ */
+function doneLines(e, unit) {
+    const [first, ...rest] = e.sets;
+    if (first && rest.every((s) => s.kg === first.kg && s.amount === first.amount))
+        return [[schemeText(e, e.sets.length, first.amount), loadText(e, first.kg, unit)].filter(Boolean).join(' · ')];
+    return e.sets.map((s) => (loadText(e, s.kg, unit) || e.measure === 'time' ? setText(e, s, unit) : `${s.amount} reps${e.perSide ? ' each side' : ''}`));
 }
 /** The columns over a set's weight and count. */
 function columnHeads(m, unit) {
@@ -1217,6 +1228,7 @@ export const DEFAULT_REST = use("features/strength/model").DEFAULT_REST;
 export const DEFAULT_STEP = use("features/strength/weight").DEFAULT_STEP;
 export const digitsToSeconds = use("features/strength/entry").digitsToSeconds;
 export const doneCount = use("features/strength/model").doneCount;
+export const doneLines = use("features/strength/model").doneLines;
 export const dropIndex = use("features/strength/model").dropIndex;
 export const editSet = use("features/strength/model").editSet;
 export const elapsed = use("features/strength/model").elapsed;

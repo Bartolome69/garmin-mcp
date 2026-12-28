@@ -50,7 +50,7 @@ export function PlannedCard({ p, saved, unit }: { p: PlannedWorkout; saved: Work
           {group.length > 1 ? <Text variant="label" style={{ paddingTop: 12 }}>Superset</Text> : null}
           {group.map((e) => {
             const kg = lastOf(saved, e)?.sets[0]?.kg ?? e.kg;
-            const right = e.measure === 'time' ? 'Hold' : e.load === 'body' ? 'Bodyweight' : loadText(e, kg, unit);
+            const right = e.load === 'body' ? null : loadText(e, kg, unit);
             n += 1;
             return (
               <View key={n} accessible accessibilityLabel={[`${n}, ${e.name}`, e.equipment, planScheme(e), right, e.note].filter(Boolean).join(', ')}

@@ -813,7 +813,9 @@ function repaint() {
 
 function todayParts(d) {
   const p = { head: `<header class="stack-tight"><span class="kicker">${esc(d.kicker)}</span><h1 class="headline">${esc(d.headline)}</h1>${credit(d)}</header>` };
-  if (d.done_today) {
+  // A strength workout logged here and recorded on the watch is one row: the one with the sets.
+  const both = ST && d.done_today && d.done_today.colour === "strength" && ST.today(d).done;
+  if (d.done_today && !both) {
     const r = d.done_today;
     const row = (cls) => `<a class="${cls}" href="#/run/${r.activity_id}?from=today">
       <span class="tick bg-${esc(r.colour)}">${ICON.check()}</span>
@@ -927,7 +929,7 @@ function todayView(d) {
 function calendarView(d) {
   const dows = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
   const chip = (given, day) => {
-    const log = ST && given.colour === "strength" && given.state !== "done" ? ST.logged({ ...given, date: day.date }) : null;
+    const log = ST && given.colour === "strength" ? ST.logged({ ...given, date: day.date }) : null;
     const c = log ? { ...given, state: "done", missed: false, movable: false } : given;
     const href = log ? ST.savedHref(log.id, "today") : c.state === "done" && c.activity_id ? `#/run/${c.activity_id}?from=today` : `#/session/${day.date}?sid=${c.schedule_id}&from=today`;
     const now = day.today && c.state !== "done";
@@ -1203,7 +1205,7 @@ function previewView(d, from, panel = false) {
   // Nov 21: Move, Not feeling 100%, Ask. Easier lives in the sheet now, with the other ways to lighten a session.
   parts.push(`<div class="actions3 ${d.not_100 ? "" : "two"}"><button class="pill tall" data-act="move" data-day="${d.date}" data-sid="${d.schedule_id || ""}" data-name="${esc(d.name)}">Move</button>
     ${d.not_100 ? notButton(d, "session") : ""}
-    ${ask.html}</div>
+    ${lift ? ask.html.replace("pill red tall", "pill tall") : ask.html}</div>
     <span class="footnote">${ask.coach ? "Ask the coach opens Coach with a question ready to send."
       : `Ask ${esc(ask.name)} opens ${esc(ask.name)} with this session filled in.`}</span>`);
   // Dec 16: a way to take a session off without Garmin Connect (a duplicate, a day that's gone). Undo on the toast.
@@ -1223,19 +1225,20 @@ function restView(d, from) {
 }
 
 // The saved workout of a planned strength session: what opens in its place.
-const strengthLogged = (d) => (ST && Array.isArray(d.strength) && !d.done ? ST.logged(d) : null);
+// It has the sets, so it opens even when the watch recorded the session too.
+const strengthLogged = (d) => (ST && Array.isArray(d.strength) ? ST.logged(d) : null);
 
 async function showSession(day, params) {
   tabs(params.get("from") === "plan" ? "plan" : "today");
   const sid = params.get("sid");
   const seen = {};
   return show(`session/${day}${sid ? `?schedule_id=${encodeURIComponent(sid)}` : ""}`, (d) => {
+    const log = strengthLogged(d);
+    if (log) { location.replace(ST.savedHref(log.id, params.get("from"))); return; }
     if (d.done && d.activity_id) {
       location.replace(`#/run/${d.activity_id}?from=${params.get("from") || "today"}${params.get("week") ? `&week=${encodeURIComponent(params.get("week"))}` : ""}`);
       return;
     }
-    const log = strengthLogged(d);
-    if (log) { location.replace(ST.savedHref(log.id, params.get("from"))); return; }
     $("screen").innerHTML = d.rest ? restView(d, params.get("from")) : previewView(d, params.get("from"));
     purposeSeen(d, seen);
     if (!d.rest) usefulMoment();
@@ -2124,9 +2127,9 @@ async function showPanel(kind, id, params) {
   const seen = { done: false };
   const path = kind === "session" ? `session/${id}${sid ? `?schedule_id=${encodeURIComponent(sid)}` : ""}` : `run/${encodeURIComponent(id)}`;
   const draw = (d) => {
-    if (kind === "session" && d.done && d.activity_id) { location.replace(`#/run/${d.activity_id}?from=${params.get("from") || "today"}${params.get("week") ? `&week=${encodeURIComponent(params.get("week"))}` : ""}`); return; }
     const log = kind === "session" ? strengthLogged(d) : null;
     if (log) { location.replace(ST.savedHref(log.id, params.get("from"))); return; }
+    if (kind === "session" && d.done && d.activity_id) { location.replace(`#/run/${d.activity_id}?from=${params.get("from") || "today"}${params.get("week") ? `&week=${encodeURIComponent(params.get("week"))}` : ""}`); return; }
     if (!$("panel-body")) return;
     $("panel-kicker").textContent = d.kicker || "";
     $("panel-kicker").classList.toggle("red", !!d.today);
@@ -2675,7 +2678,7 @@ function planDetail(r) {
 }
 
 function planRow(given, day, first, week) {
-  const log = ST && given.colour === "strength" && !["done", "extra"].includes(given.state) ? ST.logged({ ...given, date: day.date }) : null;
+  const log = ST && given.colour === "strength" && given.state !== "extra" ? ST.logged({ ...given, date: day.date }) : null;
   const r = log ? { ...given, state: "done", outcome: null, movable: false, watch: false, twin: null, logged: log } : given;
   // A run not on the plan opens as a run; it has no session of its own to open.
   const wk = week ? `&week=${encodeURIComponent(week)}` : "";

@@ -113,7 +113,9 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
   const pull = usePullRefresh(actions.refresh);
   const xl = fontScale >= XL_FONT_SCALE;
   const ios = os === 'ios';
-  const doneCard = !!vm.done && !!actions.openRun;
+  // A strength workout logged here and recorded on the watch is one card: the one with the sets.
+  const both = !!strength?.done && vm.week.days.some((d) => d.today && d.type === 'strength' && !!d.runId && d.runId === vm.done?.runId);
+  const doneCard = !!vm.done && !!actions.openRun && !both;
   // A run recorded today (the Done today card, or the server's week strip marking today done): today is not a
   // rest day, whatever comes next (Dec 20: a Sunday long run drew "Rest day" under its own Done today card).
   const ranToday = !!vm.done || vm.week.days.some((d) => d.today && d.status === 'done');

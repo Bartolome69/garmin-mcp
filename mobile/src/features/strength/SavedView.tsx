@@ -16,25 +16,25 @@ import { READABLE } from '../../ui/Screen';
 import { Status } from '../../ui/Status';
 import { Text } from '../../ui/Text';
 import { FeelPicker } from './FinishView';
-import { amountText, FEEL_WORDS, movementKey, rename, setText, type StrengthExercise, type StrengthSet, type Workout } from './model';
+import { amountText, doneLines, FEEL_WORDS, inGroups, movementKey, rename, type StrengthExercise, type StrengthSet, type Workout } from './model';
 import { ExerciseName, Figures, RemoveButton } from './parts';
 import { readNumber, readTime } from './entry';
 import { startClock, workoutFigures } from './words';
 import { fromKg, toKg, type WeightUnit } from './weight';
 
-function Sets({ e, unit, first, onOpen }: { e: StrengthExercise; unit: WeightUnit; first: boolean; onOpen: () => void }) {
-  const { colors } = useTheme();
+function Sets({ e, unit, onOpen }: { e: StrengthExercise; unit: WeightUnit; onOpen: () => void }) {
+  const lines = doneLines(e, unit);
   return (
     <Pressable testID={`saved-${e.id}`} accessibilityRole="button" onPress={onOpen} accessibilityHint="Opens its history"
-      accessibilityLabel={`${e.name}${e.equipment ? `, ${e.equipment}` : ''}. ${e.sets.map((s, i) => `Set ${i + 1}, ${setText(e, s, unit)}`).join('. ')}`}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TOUCH, paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: colors.line, opacity: pressed ? 0.6 : 1 })}>
-      <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+      accessibilityLabel={`${e.name}${e.equipment ? `, ${e.equipment}` : ''}. ${lines.length > 1 ? lines.map((t, i) => `Set ${i + 1}, ${t}`).join('. ') : lines[0]}`}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TOUCH, paddingVertical: 10, opacity: pressed ? 0.6 : 1 })}>
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         <ExerciseName of={e} />
         <View style={{ gap: 2 }}>
-          {e.sets.map((s, i) => (
-            <View key={s.id} style={{ flexDirection: 'row', gap: 10 }}>
-              <Text variant="t15" mono numeric tone="muted" style={{ minWidth: 16 }}>{String(i + 1)}</Text>
-              <Text variant="t15" own numeric tone="text2" style={{ flex: 1 }}>{setText(e, s, unit)}</Text>
+          {lines.map((t, i) => (
+            <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
+              {lines.length > 1 ? <Text variant="t15" mono numeric tone="muted" style={{ minWidth: 16 }}>{String(i + 1)}</Text> : null}
+              <Text variant="t15" own numeric tone="text2" style={{ flex: 1 }}>{t}</Text>
             </View>
           ))}
         </View>
@@ -70,7 +70,12 @@ export function SavedView({ w, unit, onOpenExercise, onRepeat, repeatLabel = 'Re
       {w.feel ? <Text testID="saved-feel" variant="t15" tone="text2" style={{ paddingHorizontal: 4 }}>{`Felt ${FEEL_WORDS[w.feel].toLowerCase()}.`}</Text> : null}
       {w.exercises.length ? (
         <Card style={{ paddingVertical: 2, gap: 0 }}>
-          {w.exercises.map((e, i) => <Sets key={e.id} e={e} unit={unit} first={!i} onOpen={() => onOpenExercise(movementKey(e))} />)}
+          {inGroups(w.exercises).map((group, g) => (
+            <View key={group[0].id} style={{ borderTopWidth: g ? 1 : 0, borderTopColor: colors.line }}>
+              {group.length > 1 ? <Text variant="label" style={{ paddingTop: 12 }}>Superset</Text> : null}
+              {group.map((e) => <Sets key={e.id} e={e} unit={unit} onOpen={() => onOpenExercise(movementKey(e))} />)}
+            </View>
+          ))}
         </Card>
       ) : null}
       <View style={{ flexDirection: 'row', gap: 8 }}>

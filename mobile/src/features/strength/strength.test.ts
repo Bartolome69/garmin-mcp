@@ -8,7 +8,7 @@ import type { PlanVM, StepItem } from '../plan/model';
 import { bestLine, exercisesDone, historyOf, lastLine, lastOf, strengthCard } from './history';
 import { loggedFor, withLogged } from './logged';
 import {
-  addExercise, addSet, columnHeads, currentSet, doneCount, inGroups, planScheme, supersetWords, editSet, elapsed, endRest, exerciseFrom, finish, metaParts, moveExercise, placeExercise, dropIndex, setEquipment, movementKey, nudgeRest,
+  addExercise, addSet, columnHeads, currentSet, doneCount, inGroups, planScheme, supersetWords, doneLines, editSet, elapsed, endRest, exerciseFrom, finish, metaParts, moveExercise, placeExercise, dropIndex, setEquipment, movementKey, nudgeRest,
   openSetWords, pause, previousText, removeExercise, removeSet, repeatOf, rename, restLeft, restWords, run, setExerciseRest, setText, startWorkout, swapExercise,
   tickSet, untickSet, type PlannedExercise, type Workout,
 } from './model';
@@ -270,6 +270,13 @@ describe('the plan’s session', () => {
     const swapped = swapExercise(w, w.exercises[3].id, exerciseFrom(ex('Goblet squat'), null));
     expect(supersetWords(swapped, swapped.exercises[2])).toBe('Superset with Goblet squat');
     expect(repeatOf(finish(w, T0 + 9000, null)).exercises[0].superset).toBe('s1');
+  });
+  it('done, it says the same sets once and different ones each', () => {
+    const of = (o: Partial<PlannedExercise>, n = 0) => { const w = begin(ex('A', o)); return doneLines(n ? editSet(w, w.exercises[0].id, w.exercises[0].sets[2].id, { amount: n }).exercises[0] : w.exercises[0], 'kg'); };
+    expect(of({ load: 'each', perSide: true, amount: 8 })).toEqual(['3 × 8 each side · 2 × 20 kg']);
+    expect(of({}, 7)).toEqual(['20 kg × 10', '20 kg × 10', '20 kg × 7']);
+    expect(of({ load: 'body', kg: null, amount: 6 })).toEqual(['3 × 6']);
+    expect(of({ load: 'body', kg: null, amount: 6 }, 5)).toEqual(['6 reps', '6 reps', '5 reps']);
   });
   it('is nothing for a run, and has a time of its own when it has been done before', () => {
     const s = { id: 'g1', title: 'A', type: 'strength' as const, detail: { meta: '', structure: [], legend: [], steps, adjustable: false } };
