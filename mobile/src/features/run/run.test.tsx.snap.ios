@@ -213,7 +213,7 @@ exports[`snapshot: Run Detail easy_run on ios dark: run-easy_run-dark-ios 1`] = 
             }
             testID="coach-note-text"
           >
-            Easy running is getting quicker. Runs like this build your aerobic base without adding fatigue.
+            5 s/km quicker than your easy runs a month ago, with heart rate 5 bpm lower. The easy running is paying off.
           </Text>
         </View>
       </View>
@@ -2249,7 +2249,7 @@ exports[`snapshot: Run Detail missed_session on ios dark: run-missed_session-dar
             }
             testID="coach-note-text"
           >
-            You ran 3 of 4 reps. One session doesn’t change the plan.
+            The reps had slipped from 3:51 to 3:56 by the time you stopped. Don’t make up the missing work another day: pick the plan up at the next run.
           </Text>
         </View>
       </View>
@@ -5027,7 +5027,7 @@ exports[`snapshot: Run Detail no_hr_run on ios dark: run-no_hr_run-dark-ios 1`] 
             }
             testID="coach-note-text"
           >
-            Rep paces within 4 s/km of each other (3:48 to 3:52). Threshold work like this raises the pace you can hold for a long time.
+            Well judged: 3:52 on the first rep and 3:48 on the last. Keep this pace next time.
           </Text>
         </View>
       </View>
@@ -8126,7 +8126,7 @@ exports[`snapshot: Run Detail sharpener_4x1km on ios dark: run-sharpener_4x1km-d
             }
             testID="coach-note-text"
           >
-            Heart rate on rep 4 was 165, 7 bpm above the average of the reps before it. Threshold work like this raises the pace you can hold for a long time.
+            The pace held but cost more by the end: heart rate was 165 on rep 4, up from 156 on rep 1. That’s enough work at this pace, so don’t go quicker next time.
           </Text>
         </View>
       </View>
@@ -11476,7 +11476,7 @@ exports[`snapshot: Run Detail threshold_3x3km on ios dark: run-threshold_3x3km-d
             }
             testID="coach-note-text"
           >
-            Rep paces within 1 s/km of each other (3:52 to 3:53). Threshold work like this raises the pace you can hold for a long time.
+            Well judged: 3:53 on the first rep and 3:52 on the last, with heart rate steady too. Keep this pace next time.
           </Text>
         </View>
       </View>

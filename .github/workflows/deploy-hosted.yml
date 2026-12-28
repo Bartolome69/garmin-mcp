@@ -239,6 +239,7 @@ jobs:
         run: |
           python tests/race_result_test.py
           python tests/run_detail_test.py
+          python tests/run_take_test.py
           python scripts/run_detail_fixtures.py --check
 
       # The phone app's API (/app/api/v1/*) against the demo account, its

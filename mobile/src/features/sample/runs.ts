@@ -39,7 +39,7 @@ export type RawRun = {
 };
 
 const RAW = FIXTURE as unknown as { _anchor: string; cases: Record<string, RawRun> };
-const ANALYSES = DETAILS as unknown as { _anchor: string; cases: Record<string, RunDetail> };
+const ANALYSES = DETAILS as unknown as { _anchor: string; cases: Record<string, RunDetail>; takes: Record<string, string | null> };
 
 const memo = new Map<string, Record<string, RawRun>>();
 
@@ -130,13 +130,16 @@ export function sampleRunDetail(today: string, id: string): RunDetail | null {
   if (details.has(memoKey)) return details.get(memoKey)!;
   const named = /^fixture-(.+)$/.exec(id)?.[1];
   let detail: RunDetail | null = null;
+  let take: string | null | undefined;
   if (named && ANALYSES.cases[named]) {
     detail = ANALYSES.cases[named];
+    take = ANALYSES.takes[named];
   } else if (id === morningId(today)) {
     // This morning's easy run (Today's Done today card): the easy run's analysis, on today.
     const moved = rebase(morningAnalysis(), ANALYSES._anchor, today);
     const when = `${dayDate(today)} · ${MORNING_TIME}`;
     detail = { ...(swap(moved, dayOf(moved.when), dayDate(today)) as RunDetail), when, date: today };
+    take = ANALYSES.takes.easy_run;
   } else {
     const row = sampleRuns(today)[id];
     const key = row ? OPENS_AS[row.type] : undefined;
@@ -144,10 +147,11 @@ export function sampleRunDetail(today: string, id: string): RunDetail | null {
       const moved = rebase(ANALYSES.cases[key], ANALYSES._anchor, today);
       // The day and time the list says, wherever the analysed run was.
       detail = { ...(swap(moved, dayOf(moved.when), dayOf(row.when)) as RunDetail), when: row.when, date: row.date };
+      take = ANALYSES.takes[key];
     }
   }
   if (detail) {
-    detail = { ...detail, coach: { text: `How did my run on ${dayOf(detail.when)} (${detail.name}) go against the plan?`, context: { activity_id: detail.activity_id, date: detail.date } } };
+    detail = { ...detail, take: take ?? undefined, coach: { text: `How did my run on ${dayOf(detail.when)} (${detail.name}) go against the plan?`, context: { activity_id: detail.activity_id, date: detail.date } } };
   }
   details.set(memoKey, detail);
   return detail;

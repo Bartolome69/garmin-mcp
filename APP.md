@@ -829,7 +829,14 @@ were run, recoveries and extra laps as `compact` rows), `insights`,
 `compare`, `easy_trend`, `alignment`, `completion`, `partial_of`, `effect`
 (with `next`, and `short` when the run was under 85% of its session: `text` "8 of 12 km",
 `on` "Heart rate on target", for the status line), `splits`, `has_hr`, `unit` and `pace_unit`, `share_url`,
-`share_text`, `credit`, and `coach` only for people with the Coach.
+`share_text`, `credit`, and, only for people with the Coach, `coach` and `take`.
+
+**The coach's take** (`take`, `run_take.py`) is one string, the line or two under the verdict on Today and on the
+run's page. Both apps draw it as it is. It says one thing the run showed that the verdict and figures don't, with its
+numbers, then what to do about it, tied to the next planned run when that is within two days. By rule, no model call.
+It is absent when there is nothing worth saying, and for one part of a split run, and the app then shows no line.
+Steady runs are read by split, early against late (the first split left out), reps against each other and the
+range. It gives no cause for what a body did and nothing medical. Runs only.
 
 **Rep insights** (`run_view.rep_insights`): only those that apply, at most
 three, each a sentence with its number. Paces are compared as whole seconds

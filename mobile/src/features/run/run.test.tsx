@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { Platform, processColor, StyleSheet } from 'react-native';
 
 import { a11yElements, all, accentButtons, plainNumbers, redMarks, sharedNames, smallTargets, unnamed, type Node } from '../../testing/a11y';
+import DETAILS from './runDetail.fixture.json';
 import { usePersonaWeek } from '../../testing/persona/mocks';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors, sessionType, tones } from '../../theme/calm';
@@ -30,10 +31,11 @@ const os = Platform.OS;
 const CASES = analysedRuns();
 const NAMES = ['sharpener_4x1km', 'threshold_3x3km', 'easy_run', 'missed_session', 'no_hr_run'] as const;
 type Name = (typeof NAMES)[number];
+const TAKES = (DETAILS as unknown as { takes: Record<Name, string> }).takes;
 
 const COACH = (d: RunDetail) => ({ text: `How did my run on ${(d.when ?? '').split(' · ')[0]} (${d.name}) go against the plan?`, context: { activity_id: d.activity_id, date: d.date } });
-/** A fixture as the app gets it; with the Coach on the server adds the run's question. */
-const res = (name: Name, coach = false): RunResponse => ({ id: `fixture-${name}`, detail: coach ? { ...CASES[name], coach: COACH(CASES[name]) } : CASES[name] });
+/** A fixture as the app gets it; with the Coach on the server adds its take and the run's question. */
+const res = (name: Name, coach = false): RunResponse => ({ id: `fixture-${name}`, detail: coach ? { ...CASES[name], take: TAKES[name], coach: COACH(CASES[name]) } : CASES[name] });
 const of = (d: RunDetail, coach = false): RunResponse => ({ id: 'x', detail: coach ? { ...d, coach: COACH(d) } : d });
 
 async function draw(r: RunResponse, { coach = false, } = {}) {
