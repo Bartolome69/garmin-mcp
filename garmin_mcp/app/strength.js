@@ -605,7 +605,7 @@ function session(d) {
 
 /** Plan's Strength card: the last four weeks, the latest workouts, and the way to every exercise. The server sends one week at a time, so only this week's planned sessions are counted. */
 function card(d) {
-  const w = d && d.week && d.week.current ? d.week : null;
+  const w = d && d.week && d.week.current && d.week.days.length ? d.week : null;
   const weeks = w ? [{ start: w.days[0].date, days: w.days.map((day) => ({ date: day.date, sessions: day.sessions.filter((r) => r.colour === "strength" && r.schedule_id && r.state !== "skipped").map((r) => sessionOf({ ...r, date: day.date })) })) }] : [];
   const vm = C.strengthCard(S.saved, { weeks }, H.today(), unit());
   if (!vm) return "";

@@ -235,6 +235,18 @@ const parts = {
     await ctx.close();
   },
 
+  async "a plan week with no days"(browser) {
+    const { ctx, page: p, unexpected } = await open(browser, { scene: "planned" });
+    await p.route("**/app/api/plan*", (r) => r.fulfill({ json: { assistant: "Claude", ask: {}, today: "2026-12-28", block: null,
+      week: { title: "Empty week", range: "28 Dec to 3 Jan", current: true, starts: "2026-12-28", days: [] } } }));
+    await p.evaluate(() => { location.hash = "#/plan"; });
+    await p.reload();
+    await settle(p);
+    check("Plan still opens, with the Strength card", (await has(p, "Empty week")) && await p.locator(".st-card").isVisible(), (await text(p)).slice(0, 300));
+    check("nothing broke", !unexpected.length, unexpected);
+    await ctx.close();
+  },
+
   async "time away, on a computer, in pounds"(browser) {
     const { ctx, page: p, unexpected } = await open(browser, { scene: "mid", hash: "#/strength" });
     check("the rest counts down", await has(p, "0:5"));

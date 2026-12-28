@@ -801,7 +801,10 @@ function repaint() {
   if (dragging || !token.access) return;
   if (drawn && drawn.mine === showing) {
     const y = window.scrollY;
+    // An update that already failed stays failed: drawn again, the bar would start over at "Updating to today".
+    const stopped = !!document.querySelector("#screen > .updating.failed");
     drawn.again();
+    if (stopped) updatingFailed();
     window.scrollTo(0, y);
   } else if (document.body.dataset.screen === "you" && $("screen").querySelector(".back")) route(true);
 }
