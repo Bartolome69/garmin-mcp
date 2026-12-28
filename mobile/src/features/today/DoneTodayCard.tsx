@@ -19,7 +19,7 @@ import { Mark } from '../../ui/Status';
 import { Text } from '../../ui/Text';
 import type { FeelProps } from '../run/RunView';
 import { CoachTake } from './CoachNoteCard';
-import type { DoneToday } from './model';
+import type { DoneOther, DoneToday } from './model';
 
 export function doneLabel(done: DoneToday): string {
   if (done.strength) return `Done today, ${done.time}. ${done.title}, ${done.summary}`;
@@ -73,6 +73,27 @@ export function DoneTodayCard({ done, onOpen, take = null }: { done: DoneToday; 
         <Icon name="chevronRight" size={16} tone="muted" />
       </Pressable>
       <CoachTake text={take.text} onAsk={take.onAsk} feel={take.feel ?? null} style={{ marginLeft: MARK + TEXT_GAP }} />
+    </Card>
+  );
+}
+
+/** A ride, a swim or strength that wasn't planned: the same card with no coach's words. Only strength has a page to open. */
+export function DoneOtherCard({ done, onOpen }: { done: DoneOther; onOpen?: () => void }) {
+  const line = [done.title, done.summary].filter(Boolean).join(' · ');
+  const label = `Done today${done.time ? `, ${done.time}` : ''}. ${line.replace(/ · /g, ', ')}`;
+  const words = (
+    <>
+      <Text variant="label" numeric>{['Done today', done.time].filter(Boolean).join(' · ')}</Text>
+      <Text variant="t15" weight="semibold" numeric>{line}</Text>
+    </>
+  );
+  if (done.sport === 'strength' && onOpen) return <Card variant="row" testID="done-other" onPress={onOpen} label={label} hint="Opens the workout" icon={doneMark(false)}>{words}</Card>;
+  return (
+    <Card testID="done-other">
+      <View accessible accessibilityLabel={label} style={{ flexDirection: 'row', alignItems: 'center', gap: TEXT_GAP }}>
+        {doneMark(false)}
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>{words}</View>
+      </View>
     </Card>
   );
 }
