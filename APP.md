@@ -328,6 +328,26 @@ the crew's page link, or its invite code when the link is off.
 - Crew's grid places a Daash member's run at their usual time of day for
   weekdays or weekends; a run with no usual time fills all three slots.
 
+## The strength logger (Dec 28)
+
+A strength session is logged set by set, in both apps: Start on Today or the session, a workout full screen over
+the tabs, a saved workout, an exercise's history. There is no Progress tab here, so the Strength card, Exercises
+and the history are in Plan; the settings are in You, Training settings.
+
+- **The rules are one set of files**, the native app's (`mobile/src/features/strength/*.ts`). `strength-core.js`
+  is made from them: change them there, then `npm run strength:web` in `mobile/`. CI fails when it is behind.
+- `strength.js` draws the screens and is loaded once someone is signed in. It keeps its state in localStorage
+  (`daash.strength.*`), so it works with no connection.
+- **Sync**: `POST /app/api/strength/sync` (`garmin_mcp/strength_log.py`). Only finished workouts go; the one in
+  progress and the settings stay on the device. The later change wins, a deleted workout stays deleted.
+- "Done" in the plan is drawn from this log. Garmin's calendar, Claude and Coach still see the session as open.
+- **Exercises to add**: the ones done lately, 22 runner staples (`staples.ts`), and on a search Garmin's own list
+  (`catalogueNames.ts`, about 1,100 names made by `scripts/strength_catalogue.py` from what garminconnect ships; CI
+  checks it). It is in the app, so it works offline. A name in none of them is added as typed.
+- **Equipment** (an exercise's menu, or a tap on BW) changes bodyweight to weighted and back. A plan that names no
+  equipment takes the one used last time.
+- Tests: `tests/app_strength_test.js`, `tests/strength_log_test.py`. Screenshots: `scripts/strength_shots.js`.
+
 ## The chat pilot (Nov 27)
 
 A Chat tab that began as a private pilot. Since Dec 4 it is on for every

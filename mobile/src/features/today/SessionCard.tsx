@@ -18,6 +18,8 @@ import { WatchStatus } from '../../ui/session/WatchStatus';
 import { distance, unitName } from '../../domain/units';
 import { useUnits } from '../../ui/useUnits';
 import { Text } from '../../ui/Text';
+import { PlannedLines } from '../strength/cards';
+import type { PlannedExercise } from '../strength/model';
 import { nextLabel, type TodaySession } from './model';
 import { onWhat, sourceName } from '../source';
 
@@ -37,7 +39,7 @@ function Stat({ value, unit, caption, testID }: { value: string; unit: string; c
 /** A km figure in the runner's unit (3.7 for 6 km on miles), without its unit. */
 const kmText = (km: number) => { const d = distance(km); return Number.isInteger(d) ? String(d) : d.toFixed(1); };
 
-export function SessionCard({ session, today, brand = true, stack = false, prominent = false, failed = null, onOpen, onShare, onOptions, onMove, onRetry, onDismissFailed }: {
+export function SessionCard({ session, today, brand = true, stack = false, prominent = false, failed = null, strength = null, onOpen, onShare, onOptions, onMove, onRetry, onDismissFailed }: {
   session: TodaySession;
   /** The device's date (ISO): the label says Today, Tomorrow or the weekday from it. */
   today: string;
@@ -49,6 +51,8 @@ export function SessionCard({ session, today, brand = true, stack = false, promi
   prominent?: boolean;
   /** A Not feeling 100% change Garmin refused: what it was ("Lighter run"). */
   failed?: { label: string } | null;
+  /** A strength session (features/strength): what is in it, and Start, which is today's main action. The watch and Move are left to the session's own screen. */
+  strength?: { about: string; exercises: PlannedExercise[]; onStart?: () => void } | null;
   onOpen: () => void;
   onShare?: () => void;
   /** Not feeling 100%; absent when the server doesn't offer it, and then there is no button. */
@@ -69,8 +73,12 @@ export function SessionCard({ session, today, brand = true, stack = false, promi
         <View testID="next-line" style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 6, rowGap: 4, flex: 1, minWidth: 0 }}>
           <Text variant="label" testID="next-label">{nextLabel(session, today)}</Text>
           {/* The dot is for the eye: a screen reader goes from the label to the watch status. */}
-          <Text variant="label" tone="muted" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">·</Text>
-          <View style={{ flexShrink: 1 }}><WatchStatus state={session.watch.state} at={session.watch.at} /></View>
+          {strength ? null : (
+            <>
+              <Text variant="label" tone="muted" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">·</Text>
+              <View style={{ flexShrink: 1 }}><WatchStatus state={session.watch.state} at={session.watch.at} /></View>
+            </>
+          )}
         </View>
         {onShare ? (
           <IconButton icon="share" variant="share" label="Share this session" testID="share-run"
@@ -86,7 +94,7 @@ export function SessionCard({ session, today, brand = true, stack = false, promi
           <Icon name="chevronRight" size={20} tone="muted" />
         </Pressable>
       </View>
-      {hasKm || hasMin ? (
+      {strength ? <Text testID="strength-about" variant="t15" own numeric tone="text2">{`${strength.about} · no watch needed`}</Text> : hasKm || hasMin ? (
         <View testID="session-stats" style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 8, columnGap: 16 }}>
           {hasKm ? <Stat testID="session-km" value={kmText(session.km!)} unit={unitName()} caption="Total" /> : null}
           {hasMin ? <Stat testID="session-minutes" value={`~${Math.round(session.minutes!)}`} unit="min" caption="Time" /> : null}
@@ -95,11 +103,12 @@ export function SessionCard({ session, today, brand = true, stack = false, promi
         // An older server: its one line of numbers, as sent.
         <Text variant="t12" tone="muted" numeric testID="session-meta">{session.meta}</Text>
       )}
-      <WorkoutBar segments={structureSegments(session.structure, session.type)} label={session.legend.join(', ')}
-        caption={hasKm ? `${kmText(session.km!)} ${unitName()}` : undefined} />
+      {strength ? <PlannedLines exercises={strength.exercises} /> : <WorkoutBar segments={structureSegments(session.structure, session.type)} label={session.legend.join(', ')}
+        caption={hasKm ? `${kmText(session.km!)} ${unitName()}` : undefined} />}
       <View style={{ gap: 8 }}>
-        <Button label="See the session" kind="inverse" brand={brand} onPress={onOpen} />
-        {onOptions || onMove ? (
+        {strength?.onStart ? <Button label="Start workout" kind="primary" brand={brand} onPress={strength.onStart} /> : null}
+        <Button label="See the session" kind={strength?.onStart ? 'secondary' : 'inverse'} brand={brand} onPress={onOpen} />
+        {onOptions || (onMove && !strength) ? (
           <View style={{ flexDirection: stack ? 'column' : 'row', gap: 8 }}>
             {onOptions ? (
               <Button label="Not feeling 100%" small full={!stack} icon={prominent ? 'warning' : undefined}
@@ -107,7 +116,7 @@ export function SessionCard({ session, today, brand = true, stack = false, promi
                 style={stack && !prominent ? undefined : { ...(stack ? null : { flexGrow: 1.6 }), ...(prominent ? { borderColor: colors.warn } : null) }}
                 onPress={onOptions} />
             ) : null}
-            {onMove ? <Button label="Move" small full={!stack} onPress={onMove} /> : null}
+            {onMove && !strength ? <Button label="Move" small full={!stack} onPress={onMove} /> : null}
           </View>
         ) : null}
       </View>

@@ -3,9 +3,10 @@
 import { localToday } from '../../../data/today';
 import { useConnections } from '../../../features/connections/ConnectionsProvider';
 import { TrainingRows } from '../../../features/connections/YouView';
+import { StrengthSettingsRows } from '../../../features/strength/SettingsRows';
 import { Page } from '../../../features/settings/SettingsViews';
 
 export default function YouTraining() {
   const { vm } = useConnections();
-  return <Page testID="training"><TrainingRows training={vm?.training} today={localToday()} /></Page>;
+  return <Page testID="training"><TrainingRows training={vm?.training} today={localToday()} /><StrengthSettingsRows /></Page>;
 }

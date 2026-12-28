@@ -10,6 +10,7 @@ import { layout } from '../../theme/calm';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button } from '../../ui/Button';
 import { Text } from '../../ui/Text';
+import { useBottomBar } from '../../ui/safeArea';
 import { BlockView } from './BlockView';
 import type { PlanVM } from './model';
 import type { Pending } from './PlanProvider';
@@ -47,7 +48,7 @@ export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, brand
   // No provider (a unit test): no inset. Plan's scroll view is not inset by iOS either, so the top inset is used on both.
   const insets = useContext(SafeAreaInsetsContext);
   const top = insets?.top ?? 0;
-  const bottom = os === 'ios' ? 0 : insets?.bottom ?? 0;
+  const bottom = (os === 'ios' ? 0 : insets?.bottom ?? 0) + useBottomBar();
   const [dragging, setDragging] = useState(false);
   const deciding = pending?.kind === 'warn';
   // The plan in one object, when the payload has it (an older server's doesn't).

@@ -8,6 +8,7 @@ import { track } from '../../../analytics/analytics';
 import { deleteAccount } from '../../../api/session';
 import { useDb } from '../../../db/DbContext';
 import { PrivacyView } from '../../../features/settings/SettingsViews';
+import { useStrength } from '../../../features/strength/StrengthProvider';
 import { useWatch } from '../../../features/watch/WatchProvider';
 import { useFlags } from '../../../flags/FlagsProvider';
 
@@ -16,6 +17,7 @@ export default function YouPrivacy() {
   const router = useRouter();
   const watch = useWatch();
   const flags = useFlags();
+  const strength = useStrength();
   const remove = async () => {
     try {
       await deleteAccount(db);
@@ -25,6 +27,7 @@ export default function YouPrivacy() {
     }
     watch.reset();
     flags.reset();
+    await strength.reset();
     if (router.canDismiss()) router.dismissAll();
     router.replace('/onboarding');
   };

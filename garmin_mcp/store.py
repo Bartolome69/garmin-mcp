@@ -523,6 +523,23 @@ CREATE TABLE IF NOT EXISTS native_prefs (
 );
 """
 
+# The strength log (Dec 28, strength_log.py): finished strength workouts, logged set by set in either
+# app, one row each, so both apps show the same ones. The workout is encrypted like a coach note;
+# a deleted one keeps its row with nothing in it, so the other device hears of it. `rev` numbers a
+# person's changes in order, `at` is when the device made the change (ms). Keyed and deleted like
+# native_prefs (forget_native).
+STRENGTH_SCHEMA = """
+CREATE TABLE IF NOT EXISTS strength_log (
+    person      TEXT NOT NULL,
+    id          TEXT NOT NULL,
+    rev         INTEGER NOT NULL,
+    at          INTEGER NOT NULL,
+    data_enc    BLOB,
+    PRIMARY KEY (person, id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS strength_log_rev ON strength_log (person, rev);
+"""
+
 # Everyone who has ever connected, one row a person, kept when they disconnect
 # (Nov 13), for the front page's count. Keyed like watch_sends. A trigger fills
 # it on every new users row, whichever sign-in made it.
@@ -794,7 +811,8 @@ def _make_schema(conn: sqlite3.Connection) -> None:
                    RACE_PROMPT_SCHEMA, PUSH_SCHEMA, WATCH_SCHEMA, APP_PUSH_SCHEMA, SUPPORT_SCHEMA, SUPPORTER_SCHEMA, PRO_SCHEMA,
                    PLAN_CHOICE_SCHEMA, EMAIL_SENDS_SCHEMA, USAGE_WEEKS_SCHEMA, WEEKLY_SKIPS_SCHEMA,
                    OAUTH_RETIRED_SCHEMA, CUT_OFF_SCHEMA, PROVIDER_SCHEMA, CHAT_SCHEMA, NATIVE_SCHEMA,
-                   HEARD_SCHEMA, WELCOME_SCHEMA, FEEDBACK_SCHEMA, COACH_NOTES_SCHEMA, RUN_FEEL_SCHEMA):
+                   HEARD_SCHEMA, WELCOME_SCHEMA, FEEDBACK_SCHEMA, COACH_NOTES_SCHEMA, RUN_FEEL_SCHEMA,
+                   STRENGTH_SCHEMA):
         conn.executescript(script)
     for statement in MIGRATIONS:
         try:
@@ -4031,14 +4049,59 @@ def save_native_prefs(person: str, data: dict[str, Any]) -> bool:
 
 
 def forget_native(*people: str | None) -> None:
-    """Everything the native app kept for someone, when they delete their account."""
+    """Everything the native app kept for someone, and both apps' strength log, when they delete their account."""
     people_ = [p for p in people if p]
     if not people_:
         return
     marks = ",".join("?" * len(people_))
     with _connect() as conn:
-        for table in ("native_plans", "native_watch_ops", "native_prefs"):
+        for table in ("native_plans", "native_watch_ops", "native_prefs", "strength_log"):
             conn.execute(f"DELETE FROM {table} WHERE person IN ({marks})", people_)
+
+
+def sync_strength(person: str, since: int, changes: list[tuple[str, int, str | None]], page: int, most: int) -> dict[str, Any]:
+    """Keep these changes (id, at, JSON or None for a delete) and return what changed after `since`:
+    {rev, more, workouts, deleted, refused}. The later change of a workout stays and a deleted one stays deleted.
+    One that loses is answered with what is kept, however old, so the device that sent it catches up."""
+    lost: list[str] = []
+    refused: list[str] = []
+    with _connect() as conn:
+        if changes:
+            # The write lock first: two devices at once must not take the same number.
+            conn.execute("BEGIN IMMEDIATE")
+            rev = conn.execute("SELECT COALESCE(MAX(rev), 0) FROM strength_log WHERE person = ?", (person,)).fetchone()[0]
+            count = conn.execute("SELECT COUNT(*) FROM strength_log WHERE person = ?", (person,)).fetchone()[0]
+            for wid, at, data in changes:
+                kept = conn.execute("SELECT at, data_enc FROM strength_log WHERE person = ? AND id = ?", (person, wid)).fetchone()
+                if kept is None:
+                    if count >= most:
+                        refused.append(wid)
+                        continue
+                    count += 1
+                elif data is not None and (kept[1] is None or kept[0] >= at):
+                    # The same change sent again is not a loss, but its answer is the same: what is kept.
+                    lost.append(wid)
+                    continue
+                elif data is None and kept[1] is None:
+                    continue
+                rev += 1
+                conn.execute("INSERT INTO strength_log (person, id, rev, at, data_enc) VALUES (?, ?, ?, ?, ?) "
+                             "ON CONFLICT (person, id) DO UPDATE SET rev = excluded.rev, at = excluded.at, data_enc = excluded.data_enc",
+                             (person, wid, rev, at, _seal(data)))
+        rows = conn.execute("SELECT id, rev, at, data_enc FROM strength_log WHERE person = ? AND rev > ? ORDER BY rev LIMIT ?",
+                            (person, int(since), page + 1)).fetchall()
+        more, rows = len(rows) > page, rows[:page]
+        seen = {r[0] for r in rows}
+        behind = [conn.execute("SELECT id, rev, at, data_enc FROM strength_log WHERE person = ? AND id = ?", (person, wid)).fetchone()
+                  for wid in dict.fromkeys(lost) if wid not in seen]
+    workouts, deleted = [], []
+    for wid, _rev, at, blob in rows + behind:
+        text = _open(blob)
+        if blob is None:
+            deleted.append(wid)
+        elif text is not None:
+            workouts.append({"id": wid, "at": at, "workout": json.loads(text)})
+    return {"rev": rows[-1][1] if rows else int(since), "more": more, "workouts": workouts, "deleted": deleted, "refused": refused}
 
 
 # Dec 13: store calls from async code get threads of their own, at most

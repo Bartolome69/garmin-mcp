@@ -859,6 +859,9 @@ async def today_payload() -> dict[str, Any]:
             "easier": _easier_state(workout),
             "not_100": not_100_offer(nxt["date"], nxt.get("type"), nxt.get("status"), today, ready),
         }
+        if nxt.get("type") == "strength":
+            # Dec 28: what is in it, for the strength logger's Start on Today.
+            card["strength"] = _strength_steps(training_plan.session_card(plan, nxt["date"], today.isoformat(), workout).get("steps")) if workout else []
     try:
         crew_week = _crew_week(today)
     except Exception:  # noqa: BLE001 - the crew never stops the morning glance
@@ -917,6 +920,13 @@ async def _session_parts(day: str, schedule_id: int | None = None):
     chosen = next((s for s in on_day if schedule_id and s.get("schedule_id") == schedule_id), lead)
     workout = await _workout((chosen or {}).get("workout_id"))
     return plan, chosen, on_day, workout, None
+
+
+def _strength_steps(steps: Any) -> list[dict[str, Any]]:
+    """A strength session's steps as the native app reads them (native._step_rows), so one reader serves both apps."""
+    from . import native
+
+    return native._step_rows({"format": "card", "steps": steps or []}, None)
 
 
 async def session_payload(day: str, schedule_id: int | None = None) -> dict[str, Any]:
@@ -978,6 +988,8 @@ async def session_payload(day: str, schedule_id: int | None = None) -> dict[str,
         "segments": _segments(card.get("segments"), kind),
         "structure_title": "Exercises" if kind == "strength" else "Structure",
         "steps": _step_rows(card.get("steps"), kind),
+        # Dec 28: the same steps as the phone app gets them, which the strength logger reads its exercises from.
+        "strength": _strength_steps(card.get("steps")) if kind == "strength" else None,
         "readiness": ready,
         "watch": (ICU_WATCH_CHANGED if (easier_state or {}).get("applied") else ICU_WATCH) if on_icu else {
             "head": "On your watch",
@@ -3200,12 +3212,16 @@ def _safe(handler):
     return answered
 
 
+# The app's own files, fetched by their build's address (sw.js keeps the same ones on the phone).
+BUILD_FILES = ("app.js", "app.css", "strength.js", "strength-core.js")
+
+
 def _build() -> str:
     """The app's build: a short fingerprint of its script and styles. The page
     loads them by it, and every API answer carries it, so an app left open
     across a deploy knows to reload (Nov 15)."""
     digest = hashlib.sha256()
-    for name in ("app.js", "app.css"):
+    for name in BUILD_FILES:
         try:
             digest.update((APP_DIR / name).read_bytes())
         except OSError:
@@ -5261,6 +5277,8 @@ from . import provider_routes  # noqa: E402,F401
 # The native app's API (/app/api/v1/*), registered before the web app's own
 # files below so its routes match first; see native.py.
 from . import native  # noqa: E402,F401
+# The strength log both apps keep their workouts in (Dec 28).
+from . import strength_log  # noqa: E402,F401
 
 
 # The web app's own files, registered last so the API's routes match first.
@@ -5295,7 +5313,7 @@ def _file(path: str, version: str | None = None) -> Response:
     if APP_DIR not in target.parents and target != APP_DIR or not target.is_file():
         target = APP_DIR / "index.html"
     headers = {"Cache-Control": "no-cache"}
-    if target.name in ("app.js", "app.css") and version and version == APP_BUILD:
+    if target.name in BUILD_FILES and version and version == APP_BUILD:
         # Only this build's address: an older page asking for its own build
         # gets today's file, and that must not be kept under the old name.
         headers["Cache-Control"] = FOREVER

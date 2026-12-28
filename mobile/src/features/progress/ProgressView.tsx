@@ -12,7 +12,7 @@
 // Every number is the server's or computed from its numbers (model.ts); a section without data is left
 // out, and the screen with nothing says so in one line. No primary action here: nothing takes the accent
 // but the chart's "now" marks.
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 
@@ -62,8 +62,10 @@ const Divider = () => {
   return <View style={{ height: 1, backgroundColor: colors.line }} />;
 };
 
-export function ProgressView({ vm, open = null, actions = {}, confidence = null }: {
+export function ProgressView({ vm, open = null, actions = {}, confidence = null, strength = null }: {
   vm: ProgressVM; open?: ProgressOpen; actions?: ProgressActions; confidence?: ConfidenceAnswer | null;
+  /** The Strength card, for a runner who has logged a workout (strength/cards.tsx). */
+  strength?: ReactNode;
 }) {
   const first = !!vm.sync;
   return (
@@ -79,7 +81,7 @@ export function ProgressView({ vm, open = null, actions = {}, confidence = null 
         ) : null}
       </View>
 
-      {vm.empty ? (
+      {vm.empty && !strength ? (
         <Card testID="progress-empty"><Text variant="t15" tone="text2">{EMPTY_WORDS}</Text></Card>
       ) : null}
 
@@ -94,6 +96,7 @@ export function ProgressView({ vm, open = null, actions = {}, confidence = null 
 
       {vm.fitness ? <FitnessCard f={vm.fitness} first={first} open={open} /> : null}
       {vm.volume ? <VolumeCard v={vm.volume} open={!!open} onTrim={actions.trim} onAsk={actions.askWeek} /> : null}
+      {strength}
       {vm.load ? <LoadCard l={vm.load} /> : null}
       {vm.records.length ? <Records rows={vm.records} /> : null}
     </Screen>

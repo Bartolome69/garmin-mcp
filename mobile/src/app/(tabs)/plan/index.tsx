@@ -74,7 +74,7 @@ export default function PlanScreen() {
         moveAnyway: plan.confirmPending,
         keep: plan.clearPending,
         life: () => router.push('/plan/life'),
-        newWorkout: () => router.push('/plan/builder'),
+        newWorkout: () => router.push('/plan/new'),
         // Week's primary and Block's coach line; only with the coach on.
         askCoach: flags.coach_enabled ? () => router.push({ pathname: '/coach', params: { draft: 'About my plan this week: ', entry: 'plan' } }) : undefined,
         // A pull asks the server for Garmin's latest, not its cached copy.

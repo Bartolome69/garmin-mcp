@@ -2,7 +2,7 @@
 // the status bar sits over the top of the app and the gesture bar under its foot. Read from
 // react-native-safe-area-context, never a fixed number. iOS insets a scroll view itself
 // (contentInsetAdjustmentBehavior), so its padding stays 0 there; the status bar's scrim is drawn on both.
-import { useContext } from 'react';
+import { createContext, useContext } from 'react';
 import { Platform, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
@@ -16,6 +16,10 @@ export type ScreenInsets = {
   /** Android's pull-to-refresh spinner (progressViewOffset): drawn under the status bar, not behind it. */
   refresh: number;
 };
+
+/** The height of a bar laid over the foot of every tab (the minimised workout), 0 without one: a tab's scroll view ends that much lower down. */
+export const BottomBarContext = createContext(0);
+export const useBottomBar = (): number => useContext(BottomBarContext);
 
 /** The screen's insets. No provider (a unit test): none. */
 export function useScreenInsets(os: string = Platform.OS): ScreenInsets {

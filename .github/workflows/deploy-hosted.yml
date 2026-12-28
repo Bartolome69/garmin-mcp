@@ -251,6 +251,9 @@ jobs:
           python tests/goal_confidence_test.py
           python tests/native_api_test.py
           python tests/native_week_extras_test.py
+          python tests/strength_log_test.py
+          # The strength logger's exercise search is the list garminconnect ships.
+          python scripts/strength_catalogue.py --check
 
       # The plan card and the share page drawn in a real browser, the way a
       # chat draws them: a progress answer, an opened run's laps, sharing a run.
@@ -278,6 +281,8 @@ jobs:
           node tests/app_run_take_test.js
           node tests/app_not100_test.js
           node tests/app_purpose_test.js
+          # Dec 28: the strength logger, from Start to saved, offline, on two devices and signing out.
+          node tests/app_strength_test.js
           node tests/app_confidence_test.js
           node tests/app_plan_start_test.js
           node tests/app_run_extra_test.js

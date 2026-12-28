@@ -22,6 +22,7 @@ export const colors = {
   redSoftLine: '#6B3530',
 
   good: '#8CC08F',       // easy: on plan, done (always with a check)
+  goodTint: '#22352A',   // a done set's row in a strength workout: always with the check
   warn: '#E8C35F',       // amber: short or missed (always with an arrow or !)
   over: '#E8A15F',       // hard: over plan (always with an arrow)
   danger: '#FF6B66',     // destructive text only
