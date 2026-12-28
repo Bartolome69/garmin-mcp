@@ -1,6 +1,6 @@
-// Pick an exercise (design WF07): what was done lately first, then what runners do most, and a search over both. A name
-// that isn't listed can be added as typed; the server's full list isn't open to the app yet.
-import { useState } from 'react';
+// Pick an exercise (design WF07): what was done lately first, then what runners do most. A search
+// also looks through Garmin's exercise list (catalogue.ts), and a name in none of them can be added as typed.
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 
 import { layout } from '../../theme/calm';
@@ -11,6 +11,7 @@ import { Icon } from '../../ui/Icon';
 import { useScreenInsets } from '../../ui/safeArea';
 import { READABLE } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
+import { CATALOGUE_SHOWN, isAmong, plannedListed, searchCatalogue } from './catalogue';
 import { exercisesDone, lastLine } from './history';
 import { movementKey, repeatOf, type Movement, type PlannedExercise, type Workout } from './model';
 import { ExerciseName } from './parts';
@@ -43,9 +44,11 @@ export function AddExerciseView({ saved, swapping, onPick }: { saved: Workout[];
   const known = new Set(exercisesDone(saved).map((x) => x.key));
   const shown = new Set(recent.map((x) => x.key));
   const staples = STAPLES.filter((s) => !shown.has(movementKey(s)) && (typed ? matches(typed, s) : !known.has(movementKey(s)))).slice(0, typed ? undefined : SHOWN_STAPLES);
+  // What was done, under any name on the list above, isn't offered twice.
+  const more = useMemo(() => searchCatalogue(typed, new Set(exercisesDone(saved).map((x) => x.key))), [typed, saved]);
   const verb = swapping ? 'Swap to' : 'Add';
   const own = typed ? movementFor(typed) : null;
-  const isListed = !!own && [...done.map((x) => x.key), ...STAPLES.map(movementKey)].includes(movementKey(own));
+  const isListed = !!own && isAmong(typed, [...done.map((x) => x.movement), ...STAPLES, ...more.found]);
   const group = (children: React.ReactNode) => <View style={{ paddingHorizontal: layout.cardPadding, borderRadius: layout.cardRadius, borderWidth: layout.cardBorder, borderColor: colors.line, backgroundColor: colors.surface }}>{children}</View>;
   return (
     <ScrollView testID="add-exercise" keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
@@ -69,6 +72,13 @@ export function AddExerciseView({ saved, swapping, onPick }: { saved: Workout[];
         <>
           <Text variant="label" accessibilityRole="header">Runner staples</Text>
           {group(staples.map((s, i) => <Row key={movementKey(s)} first={!i} m={s} verb={verb} sub={s.group} onPress={() => onPick(plannedStaple(s))} />))}
+        </>
+      ) : null}
+      {more.found.length ? (
+        <>
+          <Text variant="label" accessibilityRole="header">More exercises</Text>
+          {group(more.found.map((m, i) => <Row key={movementKey(m)} first={!i} m={m} verb={verb} sub={m.group} onPress={() => onPick(plannedListed(m))} />))}
+          {more.total > more.found.length ? <Text testID="more-exercises" variant="t15" tone="muted">{`${CATALOGUE_SHOWN} of ${more.total}. Type another word to narrow it down.`}</Text> : null}
         </>
       ) : null}
       {own && !isListed ? (

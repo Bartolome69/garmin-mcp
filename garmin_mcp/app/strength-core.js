@@ -115,6 +115,131 @@ function dayDate(iso) {
 }
 },
 
+// -- mobile/src/features/strength/catalogue.ts
+"features/strength/catalogue"(exports) {
+exports.plannedListed = exports.CATALOGUE_SHOWN = exports.catalogueSize = void 0;
+exports.searchCatalogue = searchCatalogue;
+exports.isAmong = isAmong;
+// The search beyond the staples: Garmin's exercise list (catalogueNames.ts), read into exercises the first time it is
+// searched. It is in the app, so it works in a gym with no signal.
+const catalogueNames_1 = use("features/strength/catalogueNames");
+const model_1 = use("features/strength/model");
+const staples_1 = use("features/strength/staples");
+const HOLD = /\b(planks?|holds?|stretch|pose|L sit|wall squat|static|isometric)\b/i;
+/** A plank that moves is counted in reps. */
+const MOVES = /\b(taps?|jacks?|rows?|press|push-ups?|raises?|reach|twists?|crunch|climbers?|kicks?|lifts?|pikes?|rotations?|roll|lunge|jumps?|tucks?|touch|drag|walk|crawl|knees?|dips?|curls?|squeeze|hop|swing|extension|slides?|thrusts?|to)\b/i;
+let all = null;
+function listed() {
+    if (all)
+        return all;
+    // By name whatever its ending: Garmin has both "Squat" and "Squats" with a band.
+    const same = (m) => `${(0, staples_1.foldName)(m.name)}|${m.equipment ?? ''}`;
+    const seen = new Set(staples_1.STAPLES.map(same));
+    // "Back squats" is the staple "Back squat", said again.
+    const staples = new Set(staples_1.STAPLES.map((s) => (0, staples_1.foldName)(s.name)));
+    all = [];
+    for (const [group, body, weight] of catalogueNames_1.CATALOGUE_NAMES) {
+        for (const [names, bare] of [[body, true], [weight, false]])
+            for (const name of names.split('|')) {
+                if (!name || staples.has((0, staples_1.foldName)(name)))
+                    continue;
+                const timed = HOLD.test(name) && !MOVES.test(name.replace(HOLD, ''));
+                const read = (0, staples_1.movementFor)(name, { timed }), m = { ...read, group };
+                if (!read.equipment && bare) {
+                    m.equipment = 'bodyweight';
+                    m.load = 'body';
+                }
+                if (!bare && read.equipment === 'bodyweight') {
+                    m.equipment = null;
+                    m.load = 'weight';
+                }
+                const key = same(m);
+                if (seen.has(key))
+                    continue;
+                seen.add(key);
+                all.push({ m, have: (0, staples_1.foldName)([m.name, m.equipment, group].filter(Boolean).join(' ')).split(' '), said: (0, staples_1.foldName)(m.name) });
+            }
+    }
+    return all;
+}
+const catalogueSize = () => listed().length;
+exports.catalogueSize = catalogueSize;
+/** What the search shows at once; a longer answer says how many there are. */
+exports.CATALOGUE_SHOWN = 30;
+/** The exercises for some typed words, those that begin with them first, then the shorter names. */
+function searchCatalogue(query, without = new Set()) {
+    const words = (0, staples_1.queryWords)(query);
+    if (!words.length)
+        return { found: [], total: 0 };
+    const start = words.join(' ');
+    const rank = (x) => (x.said.startsWith(start) ? 0 : words.every((w) => x.said.split(' ').some((h) => h.startsWith(w))) ? 1 : 2);
+    const hits = listed().filter((x) => (0, staples_1.matchesWords)(words, x.have) && !without.has((0, model_1.movementKey)(x.m)))
+        .map((x) => ({ x, r: rank(x) })).sort((a, b) => a.r - b.r || a.x.said.split(' ').length - b.x.said.split(' ').length || a.x.said.localeCompare(b.x.said));
+    return { found: hits.slice(0, exports.CATALOGUE_SHOWN).map((h) => h.x.m), total: hits.length };
+}
+/** Whether what was typed is one of these already, so it isn't offered as the runner's own too: by name, where it names no equipment. */
+function isAmong(typed, list) {
+    const own = (0, staples_1.movementFor)(typed), name = (0, staples_1.foldName)(own.name), any = !(0, staples_1.saysEquipment)(typed);
+    return list.some((m) => (0, staples_1.foldName)(m.name) === name && (any || m.equipment === own.equipment));
+}
+const plannedListed = (m) => {
+    const { group: _group, ...rest } = m;
+    return { ...rest, sets: 3, amount: m.measure === 'time' ? 30 : 10, kg: null, rest: null, note: null };
+};
+exports.plannedListed = plannedListed;
+},
+
+// -- mobile/src/features/strength/catalogueNames.ts
+"features/strength/catalogueNames"(exports) {
+exports.CATALOGUE_NAMES = void 0;
+// Made by scripts/strength_catalogue.py from the exercise list garminconnect ships (MIT). Don't edit it here.
+/** Muscle group or kind, the names done with the body alone, the names done with a weight. */
+exports.CATALOGUE_NAMES = [
+    ['Legs',
+        'Back squats|Balancing squat|Bench squat with rotational chop|Box step squat|Curtsy lunge|Elevated single-leg squat|Figure four squats|Lunge|Lunge matrix|Partial single-leg squat|Pistol squat|Plié slides|Plié squat|Prisoner squat|Reverse lunge with reach back|Reverse lunge with twist and overhead reach|Reverse sliding box lunge|Reverse sliding lunge|Runner\'s lunge to balance|Shifting side lunge|Side and crossover lunge|Side lunge|Side lunge and press|Side lunge jump off|Side lunge sweep|Side lunge to crossover tap|Side-to-Side lunge chops|Siff jump lunge|Single-leg bench get-up|Single-leg bench squat|Single-leg squat on Swiss ball|Sliding lateral lunge|Squat|Staggered squat|Step-up|Sumo squat slide-in|Sumo squat to stand|Sumo squat with rotation|Uneven squat|Walking lunge',
+        'Air squat|Alternating barbell forward lunge|Alternating box dumbbell step-ups|Alternating dumbbell lunge|Alternating dumbbell lunge with reach|American swing|Back squat with body bar|Back-foot elevated dumbbell split squat|Barbell Bulgarian split squat|Barbell Siff squat|Barbell back squat|Barbell box lunge|Barbell box squat|Barbell crossover lunge|Barbell front split squat|Barbell front squat|Barbell hack squat|Barbell hang squat snatch|Barbell lateral step-up|Barbell lunge|Barbell quarter squat|Barbell reverse lunge|Barbell side lunge|Barbell split squat|Barbell squat snatch|Barbell squat with heels raised|Barbell step-over|Barbell step-up|Body-weight wall squat|Braced squat|Core control rear lunge|Crossed-arm barbell front squat|Crossover dumbbell step-up|Diagonal lunge|Drop lunge|Dumbbell Bulgarian split squat|Dumbbell box lunge|Dumbbell crossover lunge|Dumbbell diagonal lunge|Dumbbell front squat|Dumbbell lunge|Dumbbell lunge and rotation|Dumbbell overhead Bulgarian split squat|Dumbbell overhead squat single-arm|Dumbbell overhead walking lunge|Dumbbell reverse lunge|Dumbbell reverse lunge to high knee and press|Dumbbell side lunge|Dumbbell split squat|Dumbbell squat|Dumbbell squat clean|Dumbbell squat snatch|Dumbbell step-over|Dumbbell step-up|Dumbbell thrusters|Elevated front-foot barbell split squat|Elevated front-foot dumbbell split squat|Goblet squat|Gunslinger lunge|Kettlebell squat|Kettlebell swing overhead|Kettlebell swing with flip to squat|Lateral dumbbell step-up|Lawnmower lunge|Leg press|Low lunge with isometric adduction|Low side-to-side lunge|Lunge with arm reach|Lunge with diagonal reach|Lunge with side bend|Medicine ball squat|Offset dumbbell lunge|Offset dumbbell reverse lunge|One-legged squat|Overhead Bulgarian split squat|Overhead barbell squat|Overhead dumbbell lunge|Overhead dumbbell reverse lunge|Overhead dumbbell split squat|Overhead dumbbell squat|Overhead lunge|Overhead lunge with rotation|Overhead squat|Reverse barbell box lunge|Reverse box lunge|Reverse dumbbell box lunge|Reverse dumbbell crossover lunge|Reverse dumbbell diagonal lunge|Scissor power switch|Single-arm reverse lunge and press|Squat and side kick|Squat jumps in n\' out|Squats with band|Suitcase squats|Sumo squat|Sumo squat to high pull|Swiss ball body-weight wall squat|Thrusters|Waist-slimming squat|Walking barbell lunge|Walking dumbbell lunge|Wall ball|Wall ball squat and press|Weighted Swiss ball wall squat|Weighted wall squat|Wide-grip overhead barbell split squat|Wide-stance barbell squat|Wide-stance goblet squat|Zercher squat'],
+    ['Lower leg',
+        '3-way calf raise|3-way single-leg calf raise|3-way weighted calf raise|3-way weighted single-leg calf raise|Calf raise|Donkey calf raise|Seated calf raise|Seated dumbbell toe raise|Single-leg bent-knee calf raise|Single-leg decline push-up|Single-leg donkey calf raise|Single-leg hip raise with knee hold|Single-leg standing calf raise|Single-leg standing dumbbell calf raise|Standing barbell calf raise|Standing calf raise|Standing dumbbell calf raise',
+        ''],
+    ['Back of legs',
+        '',
+        'Band good morning|Bar good morning|Barbell deadlift|Barbell straight-leg deadlift|Deadlift|Dumbbell deadlift|Dumbbell single-leg deadlift to row|Dumbbell straight-leg deadlift|Good morning|Hip swing|Kettlebell deadlift|Kettlebell floor to shelf|Kettlebell sumo deadlift|Leg curl|One-arm one-leg deadlift|One-arm swing|Rack pull|Romanian deadlift|Rotational dumbbell straight-leg deadlift|Seated barbell good morning|Single-arm deadlift|Single-arm dumbbell swing|Single-arm kettlebell swing|Single-leg RDL circuit|Single-leg Romanian deadlift circuit|Single-leg Romanian deadlift with dumbbell|Single-leg barbell deadlift|Single-leg barbell good morning|Single-leg barbell straight-leg deadlift|Single-leg deadlift with barbell|Single-leg sliding leg curl|Sliding leg curl|Split barbell good morning|Split-stance extension|Staggered-stance good morning|Step-out swing|Straight-leg deadlift|Sumo deadlift|Sumo deadlift high pull|Swiss ball hip raise and leg curl|Trap-bar deadlift|Wide-grip barbell deadlift|Zercher good morning'],
+    ['Hips',
+        'Band side-lying leg raise|Barbell hip thrust on floor|Barbell hip thrust with bench|Bent-knee Swiss ball reverse hip raise|Bridge with leg extension|Clam bridge|Dead bug|External hip raise|Fire hydrant kicks|Front kick tabletop|Hip circles|Hip extension and cross|Hip raise|Hip raise with feet on Swiss ball|Hip raise with head on Bosu® balance trainer|Hip raise with head on Swiss ball|Hip raise with knee squeeze|Hip stability|Incline rear-leg extension|Inner-thigh lift|Kettlebell swing|Lateral walks with band at ankles|Lying abduction stretch|Marching hip raise|Marching hip raise with feet on a Swiss ball|Pretzel side kick|Prone hip internal rotation|Quadruped|Quadruped hip extension|Quadruped with leg lift|Reverse hip raise|Side-lying leg raise|Single-leg Swiss ball hip raise and leg curl|Single-leg hip raise|Single-leg hip raise with foot on Bosu® balance trainer|Single-leg hip raise with foot on bench|Single-leg hip raise with foot on foam roller|Single-leg hip raise with head on Bosu® balance trainer|Sliding hip adduction|Standing adduction|Standing cable hip abduction|Standing hip abduction|Standing rear-leg raise|Supine hip internal rotation',
+        'Single-leg hip raise with foot on medicine ball'],
+    ['Jumps',
+        'Alternating jump lunge|Barbell jump squat|Body-weight jump squat|Box jump|Box jump overs|Box jump overs over the box|Cross knee strike|Depth jump|Dumbbell jump squat|Dumbbell split jump|Front knee strike|High box jump|Isometric-explosive body-weight jump squat|Jump squat|Lateral leap and hop|Lateral plyo squats|Lateral slide|Side-to-Side shuffle jump|Squat jump onto box|Squat jumps in and out|Star jump squats|Weighted isometric-explosive jump squat',
+        'Medicine ball overhead throws|Medicine ball side throw|Medicine ball slam|Side-to-Side medicine ball throws'],
+    ['Core',
+        '45-degree plank|90-degree static hold|Abs jabs|Alternating sit-up|Alternating slide-out|Barbell roll-out|Bear crawl|Bent-knee V-up|Bicycle crunch|Butterfly sit-up|Cable core press|Cable crunch|Cable pull-through|Cable rotational lift|Cable side bend|Cable woodchop|Chop|Circular arm crunch|Crescent circle|Cross chop to knee|Cross punch roll-up|Cross-body mountain climber|Crossed-arms crunch|Crossed-arms sit-up|Crossed-leg reverse crunch|Crunch|Crunch chop|Cycling Russian twist|Double crunch|Dumbbell chop|Elbow plank pike jacks|Elbow-to-Knee crunch|Elevated-feet Russian twist|Elevated-feet plank|Elevator abs|Extended plank|Flutter kicks|Foam roller reverse crunch on bench|Foam roller reverse crunch with dumbbell|Frog press|Full plank passé twist|GHD back extensions|GHD sit-ups|Get-up sit-up|Half-Turkish get-up|Half-kneeling rotation|Half-kneeling rotational chop|Half-kneeling rotational reverse chop|Half-kneeling stability chop|Half-kneeling stability reverse chop|Hanging L sit|Hanging knee raise|Hanging knee raise oblique crunch|Hanging leg raise|Hanging single-leg raise|Hip crossover|Hollow rock|Hovering sit-up|Inching elbow plank|Inchworm|Inchworm to side plank|Incline reverse crunch|Kettlebell leg raises|Kettlebell sit-up|Kettlebell windmill|Kneeling ab wheel|Kneeling cable crunch|Kneeling cross crunch|Kneeling oblique cable crunch|Kneeling plank|Kneeling rotational chop|Kneeling rotational reverse chop|Kneeling side plank with leg lift|Kneeling stability chop|Kneeling woodchopper|Knees-to-Elbow|L sit|Lateral roll|Lateral step-over|Leg climb crunch|Leg extensions|Leg levers|Leg lowering drill|Leg raise|Lying reverse plank|Lying straight-leg raise|McGill curl-up|Modified Pilates roll-up with ball|Modified front lever|Modified mountain climber and extension|Modified sit-up|Mountain climber|Mountain climber on sliding discs|Mountain climber with feet on Bosu® balance trainer|Mountain climber with hands on Swiss ball|Mountain climber with hands on bench|Negative sit-up|One-arm full sit-up|Open knee tucks|Overhead walk|Pilates crunch|Pilates roll-up with ball|Plank|Plank jacks with feet on sliding discs|Plank knee twist|Plank pike jumps|Plank pikes|Plank to stand-up|Plank with arm raise|Plank with feet on Swiss ball|Plank with knee-to-elbow|Plank with leg lift|Plank with oblique crunch|Plyometric side plank|Power squat chops|Quadruped leg raise|Raised-legs crunch|Reclining circle|Reverse crunch|Reverse crunch on a bench|Reverse curl and lift|Reverse curl-up|Reverse leg raise|Reverse leg raise on Swiss ball|Ring L sit|Ring plank sprawls|Rolling side plank|Rotational lift|Russian twist|Russian twist on Swiss ball|Seated alternating reverse crunch|Seated leg U|Side abs leg lift|Side bend|Side kick plank|Side plank|Side plank and row|Side plank lift|Side plank to plank with reach under|Side plank with elbow on Bosu® balance trainer|Side plank with feet on bench|Side plank with knee circle|Side plank with knee tuck|Side plank with leg lift|Side plank with reach under|Side-to-Side crunch and weave|Single-leg Swiss ball jackknife|Single-leg elevated-feet plank|Single-leg flex and extend|Single-leg lowering drill|Single-leg reverse crunch|Single-leg side plank|Sit-up|Sit-up Turkish get-up|Skater crunch cross|Spiderman plank|Standing cable crunch|Standing rotational chop|Standing side crunch|Standing split rotational chop|Standing split rotational reverse chop|Standing stability reverse chop|Step climb|Straight-arm plank|Straight-arm plank with shoulder touch|Straight-leg crunch with ball|Swiss ball Russian twist|Swiss ball crunch|Swiss ball jackknife|Swiss ball pike|Swiss ball plank|Swiss ball plank leg lift|Swiss ball plank leg lift and hold|Swiss ball plank with feet on bench|Swiss ball prone jackknife|Swiss ball reverse crunch|Swiss ball roll-out|Swiss ball side crunch|Swiss ball side plank|T-Stabilization|TRX suspended jackknife|The teaser|The teaser, weighted|Thoracic crunches on foam roller|Three-part roll-down|Three-way plank|Toes to bar|Toes to elbows|Towel plank and knee-in|Triangle hip press|Triceps crunch|Turkish get-up|Turkish get-up to side plank|Two-Point plank|U-Boat|V-up|Wide-stance plank with diagonal arm lift|Wide-stance plank with diagonal leg lift|Wide-stance plank with leg lift|Wide-stance plank with opposite arm and leg lift|Windmill switches|X abs',
+        'Alternating plate reach|Body bar oblique twist|Foam roller reverse crunch with medicine ball|Medicine ball V-up|Medicine ball alternating V-up|Medicine ball leg drops|Medicine ball mountain climber|Medicine ball sit-up|Medicine ball wood chops'],
+    ['Back',
+        'Back extension with opposite arm and leg reach|Band-assisted chin-up|Band-assisted pull-up|Banded pull-ups (progression)|Base rotations|Bent-knee reverse hyperextension|Burpee pull-up|Chin-up|Close-grip chin-up|Crossover chin-up|Hanging hurdle|Hollow, hold, and roll|Hyperextension|Jumping pull-ups|Kicks|Kipping pull-up|Knee raises|Kneeling Superman|L pull-up|Mixed-grip chin-up|Mixed-grip pull-up|Neutral-grip chin-up|Neutral-grip pull-up|One-arm one-leg row|One-arm row with band|Plank knee tucks|Pull-up|Side step|Single-leg back extension|Spine extension|Standing cable pull-over|Static back extension|Superman from floor|Superman on Swiss ball|Suspended chin-up|Swiss ball back extension|Swiss ball hyperextension|Swiss ball opposite arm and leg lift|Towel pull-up|Wide-grip pull-up',
+        '30-degree lat pull-down|Alternating dumbbell row|Banded face pulls|Barbell jump shrug|Barbell row|Barbell shrug|Barbell straight-leg deadlift to row|Barbell upright row|Behind-the-Back Smith machine shrug|Behind-the-Back shrug|Bent-over row with barbell|Bent-over row with dumbbell|Cable row standing|Chest supported dumbbell row|Close-grip lat pull-down|Decline ring row|Dumbbell jump shrug|Dumbbell row|Dumbbell shrug|Dumbbell upright row|EZ-Bar pull-over|Elevated ring row|Elevated-feet inverted row|Face pull|Face pull with external rotation|Incline dumbbell shrug|Inverted row|Inverted row with feet on Swiss ball|Kettlebell row|Kneeling lat pull-down|Kneeling underhand-grip lat pull-down|Lat pull-down|Lat pull-down with row|Medicine ball deadlift-to-reach|Modified inverted row|Neutral-grip alternating dumbbell row|One-arm bent-over row|One-legged dumbbell row|Overhead barbell shrug|Overhead dumbbell shrug|Overhead lunge with medicine ball|Renegade row|Reverse-grip barbell row|Reverse-grip pull-down|Ring row|Rope-handle cable row|Row|Rowing machine|Scaption and shrug|Scapular retraction|Seated cable row|Seated dumbbell row|Seated underhand-grip cable row|Serratus chair shrug|Serratus shrug|Shrug|Single-arm cable row|Single-arm cable row and rotation|Single-arm inverted row|Single-arm neutral-grip dumbbell row|Single-arm neutral-grip dumbbell row and rotation|Straight-arm pull-down|Suspended inverted row|Swiss ball EZ-Bar pull-over|T-Bar row|TRX inverted row|Towel-grip inverted row|Underhand-grip cable row|Upright row|V-grip cable row|Wide-grip barbell shrug|Wide-grip jump shrug|Wide-grip lat pull-down|Wide-grip seated cable row'],
+    ['Chest',
+        'Alternating staggered push-up|Biceps push-up|Chest press with band|Clapping push-up|Close-hands push-up|Decline push-up|Diamond push-up|Dynamic push-up|Explosive crossover push-up|Explosive push-up|Feet-elevated side-to-side push-up|Hand release push-up|Handstand push-up|Hindu push-up|Incline push-up|Isometric-explosive push-up|Judo push-up|Kipping handstand push-up|Kipping parallette handstand push-up|Kneeling push-up|One-arm push-up|Parallette handstand push-up|Pike push-up|Push-up|Push-up and row|Push-up on Bosu® balance trainer|Push-up plus|Push-up with feet on Swiss ball|Ring handstand push-up|Ring push-up|Shoulder push-up|Shoulder tapping push-up|Spiderman push-up|Stacked-feet push-up|Staggered-hands push-up|Suspended push-up|Swiss ball push-up|Swiss ball push-up plus|T push-up|Triple-stop push-up|Wide-grip push-up|Wide-hands push-up',
+        'Alternating dumbbell chest press|Alternating dumbbell chest press on Swiss ball|Alternating-hands medicine ball push-up|Barbell bench press|Barbell board bench press|Barbell floor press|Bench press|Cable crossover|Close-grip barbell bench press|Close-grip medicine ball push-up|Decline dumbbell bench press|Decline dumbbell fly|Dumbbell bench press|Dumbbell floor press|Dumbbell fly|Fly|Incline Smith machine bench press|Incline barbell bench press|Incline dumbbell bench press|Incline dumbbell fly|Incline reverse fly|Isometric barbell bench press|Kettlebell chest press|Kettlebell fly|Kneeling rear fly|Medicine ball chest pass|Medicine ball push-up|Neutral-grip dumbbell bench press|Neutral-grip dumbbell incline bench press|One-arm floor press|Partial lockout|Push-up with one hand on medicine ball|Reverse-grip barbell bench press|Reverse-grip incline bench press|Single-arm cable chest press|Single-arm dumbbell bench press|Single-arm medicine ball push-up|Single-arm standing cable reverse fly|Smith machine bench press|Swiss ball dumbbell chest press|Swiss ball dumbbell fly|Triple-stop barbell bench press|Wide-grip barbell bench press'],
+    ['Shoulders',
+        '90-degree cable external rotation|Band external rotation|Band internal rotation|Bent-arm lateral raise and external rotation|Cable external rotation|Cable internal rotation|Dumbbell face pull with external rotation|Floor I raise|Floor T raise|Floor Y raise|Incline I raise|Incline L raise|Incline T raise|Incline W raise|Incline Y raise|Lying external rotation|Lying internal rotation|Seated dumbbell external rotation|Seated dumbbell internal rotation|Shoulder stability|Standing L raise|Swiss ball I raise|Swiss ball T raise|Swiss ball W raise|Swiss ball Y raise',
+        '45-degree cable external rotation|Alternating dumbbell shoulder press|Alternating lateral raise with static hold|Arnold press|Bar muscle-up|Barbell front squat to push press|Barbell overhead press|Barbell push press|Barbell shoulder press|Bent-over lateral raise|Cable diagonal raise|Cable front raise|Calorie row|Combo shoulder raise|Dead-curl press|Dumbbell V raise|Dumbbell alternating shoulder press and twist|Dumbbell diagonal raise|Dumbbell front raise|Dumbbell hammer curl to lunge to press|Dumbbell lateral raise|Dumbbell push press|Dumbbell shoulder press|Floor inverted shoulder press|Front raise|Inverted shoulder press|Kipping ring dip|Lateral raise|Leaning dumbbell lateral raise|Lying dumbbell raise|Military press|Muscle-up (progression)|One-arm cable lateral raise|One-arm push press|Overhand-grip rear lateral raise|Overhead dumbbell press|Plate raises|Ring dip|Ring muscle-up|Rope climb|Scaption|Seated barbell shoulder press|Seated dumbbell shoulder press|Seated lateral raise|Seated rear lateral raise|Shoulder press|Side-lying lateral raise|Single-arm dumbbell shoulder press|Single-arm step-up and press|Smith machine overhead press|Split-stance hammer curl to press|Standing lift|Strict press|Suspended row|Swiss ball dumbbell shoulder press|Underhand-grip rear lateral raise|Wall slide|Wall walk|Weight-plate front raise'],
+    ['Arms',
+        'Bench dip|Incline dip|Single-leg bench dip and kick|Single-leg dip|Suspended dip|Tabletop dip',
+        'Alternating dumbbell biceps curl|Alternating dumbbell biceps curl on Swiss ball|Alternating dumbbell lying triceps extension|Alternating incline dumbbell biceps curl|Barbell biceps curl|Barbell reverse wrist curl|Barbell wrist curl|Behind-the-Back barbell reverse wrist curl|Behind-the-Back one-arm cable curl|Body-weight dip|Cable biceps curl|Cable hammer curl|Cable lying triceps extension|Cable overhead triceps extension|Cable tricep kick-back|Cheating barbell biceps curl|Close-grip EZ-Bar biceps curl|Cross-body dumbbell hammer curl|Curl|Dead-hang biceps curl|Decline hammer curl|Dumbbell biceps curl|Dumbbell biceps curl with static hold|Dumbbell hammer curl|Dumbbell kick-back|Dumbbell lying triceps extension|Dumbbell reverse wrist curl|Dumbbell wrist curl|EZ-Bar overhead triceps extension|EZ-Bar preacher curl|Forward bend biceps curl|Hammer curl to press|Incline EZ-Bar lying triceps extension|Incline dumbbell biceps curl|Incline offset thumb dumbbell curl|Kettlebell biceps curl|Lying EZ-Bar triceps extension|Lying concentration cable curl|Lying dumbbell pull-over to extension|Lying triceps extension to close-grip bench press|One-arm concentration curl|One-arm preacher curl|Overhead dumbbell triceps extension|Plate pinch curl|Preacher curl with cable|Reclining triceps press|Reverse EZ-Bar curl|Reverse-grip barbell biceps curl|Reverse-grip press-down|Reverse-grip triceps press-down|Reverse-grip wrist curl|Rope press-down|Seated EZ-Bar overhead triceps extension|Seated alternating dumbbell biceps curl|Seated barbell overhead triceps extension|Seated dumbbell biceps curl|Seated dumbbell overhead triceps extension|Seated reverse dumbbell curl|Seated single-arm overhead dumbbell extension|Single-arm dumbbell overhead triceps extension|Single-dumbbell seated overhead triceps extension|Split-stance offset pinky dumbbell curl|Standing EZ-Bar biceps curl|Standing Zottman biceps curl|Standing alternating dumbbell curls|Standing dumbbell biceps curl|Static curl|Static lying triceps extension|Swiss ball EZ-Bar lying triceps extension|Swiss ball EZ-Bar overhead triceps extension|Swiss ball EZ-Bar preacher curl|Swiss ball dumbbell lying triceps extension|Swiss ball dumbbell overhead triceps extension|Triceps extension|Triceps extension on floor|Triceps press|Triceps press-down|Twisting standing dumbbell biceps curl|Weighted dip|Wide-grip EZ-Bar biceps curl'],
+    ['Whole body',
+        'Barbell burpee|Battle rope|Battle rope alternating figure eight|Battle rope alternating jump wave|Battle rope alternating kneeling to standing wave|Battle rope alternating lunge wave|Battle rope alternating squat wave|Battle rope alternating wave|Battle rope alternating wave with lateral shuffle|Battle rope clap wave|Battle rope double arm side-to-side snake|Battle rope double-arm figure eight|Battle rope double-arm side wave|Battle rope double-arm slam|Battle rope double-arm wave|Battle rope grappler toss|Battle rope hip toss|Battle rope in and out wave|Battle rope inside circle|Battle rope jumping jacks|Battle rope outside circle|Battle rope rainbow|Battle rope side plank wave|Battle rope sidewinder|Battle rope sitting Russian twist|Battle rope snake wave|Battle rope split jack|Battle rope stage coach|Battle rope ultimate warrior|Battle rope upper cuts|Bob and weave circle|Burpee|Burpee box jump|Burpee box jump over|Burpee box jump step-up over|Cardio core crawl|Double under|High pull burpee|Jump rope|Jump rope crossover|Jump rope jog|Jumping jacks|Lateral barbell burpee|Man makers|One-arm burpee|Ski moguls|Split jacks|Squat jacks|Squat thrusts (up-downs)|Squat, plank, push-up|Standing T-rotation balance|Total body burpee over bar|Triple under',
+        'Bar holds|Barbell clean|Barbell hang power clean|Barbell hang power snatch|Barbell hang pull|Barbell hang squat clean|Barbell high pull|Barbell power clean|Barbell power snatch|Barbell snatch|Barbell split jerk|Barbell squat clean|Clean and jerk|Clean and press|Dumbbell clean|Dumbbell hang pull|Dumbbell hang snatch|Dumbbell power clean and jerk|Dumbbell power clean and push press|Dumbbell power clean and strict press|Dumbbell snatch|Dumbbell waiter carry|Farmer\'s carry|Farmer\'s carry on toes|Farmer\'s carry walk lunge|Farmer\'s walk|Farmer\'s walk on toes|Hex dumbbell hold|Medicine ball clean|Olympic lift|One-hand dumbbell split snatch|Overhead carry|Push jerk|Sandbag|Sandbag Russian twist|Sandbag Zercher squat|Sandbag around the world|Sandbag back squat|Sandbag bear crawl pull-through|Sandbag bear hug squat|Sandbag clean|Sandbag clean and press|Sandbag curl|Sandbag front carry|Sandbag front squat|Sandbag lunge|Sandbag overhead press|Sandbag plank pull-through|Sandbag rotational lunge|Sandbag row|Sandbag shouldering|Sandbag shoveling|Sandbag side lunge|Sandbag sprint|Single-arm dumbbell snatch|Single-arm hang snatch|Single-arm kettlebell snatch|Sled|Sled backward drag|Sled chest press|Sled forward drag|Sled low push|Sled push|Sled row|Sledge hammer|Sledge hammer lateral swing|Sledge hammer slam|Snatch|Split jerk|Squat clean and jerk|Tire|Tire flip'],
+    ['Bands',
+        '',
+        'Banded ab twist|Banded back extension|Banded bicycle crunch|Banded calf raises|Banded clam shells|Banded curl|Banded deadbug|Banded deadlift|Banded donkey kick|Banded exercises|Banded external rotation|Banded external rotation at 90-degree abduction|Banded fire hydrant|Banded fly|Banded front raise|Banded glute bridge|Banded hamstring curls|Banded high plank leg lifts|Banded hip extension|Banded internal rotation|Banded jumping jack|Banded kneeling crunch|Banded lateral band walks|Banded lateral raise|Banded latpull|Banded leg abduction|Banded leg adduction|Banded leg extension|Banded lunge|Banded plank|Banded pull apart|Banded push-ups|Banded reverse crunch|Banded row|Banded shoulder abduction|Banded shoulder extension|Banded shoulder external rotation|Banded shoulder flexion to 90-degrees|Banded side plank leg lifts|Banded squat|Banded squat to press|Banded tricep extension|Banded tricep kick-back|Banded upright row|Banded wall crawl with external rotation'],
+    ['Suspension',
+        'Suspension Y fly|Suspension chest fly|Suspension chest press|Suspension crunch|Suspension curl|Suspension dip|Suspension face pull|Suspension glute bridge|Suspension hamstring curl|Suspension hip drop|Suspension knee drive jump|Suspension knee-to-chest|Suspension lat pull-over|Suspension lunge|Suspension mountain climber|Suspension pendulum|Suspension pike|Suspension plank|Suspension power pull|Suspension pull-up|Suspension push-up|Suspension reverse mountain climber|Suspension reverse plank|Suspension roll-out|Suspension row|Suspension side lunge|Suspension side plank|Suspension single-leg deadlift|Suspension single-leg squat|Suspension sit-up|Suspension squat|Suspension squat jump|Suspension tricep press',
+        ''],
+    ['Warm-up and stretches',
+        '90/90 stretch|Abs stretch|Ankle circles|Ankle dorsiflexion with band|Ankle internal rotation|Arm circles|Bent-over reach to sky|Biceps stretch|Butterfly stretch|Calf stretch|Cat camel|Cat cow stretch|Child\'s pose stretch|Cobra stretch|Elbow-to-Foot lunge|Forearm stretch|Forward and backward leg swings|Forward glutes stretch|Front split stretch|Glutes stretch|Groiners|Hamstring stretch|Hip flexor and quad stretch|Inverted hamstring stretch|Lat stretch|Lateral duck under|Levator scapulae stretch|Lunge with spinal twist stretch|Lunging hip flexor stretch|Lying IT band stretch|Lying knee-to-chest stretch|Lying piriformis stretch|Lying spinal twist stretch|Neck rotations|Neck stretch|Neck tilts|Obliques stretch|Opposite arm and leg balance|Over-under shoulder stretch|Pectoral stretch|Pigeon pose stretch|Piriformis stretch|Quad stretch|Quadruped rocking|Reach, roll, and lift|Scorpion stretch|Shoulder circles|Shoulder stretch|Side lunge stretch|Side split stretch|Side stretch|Side-to-Side leg swings|Sleeper stretch|Slide out|Standing IT band stretch|Standing hamstring stretch|Straddle stretch|Stretch lying abduction|Swiss ball hip crossover|Swiss ball reach, roll, and lift|Swiss ball windshield wipers|Thoracic rotation|Triceps stretch|Walking high kicks|Walking high knees|Walking knee hugs|Walking leg cradles|Walkout|Walkout from push-up position|Wall chest and shoulder stretch',
+        ''],
+];
+},
+
 // -- mobile/src/features/strength/entry.ts
 "features/strength/entry"(exports) {
 exports.entrySuffix = exports.entryStep = exports.pressKey = exports.digitsToSeconds = exports.TIME_STEP = void 0;
@@ -339,7 +464,7 @@ function withLogged(vm, saved) {
 
 // -- mobile/src/features/strength/model.ts
 "features/strength/model"(exports) {
-exports.FEEL_WORDS = exports.exercisesWords = exports.setsWords = exports.savedLine = exports.minutesOf = exports.restWords = exports.amountText = exports.endRest = exports.rename = exports.setNote = exports.setExerciseRest = exports.addExercise = exports.pause = exports.run = exports.restLeft = exports.restFor = exports.doneCount = exports.allSets = exports.isDone = exports.movementKey = exports.newId = exports.AWAY_PAUSE_MS = exports.NEW_TITLE = exports.REST_STEP = exports.DEFAULT_REST = void 0;
+exports.FEEL_WORDS = exports.exercisesWords = exports.setsWords = exports.savedLine = exports.minutesOf = exports.restWords = exports.amountText = exports.endRest = exports.rename = exports.setNote = exports.setExerciseRest = exports.moveExercise = exports.addExercise = exports.pause = exports.run = exports.restLeft = exports.restFor = exports.doneCount = exports.allSets = exports.isDone = exports.movementKey = exports.newId = exports.AWAY_PAUSE_MS = exports.NEW_TITLE = exports.REST_STEP = exports.DEFAULT_REST = void 0;
 exports.elapsed = elapsed;
 exports.currentSet = currentSet;
 exports.tickSet = tickSet;
@@ -350,7 +475,9 @@ exports.removeSet = removeSet;
 exports.exerciseFrom = exerciseFrom;
 exports.removeExercise = removeExercise;
 exports.swapExercise = swapExercise;
-exports.moveExercise = moveExercise;
+exports.placeExercise = placeExercise;
+exports.dropIndex = dropIndex;
+exports.setEquipment = setEquipment;
 exports.nudgeRest = nudgeRest;
 exports.startWorkout = startWorkout;
 exports.repeatOf = repeatOf;
@@ -496,14 +623,44 @@ function swapExercise(w, id, to) {
             return done.length ? [{ ...e, sets: done }, to] : [to];
         }), rest: w.rest?.exerciseId === id ? null : w.rest };
 }
-/** Moves an exercise up (-1) or down (+1) the list. */
-function moveExercise(w, id, by) {
-    const from = w.exercises.findIndex((e) => e.id === id), to = from + by;
-    if (from < 0 || to < 0 || to >= w.exercises.length)
+/** Puts an exercise at a place in the list, the others closing up behind it. */
+function placeExercise(w, id, to) {
+    const from = w.exercises.findIndex((e) => e.id === id);
+    if (from < 0 || to < 0 || to >= w.exercises.length || to === from)
         return w;
-    const exercises = [...w.exercises];
-    [exercises[from], exercises[to]] = [exercises[to], exercises[from]];
+    const exercises = w.exercises.filter((e) => e.id !== id);
+    exercises.splice(to, 0, w.exercises[from]);
     return { ...w, exercises };
+}
+/** One place up (-1) or down (+1): the same move without dragging. */
+const moveExercise = (w, id, by) => placeExercise(w, id, w.exercises.findIndex((e) => e.id === id) + by);
+exports.moveExercise = moveExercise;
+/** Where a row dragged `dy` from place `from` would land: it takes a neighbour's place once it is half over it. */
+function dropIndex(heights, from, dy) {
+    let to = from, left = Math.abs(dy);
+    const step = dy < 0 ? -1 : 1;
+    while (heights[to + step] !== undefined && left > heights[to + step] / 2) {
+        to += step;
+        left -= heights[to];
+    }
+    return to;
+}
+/**
+ * What an exercise is done with, changed: a calf raise with dumbbells instead of the body alone. Open sets take the last
+ * weights lifted that way (`last`), or wait for one. Ticked sets change with it, except that a weight already lifted is
+ * never thrown away: going to bodyweight, those sets stay as they were, as an exercise of their own above it.
+ */
+function setEquipment(w, id, kit, last) {
+    const e = w.exercises.find((x) => x.id === id);
+    if (!e || (e.equipment === kit.equipment && e.load === kit.load))
+        return w;
+    const { equipment, load } = kit;
+    if (load === 'body' && e.sets.some((s) => (0, exports.isDone)(s) && s.kg != null)) {
+        const open = e.sets.filter((s) => !(0, exports.isDone)(s));
+        return open.length ? swapExercise(w, id, { ...e, id: (0, exports.newId)('e'), equipment, load, sets: open.map((s) => ({ ...s, kg: null })) }) : w;
+    }
+    return onExercise(w, id, (x) => ({ ...x, equipment, load, sets: x.sets.map((s, i) => ({ ...s, kg: load === 'body' ? null : (0, exports.isDone)(s) ? s.kg
+                : last?.sets[Math.min(i, last.sets.length - 1)]?.kg ?? s.kg })) }));
 }
 const setExerciseRest = (w, id, rest) => onExercise(w, id, (e) => ({ ...e, rest }));
 exports.setExerciseRest = setExerciseRest;
@@ -639,7 +796,13 @@ function readAmount(text) {
     m = /^(\d+)\s*min\b/i.exec(text);
     return m ? { timed: true, amount: Number(m[1]) * 60 } : null;
 }
-function exerciseOf(step, sets, rest) {
+/** Where the plan doesn't say what an exercise is done with, it is done the way it was last time: a choice made once stays. */
+function asLastTime(m, saved) {
+    const name = (0, staples_1.foldName)(m.name);
+    const last = saved.flatMap((w) => w.exercises).find((e) => (0, staples_1.foldName)(e.name) === name && e.measure === m.measure);
+    return last ? { ...m, equipment: last.equipment, load: last.load } : m;
+}
+function exerciseOf(step, sets, rest, saved) {
     const count = readAmount(step.name);
     const [label, ...notes] = step.detail.split(' · ');
     if (!count || !label?.trim())
@@ -648,10 +811,11 @@ function exerciseOf(step, sets, rest) {
     // The server's note is the weight's kind alone ("Dumbbell") when Garmin's name leaves it out: that is the equipment, not a note.
     const kit = /^(dumbbell|barbell|kettlebell)$/i.test(note) ? note : null;
     const pause = rest ? readAmount(rest.name) : null;
-    return { ...(0, staples_1.movementFor)(label, { timed: count.timed, kit }), sets, amount: count.amount, kg: null, rest: pause?.timed ? pause.amount : null, note: kit ? null : note || null };
+    const read = (0, staples_1.movementFor)(label, { timed: count.timed, kit });
+    return { ...(kit || (0, staples_1.saysEquipment)(label) ? read : asLastTime(read, saved)), sets, amount: count.amount, kg: null, rest: pause?.timed ? pause.amount : null, note: kit ? null : note || null };
 }
 /** A planned strength session's exercises, in order; empty when the server sent none that can be read. */
-function exercisesOf(steps) {
+function exercisesOf(steps, saved = []) {
     const out = [];
     for (const item of steps) {
         const rows = item.kind === 'repeat' ? item.steps : [item];
@@ -659,17 +823,17 @@ function exercisesOf(steps) {
             if (row.kind === 'rest' || row.kind === 'recovery')
                 return;
             const after = rows[i + 1];
-            const e = exerciseOf(row, item.kind === 'repeat' ? item.times : 1, after && (after.kind === 'rest' || after.kind === 'recovery') ? after : undefined);
+            const e = exerciseOf(row, item.kind === 'repeat' ? item.times : 1, after && (after.kind === 'rest' || after.kind === 'recovery') ? after : undefined, saved);
             if (e)
                 out.push(e);
         });
     }
     return out;
 }
-function plannedFrom(s) {
+function plannedFrom(s, saved = []) {
     if (s.type !== 'strength')
         return null;
-    return { title: s.title, sessionId: s.id, exercises: exercisesOf(s.detail?.steps ?? []) };
+    return { title: s.title, sessionId: s.id, exercises: exercisesOf(s.detail?.steps ?? [], saved) };
 }
 /** About how long it takes: the time it took last, else 40 s a set and its rest, to the nearest 5 minutes. */
 function aboutMinutes(p, defaultRest, last) {
@@ -682,12 +846,12 @@ function aboutMinutes(p, defaultRest, last) {
 
 // -- mobile/src/features/strength/staples.ts
 "features/strength/staples"(exports) {
-exports.isStaple = exports.plannedStaple = exports.SHOWN_STAPLES = exports.STAPLES = void 0;
+exports.kitWords = exports.kitOf = exports.KITS = exports.isStaple = exports.saysEquipment = exports.matchesWords = exports.queryWords = exports.foldName = exports.plannedStaple = exports.SHOWN_STAPLES = exports.STAPLES = void 0;
 exports.matches = matches;
 exports.movementFor = movementFor;
 // The exercises offered before a runner has any of their own: what runners do most, with what each is done with. Names are
 // Garmin's or read as Garmin's by the server's matcher (garmin_mcp/exercise_names.py), so a log can go to Garmin later
-// without renaming. The whole catalogue (1,800 names) stays on the server: a name that isn't here can be typed.
+// without renaming. The rest of Garmin's list is found by searching (catalogue.ts), and a name in neither can be typed.
 const model_1 = use("features/strength/model");
 const s = (name, equipment, load, group, amount, o = {}) => ({ name, equipment, load, group, amount, measure: 'reps', perSide: false, sets: 3, rest: null, ...o });
 const side = { perSide: true };
@@ -727,16 +891,24 @@ exports.plannedStaple = plannedStaple;
 const fold = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
     .split(' ').filter(Boolean).map((w) => (w.length > 2 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w));
 const SHORT = { rdl: ['romanian', 'deadlift'], db: ['dumbbell'], bb: ['barbell'], kb: ['kettlebell'], bw: ['bodyweight'], pushup: ['push', 'up'], stepup: ['step', 'up'] };
+const foldName = (t) => fold(t).join(' ');
+exports.foldName = foldName;
+const queryWords = (q) => fold(q).flatMap((w) => SHORT[w] ?? [w]);
+exports.queryWords = queryWords;
+const matchesWords = (words, have) => words.every((w) => have.some((h) => h.startsWith(w)));
+exports.matchesWords = matchesWords;
 /** Whether every word typed begins a word of the exercise's name, equipment or group. */
 function matches(query, m) {
-    const have = fold([m.name, m.equipment, m.group].filter(Boolean).join(' '));
-    return fold(query).flatMap((w) => SHORT[w] ?? [w]).every((w) => have.some((h) => h.startsWith(w)));
+    return (0, exports.matchesWords)((0, exports.queryWords)(query), fold([m.name, m.equipment, m.group].filter(Boolean).join(' ')));
 }
 const EQUIPMENT = [
     [/\b(dumbbells?|db)\b/i, 'dumbbells', 'each'], [/\b(barbell|bb)\b/i, 'barbell', 'weight'], [/\b(kettlebells?|kb)\b/i, 'kettlebell', 'weight'],
-    [/\bcable\b/i, 'cable', 'weight'], [/\bmachine\b/i, 'machine', 'weight'], [/\b(band|banded)\b/i, 'band', 'body'],
+    [/\bcable\b/i, 'cable', 'weight'], [/\bsmith[- ]machine\b/i, 'Smith machine', 'weight'], [/\bmachine\b/i, 'machine', 'weight'], [/\b(band|banded)\b(?!-)/i, 'band', 'body'],
     [/\b(body[- ]?weight)\b/i, 'bodyweight', 'body'], [/\bweighted\b/i, 'weighted', 'weight'],
 ];
+/** Whether a name says what it is done with. */
+const saysEquipment = (text) => EQUIPMENT.some(([re]) => re.test(text));
+exports.saysEquipment = saysEquipment;
 const SIDED = /\b(single[- ](leg|arm)|one[- ](leg|arm)|split squat|lunges?|step[- ]?ups?|side plank|bird dog|dead bug|pistol)\b/i;
 /** One dumbbell held, not a pair. */
 const ONE_HELD = /\b(goblet|single[- ]arm|one[- ]arm|suitcase|seated calf)\b/i;
@@ -748,7 +920,7 @@ const ONE_HELD = /\b(goblet|single[- ]arm|one[- ]arm|suitcase|seated calf)\b/i;
 function movementFor(raw, hint = {}) {
     const text = raw.trim().replace(/\s+/g, ' ');
     const kit = EQUIPMENT.find(([re]) => re.test(text)) ?? EQUIPMENT.find(([re]) => !!hint.kit && re.test(hint.kit));
-    let name = kit ? text.replace(kit[0], ' ').replace(/\s+/g, ' ').trim() : text;
+    let name = kit ? text.replace(kit[0], ' ').replace(/\s+/g, ' ').trim().replace(/ (with|on|and|with a)$/i, '') : text;
     // "Kettlebell swing" is the movement's own name; with only the equipment there is no name left.
     if (!name || /^swings?$/i.test(name))
         name = text;
@@ -767,6 +939,23 @@ function movementFor(raw, hint = {}) {
 }
 const isStaple = (m) => exports.STAPLES.some((x) => (0, model_1.movementKey)(x) === (0, model_1.movementKey)(m));
 exports.isStaple = isStaple;
+/** The choices of an exercise's Equipment: bodyweight first, as it is the one most often changed from or to. */
+exports.KITS = [
+    { id: 'body', label: 'Bodyweight', equipment: 'bodyweight', load: 'body' },
+    { id: 'dumbbell', label: 'One dumbbell', equipment: 'dumbbell', load: 'weight' },
+    { id: 'dumbbells', label: 'Two dumbbells', equipment: 'dumbbells', load: 'each' },
+    { id: 'barbell', label: 'Barbell', equipment: 'barbell', load: 'weight' },
+    { id: 'kettlebell', label: 'Kettlebell', equipment: 'kettlebell', load: 'weight' },
+    { id: 'vest', label: 'Weighted vest', equipment: 'weighted vest', load: 'weight' },
+    { id: 'machine', label: 'Machine', equipment: 'machine', load: 'weight' },
+    { id: 'cable', label: 'Cable', equipment: 'cable', load: 'weight' },
+    { id: 'other', label: 'Other weight', equipment: 'weighted', load: 'weight' },
+];
+const kitOf = (m) => exports.KITS.find((k) => k.equipment === m.equipment && k.load === m.load) ?? null;
+exports.kitOf = kitOf;
+/** The Equipment row's value: "Bodyweight", "Two dumbbells", or the exercise's own word ("Band"). */
+const kitWords = (m) => (0, exports.kitOf)(m)?.label ?? (m.equipment ? m.equipment.charAt(0).toUpperCase() + m.equipment.slice(1) : m.load === 'body' ? 'Bodyweight' : 'Weight');
+exports.kitWords = kitWords;
 },
 
 // -- mobile/src/features/strength/sync.ts
@@ -926,6 +1115,8 @@ export const amountText = use("features/strength/model").amountText;
 export const applyReply = use("features/strength/sync").applyReply;
 export const AWAY_PAUSE_MS = use("features/strength/model").AWAY_PAUSE_MS;
 export const bestLine = use("features/strength/history").bestLine;
+export const CATALOGUE_SHOWN = use("features/strength/catalogue").CATALOGUE_SHOWN;
+export const catalogueSize = use("features/strength/catalogue").catalogueSize;
 export const columnHeads = use("features/strength/model").columnHeads;
 export const currentSet = use("features/strength/model").currentSet;
 export const dayDate = use("domain/format").dayDate;
@@ -934,6 +1125,7 @@ export const DEFAULT_REST = use("features/strength/model").DEFAULT_REST;
 export const DEFAULT_STEP = use("features/strength/weight").DEFAULT_STEP;
 export const digitsToSeconds = use("features/strength/entry").digitsToSeconds;
 export const doneCount = use("features/strength/model").doneCount;
+export const dropIndex = use("features/strength/model").dropIndex;
 export const editSet = use("features/strength/model").editSet;
 export const elapsed = use("features/strength/model").elapsed;
 export const endRest = use("features/strength/model").endRest;
@@ -948,12 +1140,17 @@ export const exercisesWords = use("features/strength/model").exercisesWords;
 export const FEEL_WORDS = use("features/strength/model").FEEL_WORDS;
 export const finish = use("features/strength/model").finish;
 export const finishTime = use("domain/format").finishTime;
+export const foldName = use("features/strength/staples").foldName;
 export const fromKg = use("features/strength/weight").fromKg;
 export const gridFor = use("features/strength/words").gridFor;
 export const historyOf = use("features/strength/history").historyOf;
+export const isAmong = use("features/strength/catalogue").isAmong;
 export const isDone = use("features/strength/model").isDone;
 export const isPending = use("features/strength/sync").isPending;
 export const isStaple = use("features/strength/staples").isStaple;
+export const kitOf = use("features/strength/staples").kitOf;
+export const KITS = use("features/strength/staples").KITS;
+export const kitWords = use("features/strength/staples").kitWords;
 export const lastLine = use("features/strength/history").lastLine;
 export const lastOf = use("features/strength/history").lastOf;
 export const lastRun = use("features/strength/words").lastRun;
@@ -964,6 +1161,7 @@ export const loggedLine = use("features/strength/logged").loggedLine;
 export const longDate = use("domain/format").longDate;
 export const markChanged = use("features/strength/sync").markChanged;
 export const matches = use("features/strength/staples").matches;
+export const matchesWords = use("features/strength/staples").matchesWords;
 export const metaParts = use("features/strength/model").metaParts;
 export const minutesOf = use("features/strength/model").minutesOf;
 export const mmss = use("domain/format").mmss;
@@ -979,11 +1177,14 @@ export const openSetWords = use("features/strength/model").openSetWords;
 export const parseDate = use("domain/format").parseDate;
 export const pause = use("features/strength/model").pause;
 export const pendingCount = use("features/strength/sync").pendingCount;
+export const placeExercise = use("features/strength/model").placeExercise;
 export const plannedFrom = use("features/strength/planned").plannedFrom;
+export const plannedListed = use("features/strength/catalogue").plannedListed;
 export const plannedNote = use("features/strength/words").plannedNote;
 export const plannedStaple = use("features/strength/staples").plannedStaple;
 export const pressKey = use("features/strength/entry").pressKey;
 export const previousText = use("features/strength/model").previousText;
+export const queryWords = use("features/strength/staples").queryWords;
 export const readAmount = use("features/strength/planned").readAmount;
 export const readNumber = use("features/strength/entry").readNumber;
 export const readTime = use("features/strength/entry").readTime;
@@ -1000,11 +1201,14 @@ export const restWords = use("features/strength/model").restWords;
 export const roundHalfUp = use("domain/format").roundHalfUp;
 export const run = use("features/strength/model").run;
 export const savedLine = use("features/strength/model").savedLine;
+export const saysEquipment = use("features/strength/staples").saysEquipment;
 export const schemeText = use("features/strength/model").schemeText;
+export const searchCatalogue = use("features/strength/catalogue").searchCatalogue;
 export const secondsWords = use("features/strength/words").secondsWords;
 export const SEND_MAX = use("features/strength/sync").SEND_MAX;
 export const sessionLastDone = use("features/strength/words").sessionLastDone;
 export const sessionsOf = use("features/strength/history").sessionsOf;
+export const setEquipment = use("features/strength/model").setEquipment;
 export const setExerciseRest = use("features/strength/model").setExerciseRest;
 export const setName = use("features/strength/words").setName;
 export const setNote = use("features/strength/model").setNote;

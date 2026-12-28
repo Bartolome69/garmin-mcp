@@ -41,6 +41,12 @@ const SHOTS = [
   { name: "28-plan-done", scene: "saved", hash: "#/plan", tall: true, also: true },
   { name: "30-exercises", scene: "saved", hash: "#/strength/exercises" },
   { name: "31-training", scene: "planned", hash: "#/you/training", tall: true },
+  { name: "33-reorder", scene: "mid", hash: "#/strength", step: all(press("ex-menu", 1), press("order"), async (p) => {
+    const b = await p.locator("[data-grip]").nth(1).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+    await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x, y + 74, { steps: 6 }); await p.waitForTimeout(250);
+  }) },
+  { name: "34-equipment", scene: "mid", hash: "#/strength", step: press("kit") },
+  { name: "35-search", scene: "mid", hash: "#/strength/add", tall: true, step: async (p) => { await p.locator("#st-search").fill("calf raise"); } },
   { name: "32-edit", scene: "saved", hash: "#/strength/edit/today?from=today", tall: true },
 ];
 

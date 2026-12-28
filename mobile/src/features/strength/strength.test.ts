@@ -8,13 +8,14 @@ import type { PlanVM, StepItem } from '../plan/model';
 import { bestLine, exercisesDone, historyOf, lastLine, lastOf, strengthCard } from './history';
 import { loggedFor, withLogged } from './logged';
 import {
-  addExercise, addSet, columnHeads, currentSet, doneCount, editSet, elapsed, endRest, exerciseFrom, finish, metaParts, moveExercise, movementKey, nudgeRest,
+  addExercise, addSet, columnHeads, currentSet, doneCount, editSet, elapsed, endRest, exerciseFrom, finish, metaParts, moveExercise, placeExercise, dropIndex, setEquipment, movementKey, nudgeRest,
   openSetWords, pause, previousText, removeExercise, removeSet, repeatOf, rename, restLeft, restWords, run, setExerciseRest, setText, startWorkout, swapExercise,
   tickSet, untickSet, type PlannedExercise, type Workout,
 } from './model';
 import { aboutMinutes, exercisesOf, plannedFrom, readAmount } from './planned';
 import { sampleStrength, SCENES } from './sample';
-import { matches, movementFor, plannedStaple, STAPLES } from './staples';
+import { catalogueSize, isAmong, plannedListed, searchCatalogue } from './catalogue';
+import { KITS, kitWords, matches, movementFor, plannedStaple, STAPLES } from './staples';
 import { newSync } from './sync';
 import { DEFAULT_SETTINGS, dbStore, memoryStrengthStore } from './store';
 import { fromKg, toKg, WEIGHT_STEPS, weightText } from './weight';
@@ -105,6 +106,34 @@ describe('changing a workout', () => {
     expect(rename(w, ' Legs ').title).toBe('Legs');
     const less = removeExercise(w, w.exercises[0].id);
     expect([less.exercises.length, less.rest]).toEqual([1, null]);
+  });
+  it('drops an exercise where it was dragged to, the others closing up', () => {
+    const w = startWorkout({ title: 'Four', sessionId: null, exercises: ['A', 'B', 'C', 'D'].map((n) => ex(n)) }, { now: 0, date: '2026-12-28', defaultRest: 90, last: () => null });
+    const names = (x: typeof w) => x.exercises.map((e) => e.name).join('');
+    expect(names(placeExercise(w, w.exercises[0].id, 2))).toBe('BCAD');
+    expect(names(placeExercise(w, w.exercises[3].id, 0))).toBe('DABC');
+    expect(placeExercise(w, w.exercises[1].id, 1)).toBe(w);
+    expect(placeExercise(w, w.exercises[1].id, 4)).toBe(w);
+    // Half over a neighbour takes its place; a tall row takes longer to pass, and the ends hold.
+    const tall = [50, 50, 100, 50];
+    expect([0, 25, 26, 99, 101, 900].map((dy) => dropIndex(tall, 0, dy))).toEqual([0, 0, 1, 1, 2, 3]);
+    expect([-20, -51, -900].map((dy) => dropIndex(tall, 3, dy))).toEqual([3, 2, 0]);
+  });
+  it('changes between bodyweight and weighted', () => {
+    const kit = (id: string) => KITS.find((k) => k.id === id)!;
+    const w = tick(begin(), 1, 0), id = w.exercises[1].id;
+    const plank = setEquipment(w, id, kit('other'), null).exercises[1];
+    expect([plank.equipment, plank.load, plank.measure]).toEqual(['weighted', 'weight', 'time']);
+    expect(plank.sets[0].doneAt).not.toBeNull();
+    const before = { ...plank, sets: [{ id: 'x', kg: 10, amount: 30, doneAt: 1 }] };
+    expect(setEquipment(w, id, kit('other'), before).exercises[1].sets.map((s) => s.kg)).toEqual(w.exercises[1].sets.map((s) => (s.doneAt == null ? 10 : null)));
+    // Back again: no weight is left behind on sets still to do.
+    const back = setEquipment(setEquipment(w, id, kit('other'), before), id, kit('body'), null).exercises[1];
+    expect(back.sets.every((s) => s.kg == null)).toBe(true);
+    expect([kitWords(back), kitWords({ equipment: 'band', load: 'body' }), kitWords({ equipment: null, load: 'weight' })]).toEqual(['Bodyweight', 'Band', 'Weight']);
+    // A weight already lifted stays with the sets it was lifted in.
+    const some = tick(begin(), 0, 0), split = setEquipment(some, some.exercises[0].id, kit('body'), null).exercises;
+    expect(split.map((e) => [e.name, e.equipment, e.sets.map((s) => s.kg)])).toEqual([['Goblet squat', some.exercises[0].equipment, [20]], ['Goblet squat', 'bodyweight', [null, null]], expect.anything()]);
   });
   it('swaps an exercise, keeping the sets already done with the old one', () => {
     const to = exerciseFrom(ex('Back squat'), null);
@@ -292,4 +321,37 @@ it('adding an exercise puts it last', () => {
   const w = begin();
   expect(addExercise(w, exerciseFrom(ex('Back squat'), null, true)).exercises[2]).toMatchObject({ name: 'Back squat', added: true });
   expect(setExerciseRest(w, w.exercises[0].id, 120).exercises[0].rest).toBe(120);
+});
+
+describe("Garmin's exercise list", () => {
+  it('is searched after the staples, best match first, and never repeats what is already listed', () => {
+    expect(catalogueSize()).toBeGreaterThan(1000);
+    const names = (q: string, without?: Set<string>) => searchCatalogue(q, without).found.map((m) => `${m.name}|${m.equipment}`);
+    expect(names('hollow rock')).toEqual(['Hollow rock|bodyweight']);
+    expect(names('db lunge')[0]).toBe('Lunge|dumbbells');
+    expect(names('band-assisted pull')[0]).toMatch(/^Band-assisted/);
+    expect(names('')).toEqual([]);
+    const taken = searchCatalogue('hollow rock').found[0];
+    expect(names('hollow rock', new Set([movementKey(taken)]))).toEqual([]);
+    const all = [...'abcdefghijklmnopqrstuvwxyz'].flatMap((q) => searchCatalogue(q).found);
+    expect(all.some((m) => STAPLES.some((s) => movementKey(s) === movementKey(m)))).toBe(false);
+    expect(all.every((m) => /^[A-Z0-9]/.test(m.name) && m.group)).toBe(true);
+  });
+  it("isn't offered as the runner's own as well", () => {
+    const { found } = searchCatalogue('hollow rock');
+    expect([isAmong('Hollow rocks', found), isAmong('barbell hollow rock', found), isAmong('hollow', found)]).toEqual([true, false, false]);
+  });
+  it('knows a hold from a movement, and a weight from bodyweight', () => {
+    const one = (q: string) => searchCatalogue(q).found[0];
+    expect(one('swiss ball plank')).toMatchObject({ measure: 'time', load: 'body' });
+    expect(one('plank jacks')).toMatchObject({ measure: 'reps' });
+    expect(one('trap bar deadlift')).toMatchObject({ load: 'weight' });
+    expect(plannedListed(one('swiss ball plank'))).toMatchObject({ sets: 3, amount: 30 });
+    expect(plannedListed(one('swiss ball plank'))).not.toHaveProperty('group');
+  });
+  it("a plan that names no equipment takes last time's", () => {
+    const steps = [{ kind: 'step', name: '12 reps', detail: 'Calf raise' }, { kind: 'step', name: '10 reps', detail: 'Dumbbell calf raise' }] as unknown as Parameters<typeof exercisesOf>[0];
+    const w = startWorkout({ title: 'x', sessionId: null, exercises: [{ ...exercisesOf(steps)[0], equipment: 'barbell', load: 'weight' }] }, { now: 0, date: '2026-12-28', defaultRest: 90, last: () => null });
+    expect(exercisesOf(steps, [w]).map((e) => e.equipment)).toEqual(['barbell', 'dumbbells']);
+  });
 });

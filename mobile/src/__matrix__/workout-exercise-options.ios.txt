@@ -10,6 +10,7 @@ cut to lines: none
 text "Exercise options"
 header "Goblet squat (dumbbell)"
 button "Swap exercise"
+button "Equipment, One dumbbell"
 button "Reorder"
 button "Rest time, 90 s"
 button "Add note"

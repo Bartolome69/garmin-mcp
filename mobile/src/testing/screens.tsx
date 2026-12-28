@@ -286,6 +286,7 @@ export const SCREENS: ScreenCase[] = [
   { name: 'Workout · rest done', route: 'strength/index', url: '/strength', id: 'rest-done', scene: 'rested' },
   { name: 'Workout · late', route: 'strength/index', url: '/strength', id: 'workout', scene: 'late' },
   { name: 'Workout · add exercise', route: 'strength/add', url: '/strength/add', id: 'add-exercise', scene: 'mid' },
+  { name: 'Workout · reorder', route: 'strength/order', url: '/strength/order', id: 'reorder', scene: 'mid', primary: 'accent' },
   { name: 'Workout · exercise options', route: 'strength/exercise', url: '/strength', id: 'workout', scene: 'mid', sheet: true, setup: async () => { await fireEvent.press(screen.getAllByLabelText(/ options$/)[1]); }, up: 'exercise-menu' },
   { name: 'Workout · options', route: 'strength/options', url: '/strength/options', id: 'workout-menu', scene: 'mid', sheet: true },
   { name: 'Workout · sets not ticked', route: 'strength/unticked', url: '/strength/unticked', id: 'unticked', scene: 'late', primary: 'accent' },

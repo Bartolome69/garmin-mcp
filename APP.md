@@ -341,6 +341,11 @@ and the history are in Plan; the settings are in You, Training settings.
 - **Sync**: `POST /app/api/strength/sync` (`garmin_mcp/strength_log.py`). Only finished workouts go; the one in
   progress and the settings stay on the device. The later change wins, a deleted workout stays deleted.
 - "Done" in the plan is drawn from this log. Garmin's calendar, Claude and Coach still see the session as open.
+- **Exercises to add**: the ones done lately, 22 runner staples (`staples.ts`), and on a search Garmin's own list
+  (`catalogueNames.ts`, about 1,100 names made by `scripts/strength_catalogue.py` from what garminconnect ships; CI
+  checks it). It is in the app, so it works offline. A name in none of them is added as typed.
+- **Equipment** (an exercise's menu, or a tap on BW) changes bodyweight to weighted and back. A plan that names no
+  equipment takes the one used last time.
 - Tests: `tests/app_strength_test.js`, `tests/strength_log_test.py`. Screenshots: `scripts/strength_shots.js`.
 
 ## The chat pilot (Nov 27)

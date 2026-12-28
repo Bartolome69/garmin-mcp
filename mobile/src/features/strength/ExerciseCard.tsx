@@ -26,7 +26,7 @@ type SetProps = {
   e: StrengthExercise; s: StrengthSet; i: number; previous: string; unit: WeightUnit; current: boolean; stacked: boolean;
   /** The value the keypad is on. */
   editing: Field | null;
-  onTick: () => void; onEdit: (f: Field) => void; onLayout?: (ev: LayoutChangeEvent) => void;
+  onTick: () => void; onEdit: (f: Field) => void; onKit: () => void; onLayout?: (ev: LayoutChangeEvent) => void;
 };
 
 function Value({ text, name, done, current, editing, width, onPress, testID, scale }: {
@@ -42,15 +42,16 @@ function Value({ text, name, done, current, editing, width, onPress, testID, sca
   );
 }
 
-function SetRow({ e, s, i, previous, unit, current, stacked, editing, onTick, onEdit, onLayout }: SetProps) {
+function SetRow({ e, s, i, previous, unit, current, stacked, editing, onTick, onEdit, onKit, onLayout }: SetProps) {
   const { colors } = useTheme();
   const done = isDone(s), name = setName(e, i), scale = stacked ? 1.6 : STACK_AT;
   const count = amountText(e, s.amount);
   const number = <Text variant="t15" weight="semibold" numeric tone={current ? 'text' : 'muted'} maxFontSizeMultiplier={scale} style={{ minWidth: COL.set, textAlign: 'center' }}>{String(i + 1)}</Text>;
   const before = <Text variant="t15" numeric tone="muted" maxFontSizeMultiplier={scale} accessibilityLabel={previous === '—' ? 'No previous set' : `Previous, ${previous}`} style={{ flex: 1, minWidth: 0 }}>{previous}</Text>;
   const weight = e.load === 'body'
-    // A body-weight count says so where a weight would be; a hold has nothing there.
-    ? <View style={{ minWidth: COL.weight, alignItems: 'flex-end', paddingRight: 8 }}>{e.measure === 'reps' ? <Text variant="t12" tone="muted" maxFontSizeMultiplier={scale} accessibilityLabel="Bodyweight">BW</Text> : null}</View>
+    // Bodyweight says so where a weight would be, and a tap there gives it one.
+    ? <Pressable testID={`kit-${e.id}-${i}`} accessibilityRole="button" accessibilityLabel={`${name}, bodyweight`} accessibilityHint="Changes the equipment" onPress={onKit}
+        style={({ pressed }) => ({ minWidth: COL.weight, minHeight: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}><Text variant="t15" tone="muted" maxFontSizeMultiplier={scale}>BW</Text></Pressable>
     : <Value testID={`weight-${e.id}-${i}`} text={s.kg == null ? '–' : weightText(s.kg, unit)} name={`${name}, weight, ${loadText(e, s.kg, unit) ?? 'not set'}`} done={done} current={current}
         editing={editing === 'weight'} width={COL.weight} scale={scale} onPress={() => onEdit('weight')} />;
   const amount = <Value testID={`amount-${e.id}-${i}`} text={count} name={`${name}, ${e.measure === 'time' ? 'time' : 'reps'}, ${count}`} done={done} current={current}
@@ -79,14 +80,14 @@ function SetRow({ e, s, i, previous, unit, current, stacked, editing, onTick, on
   );
 }
 
-export const ExerciseCard = memo(function ExerciseCard({ w, e, last, unit, currentSetId, stacked, editing, onTick, onEdit, onAdd, onMenu, onLayout, onRows, onRow }: {
+export const ExerciseCard = memo(function ExerciseCard({ w, e, last, unit, currentSetId, stacked, editing, onTick, onEdit, onAdd, onMenu, onKit, onLayout, onRows, onRow }: {
   w: Workout; e: StrengthExercise;
   /** The same exercise the last time it was done. */
   last: StrengthExercise | null;
   unit: WeightUnit; currentSetId: string | null; stacked: boolean;
   editing: { setId: string; field: Field } | null;
   onTick: (e: StrengthExercise, s: StrengthSet) => void; onEdit: (e: StrengthExercise, s: StrengthSet, f: Field) => void;
-  onAdd: (e: StrengthExercise) => void; onMenu: (e: StrengthExercise) => void;
+  onAdd: (e: StrengthExercise) => void; onMenu: (e: StrengthExercise) => void; onKit: (e: StrengthExercise) => void;
   onLayout?: (ev: LayoutChangeEvent) => void; onRows?: (ev: LayoutChangeEvent) => void; onRow?: (setId: string, ev: LayoutChangeEvent) => void;
 }) {
   const { colors } = useTheme();
@@ -119,7 +120,7 @@ export const ExerciseCard = memo(function ExerciseCard({ w, e, last, unit, curre
         )}
         {e.sets.map((s, i) => (
           <SetRow key={s.id} e={e} s={s} i={i} unit={unit} previous={previousText(e, last?.sets[i], unit)} current={s.id === currentSetId} stacked={stacked}
-            editing={editing?.setId === s.id ? editing.field : null} onTick={() => onTick(e, s)} onEdit={(f) => onEdit(e, s, f)} onLayout={onRow ? (ev) => onRow(s.id, ev) : undefined} />
+            editing={editing?.setId === s.id ? editing.field : null} onTick={() => onTick(e, s)} onEdit={(f) => onEdit(e, s, f)} onKit={() => onKit(e)} onLayout={onRow ? (ev) => onRow(s.id, ev) : undefined} />
         ))}
       </View>
       <Pressable testID={`add-set-${e.id}`} accessibilityRole="button" accessibilityLabel={`Add a set of ${e.name}`} onPress={() => onAdd(e)}

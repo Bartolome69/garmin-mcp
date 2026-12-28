@@ -1,4 +1,4 @@
-// The sheets behind the two "more" buttons: an exercise's (swap, reorder, rest, note, remove) and the workout's (rename,
+// The sheets behind the two "more" buttons: an exercise's (swap, equipment, reorder, rest, note, remove) and the workout's (rename,
 // default rest, discard). A choice that needs more than a tap turns the sheet into that step, with a way back.
 import { useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
@@ -11,8 +11,10 @@ import { Icon } from '../../ui/Icon';
 import { IconButton } from '../../ui/IconButton';
 import { useScreenInsets } from '../../ui/safeArea';
 import { Text } from '../../ui/Text';
-import { isDone, moveExercise, removeExercise, removeSet, rename, restFor, restWords, setExerciseRest, setNote, type StrengthExercise, type Workout } from './model';
+import { isDone, removeExercise, removeSet, rename, restFor, restWords, setEquipment, setExerciseRest, setNote, type StrengthExercise, type Workout } from './model';
+import { lastOf } from './history';
 import { ExerciseName, OpenRow } from './parts';
+import { KITS, kitWords, type Kit } from './staples';
 import { RESTS } from './words';
 
 type Change = (f: (w: Workout) => Workout) => void;
@@ -39,26 +41,31 @@ function Head({ kicker, title, onBack }: { kicker?: string; title: ReactNode; on
   );
 }
 
-/** How long a rest is: one of a few, and for one exercise also "as the workout". */
-export function RestChoice({ value, onPick, inherit, testID }: { value: number | null; onPick: (s: number | null) => void; inherit?: number; testID: string }) {
+/** One of a few, in a card: a tap picks it. */
+function Choices<T>({ options, chosen, onPick, testID }: { options: { key: string; value: T; label: string }[]; chosen: T | undefined; onPick: (v: T) => void; testID: string }) {
   const { colors } = useTheme();
-  const options: { key: string; s: number | null; label: string }[] = [
-    ...(inherit === undefined ? [] : [{ key: 'default', s: null, label: `Workout default, ${restWords(inherit)}` }]),
-    ...[...new Set<number>([...RESTS, ...(value == null ? [] : [value])])].sort((a, b) => a - b).map((s) => ({ key: String(s), s, label: restWords(s) })),
-  ];
   return (
     <View testID={testID} accessibilityRole="radiogroup">
       <CardOf>
         {options.map((o, i) => (
-          <Pressable key={o.key} testID={`${testID}-${o.key}`} accessibilityRole="radio" accessibilityState={{ selected: value === o.s }} accessibilityLabel={o.label} onPress={() => onPick(o.s)}
+          <Pressable key={o.key} testID={`${testID}-${o.key}`} accessibilityRole="radio" accessibilityState={{ selected: chosen === o.value }} accessibilityLabel={o.label} onPress={() => onPick(o.value)}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TOUCH, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
             <Text variant="t15" numeric style={{ flex: 1 }}>{o.label}</Text>
-            {value === o.s ? <Icon name="check" /> : null}
+            {chosen === o.value ? <Icon name="check" /> : null}
           </Pressable>
         ))}
       </CardOf>
     </View>
   );
+}
+
+/** How long a rest is: one of a few, and for one exercise also "as the workout". */
+export function RestChoice({ value, onPick, inherit, testID }: { value: number | null; onPick: (s: number | null) => void; inherit?: number; testID: string }) {
+  const options: { key: string; value: number | null; label: string }[] = [
+    ...(inherit === undefined ? [] : [{ key: 'default', value: null, label: `Workout default, ${restWords(inherit)}` }]),
+    ...[...new Set<number>([...RESTS, ...(value == null ? [] : [value])])].sort((a, b) => a - b).map((s) => ({ key: String(s), value: s, label: restWords(s) })),
+  ];
+  return <Choices options={options} chosen={value} onPick={onPick} testID={testID} />;
 }
 
 function Words({ label, value, placeholder, multiline = false, action, onSave }: { label: string; value: string; placeholder: string; multiline?: boolean; action: string; onSave: (t: string) => void }) {
@@ -74,27 +81,24 @@ function Words({ label, value, placeholder, multiline = false, action, onSave }:
   );
 }
 
-function Order({ w, id, change }: { w: Workout; id: string; change: Change }) {
-  const { colors } = useTheme();
-  return (
-    <View testID="exercise-order">
-      <CardOf>
-        {w.exercises.map((e, i) => (
-          <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: MIN_TOUCH + 8, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
-            <Text variant="t15" own weight={e.id === id ? 'semibold' : undefined} tone={e.id === id ? 'text' : 'text2'} style={{ flex: 1 }}>{e.name}</Text>
-            <IconButton icon="arrowUp" label={`Move ${e.name} up`} disabled={!i} onPress={() => change((x) => moveExercise(x, e.id, -1))} />
-            <IconButton icon="arrowDown" label={`Move ${e.name} down`} disabled={i === w.exercises.length - 1} onPress={() => change((x) => moveExercise(x, e.id, 1))} />
-          </View>
-        ))}
-      </CardOf>
-    </View>
-  );
-}
+export type MenuStep = 'menu' | 'kit' | 'rest' | 'note';
 
-export function ExerciseMenu({ w, e, change, onSwap, onClose }: { w: Workout; e: StrengthExercise; change: Change; onSwap: () => void; onClose: () => void }) {
-  const [step, setStep] = useState<'menu' | 'order' | 'rest' | 'note'>('menu');
+export function ExerciseMenu({ w, e, saved, change, onSwap, onOrder, onClose, open = 'menu' }: {
+  w: Workout; e: StrengthExercise; saved: Workout[]; change: Change; onSwap: () => void; onOrder: () => void; onClose: () => void;
+  /** The step it opens on: a tap on a set's "BW" goes straight to the equipment. */
+  open?: MenuStep;
+}) {
+  const [step, setStep] = useState<MenuStep>(open);
   const back = () => setStep('menu');
-  if (step === 'order') return <Sheet testID="exercise-menu"><Head title="Reorder" onBack={back} /><Order w={w} id={e.id} change={change} /><Button label="Done" kind="inverse" onPress={onClose} /></Sheet>;
+  if (step === 'kit') {
+    const pick = (kit: Kit | undefined) => { if (kit) change((x) => setEquipment(x, e.id, kit, lastOf(saved, { ...e, equipment: kit.equipment }))); onClose(); };
+    return (
+      <Sheet testID="exercise-menu">
+        <Head kicker="Equipment" title={<ExerciseName of={e} variant="t20" header />} onBack={back} />
+        <Choices testID="exercise-kit" options={KITS.map((k) => ({ key: k.id, value: k, label: k.label }))} chosen={KITS.find((k) => k.equipment === e.equipment && k.load === e.load)} onPick={pick} />
+      </Sheet>
+    );
+  }
   if (step === 'rest') {
     return (
       <Sheet testID="exercise-menu">
@@ -117,7 +121,8 @@ export function ExerciseMenu({ w, e, change, onSwap, onClose }: { w: Workout; e:
       <Head kicker="Exercise options" title={<ExerciseName of={e} variant="t20" header />} />
       <CardOf>
         <OpenRow first icon="swap" title="Swap exercise" onPress={onSwap} />
-        {w.exercises.length > 1 ? <OpenRow icon="list" title="Reorder" onPress={() => setStep('order')} /> : null}
+        <OpenRow icon="dumbbell" title="Equipment" value={kitWords(e)} onPress={() => setStep('kit')} />
+        {w.exercises.length > 1 ? <OpenRow icon="list" title="Reorder" onPress={onOrder} /> : null}
         <OpenRow icon="timer" title="Rest time" value={restWords(restFor(w, e))} onPress={() => setStep('rest')} />
         <OpenRow icon="note" title={e.note ? 'Edit note' : 'Add note'} onPress={() => setStep('note')} />
         {e.sets.length > 1 && !isDone(last) ? <OpenRow icon="remove" title="Remove last set" chevron={false} onPress={() => { change((x) => removeSet(x, e.id, last.id)); onClose(); }} /> : null}

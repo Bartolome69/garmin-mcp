@@ -74,6 +74,37 @@ describe(`a strength workout on ${Platform.OS}`, () => {
     expect(screen.getByTestId('strength-done')).toBeTruthy();
   });
 
+  it('is put in order by dragging a handle, or by the row\'s own actions', async () => {
+    await open({ url: '/strength', id: 'workout', scene: 'mid' });
+    const names = () => within(screen.getByTestId('exercise-order')).getAllByTestId(/^order-/).map((r) => String(r.props.accessibilityLabel).split(',')[0]);
+    await fireEvent.press(screen.getAllByLabelText(/ options$/)[1]);
+    await fireEvent.press(within(await screen.findByTestId('exercise-menu')).getByText('Reorder'));
+    await screen.findByTestId('exercise-order');
+    const was = names();
+    const id = String(screen.getAllByTestId(/^grip-/)[0].props.testID).slice(5);
+    for (const r of screen.getAllByTestId(/^order-/)) await fireEvent(r, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 50 } } });
+    const at = (y: number, from = 0) => ({ nativeEvent: { touches: [{}], changedTouches: [] }, touchHistory: { numberActiveTouches: 1, indexOfSingleActiveTouch: 0, mostRecentTimeStamp: y + 1,
+      touchBank: [{ touchActive: true, startPageX: 0, startPageY: 0, startTimeStamp: 0, currentPageX: 0, currentPageY: y, currentTimeStamp: y + 1, previousPageX: 0, previousPageY: from, previousTimeStamp: y }] } });
+    const grip = () => screen.getByTestId(`grip-${id}`);
+    await act(async () => { grip().props.onResponderGrant(at(0)); });
+    await act(async () => { grip().props.onResponderMove(at(80)); });
+    expect(names()).toEqual(was);
+    await act(async () => { grip().props.onResponderRelease(at(80, 80)); });
+    expect(names()).toEqual([was[1], was[2], was[0], ...was.slice(3)]);
+    await fireEvent(screen.getByTestId(`order-${id}`), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
+    expect(names()).toEqual([was[1], was[0], ...was.slice(2)]);
+  });
+
+  it('gives a bodyweight exercise a weight from its BW', async () => {
+    await open({ url: '/strength', id: 'workout', scene: 'mid' });
+    const bw = screen.getAllByTestId(/^kit-/)[0], id = String(bw.props.testID).split('-').slice(1, -1).join('-');
+    expect(screen.queryByTestId(`weight-${id}-0`)).toBeNull();
+    await fireEvent.press(bw);
+    await press('exercise-kit-dumbbell');
+    await gone('exercise-menu');
+    expect(screen.getByTestId(`weight-${id}-0`)).toBeTruthy();
+  });
+
   it('is offered again on Today, and discarded only once confirmed', async () => {
     await open({ url: '/today', id: 'strength-in-progress', scene: 'paused' });
     await fireEvent.press(within(screen.getByTestId('strength-in-progress')).getByText('Discard workout'));

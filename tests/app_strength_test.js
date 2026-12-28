@@ -119,6 +119,49 @@ const parts = {
     await ctx.close();
   },
 
+  async "order, equipment and the exercise list"(browser) {
+    const { ctx, page: p, unexpected } = await open(browser, { scene: "mid", hash: "#/strength" });
+    const all = async () => (await kept(p, "active")).workout.exercises, names = async () => (await all()).map((e) => e.name);
+    const was = await names();
+    await st(p, "ex-menu", 1).click();
+    await st(p, "order").click();
+    const grips = p.locator("[data-grip]"), middle = async (i) => { const b = await grips.nth(i).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const drag = async (from, to, up = true) => { const a = await middle(from), b = await middle(to); await p.mouse.move(...a); await p.mouse.down(); await p.mouse.move(a[0], (a[1] + b[1]) / 2, { steps: 4 }); await p.mouse.move(...b, { steps: 4 }); if (up) await p.mouse.up(); };
+    await drag(0, 2);
+    check("dragged down two places", JSON.stringify(await names()) === JSON.stringify([was[1], was[2], was[0], ...was.slice(3)]), await names());
+    await drag(2, 0);
+    check("and back up", JSON.stringify(await names()) === JSON.stringify(was), await names());
+    await grips.nth(0).focus();
+    await p.keyboard.press("ArrowDown");
+    check("the arrow keys move it, and the handle keeps the focus", (await names())[1] === was[0] && await p.evaluate((n) => (document.activeElement.getAttribute("aria-label") || "").startsWith(n), was[0]));
+    await p.keyboard.press("ArrowUp");
+    await st(p, "shut").click();
+
+    const body = (await all()).findIndex((e) => e.load === "body"), left = async () => p.locator('[data-st="kit"]').count();
+    const had = await left();
+    await st(p, "kit").click();
+    await p.locator('[data-st="ex-kit-set"][data-n="dumbbells"]').click();
+    const now = (await all())[body];
+    check("BW gives a bodyweight exercise a weight", now.load === "each" && now.equipment === "dumbbells" && (await left()) === had - now.sets.length, [now.load, now.equipment, await left(), had]);
+    await st(p, "ex-menu", body).click();
+    check("the menu says what it is done with", /Equipment\s*Two dumbbells/.test(await text(p, "#sheet")));
+    await st(p, "ex-kit").click();
+    await p.locator('[data-st="ex-kit-set"][data-n="body"]').click();
+    check("and back to bodyweight", (await all())[body].load === "body" && (await left()) === had);
+
+    await st(p, "add").click();
+    await p.locator("#st-search").fill("hollow rock");
+    check("a search finds Garmin's exercises", (await has(p, "More exercises".toUpperCase()) || await has(p, "More exercises")) && await has(p, "Hollow rock") && !/your own/i.test(await text(p, "#st-picks")), await text(p, "#st-picks"));
+    await p.locator("#st-search").fill("squat");
+    check("a long answer says how many there are", /30 of \d+/.test(await text(p, "#st-picks")));
+    await p.locator("#st-search").fill("hollow rock");
+    await st(p, "pick").click();
+    await settle(p);
+    check("one of them is added", (await names()).at(-1) === "Hollow rock", await names());
+    check("nothing broke", !unexpected.length, unexpected);
+    await ctx.close();
+  },
+
   async "without a connection, then on another device"(browser) {
     const acct = account();
     acct.up = false;

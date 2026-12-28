@@ -19,6 +19,7 @@ export default function WorkoutScreen() {
     minimise: () => (router.canDismiss() ? router.dismissAll() : router.replace('/today')),
     options: () => router.push('/strength/options'),
     exercise: (id) => router.push({ pathname: '/strength/exercise', params: { id } }),
+    equipment: (id) => router.push({ pathname: '/strength/exercise', params: { id, step: 'kit' } }),
     add: () => router.push('/strength/add'),
     finish: () => router.push('/strength/finish'),
   }), [router, change]);

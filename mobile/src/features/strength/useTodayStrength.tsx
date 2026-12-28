@@ -25,7 +25,7 @@ export function useTodayStrength(vm: TodayVM | null, brand: boolean): TodayStren
   const router = useRouter();
   const { active, saved, settings, start, startEmpty, resume } = useStrength();
   const session = vm?.session ?? null;
-  const planned = usePlannedToday(session);
+  const planned = usePlannedToday(session, saved);
   const date = vm?.date ?? null;
   const logged = useMemo(() => (session ? loggedFor(session, saved) : null), [session, saved]);
   // Today's: the one for the session, else the last one saved today.

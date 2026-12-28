@@ -41,6 +41,12 @@ const SHOTS = [
   { name: '06-exercise-menu', design: 'WF06-Menu', url: '/strength?strength=mid', step: steps(at('workout-list'), pressNth('menu-', 0), at('exercise-menu')) },
   { name: '07-add-exercise', design: 'WF07-Add-exercise', url: '/strength/add?strength=mid', step: at('add-exercise'), grow: true },
   { name: '08-exercise-added', design: 'WF08-Active-added', url: '/strength?strength=late', step: steps(at('workout-list'), press('button-Add exercise'), at('add-exercise'), pressNth('pick-', 0), at('workout-list')) },
+  { name: '33-reorder', design: 'WF06-Menu', url: '/strength?strength=mid', step: steps(at('workout-list'), pressNth('menu-', 1), at('exercise-menu'), pressText('Reorder'), at('reorder'), async (page) => {
+    const b = await page.locator('[data-testid^="grip-"]').nth(1).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + 74, { steps: 6 }); await page.waitForTimeout(250);
+  }) },
+  { name: '34-equipment', design: 'WF06-Menu', url: '/strength?strength=mid', step: steps(at('workout-list'), pressNth('kit-', 0), at('exercise-kit')) },
+  { name: '35-search', design: 'WF07-Add-exercise', url: '/strength/add?strength=mid', step: steps(at('add-exercise'), async (page) => { await page.locator('[data-testid="exercise-search"]').fill('calf raise'); await page.waitForTimeout(300); }), grow: true },
   { name: '09-unticked', design: 'WF09-Unticked', url: '/strength/unticked?strength=late', step: at('unticked') },
   { name: '10-finish', design: 'WF10-Finish', url: '/strength/finish?strength=late', step: steps(at('finish'), pressNth('feel-', 1)) },
   { name: '11-saved', design: 'WF11-Saved', url: '/today/strength/sample-today?strength=saved', step: at('saved-workout'), grow: true },

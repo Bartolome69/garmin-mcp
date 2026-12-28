@@ -1,31 +1,30 @@
 // Today's strength session with its exercises. Today's own payload has the session's name and time but not what is in it, so
 // the plan is read: the phone's copy first (Plan keeps one), and the server's when that doesn't hold this session.
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { Cached } from '../../data/resource';
 import { useDb } from '../../db/DbContext';
 import { kv } from '../../db/kv';
 import { useFlags } from '../../flags/FlagsProvider';
-import { findSession, type PlanVM } from '../plan/model';
+import { findSession, type PlanSession, type PlanVM } from '../plan/model';
 import { planSource } from '../plan/source';
 import type { TodaySession } from '../today/model';
 import { plannedFrom } from './planned';
-import type { PlannedWorkout } from './model';
+import type { PlannedWorkout, Workout } from './model';
 
-export function usePlannedToday(session: TodaySession | null): PlannedWorkout | null {
+export function usePlannedToday(session: TodaySession | null, saved: Workout[]): PlannedWorkout | null {
   const db = useDb();
   const { flags } = useFlags();
   const coach = flags.coach_enabled;
   const id = session?.type === 'strength' ? session.id : null;
-  const [found, setFound] = useState<{ id: string; workout: PlannedWorkout } | null>(null);
+  const [found, setFound] = useState<{ id: string; session: PlanSession } | null>(null);
   useEffect(() => {
     if (!id) return undefined;
     let live = true;
     const read = (vm: PlanVM | null | undefined): boolean => {
       const s = vm ? findSession(vm, id) : null;
-      const workout = s ? plannedFrom(s) : null;
-      if (!workout?.exercises.length) return false;
-      if (live) setFound({ id, workout });
+      if (!s || !plannedFrom(s)?.exercises.length) return false;
+      if (live) setFound({ id, session: s });
       return true;
     };
     void (async () => {
@@ -35,6 +34,7 @@ export function usePlannedToday(session: TodaySession | null): PlannedWorkout | 
     })();
     return () => { live = false; };
   }, [id, db, coach]);
+  const workout = useMemo(() => (found && found.id === id ? plannedFrom(found.session, saved) : null), [found, id, saved]);
   if (!session || !id) return null;
-  return found?.id === id ? found.workout : { title: session.title, sessionId: id, exercises: [] };
+  return workout ?? { title: session.title, sessionId: id, exercises: [] };
 }

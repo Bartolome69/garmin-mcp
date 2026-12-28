@@ -147,7 +147,7 @@ const I = {
   off: (s) => svg('<path d="m2 2 20 20"/><path d="M5.8 5.8A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.3-.2"/><path d="M21.5 16.5A4.5 4.5 0 0 0 17.5 10h-1.8A7 7 0 0 0 10 5.1"/>', s || 18),
   bell: () => svg('<path d="M6.5 6.5v11"/><path d="M17.5 6.5v11"/><path d="M3 9.5v5"/><path d="M21 9.5v5"/><path d="M6.5 12h11"/>'),
   warn: () => svg('<path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>'),
-  arrowUp: () => svg('<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>'), arrowDown: () => svg('<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>'),
+kit: () => svg('<path d="M6 7v10"/><path d="M18 7v10"/><path d="M3 9.5v5"/><path d="M21 9.5v5"/><path d="M6 12h12"/>'),
   tick: (s) => svg('<path d="M20 6 9 17l-5-5"/>', s || 16),
 };
 const go = (size = 16) => H.ICON.right(size, "var(--muted)");
@@ -186,7 +186,7 @@ const clockLine = (w) => `${C.mmss(C.elapsed(w, Date.now()))} · ${C.doneCount(w
 function setRow(e, s, i, last, current) {
   const u = unit(), done = C.isDone(s), now = current === s.id, name = C.setName(e, i), count = C.amountText(e, s.amount), prev = C.previousText(e, last && last.sets[i], u);
   const at = `data-e="${e.id}" data-s="${s.id}"`;
-  const weight = e.load === "body" ? `<span class="st-bw">${e.measure === "reps" ? `<span aria-hidden="true">BW</span><span class="sr-only">Bodyweight</span>` : ""}</span>`
+  const weight = e.load === "body" ? `<button type="button" class="st-bw" data-st="kit" ${at} aria-label="${esc(`${name}, bodyweight. Change the equipment`)}">BW</button>`
     : `<button type="button" class="st-val" data-st="edit" data-f="weight" ${at} aria-label="${esc(`${name}, weight, ${C.loadText(e, s.kg, u) || "not set"}`)}">${s.kg == null ? "–" : esc(C.weightText(s.kg, u))}</button>`;
   return `<div class="st-set ${done ? "done" : now ? "now" : ""}" data-k="${s.id}" id="set-${s.id}">
     <span class="st-n">${i + 1}</span><span class="st-prev">${prev === "—" ? `<span aria-hidden="true">—</span><span class="sr-only">No previous set</span>` : `<span class="sr-only">Previous, </span>${esc(prev)}`}</span>
@@ -287,12 +287,15 @@ function pickList(verb) {
   const typed = query.trim(), all = C.exercisesDone(S.saved), done = all.filter((x) => !typed || C.matches(typed, x.movement));
   const recent = typed ? done : done.slice(0, 5), shown = new Set(recent.map((x) => x.key)), had = new Set(all.map((x) => x.key));
   const staples = C.STAPLES.filter((s) => !shown.has(C.movementKey(s)) && (typed ? C.matches(typed, s) : !had.has(C.movementKey(s)))).slice(0, typed ? undefined : C.SHOWN_STAPLES);
+  const more = C.searchCatalogue(typed, had);
   const own = typed ? C.movementFor(typed) : null;
-  const listed = own && [...done.map((x) => x.key), ...C.STAPLES.map(C.movementKey)].includes(C.movementKey(own));
+  const listed = own && C.isAmong(typed, [...done.map((x) => x.movement), ...C.STAPLES, ...more.found]);
   const group = (title, rows) => (rows.length ? `<section class="stack" data-k="${title}"><h2 class="kicker">${title}</h2><div class="card st-rows">${rows.join("")}</div></section>` : "");
   return [
     group("Recent", recent.map((x) => pickRow(x.movement, C.lastLine(x.last), verb, { ...C.repeatOf(x.last.workout).exercises.find((e) => C.movementKey(e) === x.key), note: null }))),
     group("Runner staples", staples.map((s) => pickRow(s, s.group, verb, C.plannedStaple(s)))),
+    group("More exercises", more.found.map((m) => pickRow(m, m.group, verb, C.plannedListed(m)))),
+    more.total > more.found.length ? `<p class="meta" data-k="more" style="font-size:15px">${more.found.length} of ${more.total}. Type another word to narrow it down.</p>` : "",
     own && !listed ? group("Your own", [pickRow(own, own.measure === "time" ? "Timed, 3 sets" : own.load === "body" ? "Bodyweight, 3 sets" : own.load === "each" ? "A weight in each hand, 3 sets" : "With a weight, 3 sets", verb,
       { ...own, sets: 3, amount: own.measure === "time" ? 30 : 10, kg: null, rest: null, note: null })]) : "",
   ].join("");
@@ -366,18 +369,62 @@ function exMenuHtml() {
   const w = S.active, e = menuEx(), last = e.sets[e.sets.length - 1];
   return `${sheetHead(exName(e), { kicker: "Exercise options" })}<div class="card st-rows">
       ${openRow({ icon: I.swap(), title: "Swap exercise", attrs: 'data-st="swap"' })}
+      ${openRow({ icon: I.kit(), title: "Equipment", value: C.kitWords(e), attrs: 'data-st="ex-kit"' })}
       ${w.exercises.length > 1 ? openRow({ icon: I.list(), title: "Reorder", attrs: 'data-st="order"' }) : ""}
       ${openRow({ icon: I.timer(), title: "Rest time", value: C.restWords(C.restFor(w, e)), attrs: 'data-st="ex-rest"' })}
       ${openRow({ icon: I.note(), title: e.note ? "Edit note" : "Add note", attrs: 'data-st="ex-note"' })}
       ${e.sets.length > 1 && !C.isDone(last) ? openRow({ icon: I.minus(), title: "Remove last set", attrs: 'data-st="less-set"', tone: "plain" }) : ""}
       ${openRow({ icon: I.trash(), title: "Remove exercise", attrs: 'data-st="ex-remove"', tone: "danger" })}</div>${btn("Close", "shut")}`;
 }
+const kitHtml = () => { const e = menuEx(); return `${sheetHead(exName(e), { kicker: "Equipment", back: "ex-menu-back" })}<div class="card st-rows" role="radiogroup" aria-label="Equipment">${C.KITS.map((k) => { const on = k === C.kitOf(e); return `<button type="button" class="st-row" role="radio" aria-checked="${on}" data-st="ex-kit-set" data-n="${k.id}"><span class="grow">${esc(k.label)}</span>${on ? I.tick(18) : ""}</button>`; }).join("")}</div>`; };
+/** The handle drags; on a keyboard its arrows move the row, and a screen reader has a button for each way. */
 function orderHtml() {
   const all = S.active.exercises;
-  return `${sheetHead("Reorder", { back: "ex-menu-back" })}<div class="card st-rows">${all.map((e, i) => `<div class="st-row" data-k="${e.id}"><span class="grow ${e.id === menuOf ? "strong" : ""}">${esc(e.name)}</span>
-      <button type="button" class="st-icon" data-st="move" data-e="${e.id}" data-n="-1" aria-label="Move ${esc(e.name)} up" ${i ? "" : "disabled"}>${I.arrowUp()}</button>
-      <button type="button" class="st-icon" data-st="move" data-e="${e.id}" data-n="1" aria-label="Move ${esc(e.name)} down" ${i === all.length - 1 ? "disabled" : ""}>${I.arrowDown()}</button></div>`).join("")}</div>${btn("Done", "shut", "light")}`;
+  return `${sheetHead("Reorder", { back: "ex-menu-back" })}<p class="meta" style="font-size:15px">Drag an exercise by its handle.</p><div class="card st-rows" id="st-order">${all.map((e, i) => `<div class="st-row" data-k="${e.id}"><span class="grow ${e.id === menuOf ? "strong" : ""}">${esc(e.name)}</span>
+      ${i ? `<button type="button" class="sr-only" tabindex="-1" data-st="move" data-e="${e.id}" data-n="-1">Move ${esc(e.name)} up</button>` : ""}${i < all.length - 1 ? `<button type="button" class="sr-only" tabindex="-1" data-st="move" data-e="${e.id}" data-n="1">Move ${esc(e.name)} down</button>` : ""}
+      <button type="button" class="st-icon st-grip" data-grip="${e.id}" aria-label="${esc(e.name)}, ${i + 1} of ${all.length}. Arrow keys move it">${H.ICON.grip()}</button></div>`).join("")}</div>${btn("Done", "shut", "light")}`;
 }
+function place(id, to) {
+  if (!S.active.exercises[to]) return;
+  change((w) => C.placeExercise(w, id, to));
+  inSheet(orderHtml());
+  const e = S.active.exercises[to];
+  say(`${e.name}, ${to + 1} of ${S.active.exercises.length}`);
+}
+const placeOf = (id) => S.active.exercises.findIndex((e) => e.id === id);
+document.addEventListener("keydown", (ev) => {
+  const id = ev.target.dataset && ev.target.dataset.grip, by = { ArrowUp: -1, ArrowDown: 1 }[ev.key];
+  if (!id || !by) return;
+  ev.preventDefault();
+  place(id, placeOf(id) + by);
+  const grip = document.querySelector(`[data-grip="${id}"]`);
+  if (grip) grip.focus();
+});
+/** The row follows the pointer and the others make room; letting go puts it there, and a gesture cut off puts it back. */
+document.addEventListener("pointerdown", (ev) => {
+  const grip = ev.target.closest && ev.target.closest("[data-grip]");
+  if (!grip || ev.button || document.querySelector(".st-row.held")) return;
+  const row = grip.closest(".st-row"), rows = [...row.parentElement.children], from = rows.indexOf(row), heights = rows.map((r) => r.offsetHeight), scroller = grip.closest(".sheet"), top = scroller.scrollTop;
+  let to = from;
+  grip.setPointerCapture(ev.pointerId);
+  row.classList.add("held");
+  const move = (e) => {
+    if (e.pointerId !== ev.pointerId) return;
+    const dy = e.clientY - ev.clientY + scroller.scrollTop - top;
+    to = C.dropIndex(heights, from, dy);
+    rows.forEach((r, i) => { r.style.transform = i === from ? `translateY(${dy}px)` : i > from && i <= to ? `translateY(${-heights[from]}px)` : i < from && i >= to ? `translateY(${heights[from]}px)` : ""; });
+  };
+  const end = (e) => {
+    if (e.pointerId !== ev.pointerId) return;
+    ["pointermove", "pointerup", "pointercancel"].forEach((n) => grip.removeEventListener(n, n === "pointermove" ? move : end));
+    rows.forEach((r) => { r.style.transform = ""; });
+    row.classList.remove("held");
+    if (e.type === "pointerup" && to !== from && row.isConnected) place(grip.dataset.grip, to);
+  };
+  grip.addEventListener("pointermove", move);
+  grip.addEventListener("pointerup", end);
+  grip.addEventListener("pointercancel", end);
+});
 function menuHtml() {
   const w = S.active;
   return `${sheetHead(esc(w.title))}<div class="card st-rows">${openRow({ icon: I.note(), title: "Rename workout", attrs: 'data-st="name"' })}
@@ -509,7 +556,7 @@ function exercisesHtml() {
 const sessionOf = (x) => ({ id: planId(x.schedule_id), type: "strength", date: x.date, title: x.name, done: x.state === "done" || !!x.done });
 /** The saved workout of a planned session, by what the server says of it: { schedule_id, date, name }. */
 function logged(x) { return x.schedule_id ? C.loggedFor(sessionOf(x), S.saved) : null; }
-const plannedOf = (x) => C.plannedFrom({ ...sessionOf(x), detail: { steps: x.strength || [] } });
+const plannedOf = (x) => C.plannedFrom({ ...sessionOf(x), detail: { steps: x.strength || [] } }, S.saved);
 let offered = null;            // the planned session on screen, for its Start
 
 const logLink = () => `<button type="button" class="st-log" data-st="log">${I.bell()}Log a strength workout${go()}</button>`;
@@ -779,7 +826,10 @@ const act = {
   "ex-menu-back": () => inSheet(exMenuHtml()),
   swap: () => { closeSheet(); location.hash = `#/strength/add?swap=${menuOf}`; },
   order: () => inSheet(orderHtml()),
-  move: ({ e, n }) => { change((w) => C.moveExercise(w, e, Number(n))); inSheet(orderHtml()); },
+  move: ({ e, n }) => place(e, placeOf(e) + Number(n)),
+  "ex-kit": () => inSheet(kitHtml()),
+  kit: ({ e }) => { menuOf = e; openSheet(kitHtml()); },
+  "ex-kit-set": ({ n }) => { const kit = C.KITS.find((k) => k.id === n), e = menuEx(); closeSheet(); change((w) => C.setEquipment(w, e.id, kit, C.lastOf(S.saved, { ...e, equipment: kit.equipment }))); },
   "ex-rest": () => inSheet(`${sheetHead(exName(menuEx()), { kicker: "Rest time", back: "ex-menu-back" })}${restRows(menuEx().rest, "ex-rest-set", S.active.defaultRest)}`),
   "ex-rest-set": ({ n }) => { closeSheet(); change((w) => C.setExerciseRest(w, menuOf, n === "" ? null : Number(n))); },
   "ex-note": () => { inSheet(`${sheetHead(exName(menuEx()), { kicker: "Note", back: "ex-menu-back" })}<textarea class="field st-area" id="st-words" aria-label="Note for ${esc(menuEx().name)}" maxlength="300" placeholder="Slow on the way down">${esc(menuEx().note || "")}</textarea>${btn("Save note", "ex-note-save", "light")}`); $("st-words").focus(); },

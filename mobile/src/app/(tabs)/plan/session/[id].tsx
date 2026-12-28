@@ -62,7 +62,7 @@ export default function SessionScreen() {
   }
   // Strength logged on this phone: the workout, not the plan of it (Today's week strip and an old link come here by the session's id).
   if (session.loggedId && focused) return <Redirect href={{ pathname: '/plan/strength/[id]', params: { id: session.loggedId } }} />;
-  const planned = session.done ? null : plannedFrom(session);
+  const planned = session.done ? null : plannedFrom(session, lifting.saved);
   const strength = planned?.exercises.length ? {
     about: [aboutLine(planned, lifting.saved, lifting.settings.defaultRest), sessionLastDone(lifting.saved, planned.title)].filter(Boolean).join(' · '),
     list: <PlannedCard p={planned} saved={lifting.saved} unit={lifting.unit} />,

@@ -197,13 +197,39 @@ export function swapExercise(w: Workout, id: string, to: StrengthExercise): Work
   }), rest: w.rest?.exerciseId === id ? null : w.rest };
 }
 
-/** Moves an exercise up (-1) or down (+1) the list. */
-export function moveExercise(w: Workout, id: string, by: -1 | 1): Workout {
-  const from = w.exercises.findIndex((e) => e.id === id), to = from + by;
-  if (from < 0 || to < 0 || to >= w.exercises.length) return w;
-  const exercises = [...w.exercises];
-  [exercises[from], exercises[to]] = [exercises[to], exercises[from]];
+/** Puts an exercise at a place in the list, the others closing up behind it. */
+export function placeExercise(w: Workout, id: string, to: number): Workout {
+  const from = w.exercises.findIndex((e) => e.id === id);
+  if (from < 0 || to < 0 || to >= w.exercises.length || to === from) return w;
+  const exercises = w.exercises.filter((e) => e.id !== id);
+  exercises.splice(to, 0, w.exercises[from]);
   return { ...w, exercises };
+}
+/** One place up (-1) or down (+1): the same move without dragging. */
+export const moveExercise = (w: Workout, id: string, by: -1 | 1): Workout => placeExercise(w, id, w.exercises.findIndex((e) => e.id === id) + by);
+/** Where a row dragged `dy` from place `from` would land: it takes a neighbour's place once it is half over it. */
+export function dropIndex(heights: number[], from: number, dy: number): number {
+  let to = from, left = Math.abs(dy);
+  const step = dy < 0 ? -1 : 1;
+  while (heights[to + step] !== undefined && left > heights[to + step] / 2) { to += step; left -= heights[to]; }
+  return to;
+}
+
+/**
+ * What an exercise is done with, changed: a calf raise with dumbbells instead of the body alone. Open sets take the last
+ * weights lifted that way (`last`), or wait for one. Ticked sets change with it, except that a weight already lifted is
+ * never thrown away: going to bodyweight, those sets stay as they were, as an exercise of their own above it.
+ */
+export function setEquipment(w: Workout, id: string, kit: Pick<Movement, 'equipment' | 'load'>, last: StrengthExercise | null): Workout {
+  const e = w.exercises.find((x) => x.id === id);
+  if (!e || (e.equipment === kit.equipment && e.load === kit.load)) return w;
+  const { equipment, load } = kit;
+  if (load === 'body' && e.sets.some((s) => isDone(s) && s.kg != null)) {
+    const open = e.sets.filter((s) => !isDone(s));
+    return open.length ? swapExercise(w, id, { ...e, id: newId('e'), equipment, load, sets: open.map((s) => ({ ...s, kg: null })) }) : w;
+  }
+  return onExercise(w, id, (x) => ({ ...x, equipment, load, sets: x.sets.map((s, i) => ({ ...s, kg: load === 'body' ? null : isDone(s) ? s.kg
+    : last?.sets[Math.min(i, last.sets.length - 1)]?.kg ?? s.kg })) }));
 }
 
 export const setExerciseRest = (w: Workout, id: string, rest: number | null): Workout => onExercise(w, id, (e) => ({ ...e, rest }));

@@ -12,7 +12,7 @@ const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, '..', 'garmin_mcp', 'app', 'strength-core.js');
 const FROM = path.join(ROOT, 'src', 'features', 'strength');
 /** What the web app imports. Everything they need comes along; a React or Expo import among them stops the build. */
-const ENTRIES = [path.join(ROOT, 'src', 'domain', 'format.ts'), ...['weight', 'model', 'staples', 'planned', 'history', 'logged', 'sync', 'entry', 'words'].map((n) => path.join(FROM, `${n}.ts`))];
+const ENTRIES = [path.join(ROOT, 'src', 'domain', 'format.ts'), ...['weight', 'model', 'staples', 'catalogue', 'planned', 'history', 'logged', 'sync', 'entry', 'words'].map((n) => path.join(FROM, `${n}.ts`))];
 
 const name = (file) => path.relative(path.join(ROOT, 'src'), file).replace(/\\/g, '/').replace(/\.ts$/, '');
 const files = new Map();

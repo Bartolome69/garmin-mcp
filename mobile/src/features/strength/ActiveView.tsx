@@ -30,6 +30,7 @@ export type ActiveActions = {
   options: () => void;
   finish: () => void;
   exercise: (id: string) => void;
+  equipment: (id: string) => void;
   add: () => void;
 };
 
@@ -156,7 +157,7 @@ export function ActiveView({ w, saved, unit, step, offline, unsaved, brand = tru
             )}
             {w.exercises.map((e) => (
               <ExerciseCard key={e.id} w={w} e={e} last={last.get(e.id) ?? null} unit={unit} currentSetId={currentId} stacked={stacked}
-                editing={pad?.exerciseId === e.id ? pad : null} onTick={onTick} onEdit={onEdit} onAdd={onAdd} onMenu={(x) => actions.exercise(x.id)}
+                editing={pad?.exerciseId === e.id ? pad : null} onTick={onTick} onEdit={onEdit} onAdd={onAdd} onMenu={(x) => actions.exercise(x.id)} onKit={(x) => actions.equipment(x.id)}
                 onLayout={measure(at.cards, e.id)} onRows={measure(at.rows, e.id)} onRow={(id, ev) => { const { y, height } = ev.nativeEvent.layout; at.sets.set(id, { y, height }); }} />
             ))}
             <Button label="Add exercise" icon="add" onPress={actions.add} />
