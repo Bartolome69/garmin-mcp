@@ -350,6 +350,16 @@ export function setText(m: Movement, s: StrengthSet, unit: WeightUnit): string {
   return `${load ? `${load} × ` : ''}${amountText(m, s.amount)}${m.perSide ? ' each side' : ''}`;
 }
 
+/**
+ * What was done of an exercise, in as few lines as say it: "3 × 8 each side · 2 × 12 kg" when every set was the same,
+ * else a line a set ("20 kg × 10", "6 reps").
+ */
+export function doneLines(e: StrengthExercise, unit: WeightUnit): string[] {
+  const [first, ...rest] = e.sets;
+  if (first && rest.every((s) => s.kg === first.kg && s.amount === first.amount)) return [[schemeText(e, e.sets.length, first.amount), loadText(e, first.kg, unit)].filter(Boolean).join(' · ')];
+  return e.sets.map((s) => (loadText(e, s.kg, unit) || e.measure === 'time' ? setText(e, s, unit) : `${s.amount} reps${e.perSide ? ' each side' : ''}`));
+}
+
 /** The columns over a set's weight and count. */
 export function columnHeads(m: Movement, unit: WeightUnit): { weight: string; amount: string } {
   return {

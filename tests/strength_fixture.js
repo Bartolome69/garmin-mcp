@@ -133,4 +133,4 @@ async function open(browser, { scene = "planned", hash = "#/today", width = 390,
   return { ctx, page, acct, unexpected };
 }
 
-module.exports = { open, account, seed, core, TODAY, SID };
+module.exports = { api, open, account, seed, core, TODAY, SID };

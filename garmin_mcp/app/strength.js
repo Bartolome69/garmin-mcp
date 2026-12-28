@@ -487,6 +487,9 @@ const tabOf = (from) => (from === "plan" ? "plan" : "today");
 const savedHref = (id, from) => `#/strength/workout/${encodeURIComponent(id)}?from=${tabOf(from)}`;
 const exHref = (key, from, w) => `#/strength/exercise?key=${encodeURIComponent(key)}&from=${tabOf(from)}${w ? `&w=${encodeURIComponent(w)}` : ""}`;
 
+/** Rows of exercises, a superset's under its name. */
+const grouped = (list, row) => C.inGroups(list).map((g) => (g.length > 1 ? `<div class="st-super-rows" role="group" aria-label="Superset"><span class="kicker">Superset</span>${g.map(row).join("")}</div>` : row(g[0]))).join("");
+
 function savedHtml(w, from) {
   const u = unit(), waiting = offline() && C.isPending(S.sync, w.id);
   return `${backTo(...TABS[tabOf(from)])}<header class="stack-tight"><span class="kicker">Strength · ${esc(C.dayDate(w.date))} · ${C.startClock(w.startedAt)}</span><h1 class="title-xl">${esc(w.title)}</h1>
@@ -494,8 +497,11 @@ function savedHtml(w, from) {
         : `<span class="st-state ok"><span class="st-dot-ok small">${I.tick(10)}</span>${w.sessionId ? "Done · counts in your plan" : "Done · saved"}</span>`}</header>
     <div class="card st-card">${figures(C.workoutFigures(w, w.clock))}</div>
     ${w.feel ? `<p class="st-note" style="padding:0 4px">Felt ${esc(C.FEEL_WORDS[w.feel].toLowerCase())}.</p>` : ""}
-    ${w.exercises.length ? `<div class="card st-rows">${w.exercises.map((e) => `<a class="st-row" href="${esc(exHref(C.movementKey(e), from, w.id))}"><span class="grow" style="gap:6px"><span class="strong">${exName(e)}</span>
-        <span class="st-done-sets">${e.sets.map((s, i) => `<span><i>${i + 1}</i>${esc(C.setText(e, s, u))}</span>`).join("")}</span>${e.note ? `<span class="meta">${esc(e.note)}</span>` : ""}</span>${go()}</a>`).join("")}</div>` : ""}
+    ${w.exercises.length ? `<div class="card st-rows">${grouped(w.exercises, (e) => {
+      const lines = C.doneLines(e, u);
+      return `<a class="st-row" href="${esc(exHref(C.movementKey(e), from, w.id))}"><span class="grow" style="gap:4px"><span class="strong">${exName(e)}</span>
+        <span class="st-done-sets">${lines.map((t, i) => `<span>${lines.length > 1 ? `<i>${i + 1}</i>` : ""}${esc(t)}</span>`).join("")}</span>${e.note ? `<span class="meta">${esc(e.note)}</span>` : ""}</span>${go()}</a>`;
+    })}</div>` : ""}
     <div class="pills"><a class="pill tall" href="#/strength/edit/${encodeURIComponent(w.id)}?from=${tabOf(from)}">Edit</a>${S.active ? btn("Resume workout", "resume", "light tall") : btn("Repeat", "repeat", "light tall", `data-id="${esc(w.id)}"`)}</div>`;
 }
 
@@ -597,11 +603,11 @@ function session(d) {
   let n = 0;
   const last = C.sessionLastDone(S.saved, p.title);
   return { about: [C.aboutLine(p, S.saved, S.settings.defaultRest), last].filter(Boolean).join(" · "),
-    html: `<section class="stack" aria-label="Exercises"><div class="card st-rows">${C.inGroups(p.exercises).map((g) => (g.length > 1 ? `<div class="st-super-rows" role="group" aria-label="Superset"><span class="kicker">Superset</span>` : "") + g.map((e) => {
+    html: `<section class="stack" aria-label="Exercises"><div class="card st-rows">${grouped(p.exercises, (e) => {
       const before = C.lastOf(S.saved, e), kg = before && before.sets[0] && before.sets[0].kg != null ? before.sets[0].kg : e.kg;
-      const right = e.measure === "time" ? "Hold" : e.load === "body" ? "Bodyweight" : C.loadText(e, kg, u);
+      const right = e.load === "body" ? null : C.loadText(e, kg, u);
       return `<div class="st-row st-plan"><span class="st-num">${n += 1}</span><span class="grow"><span class="strong">${exName(e)}</span><span class="st-sub">${esc(C.planScheme(e))}</span>${e.note ? `<span class="meta">${esc(e.note)}</span>` : ""}</span>${right ? `<span class="st-row-v">${esc(right)}</span>` : ""}</div>`;
-    }).join("") + (g.length > 1 ? "</div>" : "")).join("")}</div><p class="meta" style="padding:0 2px;line-height:1.45">${esc(C.plannedNote(p, S.saved, S.settings.defaultRest))}</p></section>
+    })}</div><p class="meta" style="padding:0 2px;line-height:1.45">${esc(C.plannedNote(p, S.saved, S.settings.defaultRest))}</p></section>
     ${btn(S.active ? "Resume workout" : "Start workout", "start", "red tall")}` };
 }
 

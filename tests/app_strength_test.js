@@ -5,7 +5,7 @@
 //   node tests/app_strength_test.js
 
 const { chromium } = require("playwright");
-const { open, account } = require("./strength_fixture.js");
+const { open, account, api, SID } = require("./strength_fixture.js");
 
 let failed = 0;
 const check = (name, ok, more) => { console.log(`${ok ? "ok" : "FAIL"}  ${name}${ok || more === undefined ? "" : `  ${JSON.stringify(more)}`}`); if (!ok) failed += 1; };
@@ -158,6 +158,32 @@ const parts = {
     await st(p, "pick").click();
     await settle(p);
     check("one of them is added", (await names()).at(-1) === "Hollow rock", await names());
+    check("nothing broke", !unexpected.length, unexpected);
+    await ctx.close();
+  },
+
+  async "logged here and recorded on the watch"(browser) {
+    const { ctx, page: p, unexpected } = await open(browser, { scene: "saved", hash: "#/today" });
+    // The watch's own strength recording arrives: Garmin's plan has the session done, with an activity and no sets.
+    const got = { state: "done", activity_id: 9001, movable: false, watch: false };
+    await p.route(/\/app\/api\/(today|plan|session)/, async (route) => {
+      const url = new URL(route.request().url()).pathname, d = api(url);
+      if (/today$/.test(url)) { d.done_today = { activity_id: 9001, name: "Runner strength A", line: "Runner strength A", at: "11:20", colour: "strength" }; d.next = { ...d.next, strength: undefined, date: "2026-12-29", name: "8km easy", colour: "easy", schedule_id: 502 }; }
+      else if (/plan/.test(url)) Object.assign(d.week.days[0].sessions[0], got);
+      else Object.assign(d, { done: true, activity_id: 9001 });
+      return route.fulfill({ json: d });
+    });
+    await p.reload();
+    await settle(p);
+    check("Today has it once, with its sets", (await p.locator('a[href*="#/strength/workout/today"]').count()) === 1 && !(await p.locator('a[href*="#/run/9001"]').count()), await text(p));
+    await p.evaluate(() => { location.hash = "#/plan"; });
+    await settle(p);
+    const row = p.locator(".plan-row.is-today");
+    check("its row in Plan opens the sets, not the watch's recording", (await row.getAttribute("href")).startsWith("#/strength/workout/today"), await row.getAttribute("href"));
+    check("and says how many", (await row.innerText()).includes("sets"), await row.innerText());
+    await p.evaluate((sid) => { location.hash = `#/session/2026-12-28?sid=${sid}&from=plan`; }, SID);
+    await hash(p, "#/strength/workout/today");
+    check("so does the session's own link", true);
     check("nothing broke", !unexpected.length, unexpected);
     await ctx.close();
   },

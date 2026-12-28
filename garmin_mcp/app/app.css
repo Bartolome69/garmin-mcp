@@ -1372,7 +1372,7 @@ body.desk.st-has-bar .toast { bottom: 28px; }
 }
 @media (prefers-reduced-motion: reduce) { .st-switch, .st-switch::after { transition: none; } }
 /* A column to read, on a computer too. */
-#screen > .st-page { display: flex; flex-direction: column; gap: inherit; width: 100%; max-width: 720px; }
+#screen > .st-page { display: flex; flex-direction: column; gap: inherit; padding: 0; width: 100%; max-width: 720px; }
 .panel-body > .btn, .panel-body > .pill { flex-shrink: 0; }
 /* Goal confidence: the readiness score, the estimate and the factors, from the server's words. */
 .conf-score { display: flex; align-items: baseline; gap: 12px; }
