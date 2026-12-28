@@ -785,9 +785,9 @@ OFFICIAL_DESCRIPTIONS = {
         "  pool_length_meters: For a swim, a new pool length. Omit to keep it."
     ),
     "find_exercises": (
-        "Search Garmin's strength exercise catalogue by name, with the same matching as "
-        "create_strength_workout: plurals, word order, abbreviations (RDL, DB) and everyday names "
-        "work, and the best match comes first.\n\n"
+        "Search Garmin's strength exercise catalogue by name. Plurals, word order, abbreviations "
+        "(RDL, DB) and everyday names work, as they do when creating a strength workout, and the "
+        "best match comes first.\n\n"
         "Args:\n"
         "  query: Part of an exercise name, e.g. \"bench press\" or \"row\".\n"
         "  limit: How many matches to return. Defaults to 25."
