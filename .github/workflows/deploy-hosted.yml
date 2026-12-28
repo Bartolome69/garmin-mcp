@@ -260,14 +260,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Plan card
+      - name: Browser for the plan card
         # Only the headless browser, without --with-deps: on Oct 26 the apt
         # mirror took minutes per font package and held two deploys. GitHub's
         # Ubuntu image already has the libraries Chrome needs.
-        timeout-minutes: 8
+        timeout-minutes: 5
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install --only-shell chromium
+      - name: Plan card
+        # Normally about 6 minutes; a slow machine went past 8 with every check passing (Dec 23).
+        timeout-minutes: 15
+        run: |
           node tests/card_test.js
           node tests/card2_test.js
           node tests/app_ask_test.js

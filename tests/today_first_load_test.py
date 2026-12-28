@@ -143,12 +143,17 @@ def main() -> None:
         week = {i["workoutId"] for i in DEMO.scheduled if i.get("workoutId")
                 and now.isoformat() <= i["date"][:10] <= date.fromordinal(training_plan.monday_of(now).toordinal() + 6).isoformat()}
         read = {r[1] for r in READS if r[0] == "get_workout_by_id"}
-        check("a pull waits for this month and the next, not the whole calendar", count("get_scheduled_workouts") == 2, str(READS))
+        # The week on screen can start in last month (Jan 1 to 3, 2027): that month is waited for too.
+        monday = training_plan.monday_of(now)
+        near = {(d.year, d.month) for d in (monday, now, date(now.year + now.month // 12, now.month % 12 + 1, 1))}
+        check("a pull waits for the months of this week and the next month, not the whole calendar",
+              {r[1:3] for r in READS if r[0] == "get_scheduled_workouts"} == near
+              and count("get_scheduled_workouts") == len(near), str(READS))
         check("and for what's left of this week's workouts, not the plan's", week <= read and len(read) <= len(week) + 4,
               f"{week} {read}")
         check("and for the activities", count("get_activities_by_date") >= 1)
         check("every other month and workout is left to read behind it",
-              len({args[0] for _, args in later if args[0][0] == "calendar"}) == cold_months - 2
+              len({args[0] for _, args in later if args[0][0] == "calendar"}) == cold_months - len(near)
               and len({args[0] for _, args in later if args[0][0] == "workout"}) > 20, str(len(later)))
         later.clear()
         look(f"/app/api/plan?week={far[:10]}", fresh=True)
