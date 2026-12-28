@@ -96,8 +96,9 @@ async function open(browser, { chat = true, run }) {
     const { ctx, page, errors } = await open(browser, { run: { ...runOf("easy_run"), take: undefined, ...extra } });
     await page.goto("http://localhost/app/#/today");
     await page.waitForSelector(".done-unit [data-coach]", { timeout: 15000 });
-    check(`${what}: no take line, and Ask the coach about this ${what}`, (await page.$(".take-text")) === null
-      && (await page.textContent(".done-unit [data-coach]")).includes(`Ask the coach about this ${what}`), await page.textContent(".done-unit"));
+    const called = what === "run" ? "run" : "activity";
+    check(`${what}: no take line, and Ask the coach about this ${called}`, (await page.$(".take-text")) === null
+      && (await page.textContent(".done-unit [data-coach]")).includes(`Ask the coach about this ${called}`), await page.textContent(".done-unit"));
     check(`${what}: no page threw an error`, !errors.length, errors);
     await ctx.close();
   }

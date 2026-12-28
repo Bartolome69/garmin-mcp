@@ -472,7 +472,7 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
     strength: whether the caller can draw a strength session (strength_watch.payload); the phone app asks with
     ?strength=1, and one from before Dec 28 is told it isn't a run, as it always was."""
     from . import app as app_mod
-    from . import clock, sport_detail, strength_watch, training_plan
+    from . import clock, sport_detail, strength_watch
 
     # Four reads at once, each asked for once (Nov 3: the chat's whole
     # get_activity_details, then the same laps and recording again, then the
@@ -520,7 +520,7 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
     flat = server_mod._flat_activity(dict(activity or {}))
     if on_ride is None and activity and not _is_run(flat):
         raise NotARun()
-    if activity and not _is_run(flat) and training_plan.activity_kind(_type_key(flat)) not in ("walk", "hike"):
+    if activity and not _is_run(flat):
         # A swim opened with a pace per km and "Planned and run" (Dec 28). It reads by its own figures.
         return await sport_detail.payload(activity_id, flat, row)
     started = None

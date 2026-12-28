@@ -1302,7 +1302,7 @@ def _row(s: Mapping[str, Any], today: date, next_id: Any, extra: Mapping[str, An
     done = status.startswith("done")
     is_next = s.get("schedule_id") == next_id
     if done and s.get("done_on"):
-        meta = f"Run on {DAY_NAMES[date.fromisoformat(s['done_on']).weekday()]}"
+        meta = f"{'Done' if _not_a_run(s.get('sport')) else 'Run'} on {DAY_NAMES[date.fromisoformat(s['done_on']).weekday()]}"
     elif done:
         meta = " · ".join(x for x in (s.get("actual_pace"), f"{s['actual_bpm']} bpm" if s.get("actual_bpm") else None) if x) or None
     elif is_next and d <= today + timedelta(days=1):
@@ -1339,6 +1339,7 @@ def _row(s: Mapping[str, Any], today: date, next_id: Any, extra: Mapping[str, An
         "v": (f"{s['planned_min']}" if s.get("planned_min") else "") if strength else f"{round(float(value), 1):g}" if value else "",
         "u": "min" if strength and s.get("planned_min") else "" if strength else "km",
         "movable": (not done and d >= today) or None,
+        "what": _not_a_run(s.get("sport")),
         "schedule_id": s.get("schedule_id"), "activity_id": s.get("activity_id") if done else None,
         **(_match_view(s, today) if s.get("match") or s.get("followup_offer") or s.get("received") else {}),
     })
@@ -1379,6 +1380,11 @@ def _part_label(r: Mapping[str, Any]) -> str:
     return f"Take out the {size} run" + (f" at {r['at']}" if r.get("at") else "")
 
 
+def _not_a_run(sport: Any) -> str | None:
+    """"activity" for a row that isn't a run, so the page doesn't call it one (Dec 28)."""
+    return "activity" if str(sport or "run").lower() not in ("run", "running") else None
+
+
 def _match_view(s: Mapping[str, Any], today: date) -> dict[str, Any]:
     """Matching version 2 on a session row (Nov 26): how a run was counted, and what can change it.
 
@@ -1416,13 +1422,14 @@ def _match_view(s: Mapping[str, Any], today: date) -> dict[str, Any]:
         elif m.get("reason") == "user_choice":
             line = f"{moved_from} · your call" if moved_from else "Counted here · your call"
         elif reason == "moved":
-            line = moved_from or f"Run on {_dayname(date.fromisoformat(s['done_on']))}"
+            line = moved_from or f"{'Done' if _not_a_run(s.get('sport')) else 'Run'} on {_dayname(date.fromisoformat(s['done_on']))}"
         elif reason == "ambiguous":
             line = f"Best fit of {m.get('candidates')} sessions" + (f" · {moved_from.lower()}" if moved_from else "")
         runs = m.get("runs") or []
         if runs:
+            many = "activities" if _not_a_run(s.get("sport")) else "runs"
             # Dec 24: a session saved as several recordings. Said on its own, or after what else there is to say.
-            line = f"{line} · {len(runs)} runs" if line else f"{len(runs)} runs counted together"
+            line = f"{line} · {len(runs)} {many}" if line else f"{len(runs)} {many} counted together"
             reason = reason or "joined"
             # The others can be taken out of it, from the Change menu: the longest is the session's own run.
             out["parts"] = [{"activity_id": str(r["activity_id"]), "label": _part_label(r)} for r in runs
@@ -1470,7 +1477,7 @@ def _extra_row(x: Mapping[str, Any], today: date | None = None) -> dict[str, Any
     ride = x.get("sport") == "ride"
     return drop_empty({
         "date": x["date"], "name": _display(x.get("name")), "type": "extra", "type_label": "Ride" if ride else "Extra",
-        "colour": "rec",
+        "colour": "rec", "what": _not_a_run(x.get("kind") or x.get("sport")),
         "state": "extra", "meta": " · ".join(v for v in ("Not on the plan", x.get("actual")) if v),
         "v": f"{round(float(km), 1):g}" if km else (f"{x['actual_min']}" if x.get("actual_min") else ""),
         "u": "km" if km else "min" if x.get("actual_min") else "",
@@ -3975,7 +3982,9 @@ async def match_apply(token: str, action: str, activity_id: str, schedule_id: An
         message = f"Counted as {_dayname(_day_of(target['date']))} {_display(target.get('name'))}."
     elif action == "extra":
         matching.choose(token, activity_id, "extra", was=str(was["schedule_id"]) if was else None)
-        message = "Counted as an extra run."
+        other = next((x.get("kind") or x.get("sport") for w in plan.get("weeks") or [] for x in w.get("extra") or []
+                      if str(x.get("activity_id")) == activity_id), (was or {}).get("sport"))
+        message = f"Counted as an extra {_not_a_run(other) or 'run'}."
         target = None
     else:
         matching.undo(token, activity_id, auto_schedule=str(was["schedule_id"]) if was else None)

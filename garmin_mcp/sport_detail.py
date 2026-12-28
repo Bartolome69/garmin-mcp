@@ -1,4 +1,4 @@
-"""The web app's page for a swim, a yoga class or any other activity that is not a run, a ride or strength (Dec 28).
+"""The web app's page for a swim, a walk, a yoga class or any other activity that is not a run, a ride or strength (Dec 28).
 
 It says what was recorded and nothing in running terms: no pace per km, no reps, no "Planned and run". Rides have
 their own page (app._ride_payload) and strength its own (strength_watch). The phone app opens neither a swim nor the
@@ -16,7 +16,7 @@ from . import share as share_mod
 from . import strength_watch, swimming, training_plan, units
 from .formatting import drop_empty
 
-LABELS = {"swim": "Swim", "yoga": "Yoga", "pilates": "Pilates", "hiit": "HIIT", "cardio": "Cardio"}
+LABELS = {"swim": "Swim", "yoga": "Yoga", "pilates": "Pilates", "hiit": "HIIT", "cardio": "Cardio", "walk": "Walk", "hike": "Hike"}
 # Garmin can put a distance on these, from steps on the spot: it says nothing.
 STILL = {"yoga", "pilates", "hiit", "cardio"}
 
@@ -78,6 +78,6 @@ async def payload(activity_id: int | str, flat: Mapping[str, Any], row: Mapping[
                   {"head": "Not on the plan", "sub": "Nothing on the plan changes."},
         "credit": share_mod.attribution(device), "assistant": app_mod.assistant(),
         "ask": app_mod._ask_links(f"Use Daash to look at my activity {activity_id} ({name}). How did it go?"),
-        "coach": app_mod._coach(f"How did my {label.lower() if label != 'HIIT' else label} session{app_mod._on_day(day)} ({name}) go?",
+        "coach": app_mod._coach(f"How did my activity{app_mod._on_day(day)} ({name}) go?",
                                 activity_id=activity_id, date=day),
     })
