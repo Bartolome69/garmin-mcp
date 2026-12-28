@@ -134,4 +134,38 @@ describe(`a strength workout on ${Platform.OS}`, () => {
     await gone('add-exercise');
     expect(ticks().length).toBeGreaterThan(before);
   });
+
+  it('takes a set out with a swipe to the left, and leaves up and down to the list', async () => {
+    await open({ url: '/strength', id: 'workout', scene: 'started' });
+    const before = ticks().length, id = screen.getAllByTestId(/^swipe-/)[0].props.testID as string;
+    const row = () => screen.getByTestId(id);
+    // A finger's touch history, as React Native's responder system keeps it.
+    const touch = (x: number, y: number, t: number) => ({ nativeEvent: {}, touchHistory: { numberActiveTouches: 1, indexOfSingleActiveTouch: 0, mostRecentTimeStamp: t,
+      touchBank: [{ touchActive: true, startPageX: 0, startPageY: 0, startTimeStamp: 0, currentPageX: x, currentPageY: y, currentTimeStamp: t, previousPageX: 0, previousPageY: 0, previousTimeStamp: 0 }] } });
+    const swipe = async (dx: number, t: number) => {
+      expect(row().props.onMoveShouldSetResponderCapture(touch(dx, 0, t))).toBe(true);
+      await act(async () => { row().props.onResponderGrant(touch(0, 0, t + 1)); });
+      await act(async () => { row().props.onResponderMove(touch(dx, 0, t + 2)); });
+      await act(async () => { row().props.onResponderRelease(touch(dx, 0, t + 3)); });
+    };
+    const laid = () => act(async () => { row().props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 330, height: 54 } } }); });
+    await laid();
+    expect(row().props.onMoveShouldSetResponderCapture(touch(-12, 60, 5))).toBe(false);
+    await swipe(-90, 10);
+    expect(ticks()).toHaveLength(before);
+    await press(id.replace('swipe-', 'delete-'));
+    expect(ticks()).toHaveLength(before - 1);
+    await laid();
+    await swipe(-250, 30);
+    expect(ticks()).toHaveLength(before - 2);
+    // The only one left stays.
+    expect(row().props.onMoveShouldSetResponderCapture(touch(-90, 0, 50))).toBe(false);
+  });
+
+  it('gives a screen reader the same, as an action on the tick', async () => {
+    await open({ url: '/strength', id: 'workout', scene: 'started' });
+    const before = ticks().length;
+    await fireEvent(ticks()[0], 'accessibilityAction', { nativeEvent: { actionName: 'delete' } });
+    expect(ticks()).toHaveLength(before - 1);
+  });
 });
