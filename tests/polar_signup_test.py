@@ -180,12 +180,12 @@ def main() -> int:
           and q.get("scope") == "accesslink.read_all" and len(state) > 20, LAST["page"])
     r = c.get(f"/app/connect/polar/callback?error=access_denied&state={quote(state)}")
     check("cancelled at Polar: nothing kept, no account",
-          "nothing was kept" in r.text and not store.provider_users("polar", "40777040777"), r.text[:300])
+          "nothing was kept" in r.text and not store.provider_users("polar", "777"), r.text[:300])
     flow, verifier = start(claude_id, CLAUDE)
     _, state = to_polar(c, flow)
     STAND_IN.already_registered = False
     r = back(c, state)
-    accounts = store.provider_users("polar", "40777040777")
+    accounts = store.provider_users("polar", "777")
     who = accounts[0] if accounts else ""
     user = store.get_user(who) if who else None
     check("back from Polar: one new account keyed on Polar's user id, provider and route 'polar'",
@@ -194,7 +194,7 @@ def main() -> int:
           and user.email_masked == "Polar account", f"{accounts} {user}")
     conn = store.provider_connection(who, "polar") if who else None
     check("registered with Daash's client; token and user id stored, no name",
-          STAND_IN.registered and conn is not None and conn.credentials == {"access_token": "ptok-1", "user_id": "40777040777"},
+          STAND_IN.registered and conn is not None and conn.credentials == {"access_token": "ptok-1", "user_id": "777"},
           str(conn and conn.credentials))
     check("the Allow page: Polar approved, names Claude, asks for the email",
           "Polar approved" in r.text and "name=email" in r.text, r.text[-600:])
@@ -207,14 +207,14 @@ def main() -> int:
     connected = [e for e in base.SENT if e["event"] == "connector_connected"
                  and e["properties"].get("login_route") == "polar"]
     check("connector_connected says polar, and carries no Polar id",
-          connected and "40777040777" not in json.dumps(connected[-1]), str(connected[-1:]))
+          connected and "777" not in json.dumps(connected[-1]), str(connected[-1:]))
 
     print("signing back in")
     flow, verifier = start(claude_id, CLAUDE)
     _, state = to_polar(c, flow)
     r = back(c, state)
     check("the same Polar account again (409 on registration is fine): the same Daash account, no email asked",
-          store.provider_users("polar", "40777040777") == [who] and "name=email" not in r.text and consent_of(r.text), r.text[-400:])
+          store.provider_users("polar", "777") == [who] and "name=email" not in r.text and consent_of(r.text), r.text[-400:])
     r = c.post("/polar/consent", data={"consent": consent_of(r.text), "decision": "allow"})
     check("and Claude gets the same account", subject_of(token_for(r.headers["location"], claude_id, CLAUDE, verifier)) == who)
 
@@ -228,7 +228,7 @@ def main() -> int:
     check("a new Polar account from a browser no longer invited: nothing made, de-registered at Polar",
           "open yet" in r.text and not store.provider_users("polar", "999") and STAND_IN.deregistered == ["999"],
           r.text[-300:])
-    STAND_IN.user_id = 40777040777
+    STAND_IN.user_id = 777
     STAND_IN.revoked_tokens.clear()
     settings("open")
     check("open: everyone's watch list offers Polar's sign-in",
@@ -309,8 +309,8 @@ def main() -> int:
     STAND_IN.deregistered.clear()
     r = client().post("/app/api/you/delete", headers=h, json={"confirm": "delete"})
     check("deleting the account: de-registered at Polar, account and link gone",
-          r.status_code == 200 and STAND_IN.deregistered == ["40777040777"] and store.get_user(who) is None
-          and not store.provider_users("polar", "40777040777"), f"{r.status_code} {STAND_IN.deregistered}")
+          r.status_code == 200 and STAND_IN.deregistered == ["777"] and store.get_user(who) is None
+          and not store.provider_users("polar", "777"), f"{r.status_code} {STAND_IN.deregistered}")
 
     print("Garmin accounts")
     check("Garmin is still everyone's default", providers.resolve(None) == "garmin" and store.route_of(garmin_token) is None)

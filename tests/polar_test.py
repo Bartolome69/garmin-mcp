@@ -64,7 +64,7 @@ class StandIn:
         self.already_registered = False
         self.sleep_shared = True
         self.throttle = False
-        self.user_id = 40777040777
+        self.user_id = 777
 
     def reset(self) -> None:
         self.__init__()
@@ -73,7 +73,7 @@ class StandIn:
 STAND_IN = StandIn()
 
 EXERCISES = [
-    {"id": "Ab12Cd", "upload_time": f"{RUN_DAY}T08:10:00Z", "polar_user": "https://www.polaraccesslink.com/v3/users/40777040777",
+    {"id": "Ab12Cd", "upload_time": f"{RUN_DAY}T08:10:00Z", "polar_user": "https://www.polaraccesslink.com/v3/users/777",
      "device": "Polar Vantage V3", "start_time": f"{RUN_DAY}T07:05:00", "start_time_utc_offset": 0,
      "duration": "PT48M20S", "calories": 610, "distance": 9200.0,
      "heart_rate": {"average": 147, "maximum": 171}, "training_load": 92.4, "sport": "RUNNING",
@@ -267,10 +267,10 @@ def flow_checks() -> None:
           form["_auth"] == BASIC and form.get("redirect_uri") == polar.DEFAULT_REDIRECT
           and "client_secret" not in form, str(form))
     check("the person is registered with Daash's client before any read",
-          STAND_IN.registered and STAND_IN.registered[-1] == {"member-id": "daash-40777040777"}, str(STAND_IN.registered))
+          STAND_IN.registered and STAND_IN.registered[-1] == {"member-id": "daash-777"}, str(STAND_IN.registered))
     check("the token and Polar user id are stored, nothing else (no name)",
-          conn is not None and conn.credentials == {"access_token": "ptok-1", "user_id": "40777040777"}
-          and conn.external_id == "40777040777", str(conn and conn.credentials))
+          conn is not None and conn.credentials == {"access_token": "ptok-1", "user_id": "777"}
+          and conn.external_id == "777", str(conn and conn.credentials))
     check("the callback lands on You saying it's connected", said(r) == "Connected to Polar.", said(r))
     check("provider_connected is sent, without the token",
           any(e["properties"].get("provider") == "polar" for e in posted("provider_connected"))
@@ -282,7 +282,7 @@ def flow_checks() -> None:
     _, q = authorize(client, runner)
     r = client.get("/app/connect/polar/callback", params={"state": q["state"], "code": "good-code"})
     check("signing in again when already registered (409) still connects",
-          said(r) == "Connected to Polar." and STAND_IN.registered[-1] == {"member-id": "daash-40777040777"}, said(r))
+          said(r) == "Connected to Polar." and STAND_IN.registered[-1] == {"member-id": "daash-777"}, said(r))
 
     # reads through the provider, as the current person
     P = server.POLAR
@@ -334,7 +334,7 @@ def flow_checks() -> None:
 
     r = client.post("/app/api/providers/polar/disconnect", headers=runner, json={})
     check("Disconnect de-registers at Polar and deletes the link",
-          r.status_code == 200 and STAND_IN.deregistered == ["40777040777"]
+          r.status_code == 200 and STAND_IN.deregistered == ["777"]
           and store.provider_connection(runner_token, "polar") is None, f"{r.status_code} {STAND_IN.deregistered}")
     try:
         polar.PolarClient("ptok-1", runner_token).exercises()
