@@ -49,6 +49,14 @@ const RUN = {
   km: 14.2, assistant: "Claude", ask: { claude: "https://claude.ai/new?q=x", chatgpt: "https://chatgpt.com/?q=x", claude_app: "claude://claude.ai/new?q=x" },
 };
 
+// A swim (Dec 28), as sport_detail.py sends it with the Coach on.
+const SWIM = {
+  activity_id: 3331, date: TODAY, kicker: "SUN 22 NOV · 07:10 · SWIM", name: "Pool Swim", type: "swim", type_label: "Swim", colour: "long", sport: "swim",
+  verdict: "1,500 m in 32:10.", stats: [{ v: "1,500", l: "m" }, { v: "32:10", l: "time" }, { v: "1:50", l: "/100 m avg" }, { v: "131", l: "bpm avg" }, { v: "152", l: "bpm max" }, { v: "410", l: "calories" }],
+  effect: { head: "Not on the plan", sub: "Nothing on the plan changes." }, credit: "Garmin Forerunner 265", assistant: "Claude",
+  ask: RUN.ask, coach: { text: "How did my swim session (Pool Swim) go?" },
+};
+
 async function open(browser, hash, answers, look = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block",
     deviceScaleFactor: look.scale || 1, colorScheme: look.dark ? "dark" : "light" });
@@ -121,6 +129,14 @@ async function open(browser, hash, answers, look = {}) {
     } else {
       await p.ctx.close();
     }
+    console.log("a swim");
+    const w = await open(browser, "/run/3331?from=today", (key) => key === "GET run/3331" ? { json: SWIM } : null, shot ? { scale: 2 } : {});
+    await w.page.waitForSelector(".stats4");
+    const said = await w.page.textContent("#screen");
+    check("its figures are a swim's, with nothing of a run's under them", said.includes("/100 m avg") && !/Planned and run|Splits|km avg|Share this run|How did that feel/.test(said), said);
+    check("nothing is wider than the phone, and no error", w.errors.length === 0 && await w.page.evaluate(() => document.documentElement.scrollWidth <= 390), w.errors.join("; "));
+    if (shot) await w.page.screenshot({ path: `${shot}/swim.png`, fullPage: true });
+    await w.ctx.close();
   } finally {
     await browser.close();
   }

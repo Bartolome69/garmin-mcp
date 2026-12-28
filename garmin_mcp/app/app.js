@@ -1714,7 +1714,7 @@ function takeShowed(d) {
 }
 
 function runTake(d) {
-  if (!d || d.ride) return null;
+  if (!d || d.ride || d.sport) return null;
   const showed = takeShowed(d);
   if (!showed) return null;
   const steps = (d.planned_and_run || []).filter((r) => !r.compact && r.target && r.pace);
@@ -1730,7 +1730,7 @@ function runTake(d) {
 // carries only How did that feel? and the button (words: false).
 function takeHtml(d, ask, words = true) {
   const text = words ? runTake(d) : null;
-  const feel = d.activity_id && !d.ride ? `<div class="take-feel" data-take-feel>${feelHtml(d.activity_id, "run", undefined, true)}</div>` : "";
+  const feel = d.activity_id && !d.ride && !d.sport ? `<div class="take-feel" data-take-feel>${feelHtml(d.activity_id, "run", undefined, true)}</div>` : "";
   return `<div class="take stack" data-take>
     ${text ? `<p class="take-text"><b>Coach’s take</b> · ${esc(text)}</p>` : ""}${feel}${ask || ""}</div>`;
 }
