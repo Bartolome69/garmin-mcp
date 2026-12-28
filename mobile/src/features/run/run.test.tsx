@@ -11,7 +11,7 @@ import { Platform, processColor, StyleSheet } from 'react-native';
 import { a11yElements, all, accentButtons, plainNumbers, redMarks, sharedNames, smallTargets, unnamed, type Node } from '../../testing/a11y';
 import { usePersonaWeek } from '../../testing/persona/mocks';
 import { ThemeProvider } from '../../theme/ThemeProvider';
-import { colors, sessionType } from '../../theme/calm';
+import { colors, sessionType, tones } from '../../theme/calm';
 import { analysedRuns, sampleRunDetail } from '../sample/runs';
 import { compareSentence, numbersOf, paceOf, runQuestion, runStatus, type Row, type RunDetail, type RunResponse } from './model';
 import { CHART_HEIGHT, chartWords, paceScale } from './PlannedChart';
@@ -480,6 +480,24 @@ describe(`Run Detail on ${os}: missing data`, () => {
     await draw(res('missed_session'));
     expect(screen.getByTestId('run-status')).toHaveTextContent('Part of the session');
     expect(screen.queryByTestId('run-status-dot')).toBeNull();
+  });
+
+  it('a run well short of its session: what was on target, then how much of it was run in amber, then what it counts for', async () => {
+    const easy = CASES.easy_run;
+    const short = { text: '8 of 12 km', on: 'Heart rate on target' };
+    const first = await draw(of({ ...easy, effect: { ...easy.effect!, short } }));
+    expect(screen.getByTestId('run-status')).toHaveTextContent('Heart rate on target · 8 of 12 km · Counts as done');
+    expect(screen.getByLabelText('Heart rate on target · 8 of 12 km · Counts as done')).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByText('8 of 12 km').props.style).color).toBe(tones.warn);
+    await first.unmount();
+    // Off target: the amber words stay, never "on target".
+    const slow = slowRep();
+    const second = await draw(of({ ...slow, effect: { ...slow.effect!, short: { text: '6 of 9 km', on: 'Pace on target' } } }));
+    expect(screen.getByTestId('run-status')).toHaveTextContent('Slightly off · 6 of 9 km · Counts as done');
+    await second.unmount();
+    // Miles, as the server writes them.
+    await draw(of({ ...easy, unit: 'mi', pace_unit: '/mi', effect: { ...easy.effect!, short: { ...short, text: '5 of 7.5 mi' } } }));
+    expect(screen.getByTestId('run-status')).toHaveTextContent('Heart rate on target · 5 of 7.5 mi · Counts as done');
   });
 
   it('compared with last time: when the earlier session was built differently the server says so, under the table', async () => {

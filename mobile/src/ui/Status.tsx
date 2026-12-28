@@ -33,16 +33,25 @@ export function Mark({ mark, tone, size = 16, label, testID }: {
 
 const toneColour = (t: StatusTone | ToneName) => tones[t];
 
-/** A dot (no mark) or a round mark, then the word in the same colour, 12 semibold (15 when size is 15). */
-export function Status({ tone, word, mark, size = 12, testID }: {
-  tone: StatusTone; word: string; mark?: MarkName; size?: 12 | 15; testID?: string;
+/** A piece of a status line; one with a tone of its own is drawn in it. */
+export type StatusPart = { text: string; tone?: StatusTone };
+export const wordsOf = (parts: StatusPart[]) => parts.map((p) => p.text).join(' · ');
+
+/** A dot (no mark) or a round mark, then the word in the same colour, 12 semibold (15 when size is 15).
+ * parts: the same words in pieces, for a line where one of them takes another tone. */
+export function Status({ tone, word, parts, mark, size = 12, testID }: {
+  tone: StatusTone; word: string; parts?: StatusPart[]; mark?: MarkName; size?: 12 | 15; testID?: string;
 }) {
   return (
     <View testID={testID} accessible accessibilityRole="text" accessibilityLabel={word}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', maxWidth: '100%' }}>
       {mark ? <Mark mark={mark} tone={tone} />
         : <View testID={testID ? `${testID}-dot` : undefined} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: toneColour(tone) }} />}
-      <Text variant={size === 15 ? 't15' : 't12'} weight="semibold" tone={tone} numeric style={{ flexShrink: 1, fontWeight: '600' }}>{word}</Text>
+      <Text variant={size === 15 ? 't15' : 't12'} weight="semibold" tone={tone} numeric style={{ flexShrink: 1, fontWeight: '600' }}>
+        {parts?.some((p) => p.tone)
+          ? parts.map((p, i) => [i ? ' · ' : '', p.tone ? <Text key={p.text} variant={size === 15 ? 't15' : 't12'} weight="semibold" tone={p.tone} numeric style={{ fontWeight: '600' }}>{p.text}</Text> : p.text])
+          : word}
+      </Text>
     </View>
   );
 }

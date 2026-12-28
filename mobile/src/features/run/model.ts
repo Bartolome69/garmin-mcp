@@ -93,7 +93,11 @@ export type EasyTrend = { head: string; text: string; direction: 'better' | 'wor
 /** A km split; rest is the recovery jogs as one row ("6:00 for 0.8 km"), strides the strides as one, partial the last part-km. */
 export type Split = { km: string; time: string; pace: string; hr?: number; rest?: true; partial?: true; strides?: true };
 
-export type Effect = { head: string; sub: string; next?: { date: string; name: string; when: string } };
+export type Effect = {
+  head: string; sub: string; next?: { date: string; name: string; when: string };
+  /** A run under 85% of its session: "8 of 12 km", and what was on target ("Heart rate on target") when the steps asked for one kind of thing. */
+  short?: { text: string; on?: string };
+};
 
 export type Alignment = { status: 'matched' | 'loose' | 'none'; extra_laps: number; joined: number; note?: string };
 

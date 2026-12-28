@@ -1680,7 +1680,8 @@ function takeHtml(d, ask, words = true) {
 
 // The top of a run (Dec 19, option C; the same as the native app's RunView): one status line with one dot (how it went
 // against its targets and what it counts for: "On target · Counts as done"), the verdict, and with the Coach on the
-// take as the verdict's second line, no label. Everything under it is numbers.
+// take as the verdict's second line, no label. Everything under it is numbers. A run well short of its session says so
+// between the two, in amber, and what was on target (Dec 26): "Heart rate on target · 8 of 12 km · Counts as done".
 function runStatusLine(d) {
   const steps = (d.planned_and_run || []).filter((r) => !r.compact && r.target);
   const run = steps.filter((r) => r.pace);
@@ -1691,15 +1692,16 @@ function runStatusLine(d) {
   const easy = d.view === "easy" && d.easy_check ? { tone: "warn", word: d.easy_check.head } : null;
   const head = d.effect ? d.effect.head : null;
   const lead = status || easy;
-  if (lead) return { tone: lead.tone, word: [lead.word, head].filter(Boolean).join(" · ") };
+  const short = d.effect ? d.effect.short : null;
+  if (lead) return { tone: lead.tone, word: lead.tone === "good" && short && short.on ? short.on : lead.word, short: short && short.text, head };
   if (!head) return null;
-  return { tone: head === "Counts as done" ? "good" : null, word: head };
+  return { tone: head === "Counts as done" ? "good" : null, word: null, short: short && short.text, head };
 }
 
 function runHead(d, size) {
   const line = runStatusLine(d);
   const colour = line && line.tone === "good" ? "var(--easy)" : line && line.tone === "warn" ? "var(--amber)" : "var(--muted)";
-  const status = line ? `<p class="run-status" style="display:flex;align-items:center;gap:6px;margin:0;font-size:13px;font-weight:600;color:${colour}">${line.tone ? `<span aria-hidden="true" style="width:8px;height:8px;border-radius:4px;background:${colour};flex:none"></span>` : ""}${esc(line.word)}</p>` : "";
+  const status = line ? `<p class="run-status" style="display:flex;align-items:center;gap:6px;margin:0;font-size:13px;font-weight:600;color:${colour}">${line.tone ? `<span aria-hidden="true" style="width:8px;height:8px;border-radius:4px;background:${colour};flex:none"></span>` : ""}<span>${[line.word && esc(line.word), line.short && `<span class="run-short" style="color:var(--amber);white-space:nowrap">${esc(line.short)}</span>`, line.head && `<span style="white-space:nowrap">${esc(line.head)}</span>`].filter(Boolean).join(" · ")}</span></p>` : "";
   const take = coachOn(d) ? runTake(d) : null;
   return `<div class="stack-tight run-head" style="gap:6px">${status}<p class="verdict"${size ? ` style="font-size:${size}px"` : ""}>${esc(d.verdict)}</p>${take ? `<p class="take-text run-take-line">${esc(take)}</p>` : ""}</div>`;
 }

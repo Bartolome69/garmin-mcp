@@ -22,7 +22,7 @@ import { Icon } from '../../ui/Icon';
 import { READABLE } from '../../ui/Screen';
 import { SectionLabel } from '../../ui/SectionLabel';
 import { TypeTag } from '../../ui/session/TypeTag';
-import { Status, type StatusTone } from '../../ui/Status';
+import { Status, wordsOf, type StatusPart, type StatusTone } from '../../ui/Status';
 import { Text } from '../../ui/Text';
 import { RaceCards } from './RaceCards';
 import { shown } from './format';
@@ -49,15 +49,19 @@ const WRAP_AT = 1.5;
 
 /** The status line (Dec 19): how the run went against its targets and what it counts for, as one line with
  * one dot ("On target · Counts as done"). An easy run run harder than planned takes the amber word. A run
- * with no status and no check (part of a session, not on the plan) is a plain muted line. */
-function statusLine(d: RunDetail): { tone: StatusTone | null; word: string } | null {
+ * with no status and no check (part of a session, not on the plan) is a plain muted line. A run well short of
+ * its session says so between the two, in amber, and what was on target (Dec 26): "Heart rate on target · 8 of
+ * 12 km · Counts as done". */
+function statusLine(d: RunDetail): { tone: StatusTone | null; parts: StatusPart[] } | null {
   const status = runStatus(d);
   const easy = d.view === 'easy' && d.easy_check ? { tone: 'warn' as const, word: d.easy_check.head } : null;
   const head = d.effect?.head ?? null;
   const lead = status ?? easy;
-  if (lead) return { tone: lead.tone, word: [lead.word, head].filter(Boolean).join(' · ') };
+  const short = d.effect?.short;
+  const rest: StatusPart[] = [...(short ? [{ text: short.text, tone: 'warn' as const }] : []), ...(head ? [{ text: head }] : [])];
+  if (lead) return { tone: lead.tone, parts: [{ text: (lead.tone === 'good' && short?.on) || lead.word }, ...rest] };
   if (!head) return null;
-  return { tone: head === 'Counts as done' ? 'good' : null, word: head };
+  return { tone: head === 'Counts as done' ? 'good' : null, parts: rest };
 }
 
 /** A session saved as several runs: "2 runs counted together", then each of the others, opening its own screen. */
@@ -91,8 +95,8 @@ function Header({ d, take, onOpen }: { d: RunDetail; take: string | null; onOpen
         {d.outing?.runs.length ? <Outing outing={d.outing} onOpen={onOpen} /> : null}
       </View>
       <View style={{ gap: 4 }}>
-        {line?.tone ? <Status testID="run-status" tone={line.tone} word={line.word} />
-          : line ? <Text testID="run-status" variant="t12" weight="semibold" tone="muted">{line.word}</Text> : null}
+        {line?.tone ? <Status testID="run-status" tone={line.tone} word={wordsOf(line.parts)} parts={line.parts} />
+          : line ? <Text testID="run-status" variant="t12" weight="semibold" tone="muted">{wordsOf(line.parts)}</Text> : null}
         <Text testID="verdict" variant="t20" numeric>{d.verdict}</Text>
         {take ? (
           <View testID="coach-line" style={{ marginTop: 4 }}>

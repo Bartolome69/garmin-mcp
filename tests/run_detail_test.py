@@ -1159,6 +1159,38 @@ check("a session saved as several recordings: its main run's own distance, not t
       calibrated.row_km({"activity_id": 1, "actual_km": 10.0, "match": {"runs": [
           {"activity_id": 1, "km": 8.0}, {"activity_id": 2, "km": 2.0}]}}) == 8.0)
 
+print("a run well short of its session (Dec 26)")
+
+
+def planned_longer(km, name=None):
+    """The easy run's session made km long: the run is still 8 km."""
+    def tweak(d):
+        w = d["workouts"]["103"]
+        steps = [s for seg in w["workoutSegments"] for s in seg["workoutSteps"]]
+        assert len(steps) == 1
+        steps[0]["endConditionValue"] = km * 1000.0
+        w["workoutName"] = name or f"Easy run {km:g} km"
+        w.pop("estimatedDistanceInMeters", None)
+        w["estimatedDurationInSecs"] = round(km * 330)
+        for c in d["calendar"]:
+            c["title"] = w["workoutName"]
+    return tweak
+
+
+os.environ["GARMIN_MCP_MATCH_V2"] = "all"
+w = opened("easy_run", tweak=planned_longer(12))
+sh = w.run()
+check("8 of 12 km: the answer says so, and that it was heart rate that was on target; it still counts as done",
+      sh["effect"].get("short") == {"text": "8 of 12 km", "on": "Heart rate on target"} and sh["effect"]["head"] == "Counts as done",
+      sh["effect"])
+check("the phone app's answer says the same", w.native().json()["detail"]["effect"].get("short") == sh["effect"]["short"])
+mi = opened("easy_run", tweak=planned_longer(12), miles=True)
+check("in miles, on the web and the phone", mi.run()["effect"]["short"]["text"] == "5 of 7.5 mi"
+      and mi.native().json()["detail"]["effect"]["short"]["text"] == "5 of 7.5 mi", mi.run()["effect"])
+check("a run of the whole session, or near it, says nothing about its length",
+      "short" not in opened("easy_run").run()["effect"] and "short" not in opened("easy_run", tweak=planned_longer(9)).run()["effect"])
+os.environ.pop("GARMIN_MCP_MATCH_V2")
+
 print("Garmin reads: no more than the web app's own")
 w = opened("sharpener_4x1km")
 w.garmin.reads.clear()
