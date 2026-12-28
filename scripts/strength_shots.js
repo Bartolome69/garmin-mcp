@@ -19,6 +19,10 @@ const SHOTS = [
   { name: "36-supersets-today", scene: "supersets", hash: "#/today", tall: true, also: true },
   { name: "37-supersets-planned", scene: "supersets", hash: "#/session/2026-12-28?from=today", tall: true, also: true },
   { name: "38-supersets-workout", scene: "supersets", hash: "#/today", step: press("start"), tall: true },
+  { name: "39-swiped", scene: "mid", hash: "#/strength", also: true, step: async (p) => {
+    const b = await p.locator(".st-swipe").nth(2).boundingBox();
+    await p.mouse.move(b.x + b.width - 20, b.y + 20); await p.mouse.down(); await p.mouse.move(b.x + b.width - 60, b.y + 20); await p.mouse.move(b.x + b.width - 110, b.y + 20); await p.mouse.up();
+  } },
   { name: "02-started", scene: "started", hash: "#/strength" },
   { name: "03-keypad", scene: "started", hash: "#/strength", step: press("edit") },
   { name: "04-resting", scene: "mid", hash: "#/strength", also: true },
@@ -72,8 +76,8 @@ const SHOTS = [
         await page.setViewportSize({ width, height: Math.max(width === 360 ? 800 : 844, need) });
       }
       await page.waitForTimeout(350);
-      const over = await page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1) && !e.closest("svg,.sr-only,#ptr"); }).map((e) => `${e.tagName}.${e.className}`).slice(0, 3)
-        .concat([...document.querySelectorAll(".st-full .strong,.st-ex-name,.st-val,.st-heads span,.pill,.st-fig")].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => `cut: ${e.textContent}`)));
+      const over = await page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1) && !e.closest("svg,.sr-only,#ptr,.st-del,.st-swipe[style]"); }).map((e) => `${e.tagName}.${e.className}`).slice(0, 3)
+        .concat([...document.querySelectorAll(".st-full .strong,.st-ex-name,.st-val,.st-heads span,.pill,.st-fig")].filter((e) => e.offsetParent && !e.closest(".st-del") && e.scrollWidth > e.clientWidth + 1).map((e) => `cut: ${e.textContent}`)));
       if (over.length || unexpected.length) { wide += 1; console.log(`FAIL ${s.name} ${tag}`, over, unexpected); }
       await page.screenshot({ path: path.join(OUT, `web-${s.name}-${tag}.png`) });
       await ctx.close();

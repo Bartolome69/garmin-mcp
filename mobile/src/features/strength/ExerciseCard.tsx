@@ -13,6 +13,7 @@ import { Text } from '../../ui/Text';
 import { amountText, columnHeads, isDone, loadText, metaParts, previousText, setText, supersetWords, type StrengthExercise, type StrengthSet, type Workout } from './model';
 import type { Field } from './entry';
 import { ExerciseName } from './parts';
+import { SwipeToDelete } from './SwipeToDelete';
 import { setName } from './words';
 import { weightText, type WeightUnit } from './weight';
 
@@ -26,7 +27,9 @@ type SetProps = {
   e: StrengthExercise; s: StrengthSet; i: number; previous: string; unit: WeightUnit; current: boolean; stacked: boolean;
   /** The value the keypad is on. */
   editing: Field | null;
-  onTick: () => void; onEdit: (f: Field) => void; onKit: () => void; onLayout?: (ev: LayoutChangeEvent) => void;
+  onTick: () => void; onEdit: (f: Field) => void; onKit: () => void; onDelete?: () => void; onLayout?: (ev: LayoutChangeEvent) => void;
+  /** Whether its Delete is showing. */
+  open: boolean; onOpen: (on: boolean) => void;
 };
 
 function Value({ text, name, done, current, editing, width, onPress, testID, scale }: {
@@ -42,7 +45,7 @@ function Value({ text, name, done, current, editing, width, onPress, testID, sca
   );
 }
 
-function SetRow({ e, s, i, previous, unit, current, stacked, editing, onTick, onEdit, onKit, onLayout }: SetProps) {
+function SetRow({ e, s, i, previous, unit, current, stacked, editing, onTick, onEdit, onKit, onDelete, onLayout, open, onOpen }: SetProps) {
   const { colors } = useTheme();
   const done = isDone(s), name = setName(e, i), scale = stacked ? 1.6 : STACK_AT;
   const count = amountText(e, s.amount);
@@ -59,6 +62,7 @@ function SetRow({ e, s, i, previous, unit, current, stacked, editing, onTick, on
   const tick = (
     <Pressable testID={`tick-${e.id}-${i}`} accessibilityRole="checkbox" accessibilityLabel={`${name}, ${setText(e, s, unit)}`} accessibilityState={{ checked: done }}
       accessibilityHint={done ? 'Unticks this set' : 'Logs this set and starts the rest'} onPress={onTick}
+      accessibilityActions={onDelete ? [{ name: 'delete', label: 'Delete set' }] : undefined} onAccessibilityAction={(ev) => { if (ev.nativeEvent.actionName === 'delete') onDelete?.(); }}
       style={({ pressed }) => ({ width: COL.tick, minHeight: MIN_TOUCH, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
       <View style={{ width: TICK, height: TICK, borderRadius: TICK / 2, alignItems: 'center', justifyContent: 'center', borderWidth: current ? 1.5 : 1,
         borderColor: done ? colors.good : current ? colors.text : colors.button, backgroundColor: done ? colors.good : 'transparent' }}>
@@ -67,7 +71,8 @@ function SetRow({ e, s, i, previous, unit, current, stacked, editing, onTick, on
     </Pressable>
   );
   return (
-    <View testID={`set-${e.id}-${i}`} onLayout={onLayout} style={{ gap: GAP, paddingVertical: 4, borderRadius: layout.nestedRadius, borderWidth: 1,
+    <SwipeToDelete id={`${e.id}-${i}`} name={name} open={open} onOpen={onOpen} onDelete={onDelete} onLayout={onLayout}>
+    <View testID={`set-${e.id}-${i}`} style={{ gap: GAP, paddingVertical: 4, borderRadius: layout.nestedRadius, borderWidth: 1,
       borderColor: current ? colors.button : 'transparent', backgroundColor: done ? colors.goodTint : current ? colors.sunken : 'transparent',
       ...(stacked ? null : { flexDirection: 'row' as const, alignItems: 'center' as const }) }}>
       {stacked ? (
@@ -77,16 +82,20 @@ function SetRow({ e, s, i, previous, unit, current, stacked, editing, onTick, on
         </>
       ) : <>{number}{before}{weight}{amount}{tick}</>}
     </View>
+    </SwipeToDelete>
   );
 }
 
-export const ExerciseCard = memo(function ExerciseCard({ w, e, last, unit, currentSetId, stacked, editing, onTick, onEdit, onAdd, onMenu, onKit, onLayout, onRows, onRow }: {
+export const ExerciseCard = memo(function ExerciseCard({ w, e, last, unit, currentSetId, stacked, editing, onTick, onEdit, onDelete, open, onOpen, onAdd, onMenu, onKit, onLayout, onRows, onRow }: {
   w: Workout; e: StrengthExercise;
   /** The same exercise the last time it was done. */
   last: StrengthExercise | null;
   unit: WeightUnit; currentSetId: string | null; stacked: boolean;
   editing: { setId: string; field: Field } | null;
   onTick: (e: StrengthExercise, s: StrengthSet) => void; onEdit: (e: StrengthExercise, s: StrengthSet, f: Field) => void;
+  onDelete: (e: StrengthExercise, s: StrengthSet) => void;
+  /** The set whose Delete is showing, when it is one of these. */
+  open: string | null; onOpen: (setId: string | null) => void;
   onAdd: (e: StrengthExercise) => void; onMenu: (e: StrengthExercise) => void; onKit: (e: StrengthExercise) => void;
   onLayout?: (ev: LayoutChangeEvent) => void; onRows?: (ev: LayoutChangeEvent) => void; onRow?: (setId: string, ev: LayoutChangeEvent) => void;
 }) {
@@ -121,7 +130,8 @@ export const ExerciseCard = memo(function ExerciseCard({ w, e, last, unit, curre
         )}
         {e.sets.map((s, i) => (
           <SetRow key={s.id} e={e} s={s} i={i} unit={unit} previous={previousText(e, last?.sets[i], unit)} current={s.id === currentSetId} stacked={stacked}
-            editing={editing?.setId === s.id ? editing.field : null} onTick={() => onTick(e, s)} onEdit={(f) => onEdit(e, s, f)} onKit={() => onKit(e)} onLayout={onRow ? (ev) => onRow(s.id, ev) : undefined} />
+            editing={editing?.setId === s.id ? editing.field : null} onTick={() => onTick(e, s)} onEdit={(f) => onEdit(e, s, f)} onKit={() => onKit(e)}
+            onDelete={e.sets.length > 1 ? () => onDelete(e, s) : undefined} open={open === s.id} onOpen={(on) => onOpen(on ? s.id : null)} onLayout={onRow ? (ev) => onRow(s.id, ev) : undefined} />
         ))}
       </View>
       <Pressable testID={`add-set-${e.id}`} accessibilityRole="button" accessibilityLabel={`Add a set of ${e.name}`} onPress={() => onAdd(e)}

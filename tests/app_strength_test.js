@@ -84,6 +84,69 @@ const parts = {
     await ctx.close();
   },
 
+  async "the list stays where it was put"(browser) {
+    const { ctx, page: p, unexpected } = await open(browser, { scene: "supersets" });
+    await st(p, "start").click();
+    await hash(p, "#/strength");
+    const y = () => p.evaluate(() => Math.round(document.getElementById("st-scroll").scrollTop));
+    const put = async (n) => { await p.evaluate((i) => { const b = document.getElementById("st-scroll"), c = document.querySelectorAll(".st-ex")[i]; b.scrollTop = c.offsetTop - 80; }, n); await settle(p); return y(); };
+    const tick = (n, i) => p.locator(".st-ex").nth(n).locator('[data-st="tick"]').nth(i).click();
+    const at = await put(5);
+    for (const i of [0, 1, 2]) {
+      await tick(5, i);
+      await p.waitForTimeout(700);
+      check(`set ${i + 1} ticked: it hasn't moved`, (await y()) === at, [at, await y()]);
+    }
+    await st(p, "rest-end").click();
+    await p.waitForTimeout(500);
+    check("nor when the rest is over", (await y()) === at, [at, await y()]);
+    const end = await p.evaluate(() => { const b = document.getElementById("st-scroll"); b.scrollTop = b.scrollHeight; return Math.round(b.scrollTop); });
+    await tick(7, 2);
+    await st(p, "rest-end").click();
+    await p.waitForTimeout(500);
+    check("nor at the end of the list", (await y()) === end, [end, await y()]);
+    check("nothing broke", !unexpected.length, unexpected);
+    await ctx.close();
+  },
+
+  async "a set swiped away"(browser) {
+    const { ctx, page: p, unexpected } = await open(browser, { scene: "supersets" });
+    await st(p, "start").click();
+    await hash(p, "#/strength");
+    const sets = async (n = 0) => (await kept(p, "active")).workout.exercises[n].sets.length;
+    const row = (i) => p.locator(".st-swipe").nth(i);
+    const swipe = async (i, dx, dy = 0) => {
+      const b = await row(i).boundingBox(), x = b.x + b.width - 20, y = b.y + b.height / 2;
+      await p.mouse.move(x, y);
+      await p.mouse.down();
+      for (const k of [0.1, 0.4, 0.7, 1]) await p.mouse.move(x + dx * k, y + dy * k);
+      await p.mouse.up();
+      await settle(p);
+    };
+    const wide = (i) => row(i).locator(".st-del").evaluate((el) => el.offsetWidth);
+    await swipe(1, -90);
+    check("a short swipe shows Delete, and ticks nothing", (await wide(1)) === 88 && (await sets()) === 3 && await has(p, "0 of 24 sets"), await wide(1));
+    await swipe(2, -90);
+    check("one at a time", (await wide(1)) === 0 && (await wide(2)) === 88, [await wide(1), await wide(2)]);
+    await row(2).locator('[data-f="amount"]').click();
+    await settle(p);
+    check("a press on the set puts it away", (await wide(2)) === 0 && !(await p.locator('[role="dialog"]').count()));
+    await swipe(1, -90);
+    await row(1).locator(".st-del").click();
+    await settle(p);
+    check("Delete takes that set out", (await sets()) === 2 && await has(p, "0 of 23 sets"), await sets());
+    await swipe(0, -260);
+    check("so does a long swipe", (await sets()) === 1, await sets());
+    await swipe(0, -260);
+    check("the only set stays", (await sets()) === 1 && !(await row(0).locator(".st-del").count()));
+    await swipe(1, 0, 60);
+    check("up and down is no swipe", (await wide(1)) === 0 && (await sets(1)) === 3);
+    await row(1).locator('[data-st="tick"]').click();
+    check("and a press is still a press", await has(p, "1 of 22 sets") || await p.locator('[role="dialog"]').isVisible());
+    check("nothing broke", !unexpected.length, unexpected);
+    await ctx.close();
+  },
+
   async "changing and discarding"(browser) {
     const { ctx, page: p, unexpected } = await open(browser, { scene: "mid", hash: "#/strength" });
     const names = async () => (await kept(p, "active")).workout.exercises.map((e) => e.name);

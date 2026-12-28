@@ -42,7 +42,8 @@ const RULES = [
 // Red is for destructive actions only. The red tokens may be named in the button (its danger kind) and the theme, and
 // elsewhere only on a line that says one of the destructive labels.
 const DANGER_LABELS = ['Remove from watch', 'Clear memory', 'Remove this plan', 'Remove plan'];
-const RED_ALLOWED = [path.join(SRC, 'ui', 'Button.tsx'), THEME, TESTING];
+// The strip behind a set swiped away in a workout is a delete too.
+const RED_ALLOWED = [path.join(SRC, 'ui', 'Button.tsx'), path.join(SRC, 'features', 'strength', 'SwipeToDelete.tsx'), THEME, TESTING];
 const RED_RULES = [
   { name: `a red token outside ui/Button and the destructive labels (${DANGER_LABELS.join(', ')})`, re: /\bcolors\.(danger|dangerFill|onDanger)\b|tone=\{?['"`](danger|dangerFill|onDanger)['"`]|['"`](danger|dangerFill|onDanger)['"`]\s*[:,)\]}]/ },
 ];

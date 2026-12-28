@@ -188,10 +188,13 @@ function setRow(e, s, i, last, current) {
   const at = `data-e="${e.id}" data-s="${s.id}"`;
   const weight = e.load === "body" ? `<button type="button" class="st-bw" data-st="kit" ${at} aria-label="${esc(`${name}, bodyweight. Change the equipment`)}">BW</button>`
     : `<button type="button" class="st-val" data-st="edit" data-f="weight" ${at} aria-label="${esc(`${name}, weight, ${C.loadText(e, s.kg, u) || "not set"}`)}">${s.kg == null ? "–" : esc(C.weightText(s.kg, u))}</button>`;
-  return `<div class="st-set ${done ? "done" : now ? "now" : ""}" data-k="${s.id}" id="set-${s.id}">
+  // An exercise's only set stays: Remove exercise takes the lot.
+  const more = e.sets.length > 1;
+  return `<div class="st-swipe" data-k="${s.id}" id="set-${s.id}" ${more ? at : ""} ${swiped === s.id ? `style="--x: ${SWIPE_OPEN}px;"` : ""}><div class="st-set ${done ? "done" : now ? "now" : ""}">
     <span class="st-n">${i + 1}</span><span class="st-prev">${prev === "—" ? `<span aria-hidden="true">—</span><span class="sr-only">No previous set</span>` : `<span class="sr-only">Previous, </span>${esc(prev)}`}</span>
     ${weight}<button type="button" class="st-val" data-st="edit" data-f="amount" ${at} aria-label="${esc(`${name}, ${e.measure === "time" ? "time" : "reps"}, ${count}`)}">${esc(count)}</button>
-    <button type="button" class="st-tick" role="checkbox" aria-checked="${done}" data-st="tick" ${at} aria-label="${esc(`${name}, ${C.setText(e, s, u)}`)}"><span>${I.tick()}</span></button></div>`;
+    <button type="button" class="st-tick" role="checkbox" aria-checked="${done}" data-st="tick" ${at} aria-label="${esc(`${name}, ${C.setText(e, s, u)}`)}"><span>${I.tick()}</span></button></div>
+    ${more ? `<button type="button" class="pill red st-del" data-st="del-set" ${at} aria-label="Delete ${esc(name)}"><span>Delete</span></button>` : ""}</div>`;
 }
 
 function exerciseCard(w, e, current) {
@@ -231,7 +234,7 @@ function activeHtml(w) {
       <div class="grow" style="gap:0"><h1 class="st-title">${esc(w.title)}</h1><span class="st-clock" id="st-clock">${esc(clockLine(w))}</span></div>
       <button type="button" class="st-icon" data-st="menu" aria-label="Workout options">${I.more()}</button>
       <button type="button" class="pill" data-st="finish">Finish</button></div></header>
-    <div class="st-scroll" id="st-scroll"><div class="st-in st-list ${w.rest ? "resting" : ""}">
+    <div class="st-scroll" id="st-scroll"><div class="st-in st-list">
       <div class="stack" data-k="notes">${notes.join("")}</div>
       <div class="st-none">${w.exercises.length ? "" : `<h2 class="section-title" style="font-size:20px">No exercises yet</h2><p class="meta" style="font-size:15px">Add the first one, then tick each set as you do it.</p>`}</div>
       <div class="st-exs">${w.exercises.map((e) => exerciseCard(w, e, current)).join("")}</div>
@@ -239,22 +242,75 @@ function activeHtml(w) {
     <div class="st-dock" id="st-dock"><div class="st-in">${restBar(w)}</div></div>`;
 }
 
-let shownSet = null, shownRest = false, known = null;
-/** The set to do next is kept clear of the header and the rest bar: the list moves only if it has to. */
+let placed = false, known = null, leftAt = null;
+/**
+ * Where the list is, is the runner's: ticking a set or a rest ending never moves it. Only opening it part way through does,
+ * to the set to do next, and adding an exercise, to that.
+ */
 function keepInView(w) {
-  const box = $("st-scroll"), at = C.currentSet(w), id = at && at.set.id, first = shownSet === null;
-  const ids = new Set(w.exercises.map((e) => e.id));
-  const added = known && w.exercises.find((e) => e.added && !known.has(e.id));
-  known = ids;
-  const smooth = first || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  const box = $("st-scroll"), at = C.currentSet(w), added = known && w.exercises.find((e) => e.added && !known.has(e.id));
   const top = (el) => el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
-  const moved = id !== shownSet || !!w.rest !== shownRest;
-  shownSet = id || ""; shownRest = !!w.rest;
-  if (added) { box.scrollTo({ top: Math.max(0, top($(`ex-${added.id}`)) - 12), behavior: smooth }); return; }
-  if (!id || !moved) return;
-  const row = $(`set-${id}`), y = top(row), seen = box.clientHeight - (w.rest ? $("st-dock").offsetHeight : 0);
-  if (y + row.offsetHeight + 12 > box.scrollTop + seen) box.scrollTo({ top: y + row.offsetHeight + 12 - seen, behavior: smooth });
-  else if (y - 12 < box.scrollTop) box.scrollTo({ top: Math.max(0, top($(`ex-${at.exercise.id}`)) - 12), behavior: smooth });
+  const first = !placed;
+  if (first && leftAt != null) { box.scrollTop = leftAt; leftAt = null; if (!added) { placed = true; known = new Set(w.exercises.map((e) => e.id)); return; } }
+  known = new Set(w.exercises.map((e) => e.id));
+  placed = true;
+  if (added) { box.scrollTo({ top: Math.max(0, top($(`ex-${added.id}`)) - 12), behavior: first || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return; }
+  if (!first || !at) return;
+  const row = $(`set-${at.set.id}`), under = top(row) + row.offsetHeight + 12 - box.clientHeight + (w.rest ? $("st-dock").offsetHeight : 0);
+  if (under > box.scrollTop) box.scrollTop = under;
+}
+
+// -- swipe a set away ------------------------------------------------------------------------------------------------------
+
+const SWIPE_OPEN = 88;          // how far a set opens to show Delete
+let swiped = null;             // the set that is open
+/** A set follows the finger to the left: a short swipe leaves Delete showing, one past half its width takes the set out. */
+document.addEventListener("pointerdown", (ev) => {
+  if (!ev.isPrimary || ev.button || !ev.target.closest) return;
+  const row = ev.target.closest(".st-swipe");
+  if (swiped && !ev.target.closest(".st-del")) {
+    const was = $(`set-${swiped}`), same = was === row;
+    swiped = null;
+    if (was) was.style.removeProperty("--x");
+    // A touch on the open set only closes it.
+    if (same) { noClick(); return; }
+  }
+  if (!row || !row.dataset.s || ev.target.closest(".st-del")) return;
+  const { e, s } = row.dataset;
+  let on = false, x = 0;
+  const move = (m) => {
+    if (m.pointerId !== ev.pointerId) return;
+    const dx = ev.clientX - m.clientX, dy = Math.abs(m.clientY - ev.clientY);
+    if (!on) {
+      if (dy > 10 && dy > Math.abs(dx)) { end(m); return; }
+      if (dx < 10 || dx < dy * 1.5) return;
+      on = true;
+      row.setPointerCapture(ev.pointerId);
+      row.classList.add("moving");
+    }
+    x = Math.max(0, Math.min(row.offsetWidth, dx));
+    row.style.setProperty("--x", `${x}px`);
+  };
+  const end = (m) => {
+    if (m.pointerId !== ev.pointerId) return;
+    ["pointermove", "pointerup", "pointercancel"].forEach((n) => row.removeEventListener(n, n === "pointermove" ? move : end));
+    if (!on) return;
+    noClick();
+    row.classList.remove("moving");
+    if (m.type === "pointerup" && x > row.offsetWidth / 2) { act["del-set"]({ e, s }); return; }
+    swiped = m.type === "pointerup" && x > SWIPE_OPEN / 2 ? s : null;
+    if (swiped) row.style.setProperty("--x", `${SWIPE_OPEN}px`); else row.style.removeProperty("--x");
+  };
+  row.addEventListener("pointermove", move);
+  row.addEventListener("pointerup", end);
+  row.addEventListener("pointercancel", end);
+});
+/** The click a finger's lifting makes is part of the swipe, not a press. */
+function noClick() {
+  const stop = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
+  document.addEventListener("click", stop, { capture: true, once: true });
+  document.addEventListener("pointerup", () => setTimeout(() => document.removeEventListener("click", stop, { capture: true }), 50), { once: true });
+  setTimeout(() => document.removeEventListener("click", stop, { capture: true }), 600);
 }
 
 // -- after it: finish -----------------------------------------------------------------------------------------------------
@@ -747,7 +803,9 @@ export function route(screen, rest, params) {
     if (!S.active || (what === "finish" && !C.doneCount(S.active))) { leaveTo(S.active ? "#/strength" : lastTab); return true; }
     at = what || "workout";
     if (at === "workout" && !wasAt) { cameFrom = inApp; if (inApp) putActive(C.run(S.active, Date.now())); }
-    shownSet = null;
+    // Back from adding or swapping an exercise, the list is where it was left.
+    if (wasAt === "workout" && at !== "workout" && $("st-scroll")) leftAt = $("st-scroll").scrollTop;
+    placed = false; swiped = null;
     if (at !== "add") swapOf = null;
     if (at === "finish") { feel = S.active.feel; unsaved = false; }
     if (at === "add") { query = ""; swapOf = params.get("swap"); if (swapOf && !S.active.exercises.some((e) => e.id === swapOf)) swapOf = null; }
@@ -756,6 +814,7 @@ export function route(screen, rest, params) {
     full.innerHTML = "";
     showFull(true);
     if (at === "add") full.innerHTML = addHtml(S.active, S.active.exercises.find((e) => e.id === swapOf));
+    if (at === "workout" && !wasAt) leftAt = null;
     paint();
     if (at === "add") full.focus();
   } else {
@@ -842,6 +901,7 @@ const act = {
   "ex-rest-set": ({ n }) => { closeSheet(); change((w) => C.setExerciseRest(w, menuOf, n === "" ? null : Number(n))); },
   "ex-note": () => { inSheet(`${sheetHead(exName(menuEx()), { kicker: "Note", back: "ex-menu-back" })}<textarea class="field st-area" id="st-words" aria-label="Note for ${esc(menuEx().name)}" maxlength="300" placeholder="Slow on the way down">${esc(menuEx().note || "")}</textarea>${btn("Save note", "ex-note-save", "light")}`); $("st-words").focus(); },
   "ex-note-save": () => { const t = $("st-words").value; closeSheet(); change((w) => C.setNote(w, menuOf, t)); },
+  "del-set": ({ e, s }) => { swiped = null; change((w) => C.removeSet(w, e, s)); say("Set deleted"); },
   "less-set": () => { const e = menuEx(); closeSheet(); change((w) => C.removeSet(w, e.id, e.sets[e.sets.length - 1].id)); },
   "ex-remove": () => { closeSheet(); change((w) => C.removeExercise(w, menuOf)); },
   "ask-discard": () => { closeSheet(); if (S.active) askDiscard(); },
