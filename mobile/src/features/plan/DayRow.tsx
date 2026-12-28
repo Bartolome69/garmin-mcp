@@ -19,6 +19,7 @@ import { watchWords } from '../../ui/session/WatchStatus';
 import { structureSegments, WorkoutBar } from '../../ui/session/WorkoutBar';
 import { Mark, Status } from '../../ui/Status';
 import { Text } from '../../ui/Text';
+import { exercisesOf } from '../strength/planned';
 import type { ExtraRun, PlanDay, PlanSession } from './model';
 import { matchPrompt } from './matchLine';
 import { opens as rowOpens } from './open';
@@ -113,6 +114,16 @@ function Lead({ s, next }: { s: PlanSession; next: boolean }) {
   return null;
 }
 
+/** A strength row's line: what was logged on this phone, else how long and how many exercises. Null: the row's usual line. */
+export function strengthLine(s: PlanSession): string | null {
+  if (s.type !== 'strength') return null;
+  if (s.loggedLine) return `Done · ${s.loggedLine}`;
+  const n = s.done ? 0 : exercisesOf(s.detail?.steps ?? []).length;
+  if (!n) return null;
+  const count = `${n} ${n === 1 ? 'exercise' : 'exercises'}`;
+  return s.minutes ? `About ${s.minutes} min · ${count}` : count;
+}
+
 export type DragHandlers = {
   onStart: (id: string) => void;
   onMove: (dy: number) => void;
@@ -151,7 +162,7 @@ export function DayRow({ day, session, first, showDay = true, next = false, onOp
   const s = session;
   const rest = s?.type === 'rest';
   const status = s ? statusWords(s) : null;
-  const ran = s ? doneLine(s) : null;
+  const ran = s ? strengthLine(s) ?? doneLine(s) : null;
   // Over and Short say the same figures after their word, on one line.
   const inOutcome = !!ran && !!s && outcomeLine(s) != null;
   const label = s
@@ -240,6 +251,7 @@ export function DayRow({ day, session, first, showDay = true, next = false, onOp
           </>
         )}
       </View>
+      {s?.type === 'strength' && rowOpens(s) && !lifted ? <View style={{ alignSelf: 'center' }}><Icon name="chevronRight" size={16} tone="muted" /></View> : null}
       {movable ? <View style={{ alignSelf: 'center', paddingLeft: 4 }}><Icon name="grip" size={18} tone="muted" /></View> : null}
     </Animated.View>
   );

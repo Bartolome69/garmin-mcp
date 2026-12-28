@@ -39,6 +39,8 @@ export default function TodayLayout() {
           <Stack.Screen name="not100" options={sheet} />
           <Stack.Screen name="new-week" options={{ title: 'New week', headerShown: true, headerBackTitle: 'Today' }} />
           <Stack.Screen name="run/[id]" options={{ title: '', headerShown: true, headerBackTitle: 'Today' }} />
+          <Stack.Screen name="strength/[id]" options={{ title: '', headerShown: true, headerBackTitle: 'Today' }} />
+          <Stack.Screen name="exercise" options={{ title: '', headerShown: true, headerBackTitle: 'Back' }} />
         </Stack>
       </Not100Scope>
     </TodayProvider>

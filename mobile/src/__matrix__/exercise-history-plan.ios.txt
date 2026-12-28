@@ -1,0 +1,25 @@
+# Exercise history (Plan) · ios
+# /plan/exercise?key=plank%7Cbodyweight
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Exercise history"
+header "Plank (bodyweight)"
+text "Longest hold"
+text "0:45"
+text "Fri 15 Jan"
+text "Longest set"
+text "7 sessions"
+image "7 sessions, from 0:45 on 4 Dec to 0:45 on 15 Jan"
+header "By date"
+button "Fri 15 Jan, 0:45, 0:45, 0:45"
+button "Fri 8 Jan, 0:45, 0:45, 0:45"
+button "Fri 1 Jan, 0:45, 0:45, 0:45"
+button "Fri 25 Dec, 0:45, 0:45, 0:45"
+button "Fri 18 Dec, 0:45, 0:45, 0:45"
+button "Fri 11 Dec, 0:45, 0:45, 0:45"
+button "Fri 4 Dec, 0:45, 0:45, 0:45"

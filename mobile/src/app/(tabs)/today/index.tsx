@@ -15,11 +15,12 @@ import { useRunFeel } from '../../../features/coach/useRunFeel';
 import { TodayEmpty, TodayView, type TodayActions } from '../../../features/today/TodayView';
 import { RaceSlot } from '../../../features/today/RaceCard';
 import { fillProposal } from '../../../features/onboarding/week1';
+import { useTodayStrength } from '../../../features/strength/useTodayStrength';
 import { applyToToday } from '../../../features/watch/apply';
 import { useWatch } from '../../../features/watch/WatchProvider';
 import { useFlags } from '../../../flags/FlagsProvider';
 import { useStable, useStableActions } from '../../../ui/hooks';
-import { useScreenInsets } from '../../../ui/safeArea';
+import { useBottomBar, useScreenInsets } from '../../../ui/safeArea';
 
 function useNow(everyMs = 60000) {
   const [now, setNow] = useState(Date.now());
@@ -45,6 +46,7 @@ export default function TodayScreen() {
   const felt = useRunFeel(runId, flags.coach_enabled);
   const feel = useMemo(() => (felt.feel && felt.save ? { value: felt.feel, save: felt.save } : null), [felt.feel, felt.save]);
   const insets = useScreenInsets();
+  const bar = useBottomBar();
   const router = useRouter();
   // A screen behind an open sheet loses its accent fill (build prompt, section 2).
   const focused = useIsFocused();
@@ -102,11 +104,13 @@ export default function TodayScreen() {
   // Kept the same element, so TodayView stays memoised.
   const race = useMemo(() => <RaceSlot brand={focused} onBuild={(key) => router.push({ pathname: '/build', params: { from: 'race', race: key } })} />, [focused, router]);
 
+  const strength = useTodayStrength(data, focused);
+
   if (!data) return <TodayEmpty error={error} failure={today.failure} provider={today.provider} onRetry={refresh} />;
   return (
     <>
       <TodayView
-        vm={data}
+        vm={strength.week ? { ...data, week: strength.week } : data}
         coach={flags.coach_enabled}
         note={note}
         race={race}
@@ -121,7 +125,8 @@ export default function TodayScreen() {
         updating={updating}
         provider={today.provider}
         topInset={insets.top}
-        bottomInset={insets.bottom}
+        bottomInset={insets.bottom + bar}
+        strength={strength}
       />
     </>
   );

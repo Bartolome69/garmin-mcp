@@ -26,7 +26,7 @@ describe('the tokens', () => {
     expect(colors).toEqual({
       bg: '#161614', surface: '#222220', sunken: '#2C2B28', line: '#3A3936', button: '#4A4844', text: '#F4F3EE', text2: '#E2E1DB', muted: '#A6A59F',
       accent: '#DD2C25', onAccent: '#FFFFFF', redText: '#FF6A61', redSoft: '#2E2422', redSoftLine: '#6B3530',
-      good: '#8CC08F', warn: '#E8C35F', over: '#E8A15F', danger: '#FF6B66', dangerFill: '#D93A35', onDanger: '#FFFFFF',
+      good: '#8CC08F', goodTint: '#22352A', warn: '#E8C35F', over: '#E8A15F', danger: '#FF6B66', dangerFill: '#D93A35', onDanger: '#FFFFFF',
     });
     expect(sessionType).toEqual({ easy: '#8CC08F', quality: '#E8A15F', race: '#FF6A61', long: '#74A3DB', strength: '#B39DDB' });
   });

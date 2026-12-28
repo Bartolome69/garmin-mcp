@@ -136,11 +136,14 @@ export function DebugView({ busy = false, actions }: { busy?: boolean; actions: 
 }
 
 /** Sign out asks first: what goes and what stays. */
-export function SignOutSheet({ onSignOut, onKeep, busy = false }: { onSignOut: () => void; onKeep: () => void; busy?: boolean }) {
+export function SignOutSheet({ onSignOut, onKeep, busy = false, strength = 0 }: { onSignOut: () => void; onKeep: () => void; busy?: boolean;
+  /** Strength workouts kept on this phone: they aren't on the account, so signing out loses them. */
+  strength?: number }) {
   return (
     <View testID="sign-out-sheet" style={{ padding: 20, gap: 12 }}>
       <Text variant="t20" accessibilityRole="header">Sign out?</Text>
       <Text variant="t15" tone="muted">Daash takes your plan, runs and the watch queue off this phone. They’re still on your account; sign in again to get them back.</Text>
+      {strength ? <Text testID="sign-out-strength" variant="t15">{`Your ${strength === 1 ? 'strength workout is' : `${strength} strength workouts are`} only on this phone. Signing out deletes ${strength === 1 ? 'it' : 'them'}.`}</Text> : null}
       <Text variant="t12" tone="muted">Nothing changes on your watch.</Text>
       {/* Secondary, not the accent and not red: signing out is not the main action (the owner's answer, 3 Dec). */}
       <Button label="Sign out" kind="secondary" disabled={busy} onPress={onSignOut} />

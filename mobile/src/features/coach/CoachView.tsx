@@ -17,6 +17,7 @@
 import { memo, useCallback, useContext, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, FlatList, Pressable, Text as RNText, ScrollView, TextInput, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { useBottomBar } from '../../ui/safeArea';
 
 import type { FailureKind } from '../../data/resource';
 import type { GuardKind } from '../../domain/replyGuard';
@@ -438,6 +439,7 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
 }) {
   const { colors } = useTheme();
   const insets = useContext(SafeAreaInsetsContext);
+  const bar = useBottomBar();
   const [text, setText] = useState(draft ?? '');
   useEffect(() => { if (draft) setText(draft); }, [draft]);
   const list = useRef<ComponentRef<typeof FlatList<ThreadRow>>>(null);
@@ -581,7 +583,7 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
         scrollEventThrottle={64} />
 
       <View testID="coach-dock" style={{ backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10,
-        paddingBottom: inset ? inset + 8 : 10, gap: 8 }}>
+        paddingBottom: inset ? inset + 8 : 10 + bar, gap: 8 }}>
         {chips ? (
           <ScrollView testID="coach-chips" keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}
             contentContainerStyle={{ ...READABLE, flexDirection: 'row', flexWrap: 'wrap', gap: CHIP_GAP, ...pad }}>

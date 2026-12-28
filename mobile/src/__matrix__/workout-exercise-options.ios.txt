@@ -1,0 +1,18 @@
+# Workout · exercise options · ios
+# /strength
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0 (behind the sheet: 0 on 1 screen)
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Exercise options"
+header "Goblet squat (dumbbell)"
+button "Swap exercise"
+button "Reorder"
+button "Rest time, 90 s"
+button "Add note"
+button "Remove last set"
+button "Remove exercise"
+button "Close"

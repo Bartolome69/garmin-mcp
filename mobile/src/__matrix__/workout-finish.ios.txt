@@ -1,0 +1,23 @@
+# Workout · finish · ios
+# /strength/finish
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Strength · Fri 22 Jan"
+header "Runner strength A"
+group "Time, 33:48"
+group "Sets, 14"
+group "Exercises, 5"
+header "How did it feel?"
+text "Optional"
+radio "Easy"
+radio "About right"
+radio "Hard"
+text "Saving keeps it on this phone and marks the session done in your plan here."
+button "Save workout"
+button "Back to workout"

@@ -1,0 +1,106 @@
+// The strength workout through the app's own screens: started, logged, left and picked up again, finished and saved, or
+// thrown away. What the taps do to a workout is strength.test.ts; this is that every way out leads where it says.
+import { afterEach, describe, expect, it } from '@jest/globals';
+import { act, fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
+import { router } from 'expo-router';
+import { Platform } from 'react-native';
+
+import { openScreen, type ScreenCase } from '../../testing/screens';
+import { SAMPLE_A, setStrengthSceneForTests } from './sample';
+
+const open = (c: Pick<ScreenCase, 'url' | 'id' | 'scene'>) => openScreen({ name: 'flow', route: '', ...c });
+const press = async (id: string) => { await fireEvent.press(screen.getByTestId(id)); };
+const button = async (root: string, label: string) => { await fireEvent.press(within(screen.getByTestId(root)).getByTestId(`button-${label}`)); };
+/** The ticks on the workout, first to last. */
+const ticks = () => within(screen.getByTestId('workout')).getAllByRole('checkbox');
+const ticked = () => ticks().filter((t) => t.props.accessibilityState?.checked).length;
+const gone = (id: string) => waitFor(() => expect(screen.queryByTestId(id)).toBeNull());
+
+describe(`a strength workout on ${Platform.OS}`, () => {
+  afterEach(() => setStrengthSceneForTests(null));
+
+  it('starts from the session, ticks and unticks, and is still there after it is minimised', async () => {
+    await open({ url: `/plan/session/${SAMPLE_A}`, id: 'planned-exercises', scene: 'planned' });
+    await button('session', 'Start workout');
+    await screen.findByTestId('workout');
+    expect(ticks()).toHaveLength(15);
+    await fireEvent.press(ticks()[0]);
+    await fireEvent.press(ticks()[1]);
+    expect(ticked()).toBe(2);
+    expect(screen.getByTestId('rest-bar')).toBeTruthy();
+    await fireEvent.press(ticks()[1]);
+    expect(ticked()).toBe(1);
+    await press('workout-minimise');
+    await gone('workout');
+    await press('return-bar');
+    await screen.findByTestId('workout');
+    expect(ticked()).toBe(1);
+  });
+
+  it('asks for a weight never given before it logs the set', async () => {
+    await open({ url: `/plan/session/${SAMPLE_A}`, id: 'planned-exercises', scene: 'first' });
+    await button('session', 'Start workout');
+    await screen.findByTestId('workout-first');
+    await fireEvent.press(ticks()[0]);
+    await screen.findByTestId('keypad');
+    expect(screen.queryByTestId('rest-bar')).toBeNull();
+    await press('key-2');
+    await press('key-0');
+    await button('keypad', 'Next: reps');
+    await button('keypad', 'Log set');
+    await gone('keypad');
+    expect(ticked()).toBe(1);
+    expect(ticks()[0].props.accessibilityLabel).toContain('20 kg');
+  });
+
+  it('asks about open sets, then saves, shows the saved workout and marks the plan', async () => {
+    await open({ url: '/today', id: 'today', scene: 'late' });
+    await press('return-bar');
+    await screen.findByTestId('workout');
+    await button('workout', 'Finish');
+    await screen.findByTestId('unticked');
+    await button('unticked', 'Discard and finish');
+    await screen.findByTestId('finish');
+    await press('feel-right');
+    await button('finish', 'Save workout');
+    await screen.findByTestId('saved-workout');
+    await gone('workout');
+    expect(screen.queryByTestId('return-bar')).toBeNull();
+    expect(within(screen.getByTestId('saved-workout')).getByText('Felt about right.')).toBeTruthy();
+    // Back is the tab the workout was opened over, with the session done; not the workout again.
+    await act(async () => { router.back(); });
+    await gone('saved-workout');
+    expect(screen.queryByTestId('workout')).toBeNull();
+    expect(screen.getByTestId('strength-done')).toBeTruthy();
+  });
+
+  it('is offered again on Today, and discarded only once confirmed', async () => {
+    await open({ url: '/today', id: 'strength-in-progress', scene: 'paused' });
+    await fireEvent.press(within(screen.getByTestId('strength-in-progress')).getByText('Discard workout'));
+    await screen.findByTestId('discard-workout');
+    expect(screen.queryByTestId('return-bar')).toBeNull();
+    await button('discard-workout', 'Keep going');
+    await gone('discard-workout');
+    await button('strength-in-progress', 'Resume workout');
+    await screen.findByTestId('workout');
+    expect(ticked()).toBe(7);
+    await press('workout-options');
+    await screen.findByTestId('workout-menu');
+    await fireEvent.press(within(screen.getByTestId('workout-menu')).getByLabelText('Discard workout'));
+    await screen.findByTestId('discard-workout');
+    await button('discard-workout', 'Discard workout');
+    await gone('workout');
+    expect(screen.queryByTestId('strength-in-progress')).toBeNull();
+    expect(screen.queryByTestId('return-bar')).toBeNull();
+  });
+
+  it('adds an exercise at the end, not started', async () => {
+    await open({ url: '/strength', id: 'workout', scene: 'started' });
+    const before = ticks().length;
+    await button('workout', 'Add exercise');
+    await screen.findByTestId('add-exercise');
+    await fireEvent.press(screen.getAllByTestId(/^pick-/)[0]);
+    await gone('add-exercise');
+    expect(ticks().length).toBeGreaterThan(before);
+  });
+});

@@ -3,7 +3,7 @@ import { ScrollView } from 'react-native';
 
 import { layout } from '../theme/calm';
 import { useTheme } from '../theme/ThemeProvider';
-import { useScreenInsets } from './safeArea';
+import { useBottomBar, useScreenInsets } from './safeArea';
 
 /**
  * Content keeps a readable width on a wide window (a tablet, a foldable, Android in landscape):
@@ -16,12 +16,13 @@ export const READABLE = { width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf:
 export function Screen({ children, testID }: { children?: ReactNode; testID?: string }) {
   const { colors } = useTheme();
   const insets = useScreenInsets();
+  const bar = useBottomBar();
   return (
     <ScrollView
       testID={testID}
       contentInsetAdjustmentBehavior="automatic"
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: 16 + insets.top, paddingBottom: 16 + insets.bottom, gap: layout.cardGap }}
+      contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: 16 + insets.top, paddingBottom: 16 + insets.bottom + bar, gap: layout.cardGap }}
     >
       {children}
     </ScrollView>

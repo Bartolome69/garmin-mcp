@@ -15,7 +15,7 @@ export const DEVICE_KEYS = ['cache.schema'];
 // `entitlements` is no longer read or written (Plus is gone, 3 Dec 2026). The table stays in the first
 // migration (no destructive migration on phones) and is still wiped here, so an older build's rows go at sign-out.
 const RUNNER_TABLES = ['sync_state', 'users', 'goals', 'plans', 'weeks', 'sessions', 'steps', 'watch_operations', 'activities',
-  'splits', 'streams', 'sleep_nights', 'hrv_nights', 'connections', 'merge_records', 'coach_messages', 'memory_items', 'entitlements'];
+  'splits', 'streams', 'sleep_nights', 'hrv_nights', 'connections', 'merge_records', 'coach_messages', 'memory_items', 'entitlements', 'strength_workouts'];
 
 export async function clearRunnerData(db: Db): Promise<void> {
   await db.run(`DELETE FROM kv WHERE key NOT IN (${DEVICE_KEYS.map(() => '?').join(', ')})`, DEVICE_KEYS);

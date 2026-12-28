@@ -26,7 +26,7 @@ function nodeDb(): Db {
 
 const TABLES = ['kv', 'sync_state', 'users', 'goals', 'plans', 'weeks', 'sessions', 'steps', 'watch_operations',
   'activities', 'splits', 'streams', 'sleep_nights', 'hrv_nights', 'connections', 'merge_records', 'coach_messages',
-  'memory_items', 'entitlements'];
+  'memory_items', 'entitlements', 'strength_workouts'];
 
 describe('local database', () => {
   it('creates every entity of section 7, once', async () => {

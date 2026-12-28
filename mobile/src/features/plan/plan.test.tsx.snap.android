@@ -6199,6 +6199,42 @@ exports[`snapshot on android Week: plan-Week-android 1`] = `
                                   style={
                                     {
                                       "alignSelf": "center",
+                                    }
+                                  }
+                                >
+                                  <View
+                                    accessible={false}
+                                    collapsable={false}
+                                    importantForAccessibility="no-hide-descendants"
+                                    style={
+                                      [
+                                        {
+                                          "height": 16,
+                                          "width": 16,
+                                        },
+                                        undefined,
+                                      ]
+                                    }
+                                  >
+                                    <Text
+                                      aria-hidden={true}
+                                      style={
+                                        {
+                                          "color": "#A6A59F",
+                                          "fontFamily": "MaterialSymbols_400Regular",
+                                          "fontSize": 16,
+                                          "lineHeight": 16,
+                                        }
+                                      }
+                                    >
+                                      
+                                    </Text>
+                                  </View>
+                                </View>
+                                <View
+                                  style={
+                                    {
+                                      "alignSelf": "center",
                                       "paddingLeft": 4,
                                     }
                                   }

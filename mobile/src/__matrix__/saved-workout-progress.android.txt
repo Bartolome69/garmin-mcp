@@ -1,0 +1,24 @@
+# Saved workout (Progress) · android
+# /progress/strength/sample-a1
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Strength · Fri 15 Jan · 11:44"
+header "Runner strength A"
+text "Done · counts in your plan on this phone"
+group "Time, 34:00"
+group "Sets, 15"
+group "Exercises, 5"
+text "Felt about right."
+button "Goblet squat, dumbbell. Set 1, 20 kg × 10. Set 2, 20 kg × 10. Set 3, 20 kg × 10"
+button "Romanian deadlift, dumbbells. Set 1, 2 × 16 kg × 8. Set 2, 2 × 16 kg × 8. Set 3, 2 × 16 kg × 8"
+button "Split squat, dumbbells. Set 1, 2 × 10 kg × 8 each side. Set 2, 2 × 10 kg × 8 each side. Set 3, 2 × 10 kg × 8 each side"
+button "Standing calf raise, bodyweight. Set 1, 15. Set 2, 15. Set 3, 15"
+button "Plank, bodyweight. Set 1, 0:45. Set 2, 0:45. Set 3, 0:45"
+button "Edit"
+button "Repeat"

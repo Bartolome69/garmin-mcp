@@ -6012,6 +6012,31 @@ exports[`snapshot on ios Week: plan-Week-ios 1`] = `
                                   style={
                                     {
                                       "alignSelf": "center",
+                                    }
+                                  }
+                                >
+                                  <ViewManagerAdapter_SymbolModule
+                                    accessible={false}
+                                    animated={false}
+                                    colors={[]}
+                                    importantForAccessibility="no-hide-descendants"
+                                    name="chevron.right"
+                                    size={16}
+                                    style={
+                                      {
+                                        "height": 16,
+                                        "width": 16,
+                                      }
+                                    }
+                                    tint={4289111455}
+                                    tintColor="#A6A59F"
+                                    type="monochrome"
+                                  />
+                                </View>
+                                <View
+                                  style={
+                                    {
+                                      "alignSelf": "center",
                                       "paddingLeft": 4,
                                     }
                                   }

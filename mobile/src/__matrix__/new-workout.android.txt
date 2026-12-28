@@ -1,0 +1,18 @@
+# New workout · android
+# /plan/new
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0 (behind the sheet: 0 on 1 screen)
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "New workout"
+header "Strength"
+button "Log a strength workout, Start empty and add exercises as you go"
+text "Repeat a recent one"
+button "Runner strength B, Mon 18 Jan · 31 min · 14 sets"
+button "Runner strength A, Fri 15 Jan · 34 min · 15 sets"
+header "Run"
+button "Build a run, Describe it and send it to your watch"
+button "Cancel"
