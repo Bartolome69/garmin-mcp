@@ -235,6 +235,19 @@ const parts = {
     await ctx.close();
   },
 
+  async "supersets"(browser) {
+    const { ctx, page: p, unexpected } = await open(browser, { scene: "supersets" });
+    check("24 written-out sets are 8 lines in 4 supersets", await p.locator(".st-lines .st-super").count() === 4 && await p.locator(".st-super > div").count() === 8
+      && await has(p, "3 × 8 each") && await has(p, "8 exercises, 4 supersets"), await text(p, ".st-lines"));
+    await st(p, "start").click();
+    await hash(p, "#/strength");
+    check("and 8 cards in the workout, each saying what it goes with", await p.locator(".st-ex").count() === 8 && await has(p, "Superset with Pull up") && await has(p, "0 of 24 sets"));
+    const w = (await kept(p, "active")).workout;
+    check("each keeps its own rest", w.exercises[0].rest === 15 && w.exercises[1].rest === 60 && w.exercises[0].superset === w.exercises[1].superset, w.exercises.slice(0, 2));
+    check("nothing broke", !unexpected.length, unexpected);
+    await ctx.close();
+  },
+
   async "a plan week with no days"(browser) {
     const { ctx, page: p, unexpected } = await open(browser, { scene: "planned" });
     await p.route("**/app/api/plan*", (r) => r.fulfill({ json: { assistant: "Claude", ask: {}, today: "2026-12-28", block: null,

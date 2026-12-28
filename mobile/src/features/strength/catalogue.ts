@@ -57,6 +57,13 @@ export function isAmong(typed: string, list: Movement[]): boolean {
   return list.some((m) => foldName(m.name) === name && (any || m.equipment === own.equipment));
 }
 
+const plain = (name: string): string => name.toLowerCase().replace(/-/g, ' ').trim();
+/** Whether Garmin has an exercise of this name with the body alone and no weighted one: a pull up, not a squat. */
+export function onlyBody(name: string): boolean {
+  const said = foldName(name), named = listed().filter((x) => x.said === said && x.m.equipment !== 'band');
+  return named.some((x) => plain(x.m.name) === plain(name)) && named.every((x) => x.m.load === 'body');
+}
+
 export const plannedListed = (m: Listed): PlannedExercise => {
   const { group: _group, ...rest } = m;
   return { ...rest, sets: 3, amount: m.measure === 'time' ? 30 : 10, kg: null, rest: null, note: null };

@@ -40,6 +40,8 @@ export type StrengthExercise = Movement & {
   note: string | null;
   /** Added during the workout, not from the plan or a repeated workout. */
   added?: boolean;
+  /** Shared by exercises the plan has done in turn, a set of each. It holds while they are next to each other (`supersetOf`). */
+  superset?: string;
 };
 
 export type Rest = { endsAt: number; total: number; exerciseId: string; setId: string };
@@ -66,7 +68,11 @@ export type Workout = {
 };
 
 /** An exercise as a plan or a past workout asks for it: what to do, before there is a set to tick. */
-export type PlannedExercise = Movement & { sets: number; amount: number; kg: number | null; rest: number | null; note: string | null };
+export type PlannedExercise = Movement & {
+  sets: number; amount: number; kg: number | null; rest: number | null; note: string | null; superset?: string;
+  /** Each set's own count, where they aren't all `amount`. */
+  amounts?: number[];
+};
 export type PlannedWorkout = { title: string; sessionId: string | null; exercises: PlannedExercise[] };
 
 export const DEFAULT_REST = 90;
@@ -97,9 +103,31 @@ export const restFor = (w: Workout, e: StrengthExercise): number => e.rest ?? w.
 /** Whole seconds of rest left (0 once it is over); null with no rest. */
 export const restLeft = (w: Workout, now: number): number | null => (w.rest ? Math.max(0, Math.ceil((w.rest.endsAt - now) / 1000)) : null);
 
+/** The exercises done in turn with the one at `i`, itself included, in order; only itself when it is on its own. */
+export function supersetOf<T extends { superset?: string }>(list: T[], i: number): T[] {
+  const id = list[i]?.superset;
+  if (!id) return list.slice(i, i + 1);
+  let from = i, to = i + 1;
+  while (from > 0 && list[from - 1].superset === id) from -= 1;
+  while (to < list.length && list[to].superset === id) to += 1;
+  return list.slice(from, to);
+}
+/** A list as its exercises on their own and its supersets, in order. */
+export function inGroups<T extends { superset?: string }>(list: T[]): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += out[out.length - 1].length) out.push(supersetOf(list, i));
+  return out;
+}
+/** "Superset with Pull up": the line on an exercise's card; null when it is on its own. */
+export function supersetWords(w: Workout, e: StrengthExercise): string | null {
+  const others = supersetOf(w.exercises, w.exercises.indexOf(e)).filter((x) => x !== e);
+  return others.length ? `Superset with ${others.map((x) => x.name).join(', ')}` : null;
+}
+
 /**
  * The set to do next: after the one ticked last, the next open one in the same exercise, else the first open one in the
- * workout. So a runner who does exercise 3 first is pointed at its next set and not back at exercise 1.
+ * workout. So a runner who does exercise 3 first is pointed at its next set and not back at exercise 1. That goes for a
+ * superset too: the runner takes its exercises in turn themselves, and the list doesn't move under them.
  */
 export function currentSet(w: Workout): { exercise: StrengthExercise; set: StrengthSet; index: number } | null {
   let last: StrengthExercise | null = null, at = -1;
@@ -170,14 +198,14 @@ export function removeSet(w: Workout, exerciseId: string, setId: string): Workou
 }
 
 export function exerciseFrom(p: PlannedExercise, last: StrengthExercise | null, added = false): StrengthExercise {
-  const { sets, amount, kg, rest, note, ...movement } = p;
+  const { sets, amount, amounts, kg, rest, note, ...movement } = p;
   const past = last?.sets ?? [];
   return {
     ...movement, id: newId('e'), rest, note, ...(added ? { added } : null),
     // Last time's numbers, set for set; a set it didn't have takes its last one. The plan's own count of sets stands.
     sets: Array.from({ length: sets }, (_, i) => {
       const s = past[Math.min(i, past.length - 1)];
-      return { id: newId('s'), kg: movement.load === 'body' ? null : s?.kg ?? kg, amount: s && last!.measure === p.measure ? s.amount : amount, doneAt: null };
+      return { id: newId('s'), kg: movement.load === 'body' ? null : s?.kg ?? kg, amount: s && last!.measure === p.measure ? s.amount : amounts?.[i] ?? amount, doneAt: null };
     }),
   };
 }
@@ -192,8 +220,8 @@ export function removeExercise(w: Workout, id: string): Workout {
 export function swapExercise(w: Workout, id: string, to: StrengthExercise): Workout {
   return { ...w, exercises: w.exercises.flatMap((e) => {
     if (e.id !== id) return [e];
-    const done = e.sets.filter(isDone);
-    return done.length ? [{ ...e, sets: done }, to] : [to];
+    const done = e.sets.filter(isDone), now = e.superset ? { ...to, superset: e.superset } : to;
+    return done.length ? [{ ...e, sets: done }, now] : [now];
   }), rest: w.rest?.exerciseId === id ? null : w.rest };
 }
 
@@ -299,6 +327,14 @@ export function loadText(m: Pick<Movement, 'load'>, kg: number | null, unit: Wei
 /** "3 × 10", "3 × 8 each side", "3 × 45 s"; `short` drops "side". */
 export function schemeText(m: Pick<Movement, 'measure' | 'perSide'>, sets: number, amount: number, short = false): string {
   return `${sets} × ${m.measure === 'time' ? holdWords(amount) : amount}${m.perSide ? (short ? ' each' : ' each side') : ''}`;
+}
+
+/** The same for a planned exercise: "3 × 6–10" where its sets differ. */
+export function planScheme(e: PlannedExercise, short = false): string {
+  const words = schemeText(e, e.sets, e.amount, short);
+  if (!e.amounts) return words;
+  const low = Math.min(...e.amounts), high = Math.max(...e.amounts);
+  return words.replace(`× ${e.measure === 'time' ? holdWords(e.amount) : e.amount}`, `× ${e.measure === 'time' ? `${holdWords(low)}–${holdWords(high)}` : `${low}–${high}`}`);
 }
 
 /** A set as the Previous column has it: "20 × 10", "12", "0:45". */

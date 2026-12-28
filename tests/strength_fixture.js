@@ -23,7 +23,8 @@ const core = () => import(path.join(DIR, "strength-core.js"));
 const iso = (daysAgo) => new Date(NOON - daysAgo * DAY).toISOString().slice(0, 10);
 
 /** What the browser holds for a scene, as { active, seen, saved }. */
-async function seed(scene) {
+async function seed(given) {
+  const scene = given === "supersets" ? "planned" : given;
   const C = await core();
   const plan = (title, sessionId, steps) => C.plannedFrom({ id: sessionId, title, type: "strength", detail: { steps } });
   const ticked = (w, n, from) => { let out = w, i = 0; for (const e of w.exercises) for (const s of e.sets) if (i < n) { out = C.tickSet(out, e.id, s.id, from + i * 60000); i += 1; } return out; };
@@ -92,6 +93,12 @@ function account(owner = "me") {
     } };
 }
 
+// The same runner with today's session as Garmin sends one built from supersets: every set written out, a repeat of one each.
+const PAIRS = [["Dumbbell bulgarian split squat", "8 reps", "Pull up", "6 reps"], ["Single leg romanian deadlift with dumbbell", "6 reps", "Single arm neutral grip dumbbell row", "12 reps"],
+  ["Dumbbell bench press", "10 reps", "Standing calf raise", "15 reps"], ["Weighted seated calf raise", "20 reps", "Hanging knee raise", "10 reps"]]
+  .flatMap(([a, x, b, y]) => [0, 1, 2].flatMap(() => [block(a, 1, x, "15 s"), block(b, 1, y, "1 min")]));
+const paired = (d) => ({ ...d, ...(d.strength ? { strength: PAIRS } : null), ...(d.next && d.next.strength ? { next: { ...d.next, strength: PAIRS } } : null) });
+
 async function open(browser, { scene = "planned", hash = "#/today", width = 390, height = width === 360 ? 800 : 844, theme = "dark", miles = false, scale = 1, acct = account(), touch = width < 1024, storage = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme: theme, timezoneId: "Europe/London", hasTouch: touch, serviceWorkers: "block", storageState: storage || undefined });
   await ctx.clock.install({ time: NOON });
@@ -112,7 +119,7 @@ async function open(browser, { scene = "planned", hash = "#/today", width = 390,
     if (p.startsWith("/app/api/")) {
       const headers = { "X-Daash-Units": miles ? "mi" : "km" };
       if (p.endsWith("strength/sync")) return acct.up ? route.fulfill({ json: acct.sync(route.request().postDataJSON()), headers }) : route.abort("internetdisconnected");
-      return route.fulfill({ json: api(p, scene === "rest"), headers });
+      return route.fulfill({ json: scene === "supersets" ? paired(api(p)) : api(p, scene === "rest"), headers });
     }
     const name = p.replace(/^\/app\/?/, "") || "index.html", file = path.join(DIR, name);
     if (!fs.existsSync(file)) return route.fulfill({ status: 200, body: "{}", contentType: "application/json" });

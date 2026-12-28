@@ -58,6 +58,10 @@ def refused(body: object) -> bool:
 
 
 def main() -> int:
+    paired = workout()
+    paired["exercises"][0]["superset"] = "s1"
+    check("a superset is kept, and a workout without one has none",
+          strength_log.clean(paired, "w1")["exercises"][0]["superset"] == "s1" and "superset" not in strength_log.clean(workout(), "w1")["exercises"][0])
     a, b = "person-a", "person-b"
 
     # Two devices of one person.

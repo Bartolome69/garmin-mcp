@@ -64,7 +64,7 @@ export function AddExerciseView({ saved, swapping, onPick }: { saved: Workout[];
         <>
           <Text variant="label" accessibilityRole="header">Recent</Text>
           {group(recent.map((x, i) => (
-            <Row key={x.key} first={!i} m={x.movement} verb={verb} sub={lastLine(x.last)} onPress={() => onPick({ ...repeatOf(x.last.workout).exercises.find((e) => movementKey(e) === x.key)!, note: null })} />
+            <Row key={x.key} first={!i} m={x.movement} verb={verb} sub={lastLine(x.last)} onPress={() => onPick({ ...repeatOf(x.last.workout).exercises.find((e) => movementKey(e) === x.key)!, note: null, superset: undefined })} />
           )))}
         </>
       ) : null}

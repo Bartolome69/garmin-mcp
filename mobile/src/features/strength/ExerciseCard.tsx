@@ -10,7 +10,7 @@ import { MIN_TOUCH } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
 import { IconButton } from '../../ui/IconButton';
 import { Text } from '../../ui/Text';
-import { amountText, columnHeads, isDone, loadText, metaParts, previousText, setText, type StrengthExercise, type StrengthSet, type Workout } from './model';
+import { amountText, columnHeads, isDone, loadText, metaParts, previousText, setText, supersetWords, type StrengthExercise, type StrengthSet, type Workout } from './model';
 import type { Field } from './entry';
 import { ExerciseName } from './parts';
 import { setName } from './words';
@@ -91,7 +91,7 @@ export const ExerciseCard = memo(function ExerciseCard({ w, e, last, unit, curre
   onLayout?: (ev: LayoutChangeEvent) => void; onRows?: (ev: LayoutChangeEvent) => void; onRow?: (setId: string, ev: LayoutChangeEvent) => void;
 }) {
   const { colors } = useTheme();
-  const heads = columnHeads(e, unit);
+  const heads = columnHeads(e, unit), pair = supersetWords(w, e);
   const head = (text: string, style: object) => <Text variant="label" maxFontSizeMultiplier={1.1} style={style}>{text}</Text>;
   // Just added and not started: outlined, so it is found at the end of the list.
   const fresh = !!e.added && !e.sets.some(isDone);
@@ -106,6 +106,7 @@ export const ExerciseCard = memo(function ExerciseCard({ w, e, last, unit, curre
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 2 }}>
           {metaParts(w, e, unit).map((p) => <Text key={p} variant="t12" mono own numeric tone="muted">{p}</Text>)}
         </View>
+        {pair ? <Text testID={`superset-${e.id}`} variant="t15" own weight="semibold">{pair}</Text> : null}
         {e.note ? <Text variant="t15" own tone="text2">{e.note}</Text> : null}
       </View>
       <View onLayout={onRows} style={{ gap: 4, marginHorizontal: -5 }}>
