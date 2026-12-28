@@ -11,7 +11,8 @@ import { Button } from '../../ui/Button';
 import { IconButton } from '../../ui/IconButton';
 import { READABLE } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
-import { ExerciseCard, STACK_AT, type Field } from './ExerciseCard';
+import type { Field } from './entry';
+import { ExerciseCard, STACK_AT } from './ExerciseCard';
 import { lastOf } from './history';
 import { Keypad } from './Keypad';
 import {
@@ -144,7 +145,7 @@ export function ActiveView({ w, saved, unit, step, offline, unsaved, brand = tru
         <View style={{ flex: 1 }}>
           <ScrollView ref={scroll} testID="workout-list" scrollEventThrottle={64} onScroll={(ev) => { at.y = ev.nativeEvent.contentOffset.y; }} onLayout={(ev) => { at.height = ev.nativeEvent.layout.height; }}
             contentContainerStyle={{ ...READABLE, gap: 12, paddingHorizontal: layout.screenMargin, paddingTop: 12, paddingBottom: Math.max(24, edges.bottom + 16) + barOver }}>
-            {offline ? <Banner testID="workout-offline" icon="cloudOff">Offline. Sets save on this phone.</Banner> : null}
+            {offline ? <Banner testID="workout-offline" icon="cloudOff">Offline. Sets save on this phone and sync when you’re back online.</Banner> : null}
             {unsaved ? <Banner testID="workout-unsaved" icon="warning">This phone isn’t saving your sets. Free up some space and keep the app open.</Banner> : null}
             {!saved.length && w.exercises.length ? <Banner testID="workout-first">{w.sessionId ? 'First workout. Sets and reps come from your plan. Add the weight you lift and it’s here next time.' : 'First workout. Add the weight you lift and it’s here next time.'}</Banner> : null}
             {w.exercises.length ? null : (

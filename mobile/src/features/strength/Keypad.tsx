@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, BackHandler, Pressable, ScrollView, View } from 'react-native';
 
-import { mmss } from '../../domain/format';
 import { layout } from '../../theme/calm';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, MIN_TOUCH } from '../../ui/Button';
@@ -11,25 +10,10 @@ import { Icon } from '../../ui/Icon';
 import { READABLE } from '../../ui/Screen';
 import { Segmented } from '../../ui/Segmented';
 import { Text } from '../../ui/Text';
-import type { Field } from './ExerciseCard';
+import { entryChange, entryStep, entrySuffix, entryText, nudgeEntry, pressKey, type Entry, type Field } from './entry';
 import { previousText, type StrengthExercise, type StrengthSet } from './model';
 import { useEdges } from './parts';
-import { fromKg, toKg, weightText, type WeightUnit } from './weight';
-
-const MAX = { weight: 999.5, reps: 999, time: 5999 } as const;
-export const TIME_STEP = 5;
-
-/** Typed digits as seconds, the way a kitchen timer reads them: 45 is 0:45, 130 is 1:30. */
-export const digitsToSeconds = (d: string): number => { const n = Number(d || 0); return Math.floor(n / 100) * 60 + (n % 100); };
-
-/** One key's effect on what is typed. Digits, one point (a weight's), at most two places after it. */
-export function typeKey(text: string, key: string, weight: boolean): string {
-  if (key === 'back') return text.slice(0, -1);
-  if (key === '.') return !weight || text.includes('.') ? text : `${text || '0'}.`;
-  const next = text === '0' ? key : text + key;
-  const [whole, part] = next.split('.');
-  return whole.length > (weight ? 3 : 4) || (part?.length ?? 0) > 2 ? text : next;
-}
+import { type WeightUnit } from './weight';
 
 export function Keypad({ e, s, i, field, last, unit, step, log, onField, onChange, onClose }: {
   e: StrengthExercise; s: StrengthSet; i: number; field: Field; last: StrengthSet | null; unit: WeightUnit;
@@ -46,24 +30,17 @@ export function Keypad({ e, s, i, field, last, unit, step, log, onField, onChang
   const weight = field === 'weight', time = !weight && e.measure === 'time';
   // Null until a key is pressed: the first one starts the number again instead of adding to it.
   const [typed, setTyped] = useState<string | null>(null);
-  const shown = typed != null ? (time ? mmss(digitsToSeconds(typed)) : typed) : weight ? (s.kg == null ? '' : weightText(s.kg, unit)) : time ? mmss(s.amount) : String(s.amount);
+  const at: Entry = { e, s, field, unit, typed };
+  const shown = entryText(at);
 
   const commit = () => {
-    if (typed == null) return;
+    const change = entryChange(at);
     setTyped(null);
-    if (weight) { onChange({ kg: typed === '' || typed === '.' ? null : toKg(Math.min(MAX.weight, Number(typed)), unit) }); return; }
-    const n = time ? Math.min(MAX.time, digitsToSeconds(typed)) : Math.min(MAX.reps, Number(typed || 0));
-    // Nothing typed, or none: a set of no reps isn't one, so the number stays.
-    if (n > 0) onChange({ amount: n });
+    if (change) onChange(change);
   };
   const close = (logged: boolean) => { commit(); onClose(logged); };
   const move = (f: Field) => { commit(); onField(f); };
-  const nudge = (by: number) => {
-    const value = typed != null ? (time ? digitsToSeconds(typed) : Number(typed || 0)) : weight ? (s.kg == null ? 0 : fromKg(s.kg, unit)) : s.amount;
-    setTyped(null);
-    const next = Math.max(weight ? 0 : 1, Math.round((value + by) * 100) / 100);
-    onChange(weight ? { kg: toKg(Math.min(MAX.weight, next), unit) } : { amount: Math.min(time ? MAX.time : MAX.reps, next) });
-  };
+  const nudge = (by: number) => { setTyped(null); onChange(nudgeEntry(at, by)); };
   // Android's back closes the keypad, not the workout.
   const back = useRef(close);
   back.current = close;
@@ -74,12 +51,11 @@ export function Keypad({ e, s, i, field, last, unit, step, log, onField, onChang
   const title = `${e.name} · set ${i + 1}`;
   useEffect(() => { AccessibilityInfo.announceForAccessibility?.(`${title}, ${weight ? 'weight' : time ? 'time' : 'reps'}`); }, [title, weight, time]);
 
-  const by = weight ? step : time ? TIME_STEP : 1;
-  const suffix = weight ? `${unit}${e.load === 'each' ? ' each' : ''}` : time ? '' : `reps${e.perSide ? ' each side' : ''}`;
+  const by = entryStep(at, step), suffix = entrySuffix(at);
   const what = weight ? 'weight' : time ? 'time' : 'reps';
   const key = (k: string) => (
     <Pressable key={k} testID={`key-${k}`} accessibilityRole="button" accessibilityLabel={k === 'back' ? 'Delete' : k === '.' ? 'Point' : k} disabled={k === '.' && !weight}
-      onPress={() => setTyped((t) => typeKey(t ?? (k === 'back' ? (time ? '' : shown) : ''), k, weight))}
+      onPress={() => setTyped((t) => pressKey({ ...at, typed: t }, k))}
       style={({ pressed }) => ({ flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', borderRadius: layout.nestedRadius, backgroundColor: pressed ? colors.button : colors.sunken, opacity: k === '.' && !weight ? 0.3 : 1 })}>
       {k === 'back' ? <Icon name="backspace" context="toolbar" /> : <Text variant="t20" numeric maxFontSizeMultiplier={1.5}>{k}</Text>}
     </Pressable>

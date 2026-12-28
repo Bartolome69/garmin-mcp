@@ -1,5 +1,6 @@
-// The plan with what was logged on this phone drawn over it: a planned strength session with a saved workout is done, and
-// opens that workout. Only here, on this phone: the server has no way to be told yet, so it still has the session open.
+// The plan with what was logged drawn over it: a planned strength session with a saved workout is done, and
+// opens that workout. Both apps draw it from the same log. Garmin's calendar isn't told, so the server's own plan (Claude,
+// the Coach) still has the session open until a watch records one.
 import type { PlanSession, PlanVM } from '../plan/model';
 import { doneCount, minutesOf, setsWords, type Workout } from './model';
 

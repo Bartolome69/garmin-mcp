@@ -9,7 +9,7 @@ import { ListGroup, SectionTitle, SwitchRow } from '../../ui/List';
 import { Text } from '../../ui/Text';
 import { askNotifications } from '../onboarding/notify';
 import { Pill } from '../planBuilder/parts';
-import { RESTS } from './Menus';
+import { RESTS } from './words';
 import { restWords } from './model';
 import { useStrength } from './StrengthProvider';
 import { WEIGHT_STEPS } from './weight';

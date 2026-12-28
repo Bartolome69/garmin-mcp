@@ -335,6 +335,7 @@ async function apiCall(path, options = {}, retry = true) {
   const body = await res.json().catch(() => ({ error: "Daash didn't answer. Try again in a moment." }));
   if (!res.ok || body.error) {
     const err = new Error(body.error || "Something went wrong.");
+    err.status = res.status;
     err.body = body;  // what else the answer said, as Not feeling 100%'s watch_failed (Nov 21)
     throw err;
   }
@@ -421,6 +422,8 @@ function ready(path, saved) {
   });
 }
 let showing = 0;
+// What is drawn now, for the strength log to draw again when it changes (no fetch).
+let drawn = null;
 // Set by route(true), after an edit: the screen stays put while it catches up.
 let calm = false;
 // Draw a screen from its last copy, then from Garmin's answer if it differs.
@@ -429,7 +432,8 @@ let calm = false;
 async function show(path, render, onFail, quiet = false) {
   const mine = ++showing;
   const hit = cache.get(path);
-  if (hit) { noteSource(hit); render(hit, true); ready(path, true); } else if (!quiet && !calm) loading();
+  drawn = null;
+  if (hit) { noteSource(hit); render(hit, true); drawn = { mine, again: () => render(hit, true) }; ready(path, true); } else if (!quiet && !calm) loading();
   try {
     const d = await fresh(path);
     noteSource(d);
@@ -440,6 +444,7 @@ async function show(path, render, onFail, quiet = false) {
     if (dragging) return;
     const y = window.scrollY;
     render(d, false);
+    drawn = { mine, again: () => render(d, false) };
     ready(path, false);
     if (hit) window.scrollTo(0, y);
   } catch (e) {
@@ -768,6 +773,39 @@ function failed(message, retry) {
   $("retry").onclick = retry;
 }
 
+// -- strength workouts (Dec 28): strength.js, with the native app's own rules in strength-core.js ------------------
+// Fetched once signed in, beside the first screen rather than before it: ST is null until then, and Today and Plan are
+// drawn as they always were. Both files are kept by build like this one (sw.js), so a workout opens with no signal.
+
+let ST = null, stRoute = null, stLoading = null;
+function loadStrength() {
+  stLoading ||= Promise.all([import(`/app/strength.js?v=${BUILD}`), import(`/app/strength-core.js?v=${BUILD}`)]).then(([m, core]) => {
+    m.start(core, { $, esc, svg, ICON, store, keep, api, sheet, tabs, SignedOut, desktop, miles: () => MILES, today: () => phoneDay(),
+      signedIn: () => !!token.access, claim: () => { showing += 1; $("panel").hidden = true; $("panel").innerHTML = ""; }, repaint });
+    ST = m.views;
+    stRoute = m.route;
+    const [screen, , params] = whereNow();
+    if (screen !== "strength") { stRoute(screen, [], params); repaint(); }
+  });
+  stLoading.catch(() => { stLoading = null; });
+  return stLoading;
+}
+// The hash, as [screen, the rest of its path, its query].
+function whereNow() {
+  const [path, query] = (location.hash.replace(/^#\/?/, "") || "today").split("?");
+  const [screen, ...rest] = path.split("/");
+  return [screen || "today", rest, new URLSearchParams(query || "")];
+}
+// The screen again from the answer it already has.
+function repaint() {
+  if (dragging || !token.access) return;
+  if (drawn && drawn.mine === showing) {
+    const y = window.scrollY;
+    drawn.again();
+    window.scrollTo(0, y);
+  } else if (document.body.dataset.screen === "you" && $("screen").querySelector(".back")) route(true);
+}
+
 // -- Today --------------------------------------------------------------------
 
 function todayParts(d) {
@@ -784,7 +822,9 @@ function todayParts(d) {
       ? `<section class="card done-unit" aria-label="Done today">${row("row-button in-unit")}<div class="done-take" id="done-take" data-run="${esc(String(r.activity_id))}" hidden></div></section>`
       : row("row-button");
   }
-  if (d.next) {
+  const st = ST ? ST.today(d) : { progress: "", done: "", next: null, replaces: false, log: "" };
+  p.strength = [st.progress, st.done].filter(Boolean).join("");
+  if (d.next && !st.replaces) {
     const n = d.next;
     const open = `#/session/${n.date}?from=today`;
     // Red only when the session is today (Nov 13): red is for today and the main action.
@@ -798,14 +838,14 @@ function todayParts(d) {
       <a class="next-name" href="${open}"><span class="stack-tight" style="gap:2px;min-width:0">
         <span class="type-label c-${esc(n.colour)}">${esc(n.type_label)}</span><span class="next-title">${esc(n.name)}</span></span>
         ${ICON.right(22, now ? "var(--red-text)" : "var(--ink-2)")}</a>
-      <div class="stats3">${(n.stats || []).map((s) => `<div class="stack-tight" style="gap:1px"><span class="stat-v">${esc(s.v)}${s.u ? `<span class="stat-u"> ${esc(s.u)}</span>` : ""}</span><span class="stat-l">${esc(s.l)}</span></div>`).join("")}</div>
-      ${shapeBar(n.segments)}
-      <div class="pills next-pills"><a class="pill light" href="${open}">See the session</a>
+      ${st.next ?? `<div class="stats3">${(n.stats || []).map((s) => `<div class="stack-tight" style="gap:1px"><span class="stat-v">${esc(s.v)}${s.u ? `<span class="stat-u"> ${esc(s.u)}</span>` : ""}</span><span class="stat-l">${esc(s.l)}</span></div>`).join("")}</div>
+      ${shapeBar(n.segments)}`}
+      <div class="pills next-pills"><a class="pill ${st.starts ? "" : "light"}" href="${open}">See the session</a>
         ${n.not_100 ? notButton(n, "today") : ""}
         <button class="pill" data-act="move" data-day="${n.date}" data-sid="${n.schedule_id || ""}" data-name="${esc(n.name)}">Move</button></div>
       ${failedLine(n.date)}
     </section>`;
-  } else if (!d.empty) {
+  } else if (!d.empty && !st.replaces) {
     p.next = `<div class="card pad stack-tight"><span class="strong">Nothing else planned</span><span class="meta">The plan on ${CAL()} has no more sessions.</span></div>`;
   }
   if (d.empty && d.get_plan) {
@@ -822,6 +862,7 @@ function todayParts(d) {
     p.next = `<div class="card pad stack"><span class="strong">No sessions on ${esc(d.calendar || CAL())} yet.</span>
       <span class="meta">${ask.coach ? "Coach can build a plan with you." : `Ask ${esc(ask.name)} to build a plan with Daash.`} ${esc(d.lands || "It lands here and on your watch.")}</span>${ask.html}</div>`;
   }
+  if (st.log) p.next = (p.next || "") + st.log;
   p.recent = recentView(d.recent, "today");
   if (d.crew) {
     p.crew = `<div class="card crew-line"><div class="faces">${d.crew.faces.map((f, i) => `<span class="face" style="background:${FACE[i % 4]}">${esc(f)}</span>`).join("")}</div>
@@ -834,7 +875,8 @@ function todayParts(d) {
       <div class="card trio">${d.readiness.tiles.map((t) => `<div><span class="l">${esc(t.l)}</span><span class="v">${esc(t.v)}</span><span class="n ${t.low ? "warn" : ""}">${esc(t.note)}</span></div>`).join("")}</div></section>`
     : `<section class="stack"><span class="section-title">Readiness</span><div class="card pad meta">Readiness needs a night of sleep data. Wear the watch overnight and it shows here.</div></section>`;
   if (d.week) {
-    const w = d.week;
+    // A strength session logged here is done, whichever app it was logged in.
+    const w = ST && d.next && ST.logged(d.next) ? { ...d.week, days: d.week.days.map((day) => (day.date === d.next.date && ["next", "plan", "missed"].includes(day.state) && (day.dots || []).length < 2 ? { ...day, state: "done", colour: "strength" } : day)) } : d.week;
     const total = w.planned ? `<span class="meta"><strong style="color:var(--ink);font-weight:600">${esc(w.unit === "km" ? D(w.done ?? 0) : (w.done ?? 0))}</strong> of ${esc(w.unit === "km" ? D(w.planned) : w.planned)} ${esc(w.unit === "km" ? U() : w.unit)}</span>` : "";
     const mark = (day) => day.state === "done" ? `<span class="tick bg-${esc(day.colour)}" style="width:18px;height:18px">${ICON.check(11)}</span>`
       : day.state === "next" ? `<span class="ring"></span>` : day.state === "rest" ? `<span class="dash"></span>`
@@ -875,14 +917,16 @@ function coachCard() {
 
 function todayView(d) {
   const p = todayParts(d);
-  return [p.head, `<div id="race-slot" hidden></div>`, p.done, p.next, coachCard(), nudge(), p.recent, p.crew, p.ready, p.week].filter(Boolean).join("");
+  return [p.head, `<div id="race-slot" hidden></div>`, p.strength, p.done, p.next, coachCard(), nudge(), p.recent, p.crew, p.ready, p.week].filter(Boolean).join("");
 }
 
 // Desktop: three weeks as a calendar, the phone's cards on the right.
 function calendarView(d) {
   const dows = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
-  const chip = (c, day) => {
-    const href = c.state === "done" && c.activity_id ? `#/run/${c.activity_id}?from=today` : `#/session/${day.date}?sid=${c.schedule_id}&from=today`;
+  const chip = (given, day) => {
+    const log = ST && given.colour === "strength" && given.state !== "done" ? ST.logged({ ...given, date: day.date }) : null;
+    const c = log ? { ...given, state: "done", missed: false, movable: false } : given;
+    const href = log ? ST.savedHref(log.id, "today") : c.state === "done" && c.activity_id ? `#/run/${c.activity_id}?from=today` : `#/session/${day.date}?sid=${c.schedule_id}&from=today`;
     const now = day.today && c.state !== "done";
     return `<a class="cal-chip tint-${esc(c.colour)} ${now ? "now" : ""}" href="${href}" ${c.movable ? `draggable="true" data-sid="${c.schedule_id}" data-from="${day.date}"` : ""}>
       <span class="cal-name c-${esc(c.colour)}">${c.state === "done" ? `<span class="tick bg-${esc(c.colour)}" style="width:13px;height:13px;margin-top:2px">${ICON.check(8)}</span>` : ""}
@@ -903,7 +947,7 @@ function calendarView(d) {
 function todayDesk(d) {
   const p = todayParts(d);
   return `<div class="desk-today"><div class="desk-main">${d.empty ? p.head + p.next + (p.recent || "") : calendarView(d)}</div>
-    <aside class="desk-side">${[`<div id="race-slot" hidden></div>`, p.done, d.empty ? "" : p.next, coachCard(), p.ready, p.crew, p.verdict].filter(Boolean).join("")}</aside></div>`;
+    <aside class="desk-side">${[`<div id="race-slot" hidden></div>`, p.strength, p.done, d.empty ? "" : p.next, coachCard(), p.ready, p.crew, p.verdict].filter(Boolean).join("")}</aside></div>`;
 }
 
 // The calendar and the cards beside it each stop under the top bar while the other scrolls (Dec 22).
@@ -1119,19 +1163,21 @@ function previewView(d, from, panel = false) {
   const back = from === "plan" ? "Plan" : "Today";
   const ask = askLink(d);
   const r = d.readiness;
+  const lift = ST ? ST.session(d) : null;
   // Share sits level with the way back, so it adds no height; not for a session that is done, missed or past.
   const share = !d.rest && !d.done && !d.missed && d.date >= isoToday() ? shBtn("session", d.date, d.schedule_id) : "";
   const backLink = `<a class="back" href="${backHref(from)}">${ICON.left()}${back}</a>`;
   const parts = [panel ? (share ? `<div class="share-top end">${share}</div>` : "")
       : share ? `<div class="share-top">${backLink}${share}</div>` : backLink,
     `<header class="stack-8">${panel ? "" : `<span class="kicker ${d.today ? "red" : ""}">${esc(d.kicker)}</span>`}<h1 class="title-xl">${esc(d.name)}</h1>${credit(d)}
-      ${d.km ? `<span class="size">${esc(D(d.km))} ${U()}<span style="color:var(--muted);font-weight:500"> · ~${esc(d.minutes)} min</span></span>`
+      ${lift ? `<span class="meta" style="font-size:15px">${esc(lift.about)}</span>` : d.km ? `<span class="size">${esc(D(d.km))} ${U()}<span style="color:var(--muted);font-weight:500"> · ~${esc(d.minutes)} min</span></span>`
         : d.minutes ? `<span class="size">~${esc(d.minutes)} min</span>` : ""}
       ${purposeHtml(d.purpose)}
       ${d.why ? `<p class="why">${esc(d.why)}</p>` : ""}</header>`];
   if (d.missed) parts.push(`<div class="card pad amber stack-tight"><span class="strong">Not recorded</span><span class="meta">${esc(SRC())} has no run for this day. Move it if you still want to run it.</span></div>`);
-  if (d.segments) parts.push(shapeBar(d.segments, 24, false));
-  if (d.steps && d.steps.length) {
+  if (lift) parts.push(lift.html);
+  if (d.segments && !lift) parts.push(shapeBar(d.segments, 24, false));
+  if (d.steps && d.steps.length && !lift) {
     parts.push(`<section class="stack"><span class="section-title">${esc(d.structure_title)}</span><div class="card steps">${d.steps.map(stepRow).join("")}</div></section>`);
   }
   if (r && r.score !== null && r.score !== undefined) {
@@ -1173,6 +1219,9 @@ function restView(d, from) {
     ${d.next ? `<a class="row-button" href="#/session/${d.next.date}?from=${from || "today"}"><span class="grow"><span class="meta">Next</span><span class="strong">${esc(d.next.name)}</span></span>${ICON.right(18, "var(--muted)")}</a>` : ""}`;
 }
 
+// The saved workout of a planned strength session: what opens in its place.
+const strengthLogged = (d) => (ST && Array.isArray(d.strength) && !d.done ? ST.logged(d) : null);
+
 async function showSession(day, params) {
   tabs(params.get("from") === "plan" ? "plan" : "today");
   const sid = params.get("sid");
@@ -1182,6 +1231,8 @@ async function showSession(day, params) {
       location.replace(`#/run/${d.activity_id}?from=${params.get("from") || "today"}${params.get("week") ? `&week=${encodeURIComponent(params.get("week"))}` : ""}`);
       return;
     }
+    const log = strengthLogged(d);
+    if (log) { location.replace(ST.savedHref(log.id, params.get("from"))); return; }
     $("screen").innerHTML = d.rest ? restView(d, params.get("from")) : previewView(d, params.get("from"));
     purposeSeen(d, seen);
     if (!d.rest) usefulMoment();
@@ -2071,6 +2122,8 @@ async function showPanel(kind, id, params) {
   const path = kind === "session" ? `session/${id}${sid ? `?schedule_id=${encodeURIComponent(sid)}` : ""}` : `run/${encodeURIComponent(id)}`;
   const draw = (d) => {
     if (kind === "session" && d.done && d.activity_id) { location.replace(`#/run/${d.activity_id}?from=${params.get("from") || "today"}${params.get("week") ? `&week=${encodeURIComponent(params.get("week"))}` : ""}`); return; }
+    const log = kind === "session" ? strengthLogged(d) : null;
+    if (log) { location.replace(ST.savedHref(log.id, params.get("from"))); return; }
     if (!$("panel-body")) return;
     $("panel-kicker").textContent = d.kicker || "";
     $("panel-kicker").classList.toggle("red", !!d.today);
@@ -2595,6 +2648,7 @@ const OUTCOME = { on: ["On target", ""], over: ["Over", "Over"], short: ["Short"
 function planDetail(r) {
   const plannedLen = [r.plan_km ? `${D(r.plan_km)} ${U()}` : "", r.plan_min ? `~${r.plan_min} min` : ""].filter(Boolean).join(" · ");
   if (r.state === "extra") return `<span class="meta">${esc(r.meta || "")}</span>`;
+  if (r.logged) return `<span class="meta">Done · ${esc(ST.loggedLine(r.logged))}</span>`;
   if (r.outcome === "missed") {
     return `<span class="row-line"><span class="dot miss" aria-hidden="true"></span><span class="out-word miss">Missed</span>${plannedLen ? `<span class="meta">${esc(plannedLen)} planned</span>` : ""}</span>`;
   }
@@ -2617,10 +2671,12 @@ function planDetail(r) {
       : r.watch ? `<span class="on-watch">${ICON.watch(13)}${r.watch_changed ? (onGarmin() ? "Updated on your watch · Arrives at next sync" : `Updated on ${esc(CAL())}`) : `On ${esc(WATCH())}`}</span>` : ""}`;
 }
 
-function planRow(r, day, first, week) {
+function planRow(given, day, first, week) {
+  const log = ST && given.colour === "strength" && !["done", "extra"].includes(given.state) ? ST.logged({ ...given, date: day.date }) : null;
+  const r = log ? { ...given, state: "done", outcome: null, movable: false, watch: false, twin: null, logged: log } : given;
   // A run not on the plan opens as a run; it has no session of its own to open.
   const wk = week ? `&week=${encodeURIComponent(week)}` : "";
-  const href = (r.state === "done" || r.state === "extra") && r.activity_id ? `#/run/${r.activity_id}?from=plan${wk}`
+  const href = log ? ST.savedHref(log.id, "plan") : (r.state === "done" || r.state === "extra") && r.activity_id ? `#/run/${r.activity_id}?from=plan${wk}`
     : r.state === "extra" ? `#/plan` : `#/session/${day.date}?sid=${r.schedule_id}&from=plan${wk}`;
   const mark = r.state === "done" || r.state === "extra" ? `<span class="tick bg-${esc(r.colour)}" style="width:15px;height:15px">${ICON.check(9)}</span>`
     : r.state === "next" ? `<span class="ring" style="width:14px;height:14px"></span>` : "";
@@ -2980,7 +3036,7 @@ async function showPlan(view, params, quiet = false) {
     const head = `<header class="stack" style="gap:12px"><div class="wb-plan-head"><span class="stack-tight"><h1 class="headline">Plan</h1>${credit(d)}</span>${NEW_WORKOUT}</div><nav class="segmented" aria-label="Plan view">${seg("week", "Week")}${seg("block", "Block")}</nav></header>`;
     if (d.empty && d.get_plan) {
       $("screen").innerHTML = `<header class="stack-tight" style="padding-top:4px"><span class="kicker">Plan</span><h1 class="headline">No plan yet</h1></header>
-        ${resumeRow()}${getPlanView(d, "plan")}${recentView(d.recent, "plan")}`;
+        ${resumeRow()}${getPlanView(d, "plan")}${ST ? ST.card(d) || ST.logLink() : ""}${recentView(d.recent, "plan")}`;
       wireResume();
       wireGetPlan($("screen"), d, "plan");
       return;
@@ -2998,11 +3054,11 @@ async function showPlan(view, params, quiet = false) {
             ${ask.html.replace("pill red tall", "pill tall")}</div>
           <div class="card b-entry"><div class="stack-tight" style="gap:6px"><span class="b-entry-t">Just one workout</span>
             <span class="b-entry-d">Build a session step by step and send it to your watch.</span></div>
-            ${NEW_WORKOUT.replace('class="pill"', 'class="pill tall"')}</div>${recentView(d.recent, "plan")}`;
+            ${NEW_WORKOUT.replace('class="pill"', 'class="pill tall"')}</div>${ST ? ST.card(d) : ""}${recentView(d.recent, "plan")}`;
         wireResume();
         return;
       }
-      $("screen").innerHTML = head + `<div class="card pad stack"><span class="strong">No sessions on ${esc(d.calendar || CAL())} yet.</span>${d.lands ? `<span class="meta">${esc(d.lands)}</span>` : ""}${ask.html}</div>${recentView(d.recent, "plan")}`;
+      $("screen").innerHTML = head + `<div class="card pad stack"><span class="strong">No sessions on ${esc(d.calendar || CAL())} yet.</span>${d.lands ? `<span class="meta">${esc(d.lands)}</span>` : ""}${ask.html}</div>${ST ? ST.card(d) : ""}${recentView(d.recent, "plan")}`;
       return;
     }
     // The plan ends within three weeks: the next block can be planned now.
@@ -3017,9 +3073,9 @@ async function showPlan(view, params, quiet = false) {
     if (!quiet && !calm) usefulMoment();
     if (desktop()) {
       $("screen").innerHTML = `<header class="wb-plan-head"><h1 class="headline" style="font-size:28px">Plan</h1>${NEW_WORKOUT}</header>${resumeRow()}${nb}
-        <div class="desk-plan"><div class="stack">${weekView(d)}</div><div class="stack">${blockView(d)}</div></div>`;
+        <div class="desk-plan"><div class="stack">${weekView(d)}${ST ? ST.card(d) : ""}</div><div class="stack">${blockView(d)}</div></div>`;
     } else {
-      $("screen").innerHTML = head + resumeRow() + nb + (view === "block" ? blockView(d) : nudge() + weekView(d));
+      $("screen").innerHTML = head + resumeRow() + nb + (view === "block" ? blockView(d) : nudge() + weekView(d)) + (ST ? ST.card(d) : "");
       wireNudge($("screen"));
     }
     fitPhases($("screen"));
@@ -3575,7 +3631,8 @@ function youTrainingPage(d) {
   const from = (name) => read.some((r) => `${r.v || ""} ${r.sub || ""}`.includes(`From ${name}`));
   const where = from("Intervals.icu") ? "Intervals.icu" : from("Garmin") ? "Garmin Connect" : null;
   return `${youBack("Training settings")}${section("", drawn(rowsOf("Training")))}
-    ${where ? `<span class="meta" id="you-training-where" style="font-size:12.5px;line-height:1.4;padding:0 2px">Change your zones and threshold pace in ${where}.</span>` : ""}`;
+    ${where ? `<span class="meta" id="you-training-where" style="font-size:12.5px;line-height:1.4;padding:0 2px">Change your zones and threshold pace in ${where}.</span>` : ""}
+    ${ST ? ST.settings() : ""}`;
 }
 
 // What's set once, then the account, with Delete account on its own at the very end.
@@ -3714,7 +3771,7 @@ function deleteSheet() {
       go.disabled = true;
       try {
         await api("you/delete", { method: "POST", body: JSON.stringify({ confirm: word.value.trim().toLowerCase() }) });
-        close(); token.clear();
+        close(); if (ST) ST.reset(); token.clear();
         signInView("Your Daash account is deleted.");
       } catch (e) { close(); toast(e.message); }
     };
@@ -3828,9 +3885,13 @@ function pairSheet() {
       (e) => { close(); toast(e.message); });
   });
 }
-function signOutSheet() {
+async function signOutSheet() {
+  // What isn't with the account yet goes first, if it can; what's left is said.
+  if (ST && ST.onlyHere()) await Promise.race([ST.syncNow(), new Promise((ok) => setTimeout(ok, 4000))]);
+  const lost = ST ? ST.onlyHere() : "";
   sheet(`<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Sign out of the Daash app?</span>
-      <span class="meta" style="line-height:1.5">Only this device signs out. Your plan, the workouts on your watch, and Daash in Claude and ChatGPT carry on as they are. You can sign back in any time.</span></div>
+      <span class="meta" style="line-height:1.5">Only this device signs out. Your plan, the workouts on your watch, and Daash in Claude and ChatGPT carry on as they are. You can sign back in any time.</span>
+      ${lost ? `<span class="strong" id="signout-lost" style="line-height:1.45;margin-top:6px">${esc(lost)}</span>` : ""}</div>
     <div class="pills"><button type="button" class="pill tall" data-close>Stay signed in</button><button type="button" class="pill tall red" id="signout-go">Sign out</button></div>`,
   (holder, close) => {
     holder.querySelector("[data-close]").focus();
@@ -3840,6 +3901,8 @@ function signOutSheet() {
 
 async function signOut() {
   const access = token.access, client = CLIENT_ID;
+  if (ST) ST.reset();
+  else Object.keys(localStorage).filter((k) => k.startsWith("daash.strength.")).forEach((k) => store.drop(k));
   token.clear();
   store.drop(BUILD_KEY);
   if (access) {
@@ -6744,7 +6807,8 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest && e.target.closest("[data-new-workout]");
   if (!b) return;
   e.preventDefault();
-  openBuilder({});
+  if (ST) ST.newWorkout(() => openBuilder({}));
+  else openBuilder({});
 });
 
 async function chatFeedback(id, value) {
@@ -6778,9 +6842,10 @@ async function route(stay) {
   const handed = await handOff();
   if (handed && handed.fresh) return signInView(handed.message, "fresh", "", handed.fresh);
   if (handed) return signInView(handed);
-  if (!token.access) return signInView();
+  if (!token.access) { if (ST) ST.signedOut(); return signInView(); }
   pwaOpen();
   askFeatures();
+  loadStrength().catch(() => {});
   const [path, query] = (location.hash.replace(/^#\/?/, "") || "today").split("?");
   const params = new URLSearchParams(query || "");
   const [screen, arg] = path.split("/");
@@ -6789,6 +6854,16 @@ async function route(stay) {
   document.body.dataset.screen = screen || "today";
   const panelled = wide && (screen === "session" || screen === "run");
   if (!panelled) { $("panel").hidden = true; $("panel").innerHTML = ""; if (!calm) window.scrollTo(0, 0); }
+  if (screen === "strength") {
+    if (!stRoute) {
+      showing += 1;
+      loading();
+      try { await loadStrength(); } catch { return failed("Couldn't open strength workouts. Check your connection.", () => location.reload()); }
+      if (whereNow()[0] !== "strength") return;
+    }
+    return stRoute(screen, whereNow()[1], params);
+  }
+  if (stRoute) stRoute(screen, [], params);
   if (screen === "session" && /^\d{4}-\d{2}-\d{2}$/.test(arg || "")) return wide ? showPanel("session", arg, params) : showSession(arg, params);
   if (screen === "run" && /^\d+$/.test(arg || "")) return wide ? showPanel("run", arg, params) : showRun(arg, params);
   if (screen === "plan") return showPlan(arg === "block" ? "block" : "week", params);

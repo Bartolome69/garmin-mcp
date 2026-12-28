@@ -15,6 +15,7 @@ import {
 import { aboutMinutes, exercisesOf, plannedFrom, readAmount } from './planned';
 import { sampleStrength, SCENES } from './sample';
 import { matches, movementFor, plannedStaple, STAPLES } from './staples';
+import { newSync } from './sync';
 import { DEFAULT_SETTINGS, dbStore, memoryStrengthStore } from './store';
 import { fromKg, toKg, WEIGHT_STEPS, weightText } from './weight';
 
@@ -256,7 +257,7 @@ describe('kept on the phone', () => {
     w = editSet(w, w.exercises[0].id, w.exercises[0].sets[1].id, { kg: 22.5 });
     await dbStore(db).put(w, T0 + 2000);
     const back = await dbStore(db).load();
-    expect(back).toEqual({ active: w, activeSeen: T0 + 2000, saved: [], settings: DEFAULT_SETTINGS });
+    expect(back).toEqual({ active: w, activeSeen: T0 + 2000, saved: [], settings: DEFAULT_SETTINGS, sync: newSync() });
   });
   it('is saved in its place, newest first, and gone once discarded or signed out', async () => {
     const db = await migratedNodeDb(), store = dbStore(db);

@@ -40,7 +40,9 @@ export default function TabsLayout() {
   useRenderCount('TabsLayout');
   // A strength workout, minimised: its bar sits over the tab bar on every tab. On Today a paused one is a card of its own instead.
   const router = useRouter();
-  const { active } = useStrength();
+  const { active, syncNow } = useStrength();
+  // Signed in just now, or opened: what the account has of the strength log, and what it hasn't had from here.
+  useEffect(() => { void syncNow(); }, [syncNow]);
   const segments = useSegments() as string[];
   useEffect(() => { noteTab(segments); }, [segments]);
   // Behind something opened over the tabs (the question about discarding) the bar stays as it was.

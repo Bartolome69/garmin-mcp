@@ -10,8 +10,7 @@ import { Button, MIN_TOUCH } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
 import { Text } from '../../ui/Text';
 import { REST_STEP } from './model';
-
-export const secondsWords = (s: number): string => (s < 60 ? `${s} ${s === 1 ? 'second' : 'seconds'}` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`);
+import { secondsWords } from './words';
 
 export function RestBar({ left, total, next, brand = true, onNudge, onSkip }: { left: number; total: number; next: string | null;
   /** false while a sheet is open over the workout: Skip loses its fill. */

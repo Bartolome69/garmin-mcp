@@ -19,6 +19,7 @@ on:
       - "scripts/domain_fixtures.py"
       - "mobile/**"
       - "garmin_mcp/app/app.css"
+      - "garmin_mcp/app/strength-core.js"
       - "scripts/build_tokens.py"
       - "tests/tokens_test.py"
       - ".github/workflows/mobile.yml"
@@ -29,6 +30,7 @@ on:
       - "scripts/domain_fixtures.py"
       - "mobile/**"
       - "garmin_mcp/app/app.css"
+      - "garmin_mcp/app/strength-core.js"
       - "scripts/build_tokens.py"
       - "tests/tokens_test.py"
       - ".github/workflows/mobile.yml"
@@ -64,6 +66,8 @@ jobs:
         run: |
           npm run tokens:check
           npm run lint:colours
+          # The web app's copy of the strength logger's rules is what these files make (npm run strength:web writes it).
+          npm run strength:web -- --check
           npm run typecheck
           npx jest --ci
       - name: The race date in four time zones (UTC, London, Los Angeles, Auckland)

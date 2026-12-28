@@ -11,18 +11,16 @@ import { Icon } from '../../ui/Icon';
 import { IconButton } from '../../ui/IconButton';
 import { Text } from '../../ui/Text';
 import { amountText, columnHeads, isDone, loadText, metaParts, previousText, setText, type StrengthExercise, type StrengthSet, type Workout } from './model';
+import type { Field } from './entry';
 import { ExerciseName } from './parts';
+import { setName } from './words';
 import { weightText, type WeightUnit } from './weight';
 
-export type Field = 'weight' | 'amount';
 /** Font scale above which a set's row is two lines. */
 export const STACK_AT = 1.3;
 const COL = { set: 30, weight: 72, amount: 64, tick: MIN_TOUCH } as const;
 const GAP = 6;
 const TICK = 36;
-
-/** A set's name for a screen reader: "Goblet squat, set 2". */
-export const setName = (e: StrengthExercise, i: number): string => `${e.name}, set ${i + 1}`;
 
 type SetProps = {
   e: StrengthExercise; s: StrengthSet; i: number; previous: string; unit: WeightUnit; current: boolean; stacked: boolean;

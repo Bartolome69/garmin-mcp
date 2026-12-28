@@ -9,7 +9,6 @@ clipped: none
 cut to lines: none
 header "Sign out?"
 text "Daash takes your plan, runs and the watch queue off this phone. They’re still on your account; sign in again to get them back."
-text "Your 10 strength workouts are only on this phone. Signing out deletes them."
 text "Nothing changes on your watch."
 button "Sign out"
 button "Stay signed in"

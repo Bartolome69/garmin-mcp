@@ -10,7 +10,7 @@ clipped: none
 cut to lines: none
 text "Strength · Fri 22 Jan · 11:41"
 header "Runner strength A"
-text "Done · counts in your plan on this phone"
+text "Done · counts in your plan"
 group "Time, 36:20"
 group "Sets, 14"
 group "Exercises, 5"

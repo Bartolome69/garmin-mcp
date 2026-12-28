@@ -13,17 +13,10 @@ import { Text } from '../../ui/Text';
 import { bestLine, exercisesDone, historyOf, type History } from './history';
 import { previousText, setText, type Workout } from './model';
 import { ExerciseName, OpenRow } from './parts';
+import { gridFor } from './words';
 import { fromKg, type WeightUnit } from './weight';
 
 const HEIGHT = 170, LEFT = 40, RIGHT = 10, TOP = 12, BOTTOM = 26;
-
-/** Three gridlines round the values: equal steps, whole or half figures. */
-export function gridFor(values: number[]): number[] {
-  const min = Math.min(...values), max = Math.max(...values);
-  const step = [0.5, 1, 2.5, 5, 10, 20, 25, 50, 100].find((s) => Math.floor(min / s) * s + 2 * s >= max) ?? Math.ceil((max - min) / 2);
-  const low = Math.max(0, Math.floor(min / step) * step);
-  return [low, low + step, low + 2 * step];
-}
 
 function Line({ h, unit }: { h: History; unit: WeightUnit }) {
   const { colors } = useTheme();
@@ -55,7 +48,7 @@ function Line({ h, unit }: { h: History; unit: WeightUnit }) {
 export function HistoryView({ saved, of: key, unit, onOpen }: { saved: Workout[]; of: string; unit: WeightUnit; onOpen: (workoutId: string) => void }) {
   const { colors } = useTheme();
   const h = historyOf(saved, key);
-  if (!h) return <Screen testID="exercise-history"><Text variant="t15" tone="muted">Nothing logged for this exercise on this phone.</Text></Screen>;
+  if (!h) return <Screen testID="exercise-history"><Text variant="t15" tone="muted">Nothing logged for this exercise yet.</Text></Screen>;
   const top = h.counts === 'weight' ? 'Heaviest set' : h.counts === 'time' ? 'Longest set' : 'Most reps in a set';
   const n = h.points.length;
   return (

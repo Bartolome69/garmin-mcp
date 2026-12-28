@@ -11,7 +11,7 @@ import { Icon } from '../../ui/Icon';
 import { READABLE } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
 import { elapsed, restLeft, type Workout } from './model';
-import { secondsWords } from './RestBar';
+import { secondsWords } from './words';
 import { useSecond } from './StrengthProvider';
 
 /** UITabBar is 49 pt and Material 3's navigation bar 80 dp, each over the home indicator or gesture bar. The web build's tabs are at the top. */

@@ -86,12 +86,12 @@ CREATE TABLE entitlements (product TEXT PRIMARY KEY, active INTEGER NOT NULL, ex
   {
     // Strength workouts logged on this phone (features/strength/). One row a workout, its exercises and sets in `data`:
     // every tick rewrites one row in one statement, so an app killed mid-write leaves the row before or after it, never
-    // half a workout. The columns are what is asked by; synced_at waits for a server that takes them (null: only here).
+    // half a workout. The columns are what is asked by. What the account has of them is one kv value (features/strength/sync.ts).
     version: 2,
     sql: `
 CREATE TABLE strength_workouts (
   id TEXT PRIMARY KEY, status TEXT NOT NULL CHECK (status IN ('active', 'saved')), date TEXT NOT NULL, session_id TEXT,
-  started_at INTEGER NOT NULL, data TEXT NOT NULL, updated_at INTEGER NOT NULL, synced_at INTEGER);
+  started_at INTEGER NOT NULL, data TEXT NOT NULL, updated_at INTEGER NOT NULL);
 CREATE INDEX strength_workouts_date ON strength_workouts (status, date);
 `,
   },

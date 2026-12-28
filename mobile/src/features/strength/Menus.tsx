@@ -13,8 +13,8 @@ import { useScreenInsets } from '../../ui/safeArea';
 import { Text } from '../../ui/Text';
 import { isDone, moveExercise, removeExercise, removeSet, rename, restFor, restWords, setExerciseRest, setNote, type StrengthExercise, type Workout } from './model';
 import { ExerciseName, OpenRow } from './parts';
+import { RESTS } from './words';
 
-export const RESTS = [0, 30, 60, 90, 120, 180] as const;
 type Change = (f: (w: Workout) => Workout) => void;
 
 export function Sheet({ children, testID }: { children: ReactNode; testID: string }) {

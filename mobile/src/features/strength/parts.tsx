@@ -4,14 +4,13 @@ import { useContext, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
-import { mmss } from '../../domain/format';
 import { layout, type ToneName } from '../../theme/calm';
 import { useTheme } from '../../theme/ThemeProvider';
 import { MIN_TOUCH } from '../../ui/Button';
 import { Icon, type IconName } from '../../ui/Icon';
 import { READABLE } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
-import { doneCount, type Movement, type Workout } from './model';
+import { type Movement } from './model';
 
 /** The real insets, for the full-screen workout, which has no system header or tab bar to keep it clear of the edges. */
 export function useEdges(): { top: number; bottom: number } {
@@ -65,11 +64,6 @@ export function Figures({ items, testID }: { items: { label: string; value: stri
     </View>
   );
 }
-export const workoutFigures = (w: Workout, seconds: number) => [
-  { label: 'Time', value: mmss(seconds) }, { label: 'Sets', value: String(doneCount(w)) },
-  { label: 'Exercises', value: String(w.exercises.filter((e) => e.sets.some((s) => s.doneAt != null)).length) },
-];
-
 export function Banner({ icon, children, testID }: { icon?: IconName; children: string; testID: string }) {
   const { colors } = useTheme();
   return (

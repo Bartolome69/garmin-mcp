@@ -5,7 +5,8 @@ import { useMemo } from 'react';
 
 import type { TodayVM } from '../today/model';
 import type { TodayStrength } from '../today/TodayView';
-import { aboutLine, DoneStrengthCard, InProgressCard } from './cards';
+import { DoneStrengthCard, InProgressCard } from './cards';
+import { aboutLine } from './words';
 import { loggedFor } from './logged';
 import type { Workout } from './model';
 import { useSecond, useStrength } from './StrengthProvider';

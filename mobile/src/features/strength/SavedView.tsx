@@ -17,10 +17,10 @@ import { Status } from '../../ui/Status';
 import { Text } from '../../ui/Text';
 import { FeelPicker } from './FinishView';
 import { amountText, FEEL_WORDS, movementKey, rename, setText, type StrengthExercise, type StrengthSet, type Workout } from './model';
-import { ExerciseName, Figures, RemoveButton, workoutFigures } from './parts';
+import { ExerciseName, Figures, RemoveButton } from './parts';
+import { readNumber, readTime } from './entry';
+import { startClock, workoutFigures } from './words';
 import { fromKg, toKg, type WeightUnit } from './weight';
-
-const clock = (ms: number): string => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 function Sets({ e, unit, first, onOpen }: { e: StrengthExercise; unit: WeightUnit; first: boolean; onOpen: () => void }) {
   const { colors } = useTheme();
@@ -45,7 +45,9 @@ function Sets({ e, unit, first, onOpen }: { e: StrengthExercise; unit: WeightUni
   );
 }
 
-export function SavedView({ w, unit, onOpenExercise, onRepeat, repeatLabel = 'Repeat', onEdit }: {
+export function SavedView({ w, unit, onOpenExercise, onRepeat, repeatLabel = 'Repeat', onEdit, waiting = false }: {
+  /** Not with the account yet, and no connection to send it over. */
+  waiting?: boolean;
   w: Workout; unit: WeightUnit; onOpenExercise: (key: string) => void; onRepeat: () => void; repeatLabel?: string; onEdit: () => void;
 }) {
   const { colors } = useTheme();
@@ -55,9 +57,14 @@ export function SavedView({ w, unit, onOpenExercise, onRepeat, repeatLabel = 'Re
     <ScrollView testID="saved-workout" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
       contentContainerStyle={{ ...READABLE, gap: layout.cardGap, paddingHorizontal: layout.screenMargin, paddingTop: 4, paddingBottom: 24 + insets.bottom + bar }}>
       <View style={{ gap: 4 }}>
-        <Text variant="label" own>{`Strength · ${dayDate(w.date)} · ${clock(w.startedAt)}`}</Text>
+        <Text variant="label" own>{`Strength · ${dayDate(w.date)} · ${startClock(w.startedAt)}`}</Text>
         <Text variant="t34" own accessibilityRole="header" maxFontSizeMultiplier={1.5}>{w.title}</Text>
-        <View style={{ marginTop: 4 }}><Status tone="good" mark="check" size={15} word={w.sessionId ? 'Done · counts in your plan on this phone' : 'Done · saved on this phone'} /></View>
+        {waiting ? (
+          <View testID="saved-waiting" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
+            <Icon name="cloudOff" size={16} tone="muted" />
+            <Text variant="t12" tone="text2" style={{ flex: 1 }}>Saved on this phone. It syncs when you’re back online.</Text>
+          </View>
+        ) : <View style={{ marginTop: 4 }}><Status tone="good" mark="check" size={15} word={w.sessionId ? 'Done · counts in your plan' : 'Done · saved'} /></View>}
       </View>
       <Card><Figures testID="saved-figures" items={workoutFigures(w, w.clock)} /></Card>
       {w.feel ? <Text testID="saved-feel" variant="t15" tone="text2" style={{ paddingHorizontal: 4 }}>{`Felt ${FEEL_WORDS[w.feel].toLowerCase()}.`}</Text> : null}
@@ -82,19 +89,6 @@ function NumberBox({ label, text, onDone, testID, time = false }: { label: strin
     <TextInput testID={testID} accessibilityLabel={label} value={typed} onChangeText={(t) => { setTyped(t); onDone(t); }} keyboardType={time ? 'numbers-and-punctuation' : 'decimal-pad'} selectTextOnFocus maxLength={6} maxFontSizeMultiplier={1.5}
       style={{ fontFamily: BODY_FONT, fontSize: 15, minWidth: 72, minHeight: MIN_TOUCH, paddingHorizontal: 8, textAlign: 'center', borderRadius: layout.nestedRadius, borderWidth: 1, borderColor: colors.button, backgroundColor: colors.bg, color: colors.text }} />
   );
-}
-
-/** "0:45", "45" or "1:30" as seconds; null for anything else. */
-export function readTime(t: string): number | null {
-  const m = /^(?:(\d{1,3}):)?(\d{1,4})$/.exec(t.trim());
-  if (!m || (m[1] != null && Number(m[2]) > 59)) return null;
-  const n = Number(m[1] ?? 0) * 60 + Number(m[2]);
-  return n > 0 ? n : null;
-}
-/** "22,5" and "22.5" alike; null when blank or not a number. */
-export function readNumber(t: string): number | null {
-  const n = Number(t.trim().replace(',', '.'));
-  return t.trim() && Number.isFinite(n) && n >= 0 && n < 1000 ? n : null;
 }
 
 export function EditSavedView({ w, unit, onSave, onDelete }: { w: Workout; unit: WeightUnit; onSave: (w: Workout) => void; onDelete: () => void }) {

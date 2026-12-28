@@ -1,5 +1,5 @@
-// After the last set (design WF10): what the workout came to, how it felt if they want to say, and Save. Saving keeps it on
-// this phone; with a planned session, the plan on this phone shows it done.
+// After the last set (design WF10): what the workout came to, how it felt if they want to say, and Save. Saving keeps it with
+// the account; with a planned session, the plan shows it done.
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
@@ -11,7 +11,8 @@ import { Card } from '../../ui/Card';
 import { READABLE } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
 import { elapsed, FEEL_WORDS, type Feel, type Workout } from './model';
-import { Figures, useEdges, workoutFigures } from './parts';
+import { Figures, useEdges } from './parts';
+import { workoutFigures } from './words';
 import { useSecond } from './StrengthProvider';
 
 const FEELS: Feel[] = ['easy', 'right', 'hard'];
@@ -53,7 +54,7 @@ export function FinishView({ w, onSave, onBack }: { w: Workout; onSave: (feel: F
           </View>
           <FeelPicker value={feel} onPick={setFeel} />
         </Card>
-        <Text testID="finish-note" variant="t15" tone="text2" style={{ paddingHorizontal: 4 }}>{w.sessionId ? 'Saving keeps it on this phone and marks the session done in your plan here.' : 'Saving keeps it on this phone.'}</Text>
+        <Text testID="finish-note" variant="t15" tone="text2" style={{ paddingHorizontal: 4 }}>{w.sessionId ? 'Saving marks this strength session as done in your plan.' : 'Saving adds it to your workouts and exercise history.'}</Text>
       </ScrollView>
       <View style={{ ...READABLE, gap: 4, paddingHorizontal: layout.screenMargin, paddingTop: 8, paddingBottom: Math.max(16, edges.bottom + 4) }}>
         <Button label="Save workout" kind="primary" onPress={() => onSave(feel)} />

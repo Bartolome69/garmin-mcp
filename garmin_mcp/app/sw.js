@@ -27,7 +27,7 @@ self.addEventListener("fetch", (event) => {
   // Nov 15: the script and styles at a build's address never change, so the
   // phone's copy answers without asking Daash. A deploy is a new address (the
   // page names it), fetched once and kept; older builds' copies go.
-  if (/^\/app\/app\.(js|css)$/.test(url.pathname) && url.searchParams.get("v")) {
+  if (/^\/app\/(app\.(js|css)|strength(-core)?\.js)$/.test(url.pathname) && url.searchParams.get("v")) {
     event.respondWith(caches.open(SHELL).then(async (cache) => {
       const hit = await cache.match(event.request);
       if (hit) return hit;

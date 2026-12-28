@@ -1,9 +1,9 @@
-// Where strength workouts are kept: the phone's database, or nowhere (sample data, a test). The one in progress and the
-// saved ones are rows of the same table; settings are one kv value. Nothing here talks to a server: there is no endpoint
-// that takes a set log yet.
+// Where strength workouts are kept on this phone: its database, or nowhere (sample data, a test). The one in progress and
+// the saved ones are rows of the same table; the settings, and what the account has of them (sync.ts), are one kv value each.
 import { kv } from '../../db/kv';
 import type { Db } from '../../db/types';
 import { DEFAULT_REST, type Workout } from './model';
+import { newSync, type SyncState } from './sync';
 import { DEFAULT_STEP, type WeightUnit } from './weight';
 
 export type StrengthSettings = {
@@ -21,6 +21,7 @@ export type StrengthData = {
   /** Newest first. */
   saved: Workout[];
   settings: StrengthSettings;
+  sync: SyncState;
 };
 
 export interface StrengthStore {
@@ -28,9 +29,10 @@ export interface StrengthStore {
   put(w: Workout, now: number): Promise<void>;
   remove(id: string): Promise<void>;
   saveSettings(s: StrengthSettings): Promise<void>;
+  saveSync(s: SyncState): Promise<void>;
 }
 
-const SETTINGS_KEY = 'strength:settings';
+const SETTINGS_KEY = 'strength:settings', SYNC_KEY = 'strength:sync';
 export const newestFirst = (a: Workout, b: Workout): number => b.date.localeCompare(a.date) || b.startedAt - a.startedAt;
 
 export function dbStore(db: Db): StrengthStore {
@@ -45,31 +47,33 @@ export function dbStore(db: Db): StrengthStore {
         active: active?.workout ?? null, activeSeen: active?.updated_at ?? null,
         saved: read.filter((r) => r.status === 'saved').map((r) => r.workout).sort(newestFirst),
         settings: { ...DEFAULT_SETTINGS, ...(await kv(db).get<Partial<StrengthSettings>>(SETTINGS_KEY)) },
+        sync: { ...newSync(), ...(await kv(db).get<Partial<SyncState>>(SYNC_KEY)) },
       };
     },
     async put(w, now) {
-      // Any change after a sync has to go again, so synced_at is cleared with it.
       await db.run('INSERT INTO strength_workouts (id, status, date, session_id, started_at, data, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) '
         + 'ON CONFLICT(id) DO UPDATE SET status = excluded.status, date = excluded.date, session_id = excluded.session_id, data = excluded.data, '
-        + 'updated_at = excluded.updated_at, synced_at = NULL',
+        + 'updated_at = excluded.updated_at',
       [w.id, w.endedAt == null ? 'active' : 'saved', w.date, w.sessionId, w.startedAt, JSON.stringify(w), now]);
     },
     async remove(id) { await db.run('DELETE FROM strength_workouts WHERE id = ?', [id]); },
     async saveSettings(s) { await kv(db).set(SETTINGS_KEY, s); },
+    async saveSync(s) { await kv(db).set(SYNC_KEY, s); },
   };
 }
 
 /** Sample data and tests: kept while the app is open. */
 export function memoryStrengthStore(start: Partial<StrengthData> = {}): StrengthStore {
   const rows = new Map((start.saved ?? []).concat(start.active ?? []).map((w) => [w.id, w]));
-  let seen = start.activeSeen ?? null, settings = start.settings ?? DEFAULT_SETTINGS;
+  let seen = start.activeSeen ?? null, settings = start.settings ?? DEFAULT_SETTINGS, sync = start.sync ?? newSync();
   return {
     async load() {
       const all = [...rows.values()];
-      return { active: all.find((w) => w.endedAt == null) ?? null, activeSeen: seen, saved: all.filter((w) => w.endedAt != null).sort(newestFirst), settings };
+      return { active: all.find((w) => w.endedAt == null) ?? null, activeSeen: seen, saved: all.filter((w) => w.endedAt != null).sort(newestFirst), settings, sync };
     },
     async put(w, now) { rows.set(w.id, w); if (w.endedAt == null) seen = now; },
     async remove(id) { rows.delete(id); },
     async saveSettings(s) { settings = s; },
+    async saveSync(s) { sync = s; },
   };
 }

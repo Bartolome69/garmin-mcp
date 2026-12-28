@@ -2,7 +2,7 @@
 // session's exercises (Today and the session screen), Progress's card, and the way in on a rest day.
 import { Pressable, View } from 'react-native';
 
-import { dayDate, mmss } from '../../domain/format';
+import { mmss } from '../../domain/format';
 import { layout } from '../../theme/calm';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, MIN_TOUCH } from '../../ui/Button';
@@ -15,19 +15,9 @@ import { Text } from '../../ui/Text';
 import { TextLink } from '../../ui/TextLink';
 import { lastOf, type StrengthCard as CardVM } from './history';
 import { loggedLine } from './logged';
-import { aboutMinutes } from './planned';
-import { allSets, doneCount, elapsed, exercisesWords, loadText, restWords, savedLine, schemeText, type PlannedExercise, type PlannedWorkout, type Workout } from './model';
+import { allSets, doneCount, elapsed, loadText, savedLine, schemeText, type PlannedExercise, type PlannedWorkout, type Workout } from './model';
 import { ExerciseName, Figures, OpenRow } from './parts';
 import type { WeightUnit } from './weight';
-
-/** The last saved workout of the same plan session's name: "last done Mon 21 Dec", and how long it took. */
-export const lastRun = (saved: Workout[], title: string): Workout | null => saved.find((w) => w.title === title && w.exercises.length) ?? null;
-
-/** "About 35 min · 5 exercises". */
-export function aboutLine(p: PlannedWorkout, saved: Workout[], defaultRest: number): string {
-  if (!p.exercises.length) return 'Strength';
-  return `About ${aboutMinutes(p, defaultRest, lastRun(saved, p.title))} min · ${exercisesWords(p.exercises.length)}`;
-}
 
 /** The planned exercises in Today's card: a name and "3 × 8 each". */
 export function PlannedLines({ exercises }: { exercises: PlannedExercise[] }) {
@@ -43,19 +33,6 @@ export function PlannedLines({ exercises }: { exercises: PlannedExercise[] }) {
       ))}
     </View>
   );
-}
-
-/** "Weights come from last time. Rest 90 s between sets, 60 s for the plank." */
-export function plannedNote(p: PlannedWorkout, saved: Workout[], defaultRest: number): string {
-  const loaded = p.exercises.filter((e) => e.load !== 'body');
-  const known = loaded.filter((e) => e.kg != null || lastOf(saved, e));
-  const weights = !loaded.length ? null : known.length === loaded.length ? 'Weights come from last time.' : known.length ? 'Weights come from last time, where you’ve logged one.' : 'Add your weights as you go. They’re here next time.';
-  const rests = new Map<number, PlannedExercise[]>();
-  for (const e of p.exercises) { const s = e.rest ?? defaultRest; rests.set(s, [...(rests.get(s) ?? []), e]); }
-  const [main, ...others] = [...rests].sort((a, b) => b[1].length - a[1].length);
-  const lower = (t: string) => `${t.charAt(0).toLowerCase()}${t.slice(1)}`;
-  const odd = others.length === 1 && others[0][1].length === 1 ? `, ${restWords(others[0][0])} for the ${lower(others[0][1][0].name)}` : others.length ? ', unless an exercise says otherwise' : '';
-  return [weights, main ? `Rest ${restWords(main[0])} between sets${odd}.` : null].filter(Boolean).join(' ');
 }
 
 /** The session screen's list (design WF01). */
@@ -146,4 +123,4 @@ export function StrengthProgressCard({ vm, onOpen, onExercises }: { vm: CardVM; 
     </Card>
   );
 }
-export const sessionLastDone = (saved: Workout[], title: string): string | null => { const w = lastRun(saved, title); return w ? `last done ${dayDate(w.date)}` : null; };
+
