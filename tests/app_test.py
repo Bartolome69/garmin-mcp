@@ -1073,6 +1073,7 @@ def api_checks() -> None:
     sports = {
         3331: ("Pool Swim", "lap_swimming", {"distance": 1500.0, "duration": 1930.0, "movingDuration": 1650.0, "poolLength": 2500.0,
                                              "unitOfPoolLength": {"unitKey": "meter", "factor": 100.0}, "averageHR": 131, "maxHR": 152}),
+        3333: ("Evening Walk", "walking", {"distance": 4200.0, "duration": 3000.0, "averageHR": 96}),
         3332: ("Morning Yoga", "yoga", {"distance": 12.0, "duration": 1800.0, "averageHR": 78}),
     }
 
@@ -1085,7 +1086,7 @@ def api_checks() -> None:
 
     DEMO.get_activity = of_sport
     try:
-        swim, yoga = (client.get(f"/app/api/run/{i}", headers=auth).json() for i in sports)
+        swim, walk, yoga = (client.get(f"/app/api/run/{i}", headers=auth).json() for i in sports)
     finally:
         DEMO.get_activity = real_activity
     tiles = [(x["v"], x["l"]) for x in swim.get("stats") or []]
@@ -1094,9 +1095,13 @@ def api_checks() -> None:
           and swim.get("verdict") == "1,500 m in 32:10.", f"{swim.get('kicker')} {tiles} {swim.get('verdict')}")
     check("and yoga by its time and heart rate, no distance",
           [(x["v"], x["l"]) for x in yoga.get("stats") or []] == [("30:00", "time"), ("78", "bpm avg")], str(yoga.get("stats")))
-    check("neither has a run's plan table, splits, chart or share card",
-          not any(x.get(k) for x in (swim, yoga) for k in ("planned_and_run", "splits", "chart", "insights", "easy_check", "share_url")),
-          str([sorted(x) for x in (swim, yoga)]))
+    check("a walk says it's a walk, not a run", walk.get("kicker", "").endswith("WALK") and walk.get("verdict") == "4.2 km in 50:00."
+          and not re.search(r"\b(?:run|ran)\b", json.dumps({k: v for k, v in walk.items() if k != "ask"}), re.I), str(walk))
+    check("a plan row says what isn't a run", [app_routes._not_a_run(x) for x in ("run", None, "strength", "swim", "ride")]
+          == [None, None, "activity", "activity", "activity"])
+    check("none has a run's plan table, splits, chart or share card",
+          not any(x.get(k) for x in (swim, walk, yoga) for k in ("planned_and_run", "splits", "chart", "insights", "easy_check", "share_url")),
+          str([sorted(x) for x in (swim, walk, yoga)]))
     page = client.get("/app")
     check("the page loads its script and styles by build, and every answer names the live build",
           f'app.js?v={app_routes.APP_BUILD}' in page.text and f'app.css?v={app_routes.APP_BUILD}' in page.text

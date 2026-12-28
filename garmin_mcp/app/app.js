@@ -1666,8 +1666,8 @@ function shareSheet(d, source) {
 // numbers don't already say, then what to do about it. Sent only with the Coach on, and only when there is something
 // worth saying. Inside Today's Done today card and at the top of the run's page.
 const runTake = (d) => (d && d.take) || null;
-// What today's activity is called in Ask the coach about it: a swim or a ride isn't a run.
-const askWhat = (d) => (d.ride ? "ride" : d.sport === "swim" ? "swim" : d.sport ? "session" : "run");
+// What it is called wherever the app speaks of it: a run, or an activity for anything that isn't one (Dec 28, Bart).
+const askWhat = (d) => (d.ride || d.sport || d.what === "activity" ? "activity" : "run");
 
 // The take's block: its label, the words, How did that feel? and the way into the Coach (ask: that button's html).
 // No heading of its own (Dec 18, Bart: heading, text, heading, text looked cobbled together): the take is the run's
@@ -1792,7 +1792,7 @@ function analysisView(d, from, panel = false) {
       ${d.splits.map((s) => `<div class="splits-row"><span class="meta" style="font-size:14px">${esc(s.rest ? "Jogs" : s.km)}</span><span style="font-weight:600">${esc(s.rest ? s.pace : s.partial ? `${s.time} (${s.pace} /${U()})` : s.pace)}</span><span class="meta" style="font-size:14px">${esc(s.hr || "—")}</span></div>`).join("")}
       </div></div>`);
   }
-  const shareLink = d.share_url ? `<a class="pill tall" href="${esc(d.share_url)}" target="_blank" rel="noopener">${ICON.share()}Share this ${d.ride ? "ride" : "run"}</a>` : "";
+  const shareLink = d.share_url ? `<a class="pill tall" href="${esc(d.share_url)}" target="_blank" rel="noopener">${ICON.share()}Share this ${askWhat(d)}</a>` : "";
   if (!coached) parts.push(`<div class="actions2">${shareLink || `<span></span>`}${ask.html}</div>`);
   else if (shareLink) parts.push(`<div class="actions2">${shareLink}<span></span></div>`);
   return parts.join("");
@@ -2055,7 +2055,7 @@ function analysisPanel(d, ask) {
     <div class="panel-two">${rows ? `<section class="stack-8"><span class="strong">Planned and run</span><div class="card table">${rows}</div>${d.alignment && d.alignment.note ? `<span class="meta align-note">${esc(d.alignment.note)}</span>` : ""}</section>` : ""}
       ${splits ? `<section class="stack-8"><span class="strong">Splits<span style="font-weight:500;color:var(--muted)"> · ${esc(d.km)} ${U()}</span></span>
         <div class="card table"><div class="psplit head">${(d.split_cols || [MILES ? "MILE" : "KM", "PACE", "HR"]).map((h, i) => `<span${i === 2 ? ' style="text-align:right"' : ""}>${esc(h)}</span>`).join("")}</div>${splits}</div></section>` : ""}</div>
-    <div class="actions2">${d.share_url ? `<a class="pill tall" href="${esc(d.share_url)}" target="_blank" rel="noopener">${ICON.share()}Share this ${d.ride ? "ride" : "run"}</a>` : `<span></span>`}${coachOn(d) ? "<span></span>" : ask.html}</div>`;
+    <div class="actions2">${d.share_url ? `<a class="pill tall" href="${esc(d.share_url)}" target="_blank" rel="noopener">${ICON.share()}Share this ${askWhat(d)}</a>` : `<span></span>`}${coachOn(d) ? "<span></span>" : ask.html}</div>`;
 }
 
 // Desktop: a session or run opens in a panel over the calendar, and closing
@@ -2645,7 +2645,7 @@ function planRow(given, day, first, week) {
     : r.state === "next" ? `<span class="ring" style="width:14px;height:14px"></span>` : "";
   return `<a class="plan-row ${first ? "" : "same-day"} ${r.state === "next" ? "is-next" : ""} ${day.today ? "is-today" : ""} ${r.outcome === "missed" ? "is-missed" : ""} ${r.match_aid ? "is-matched" : ""}" href="${href}" data-date="${day.date}" draggable="false"
       data-sid="${r.schedule_id || ""}" ${r.movable ? 'data-movable="1"' : ""} data-name="${esc(r.name)}"
-      ${r.match_aid ? `data-aid="${esc(r.match_aid)}" data-decided="${esc(r.decided || "")}"${r.parts ? ` data-parts="${esc(JSON.stringify(r.parts))}"` : ""}` : ""}>
+      ${r.match_aid ? `data-aid="${esc(r.match_aid)}" data-decided="${esc(r.decided || "")}" data-what="${askWhat(r)}"${r.parts ? ` data-parts="${esc(JSON.stringify(r.parts))}"` : ""}` : ""}>
     <span class="day ${first ? "" : "hide"}"><span class="d">${esc(day.dow)}</span><span class="n ${day.today ? "today" : ""}">${day.n}</span>${day.today && first ? `<span class="today-tag">Today</span>` : ""}</span>
     <span class="body"><span class="type c-${esc(r.colour)}">${mark}${esc(r.type_label)}${r.optional ? `<span class="opt">Optional</span>` : ""}</span>
       <span class="name ${r.state === "done" || r.state === "extra" || r.outcome === "missed" ? "dim" : ""}">${esc(r.name)}</span>
@@ -2671,7 +2671,7 @@ function matchInline(r) {
   const parts = [];
   if (r.match_line) {
     parts.push(`<span class="meta match-inline">${esc(r.match_line)} · <span class="match-change" role="button" tabindex="0"
-      data-change="1" aria-label="Change how this run counted">Change</span></span>`);
+      data-change="1" aria-label="Change how this ${askWhat(r)} counted">Change</span></span>`);
   }
   if (r.from_note) parts.push(`<span class="meta match-inline from-note">${esc(r.from_note)}</span>`);
   return parts.join("");
@@ -2685,10 +2685,10 @@ function matchBox(r) {
   if (r.question) {
     html += `<div class="match-q" role="group" aria-label="Which session was this?"><span class="meta">${esc(r.question.text)}</span>
       <div class="match-opts">${r.question.options.map((o) => `<button type="button" class="pill" data-match="session" data-aid="${esc(aid)}" data-sid="${esc(o.schedule_id)}">${esc(o.label)}</button>`).join("")}
-      <button type="button" class="pill" data-match="extra" data-aid="${esc(aid)}">Extra run</button></div></div>`;
+      <button type="button" class="pill" data-match="extra" data-aid="${esc(aid)}">Extra ${askWhat(r)}</button></div></div>`;
   }
   if (r.followup) {
-    html += `<div class="match-q" role="group" aria-label="The rest of this run"><span class="meta">${esc(r.followup.text)}</span><div class="match-opts">
+    html += `<div class="match-q" role="group" aria-label="The rest of this ${askWhat(r)}"><span class="meta">${esc(r.followup.text)}</span><div class="match-opts">
       <button type="button" class="pill light" data-partial="leave" data-sid="${esc(r.followup.schedule_id)}">Leave it</button>
       <button type="button" class="pill" data-partial="add" data-sid="${esc(r.followup.schedule_id)}">${esc(r.followup.add)}</button>
       <button type="button" class="pill" data-partial="skip" data-sid="${esc(r.followup.schedule_id)}">Skip the rest</button></div></div>`;
@@ -2699,18 +2699,18 @@ function matchBox(r) {
 // The Change menu for one matched card (from its line, a long press or the keyboard).
 let WEEK_NOW = null;
 function changeSheet(row) {
-  const aid = row.dataset.aid, sid = row.dataset.sid, decided = row.dataset.decided;
+  const aid = row.dataset.aid, sid = row.dataset.sid, decided = row.dataset.decided, what = row.dataset.what || "run";
   const pick = ((WEEK_NOW && WEEK_NOW.pick) || []).filter((p) => String(p.schedule_id) !== String(sid));
   // Dec 24: a session saved as several recordings, any but its longest taken out on its own.
   const parts = JSON.parse(row.dataset.parts || "[]");
   const opt = (label, attrs, cls = "") => `<button type="button" class="sheet-opt ${cls}" ${attrs}>${esc(label)}</button>`;
-  sheet(`<span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Change how this run counted</span>
+  sheet(`<span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Change how this ${what} counted</span>
     <div class="sheet-opts">
       ${decided ? opt(decided === "add" ? `Take the added ${U()} back off, and choose again` : "Choose again what to do with the rest",
         `data-partial="reopen" data-sid="${esc(sid)}"`) : ""}
       ${parts.map((p) => opt(p.label, `data-match="extra" data-aid="${esc(p.activity_id)}"`)).join("")}
       ${pick.length ? `<span class="meta sheet-sub">Count it as another session</span>${pick.map((p) => opt(p.label, `data-match="session" data-aid="${esc(aid)}" data-sid="${esc(p.schedule_id)}"`)).join("")}` : ""}
-      ${sid ? opt("Mark as an extra run", `data-match="extra" data-aid="${esc(aid)}"`) : ""}
+      ${sid ? opt(`Mark as an extra ${what}`, `data-match="extra" data-aid="${esc(aid)}"`) : ""}
       ${opt("Undo how it was counted", `data-match="undo" data-aid="${esc(aid)}"`, "quiet")}
     </div><button type="button" class="pill light" data-close>Cancel</button>`, (holder, close) => {
     holder.querySelectorAll("[data-match],[data-partial]").forEach((b) => b.addEventListener("click", () => setTimeout(close, 0)));
