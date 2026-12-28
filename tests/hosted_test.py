@@ -2407,7 +2407,7 @@ async def main() -> int:
                   first_line.get("app_line_note") == hosted.APP_LINE_NOTE and "last line" in hosted.APP_LINE_NOTE
                   and "once" in hosted.APP_LINE_NOTE and "labelled link" in hosted.APP_LINE_NOTE
                   and "never as a bare address" in hosted.APP_LINE_NOTE and "No sales talk" in hosted.APP_LINE_NOTE
-                  and "once, within 15 minutes" in hosted.APP_LINE_NOTE, str(first_line))
+                  and "once, within 2 hours" in hosted.APP_LINE_NOTE, str(first_line))
             check("and the note says it comes after the 'on their watch' closing line other notes ask for",
                   "after any closing sentence another note asks for" in hosted.APP_LINE_NOTE)
             check("app_line and its note come first in the answer; the rest keeps its order",

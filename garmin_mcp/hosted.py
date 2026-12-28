@@ -319,6 +319,14 @@ def _visit_utm(request: Request | None) -> dict[str, str]:
     return found
 
 
+def _app_visit(request: Request | None, flow: str) -> dict[str, str]:
+    """The website campaign on a sign-in to the Daash app itself (Dec 28), and never on a chat's: the
+    cookies belong to whoever opened the app from the site, not to a connector set up in the same browser."""
+    if not (OAUTH_ENABLED and flow and oauth.app_once_for(flow) == "Daash app"):
+        return {}
+    return _visit_utm(request)
+
+
 def _with_source(request: Request, properties: dict[str, Any]) -> dict[str, Any]:
     source = _source(request)
     return {**properties, **({"source": source} if source else {}), **_where(request), **_split_arm(request),
@@ -437,7 +445,7 @@ def _sign_in_started(request: Request, email: str, flow: str) -> None:
         # Whether this browser came from daash.run, so how often the visit
         # survives the hop through Claude or ChatGPT can be counted.
         "website_visitor": bool(visitor),
-        **_signup_step(request),
+        **_app_visit(request, flow), **_signup_step(request),
     }))  # joined to the visit only once Garmin accepts the address: see _sign_in_succeeded
 
 
@@ -480,7 +488,7 @@ def _failed(reason: str, email: str = "", *, request: Request | None = None, flo
         "sign_in_failed",
         fingerprint,
         {"reason": reason, "category": FAILURE_CATEGORY.get(reason, "other"),
-         **_signin_context(request, flow), **_signup_step(request, extra.get("step") != "form"), **who, **extra},
+         **_signin_context(request, flow), **_app_visit(request, flow), **_signup_step(request, extra.get("step") != "form"), **who, **extra},
     )
 
 
@@ -1551,7 +1559,8 @@ def app_links_in(result: Any) -> list[str]:
 
 def _app_link_event(name: str, result: Any, person: str, user: store.User) -> None:
     for screen in dict.fromkeys(app_links_in(result)):
-        analytics.capture("app_link_shown", person, {"tool": name, "screen": screen, "account": user.email_masked})
+        analytics.capture("app_link_shown", person, {"tool": name, "screen": screen, "account": user.email_masked,
+                                                     "ai_client": server_mod.ai_client()})
 
 
 # Tools whose success puts something on the watch, and how many sessions it was.
@@ -1901,7 +1910,7 @@ def _with_app_card(name: str, result: dict, user_token: str, user: store.User, p
     if not link:
         return result
     _CHAT_LINKED[(person, time.strftime("%Y-%m-%d"))] = True
-    analytics.capture("app_link_offered", person, {"reason": reason, "tool": name})
+    analytics.capture("app_link_offered", person, {"reason": reason, "tool": name, "ai_client": server_mod.ai_client()})
     return {**result,
             "app_card": {"text": APP_CARD_TEXT, "url": link, "button": "Open the Daash app"},
             "app": {**(result.get("app") or {}), "url": link, "note": server_mod.app_card_note()}}
@@ -2011,6 +2020,8 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
     def after(name: str, result: Any) -> Any:
         called: dict[str, Any] = {}
         answer: Any = None
+        # The links this adds say which chat app they were given in.
+        ai_token = server_mod.use_ai_client(client)
         try:
             answer = _after(name, result, called)
             # Last, once the answer is final: the app's line, never beside the ask to back Daash.
@@ -2020,6 +2031,7 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
                     _app_link_event(name, {"app_line": answer["app_line"]}, person, user)
             return answer
         finally:
+            server_mod.reset_ai_client(ai_token)
             called.pop("_app_line_due", None)
             if called:
                 # Whether the answer carried the app's line: a flag, never the link or its words.
@@ -2187,12 +2199,14 @@ def _with_app_link(name: str, result: dict, user_token: str, user: store.User) -
     if not link:
         return result
     if daily:
-        analytics.capture("app_link_offered", person, {"tool": name, "account": user.email_masked, "reason": "daily_chat"})
+        analytics.capture("app_link_offered", person, {"tool": name, "account": user.email_masked, "reason": "daily_chat",
+                                                       "ai_client": server_mod.ai_client()})
     if offer:
         analytics.capture(
             "app_link_offered",
             user.email_hash or user_token,
-            {"tool": name, "account": user.email_masked, "reason": "weekly_chat"},
+            {"tool": name, "account": user.email_masked, "reason": "weekly_chat",
+             "ai_client": server_mod.ai_client()},
         )
     # The card's own button gets its own code, marked as the card's, opening on
     # the week the card shows: the card adds which week (and which run) it's on.
@@ -2242,13 +2256,15 @@ def _with_chat_link(name: str, result: dict, user: store.User, user_token: str) 
         link = server_mod.app_link(f"run/{run}", "chat", tool=name)
         if not link:
             return result
-        analytics.capture("app_link_offered", person, {"tool": name, "account": user.email_masked, "reason": "daily_chat"})
+        analytics.capture("app_link_offered", person, {"tool": name, "account": user.email_masked, "reason": "daily_chat",
+                                                       "ai_client": server_mod.ai_client()})
         return {**result, "app": {"url": link, "note": server_mod.RUN_LINK_NOTE}}
     day = _sent_day(name, result) if name != "get_progress" else None
     link = server_mod.app_link("plan", "chat", week=server_mod.monday_of(day) if day else None, focus=day, tool=name)
     if not link:
         return result
-    analytics.capture("app_link_offered", person, {"tool": name, "account": user.email_masked, "reason": "daily_chat"})
+    analytics.capture("app_link_offered", person, {"tool": name, "account": user.email_masked, "reason": "daily_chat",
+                                                       "ai_client": server_mod.ai_client()})
     return {**result, "app": {"url": link, "note": server_mod.CHAT_LINK_NOTE}}
 
 
@@ -2277,7 +2293,7 @@ APP_LINE_NOTE = (
     "after any closing sentence another note asks for (such as the one saying it's on their watch). "
     "Show it as a labelled link, as written, never as a bare address; keep the link exactly as it is, "
     "and put the words in the language of the chat if it isn't English. No sales talk, and don't bring "
-    "the app up again in this answer. The link opens the app signed in (once, within 15 minutes)."
+    "the app up again in this answer. The link opens the app signed in (once, within 2 hours)."
 )
 # The plan's own app note, when the line already brings the app up in the same answer.
 APP_NOTE_WITH_LINE = (
@@ -2329,6 +2345,7 @@ def _with_app_line(name: str, result: dict, user: store.User, person: str) -> di
         base = os.environ.get("GARMIN_MCP_BASE_URL", "").strip().rstrip("/")
         link = f"{base}/app" if base else APP_LINE_FALLBACK
     analytics.capture("app_link_offered", person, {"tool": name, "account": user.email_masked, "reason": "app_line",
+                                                   "ai_client": server_mod.ai_client(),
                                                    "signed_in": "login=" in link,
                                                    "app_line_variant": app_line_variant(name)})
     out = {"app_line": app_line_text(name, link, at_week), "app_line_note": APP_LINE_NOTE,
@@ -2731,13 +2748,14 @@ def weekly_message(base: str, user_token: str, fingerprint: str, said: dict[str,
 
     The app links carry one single-use sign-in code, made now, good for seven days
     (Nov 17: at 15 minutes, 2 of the first 3 clicks came too late); after that the
-    app asks to sign in first, then goes where the link was going.
+    app offers to email a fresh one, or to sign in and go where the link was going.
     """
     unsubscribe = unsubscribe_url(base, fingerprint)
     if base:
         into_app, ask = weekly.email_links(base, fingerprint, store.unsubscribe_signature(fingerprint),
                                            monday, store.new_handoff(user_token, weekly_link_lifetime()),
                                            weekly.EMPTY_VARIANT if said is None else weekly.VARIANT)
+        server_mod.link_issued("weekly_email", "plan", fingerprint)
     else:
         into_app, ask = None, weekly.ask_link
     try:
@@ -2819,7 +2837,7 @@ def welcome_app_url() -> str:
     return url.rstrip("/")
 
 
-def welcome_link(user_token: str, route: str, name: str) -> str | None:
+def welcome_link(user_token: str, route: str, name: str, source: str = "welcome_email") -> str | None:
     """A single-use sign-in link into the app at `route`, for this person, good for 24 hours.
     The code rides in the address's #fragment, which browsers never send to a server, so it is
     in no access log; the app spends it with a POST. Nothing here logs it."""
@@ -2827,7 +2845,9 @@ def welcome_link(user_token: str, route: str, name: str) -> str | None:
     if not target:
         return None
     code = store.new_handoff(user_token, WELCOME_LINK_SECONDS)
-    return f"{target}/#/{route}?login={code}&source=welcome_email&link={name}"
+    user = store.get_user(user_token)
+    server_mod.link_issued(source, route, (user.email_hash or user_token) if user else None)
+    return f"{target}/#/{route}?login={code}&source={source}&link={name}"
 
 
 def welcome_due(now: float | None = None, limit: int = WELCOME_BATCH) -> list[tuple[str, str, str, int]]:
@@ -2917,7 +2937,7 @@ def welcome_email_pass() -> None:
 
 
 def send_fresh_link(code: str) -> str:
-    """Email a fresh sign-in link to whoever a spent or expired welcome link belonged to.
+    """Email a fresh sign-in link to whoever a spent or expired link (an email's or a chat's) belonged to.
 
     Blocking (store and Resend): called with asyncio.to_thread. Returns "sent", "unknown" (no
     such link, or one still unused), "limited" (one fresh link per old link, a few a day per
@@ -2932,7 +2952,8 @@ def send_fresh_link(code: str) -> str:
         return "unknown"
     if not store.claim_fresh_link(code, subject):
         return "limited"
-    link = welcome_link(subject, "today", "fresh")
+    # Its own source (Dec 28), so a fresh link asked for from a chat card isn't counted as a welcome email.
+    link = welcome_link(subject, "today", "fresh", source="fresh_email")
     if not link:
         store.release_fresh_link(code)
         return "unknown"
@@ -5421,7 +5442,7 @@ async def email_open(request: Request) -> Response:
 
     The week (or the day's session) in the app, with the email's single-use
     sign-in code if it carried one: for seven days after it was sent it signs the
-    app in; after that the app asks to sign in and then opens the same place.
+    app in; after that the app offers a fresh link by email, or signs in and opens the same place.
     A link that isn't genuine opens the app's front screen, uncounted.
     """
     query = request.query_params
@@ -7163,6 +7184,8 @@ class SessionBinding:
         listed_token = server_mod.use_listed(named == oauth.LISTED_PATH)
         # Gemini, the Gemini CLI and Grok draw no cards: their answers ask for words instead.
         cards_token = server_mod.use_cards(app not in NO_CARDS)
+        # Which chat app this is, for the links into the app it's given; the app's own screens aren't one.
+        ai_token = server_mod.use_ai_client(None if for_app or not OAUTH_ENABLED else app)
         # The app's screens read "today" on the person's clock too (clock.py);
         # a tool call works its own out, in the server's call_tool.
         zone_token = clock.use(await server_mod._user_zone()) if for_app else None
@@ -7193,6 +7216,7 @@ class SessionBinding:
                 clock.reset_sent(sent_token)
             if zone_token is not None:
                 clock.reset(zone_token)
+            server_mod.reset_ai_client(ai_token)
             server_mod.reset_cards(cards_token)
             server_mod.reset_listed(listed_token)
             server_mod.reset_alone(alone_token)

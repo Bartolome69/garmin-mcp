@@ -34,6 +34,7 @@ async function open(browser, url, signedIn) {
     if (u.pathname === "/app/api/sign-in/handoff") return r.fulfill({ status: 400, json: { error: "That link has expired." } });
     if (u.pathname === "/app/api/sign-in/email") return r.fulfill({ json: { ok: true } });
     if (u.pathname === "/app/api/sign-in/verify") return r.fulfill({ json: { access_token: "a", refresh_token: "r" } });
+    if (u.pathname === "/app/api/sign-in/event") return r.fulfill({ json: { ok: true } });
     if (u.pathname === "/app/api/event") return r.fulfill({ json: { ok: true } });
     if (u.pathname.startsWith("/app/api/")) {
       reads.push({ path: u.pathname, from: r.request().headers()["x-daash-from"] || null,

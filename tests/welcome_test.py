@@ -386,11 +386,12 @@ with store._connect() as conn:
     conn.execute("UPDATE app_handoffs SET expires_at = ? WHERE code_hash = ?", (int(time.time()) - 1, store.token_hash(late_code)))
 status, said = post(app_mod.sign_in_handoff, {"code": late_code, "source": "chat"})
 check("so does an expired one from a chat answer", said["result"] == "expired" and said["fresh"] is True
-      and "15 minutes" in said["error"], said)
+      and "2 hours" in said["error"], said)
 status, said = post(app_mod.sign_in_handoff, {"code": "z" * 32, "source": "card"})
 check("an unknown chat link still offers none", said["result"] == "invalid" and said.get("fresh") is not True, said)
 status, said = post(app_mod.sign_in_handoff, {"code": card_code, "source": "weekly_email"})
-check("the weekly email's answer is unchanged", said["result"] == "used" and "fresh" not in said, said)
+check("a used weekly email link offers a fresh one too (Dec 28)", said["result"] == "used" and said["fresh"] is True
+      and "from your email" in said["error"], said)
 check("the app shows the fresh-link page for these", "step === \"fresh\"" in APP_JS and "Email me a fresh link" in APP_JS
       and "err.fresh" in APP_JS and "Sign in another way" in APP_JS)
 
@@ -399,11 +400,12 @@ real_can, real_link = support_mail.can_send, support_mail.send_link
 support_mail.can_send = lambda: True
 support_mail.send_link = lambda to, subject, text, page: links_sent.append((to, subject, text, page))
 try:
-    status, said = post(app_mod.sign_in_fresh, {"code": code})
+    status, said = post(app_mod.sign_in_fresh, {"code": code, "source": "weekly_email"})
     check("asking for a fresh one emails it", status == 200 and said.get("ok") and len(links_sent) == 1, said)
     to, subject, text, _page = links_sent[0]
     check("to the address the account is under", to == store.email_for(token), to)
     fresh = LOGIN.search(text).group(1)
+    check("marked as a fresh link, not a welcome email's", "source=fresh_email&link=fresh" in text, text)
     check("with a new link that works, once", fresh != code and store.redeem_handoff(fresh) == (token, "success")
           and store.redeem_handoff(fresh) == (token, "used"))
     status, said = post(app_mod.sign_in_fresh, {"code": code})
@@ -423,8 +425,16 @@ try:
     check("no address in what it answers", "@" not in json.dumps(said))
 finally:
     support_mail.can_send, support_mail.send_link = real_can, real_link
-check("its event is a name, nothing more", [e for e in events if e[0] == "welcome_fresh_link_sent"][-1][2]
-      == {"$process_person_profile": False})
+asks = [e for e in events if e[0] == "app_fresh_link_requested"]
+check("each ask is counted once with where the link was from and what came of it, and nothing else",
+      [a[2] for a in asks[:3]] == [{"source": "weekly_email", "result": "sent"}, {"source": "other", "result": "limited"},
+                                   {"source": "other", "result": "sent"}]
+      and asks[-1][2] == {"source": "other", "result": "unknown"}
+      and not any(e[0] == "welcome_fresh_link_sent" for e in events), [a[2] for a in asks])
+check("against the person the link was for, and nobody when it's unknown",
+      asks[0][1] == store.get_user(token).email_hash and asks[-1][1] is None, [a[1] for a in asks])
+check("a fresh link issued says so", any(e[0] == "app_link_issued" and e[2].get("source") == "fresh_email"
+                                         and e[2].get("route") == "today" for e in events))
 
 # --------------------------------------------------------------------------------------- weekly email
 print("\n== the Monday email: none in the first 14 days with the flag on, then only with a plan")

@@ -198,7 +198,7 @@ def test_events() -> None:
     said = str(sent)
     check("neither event carries a name, a goal, a link or an error's text",
           not any(w in said for w in ("SECRET", "login=", "daash.test", "Unknown sport")), said[:300])
-    allowed = {"returned", "tool", "plan_type", "account", "screen"}
+    allowed = {"returned", "tool", "plan_type", "account", "screen", "ai_client"}
     check("and their properties are a fixed short list", all(set(p) <= allowed for _, p in sent), [set(p) for _, p in sent])
 
 

@@ -127,30 +127,56 @@ async function signIn() {
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)));
   const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
   const state = b64url(crypto.getRandomValues(new Uint8Array(16)));
-  sessionStorage.setItem("daash.pkce", JSON.stringify({ verifier, state, back: location.hash || "#/today" }));
+  sessionStorage.setItem("daash.pkce", JSON.stringify({ verifier, state, back: location.hash || "#/today", at: Date.now() }));
   const q = new URLSearchParams({ response_type: "code", client_id: id, redirect_uri: CALLBACK, code_challenge: challenge,
     code_challenge_method: "S256", state, resource: `${location.origin}/mcp` });
   location.assign(`/authorize?${q}`);
 }
 
+// Back from Garmin's sign-in. Null when it worked, else what to say on the sign-in screen. Dec 28:
+// each way it can go wrong is counted, as one word from a fixed list (app.py CALLBACK_REASONS).
 async function finishSignIn() {
   const q = new URLSearchParams(location.search);
-  const saved = JSON.parse(sessionStorage.getItem("daash.pkce") || "{}");
-  sessionStorage.removeItem("daash.pkce");
-  if (q.get("error") || !q.get("code") || q.get("state") !== saved.state) {
-    history.replaceState(null, "", "/app/#/today");
-    return q.get("error") === "access_denied" ? "Sign-in cancelled." : "That sign-in didn't complete. Try again.";
+  let saved = {}, storage = true;
+  try {
+    const kept = sessionStorage.getItem("daash.pkce");
+    sessionStorage.removeItem("daash.pkce");
+    try { saved = JSON.parse(kept || "{}") || {}; } catch { saved = {}; }
+  } catch { storage = false; }
+  const failed = (reason, said = "That sign-in didn't complete. Try again.") => {
+    history.replaceState(null, "", `/app/${saved.back || "#/today"}`);
+    noteCallbackFailed(reason);
+    return said;
+  };
+  if (q.get("error") === "access_denied") return failed("access_denied", "Sign-in cancelled.");
+  if (q.get("error")) return failed("token_failed");
+  if (!storage) return failed("storage_unavailable");
+  if (!saved.state || !q.get("state") || !q.get("code")) return failed("missing_state");
+  if (q.get("state") !== saved.state) return failed("state_mismatch");
+  let res;
+  try {
+    res = await fetch("/token", {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "authorization_code", code: q.get("code"), redirect_uri: CALLBACK,
+        client_id: CLIENT_ID, code_verifier: saved.verifier }),
+    });
+  } catch {
+    return failed("network_error", "Daash didn't answer. Check your connection and try again.");
   }
-  const res = await fetch("/token", {
-    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "authorization_code", code: q.get("code"), redirect_uri: CALLBACK,
-      client_id: CLIENT_ID, code_verifier: saved.verifier }),
-  });
+  const got = res.ok ? await res.json().catch(() => null) : null;
+  if (!got || !got.access_token) return failed("token_failed");
   history.replaceState(null, "", `/app/${saved.back || "#/today"}`);
-  if (!res.ok) return "That sign-in didn't complete. Try again.";
-  token.save(await res.json());
-  track("signed_in", { method: "garmin" });
+  token.save(got);
+  // took: how long the sign-in was, so the server can tell an account made during it from one that was there.
+  track("signed_in", { method: "garmin", ...visitUtm, ...(saved.at ? { took: Math.max(0, Math.round((Date.now() - saved.at) / 1000)) } : {}) });
   return null;
+}
+// No token yet, so it goes the sign-in page's way. A word and the campaign: never the address, code or state.
+function noteCallbackFailed(reason) {
+  try {
+    fetch(API + "sign-in/event", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "app_signin_callback_failed", reason, visitor: visitId(), ...visitUtm }) }).catch(() => {});
+  } catch { /* counting only */ }
 }
 
 // What only the page sees, for the app's analytics: never what a screen showed.
@@ -419,6 +445,7 @@ function ready(path, saved) {
     shell: size == null ? undefined : size === 0 ? "phone" : "network",
     worker: workerAtOpen, net: navigator.connection?.effectiveType,
     source: openedFrom || undefined,
+    ...visitSaid(),
   });
 }
 let showing = 0;
@@ -3907,6 +3934,12 @@ async function signOutSheet() {
 }
 
 async function signOut() {
+  leaveAccount();
+  signInView("Signed out.");
+}
+
+// Everything this browser keeps of the account signed in here.
+function leaveAccount() {
   const access = token.access, client = CLIENT_ID;
   if (ST) ST.reset();
   else Object.keys(localStorage).filter((k) => k.startsWith("daash.strength.")).forEach((k) => store.drop(k));
@@ -3915,9 +3948,8 @@ async function signOut() {
   if (access) {
     // Revoked as well as forgotten, so the token can't be used again from anywhere.
     fetch("/revoke", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ token: access, client_id: client }) }).catch(() => {});
+      body: new URLSearchParams({ token: access, client_id: client }), keepalive: true }).catch(() => {});
   }
-  signInView("Signed out.");
 }
 
 // What the coach knows (Dec 5), for the Coach pilot's people: the short lines they agreed to keep,
@@ -4093,13 +4125,16 @@ async function showYou() {
   return show("you", draw, (e) => failed(e.message, showYou));
 }
 
-async function signInPost(path, body) {
-  const res = await fetch(API + "sign-in/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+async function signInPost(path, body, bearer) {
+  const res = await fetch(API + "sign-in/" + path, { method: "POST",
+    headers: { "Content-Type": "application/json", ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) }, body: JSON.stringify(body) });
   const out = await res.json().catch(() => ({ error: "Daash didn't answer. Try again in a moment." }));
   if (!res.ok || out.error) {
     const err = new Error(out.error || "Something went wrong.");
-    // A spent or expired welcome link (BAR-69) can be swapped for a fresh one by email.
+    // A spent or expired link (BAR-69: a welcome email's; now a chat's and the weekly email's too) can be
+    // swapped for a fresh one by email.
     err.fresh = out.fresh === true;
+    err.out = out;
     throw err;
   }
   return out;
@@ -4398,7 +4433,7 @@ function openSource() {
   const f = openedFrom || "";
   if (/^push/.test(f)) return "push";
   if (["chat", "card", "ai_mention", "chat_offer", "first_push", "reminder", "app_line"].includes(f)) return "chat";
-  if (f === "weekly_email") return "email";
+  if (["weekly_email", "welcome_email", "fresh_email"].includes(f)) return "email";
   return homeScreen() ? "pwa" : "web";
 }
 
@@ -4412,7 +4447,9 @@ async function pwaOpen() {
     history.replaceState(null, "", location.pathname + location.search + location.hash.replace(/[?&]tool=[a-z_]+/, "").replace(/^([^?&]*)&/, "$1?"));
   }
   const source = openSource();
-  track("app_opened", { source, standalone: homeScreen(), ...(openTool ? { tool: openTool } : {}) });
+  track("app_opened", { source, standalone: homeScreen(), ...(openTool ? { tool: openTool } : {}),
+    ...(openedAi ? { ai_client: openedAi } : {}), ...visitSaid() });
+  forgetVisit();
   // Opened from the chat's answer that put a workout on the watch: the moment to say how to back Daash.
   if (openTool && SENT_TOOLS.includes(openTool)) setTimeout(backMoment, 3200);
   // Asked ahead, so the screen's own request keeps where the open came from.
@@ -4420,6 +4457,10 @@ async function pwaOpen() {
   PWA = !!(pushInfo && pushInfo.pwa);
   if (PWA) store.set(PWA_ON, "1"); else store.drop(PWA_ON);
   pwaKnown();
+  if (pushInfo && pushInfo.installed) {
+    installAsked = true;  // they have it: nothing to ask
+    if (openedFrom && source !== "push") homeHint();
+  }
   if (!PWA) return;
   document.getElementById("nudge")?.remove();
   if (source === "push") {
@@ -4435,6 +4476,21 @@ async function pwaOpen() {
     return setTimeout(() => pushAsk("installed"), 1200);
   }
   if (openTool && SENT_TOOLS.includes(openTool)) setTimeout(() => installMoment("watch_send"), 1500);
+}
+
+// Dec 28: a link from a chat or an email opens in the browser, even for someone who uses the
+// home-screen app; on an iPhone the two share no sign-in. The server knows they have it (GET push).
+// Above the screen they opened, which it never holds up, and gone for good once closed.
+const HOME_HINT = "daash.home_hint";
+function homeHint() {
+  if (homeScreen() || !phoneKind() || store.get(HOME_HINT) || document.getElementById("home-hint") || !token.access) return;
+  $("screen").insertAdjacentHTML("beforebegin", `<aside class="card pad home-hint" id="home-hint">
+    <span class="meta">Use Daash on your home screen? Open the Daash icon there. If it asks you to sign in, get a pairing code here under You → Account → Home screen app.</span>
+    <button type="button" class="link-plain">Got it</button></aside>`);
+  document.querySelector("#home-hint button").onclick = () => {
+    store.set(HOME_HINT, "1");
+    document.getElementById("home-hint").remove();
+  };
 }
 
 // A meaningful moment: the plan seen a second time, a workout just sent to the watch, a session moved,
@@ -4638,9 +4694,48 @@ const HAD_EMAIL = "daash.had_email";
 let signInFrozen = null;
 let signInNoted = false;
 
+// This visit's website campaign (Dec 28), read once as the page opens: from the address, else from
+// this tab before it went to Garmin and back. A link from a chat or an email is its own visit. The
+// tokens then leave the address, so a reload or a bookmark isn't another visit from the website,
+// and once app_opened has gone they're forgotten everywhere (forgetVisit).
+const VISIT_KEY = "daash.utm", VISIT_MS = 6 * 3600 * 1000;
+const visitUtm = readVisit();
+function readVisit() {
+  const params = new URLSearchParams(location.search);
+  const said = { utm_source: cleanUtm(params.get("utm_source")), utm_medium: cleanUtm(params.get("utm_medium")) };
+  const tagged = [...params.keys()].filter((k) => k.startsWith("utm_"));
+  if (tagged.length) {
+    tagged.forEach((k) => params.delete(k));
+    const rest = params.toString();
+    history.replaceState(null, "", location.pathname + (rest ? `?${rest}` : "") + location.hash);
+  }
+  try {
+    if (said.utm_source || said.utm_medium) {
+      sessionStorage.setItem(VISIT_KEY, JSON.stringify({ source: said.utm_source, medium: said.utm_medium, at: Date.now() }));
+    } else if (/[?&](?:login=|source=)/.test(location.hash)) {
+      sessionStorage.removeItem(VISIT_KEY);
+    } else {
+      const saved = JSON.parse(sessionStorage.getItem(VISIT_KEY) || "{}");
+      if (Date.now() - (saved.at || 0) < VISIT_MS) {
+        said.utm_source = cleanUtm(saved.source);
+        said.utm_medium = cleanUtm(saved.medium);
+      }
+    }
+  } catch { /* private mode: what the address said */ }
+  return said;
+}
+// Only what it has: app_opened and app_ready read nothing but this. The sign-in calls send both keys,
+// empty too, so the server leaves an earlier visit's cookies alone.
+const visitSaid = () => Object.fromEntries(Object.entries(visitUtm).filter(([, v]) => v));
+function forgetVisit() {
+  try { sessionStorage.removeItem(VISIT_KEY); } catch { /* private mode */ }
+  stampUtm("", "");
+}
+
+// The campaign for the Garmin redirect, or none: a visit without one clears an earlier visit's.
 function stampUtm(source, medium) {
   const secure = location.protocol === "https:" ? "; Secure" : "";
-  const write = (name, value) => { if (value) document.cookie = `${name}=${value}; Path=/; Max-Age=21600; SameSite=Lax${secure}`; };
+  const write = (name, value) => { document.cookie = `${name}=${value}; Path=/; Max-Age=${value ? 21600 : 0}; SameSite=Lax${secure}`; };
   write("daash_utm_source", source);
   write("daash_utm_medium", medium);
 }
@@ -4660,20 +4755,8 @@ function visitId() {
 
 function signInVisit() {
   if (signInFrozen) return signInFrozen;
-  const params = new URLSearchParams(location.search);
-  let utmSource = cleanUtm(params.get("utm_source"));
-  let utmMedium = cleanUtm(params.get("utm_medium"));
-  if (!utmSource && !utmMedium) {
-    try {
-      const saved = JSON.parse(sessionStorage.getItem("daash.utm") || "{}");
-      utmSource = cleanUtm(saved.source);
-      utmMedium = cleanUtm(saved.medium);
-    } catch { /* private mode: this visit only */ }
-  }
-  if (utmSource || utmMedium) {
-    try { sessionStorage.setItem("daash.utm", JSON.stringify({ source: utmSource, medium: utmMedium })); } catch { /* private mode */ }
-    stampUtm(utmSource, utmMedium);
-  }
+  const utmSource = visitUtm.utm_source, utmMedium = visitUtm.utm_medium;
+  if (utmSource || utmMedium) stampUtm(utmSource, utmMedium);
   const hasSession = !!(store.get("daash.access") || store.get("daash.refresh") || store.get("daash.had_session") || store.get("daash.initial"));
   const knownEmail = store.get(HAD_EMAIL) === "1";
   signInFrozen = { utmSource, utmMedium, variant: signInVariant({ utmMedium, hasSession, knownEmail }) };
@@ -4683,9 +4766,8 @@ function signInVisit() {
 // The sign-in page has no token yet, so this does not go through track().
 // variant, the two utm tokens, and (on a click) garmin or email_code. Nothing typed.
 function postSignIn(name, visit, method) {
-  const body = { name, visitor: visitId(), variant: visit.variant };
-  if (visit.utmSource) body.utm_source = visit.utmSource;
-  if (visit.utmMedium) body.utm_medium = visit.utmMedium;
+  // Said even when empty: the server then knows there is none, and leaves old cookies alone.
+  const body = { name, visitor: visitId(), variant: visit.variant, utm_source: visit.utmSource, utm_medium: visit.utmMedium };
   if (method) body.method = method;
   return fetch(API + "sign-in/event", {
     method: "POST", keepalive: true,
@@ -4694,8 +4776,9 @@ function postSignIn(name, visit, method) {
   }).catch(() => {});
 }
 
-function signInView(message, step = "start", email = "", spent = "") {
+function signInView(message, step = "start", email = "", spent = "", spentFrom = undefined) {
   signInSeen = true;
+  document.getElementById("home-hint")?.remove();
   $("tabs").hidden = true;
   $("topbar").hidden = true;
   base = null;
@@ -4716,7 +4799,7 @@ function signInView(message, step = "start", email = "", spent = "") {
       e.preventDefault();
       e.target.querySelector("button").disabled = true;
       try {
-        token.save(await signInPost("pair", { code: $("pair").value }));
+        token.save(await signInPost("pair", { code: $("pair").value, ...visitUtm }));
         if (!/^#\/\w/.test(location.hash)) history.replaceState(null, "", "/app/#/today");
         route();
       } catch (err) { signInView(err.message, "pair"); }
@@ -4725,7 +4808,7 @@ function signInView(message, step = "start", email = "", spent = "") {
     return;
   }
   if (step === "fresh") {
-    // BAR-69: a welcome email's link (and, from Dec 18, a chat card's) that was used or has expired. One tap emails a fresh one to the
+    // BAR-69: a welcome email's link (a chat card's from Dec 18, the weekly email's from Dec 28) that was used or has expired. One tap emails a fresh one to the
     // address the account is under; signing in another way is right there too. No dead end.
     $("screen").innerHTML = `<div class="signin">${head}<h1 class="headline">Get a fresh link</h1>${note}
       <p class="why">We'll email a new link to the address your Daash account is under. It works once, for 24 hours.</p>
@@ -4734,7 +4817,7 @@ function signInView(message, step = "start", email = "", spent = "") {
     $("fresh").onclick = async () => {
       $("fresh").disabled = true;
       try {
-        const out = await signInPost("fresh", { code: spent });
+        const out = await signInPost("fresh", { code: spent, source: spentFrom });
         $("screen").innerHTML = `<div class="signin">${head}<h1 class="headline">Check your email</h1>
           <div class="card pad meta" role="status">${esc(out.said)}</div>
           <div class="pills"><button class="pill" id="other">Sign in another way</button></div>${foot}</div>`;
@@ -4756,7 +4839,7 @@ function signInView(message, step = "start", email = "", spent = "") {
       e.preventDefault();
       const button = e.target.querySelector("button"); button.disabled = true;
       try {
-        token.save(await signInPost("verify", { email, code: $("code").value }));
+        token.save(await signInPost("verify", { email, code: $("code").value, ...visitUtm }));
         // Back to the screen a chat's link was opening, if it was opening one.
         if (!/^#\/\w/.test(location.hash)) history.replaceState(null, "", "/app/#/today");
         route();
@@ -4839,6 +4922,8 @@ let cameFrom = null;
 let openedFrom = null;
 // Which link of the weekly email opened the app (Nov 16), sent the same way.
 let cameLink = null;
+// Which chat app the link was given in (Dec 28), kept for the whole open.
+let openedAi = null;
 async function handOff() {
   // The app's own links say which tab Back returns to with from=today or
   // from=plan: those stay. Nov 9: stripping them too sent Back from a session
@@ -4847,10 +4932,12 @@ async function handOff() {
   const from = location.hash.match(/[?&](?:source|from)=(?!(?:today|plan|choice_today|choice_plan)(?:&|$))([a-z_]{1,24})/);
   const m = location.hash.match(/[?&]login=([\w-]+)/);
   const linked = location.hash.match(/[?&]link=([a-z_]{1,24})/);
-  if (!m && !from && !linked) return null;
+  const ai = location.hash.match(/[?&]ai=([a-z]{1,16})(?=&|$)/);
+  if (!m && !from && !linked && !ai) return null;
   if (from) cameFrom = openedFrom = from[1];
   if (linked) cameLink = linked[1];
-  const clean = location.hash.replace(/[?&]login=[\w-]+/g, "").replace(/[?&]link=[a-z_]+/g, "")
+  if (ai) openedAi = ai[1];
+  const clean = location.hash.replace(/[?&]login=[\w-]+/g, "").replace(/[?&]link=[a-z_]+/g, "").replace(/[?&]ai=[a-z]+(?=&|$)/g, "")
     .replace(/[?&](?:source|from)=(?!(?:today|plan|choice_today|choice_plan)(?:&|$))[\w-]+/g, "").replace(/^([^?&]*)&/, "$1?").replace(/\?$/, "");
   // The screen the link was opening stays in the address, so signing in by
   // hand after a spent or expired link still lands on it.
@@ -4858,18 +4945,90 @@ async function handOff() {
   if (!m) return null;
   const source = from ? from[1] : undefined;
   const link = linked ? linked[1] : undefined;
+  const asked = { code: m[1], source, link, ai: openedAi || undefined, standalone: homeScreen() };
   if (token.access) {
-    // Already signed in: the link is spent and counted, nothing else changes.
-    signInPost("handoff", { code: m[1], source, link, signed_in: true }).catch(() => {});
-    return null;
+    // Already signed in (Dec 28): the server says whose link it is. The same person's is left unspent
+    // and this carries on; someone else's is asked about. No answer in time: carry on as they are.
+    const verdict = await Promise.race([handoffHere(asked).catch(() => null), new Promise((ok) => setTimeout(() => ok(null), 4000))]);
+    if (verdict && verdict.other) return verdict;
+    if (token.access) return null;
   }
   try {
-    token.save(await signInPost("handoff", { code: m[1], source, link }));
+    token.save(await signInPost("handoff", asked));
     return null;
   } catch (err) {
-    if (err.fresh) return { message: err.message, fresh: m[1] };
+    if (err.fresh) return { message: err.message, fresh: m[1], source };
     return `${err.message} Sign in once here and the app remembers you, then it opens where the link was going.`;
   }
+}
+
+// The link, asked about with this browser's own sign-in. New tokens after a switch, {other} when it's
+// for another account, null when there's nothing to do. A sign-in that has lapsed is renewed once.
+async function handoffHere(asked, retry = true) {
+  const sent = token.access;
+  try {
+    const out = await signInPost("handoff", asked, sent);
+    return out.access_token ? out : null;
+  } catch (err) {
+    const out = err.out || {};
+    if (out.result === "different") return { other: true, asked, state: out.state, said: out.said, here: out.signed_in_as, there: out.link_for };
+    if (out.result !== "session") throw err;
+    if (retry && await refreshed(sent)) return handoffHere(asked, false);
+    token.clear();  // refused for good: the link can sign this browser in
+    return null;
+  }
+}
+
+// A link for another account than the one signed in here: never switched without asking.
+function switchView(other) {
+  const live = other.state === "unused";
+  signInSeen = true;  // the wait to answer isn't a slow open
+  document.body.dataset.screen = "switch";
+  $("tabs").hidden = true;
+  $("topbar").hidden = true;
+  $("panel").hidden = true;
+  base = null;
+  showing += 1;
+  $("screen").innerHTML = `<div class="signin"><div class="wordmark"><img src="/app/icons/favicon.svg" width="32" height="32" alt="">Daash</div>
+    <h1 class="headline">Switch Daash account?</h1>
+    <p class="why">You're signed in as <b>${esc(other.here || "another account")}</b>. This link is for ${live && other.there && other.there !== other.here ? `<b>${esc(other.there)}</b>` : "a different Daash account"}.</p>
+    <div class="card pad meta" role="status" id="switch-note"${other.said ? "" : " hidden"}>${esc(other.said ? `${other.said} We can email a new one to the address that account is under.` : "")}</div>
+    <div class="stack"><button type="button" class="pill red tall" id="stay">Stay signed in</button>
+      <button type="button" class="pill tall" id="switch">${live ? "Switch account" : "Email a fresh link"}</button></div></div>`;
+  $("stay").onclick = () => route();
+  const note = (text) => { const box = $("switch-note"); if (box) { box.textContent = text; box.hidden = false; } };
+  let warned = false;
+  $("switch").onclick = async () => {
+    const button = $("switch");
+    button.disabled = true;
+    try {
+      if (!live) {
+        note((await signInPost("fresh", { code: other.asked.code, source: other.asked.source })).said);
+        button.hidden = true;
+        return;
+      }
+      // Strength workouts only on this phone go to the account they're from first; what can't is said.
+      const wait = (p) => Promise.race([p, new Promise((ok) => setTimeout(ok, 4000))]);
+      await wait(loadStrength().catch(() => {}));
+      if (ST && ST.onlyHere()) await wait(ST.syncNow());
+      const lost = ST ? ST.onlyHere() : "";
+      if (lost && !warned) { warned = true; note(lost); button.disabled = false; return; }
+      const got = await handoffHere({ ...other.asked, switch: true });
+      if (!got || got.other) throw new Error("That didn't switch. Open the link again.");
+      leaveAccount();
+      token.save(got);
+      // Opened afresh as the other person, so nothing of this account stays on the screen or in memory.
+      const { source, link, ai } = other.asked;
+      const says = Object.entries({ source, link, ai }).filter(([, v]) => v).map(([k, v]) => `${k}=${v}`).join("&");
+      if (says) history.replaceState(null, "", location.pathname + location.search + location.hash + (location.hash.includes("?") ? "&" : "?") + says);
+      if (memory.pinned) return route();  // storage refused the sign-in: a reload would lose it
+      location.reload();
+    } catch (err) {
+      if (err.fresh) return switchView({ ...other, state: err.out.result, said: err.message });
+      note(err.message);
+      button.disabled = false;
+    }
+  };
 }
 
 // -- Get your plan (Nov 23) -------------------------------------------------------
@@ -6847,7 +7006,8 @@ async function route(stay) {
     history.replaceState(null, "", "/app/#/today");
   }
   const handed = await handOff();
-  if (handed && handed.fresh) return signInView(handed.message, "fresh", "", handed.fresh);
+  if (handed && handed.other) return switchView(handed);
+  if (handed && handed.fresh) return signInView(handed.message, "fresh", "", handed.fresh, handed.source);
   if (handed) return signInView(handed);
   if (!token.access) { if (ST) ST.signedOut(); return signInView(); }
   pwaOpen();
@@ -6986,9 +7146,8 @@ function pullToRefresh() {
 async function start() {
   let message = null;
   if (location.pathname.startsWith("/app/callback")) message = await finishSignIn();
-  if (message) return signInView(message);
   window.addEventListener("hashchange", route);
-  route();
+  if (message) signInView(message); else route();
   watchViewport();
   pullToRefresh();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/app/sw.js", { scope: "/app/" }).catch(() => {});
