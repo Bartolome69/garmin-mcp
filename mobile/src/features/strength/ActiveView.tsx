@@ -22,6 +22,7 @@ import {
 import { Banner, useEdges } from './parts';
 import { RestBar } from './RestBar';
 import { useSecond } from './StrengthProvider';
+import { ADDING_NOTE } from './watch';
 import type { WeightUnit } from './weight';
 
 /** The rest bar's height, kept free under the list all the time, so a rest starting or ending moves nothing. */
@@ -147,13 +148,14 @@ export function ActiveView({ w, saved, unit, step, offline, unsaved, brand = tru
         <View style={{ flex: 1 }}>
           <ScrollView ref={scroll} testID="workout-list" scrollEventThrottle={64} onScrollBeginDrag={() => setOpen(null)} onScroll={(ev) => { at.y = ev.nativeEvent.contentOffset.y; }} onLayout={(ev) => { at.height = ev.nativeEvent.layout.height; }}
             contentContainerStyle={{ ...READABLE, gap: 12, paddingHorizontal: layout.screenMargin, paddingTop: 12, paddingBottom: Math.max(REST_ROOM, bar) + edges.bottom + 16 }}>
+            {w.past && w.exercises.length ? <Banner testID="workout-adding">{ADDING_NOTE}</Banner> : null}
             {offline ? <Banner testID="workout-offline" icon="cloudOff">Offline. Sets save on this phone and sync when you’re back online.</Banner> : null}
             {unsaved ? <Banner testID="workout-unsaved" icon="warning">This phone isn’t saving your sets. Free up some space and keep the app open.</Banner> : null}
-            {!saved.length && w.exercises.length ? <Banner testID="workout-first">{w.sessionId ? 'First workout. Sets and reps come from your plan. Add the weight you lift and it’s here next time.' : 'First workout. Add the weight you lift and it’s here next time.'}</Banner> : null}
+            {!w.past && !saved.length && w.exercises.length ? <Banner testID="workout-first">{w.sessionId ? 'First workout. Sets and reps come from your plan. Add the weight you lift and it’s here next time.' : 'First workout. Add the weight you lift and it’s here next time.'}</Banner> : null}
             {w.exercises.length ? null : (
               <View testID="workout-empty" style={{ gap: 4, paddingVertical: 24 }}>
                 <Text variant="t20" accessibilityRole="header">No exercises yet</Text>
-                <Text variant="t15" tone="muted">Add the first one, then tick each set as you do it.</Text>
+                <Text variant="t15" tone="muted">{w.past ? 'Your watch has the time. Add the first one here.' : 'Add the first one, then tick each set as you do it.'}</Text>
               </View>
             )}
             {w.exercises.map((e) => (

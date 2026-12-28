@@ -349,6 +349,54 @@ const parts = {
     await ctx.close();
   },
 
+  async "a watch beside it, a watch with the sets, and a watch alone"(browser) {
+    const run = "#/run/9001?from=today", bad = [];
+    const at = async (o) => { const x = await open(browser, o); await settle(x.page); bad.push(x.unexpected); return x; };
+    const beside = await at({ scene: "saved", hash: "#/strength/workout/today?from=today", watch: "free" }), b = beside.page;
+    check("a workout logged here has the watch's heart rate and calories", (await b.locator("#st-watch").innerText()).replace(/\s+/g, " ").includes("Avg heart rate 93 Max heart rate 145 Calories 262"), await text(b, ".st-page"));
+    check("and its own sets and time", (await has(b, "36:20")) && (await has(b, "Goblet squat")));
+    await b.evaluate((h) => { location.hash = h; }, run);
+    await hash(b, "#/strength/workout/today");
+    check("the watch's recording opens that workout: the app's sets win", await has(b, "Goblet squat"));
+    await beside.ctx.close();
+    const older = await at({ scene: "saved", hash: "#/strength/workout/a1?from=today", watch: "free" });
+    check("another day's workout doesn't take it", !(await older.page.locator("#st-watch").count()));
+    await older.ctx.close();
+
+    const sets = await at({ scene: "planned", hash: run, watch: "sets" }), s = sets.page;
+    check("the watch's sets read as a finished workout", (await has(s, "Goblet squat (dumbbell)")) && (await has(s, "3 × 45 s")) === false && (await has(s, "2 × 45 s")) && (await has(s, "Garmin Forerunner 965")), await text(s, ".st-page"));
+    await st(s, "add-sets").click();
+    await hash(s, "#/strength");
+    check("correcting them starts from what the watch had, ticked", await has(s, "7 of 7 sets"), (await text(s, ".st-full")).slice(0, 200));
+    await sets.ctx.close();
+
+    const free = await at({ scene: "planned", hash: run, watch: "free" }), f = free.page;
+    check("a free activity has its time and heart rate, and no made-up sets", (await has(f, "37:40")) && (await has(f, "93")) && (await has(f, "No sets recorded")));
+    await st(f, "add-sets").click();
+    await hash(f, "#/strength");
+    check("Add your sets starts from the plan, ticked, at last time's weights", (await has(f, "15 of 15 sets")) && (await has(f, "37:40")), (await text(f, ".st-full")).slice(0, 200));
+    await st(f, "tick").click();
+    await st(f, "tick").click();
+    check("a tick there starts no rest, and the clock stands still", !(await st(f, "rest-end").isVisible()) && !(await kept(f, "active")).workout.rest && (await has(f, "37:40")));
+    await st(f, "finish").click();
+    await hash(f, "#/strength/finish");
+    await st(f, "save").click();
+    await hash(f, "#/strength/workout/");
+    const w = (await kept(f, "saved"))[0];
+    check("saved, it is the watch's own time and the plan's session", w.clock === 2260 && w.endedAt - w.startedAt === 2260000 && w.sessionId === `g${SID}` && !("past" in w), w);
+    check("and has the watch's heart rate", await f.locator("#st-watch").isVisible());
+    check("it reached the account", free.acct.log.has(w.id));
+    await free.ctx.close();
+
+    const extra = await at({ scene: "first", hash: run, watch: "extra", width: 1280, height: 860 }), e = extra.page;
+    check("on a computer it opens in the side panel", await has(e, "No sets recorded"));
+    await st(e, "add-sets").click();
+    await hash(e, "#/strength");
+    check("with no plan the list starts empty", (await has(e, "No exercises yet")) && (await has(e, "Your watch has the time")));
+    await extra.ctx.close();
+    check("nothing broke", !bad.flat().length, bad.flat());
+  },
+
   async "time away, on a computer, in pounds"(browser) {
     const { ctx, page: p, unexpected } = await open(browser, { scene: "mid", hash: "#/strength" });
     check("the rest counts down", await has(p, "0:5"));

@@ -7,6 +7,8 @@ import { Stack, usePathname, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Share } from 'react-native';
 
+import { WatchWorkoutScreen } from '../strength/screens';
+import { strengthOf } from '../strength/watch';
 import { useFlags } from '../../flags/FlagsProvider';
 import { IconButton } from '../../ui/IconButton';
 import { LoadState } from '../../ui/StateViews';
@@ -54,6 +56,8 @@ export function RunScreen({ id, fetcher }: { id: string; fetcher?: Parameters<ty
   };
   // Another run of the same session, in this tab's own stack: /plan/run/1 opens /plan/run/2.
   const onOpen = (other: string) => router.push(`${pathname.slice(0, pathname.lastIndexOf('/'))}/${encodeURIComponent(other)}` as Href);
+  const lifted = strengthOf(detail);
+  if (lifted) return <><Stack.Screen options={{ title: '' }} /><WatchWorkoutScreen of={lifted} /></>;
   return (
     <>
       <Stack.Screen options={{ title: '', headerShadowVisible: scrolled, headerRight: detail && (detail.share_text || detail.share_url) ? () => <ShareRunButton detail={detail} onShare={share} /> : undefined }} />

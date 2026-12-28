@@ -115,6 +115,13 @@ function begin(p) {
   location.hash = "#/strength";
   ticking();
 }
+/** The workout to add a watch recording's sets to; the one in progress first, when there is one. */
+function beginAdding() {
+  if (S.active) { begin(null); return; }
+  putActive(C.addingTo(recorded, S.saved, { today: H.today(), defaultRest: S.settings.defaultRest }));
+  location.hash = "#/strength";
+  ticking();
+}
 const beginEmpty = () => begin({ title: C.NEW_TITLE, sessionId: null, exercises: [] });
 
 function save(feel) {
@@ -227,16 +234,16 @@ function restBar(w) {
 
 function activeHtml(w) {
   const at = C.currentSet(w), current = at && at.set.id;
-  const notes = [offline() ? banner(I.off(), `Offline. Sets save ${here()} and sync when you’re back online.`) : "",
+  const notes = [w.past && w.exercises.length ? banner("", C.ADDING_NOTE) : "", offline() ? banner(I.off(), `Offline. Sets save ${here()} and sync when you’re back online.`) : "",
     unsaved ? banner(I.warn(), "This browser isn’t saving your sets. Free up some space and keep this page open.") : "",
-    !S.saved.length && w.exercises.length ? banner("", w.sessionId ? "First workout. Sets and reps come from your plan. Add the weight you lift and it’s here next time." : "First workout. Add the weight you lift and it’s here next time.") : ""];
+    !w.past && !S.saved.length && w.exercises.length ? banner("", w.sessionId ? "First workout. Sets and reps come from your plan. Add the weight you lift and it’s here next time." : "First workout. Add the weight you lift and it’s here next time.") : ""];
   return `<header class="st-bar"><div class="st-in"><button type="button" class="st-icon" data-st="minimise" aria-label="Minimise workout">${I.down()}</button>
       <div class="grow" style="gap:0"><h1 class="st-title">${esc(w.title)}</h1><span class="st-clock" id="st-clock">${esc(clockLine(w))}</span></div>
       <button type="button" class="st-icon" data-st="menu" aria-label="Workout options">${I.more()}</button>
       <button type="button" class="pill" data-st="finish">Finish</button></div></header>
     <div class="st-scroll" id="st-scroll"><div class="st-in st-list">
       <div class="stack" data-k="notes">${notes.join("")}</div>
-      <div class="st-none">${w.exercises.length ? "" : `<h2 class="section-title" style="font-size:20px">No exercises yet</h2><p class="meta" style="font-size:15px">Add the first one, then tick each set as you do it.</p>`}</div>
+      <div class="st-none">${w.exercises.length ? "" : `<h2 class="section-title" style="font-size:20px">No exercises yet</h2><p class="meta" style="font-size:15px">${w.past ? "Your watch has the time. Add the first one here." : "Add the first one, then tick each set as you do it."}</p>`}</div>
       <div class="st-exs">${w.exercises.map((e) => exerciseCard(w, e, current)).join("")}</div>
       <button type="button" class="pill" data-st="add">${I.add()}Add exercise</button></div></div>
     <div class="st-dock" id="st-dock"><div class="st-in">${restBar(w)}</div></div>`;
@@ -546,20 +553,54 @@ const exHref = (key, from, w) => `#/strength/exercise?key=${encodeURIComponent(k
 /** Rows of exercises, a superset's under its name. */
 const grouped = (list, row) => C.inGroups(list).map((g) => (g.length > 1 ? `<div class="st-super-rows" role="group" aria-label="Superset"><span class="kicker">Superset</span>${g.map(row).join("")}</div>` : row(g[0]))).join("");
 
+/** An exercise's sets, one line where they are all the same. */
+const setLines = (e, u) => { const lines = C.doneLines(e, u); return `<span class="st-done-sets">${lines.map((t, i) => `<span>${lines.length > 1 ? `<i>${i + 1}</i>` : ""}${esc(t)}</span>`).join("")}</span>`; };
+const pageHead = (kicker, title, state) => `<header class="stack-tight"><span class="kicker">${esc(kicker)}</span><h1 class="title-xl">${esc(title)}</h1>${state}</header>`;
+const okState = (words) => `<span class="st-state ok"><span class="st-dot-ok small">${I.tick(10)}</span>${words}</span>`;
+
+// The day's strength recordings from the watch, by date: asked for each time a saved workout opens, as a watch can sync later.
+const recordings = new Map();
+async function askWatch(date) {
+  try {
+    const { activities } = await H.api(`strength/watch?date=${date}`);
+    const was = JSON.stringify(recordings.get(date));
+    recordings.set(date, activities || []);
+    if (was !== JSON.stringify(activities || []) && page && page.screen === "workout") drawPage();
+  } catch { /* the workout reads without them */ }
+}
+/** What the watch measured, with whose watch it was. */
+function watchCard(a, credit) {
+  const items = a ? C.watchFigures(a) : [];
+  return items.length ? `<section class="card st-card" id="st-watch" aria-label="From your watch"><div class="section-head"><span class="kicker">From your watch</span><span class="meta">${esc(credit || "Garmin")}</span></div>${figures(items)}</section>` : "";
+}
+
 function savedHtml(w, from) {
-  const u = unit(), waiting = offline() && C.isPending(S.sync, w.id);
-  return `${backTo(...TABS[tabOf(from)])}<header class="stack-tight"><span class="kicker">Strength · ${esc(C.dayDate(w.date))} · ${C.startClock(w.startedAt)}</span><h1 class="title-xl">${esc(w.title)}</h1>
-      ${waiting ? `<span class="st-state">${I.off(16)}<span>Saved ${here()}. It syncs when you’re back online.</span></span>`
-        : `<span class="st-state ok"><span class="st-dot-ok small">${I.tick(10)}</span>${w.sessionId ? "Done · counts in your plan" : "Done · saved"}</span>`}</header>
+  const u = unit(), waiting = offline() && C.isPending(S.sync, w.id), beside = C.recordingFor(w, recordings.get(w.date) || []);
+  return `${backTo(...TABS[tabOf(from)])}${pageHead(`Strength · ${C.dayDate(w.date)} · ${C.startClock(w.startedAt)}`, w.title,
+      waiting ? `<span class="st-state">${I.off(16)}<span>Saved ${here()}. It syncs when you’re back online.</span></span>` : okState(w.sessionId ? "Done · counts in your plan" : "Done · saved"))}
     <div class="card st-card">${figures(C.workoutFigures(w, w.clock))}</div>
+    ${watchCard(beside, beside && beside.credit)}
     ${w.feel ? `<p class="st-note" style="padding:0 4px">Felt ${esc(C.FEEL_WORDS[w.feel].toLowerCase())}.</p>` : ""}
-    ${w.exercises.length ? `<div class="card st-rows">${grouped(w.exercises, (e) => {
-      const lines = C.doneLines(e, u);
-      return `<a class="st-row" href="${esc(exHref(C.movementKey(e), from, w.id))}"><span class="grow" style="gap:4px"><span class="strong">${exName(e)}</span>
-        <span class="st-done-sets">${lines.map((t, i) => `<span>${lines.length > 1 ? `<i>${i + 1}</i>` : ""}${esc(t)}</span>`).join("")}</span>${e.note ? `<span class="meta">${esc(e.note)}</span>` : ""}</span>${go()}</a>`;
-    })}</div>` : ""}
+    ${w.exercises.length ? `<div class="card st-rows">${grouped(w.exercises, (e) => `<a class="st-row" href="${esc(exHref(C.movementKey(e), from, w.id))}"><span class="grow" style="gap:4px"><span class="strong">${exName(e)}</span>
+        ${setLines(e, u)}${e.note ? `<span class="meta">${esc(e.note)}</span>` : ""}</span>${go()}</a>`)}</div>` : ""}
     <div class="pills"><a class="pill tall" href="#/strength/edit/${encodeURIComponent(w.id)}?from=${tabOf(from)}">Edit</a>${S.active ? btn("Resume workout", "resume", "light tall") : btn("Repeat", "repeat", "light tall", `data-id="${esc(w.id)}"`)}</div>`;
 }
+
+let recorded = null;           // the watch recording on screen, for its Add your sets
+/** A strength session only the watch has: its sets on the same page, or its time and heart rate and a way to add them. */
+function activity(d, from, panel = false) {
+  recorded = d;
+  const u = unit(), w = C.workoutOf(d, H.today()), sets = w.exercises.length;
+  const head = okState(w.sessionId ? "Done · counts in your plan" : "Done · recorded on your watch");
+  return `<div class="st-page">${panel ? `<header class="stack-tight"><h2 class="title-xl" style="font-size:32px">${esc(d.name)}</h2>${head}</header>` : `${backTo(...TABS[tabOf(from)])}${pageHead(d.kicker, d.name, head)}`}
+    <div class="card st-card">${figures(sets ? C.workoutFigures(w, w.clock) : [{ label: "Time", value: C.mmss(w.clock) }])}</div>
+    ${watchCard(d.strength, d.credit)}
+    ${sets ? `<div class="card st-rows">${w.exercises.map((e) => `<div class="st-row"><span class="grow" style="gap:4px"><span class="strong">${exName(e)}</span>${setLines(e, u)}</span></div>`).join("")}</div>`
+      : `<div class="card st-card"><h2 class="strong">No sets recorded</h2><p class="st-note">${w.sessionId && C.fromPlan(d, S.saved) ? "Your planned sets are ready to check and save." : "Add what you did and it shows here, and as your last time next workout."}</p></div>`}
+    ${S.active ? btn("Resume workout", "resume", "light tall") : btn(sets ? "Correct the sets" : "Add your sets", "add-sets", sets ? "tall" : "red tall")}</div>`;
+}
+/** The page of the workout logged here during a watch's recording, when there is one. */
+const loggedHref = (d, from) => { const w = C.loggedDuring(d.strength, S.saved); return w ? savedHref(w.id, from) : null; };
 
 let draft = null;              // { w, title, minutes }: the saved workout being corrected
 function editHtml(from) {
@@ -622,7 +663,7 @@ const plannedOf = (x) => C.plannedFrom({ ...sessionOf(x), detail: { steps: x.str
 let offered = null;            // the planned session on screen, for its Start
 
 const logLink = () => `<button type="button" class="st-log" data-st="log">${I.bell()}Log a strength workout${go()}</button>`;
-const cardLine = (w) => (w.runningSince == null ? `Paused at ${C.mmss(C.elapsed(w, Date.now()))}` : C.mmss(C.elapsed(w, Date.now())));
+const cardLine = (w) => (w.past ? C.dayDate(w.date) : w.runningSince == null ? `Paused at ${C.mmss(C.elapsed(w, Date.now()))}` : C.mmss(C.elapsed(w, Date.now())));
 
 /** Today's parts. next: the session card's middle, when it is strength; replaces: that card isn't drawn. */
 function today(d) {
@@ -631,7 +672,7 @@ function today(d) {
   const out = { progress: "", done: "", next: null, replaces: !!log || !!(w && n && w.sessionId === planId(n.schedule_id)), log: "" };
   if (w) {
     const k = C.doneCount(w);
-    out.progress = `<section class="card pad stack st-prog" aria-label="Workout in progress"><div class="section-head"><span class="kicker">Workout in progress</span><span class="meta" id="st-card-clock">${esc(cardLine(w))}</span></div>
+    out.progress = `<section class="card pad stack st-prog" aria-label="${w.past ? "Adding your sets" : "Workout in progress"}"><div class="section-head"><span class="kicker">${w.past ? "Adding your sets" : "Workout in progress"}</span><span class="meta" id="st-card-clock">${esc(cardLine(w))}</span></div>
       <div class="stack-tight">${typeTag}<h2 class="next-title">${esc(w.title)}</h2></div><p class="st-note">${k ? `${k} of ${C.allSets(w).length} sets ticked. Everything you ticked is saved ${here()}.` : "No sets ticked yet."}</p>
       <div class="stack-tight">${btn("Resume workout", "resume", "red tall")}<button type="button" class="st-text left" data-st="ask-discard">Discard workout</button></div></section>`;
   }
@@ -826,6 +867,7 @@ export function route(screen, rest, params) {
     draft = what === "edit" && w ? { w, title: w.title, minutes: String(Math.max(1, Math.round(w.clock / 60))) } : null;
     if (what === "edit" && w) $("screen").innerHTML = "";
     drawPage();
+    if (what === "workout" && w) askWatch(w.date);
     returnBar();
   }
   awake();
@@ -844,6 +886,7 @@ const toWorkout = () => (inApp || cameFrom != null ? history.back() : leaveTo("#
 const act = {
   start: () => { if (offered) begin(offered); },
   log: () => { closeSheet(); beginEmpty(); },
+  "add-sets": beginAdding,
   resume: () => { closeSheet(); if (S.active) begin(null); },
   repeat: ({ id }) => { const w = S.saved.find((x) => x.id === id); closeSheet(); if (w) begin(C.repeatOf(w)); },
   run: () => { closeSheet(); if (runBuilder) runBuilder(); },
@@ -938,7 +981,8 @@ function reset() {
   clearTimeout(timer);
   Object.values(KEY).forEach((k) => H.store.drop(k));
   load();
-  at = null; page = null; draft = null; unsaved = false; cutOff = false;
+  at = null; page = null; draft = null; recorded = null; unsaved = false; cutOff = false;
+  recordings.clear();
   showFull(false);
   ticking();
   returnBar();
@@ -979,4 +1023,4 @@ export function start(core, host) {
   returnBar();
 }
 
-export const views = { today, session, card, settings, logged, loggedLine: (w) => C.loggedLine(w), savedHref, logLink, newWorkout, onlyHere, reset, syncNow, signedOut };
+export const views = { today, session, card, settings, logged, loggedLine: (w) => C.loggedLine(w), savedHref, loggedHref, activity, logLink, newWorkout, onlyHere, reset, syncNow, signedOut };

@@ -584,7 +584,7 @@ function currentSet(w) {
 // -- changing one ---------------------------------------------------------------------------------------------------
 const onExercise = (w, id, f) => ({ ...w, exercises: w.exercises.map((e) => (e.id === id ? f(e) : e)) });
 /** Any change to the workout starts a paused clock again: they are back at it. */
-const run = (w, now) => (w.runningSince == null && w.endedAt == null ? { ...w, runningSince: now } : w);
+const run = (w, now) => (w.runningSince == null && w.endedAt == null && !w.past ? { ...w, runningSince: now } : w);
 exports.run = run;
 /** Stops the clock at `at`, keeping what is on it. */
 const pause = (w, at) => (w.runningSince == null ? w : { ...w, clock: elapsed(w, Math.max(at, w.runningSince)), runningSince: null, rest: null });
@@ -597,7 +597,7 @@ function tickSet(w, exerciseId, setId, now) {
     const next = onExercise((0, exports.run)(w, now), exerciseId, (x) => ({ ...x, sets: x.sets.map((y) => (y.id === setId ? { ...y, doneAt: now } : y)) }));
     // Nothing left to rest for after the last set.
     const total = (0, exports.restFor)(w, e);
-    return { ...next, rest: currentSet(next) && total > 0 ? { endsAt: now + total * 1000, total, exerciseId, setId } : null };
+    return { ...next, rest: !w.past && currentSet(next) && total > 0 ? { endsAt: now + total * 1000, total, exerciseId, setId } : null };
 }
 function untickSet(w, exerciseId, setId) {
     const next = onExercise(w, exerciseId, (e) => ({ ...e, sets: e.sets.map((s) => (s.id === setId ? { ...s, doneAt: null } : s)) }));
@@ -731,7 +731,8 @@ function repeatOf(w) {
 }
 /** Finished: only what was ticked is kept. */
 function finish(w, now, feel) {
-    return { ...w, clock: elapsed(w, now), runningSince: null, endedAt: now, rest: null, feel,
+    const { past, ...kept } = w;
+    return { ...kept, clock: elapsed(w, now), runningSince: null, endedAt: past ? w.startedAt + w.clock * 1000 : now, rest: null, feel,
         exercises: w.exercises.map((e) => ({ ...e, sets: e.sets.filter(exports.isDone) })).filter((e) => e.sets.length) };
 }
 /** "Plank set 3 and 3 sets of single-leg glute bridge": the open sets, in the finish question's words. */
@@ -1121,6 +1122,86 @@ function applyReply(s, saved, sent, reply) {
 }
 },
 
+// -- mobile/src/features/strength/watch.ts
+"features/strength/watch"(exports) {
+exports.ADDING_NOTE = exports.fromPlan = exports.watchFigures = exports.loggedDuring = exports.recordingFor = exports.strengthOf = void 0;
+exports.workoutOf = workoutOf;
+exports.addingTo = addingTo;
+const catalogue_1 = use("features/strength/catalogue");
+const history_1 = use("features/strength/history");
+const planned_1 = use("features/strength/planned");
+const model_1 = use("features/strength/model");
+const staples_1 = use("features/strength/staples");
+/** The run endpoint's answer when it is a strength session, which has a page of its own; null for a run. */
+const strengthOf = (detail) => (detail?.strength ? detail : null);
+exports.strengthOf = strengthOf;
+/** A watch and the app are started and stopped a few minutes apart. */
+const APART_MS = 5 * 60 * 1000;
+/** How long a workout and a recording ran together, in ms, that few minutes allowed for; 0 or less when they didn't. */
+function together(w, a) {
+    if (a.started_at == null || w.endedAt == null)
+        return 0;
+    return Math.min(w.endedAt, a.started_at + (a.seconds ?? 0) * 1000) - Math.max(w.startedAt, a.started_at) + APART_MS;
+}
+function most(list, by) {
+    return list.reduce((best, x) => (by(x) > Math.max(0, best ? by(best) : 0) ? x : best), null);
+}
+/** The recording a saved workout was done beside. */
+const recordingFor = (w, day) => most(day, (a) => together(w, a));
+exports.recordingFor = recordingFor;
+/** The saved workout that is a recording's: done at the same time, or for the same session of the plan. */
+const loggedDuring = (a, saved) => most(saved, (w) => together(w, a)) ?? saved.find((w) => !!a.plan && w.sessionId === a.plan.session_id) ?? null;
+exports.loggedDuring = loggedDuring;
+/** Heart rate and calories, those there are. */
+const watchFigures = (a) => [
+    { label: 'Avg heart rate', value: a.hr }, { label: 'Max heart rate', value: a.max_hr }, { label: 'Calories', value: a.calories },
+].flatMap((x) => (x.value == null ? [] : [{ label: x.label, value: String(x.value) }]));
+exports.watchFigures = watchFigures;
+/** The watch's sets as exercises to draw: one whose sets are partly counted and partly timed is two. */
+function lifted(a) {
+    const end = (a.started_at ?? 0) + (a.seconds ?? 0) * 1000;
+    return a.exercises.flatMap((x, i) => [false, true].flatMap((timed) => {
+        const sets = x.sets.filter((s) => (timed ? !s.reps && !!s.seconds : !!s.reps));
+        if (!sets.length)
+            return [];
+        const m = (0, staples_1.movementFor)(x.exercise, { timed }), heavy = sets.some((s) => s.kg != null);
+        const id = `w${i}${timed ? 't' : ''}`;
+        return [{
+                ...m, ...(heavy && m.load === 'body' ? { load: 'weight', equipment: null } : !heavy && !m.equipment && (0, catalogue_1.onlyBody)(m.name) ? { load: 'body', equipment: 'bodyweight' } : null),
+                id, rest: null, note: null, sets: sets.map((s, n) => ({ id: `${id}s${n}`, kg: s.kg ?? null, amount: (timed ? s.seconds : s.reps), doneAt: end })),
+            }];
+    }));
+}
+/** The middle of a day where the runner is, for a recording that doesn't say when it began. */
+const noon = (date) => { const [y, m, d] = date.split('-').map(Number); return new Date(y, m - 1, d, 12).getTime(); };
+/** The recording as a finished workout, so it is drawn on the same page as one logged here. It is never saved as it is. */
+function workoutOf(a, today) {
+    const w = a.strength, start = w.started_at ?? noon(a.date ?? today);
+    return { id: `watch-${a.activity_id}`, title: a.name, date: a.date ?? today, startedAt: start, endedAt: start + (w.seconds ?? 0) * 1000, clock: w.seconds ?? 0,
+        runningSince: null, sessionId: w.plan?.session_id ?? null, defaultRest: 0, rest: null, exercises: lifted(w), feel: null };
+}
+const planOf = (a, saved) => (0, planned_1.exercisesOf)(a.strength.plan?.steps ?? [], saved);
+const countOf = (list) => list.reduce((n, e) => n + e.sets, 0);
+/** Whether the plan has more of it than the watch did: a session followed on the plan and not lapped set by set. */
+const fromPlan = (a, saved) => countOf(planOf(a, saved)) > a.strength.exercises.reduce((n, e) => n + e.sets.length, 0);
+exports.fromPlan = fromPlan;
+/**
+ * The workout to add its sets to, already as long as the watch says it took. It holds the plan's exercises, else the ones
+ * the watch recorded, ticked so that what is left is to correct them; a set with a weight nobody has given stays open, and
+ * ticking it asks for one.
+ */
+function addingTo(a, saved, opts) {
+    const done = workoutOf(a, opts.today), plan = (0, exports.fromPlan)(a, saved);
+    const p = { title: done.title, sessionId: done.sessionId, exercises: plan ? planOf(a, saved) : [] };
+    const w = (0, model_1.startWorkout)(p, { now: done.startedAt, date: done.date, defaultRest: opts.defaultRest, last: (m) => (0, history_1.lastOf)(saved, m) });
+    const exercises = plan ? w.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => (e.load !== 'body' && s.kg == null ? s : { ...s, doneAt: done.endedAt })) }))
+        : done.exercises.map((e) => ({ ...e, id: `${w.id}-${e.id}`, sets: e.sets.map((s) => ({ ...s, id: `${w.id}-${s.id}` })) }));
+    return { ...w, exercises, clock: done.clock, runningSince: null, past: true };
+}
+/** What the page to add them on says first, over the sets it starts with. */
+exports.ADDING_NOTE = 'Change or untick anything you did differently, then finish.';
+},
+
 // -- mobile/src/features/strength/weight.ts
 "features/strength/weight"(exports) {
 exports.DEFAULT_STEP = exports.WEIGHT_STEPS = exports.weightText = exports.weightUnitFor = exports.LB_PER_KG = void 0;
@@ -1211,6 +1292,8 @@ export const aboutLine = use("features/strength/words").aboutLine;
 export const aboutMinutes = use("features/strength/planned").aboutMinutes;
 export const addDays = use("domain/format").addDays;
 export const addExercise = use("features/strength/model").addExercise;
+export const ADDING_NOTE = use("features/strength/watch").ADDING_NOTE;
+export const addingTo = use("features/strength/watch").addingTo;
 export const addSet = use("features/strength/model").addSet;
 export const adopt = use("features/strength/sync").adopt;
 export const allSets = use("features/strength/model").allSets;
@@ -1246,6 +1329,7 @@ export const finish = use("features/strength/model").finish;
 export const finishTime = use("domain/format").finishTime;
 export const foldName = use("features/strength/staples").foldName;
 export const fromKg = use("features/strength/weight").fromKg;
+export const fromPlan = use("features/strength/watch").fromPlan;
 export const gridFor = use("features/strength/words").gridFor;
 export const historyOf = use("features/strength/history").historyOf;
 export const inGroups = use("features/strength/model").inGroups;
@@ -1261,6 +1345,7 @@ export const lastOf = use("features/strength/history").lastOf;
 export const lastRun = use("features/strength/words").lastRun;
 export const LB_PER_KG = use("features/strength/weight").LB_PER_KG;
 export const loadText = use("features/strength/model").loadText;
+export const loggedDuring = use("features/strength/watch").loggedDuring;
 export const loggedFor = use("features/strength/logged").loggedFor;
 export const loggedLine = use("features/strength/logged").loggedLine;
 export const longDate = use("domain/format").longDate;
@@ -1295,6 +1380,7 @@ export const queryWords = use("features/strength/staples").queryWords;
 export const readAmount = use("features/strength/planned").readAmount;
 export const readNumber = use("features/strength/entry").readNumber;
 export const readTime = use("features/strength/entry").readTime;
+export const recordingFor = use("features/strength/watch").recordingFor;
 export const removeExercise = use("features/strength/model").removeExercise;
 export const removeSet = use("features/strength/model").removeSet;
 export const rename = use("features/strength/model").rename;
@@ -1327,6 +1413,7 @@ export const STAPLES = use("features/strength/staples").STAPLES;
 export const startClock = use("features/strength/words").startClock;
 export const startWorkout = use("features/strength/model").startWorkout;
 export const strengthCard = use("features/strength/history").strengthCard;
+export const strengthOf = use("features/strength/watch").strengthOf;
 export const supersetOf = use("features/strength/model").supersetOf;
 export const supersetWords = use("features/strength/model").supersetWords;
 export const swapExercise = use("features/strength/model").swapExercise;
@@ -1337,9 +1424,11 @@ export const toKg = use("features/strength/weight").toKg;
 export const topSet = use("features/strength/history").topSet;
 export const typeKey = use("features/strength/entry").typeKey;
 export const untickSet = use("features/strength/model").untickSet;
+export const watchFigures = use("features/strength/watch").watchFigures;
 export const weekday = use("domain/format").weekday;
 export const WEIGHT_STEPS = use("features/strength/weight").WEIGHT_STEPS;
 export const weightText = use("features/strength/weight").weightText;
 export const weightUnitFor = use("features/strength/weight").weightUnitFor;
 export const withLogged = use("features/strength/logged").withLogged;
 export const workoutFigures = use("features/strength/words").workoutFigures;
+export const workoutOf = use("features/strength/watch").workoutOf;

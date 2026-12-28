@@ -54,6 +54,11 @@ const SHOTS = [
   }) },
   { name: "34-equipment", scene: "mid", hash: "#/strength", step: press("kit") },
   { name: "35-search", scene: "mid", hash: "#/strength/add", tall: true, step: async (p) => { await p.locator("#st-search").fill("calf raise"); } },
+  { name: "40-watch-beside", scene: "saved", hash: "#/strength/workout/today?from=today", watch: "free", tall: true, also: true },
+  { name: "41-watch-sets", scene: "planned", hash: "#/run/9001?from=today", watch: "sets", tall: true, also: true },
+  { name: "42-watch-free", scene: "planned", hash: "#/run/9001?from=today", watch: "free", tall: true, also: true },
+  { name: "43-watch-adding", scene: "planned", hash: "#/run/9001?from=today", watch: "free", step: press("add-sets"), also: true },
+  { name: "44-watch-extra-adding", scene: "planned", hash: "#/run/9001?from=today", watch: "extra", step: press("add-sets") },
   { name: "32-edit", scene: "saved", hash: "#/strength/edit/today?from=today", tall: true },
 ];
 
@@ -69,7 +74,7 @@ const SHOTS = [
     for (const [tag, width, theme] of sizes) {
       const acct = account();
       acct.up = !s.offline;
-      const { ctx, page, unexpected } = await open(browser, { scene: s.scene, hash: s.hash, width, height: width === 1280 ? 860 : undefined, theme, miles: s.miles, acct, scale: 2 });
+      const { ctx, page, unexpected } = await open(browser, { scene: s.scene, hash: s.hash, width, height: width === 1280 ? 860 : undefined, theme, miles: s.miles, watch: s.watch, acct, scale: 2 });
       if (s.step) await s.step(page);
       if (s.tall && width < 1000) {
         const need = await page.evaluate(() => { const b = document.querySelector(".st-full:not([hidden]) .st-scroll"); return b ? b.scrollHeight : document.documentElement.scrollHeight; });

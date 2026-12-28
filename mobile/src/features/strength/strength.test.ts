@@ -19,6 +19,7 @@ import { KITS, kitWords, matches, movementFor, plannedStaple, STAPLES } from './
 import { newSync } from './sync';
 import { DEFAULT_SETTINGS, dbStore, memoryStrengthStore } from './store';
 import { aboutLine, plannedNote } from './words';
+import { addingTo, fromPlan, loggedDuring, recordingFor, watchFigures, workoutOf, type WatchActivity } from './watch';
 import { fromKg, toKg, WEIGHT_STEPS, weightText } from './weight';
 
 const T0 = Date.UTC(2027, 0, 22, 7, 0);
@@ -415,5 +416,46 @@ describe("Garmin's exercise list", () => {
     const steps = [{ kind: 'step', name: '12 reps', detail: 'Calf raise' }, { kind: 'step', name: '10 reps', detail: 'Dumbbell calf raise' }] as unknown as Parameters<typeof exercisesOf>[0];
     const w = startWorkout({ title: 'x', sessionId: null, exercises: [{ ...exercisesOf(steps)[0], equipment: 'barbell', load: 'weight' }] }, { now: 0, date: '2026-12-28', defaultRest: 90, last: () => null });
     expect(exercisesOf(steps, [w]).map((e) => e.equipment)).toEqual(['barbell', 'dumbbells']);
+  });
+});
+
+describe('a watch beside it, or alone', () => {
+  const MIN = 60000;
+  const rec = (startMin: number, minutes: number) => ({ activity_id: startMin, started_at: T0 + startMin * MIN, seconds: minutes * 60, hr: 93, max_hr: 145, calories: null });
+  const logged = (over: Partial<Workout> = {}): Workout => ({ ...finish(tick(begin(), 0, 0), T0 + 40 * MIN, null), ...over });
+  const step = (sets: number, name: string, detail: string): StepItem => ({ kind: 'repeat', times: sets, steps: [{ kind: 'work', name, detail, target: { kind: 'none' } }] }) as unknown as StepItem;
+  const activity = (exercises: WatchActivity['strength']['exercises'], steps: StepItem[] | null = null): WatchActivity => ({ activity_id: 7, name: 'Strength', date: '2027-01-22',
+    strength: { ...rec(0, 44), exercises, plan: steps && { session_id: 'g9', title: 'Strength', steps } } });
+
+  it('joins the recording that ran at the same time, and no other', () => {
+    expect(recordingFor(logged(), [rec(-300, 40), rec(-3, 45), rec(38, 30)])?.activity_id).toBe(-3);
+    expect(recordingFor(logged(), [rec(-300, 40), rec(60, 40)])).toBeNull();
+    expect(recordingFor(logged(), [{ ...rec(0, 40), started_at: null }])).toBeNull();
+    expect(watchFigures(rec(0, 40)).map((x) => `${x.label} ${x.value}`)).toEqual(['Avg heart rate 93', 'Max heart rate 145']);
+  });
+  it("a recording is the workout logged during it, or for the same session of the plan", () => {
+    const a = activity([], []).strength, w = logged({ sessionId: null }), later = logged({ id: 'later', startedAt: T0 + 300 * MIN, endedAt: T0 + 310 * MIN, sessionId: 'g9' });
+    expect(loggedDuring(a, [later, w])?.id).toBe(w.id);
+    expect(loggedDuring(a, [later])?.id).toBe('later');
+    expect(loggedDuring({ ...a, plan: null }, [later])).toBeNull();
+  });
+  it("the watch's sets are drawn as they were counted: a weight, the body, a hold", () => {
+    const w = workoutOf(activity([{ exercise: 'Pull up', sets: [{ reps: 6 }, { seconds: 20 }] }, { exercise: 'Dumbbell bench press', sets: [{ reps: 10, kg: 22.5 }] }, { exercise: 'Push up', sets: [{ reps: 8, kg: 10 }] }]), '2027-01-22');
+    expect(w.exercises.map((e) => [e.name, e.load === 'body', doneLines(e, 'kg')[0]])).toEqual([['Pull up', true, '1 × 6'], ['Pull up', true, '1 × 20 s'], ['Bench press', false, expect.stringContaining('22.5 kg')], ['Push-up', false, '1 × 8 · 10 kg']]);
+    expect(w.clock).toBe(2640);
+  });
+  it('adding to it starts from the plan when the watch has less of it, else from the watch', () => {
+    const steps = [step(3, '10 reps', 'Goblet squat'), step(2, '45 s', 'Plank')], opts = { today: '2027-01-22', defaultRest: 90 };
+    const half = activity([{ exercise: 'Goblet squat', sets: [{ reps: 3 }] }], steps);
+    expect(fromPlan(half, [])).toBe(true);
+    const w = addingTo(half, [], opts);
+    // Nobody has said what the squats weighed, so those are left to tick; the planks are done.
+    expect(w.exercises.map((e) => e.sets.map((s) => s.doneAt != null))).toEqual([[false, false, false], [true, true]]);
+    expect(w).toMatchObject({ past: true, clock: 2640, runningSince: null, sessionId: 'g9', startedAt: T0 });
+    const own = addingTo(activity([{ exercise: 'Dumbbell row', sets: [{ reps: 10, kg: 20 }] }]), [], opts);
+    expect(doneCount(own)).toBe(1);
+    const saved = finish(tickSet(run(w, T0 + 9e6), w.exercises[0].id, w.exercises[0].sets[0].id, T0 + 9e6), T0 + 9e6, 'right');
+    expect(saved).toMatchObject({ clock: 2640, endedAt: T0 + 2640000, runningSince: null, rest: null });
+    expect(saved).not.toHaveProperty('past');
   });
 });

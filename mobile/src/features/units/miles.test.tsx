@@ -179,7 +179,7 @@ describe(`Runs list and a finished run for a runner on miles on ${os}`, () => {
     await render(<ThemeProvider><ActivitiesView items={runs} onOpen={jest.fn()} /></ThemeProvider>);
     expect(screen.getByText('Sun 29 Nov · 07:05 · 14 km · 1:11:00')).toBeTruthy();
   });
-  it('other sports show their own figures and open nothing: a ride in the runner\'s unit, a swim in its pool\'s, strength by time', async () => {
+  it('other sports show their own figures, a ride in the runner\'s unit, a swim in its pool\'s, strength by time; a ride and a swim open nothing', async () => {
     setUnits('mi');
     const onOpen = jest.fn();
     const base = { when: 'Sat 28 Nov · 09:00', type: 'other', opens: false, totalKm: null };
@@ -191,8 +191,10 @@ describe(`Runs list and a finished run for a runner on miles on ${os}`, () => {
     expect(screen.getByText('Sat 28 Nov · 09:00 · 24.9 mi · 1:30:00')).toBeTruthy();
     expect(screen.getByText('Sat 28 Nov · 09:00 · 1,500 m · 32:10')).toBeTruthy();
     expect(screen.getByText('Sat 28 Nov · 09:00 · 44:42')).toBeTruthy();
-    for (const id of ['2', '3', '4']) await fireEvent.press(screen.getByTestId(`activity-${id}`));
+    for (const id of ['2', '3']) await fireEvent.press(screen.getByTestId(`activity-${id}`));
     expect(onOpen).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('activity-4'));
+    expect(onOpen).toHaveBeenCalledWith('4');
     await fireEvent.press(screen.getByTestId('activity-1'));
     expect(onOpen).toHaveBeenCalledWith('1');
   });

@@ -34,6 +34,8 @@ export type StrengthState = {
   /** Starts one, or gives back the one already in progress: there is only ever one. */
   start: (p: PlannedWorkout) => Workout;
   startEmpty: () => Workout;
+  /** Opens a workout that was already made (a watch recording to add the sets of), or the one in progress. */
+  open: (w: Workout) => Workout;
   repeat: (w: Workout) => Workout;
   /** Changes the one in progress with a function of model.ts. */
   change: (f: (w: Workout) => Workout) => void;
@@ -59,7 +61,7 @@ export type StrengthState = {
 const nothing = () => {};
 const idle: StrengthState = {
   ready: false, active: null, saved: [], settings: DEFAULT_SETTINGS, unit: 'kg', unsaved: false,
-  start: () => { throw new Error('no StrengthProvider'); }, startEmpty: () => { throw new Error('no StrengthProvider'); },
+  start: () => { throw new Error('no StrengthProvider'); }, startEmpty: () => { throw new Error('no StrengthProvider'); }, open: () => { throw new Error('no StrengthProvider'); },
   repeat: () => { throw new Error('no StrengthProvider'); }, change: nothing, resume: nothing, save: () => null, discard: nothing,
   update: nothing, remove: nothing, setSettings: nothing, waiting: () => false, waitingCount: 0, cutOff: false, syncNow: async () => {}, reset: async () => {},
 };
@@ -210,17 +212,19 @@ export function StrengthProvider({ children, store: given, send: givenSend, cloc
     return () => clearTimeout(t);
   }, [endsAt, alert, clock]);
 
-  const start = useCallback((p: PlannedWorkout): Workout => {
-    if (now.current.active) { change((w) => run(w, clock())); return now.current.active; }
-    const { saved: past, settings: s } = now.current;
-    const w = startWorkout(p, { now: clock(), date: localToday(), defaultRest: s.defaultRest, last: (m) => lastOf(past, m) });
+  const open = useCallback((w: Workout): Workout => {
+    if (now.current.active) { change((x) => run(x, clock())); return now.current.active; }
     put(w);
     write(() => store.put(w, clock()));
     return w;
   }, [change, clock, put, write, store]);
+  const start = useCallback((p: PlannedWorkout): Workout => {
+    const { saved: past, settings: s } = now.current;
+    return open(startWorkout(p, { now: clock(), date: localToday(), defaultRest: s.defaultRest, last: (m) => lastOf(past, m) }));
+  }, [open, clock]);
 
   const value = useMemo<StrengthState>(() => ({
-    ready, active, saved, settings, unit, unsaved, start, change,
+    ready, active, saved, settings, unit, unsaved, start, open, change,
     startEmpty: () => start({ title: NEW_TITLE, sessionId: null, exercises: [] }),
     repeat: (w) => start(repeatOf(w)),
     resume: () => change((w) => run(w, clock())),
@@ -276,7 +280,7 @@ export function StrengthProvider({ children, store: given, send: givenSend, cloc
       void cancelRestDone();
       await queue.current;
     },
-  }), [ready, active, saved, settings, sync, cutOff, unit, unsaved, start, change, changed, syncNow, talk, clock, put, putSaved, write, store]);
+  }), [ready, active, saved, settings, sync, cutOff, unit, unsaved, start, open, change, changed, syncNow, talk, clock, put, putSaved, write, store]);
 
   return <StrengthContext.Provider value={value}>{children}</StrengthContext.Provider>;
 }

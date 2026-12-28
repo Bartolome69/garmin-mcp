@@ -1,11 +1,12 @@
 // The strength workout through the app's own screens: started, logged, left and picked up again, finished and saved, or
 // thrown away. What the taps do to a workout is strength.test.ts; this is that every way out leads where it says.
-import { afterEach, describe, expect, it } from '@jest/globals';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
 import { router } from 'expo-router';
 import { Platform } from 'react-native';
 
 import { openScreen, type ScreenCase } from '../../testing/screens';
+import * as runs from '../sample/runs';
 import { SAMPLE_A, setStrengthSceneForTests } from './sample';
 
 const open = (c: Pick<ScreenCase, 'url' | 'id' | 'scene'>) => openScreen({ name: 'flow', route: '', ...c });
@@ -72,6 +73,38 @@ describe(`a strength workout on ${Platform.OS}`, () => {
     await gone('saved-workout');
     expect(screen.queryByTestId('workout')).toBeNull();
     expect(screen.getByTestId('strength-done')).toBeTruthy();
+  });
+
+  it('a free activity on the watch: its time and heart rate, and its sets added and saved as that workout', async () => {
+    const start = Date.now() - 26 * 3600000;
+    const spy = jest.spyOn(runs, 'sampleRunDetail').mockReturnValue({ activity_id: 9001, name: 'Strength', date: new Date(start).toISOString().slice(0, 10), when: 'Mon 28 Dec · 17:25', credit: 'Garmin Forerunner 965',
+      strength: { started_at: start, seconds: 2673, hr: 93, max_hr: 145, calories: 262, exercises: [], plan: null } } as never);
+    try {
+      await open({ url: '/plan/run/9001', id: 'watch-workout', scene: 'planned' });
+      expect(within(screen.getByTestId('watch-figures')).getByText('93')).toBeTruthy();
+      expect(screen.getByTestId('watch-no-sets')).toBeTruthy();
+      await button('watch-workout', 'Add your sets');
+      await screen.findByTestId('workout-empty');
+      expect(screen.getByTestId('workout-clock').props.children).toBe('44:33 · 0 of 0 sets');
+      await press('button-Add exercise');
+      await screen.findByTestId('add-exercise');
+      await fireEvent.changeText(screen.getByTestId('exercise-search'), 'plank');
+      await press('pick-plank|bodyweight');
+      await waitFor(() => expect(ticks()).toHaveLength(3));
+      for (let i = 0; i < 3; i += 1) await fireEvent.press(ticks()[i]);
+      expect(screen.queryByTestId('rest-bar')).toBeNull();
+      await button('workout', 'Finish');
+      await screen.findByTestId('finish');
+      await button('finish', 'Save workout');
+      await screen.findByTestId('saved-workout');
+      expect(within(screen.getByTestId('saved-figures')).getByText('44:33')).toBeTruthy();
+      // Back is the tab, not the recording with its sets still to add; opened again, the recording is the saved workout.
+      await act(async () => { router.back(); });
+      await gone('saved-workout');
+      expect(screen.queryByTestId('watch-workout')).toBeNull();
+      await act(async () => { router.push('/plan/run/9001'); });
+      await screen.findByTestId('saved-workout');
+    } finally { spy.mockRestore(); }
   });
 
   it('is put in order by dragging a handle, or by the row\'s own actions', async () => {

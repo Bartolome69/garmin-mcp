@@ -209,7 +209,7 @@ export function HelpView({ actions }: { actions: { trouble: () => void; see: () 
   );
 }
 
-/** Recent activities in every sport, newest first; a run opens its post-run screen, the rest have none here. */
+/** Recent activities in every sport, newest first; a run or a strength session opens its own screen, the rest have none here. */
 export function ActivitiesView({ items, onOpen }: { items: ActivityListItem[]; onOpen: (id: string) => void }) {
   useUnits();
   if (!items.length) {
@@ -224,7 +224,7 @@ export function ActivitiesView({ items, onOpen }: { items: ActivityListItem[]; o
     <Page testID="activities">
       <ListGroup>
         {items.map((r) => {
-          const opens = r.opens !== false;
+          const opens = r.opens !== false || r.type === 'strength';
           const figures = [r.when, r.distance ?? (r.totalKm != null ? distanceText(r.totalKm) : null), r.duration].filter(Boolean);
           return (
             <Pressable key={r.id} testID={`activity-${r.id}`} accessible accessibilityRole={opens ? 'button' : undefined} disabled={!opens}

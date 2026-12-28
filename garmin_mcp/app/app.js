@@ -2130,9 +2130,12 @@ async function showPanel(kind, id, params) {
     const log = kind === "session" ? strengthLogged(d) : null;
     if (log) { location.replace(ST.savedHref(log.id, params.get("from"))); return; }
     if (kind === "session" && d.done && d.activity_id) { location.replace(`#/run/${d.activity_id}?from=${params.get("from") || "today"}${params.get("week") ? `&week=${encodeURIComponent(params.get("week"))}` : ""}`); return; }
+    const during = kind === "run" && d.strength && ST ? ST.loggedHref(d, params.get("from")) : null;
+    if (during) { location.replace(during); return; }
     if (!$("panel-body")) return;
     $("panel-kicker").textContent = d.kicker || "";
     $("panel-kicker").classList.toggle("red", !!d.today);
+    if (d.strength && kind === "run") { $("panel-body").innerHTML = strengthDone(d, params.get("from"), true); if (!ST) loadStrength().then(() => draw(d)); return; }
     $("panel-body").innerHTML = kind === "run" ? analysisView(d, "today", true) : d.rest ? restView(d, "today").replace(/<a class="back"[^]*?<\/a>/, "") : previewView(d, "today", true);
     if (kind === "session") purposeSeen(d, seen);
     if (kind === "run") {
@@ -2175,10 +2178,18 @@ function closePanel() {
 
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("panel").hidden) closePanel(); });
 
+/** A strength session from the watch (Dec 28); a skeleton until strength.js is in, which draws the screen again. */
+const strengthDone = (d, from, panel = false) => (ST ? ST.activity(d, from, panel) : `<h1 class="title-xl">${esc(d.name)}</h1><div class="skeleton" style="min-height:260px"></div>`);
+
 async function showRun(id, params) {
   tabs(params.get("from") === "plan" ? "plan" : "today");
   const seen = { done: false };
   return show(`run/${encodeURIComponent(id)}`, (d) => {
+    if (d.strength) {
+      const log = ST && ST.loggedHref(d, params.get("from"));
+      if (log) location.replace(log); else $("screen").innerHTML = strengthDone(d, params.get("from"));
+      return;
+    }
     $("screen").innerHTML = analysisView(d, params.get("from"));
     raceViewed(d, seen);
     usefulMoment();

@@ -459,15 +459,17 @@ def race_question(name: str | None) -> str:
 # -- the run ----------------------------------------------------------------------------
 
 async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, Any]]] | None = None,
-                  today: date | None = None, coach: bool = True) -> dict[str, Any]:
+                  today: date | None = None, coach: bool = True, strength: bool = True) -> dict[str, Any]:
     """The run's analysis. A ride is handed to on_ride (the web app draws one in its own terms);
     without it a ride, or any other activity that is not a run, raises NotARun. Raises
     RunUnavailable when the laps cannot be read. today is the day the screen's "Next:" counts from
     (the phone's own date, when it sends one); the person's clock otherwise. coach: whether the answer
     carries the Coach's question for this run (the web app's own switch, the server's; the phone asks
-    with ?coach=1 and gets it only when the person has the Coach, so with it off nothing of the Coach's is sent)."""
+    with ?coach=1 and gets it only when the person has the Coach, so with it off nothing of the Coach's is sent).
+    strength: whether the caller can draw a strength session (strength_watch.payload); the phone app asks with
+    ?strength=1, and one from before Dec 28 is told it isn't a run, as it always was."""
     from . import app as app_mod
-    from . import clock
+    from . import clock, strength_watch
 
     # Four reads at once, each asked for once (Nov 3: the chat's whole
     # get_activity_details, then the same laps and recording again, then the
@@ -480,11 +482,18 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
         # pace. No route: thousands of points nothing here draws.
         server_mod._call(lambda c: c.get_activity_details(activity_id, 2000, 0)),
         server_mod._call(lambda c: c.get_activity(activity_id)), return_exceptions=True)
-    if isinstance(laps, Exception):
+    # A strength session needs none of its laps.
+    lifted = isinstance(activity, Mapping) and strength_watch.is_strength(server_mod._flat_activity(dict(activity)))
+    if isinstance(laps, Exception) and not lifted:
         raise RunUnavailable(f"The run's laps couldn't be read: {laps}", laps)
     plan = {} if isinstance(plan, Exception) or app_mod._error(plan) else plan
     recording = None if isinstance(recording, Exception) else recording
     activity = None if isinstance(activity, Exception) else activity
+    if lifted:
+        if not strength:
+            raise NotARun()
+        return await strength_watch.payload(activity_id, activity, next(
+            (s for s in app_mod._sessions(plan) if s.get("activity_id") == activity_id), None))
     # A treadmill run corrected in Garmin: its laps and recording still say what the watch first measured (Dec 26).
     corrected = calibrated.indoor_metres(activity)
     laps = calibrated.laps(laps, corrected)

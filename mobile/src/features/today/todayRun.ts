@@ -3,6 +3,7 @@
 // today_payload: the plan session's own activity, else the day's run). Today reads that run back
 // through the run screen's analysis (GET runs/{id}?detail=1) and shows it with its real numbers.
 // Pure: the screen fetches, these only pick the id and lay out what came back.
+import { strengthOf } from '../strength/watch';
 import { runStatus, type RunDetail } from '../run/model';
 import type { DoneToday, SessionType, TodayVM } from './model';
 
@@ -27,6 +28,8 @@ export function todayType(vm: Pick<TodayVM, 'week' | 'session' | 'date'>): Sessi
  */
 export function doneFromRun(d: RunDetail, runId: string): DoneToday {
   const time = /(\d{1,2}:\d\d)\s*$/.exec(d.when ?? '')?.[1] ?? '';
+  const lifted = strengthOf(d);
+  if (lifted) return { runId, time, title: d.name, summary: `${Math.max(1, Math.round((lifted.strength.seconds ?? 0) / 60))} min`, status: 'on_target', strength: true };
   const dist = d.unit ?? 'km';  // the server has this run in the runner's unit; saying it keeps the Text edge from turning it twice
   const km = d.stats.find((s) => s.l === dist)?.v ?? (d.km != null ? String(d.km) : null);
   const pace = d.stats.find((s) => s.l.startsWith('/') && /avg|reps/.test(s.l));
