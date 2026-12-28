@@ -44,7 +44,7 @@ def check(name: str, ok: bool, detail: str = "") -> None:
         failures.append(name)
 
 
-GOOD = {"v1", "v2"}  # tokens Garmin accepts
+GOOD = {"garmin-token-v1", "garmin-token-v2"}  # tokens Garmin accepts
 logins: list[str] = []
 
 
@@ -74,23 +74,23 @@ class FakeGarmin:
         return {"ok": True}
 
     def renew(self):
-        self.token = "v2"  # Garmin hands back a new token mid-session
+        self.token = "garmin-token-v2"  # Garmin hands back a new token mid-session
         return {"renewed": True}
 
 
 session_mod.build_client = lambda **kw: FakeGarmin(**kw)
 
-token = store.save_user("r***@example.com", "v1", email_hash="fp-restart")
+token = store.save_user("r***@example.com", "garmin-token-v1", email_hash="fp-restart")
 
 print("stored at rest")
 raw = sqlite3.connect(os.environ["GARMIN_MCP_DB"]).execute(
     "SELECT token_blob FROM users WHERE user_token = ?", (token,)).fetchone()[0]
-check("the Garmin session is encrypted in the database", b"v1" not in bytes(raw) and store.load_blob(token) == "v1")
+check("the Garmin session is encrypted in the database", b"garmin-token-v1" not in bytes(raw) and store.load_blob(token) == "garmin-token-v1")
 
 print("\nbefore the restart")
 check("a call works", hosted.session_for(token).run(lambda c: c.get_user_profile()) == {"ok": True})
 hosted.session_for(token).run(lambda c: c.renew())
-check("a token Garmin renews mid-session is saved at once", store.load_blob(token) == "v2", store.load_blob(token))
+check("a token Garmin renews mid-session is saved at once", store.load_blob(token) == "garmin-token-v2", store.load_blob(token))
 
 print("\nthe restart")
 hosted._SESSIONS.clear()
@@ -98,7 +98,7 @@ hosted._SESSION_USED.clear()
 logins.clear()
 answer = hosted.session_for(token).run(lambda c: c.get_user_profile())
 check("the next call carries on, with no sign-in asked of the person", answer == {"ok": True}, str(answer))
-check("resumed from the renewed token in the database", logins == ["v2"], str(logins))
+check("resumed from the renewed token in the database", logins == ["garmin-token-v2"], str(logins))
 
 print("\nthe 30-minute idle sweep")
 hosted.session_for(token)
@@ -106,7 +106,7 @@ hosted._SESSION_USED[token] = time.monotonic() - hosted.SESSION_IDLE_S - 5
 check("drops the session from memory", hosted.sweep_sessions() >= 1 and token not in hosted._SESSIONS)
 logins.clear()
 check("and the next call rebuilds it the same way", hosted.session_for(token).run(lambda c: c.get_user_profile())
-      == {"ok": True} and logins == ["v2"], str(logins))
+      == {"ok": True} and logins == ["garmin-token-v2"], str(logins))
 
 print("\nofficial API links")
 store.save_official_link(token, "garmin-user-1", {"access_token": "acc-secret", "refresh_token": "ref-secret",
