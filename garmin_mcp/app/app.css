@@ -1195,3 +1195,19 @@ body.desk[data-screen="chat"] main { padding-bottom: 120px; }
 .take-ask::after { content: "›"; color: var(--muted); margin-left: 6px; font-size: 18px; }
 .take-ask:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 6px; }
 .run-take { margin-top: -4px; }
+/* Goal confidence: the readiness score, the estimate and the factors, from the server's words. */
+.conf-score { display: flex; align-items: baseline; gap: 12px; }
+.conf-n { font-size: 44px; font-weight: 650; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.conf-band { font-size: 16px; font-weight: 600; }
+.conf-band.on_track { color: var(--easy); }
+.conf-band.building { color: var(--hard); }
+.conf-band.behind { color: var(--red-text); }
+.conf-est { font-size: 28px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.conf-factors { overflow: hidden; }
+.conf-factor { display: flex; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--hairline); }
+.conf-factor:first-child { border-top: 0; }
+.conf-dot { width: 8px; height: 8px; border-radius: 4px; margin-top: 6px; flex: none; background: var(--muted); }
+.conf-dot.good { background: var(--easy); }
+.conf-dot.warn { background: var(--hard); }
+.conf-how summary { cursor: pointer; font-weight: 600; font-size: 15px; }
+.conf-how summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }

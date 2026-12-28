@@ -9,7 +9,7 @@ import { useEffect } from 'react';
 
 import { track } from './analytics';
 
-export type ScreenName = 'today' | 'plan' | 'progress' | 'coach' | 'you' | 'session' | 'run';
+export type ScreenName = 'today' | 'plan' | 'progress' | 'coach' | 'you' | 'session' | 'run' | 'confidence';
 export type OnboardingStep = 'welcome' | 'goal' | 'questions' | 'paces' | 'result' | 'landed';
 export type SendPlace = 'session' | 'plan' | 'today';
 
@@ -27,6 +27,7 @@ export function viewFor(path: string): { screen: ScreenName } | { step: Onboardi
   if (parts.length === 1 && (TABS as string[]).includes(parts[0])) return { screen: parts[0] as ScreenName };
   if (parts.length === 3 && parts[0] === 'plan' && parts[1] === 'session') return { screen: 'session' };
   if (parts.length === 3 && parts[1] === 'run' && ['today', 'plan', 'you'].includes(parts[0])) return { screen: 'run' };
+  if (parts.length === 2 && parts[0] === 'progress' && parts[1] === 'confidence') return { screen: 'confidence' };
   return null;
 }
 

@@ -20,7 +20,7 @@ import { installId } from './install';
 // A rule is a short list of known words, 'boolean' for a yes/no answer, or 'small' for a whole number up to 30.
 type Rule = readonly string[] | 'boolean' | 'small';
 /** You's rows, a part of the server's own list (YOU_ROWS in garmin_mcp/app.py). */
-export const YOU_ROWS = ['refresh', 'connections', 'priority', 'goal_race', 'activities', 'widgets', 'notifications', 'feedback',
+export const YOU_ROWS = ['refresh', 'connections', 'priority', 'goal_race', 'goal_confidence', 'activities', 'widgets', 'notifications', 'feedback',
   'coach_switch', 'coach', 'training', 'settings', 'data_use', 'help', 'sign_out', 'delete'] as const;
 export type YouRow = (typeof YOU_ROWS)[number];
 
@@ -56,7 +56,7 @@ const ALLOWED: Partial<Record<EventName, Record<string, Rule>>> = {
   native_signin_started: {},
   native_signin_result: { result: ['ok', 'cancel', 'error'] },
   native_onboarding_step: { step: ['welcome', 'goal', 'questions', 'paces', 'result', 'landed'] },
-  native_screen_viewed: { screen: ['today', 'plan', 'progress', 'coach', 'you', 'session', 'run'] },
+  native_screen_viewed: { screen: ['today', 'plan', 'progress', 'coach', 'you', 'session', 'run', 'confidence'] },
   native_watch_send: { result: ['ok', 'failed'], where: ['session', 'plan', 'today'] },
   native_coach_message_sent: {},
   build_opened: { from: BUILD_FROM, step: BUILD_STEPS, resumed: YES_NO, replace: YES_NO, typed: YES_NO },

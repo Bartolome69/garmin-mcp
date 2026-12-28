@@ -38,6 +38,8 @@ import {
   driftLine, easyHeadline, km1, peakKmWords, EMPTY_WORDS, FITNESS_TABS, fitnessTabs, longHeadline, qualityHeadline,
   type EstimateVM, type Fitness, type FitnessTab, type GarminEstimateVM, type LoadVM, type ProgressVM, type RecordRow, type Tile, type TileViz as TileVizVM, type VolumeVM,
 } from './model';
+import { ConfidenceSummary } from './ConfidenceView';
+import type { ConfidenceAnswer } from './confidence';
 import { diffWords } from './tiles';
 import { VolumeChart, VolumeLegend } from './VolumeChart';
 
@@ -51,6 +53,8 @@ export type ProgressActions = {
   askWeek?: () => void;
   /** The month recap's share icon. */
   shareRecap?: (text: string) => void;
+  /** Opens the goal confidence screen, when the server has answered. */
+  openConfidence?: () => void;
 };
 
 const Divider = () => {
@@ -58,7 +62,9 @@ const Divider = () => {
   return <View style={{ height: 1, backgroundColor: colors.line }} />;
 };
 
-export function ProgressView({ vm, open = null, actions = {} }: { vm: ProgressVM; open?: ProgressOpen; actions?: ProgressActions }) {
+export function ProgressView({ vm, open = null, actions = {}, confidence = null }: {
+  vm: ProgressVM; open?: ProgressOpen; actions?: ProgressActions; confidence?: ConfidenceAnswer | null;
+}) {
   const first = !!vm.sync;
   return (
     <Screen testID="progress-screen">
@@ -77,8 +83,9 @@ export function ProgressView({ vm, open = null, actions = {} }: { vm: ProgressVM
         <Card testID="progress-empty"><Text variant="t15" tone="text2">{EMPTY_WORDS}</Text></Card>
       ) : null}
 
-      {vm.estimate?.kind === 'estimate' ? <EstimateCard e={vm.estimate} label={vm.raceLabel} open={!!open} /> : null}
-      {vm.estimate?.kind === 'garmin' ? <GarminEstimateCard g={vm.estimate} label={vm.raceLabel} /> : null}
+      {confidence && actions.openConfidence ? <ConfidenceSummary answer={confidence} onOpen={actions.openConfidence} /> : null}
+      {!confidence && vm.estimate?.kind === 'estimate' ? <EstimateCard e={vm.estimate} label={vm.raceLabel} open={!!open} /> : null}
+      {!confidence && vm.estimate?.kind === 'garmin' ? <GarminEstimateCard g={vm.estimate} label={vm.raceLabel} /> : null}
 
       {vm.plan ? <Card testID="progress-plan"><SectionLabel>Your plan</SectionLabel><PlanStrip p={vm.plan} /></Card> : null}
 

@@ -149,7 +149,7 @@ function TrustCard({ p, primary, brand, onReconnect }: { p: Provider; primary: b
 }
 
 /** The race the plan builds to, its day and target, and the way to change it; "Set one" with none. */
-function GoalSection({ goal, onPress }: { goal: GoalRace | null; onPress?: () => void }) {
+function GoalSection({ goal, onPress, onConfidence }: { goal: GoalRace | null; onPress?: () => void; onConfidence?: () => void }) {
   return (
     <Section label="Goal race">
       <RowsCard testID="you-goal">
@@ -157,6 +157,7 @@ function GoalSection({ goal, onPress }: { goal: GoalRace | null; onPress?: () =>
           ? <Row testID="row-goal" title={goal.name} sub={[dayDate(goal.date), goal.target ? `Target ${goal.target}` : null].filter(Boolean).join(' · ')}
               value={onPress ? 'Change' : undefined} onPress={onPress} />
           : <Row testID="row-goal" title="No goal race" value={onPress ? 'Set one' : undefined} onPress={onPress} />}
+        {goal && onConfidence ? <Row testID="row-confidence" title="Goal confidence" sub="How training supports the race" onPress={onConfidence} /> : null}
       </RowsCard>
     </Section>
   );
@@ -238,7 +239,7 @@ export function YouView({ vm, brand, today = localToday(), actions, children, se
   vm: ConnectionsVM | null; brand: boolean;
   /** The device's day, "YYYY-MM-DD": "Synced 07:02 today", "since Sep". */
   today?: string;
-  actions: { connections: () => void; reconnect: (p: Provider) => void; refresh?: () => void; priority?: () => void; goal?: () => void };
+  actions: { connections: () => void; reconnect: (p: Provider) => void; refresh?: () => void; priority?: () => void; goal?: () => void; confidence?: () => void };
   /** The Coach rows, after the settings. */
   children?: ReactNode;
   /** Activities, widgets and feedback, under the goal race. */
@@ -275,7 +276,7 @@ export function YouView({ vm, brand, today = localToday(), actions, children, se
           {actions.priority ? <Row testID="row-priority" title="Source priority" sub="Which source wins when a run comes twice" onPress={actions.priority} /> : null}
         </RowsCard>
       </Section>
-      {vm && vm.goalRace !== undefined ? <GoalSection goal={vm.goalRace} onPress={actions.goal} /> : null}
+      {vm && vm.goalRace !== undefined ? <GoalSection goal={vm.goalRace} onPress={actions.goal} onConfidence={actions.confidence} /> : null}
       {settings}
       {children}
       {more}
