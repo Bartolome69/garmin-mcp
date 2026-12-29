@@ -160,13 +160,18 @@ def budget_checks() -> None:
     full = coach_review.build(raw, ev.today_of(fx))
     old = coach_review.MAX_CHARS
     try:
-        coach_review.MAX_CHARS = 1400
+        coach_review.MAX_CHARS = 1000
         tight = coach_review.build(raw, ev.today_of(fx))
     finally:
         coach_review.MAX_CHARS = old
-    check("over its budget a block gives up the earlier sessions' rep lists and keeps the run, the goal and what it found",
-          tight.chars < full.chars and "; rep paces" in full.text and "; rep paces" not in tight.text
+    check("over its budget a block gives up the sessions furthest ahead and keeps the run, the goal and what it found",
+          tight.chars < full.chars and "Wednesday next week" in full.text and "Wednesday next week" not in tight.text
           and "Run:" in tight.text and "Goal:" in tight.text and "Against those" in tight.text, f"{full.chars} {tight.chars}\n{tight.text}")
+    ahead = next(line for line in full.text.splitlines() if line.startswith("Next:"))
+    check("few figures to copy: what's next has none, and no list of rep paces, rep heart rates or earlier sessions",
+          not re.search(r"\d", ahead) and "Rep paces" not in full.text and "Rep heart rates" not in full.text
+          and "; rep paces" not in full.text and "whole-run average" not in full.text, full.text)
+    check("a run the model reads on its own keeps its figures", "Rep paces" in coach_review.run_part(raw, ev.today_of(fx)))
     bare = coach_review.build({**raw, "details": {"error": "Timeout"}}, ev.today_of(fx))
     check("a run that could not be read is no review (the usual flow, where the model can read it itself)",
           not bare.applies and bare.details is None)
@@ -490,8 +495,8 @@ def validator_checks() -> None:
     check("validator: the limit is the owner's 'about 180', not the old 200", ev.MAX_WORDS == 180)
     between = GOOD + "\n" + " ".join(["filler"] * (181 - len(GOOD.split())))
     check("validator: 181 words is over", any("over 180" in p for p in v(between)), str(v(between)))
-    check("validator: five figures or fewer is fine, six is a list", ev.MAX_FIGURES == 5 and any(
-        "numbers back" in p for p in v(GOOD + " Splits were 4:03 4:04 4:05 4:06 4:07 4:08.")))
+    check("validator: eight figures or fewer is fine, nine is a list", ev.MAX_FIGURES == 8 and any(
+        "numbers back" in p for p in v(GOOD + " Splits were 4:03 4:04 4:05 4:06 4:07 4:08 4:09 4:10 4:11.")))
     check("validator: a reassurance about the body is named",
           any("reassures" in p for p in v(GOOD.replace("which suggests", "which is a normal rise and"))), "")
     check("validator: a cause read into the body is named",
