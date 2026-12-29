@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import os
 import sys
 import tempfile
 from datetime import date, timedelta
@@ -16,6 +17,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+os.environ["DAASH_CONFIDENCE"] = "on"   # who gets it is confidence_switch_test.py's
 
 sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT / "scripts"))

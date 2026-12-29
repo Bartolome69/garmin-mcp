@@ -37,7 +37,7 @@ export type ConfidenceFeel = {
   note: string;
 };
 
-/** The optional fields came with the second version of the score: an answer kept on the phone from before it lacks them. */
+/** An answer without a version is the old one: from before an update, or for an account the new one isn't on for. It is drawn as it was. */
 export type ConfidenceAnswer = {
   state: 'ok' | 'insufficient' | 'no_goal' | 'no_distance' | 'finished' | 'ultra';
   version?: number;
@@ -83,6 +83,7 @@ export function sampleConfidence(today = localToday()): ConfidenceAnswer {
   const week = (back: number, seconds: number, words: string) => ({ week: addDays(today, -7 * back), seconds, low: seconds - 380, high: seconds + 400, said: words });
   return {
     state: 'ok',
+    version: 3,
     race: { name: race.name, date: race.date, date_said: shortDate(race.date), km: race.km, distance: 'Marathon', target: race.target, target_seconds: 11700, days_left: days, weeks_said: said },
     goal: { status: 'ok', said: race.target, note: null },
     score: 82,

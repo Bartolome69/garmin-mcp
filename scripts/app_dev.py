@@ -40,6 +40,7 @@ os.environ["GARMIN_MCP_BASE_URL"] = f"http://localhost:{PORT}"
 os.environ["PORT"] = str(PORT)
 os.environ.setdefault("GARMIN_MCP_HOST", "127.0.0.1")
 os.environ.pop("GARMIN_MCP_POSTHOG_KEY", None)
+os.environ.setdefault("DAASH_CONFIDENCE", "on")   # off draws the old Goal confidence
 
 from garmin_mcp import session as session_mod  # noqa: E402
 from tests import fake_garmin  # noqa: E402

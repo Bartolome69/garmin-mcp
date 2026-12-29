@@ -5,8 +5,10 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import said from '../../../../tests/fixtures/confidence.json';
+import saidV1 from '../../../../tests/fixtures/confidence_v1.json';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { ConfidenceSummary, ConfidenceView } from './ConfidenceView';
+import { ConfidenceViewV1 } from './ConfidenceViewV1';
 import { sampleConfidence, type ConfidenceAnswer } from './confidence';
 
 const SAID = said as unknown as Record<string, ConfidenceAnswer>;
@@ -38,12 +40,20 @@ describe('goal confidence', () => {
     expect(screen.queryByTestId('confidence-change')).toBeNull();
   });
 
-  it('an answer saved on the phone by an older app still draws', async () => {
-    const { goal, gap, actions, change, trend, can_target, ...old } = sampleConfidence();
-    await draw({ ...old, factors: old.factors.map(({ level, label, ...f }) => f) } as ConfidenceAnswer);
-    expect(screen.getByText(old.headline)).toBeTruthy();
-    expect(screen.getByText(old.next_step as string)).toBeTruthy();
-    expect([goal, gap, actions, change, trend, can_target].every((x) => x !== undefined)).toBe(true);
+  it('an answer without a version, for an account the new one is not on for, is drawn as it was', async () => {
+    const old = saidV1 as unknown as ConfidenceAnswer;
+    const setTarget = jest.fn();
+    const { toJSON, unmount } = await render(<ThemeProvider><ConfidenceViewV1 answer={old} onSetTarget={setTarget} /></ThemeProvider>);
+    const text = JSON.stringify(toJSON());
+    expect([old.headline, old.honest, old.band_said, old.next_step, old.how, old.estimate!.said, ...old.factors.map((f) => f.line)]
+      .filter((t) => !text.includes(t as string))).toEqual([]);
+    expect(screen.queryByTestId('confidence-feel')).toBeNull();
+    expect(screen.queryByText('Set a goal time')).toBeNull();
+    await fireEvent.press(screen.getByText('Set a target'));
+    expect(setTarget).toHaveBeenCalled();
+    await unmount();
+    await render(<ThemeProvider><ConfidenceSummary answer={old} onOpen={() => {}} /></ThemeProvider>);
+    expect(screen.getByText(/^Daash estimate/)).toBeTruthy();
   });
 
   it('changes the goal on the screen, and says why a time could not be read', async () => {

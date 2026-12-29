@@ -3167,10 +3167,44 @@ function confTargetSheet(d, redraw) {
   });
 }
 
+// The screen as it was, for an answer without a version: accounts the new one isn't on for yet (confidence_switch.py).
+function confidenceViewV1(d, from) {
+  const back = from === "you" ? "#/you" : "#/plan";
+  const backWord = from === "you" ? "You" : "Plan";
+  const race = d.race;
+  const raceLine = race
+    ? `${esc(race.name)} · ${esc(race.distance)} · ${esc(race.date_said)}${race.target ? ` · target ${esc(race.target)}` : ""}`
+    : "";
+  const score = d.state === "ok"
+    ? `<div class="confv1-score"><span class="confv1-n">${esc(d.score_said)}</span><span class="confv1-band ${esc(d.band)}">${esc(d.band_said)}</span></div>`
+    : `<div class="confv1-score"><span class="confv1-band">${esc(d.band_said)}</span></div>`;
+  const estimate = d.estimate
+    ? `<div class="card pad stack-tight"><span class="kicker">Daash estimate</span>
+        <span class="confv1-est">${esc(d.estimate.said)}</span>
+        <span class="meta">Likely range ${esc(d.estimate.range_said)}</span>
+        ${d.garmin ? `<span class="meta">${esc(d.garmin.line)}</span>` : ""}</div>`
+    : (d.garmin ? `<div class="card pad"><span class="meta">${esc(d.garmin.line)}</span></div>` : "");
+  const factors = (d.factors || []).length
+    ? `<section class="stack-8"><span class="section-title">What this rests on</span><div class="card confv1-factors">${d.factors.map((f) =>
+        `<div class="confv1-factor"><span class="confv1-dot ${esc(f.tone)}"></span><span class="stack-tight" style="gap:2px"><span class="strong">${esc(f.title)}</span><span class="meta">${esc(f.line)}</span></span></div>`).join("")}</div></section>`
+    : "";
+  return `<a class="back" href="${back}">${ICON.left()}${backWord}</a>
+    <header class="stack-tight" style="gap:6px"><span class="kicker">Goal confidence</span>
+      <h1 class="headline">${esc(d.headline)}</h1>
+      ${raceLine ? `<span class="meta">${raceLine}</span>` : ""}</header>
+    <div class="card pad stack" style="gap:10px">${score}<span class="meta">${esc(d.honest)}</span></div>
+    ${estimate}
+    ${factors}
+    <div class="card pad stack-tight"><span class="kicker">Next step</span><span class="strong">${esc(d.next_step)}</span>
+      ${d.set_target ? `<span class="meta">${esc(d.set_target)}</span><a class="take-ask" href="#/you">Set a target on You</a>` : ""}</div>
+    <details class="card pad confv1-how"><summary>How this is calculated</summary><p class="meta" style="margin:8px 0 0">${esc(d.how)}</p></details>`;
+}
+
 async function showConfidence(params) {
   const from = params.get("from") === "you" ? "you" : "plan";
   tabs(from);
   const draw = (d) => {
+    if (!d.version) { $("screen").innerHTML = confidenceViewV1(d, from); return; }
     $("screen").innerHTML = confidenceView(d, from);
     const change = $("conf-target");
     if (change) change.onclick = () => confTargetSheet(d, draw);
