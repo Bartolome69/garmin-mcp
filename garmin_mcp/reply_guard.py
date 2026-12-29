@@ -131,6 +131,10 @@ PHANTOM = re.compile(
     r"|\b(?:i|we)(?:'ve| have) (?:just |now )?(?:set up|made|prepared|drafted|put together|lined up) (?:a|the|that|one) (?:change|proposal|card)\b"
     # "[Proposed: take today's run off]", written out as if it were the card.
     r"|^\W*(?:(?:i|change|changes|card)\s+)?(?:proposed|proposal|proposing)(?:\s+(?:change|changes|card))?\s*:"
+    # Dec 29: "I've put that change on a card for you to confirm", "The card would remove today's run".
+    r"|\b(?:i|we)(?:'ve| have) (?:just |now )?(?:put|added|got) (?:\w+ ){1,5}?(?:on|in|onto) (?:a|one|the) (?:\w+ )?card\b"
+    r"|\b(?:the|this|that|your) (?:change |confirm )?card (?:above |below )?(?:would |will |now )?(?:remove|take|cover|move|swap|clear)s?\b"
+    r"|(?:'s|\b(?:is|are|all)) on (?:the|a|one) card\b|^\W*confirm (?:it |them |that )?on the card\b"
     # Dec 22: the card said to be there, and the runner told to tap it.
     r"|\b(?:the|your|a) (?:confirm )?card(?:'s| is)\s+(?:now\s+)?(?:ready|up|there|waiting|below|above)\b"
     r"|\bready for you to (?:confirm|save|tap)\b"
@@ -150,7 +154,8 @@ _CLAUSE = re.compile(r"\s*(?:[,;:–—]|\s-\s|\band\b|\bbut\b|\bso\b|\bwhich\b|
 
 # A sentence ends at . ! ? followed by space and a new sentence, in Latin, Korean, Japanese or Chinese letters; a line
 # ends at a newline.
-_BOUNDARY = re.compile(r"(?<=[.!?])[ \t]+(?=[A-ZÀ-ÖØ-Þ0-9\"'(\-•*¿¡\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7a3])|\n+")
+# "Montag, 4. Januar" is one date.
+_BOUNDARY = re.compile(r"(?<=[.!?])[ \t]+(?!(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\b)(?=[A-ZÀ-ÖØ-Þ0-9\"'(\-•*¿¡\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7a3])|\n+")
 FORCE_AT = 400
 # Said when a proposal was claimed and still none was made: no card, and how to get one.
 # A tool call written out as text (Dec 18 eval: '"<br>", "unschedule_workout", {"date": ..., "schedule_id": ...}').

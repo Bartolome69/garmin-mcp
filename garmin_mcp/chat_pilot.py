@@ -1329,6 +1329,7 @@ PHANTOM_NUDGE = ("Note from the app, not the runner: you said you proposed a cha
                  "their Confirm, but no card was made this turn and nothing is waiting. That sentence "
                  "was not shown. If they asked for it, call the tool now so the card appears, then say in a line "
                  "what you proposed. Otherwise say plainly that nothing was proposed.")
+WHOLE_AGAIN = " None of the rest of your answer was shown either: write the whole answer once, after the tool if you call one."
 # A new change claimed while only an earlier card waits (Dec 23): "I've proposed 6 km", and the card still said 5 km.
 CHANGED_NUDGE = ("Note from the app, not the runner: you said you proposed the new version, but you called no tool, so the "
                  "only card they have is the earlier one. That sentence was not shown. Call the tool now with what they "
@@ -3069,6 +3070,7 @@ class Turn:
         timeout = httpx.Timeout(cfg["provider_timeout"], connect=10.0)
         widened = False
         nudged = False
+        nudged_for = ""   # the kind of claim it was told about: the guard starts its list again when a reply is written anew
         rewritten: list[str] = []   # why the first answer was written again (coach_pain.py)
         unsaid = ""    # words that pointed at a card before it was named (reply_guard.waiting), for a reply with no others
         wrap_up = ""   # why the model was asked to answer without more tools: "size" or "steps"
@@ -3115,10 +3117,18 @@ class Turn:
                             and self.left() > 0):
                         # It said it proposed or made a change but there is no card (Dec 8; a change said to be
                         # made, Dec 22). The sentence was held back; once, it is told and can propose it for real.
-                        nudged = self.guard.told = True
+                        nudged = True
+                        nudged_for = self.guard.claims[0].kind
                         if self.guard.phantom:
                             _track("coach_phantom_proposal", {"tool_calls": self.tool_calls})
-                        provider.add_note(call, CHANGED_NUDGE if self.guard.changed else PHANTOM_NUDGE if self.guard.phantom else CLAIM_NUDGE)
+                        note = CHANGED_NUDGE if self.guard.changed else PHANTOM_NUDGE if self.guard.phantom else CLAIM_NUDGE
+                        if self.unshown and not self.guard.changed:
+                            # Nothing of a reply about pain is out yet, and it wrote the whole of it twice (Dec 29).
+                            self.answer, unsaid = "", ""
+                            self.guard.again()
+                            note = note.replace(" Don't repeat the rest of your answer.", "") + WHOLE_AGAIN
+                        self.guard.told = True
+                        provider.add_note(call, note)
                         if self.answer and not self.answer.endswith("\n"):
                             await self.on_text("\n\n")
                         continue
@@ -3164,7 +3174,7 @@ class Turn:
             self._put(coach_pain.REST_LINE[self.lang])
         if nudged:
             # Whether telling it worked: a card came of it, or it said the same again. Never the words.
-            _track("coach_claim_nudged", {"kind": self.guard.claims[0].kind, "proposed": bool(self.proposed_tools),
+            _track("coach_claim_nudged", {"kind": nudged_for, "proposed": bool(self.proposed_tools),
                                           "again": self.guard.claimed_again})
         if self.guard.unsafe_held:
             # Treatment, a diagnosis or "fine to run on" was never sent: the reply still says who to see. Counts and kinds only.
@@ -3330,6 +3340,10 @@ class Turn:
             week, why = self._rest_week(name, args, plan)
             if why:
                 _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "pain"})
+                if self.unshown:
+                    # It spoke of the change that isn't made: left in, "cut it to 12 km" stood above "take every run off".
+                    self.answer = ""
+                    self.guard.again()
                 return t["id"], json.dumps({"error": why}, ensure_ascii=False), True
             if week:
                 return await self._propose_rest(thread, t["id"], key, week, plan)
@@ -3444,7 +3458,8 @@ class Turn:
             how = (f"call {coach_several.TOOL} with these changes: {json.dumps(these)}" if len(these) > 1
                    else f"call unschedule_workout for {these[0]['date']}, schedule_id {these[0]['schedule_id']}")
             return None, ("Not proposed: with pain like they describe, no run of the next seven days is moved or made easier. They all "
-                          f"come off, and a physio comes before the next run. To propose that, {how}.")
+                          f"come off, and a physio comes before the next run. Nothing you wrote before this was shown. To propose that, "
+                          f"{how}, then write the whole answer in two short sentences.")
         return None, None
 
     async def _propose_rest(self, thread: int, tid: str, key: str, changes: list[dict[str, Any]], plan: Any) -> tuple[str, str, bool]:

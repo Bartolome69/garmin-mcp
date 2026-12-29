@@ -713,9 +713,21 @@ def pain_rest_checks(client: TestClient, bart: dict) -> None:
     _, cards, text = turn(bad, ("change_several", {"changes": [off(s) for s in ahead[:2]]}), after="")
     check("a reply that then says nothing still says it", len(cards) == 1 and "next seven days" in text and "physio" in text, text)
     move = ("move_session", {"date": str(ahead[0]["date"])[:10], "schedule_id": ahead[0]["schedule_id"], "to": str(ahead[1]["date"])[:10]})
-    scripted, cards, _ = turn(bad, move)
+    scripted, cards, text = turn(bad, move, "I'd cut the long run to 12 km.")
+    check("nor is what was said of the move", "12 km" not in text, text)
     check("a move is sent back, with every run to take off", not cards and scripted.results[0][0][2] is True
           and all(str(s["schedule_id"]) in scripted.results[0][0][1] for s in ahead), str(scripted.results)[:500])
+    client.post("/app/api/chat/new", headers=bart, json={})
+    whole = "I'd take the week's runs off and see a physio."
+    use_script([{"text": whole + " The card above removes them."}, {"text": "", "tools": [("change_several", {"changes": [off(s) for s in ahead[:2]]})]},
+                {"text": whole + " I've proposed that."}])
+    got = events(client.post("/app/api/chat/send", headers=bart, json={"text": "My knee is a 6 out of 10 for two weeks"}).text)
+    text, cards = "".join(d["text"] for k, d in got if k == "delta"), [d for k, d in got if k == "pending"]
+    check("a card it only spoke of is made, with every run, and nothing is said twice", len(cards) == 1 and cards[0]["text"].startswith(every)
+          and text == whole + " I've proposed that.", [text, cards])
+    for c in cards:
+        client.post("/app/api/chat/action", headers=bart, json={"id": c["id"], "decision": "decline"})
+    check("a German date is one sentence", len(chat_pilot.reply_guard.split_sentences("Bis Montag, 4. Januar, frei. Danach Physio.")) == 2)
     _, cards, _ = turn(["My knee hurts", "About a 2, since yesterday"], ("change_several", {"changes": [off(s) for s in ahead[:2]]}))
     check("mild: only what was proposed", len(cards) == 1 and cards[0]["text"].startswith("Make 2 changes:"), str(cards)[:300])
     _, cards, _ = turn(["My knee is a 6, take tomorrow's run off"], ("change_several", {"changes": [off(s) for s in ahead[:2]]}))
@@ -994,10 +1006,11 @@ def phantom_card_checks(client: TestClient, bart: dict) -> None:
     check("a reply doesn't open with words about a proposal it hasn't said yet",
           last["text"] == "I've proposed saving that you like flat routes.", last)
 
-    more = ["The card is ready below.", "Tap Confirm to put it on your watch.", "It's ready for you to confirm."]
+    more = ["I've put that change on a card for you to confirm.", "The card would remove today's 8 km easy run and Sunday's long run.",
+            "The card above removes today's 8 km easy run.", "That's on the card for you to confirm.", "Confirm it on the card if you want it.", "The card is ready below.", "Tap Confirm to put it on your watch.", "It's ready for you to confirm."]
     check("a card said to be there, or to tap, with nothing proposed is held back",
           all((c := g.claim_in(t)) and c.kind == "phantom" for t in more), more)
-    more_offers = ["Say yes and I'll put it on a card to confirm.", "You then tap Confirm and it's on your watch."]
+    more_offers = ["If you say yes, I'll put that change on a card.", "Once you say yes, you confirm it on the card.", "Say yes and I'll put it on a card to confirm.", "You then tap Confirm and it's on your watch."]
     check("how a card works is not a claim", not any(g.claim_in(t) for t in more_offers), more_offers)
     # Dec 22: a change said to be made, not only proposed, is sent back once too.
     client.post("/app/api/chat/new", headers=bart)
@@ -1009,7 +1022,9 @@ def phantom_card_checks(client: TestClient, bart: dict) -> None:
     got = events(r.text)
     shown = "".join(d["text"] for k, d in got if k == "delta")
     check("a change said to be made with no card: told once, and then a real card",
-          scripted.notes == [chat_pilot.CLAIM_NUDGE] and len([1 for k, _ in got if k == "pending"]) == 1, [scripted.notes, got])
+          len(scripted.notes) == 1 and scripted.notes[0].startswith("Note from the app, not the runner: you said a change was made")
+          and scripted.notes[0].endswith(chat_pilot.WHOLE_AGAIN) and "Don't repeat" not in scripted.notes[0]
+          and len([1 for k, _ in got if k == "pending"]) == 1, [scripted.notes, got])
     check("the made-up line never shows, and no correction is needed", "I've saved" not in shown
           and "To be clear" not in shown and "Tap Save on the card" in shown, shown)
     nudges = posted("coach_claim_nudged")
