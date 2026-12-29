@@ -3372,7 +3372,7 @@ async def api_confidence(request: Request) -> Response:
     from . import goal_confidence
 
     await server_mod.one_screen()
-    return _json(_sourced(await goal_confidence.payload(_today(request))))
+    return _json(_sourced(_checked(await goal_confidence.payload(_today(request)))))
 
 
 @mcp.custom_route(V1 + "plan/week", methods=["GET"])
