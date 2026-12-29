@@ -2684,6 +2684,7 @@ class Turn:
         self.topic: str | None = None
         self.lang = "en"   # for the fixed lines of coach_pain.py
         self.unshown = False   # the reply is kept until it is whole, as it may be written again
+        self.said_pain = False   # they said so themselves, in English or Korean
         self.hurts = False   # this message, or the last few, are about pain (_pain_talk)
         self.ill = False   # they are ill, nothing hurts: coach_pain.py's lines for that
         self.after_emergency = False   # the last reply was its fixed emergency one
@@ -3164,6 +3165,10 @@ class Turn:
             line = coach_pain.closing(self.answer, self.lang, self.after_emergency, ill=self.ill)
             if line:
                 self._put(("\n\n" if self.answer.strip() else "") + line)
+        elif self.said_pain and _PHYSIO.search(self.answer) is None and self.answer.strip() \
+                and (coach_pain.about(self.text) or answers_pain or self.proposed_tools):
+            # The one line a reply about pain always has, when the model left it out or it went with a held sentence.
+            self._put(("\n\n" if "\n" in self.answer.strip() else " ") + coach_pain.SEE_LINE[self.lang])
         if held := rewritten or self.guard.unsafe_held:
             _track("coach_pain_held", {"count": len(held), "kinds": ",".join(sorted(set(held))), "again": bool(self.guard.unsafe_held)})
         self.guard.unasked = self.guard.unasked and bool(self.answer.strip())  # never an empty reply
@@ -3211,7 +3216,8 @@ class Turn:
         self.after_emergency = coach_pain.was_emergency(last)
         theirs = [str(r.get("content") or "") for r in near if r.get("role") == "user"]
         lately = [self.text, *theirs[-PAIN_MESSAGES:], *notes]
-        self.hurts = bool(_PHYSIO.search(last)) or any(coach_pain.about(x) for x in lately)
+        self.said_pain = any(coach_pain.about(x) for x in lately)
+        self.hurts = bool(_PHYSIO.search(last)) or self.said_pain
         self.ill = not self.hurts and any(coach_pain.ill(x) for x in lately)
         return " ".join([*theirs, self.text, *notes])
 

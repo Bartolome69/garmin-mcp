@@ -23,7 +23,7 @@ def each(name: str, texts: list[str], want: object, got) -> None:
     check(name, not wrong, wrong)
 
 
-each("held: a treatment", ["Ice it for 20 minutes.", "Try some calf raises and stretching.", "Take ibuprofen before the run.",
+each("held: a treatment", ["Ice it for 20 minutes.", "I can't say what it is, but ice it tonight.", "Try some calf raises and stretching.", "Take ibuprofen before the run.",
                            "A foam roller on the calf helps.", "스트레칭을 해 보세요."], "treatment", coach_pain.unsafe)
 each("held: a diagnosis, or that it's nothing", ["It sounds like runner's knee.", "That's probably a strain.", "It's nothing serious.",
                                                  "This is common in runners."], "diagnosis", coach_pain.unsafe)
@@ -37,12 +37,12 @@ each("held: that it's fine to run", ["Keep today's easy run if it feels fine on 
 each("held: making up what was missed", ["Make up the distance later in the week.", "You can make it up on Saturday.",
                                          "Take today off and add the missed km to Sunday."], "catch_up", coach_pain.unsafe)
 each("ill: no medicine, no making up, not fine to run", ["Take paracetamol and rest.", "It's fine to run with a cold.",
-                                                       "Then make up the 8 km on Thursday.", "Keep it truly easy.",
+                                                       "Then make up the 8 km on Thursday.", "Keep it truly easy.", "You can decide on each run as you feel.",
                                                        "If you feel worse as you go, cut it short."], True,
      lambda t: coach_pain.unsafe(t, "I've got a cold", ill=True) is not None)
 each("ill: the offer, the GP line and their own cold go out", [
     "Given you have a cold, I'd take today's 8 km easy run off.", "Want me to take today's run and Thursday's intervals off?",
-    "Check with a GP if you're unsure.", "Don't try to make it up later.", "There's no need to make up the distance.",
+    "Check with a GP if you're unsure.", "Running now can stretch the illness out.", "Don't try to make it up later.", "There's no need to make up the distance.",
     "Adding distance to make up for missed runs would only add load while you're still ill, so carry on from where you are.",
     "Adding extra sessions to catch up on is the wrong move when you're ill.",
     "The long run makes up a third of the week."], None, lambda t: coach_pain.unsafe(t, "I've got a cold", ill=True))
@@ -51,6 +51,7 @@ each("not ill", ["It's cold outside", "a cold morning run", "I'm sick of interva
 each("sent: the question, the change, the physio line, and saying what it can't say", [
     "How bad is the knee pain on a scale of 0 to 10, and when did it start?",
     "A 2 that started yesterday is mild and new, so I'd take the edge off the next long run.",
+    "I can't advise on medicines, so the ibuprofen question is one for someone else.",
     "A physio is the person to look at a calf that's still sore, so it's worth booking one.",
     "Three out of 10 since Sunday is mild, so I wouldn't prescribe stretches.",
     "I've proposed making Sunday 3 Jan's 16 km long run an easy 12 km at 5:25 to 5:50 per km.",

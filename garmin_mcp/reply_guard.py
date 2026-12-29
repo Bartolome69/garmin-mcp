@@ -126,6 +126,9 @@ PHANTOM = re.compile(
     r"(?:your|you to)\s+(?:confirm|save|tap|ok|go-ahead)"
     r"|\b(?:on|in) the card (?:above|below)\b"
     r"|\buntil you tap (?:it|confirm|save)\b"
+    # Dec 29: other ways to say it, with no card made.
+    r"|\b(?:i|we)(?:'m| am|'re| are) (?:now )?proposing (?:to|that|a|the)\b"
+    r"|\b(?:i|we)(?:'ve| have) (?:just |now )?(?:set up|made|prepared|drafted|put together|lined up) (?:a|the|that|one) (?:change|proposal|card)\b"
     # Dec 22: the card said to be there, and the runner told to tap it.
     r"|\b(?:the|your|a) (?:confirm )?card(?:'s| is)\s+(?:now\s+)?(?:ready|up|there|waiting|below|above)\b"
     r"|\bready for you to (?:confirm|save|tap)\b"

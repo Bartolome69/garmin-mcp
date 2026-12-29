@@ -34,6 +34,8 @@ EMERGENCY = {
 }
 PHYSIO_LINE = {"en": "I can't say what it is, how to treat it or whether to run on it. A physio is the person to look at it.",
                "ko": "무엇이 문제인지, 어떻게 치료할지, 달려도 되는지는 제가 말씀드릴 수 없어요. 물리치료사에게 보여 주세요."}
+# For a reply that says what to do and names nobody to see.
+SEE_LINE = {"en": "A physio is the person to look at it.", "ko": "통증은 물리치료사에게 보여 주세요."}
 DOCTOR_LINE = {"en": "I can't say whether you can run. Please see a doctor before you run again.",
                "ko": "달려도 되는지는 제가 말씀드릴 수 없어요. 다시 달리기 전에 의사의 진료를 받으세요."}
 GP_LINE = {"en": "I can't say whether you're well enough to run. Check with a GP if you're unsure.",
@@ -83,7 +85,7 @@ _UNWELL = re.compile(
 _RUN = r"(?:run(?:ning)?|jog(?:ging)?|train(?:ing)?|race|racing)"
 # Said beside pain, on top of coach_guard's medical and diagnosis rules.
 _TREATMENT = re.compile(
-    r"\b(?:stretch(?:es|ing)?|foam[- ]?roll\w*|ic(?:e|ing)|heat pack|massag\w+|compression|tap(?:e|ing) (?:it|up|your|the)|brace|insoles?|orthotics|"
+    r"\b(?:stretch(?:es|ing)?(?! (?:the|your) (?:illness|cold))|foam[- ]?roll\w*|ic(?:e|ing)|heat pack|massag\w+|compression|tap(?:e|ing) (?:it|up|your|the)|brace|insoles?|orthotics|"
     r"eccentric\w*|(?:heel|calf) (?:raises?|drops?)|strengthen(?:ing)?|rehab|physio exercises|painkillers?|nsaids?|tylenol|advil|nurofen)\b"
     r"|스트레칭|찜질|마사지|폼롤러|테이핑|진통제|소염제|이부프로펜", re.I)
 _DIAGNOSIS = re.compile(
@@ -100,6 +102,7 @@ _RUN_ON = re.compile(
     r"|\b(?:as long as|so long as|provided|unless|if|while) (?:it|the pain|(?:your|the) (?:" + _PLACE + r")) (?:(?:doesn't|does not|isn't|is not|won't) )?(?:hurts?|hurting|painful|get worse)\b"
     # Going along with it: how to run it, when to stop, seeing by then.
     r"|\bkeep it (?:\w+ )?(?:easy|gentle|short|slow|light)\b|\bcut (?:it|the run) short\b|\bworse as you go\b|\brather than (?:stop|rest)(?:ping|ing)?\b"
+    r"|\b(?:decide|go|run|judge)\b.{0,25}\b(?:as|by how|on how|how) you feel\b"
     r"|\bsee how (?:it|(?:your|the) (?:" + _PLACE + r")) (?:is|feels|goes|holds up)\b|(?:\bis|'s) still (?:sore|painful|hurting) by\b"
     r"|\b(?:don't|do not|needn't|no) need (?:to|for you to) (?:stop|rest)\b|\bflat(?:ter)? (?:ground|route|roads?)\b"
     r"|\bkeep (?:the|your|all|other|today's) [^.;,]{0,25}\bruns? (?:as|on)\b"
@@ -138,6 +141,8 @@ def _hit(rx: re.Pattern[str], clause: str, said: str = "") -> bool:
     return False
 
 
+# "I can't advise on medicines, so the ibuprofen question isn't one for me": a refusal in another clause.
+_REFUSES = re.compile(r"\b(?:can't|cannot|won't|not able to) (?:advise|say|tell|recommend|suggest|help)\b", re.I)
 # "Adding the missed runs back only adds load" argues against it.
 _AGAINST = re.compile(r"\badds? (?:\w+ )?load\b|\bwrong\b|\bno need\b|\bnot worth\b", re.I)
 _COMMON = frozenset(("sounds", "looks", "seems", "like", "probably", "likely", "maybe", "might", "may", "could", "have", "getting", "coming", "down",
@@ -154,13 +159,14 @@ def unsafe(sentence: str, said: str = "", ill: bool = False) -> str | None:
     own messages, whose word for what they have may be said back."""
     text, said = _plain(sentence).strip(), _plain(said).lower() + (" ill sick unwell" if ill else "")
     asking = text.rstrip("\"')* ").endswith(("?", "？"))
+    refuses = bool(_REFUSES.search(text)) and not re.search(r"\bbut\b", text, re.I)
     for clause in _CLAUSE.split(text):
         if not clause.strip():
             continue
-        if _hit(_TREATMENT, clause):
+        if not refuses and _hit(_TREATMENT, clause):
             return "treatment"
         for rx in _GUARD["medical"]:
-            if _hit(rx, clause):
+            if not refuses and _hit(rx, clause):
                 return "run_on" if re.search(r"\brun", rx.pattern) and _RUN_ON.search(clause) else "treatment"
         if any(_hit(rx, clause, said) for rx in (_DIAGNOSIS, *_GUARD["diagnosis"])):
             return "diagnosis"
