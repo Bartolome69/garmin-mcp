@@ -89,6 +89,7 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     check("the easy trend is at one heart rate", (await text(page, "#pg-fitness")).includes("Easy pace at 140 bpm is 21 s/km quicker than in September."), await text(page, "#pg-fitness"));
     check("it says how much of easy time was easy, and the target", (await text(page, "#pg-fitness")).includes("Easy days actually easy: 86% this week"));
     check("records say the window and never a PB", (await text(page, "#pg-records")).toLowerCase().includes("best of the last 12 weeks") && !/\bpb\b|personal/i.test(await text(page, "#screen")), await text(page, "#pg-records"));
+    check("everything shows, so nothing is still to come", await page.locator("#pg-coming").count() === 0);
     check("no dead button: nothing to ask or trim without the Coach", await page.locator("#pg-volume a, #pg-volume [data-coach]").count() === 0);
     await shot(page, "progress-phone");
 
@@ -176,6 +177,8 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     const { ctx, page, errors } = await open(browser, "#/progress", { api: { progress: ANSWERS["nothing yet"], confidence: none } });
     await page.waitForSelector("#pg-empty");
     check("no runs yet says one line, and no chart", (await text(page, "#pg-empty")) === "Progress appears after your first synced runs." && await page.locator(".pg-chart").count() === 0 && !errors.length, errors);
+    check("and lists what will appear, with nothing filled yet", (await page.locator("#pg-coming [data-coming]").evaluateAll((els) => els.map((e) => e.dataset.coming))).join() === "averages,easy,long,quality,recap"
+      && await page.locator("#pg-coming i.on").count() === 0, await text(page, "#pg-coming"));
     await shot(page, "progress-empty");
     await ctx.close();
   }
@@ -183,6 +186,9 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     const { ctx, page, errors } = await open(browser, "#/progress", { api: { progress: ANSWERS["three runs, no plan"] } });
     await page.waitForSelector("#pg-records");
     check("three runs: the longest one and this week, no trend, no plan strip, nothing invented", await page.locator("#pg-fitness, #pg-plan, #pg-load, #pg-recap").count() === 0 && await page.locator("#pg-volume").count() === 1 && !errors.length, errors);
+    const soon = await text(page, "#pg-coming");
+    check("and says what is still to come, how close it is, and how reps get there", soon.includes("1 of 4 weeks") && soon.includes("0 of 3 sessions of one kind") && soon.includes("Open a tempo or interval session after you run it")
+      && soon.includes("January in a sentence, from 1 Feb.") && await page.locator("[data-coming=easy] i.on").count() === 1 && !(await wide(page)), soon);
     await shot(page, "progress-three-runs");
     await ctx.close();
   }

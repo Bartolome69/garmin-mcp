@@ -37,6 +37,7 @@ function said(c: Core, a: Answer) {
   if (f?.long) words.push(c.longHeadline(f.long), c.longSpoken(f.long), c.longTicks(f.long), f.long.drift && c.driftLine(f.long.drift));
   if (v) words.push(v.headline, c.volumeSpoken(v), c.volumeStats(v), c.volumeKey(v), c.volumeNote(v), c.volumeTicks(v.weeks), v.weeks.map(c.volumeWeekText));
   words.push(vm.tiles.map(c.tileFigures), vm.records.map((r) => [r.title, c.unitText(r.value), c.recordWhen(r)]), vm.recap && c.unitText(vm.recap.text));
+  words.push(vm.coming.map(c.comingSpoken));
   // The screens pass each of these through unitText.
   const shown = (w: unknown): unknown => (typeof w === 'string' ? c.unitText(w) : Array.isArray(w) ? w.map(shown) : w && typeof w === 'object' ? Object.fromEntries(Object.entries(w).map(([k, x]) => [k, shown(x)])) : w);
   return JSON.parse(JSON.stringify({ vm, words: shown(words), seen: c.sectionsSeen(vm, { confidence: false, strength: false }) }));
@@ -91,6 +92,28 @@ describe('real-shaped answers on the native screen', () => {
     expect(model.volumeNote(vm.volume!)).toBe('Bars are the km you ran.');
     expect([vm.fitness, vm.recap, vm.load, vm.plan]).toEqual([null, null, null, null]);
     expect(vm.records.map((r) => r.title)).toEqual(['Longest run']);
+  });
+  it('what there is not enough for yet is listed with how close it is, and gone once everything shows', async () => {
+    const few = (ANSWERS as unknown as Record<string, Answer>)['three runs, no plan'];
+    await draw(few);
+    expect(screen.getByTestId('coming')).toBeTruthy();
+    expect(screen.getByTestId('coming-easy').props.accessibilityLabel).toMatch(/1 of 4 weeks so far\.$/);
+    expect(screen.getByTestId('coming-quality').props.accessibilityLabel).toMatch(/0 of 3 sessions of one kind so far\.$/);
+    // Three runs already, all this week: the averages only wait for it to finish.
+    expect(screen.getByTestId('coming-averages').props.accessibilityLabel).toMatch(/From Monday, when this week is finished\.$/);
+    expect(model.buildProgress({ ...progressData(full), today: full.today }).coming).toEqual([]);
+  });
+  it('an older server that does not say what is to come: no list, and nothing guessed', () => {
+    const few = (ANSWERS as unknown as Record<string, Answer>)['three runs, no plan'];
+    const { coming: _, ...older } = few.plan!.progress!;
+    expect(model.buildProgress({ plan: { ...few.plan!, progress: older }, runs: few.runs, today: few.today }).coming).toEqual([]);
+  });
+  it('waiting on heart rate, or on something this app does not know: said so, or left out', () => {
+    const plan = { ...full.plan!, progress: { coming: [{ key: 'easy', have: 0, need: 4, why: 'heart_rate' }, { key: 'new', have: 0, need: 1 }] } };
+    const [row, ...rest] = model.buildProgress({ plan, runs: full.runs, today: full.today }).coming;
+    expect(row).toMatchObject({ key: 'easy', dots: null });
+    expect(row.text).toMatch(/Needs runs recorded with heart rate\.$/);
+    expect(rest).toEqual([]);
   });
   it('the runs could not be read: says so, never "after your first synced runs"', async () => {
     await draw({ plan: { ...full.plan!, progress: {} }, runs: [], missing: ['runs'] });

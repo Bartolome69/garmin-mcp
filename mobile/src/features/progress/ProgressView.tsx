@@ -33,9 +33,9 @@ import { GoalBar } from './GoalBar';
 import { LoadChart, LoadLegend } from './LoadChart';
 import { PlanStrip } from './PlanStrip';
 import {
-  DRIFT_NOTE, driftLine, easyHeadline, peakKmWords, EMPTY_WORDS, FITNESS_TABS, fitnessTabs, hitWords, LOAD_NOTE, longHeadline, QUALITY_NOTE, qualityHeadline,
+  COMING_NOTE, COMING_TITLE, comingSpoken, DRIFT_NOTE, driftLine, easyHeadline, peakKmWords, EMPTY_WORDS, FITNESS_TABS, fitnessTabs, hitWords, LOAD_NOTE, longHeadline, QUALITY_NOTE, qualityHeadline,
   RECORDS_TITLE, recordWhen, tileFigures, volumeNote, volumeStats,
-  type EstimateVM, type Fitness, type FitnessTab, type GarminEstimateVM, type LoadVM, type ProgressVM, type RecordRow, type Tile, type TileViz as TileVizVM, type VolumeVM,
+  type ComingVM, type EstimateVM, type Fitness, type FitnessTab, type GarminEstimateVM, type LoadVM, type ProgressVM, type RecordRow, type Tile, type TileViz as TileVizVM, type VolumeVM,
 } from './model';
 import { ConfidenceSummary } from './ConfidenceView';
 import type { ConfidenceAnswer } from './confidence';
@@ -99,6 +99,7 @@ export function ProgressView({ vm, open = null, actions = {}, confidence = null,
 
       {vm.volume ? <VolumeCard v={vm.volume} open={!!open} onTrim={actions.trim} onAsk={actions.askWeek} /> : null}
       {vm.fitness ? <FitnessCard f={vm.fitness} first={vm.first} open={open} onTab={actions.fitnessTab} /> : null}
+      {vm.coming.length ? <ComingCard rows={vm.coming} /> : null}
       {strength}
       {vm.load ? <LoadCard l={vm.load} /> : null}
       {vm.records.length ? <Records rows={vm.records} /> : null}
@@ -397,6 +398,39 @@ function Stat({ label, value, sub, tone = 'text' }: { label: string; value: stri
   );
 }
 
+/** What there isn't enough for yet: each with what it will show and how close it is. Quiet, and gone once everything shows. */
+function ComingCard({ rows }: { rows: ComingVM[] }) {
+  return (
+    <Card testID="coming">
+      <View style={{ gap: 4 }}>
+        <SectionLabel>{COMING_TITLE}</SectionLabel>
+        <Text variant="t12" tone="muted">{COMING_NOTE}</Text>
+      </View>
+      {rows.map((c, i) => (
+        <View key={c.key} style={{ gap: 12 }}>
+          {i > 0 ? <Divider /> : null}
+          <View testID={`coming-${c.key}`} accessible accessibilityLabel={unitText(comingSpoken(c))} style={{ gap: 6 }}>
+            <Text variant="t15" weight="semibold">{c.title}</Text>
+            <Text variant="t12" tone="text2" numeric>{c.text}</Text>
+            {c.dots ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                {Array.from({ length: c.dots.need }, (_, n) => <Dot key={n} on={n < c.dots!.have} />)}
+                <Text variant="t12" tone="text2" numeric style={{ marginLeft: 4, flexShrink: 1 }}>{c.dots.words}</Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+function Dot({ on }: { on: boolean }) {
+  const { colors } = useTheme();
+  return <View style={on ? { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.text }
+    : { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: colors.muted }} />;
+}
+
 /** "Plan reached ● ● ○ ● ○ ○ 3 of last 6 weeks": filled where the week reached 80% of its plan, oldest first. */
 function HitDots({ hits }: { hits: NonNullable<VolumeVM['hits']> }) {
   const { colors } = useTheme();
@@ -406,10 +440,7 @@ function HitDots({ hits }: { hits: NonNullable<VolumeVM['hits']> }) {
       style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12 }}>
       <Text variant="t15" tone="text2">Plan reached</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
-        {hits.marks.map((ok, i) => (
-          <View key={i} style={ok ? { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.text }
-            : { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: colors.muted }} />
-        ))}
+        {hits.marks.map((ok, i) => <Dot key={i} on={ok} />)}
         <Text variant="t15" numeric style={{ marginLeft: 4, flexShrink: 1 }}>{words.text}</Text>
       </View>
     </View>

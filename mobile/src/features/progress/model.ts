@@ -15,7 +15,7 @@ import { phaseOfWeek, planModel, planSourceOf, weekLabel, type PlanModel } from 
 import { distanceWords, predictedText, raceKmOf, targetText } from '../plan/summary';
 
 export { distanceWords, raceKmOf };
-import { avgRun, easyHard, longShare, type AvgRunVM, type EffortRun, type TileTone } from './tiles';
+import { avgRun, easyHard, longShare, MIN_RUNS, type AvgRunVM, type EffortRun, type TileTone } from './tiles';
 import { hasDate, lastMondays, weeklyDoneKm, withDates, type DatedRun } from './volume';
 
 // -- the extras (all optional; what a server would send as `progress` on GET /plan) --------------------------------
@@ -58,6 +58,9 @@ export type LongFitness = { weeks: LongWeek[]; byDate?: boolean; peak?: { low: n
 export type Fitness = { easy?: EasyFitness | null; quality?: { kinds: QualityKind[] } | null; long?: LongFitness | null };
 /** when: what is said in place of the day ("Week of 7 Dec", "7 Dec, a race"). */
 export type RecordRow = { title: string; date: string; value: string; when?: string | null };
+/** A section still to fill: how far along it is. why: it waits on something other than more runs. month, from: the recap's
+ *  month and the day it arrives. */
+export type Coming = { key: string; have: number; need: number; why?: string | null; month?: string | null; from?: string | null };
 export type Backfill = { weeks: number; source: string };
 
 export type ProgressExtras = {
@@ -67,6 +70,7 @@ export type ProgressExtras = {
   fitness?: Fitness | null;
   records?: RecordRow[] | null;
   backfill?: Backfill | null;
+  coming?: Coming[] | null;
 };
 
 /** The plan payload with the extras a server may add (additive; absent today). */
@@ -159,6 +163,9 @@ export type PlanStripVM = {
 
 export type LoadVM = { weeks: LoadWeek[]; headline: string; spoken: string };
 
+/** One line of "Still to come": what it will show, and how close it is (dots and their words; null when it only takes time). */
+export type ComingVM = { key: string; title: string; text: string; dots: { have: number; need: number; words: string } | null };
+
 export type ProgressVM = {
   label: string | null;
   sync: string | null;
@@ -177,6 +184,8 @@ export type ProgressVM = {
   /** Weekly training load against each week's band (the plan payload's trends.load); null when no week has a band. */
   load: LoadVM | null;
   records: RecordRow[];
+  /** The sections there isn't enough for yet. Empty when everything shows, or when the server doesn't say. */
+  coming: ComingVM[];
   empty: boolean;
 };
 
@@ -230,6 +239,7 @@ export function buildProgress(i: { plan: PlanWithProgress | null; runs: readonly
     plan: m ? stripOf(m) : null,
     load: loadOf(plan),
     records: extras?.records ?? [],
+    coming: comingOf(extras?.coming, runs, today),
     empty: false,
   };
   vm.empty = !vm.problem && !vm.estimate && !vm.tiles.length && !vm.fitness && !vm.volume && !vm.load && !vm.records.length;
@@ -241,9 +251,47 @@ export function sectionsSeen(vm: ProgressVM, also: { confidence: boolean; streng
   return {
     has_confidence: also.confidence, has_estimate: !also.confidence && !!vm.estimate, has_plan: !!vm.plan, has_tiles: vm.tiles.length > 0,
     has_recap: !!vm.recap, has_volume: !!vm.volume, has_fitness: !!vm.fitness, has_strength: also.strength, has_training: !!vm.load,
-    has_records: vm.records.length > 0,
+    has_records: vm.records.length > 0, has_coming: vm.coming.length > 0,
   };
 }
+
+// -- still to come --------------------------------------------------------------------------------------------------
+
+export const COMING_TITLE = 'Still to come';
+export const COMING_NOTE = 'These appear once there’s enough to go on.';
+
+const COMING: Record<string, (c: Coming) => Pick<ComingVM, 'title' | 'text'> & { of: string | null }> = {
+  easy: (c) => (c.why === 'heart_rate'
+    ? { title: 'Easy pace', text: 'Whether your easy runs are getting quicker at the same heart rate. Needs runs recorded with heart rate.', of: null }
+    : { title: 'Easy pace', text: 'Whether your easy runs are getting quicker at the same heart rate. Counts easy runs of 3 km or more.', of: 'weeks' }),
+  long: () => ({ title: 'Long runs', text: 'Your longest run, week by week.', of: 'weeks' }),
+  quality: () => ({ title: 'Quality', text: 'Your pace and heart rate in the reps. Open a tempo or interval session after you run it to add it.', of: 'sessions of one kind' }),
+  recap: (c) => ({ title: 'Month recap', text: `${c.month} in a sentence, from ${shortDate(c.from!)}.`, of: c.have < c.need ? `runs in ${c.month}` : null }),
+};
+
+/** What the server says is still to fill, in words; and the averages (tiles.ts), which wait for runs in finished weeks. */
+function comingOf(rows: readonly Coming[] | null | undefined, runs: readonly DatedRun[], today: string): ComingVM[] {
+  if (!Array.isArray(rows)) return [];
+  const out: ComingVM[] = [];
+  const line = (key: string, title: string, text: string, have: number, need: number, of: string | null) =>
+    out.push({ key, title, text, dots: of ? { have: Math.min(have, need), need, words: `${Math.min(have, need)} of ${need} ${of}` } : null });
+  if (!avgRun(runs, today)) {
+    // The four weeks the averages will read from next Monday on, this one finished.
+    const monday = mondayOf(today), from = addDays(monday, -21);
+    const have = runs.filter((r) => hasDate(r) && r.date >= from && r.date <= today).length;
+    const text = 'Your average run, hard sessions and the long run’s share of the week.';
+    if (have < MIN_RUNS) line('averages', 'Averages', text, have, MIN_RUNS, 'runs');
+    else line('averages', 'Averages', `${text} From Monday, when this week is finished.`, have, MIN_RUNS, null);
+  }
+  for (const c of rows) {
+    if (!COMING[c.key] || (c.key === 'recap' && !(c.month && c.from))) continue;
+    const { title, text, of } = COMING[c.key](c);
+    line(c.key, title, text, c.have, c.need, of);
+  }
+  return out;
+}
+
+export const comingSpoken = (c: ComingVM): string => `${c.title}. ${c.text}${c.dots ? ` ${c.dots.words} so far.` : ''}`;
 
 // -- race estimate --------------------------------------------------------------------------------------------------
 

@@ -49,6 +49,7 @@ export function view(d, vm, { goal, strength, ask, source }) {
   ];
   const rest = [
     vm.fitness ? fitness(vm.fitness, vm.first) : "",
+    vm.coming.length ? coming(vm.coming) : "",
     strength,
     vm.load ? load(vm.load) : "",
     vm.records.length ? records(vm.records) : "",
@@ -169,6 +170,14 @@ function fitness(f, first) {
     if (rows.length) detail = `${rows.map((r) => `<span class="pg-row"><span class="meta">${esc(C.shortDate(r.date))}</span><span class="grow">${t(`${r.km} km`)}</span><span class="strong">${r.bpm >= 0 ? "+" : "−"}${Math.abs(r.bpm)} bpm</span></span>`).join("")}<span class="meta">${esc(C.DRIFT_NOTE)}</span>`;
   }
   return `<section class="card pad stack pg-card" id="pg-fitness">${kicker("Fitness")}${nav}${body}${detail ? more("fitness", tab === "long" ? "Heart rate drift, run by run" : "What this shows", detail) : ""}</section>`;
+}
+
+// -- still to come: what there isn't enough for yet ---------------------------------------------------------------------
+
+function coming(rows) {
+  return `<section class="card pad stack pg-card" id="pg-coming"><div class="stack-tight">${kicker(C.COMING_TITLE)}<span class="meta">${esc(C.COMING_NOTE)}</span></div>
+    <div>${rows.map((c) => `<div class="pg-record pg-soon" data-coming="${esc(c.key)}"><span class="strong">${esc(c.title)}</span><span class="meta">${t(c.text)}</span>
+      ${c.dots ? `<span class="pg-dots"><span aria-hidden="true">${Array.from({ length: c.dots.need }, (_, n) => `<i class="${n < c.dots.have ? "on" : ""}"></i>`).join("")}</span><span class="meta">${esc(c.dots.words)}</span></span>` : ""}</div>`).join("")}</div></section>`;
 }
 
 // -- training load and records ------------------------------------------------------------------------------------------

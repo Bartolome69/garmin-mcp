@@ -3022,7 +3022,7 @@ PWA_EVENTS: dict[str, dict[str, Any]] = {
     # each a yes or no, and the tab as one of three words. Never a pace, a heart rate, a distance or a race's name.
     "progress_seen": {"action": ("shown", "fitness_tab"), "tab": ("easy", "quality", "long"),
                       **{f"has_{s}": bool for s in ("confidence", "estimate", "plan", "tiles", "recap", "volume", "fitness",
-                                                    "strength", "training", "records")}},
+                                                    "strength", "training", "records", "coming")}},
     # Dec 7: backing Daash. The You row's sheet opened, and a tap on either option; known words only.
     "support_prompt_shown": {"placement": ("you",)},
     "support_link_clicked": {"type": ("beer", "monthly"), "placement": ("you", "watch_send")},

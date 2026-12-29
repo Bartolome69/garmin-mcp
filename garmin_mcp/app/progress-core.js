@@ -918,7 +918,7 @@ function distanceWords(km) {
 
 // -- mobile/src/features/progress/model.ts
 "features/progress/model"(exports) {
-exports.addWeeks = exports.weekStartLabel = exports.recordWhen = exports.RECORDS_TITLE = exports.volumeKey = exports.LOAD_NOTE = exports.volumeNote = exports.CONSISTENCY = exports.RAMP = exports.VOLUME_WEEKS = exports.peakKmWords = exports.lastWeekLabel = exports.DRIFT_NOTE = exports.QUALITY_NOTE = exports.EASY_SHARE_TARGET = exports.fitnessTabs = exports.FITNESS_TABS = exports.plausibleFinish = exports.paceText = exports.km1 = exports.monthOf = exports.NOT_ENOUGH = exports.PROBLEMS = exports.EMPTY_WORDS = exports.raceKmOf = exports.distanceWords = void 0;
+exports.addWeeks = exports.weekStartLabel = exports.recordWhen = exports.RECORDS_TITLE = exports.volumeKey = exports.LOAD_NOTE = exports.volumeNote = exports.CONSISTENCY = exports.RAMP = exports.VOLUME_WEEKS = exports.peakKmWords = exports.lastWeekLabel = exports.DRIFT_NOTE = exports.QUALITY_NOTE = exports.EASY_SHARE_TARGET = exports.fitnessTabs = exports.FITNESS_TABS = exports.plausibleFinish = exports.comingSpoken = exports.COMING_NOTE = exports.COMING_TITLE = exports.paceText = exports.km1 = exports.monthOf = exports.NOT_ENOUGH = exports.PROBLEMS = exports.EMPTY_WORDS = exports.raceKmOf = exports.distanceWords = void 0;
 exports.buildProgress = buildProgress;
 exports.sectionsSeen = sectionsSeen;
 exports.goalBarSpoken = goalBarSpoken;
@@ -1013,6 +1013,7 @@ function buildProgress(i) {
         plan: m ? stripOf(m) : null,
         load: loadOf(plan),
         records: extras?.records ?? [],
+        coming: comingOf(extras?.coming, runs, today),
         empty: false,
     };
     vm.empty = !vm.problem && !vm.estimate && !vm.tiles.length && !vm.fitness && !vm.volume && !vm.load && !vm.records.length;
@@ -1023,9 +1024,46 @@ function sectionsSeen(vm, also) {
     return {
         has_confidence: also.confidence, has_estimate: !also.confidence && !!vm.estimate, has_plan: !!vm.plan, has_tiles: vm.tiles.length > 0,
         has_recap: !!vm.recap, has_volume: !!vm.volume, has_fitness: !!vm.fitness, has_strength: also.strength, has_training: !!vm.load,
-        has_records: vm.records.length > 0,
+        has_records: vm.records.length > 0, has_coming: vm.coming.length > 0,
     };
 }
+// -- still to come --------------------------------------------------------------------------------------------------
+exports.COMING_TITLE = 'Still to come';
+exports.COMING_NOTE = 'These appear once there’s enough to go on.';
+const COMING = {
+    easy: (c) => (c.why === 'heart_rate'
+        ? { title: 'Easy pace', text: 'Whether your easy runs are getting quicker at the same heart rate. Needs runs recorded with heart rate.', of: null }
+        : { title: 'Easy pace', text: 'Whether your easy runs are getting quicker at the same heart rate. Counts easy runs of 3 km or more.', of: 'weeks' }),
+    long: () => ({ title: 'Long runs', text: 'Your longest run, week by week.', of: 'weeks' }),
+    quality: () => ({ title: 'Quality', text: 'Your pace and heart rate in the reps. Open a tempo or interval session after you run it to add it.', of: 'sessions of one kind' }),
+    recap: (c) => ({ title: 'Month recap', text: `${c.month} in a sentence, from ${(0, format_1.shortDate)(c.from)}.`, of: c.have < c.need ? `runs in ${c.month}` : null }),
+};
+/** What the server says is still to fill, in words; and the averages (tiles.ts), which wait for runs in finished weeks. */
+function comingOf(rows, runs, today) {
+    if (!Array.isArray(rows))
+        return [];
+    const out = [];
+    const line = (key, title, text, have, need, of) => out.push({ key, title, text, dots: of ? { have: Math.min(have, need), need, words: `${Math.min(have, need)} of ${need} ${of}` } : null });
+    if (!(0, tiles_1.avgRun)(runs, today)) {
+        // The four weeks the averages will read from next Monday on, this one finished.
+        const monday = (0, today_1.mondayOf)(today), from = (0, format_1.addDays)(monday, -21);
+        const have = runs.filter((r) => (0, volume_1.hasDate)(r) && r.date >= from && r.date <= today).length;
+        const text = 'Your average run, hard sessions and the long run’s share of the week.';
+        if (have < tiles_1.MIN_RUNS)
+            line('averages', 'Averages', text, have, tiles_1.MIN_RUNS, 'runs');
+        else
+            line('averages', 'Averages', `${text} From Monday, when this week is finished.`, have, tiles_1.MIN_RUNS, null);
+    }
+    for (const c of rows) {
+        if (!COMING[c.key] || (c.key === 'recap' && !(c.month && c.from)))
+            continue;
+        const { title, text, of } = COMING[c.key](c);
+        line(c.key, title, text, c.have, c.need, of);
+    }
+    return out;
+}
+const comingSpoken = (c) => `${c.title}. ${c.text}${c.dots ? ` ${c.dots.words} so far.` : ''}`;
+exports.comingSpoken = comingSpoken;
 // -- race estimate --------------------------------------------------------------------------------------------------
 function estimateOf(plan, m, extras, before) {
     const summary = plan?.plan ?? null;
@@ -1766,6 +1804,9 @@ export const CHART_HEIGHT = use("features/plan/blockModel").CHART_HEIGHT;
 export const chartSpoken = use("features/plan/blockModel").chartSpoken;
 export const chartTop = use("ui/chart/scale").chartTop;
 export const coachNote = use("features/plan/blockModel").coachNote;
+export const COMING_NOTE = use("features/progress/model").COMING_NOTE;
+export const COMING_TITLE = use("features/progress/model").COMING_TITLE;
+export const comingSpoken = use("features/progress/model").comingSpoken;
 export const CONSISTENCY = use("features/progress/model").CONSISTENCY;
 export const consistencyLine = use("features/progress/model").consistencyLine;
 export const datable = use("features/progress/volume").datable;

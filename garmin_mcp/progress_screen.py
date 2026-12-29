@@ -15,6 +15,8 @@ mobile/src/features/progress/model.ts: the native app runs it, and the web app r
     records   the most of the last 12 weeks. Never called a personal best: 12 weeks can't say so.
     recap     last month in a sentence.
     backfill  only when runs were imported.
+    coming    what isn't there yet for want of runs, with how far along it is ("2 of 4 weeks"). Left out when the runs
+              couldn't be read, and for a section the runner's own running will never fill.
 
 Not sent: `raceEstimate` (goal confidence is the estimate, from its own endpoint) and `bestSession` (easy, tempo
 and interval paces aren't one scale, and Daash has nothing that ranks one session above another).
@@ -98,17 +100,21 @@ def _run(a: Mapping[str, Any], today: date) -> dict[str, Any] | None:
 
 # -- easy --------------------------------------------------------------------------------------------------------------
 
-def easy(runs: Sequence[Mapping[str, Any]], today: date) -> dict[str, Any] | None:
-    """Easy pace week by week, at the runner's own median easy heart rate: what tiles.ts calls pace per heartbeat,
-    turned back into a pace. Trail runs are left out: their pace is the hill's."""
+def _easy_weeks(runs: Sequence[Mapping[str, Any]]) -> tuple[int, dict[date, list[Mapping[str, Any]]]]:
+    """The runner's median easy heart rate, and the easy runs near it by week. Trail runs are left out: their pace is the hill's."""
     found = [r for r in runs if r["type"] == "easy" and not r["trail"] and r["hr"] and r["seconds"] and r["km"] >= EASY_KM]
-    if not found:
-        return None
-    ref = round(median(r["hr"] for r in found))
+    ref = round(median(r["hr"] for r in found)) if found else 0
     weeks: dict[date, list[Mapping[str, Any]]] = {}
     for r in found:
         if abs(r["hr"] - ref) <= EASY_HR_SPREAD:
             weeks.setdefault(r["week"], []).append(r)
+    return ref, weeks
+
+
+def easy(runs: Sequence[Mapping[str, Any]], today: date) -> dict[str, Any] | None:
+    """Easy pace week by week, at the runner's own median easy heart rate: what tiles.ts calls pace per heartbeat,
+    turned back into a pace."""
+    ref, weeks = _easy_weeks(runs)
     if len(weeks) < EASY_WEEKS:
         return None
     points = []
@@ -168,15 +174,21 @@ def _reps_point(run: Mapping[str, Any], facts: Mapping[str, Any]) -> tuple[str, 
     return ("short", "Short", point) if short else ("intervals", "Longer", point)
 
 
-def quality(runs: Sequence[Mapping[str, Any]], facts: Mapping[str, Mapping[str, Any]]) -> dict[str, Any] | None:
-    """Rep pace and heart rate, one point a session, by kind. A session with no reps in its laps gives no point:
-    its whole-run average, warm-up and all, is not a rep."""
+def _rep_kinds(runs: Sequence[Mapping[str, Any]], facts: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Every session with reps, by kind, oldest first. A session with no reps in its laps gives no point: its whole-run
+    average, warm-up and all, is not a rep."""
     kinds: dict[str, dict[str, Any]] = {}
     for r in sorted(runs, key=lambda r: r["day"]):
         found = _reps_point(r, facts[r["id"]]) if r["type"] in ("tempo", "intervals") and r["id"] in facts else None
         if found:
             key, label, point = found
             kinds.setdefault(key, {"key": key, "label": label, "points": []})["points"].append(point)
+    return kinds
+
+
+def quality(runs: Sequence[Mapping[str, Any]], facts: Mapping[str, Mapping[str, Any]]) -> dict[str, Any] | None:
+    """Rep pace and heart rate, one point a session, by kind."""
+    kinds = _rep_kinds(runs, facts)
     kept = [kinds[k] for k in ("threshold", "intervals", "short") if k in kinds and len(kinds[k]["points"]) >= QUALITY_POINTS]
     return {"kinds": kept} if kept else None
 
@@ -293,6 +305,10 @@ def _month_before(first: date) -> date:
     return (first - timedelta(days=1)).replace(day=1)
 
 
+def _month_after(first: date) -> date:
+    return (first + timedelta(days=31)).replace(day=1)
+
+
 def recap(runs: Sequence[Mapping[str, Any]], today: date) -> dict[str, str] | None:
     """The last finished month in a sentence, against the month before when that one is all there too."""
     end = today.replace(day=1)
@@ -316,6 +332,35 @@ def recap(runs: Sequence[Mapping[str, Any]], today: date) -> dict[str, str] | No
         text += (f" About the same as {name}." if abs(change) < SAME_MONTH
                  else f" {round(abs(km - earlier))} km {'more' if change > 0 else 'less'} than {name}.")
     return {"month": MONTHS_LONG[start.month - 1], "text": text}
+
+
+def coming(runs: Sequence[Mapping[str, Any]], every: Sequence[Mapping[str, Any]], facts: Mapping[str, Mapping[str, Any]],
+           shown: Mapping[str, Any], plan: Any, today: date, keeps_laps: bool) -> list[dict[str, Any]]:
+    """The sections still to fill, and how far along each is, for the app to word: {key, have, need}. `shown` is what
+    did fill. A section waiting on something other than running more says what (`why`), or isn't promised."""
+    fitness, out = shown.get("fitness") or {}, []
+    weeks_run = {r["week"] for r in runs}
+    if not fitness.get("easy"):
+        slow = [r for r in runs if r["type"] == "easy" and r["km"] >= EASY_KM]
+        no_hr = len(slow) >= 3 and not any(r["hr"] for r in slow)
+        out.append({"key": "easy", "have": len(_easy_weeks(runs)[1]), "need": EASY_WEEKS, **({"why": "heart_rate"} if no_hr else {})})
+    if not fitness.get("long"):
+        out.append({"key": "long", "have": len(weeks_run), "need": 2})
+    # Reps come from laps kept when a session is opened. An account whose laps aren't kept can't count up to three, and
+    # someone who runs every week, never hard and with nothing hard planned, isn't waiting for this one.
+    hard = ("tempo", "intervals")
+    does = any(r["type"] in hard for r in runs) or any(s.get("type") in hard for s in getattr(plan, "sessions", None) or [])
+    if not fitness.get("quality") and keeps_laps and (does or len(weeks_run) < EASY_WEEKS):
+        most = max((len(k["points"]) for k in _rep_kinds(runs, facts).values()), default=0)
+        out.append({"key": "quality", "have": most, "need": QUALITY_POINTS})
+    if not shown.get("recap"):
+        first = today.replace(day=1)
+        begun = min((r["day"] for r in every), default=today)
+        if begun > first + timedelta(days=RECAP_LATE_DAYS - 1):     # too late into this month to speak for it
+            first = _month_after(first)
+        out.append({"key": "recap", "have": min(RECAP_RUNS, sum(1 for r in every if r["day"] >= first)), "need": RECAP_RUNS,
+                    "month": MONTHS_LONG[first.month - 1], "from": _month_after(first).isoformat()})
+    return out
 
 
 def backfill(runs: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
@@ -346,12 +391,14 @@ def sections(activities: Sequence[Mapping[str, Any]], plan: Any, today: date, ow
         "quality": _section("quality", lambda: quality(recent, facts)),
         "long": _section("long", lambda: long_runs(recent, facts, plan, today)),
     }.items() if v}
-    return {k: v for k, v in {
+    out = {k: v for k, v in {
         "fitness": fitness,
         "records": _section("records", lambda: records(recent, today)),
         "recap": _section("recap", lambda: recap(every, today)),
         "backfill": _section("backfill", lambda: backfill(recent)),
     }.items() if v}
+    waiting = _section("coming", lambda: coming(recent, every, facts, out, plan, today, owner is not None))
+    return {**out, "coming": waiting} if waiting else out
 
 
 def _as_listed(a: Mapping[str, Any]) -> dict[str, Any]:
@@ -397,6 +444,8 @@ async def payload(today: date, coach: bool = False) -> dict[str, Any]:
     runs = [a for a in listed if _section("run", functools.partial(_run, a, today))]
     owner = server_mod.session_mod.current_session().owner if server_mod._saves() else None
     extras = await asyncio.to_thread(sections, runs, plan, today, owner)
+    if isinstance(activities, BaseException):
+        extras.pop("coming", None)      # runs that couldn't be read aren't runs still to be run
     first = (today - timedelta(weeks=WEEKS)).isoformat()
     # The sections ride on the plan answer, where the app's model types them; with no plan answer, on an empty one.
     empty = {"today": today.isoformat(), "currentWeek": native._monday(today).isoformat(), "weeks": [], "block": None,

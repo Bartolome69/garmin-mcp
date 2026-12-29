@@ -39,7 +39,7 @@ const DISTANCES = ['5k', '10k', 'half', 'marathon', 'ultra', 'other'] as const;
 const EXTRA: Partial<Record<EventName, Record<string, Rule>>> = {
   progress_seen: {
     tab: ['easy', 'quality', 'long'], has_confidence: 'boolean', has_estimate: 'boolean', has_plan: 'boolean', has_tiles: 'boolean', has_recap: 'boolean',
-    has_volume: 'boolean', has_fitness: 'boolean', has_strength: 'boolean', has_training: 'boolean', has_records: 'boolean',
+    has_volume: 'boolean', has_fitness: 'boolean', has_strength: 'boolean', has_training: 'boolean', has_records: 'boolean', has_coming: 'boolean',
   },
   build_step: {
     days: 'small', races: 'small', style: ['steady', 'balanced', 'faster', 'pick'], amount: ['keep', 'build', 'more'], gentle: YES_NO, open: YES_NO, typed: YES_NO,

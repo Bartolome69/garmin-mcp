@@ -183,8 +183,23 @@ def new_runner() -> None:
     x = sections(rows)
     check("three runs: no fitness trend, no recap", "easy" not in x.get("fitness", {}) and "recap" not in x, x)
     check("and their longest run is still theirs", x["records"][0] == {"title": "Longest run", "date": rows[2]["startTimeLocal"][:10], "value": "6 km"}, x)
-    check("one run: nothing at all", sections(rows[:1]) == {}, sections(rows[:1]))
-    check("no runs: nothing at all", sections([]) == {})
+    check("one run: nothing but what is still to come", set(sections(rows[:1])) == {"coming"}, sections(rows[:1]))
+    soon = {c["key"]: c for c in x["coming"]}
+    check("and what is still to come says how far along it is", soon["easy"] == {"key": "easy", "have": 2, "need": 4}
+          and soon["quality"] == {"key": "quality", "have": 0, "need": 3}
+          and soon["recap"] == {"key": "recap", "have": 0, "need": 3, "month": "January", "from": "2027-02-01"} and "long" not in soon, soon)
+    early = {c["key"]: c for c in sections([run(date(2026, 12, d), 6, 380, 150) for d in (5, 9)])["coming"]}
+    check("running since the first week of this month: this month is the one that will be told",
+          early["recap"] == {"key": "recap", "have": 2, "need": 3, "month": "December", "from": "2027-01-01"}, early)
+    weekly = [run(MONDAY - timedelta(weeks=i), 8, 380, 150) for i in range(12)]
+    check("someone who runs every week and never hard isn't told to wait for reps", "coming" not in sections(weekly), sections(weekly).get("coming"))
+    tempo = [*weekly, run(TODAY, 8, 300, 165, "Tempo")]
+    held({tempo[-1]["activityId"]: reps(3, 2, 250, 168)})
+    check("one tempo session opened is one of three", sections(tempo)["coming"] == [{"key": "quality", "have": 1, "need": 3}], sections(tempo).get("coming"))
+    check("an account whose laps aren't kept isn't promised reps", "coming" not in progress_screen.sections(tempo, None, TODAY, None))
+    held({})
+    none = sections([])
+    check("no runs: every section still to come, none of it done", set(none) == {"coming"} and all(c["have"] == 0 for c in none["coming"]), none)
     late = [run(date(2026, 11, d), 8, 360) for d in range(18, 30, 2)]
     check("a history that begins half way into last month doesn't speak for the month", "recap" not in sections(late))
     joined = [run(date(2026, 11, d), 8, 360) for d in range(2, 30, 3)]
@@ -197,6 +212,7 @@ def no_heart_rate() -> None:
     x = sections(history(hr=False))
     check("no heart rate: no easy trend, and the long runs, records and recap stay",
           set(x["fitness"]) == {"long"} and x["records"] and x["recap"], x)
+    check("and the easy trend says it is waiting for heart rate, not for more runs", x["coming"][0] == {"key": "easy", "have": 0, "need": 4, "why": "heart_rate"}, x["coming"])
 
 
 def intervals_icu() -> None:
@@ -217,7 +233,7 @@ def official_garmin() -> None:
                                             "startTimeOffsetInSeconds": 0, "durationInSeconds": 2400, "distanceInMeters": 7000,
                                             "averageHeartRateInBeatsPerMinute": 146}) for n in range(1, 6)]
     x = sections(sent)
-    check("Garmin's official route, days after joining: records only, no trend and no recap", list(x) == ["fitness", "records"] or list(x) == ["records"], x)
+    check("Garmin's official route, days after joining: records only, no trend and no recap", set(x) - {"fitness"} == {"records", "coming"}, x)
     past = [official_data.connect_activity({"activityId": official_data.IMPORTED_IDS + at(TODAY - timedelta(days=d)), "activityType": "running",
                                             "activityName": "Run", "startTimeInSeconds": at(TODAY - timedelta(days=d)), "durationInSeconds": 2400,
                                             "distanceInMeters": 7000}) for d in range(10, 40, 3)]
@@ -298,7 +314,7 @@ async def answers() -> None:
           and y["plan"]["progress"]["fitness"]["long"]["byDate"], y.get("missing"))
     native._plan, native._activities = good_plan, fails(RuntimeError("timeout"))
     y = await progress_screen.payload(TODAY)
-    check("the runs failing leaves the plan, and says so", y["missing"] == ["runs"] and y["runs"] == [] and y["plan"]["trends"] == view["trends"], y)
+    check("the runs failing leaves the plan, and says so", y["missing"] == ["runs"] and "coming" not in y["plan"]["progress"] and y["runs"] == [] and y["plan"]["trends"] == view["trends"], y)
     native._plan = fails(RuntimeError("timeout"))
     for name, exc in (("both failing is Garmin not answering", native.GarminFailed), ("a sign-in that ended is said, not hidden", native.Reconnect)):
         if exc is native.Reconnect:

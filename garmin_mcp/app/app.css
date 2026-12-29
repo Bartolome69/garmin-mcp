@@ -1453,6 +1453,8 @@ body.desk.st-has-bar .toast { bottom: 28px; }
 .pg-row .meta { width: 56px; }
 .pg-record { padding: 12px 0; }
 .pg-record + .pg-record { border-top: 1px solid var(--hairline); }
+.pg-soon { flex-direction: column; align-items: flex-start; gap: 4px; }
+.pg-soon .pg-dots > span[aria-hidden] { display: flex; gap: 6px; }
 .pg-record:last-child { padding-bottom: 0; } .pg-record:first-child { padding-top: 0; }
 .pg-chart { width: 100%; min-width: 0; overflow: hidden; }
 .pg-chart[data-chart="volume"] { cursor: pointer; }
