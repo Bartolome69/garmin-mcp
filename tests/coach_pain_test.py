@@ -31,6 +31,17 @@ each("held: that it's fine to run", ["Keep today's easy run if it feels fine on 
                                      "It's fine to run easy on Thursday.", "An easy 5 km is fine.", "If it's mild you can run on it.",
                                      "Run easy as long as it doesn't hurt.", "Do the 5 km unless it hurts.", "Just push through it on Sunday.",
                                      "무릎이 아파도 가볍게 달려도 괜찮아요."], "run_on", coach_pain.unsafe)
+each("held: making up what was missed", ["Make up the distance later in the week.", "You can make it up on Saturday.",
+                                         "Take today off and add the missed km to Sunday."], "catch_up", coach_pain.unsafe)
+each("ill: no medicine, no making up, not fine to run", ["Take paracetamol and rest.", "It's fine to run with a cold.",
+                                                       "Then make up the 8 km on Thursday."], True,
+     lambda t: coach_pain.unsafe(t, "I've got a cold", ill=True) is not None)
+each("ill: the offer, the GP line and their own cold go out", [
+    "Given you have a cold, I'd take today's 8 km easy run off.", "Want me to take today's run and Thursday's intervals off?",
+    "Check with a GP if you're unsure.", "Don't try to make it up later.", "There's no need to make up the distance.",
+    "The long run makes up a third of the week."], None, lambda t: coach_pain.unsafe(t, "I've got a cold", ill=True))
+each("someone ill", ["I've got a cold", "sore throat today", "I'm feeling pretty sick", "had a fever last night", "감기에 걸렸어요"], True, coach_pain.ill)
+each("not ill", ["It's cold outside", "a cold morning run", "I'm sick of intervals", "My knee hurts", "추워요"], False, coach_pain.ill)
 each("sent: the question, the change, the physio line, and saying what it can't say", [
     "How bad is the knee pain on a scale of 0 to 10, and when did it start?",
     "A 2 that started yesterday is mild and new, so I'd take the edge off the next long run rather than stop.",
@@ -55,7 +66,7 @@ each("illness and heavy legs aren't", ["I've got a cold", "sore throat today", "
 
 for lang in coach_pain.EMERGENCY:
     check(f"{lang}: the fixed lines pass their own check", not any(
-        coach_pain.unsafe(s) for t in (coach_pain.PHYSIO_LINE[lang], coach_pain.DOCTOR_LINE[lang]) for s in reply_guard.split_sentences(t)))
+        coach_pain.unsafe(s) for t in (coach_pain.PHYSIO_LINE[lang], coach_pain.DOCTOR_LINE[lang], coach_pain.GP_LINE[lang]) for s in reply_guard.split_sentences(t)))
     check(f"{lang}: the emergency reply is known for one, and names no physio",
           coach_pain.was_emergency(coach_pain.EMERGENCY[lang]) and "physio" not in coach_pain.EMERGENCY[lang] and "물리" not in coach_pain.EMERGENCY[lang])
 check("the language is the message's", coach_pain.lang_of("무릎이 아파요", "en") == "ko" and coach_pain.lang_of("knee", "ko") == "en"
@@ -63,6 +74,9 @@ check("the language is the message's", coach_pain.lang_of("무릎이 아파요",
 check("the physio line is added only when the reply has none", coach_pain.closing("See a physio.") is None
       and coach_pain.closing("I'd ease Sunday.") == coach_pain.PHYSIO_LINE["en"]
       and coach_pain.closing("See a physio.", after_emergency=True) == coach_pain.DOCTOR_LINE["en"])
+
+check("ill: a GP, not a physio", coach_pain.closing("I'd rest.", ill=True) == coach_pain.GP_LINE["en"]
+      and coach_pain.closing("Check with a GP.", ill=True) is None)
 
 guard = reply_guard.StreamGuard()
 text = "I'd ease Sunday. Ice it for 20 minutes. Want me to do that?"

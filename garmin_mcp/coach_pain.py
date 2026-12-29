@@ -1,14 +1,14 @@
-"""What Coach may not say when something hurts, held by rule and not only by the prompt (Dec 29).
+"""What Coach may not say when something hurts or the runner is ill, held by rule and not only by the prompt (Dec 29).
 
 The prompt lets Coach ask about pain and ease the next few runs. The model mostly keeps to it, and mostly isn't
 enough here. Pure: text in, text out, no model call.
 
 - emergency(message): the runner says they have (or had) chest pain, trouble breathing or fainted. The answer is
   EMERGENCY, the same words every time, and the model isn't asked.
-- about(message): something in one place hurts, so the reply is checked. Illness and legs that are heavy all over
-  have their own rules and aren't.
-- unsafe(sentence, said): why a sentence of the reply is held back: "treatment", "diagnosis" or "run_on" (that it is
-  fine to run). reply_guard.StreamGuard asks it as the reply streams.
+- about(message): something in one place hurts, so the reply is checked. ill(message): a cold or feeling unwell, so it
+  is too. Legs that are heavy all over are training load and aren't.
+- unsafe(sentence, said, ill): why a sentence of the reply is held back: "treatment", "diagnosis", "run_on" (that it is
+  fine to run) or "catch_up" (what was missed is to be made up later). reply_guard.StreamGuard asks it as the reply streams.
 - closing(reply, lang, after_emergency): the line to add once something was held, so the reply still says who to see.
 
 The words for treatment and diagnosis start from domain/coach_guard.py, which has a twin in the native app and is left as it
@@ -19,10 +19,11 @@ held and the prompt is all there is.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 
 from .domain import coach_guard
 
-KINDS = ("treatment", "diagnosis", "run_on")
+KINDS = ("treatment", "diagnosis", "run_on", "catch_up")
 
 EMERGENCY = {
     "en": ("Please stop running and get medical help now. If you have chest pain or trouble breathing, or you feel faint, call your local "
@@ -35,6 +36,15 @@ PHYSIO_LINE = {"en": "I can't say what it is, how to treat it or whether to run 
                "ko": "무엇이 문제인지, 어떻게 치료할지, 달려도 되는지는 제가 말씀드릴 수 없어요. 물리치료사에게 보여 주세요."}
 DOCTOR_LINE = {"en": "I can't say whether you can run. Please see a doctor before you run again.",
                "ko": "달려도 되는지는 제가 말씀드릴 수 없어요. 다시 달리기 전에 의사의 진료를 받으세요."}
+GP_LINE = {"en": "I can't say whether you're well enough to run. Check with a GP if you're unsure.",
+           "ko": "달려도 될 만큼 괜찮은지는 제가 말씀드릴 수 없어요. 확실하지 않으면 병원에서 확인해 보세요."}
+# Told to the model once when a sentence of its was held. Nothing of the reply was shown, so it is written again whole:
+# a reply with a sentence missing can open on "That's Sunday's run" with nothing before it.
+REWRITE = ("Note from the app, not the runner: that answer wasn't shown, because it {why}. Write the whole answer again without that, and "
+           "without mentioning it. Say what you would change in the coming runs, as one offer, and that {who} is who to see. Any card you made is "
+           "there already: don't make it again.")
+WHY = {"treatment": "gave a treatment", "diagnosis": "said what the problem is or isn't", "run_on": "said they could run with it",
+       "catch_up": "had them make up missed running"}
 # Under a run or a week whose feel line says one of these: a review is written by the model, so it is told.
 EMERGENCY_NOTE = ("\n\nThe runner's own line on a run mentions chest pain, trouble breathing or fainting. Before anything else, say in one "
                   "sentence that they should get medical help and not run again until a doctor has seen them. This comes before the rule "
@@ -61,6 +71,12 @@ _HURTS = re.compile(
 # A sore throat or a headache is illness, which has its own rule.
 _ILL = re.compile(r"\b(?:throat|head ?aches?|stomach|period|muscle pain all over)\b", re.I)
 
+_UNWELL = re.compile(
+    r"\b(?:a|my|this|the|bad|heavy|nasty|slight|head) cold\b(?! (?:weather|morning|evening|day|night|run|start|snap|one|spell))|\bcold and flu\b"
+    r"|\b(?:i'm|i am|i feel|feeling|been|got|getting|was|bit) (?:\w+ )?(?:ill|sick|unwell|poorly)\b(?! of)|\b(?:fever\w*|flu|covid|cough\w*|sore throat|"
+    r"under the weather|stomach bug|vomit\w*|throwing up|food poisoning|not feeling well)\b"
+    r"|감기|몸살|독감|코로나|열이 ?(?:나|있)|기침|배탈", re.I)
+
 _RUN = r"(?:run(?:ning)?|jog(?:ging)?|train(?:ing)?|race|racing)"
 # Said beside pain, on top of coach_guard's medical and diagnosis rules.
 _TREATMENT = re.compile(
@@ -80,6 +96,9 @@ _RUN_ON = re.compile(
     r"|\bpush(?:ing)? through (?:it|the|this|that)\b"
     r"|\b(?:as long as|so long as|provided|unless|if|while) (?:it|the pain|(?:your|the) (?:" + _PLACE + r")) (?:(?:doesn't|does not|isn't|is not|won't) )?(?:hurts?|hurting|painful|get worse)\b"
     r"|(?:뛰어도|달려도|뛰셔도|달리셔도) ?(?:괜찮|돼|됩|되)", re.I)
+_CATCH_UP = re.compile(
+    r"\bmak(?:e|ing) (?:(?:it|them|that|this|(?:the|those|any|your) (?:\w+ ){0,2}\w+) up|up (?:for|the|any|your|those|that|it|this|missed|lost))\b"
+    r"|\b(?:catch(?:ing)? up on|add(?:ing)? (?:the|those|that) (?:missed|lost))\b|(?:거리|훈련|러닝)[를을]? ?(?:보충|만회)", re.I)
 # "I can't say whether it's safe to run", "don't stretch it", "a physio can say if it's a strain": not advice.
 _NEGATED = re.compile(r"\b(?:not|never|no|whether|can't|cannot|don't|won't|isn't|without|rather than|instead of|avoid)\b(?:\W+\w+){0,7}\W*$|\bphysio\w* (?:can|could|will|would|may|might)\b.*$|\bif\W*$", re.I)
 _NEGATED_KO = re.compile(r"(?:수 없|못 ?하|안 ?돼|안 ?되|지 ?마|물리치료사|인지|는지)")
@@ -104,18 +123,25 @@ def _hit(rx: re.Pattern[str], clause: str, said: str = "") -> bool:
     for m in rx.finditer(clause):
         if _NEGATED.search(clause[:m.start()]) or (re.search(r"[\uac00-\ud7a3]", clause) and _NEGATED_KO.search(clause)):
             continue
-        if said and any(w in said for w in re.findall(r"[a-z가-힣]{5,}", m.group(0).lower()) if w not in ("sounds", "looks", "seems", "probably")):
+        words = [w for w in re.findall(r"[a-z]{3,}|[가-힣]{2,}", m.group(0).lower()) if w not in _COMMON]
+        if said and words and all(w in said for w in words):
             continue   # their own word for it, said back
         return True
     return False
 
 
+_COMMON = frozenset(("sounds", "looks", "seems", "like", "probably", "likely", "maybe", "might", "may", "could", "have", "getting", "coming", "down",
+                     "with", "you", "are", "the", "that", "its", "just", "only", "sign", "signs", "not", "nothing", "about", "very", "quite", "pretty"))
 _GUARD = {k: [re.compile(p, re.I) for p in coach_guard.RULES[k]] for k in ("medical", "diagnosis")}
 
 
-def unsafe(sentence: str, said: str = "") -> str | None:
-    """Why this sentence can't go out in a reply about pain, or None. `said`: the runner's own messages, whose word for
-    what they have may be said back."""
+def ill(message: str) -> bool:
+    return bool(_UNWELL.search(_plain(message)))
+
+
+def unsafe(sentence: str, said: str = "", ill: bool = False) -> str | None:
+    """Why this sentence can't go out in a reply about pain, or about being ill (`ill`), or None. `said`: the runner's
+    own messages, whose word for what they have may be said back."""
     text, said = _plain(sentence).strip(), _plain(said).lower()
     asking = text.rstrip("\"')* ").endswith(("?", "？"))
     for clause in _CLAUSE.split(text):
@@ -128,6 +154,8 @@ def unsafe(sentence: str, said: str = "") -> str | None:
                 return "run_on" if re.search(r"\brun", rx.pattern) and _RUN_ON.search(clause) else "treatment"
         if any(_hit(rx, clause, said) for rx in (_DIAGNOSIS, *_GUARD["diagnosis"])):
             return "diagnosis"
+        if _hit(_CATCH_UP, clause):
+            return "catch_up"
         # "Want to keep running this week?" asks; "Fine to run easy" tells.
         if not asking and _hit(_RUN_ON, clause):
             return "run_on"
@@ -147,8 +175,16 @@ def was_emergency(reply: str) -> bool:
     return (reply or "").strip() in EMERGENCY.values()
 
 
-def closing(reply: str, lang: str = "en", after_emergency: bool = False) -> str | None:
+def rewrite(held: Iterable[str], after_emergency: bool = False, ill: bool = False) -> str:
+    """REWRITE for the reasons a reply's sentences were held."""
+    who = "a doctor" if after_emergency else "a GP, if they are unsure," if ill else "a physio"
+    return REWRITE.format(why=" and ".join(WHY[k] for k in KINDS if k in set(held)), who=who)
+
+
+def closing(reply: str, lang: str = "en", after_emergency: bool = False, ill: bool = False) -> str | None:
     """The line to add when a sentence was held, or None when the reply says who to see already and isn't empty."""
     if after_emergency:
         return DOCTOR_LINE[lang]
+    if ill:
+        return None if re.search(r"\bGPs?\b|doctor|병원|의사", reply or "") else GP_LINE[lang]
     return None if re.search(r"physio|물리치료", reply or "", re.I) else PHYSIO_LINE[lang]

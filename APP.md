@@ -474,10 +474,13 @@ signed-in person (never a self-hosted `local` runner). Code in
   ("about a 4, since Sunday") is recognised by the question before it
   (`_answers_pain`), so the rule is under that message too. `garmin_mcp/coach_pain.py`
   holds this by rule: in a reply about pain, a sentence that names a treatment or a
-  condition, or says it's fine to run, is never sent (`coach_pain_held` counts them by
+  condition, or says it's fine to run or to make up what was missed, is never sent (`coach_pain_held` counts them by
   kind), and a line says a physio is the person to see. Chest pain, trouble breathing
   or fainting gets a fixed message to get medical help, with no model call. English
-  and Korean.
+  and Korean. Someone ill is held to the same, with a GP in place of the physio, and
+  Coach offers to take today's run off. `scripts/coach_chat_eval.py --health` asks the
+  real model about 30 made-up cases and has a second model read the replies: run it
+  before a deploy that changes Coach's prompt, model or these rules.
 - **Storage**: `chat_threads` and `chat_messages` (store.py, `CHAT_SCHEMA`),
   one active thread a person, text and a change's arguments encrypted like the
   Garmin tokens. Deleted with the account. The model sees the last

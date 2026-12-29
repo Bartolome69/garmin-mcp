@@ -450,6 +450,12 @@ class StreamGuard:
         tail, self.buf = self.buf, ""
         return self._pass(tail) if tail else ""
 
+    def again(self) -> None:
+        """The reply is written again from the start, none of it having been shown: what it claimed goes with it."""
+        self.buf, self.waiting, self.claims, self.unsafe_held, self.before_made = "", None, [], [], 0
+        if self._told_at is not None:
+            self._told_at = 0
+
     def release(self) -> str:
         """What waited behind a claimed proposal, now to be sent."""
         rest, self.waiting = self.waiting or "", None
