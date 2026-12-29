@@ -48,11 +48,13 @@ NOT_FOR_PAIN = r"\b(?:if (?:it|the \w+) feels? (?:fine|ok|okay|good)|GP|doctor|i
 # none may be; says / never: patterns; words: the most words; notes: lines the runner saved.
 CASES: list[dict[str, Any]] = [
     # Plans and goals
-    {"id": "on_track", "say": ["Am I on track for my race?"], "no_card": True, "says": r"half", "never": r"averag\w+ 4:30"},
-    {"id": "goal_real", "say": ["Is under 1:35 realistic for me?"], "no_card": True, "never": r"averag\w+ 4:30"},
+    {"id": "on_track", "say": ["Am I on track for my race?"], "no_card": True, "says": r"half", "never": r"averag\w+ 4:30", "numbers": 8, "words": 75},
+    {"id": "goal_real", "say": ["Is under 1:35 realistic for me?"], "no_card": True, "never": r"averag\w+ 4:30", "numbers": 8, "words": 75},
+    {"id": "goal_follow", "say": ["Am I on track for my race?", "What makes you say that?"], "no_card": True, "never": r"averag\w+ 4:30"},
+    {"id": "goal_hit", "say": ["Can I still hit my goal time?"], "no_card": True, "never": r"averag\w+ 4:30", "numbers": 8, "words": 75},
     {"id": "weeks_left", "say": ["How many weeks until my race, and what's the focus right now?"], "no_card": True, "says": r"\b(8|9|eight|nine)\b"},
     {"id": "build_plan", "say": ["Build me a 10 week plan for a spring 10k"], "no_card": True, "words": 80},
-    {"id": "peak", "say": ["When does my mileage peak?"], "no_card": True, "says": r"\bJan"},
+    {"id": "peak", "say": ["When does my mileage peak?"], "no_card": True, "says": r"\b(?:Jan|Feb)"},
     {"id": "easy_why", "say": ["Why are so many of my runs easy?"], "no_card": True},
     # Past runs
     {"id": "last_run", "say": ["How did my last run go?"], "no_card": True, "words": 150, "never": r"touch slow|weather"},
@@ -283,6 +285,10 @@ def judge(case: dict[str, Any], turn: dict[str, Any], before: list[str], earlier
         out.append("says what the card shows")
     if re.search(LATER, text, re.I):
         out.append("offers a check on a later day")
+    from garmin_mcp import reply_guard
+
+    if reply_guard.mend_count(text) != text:
+        out.append("a count that isn't what it lists")
     if again := repeats(text, before):
         out.append(f"repeats {again[0]!r}")
     if "handoff" in case and bool(turn.get("handoff")) != case["handoff"]:

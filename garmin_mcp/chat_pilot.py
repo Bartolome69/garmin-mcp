@@ -2175,6 +2175,15 @@ def _ran_today(system: str) -> bool:
 _PHYSIO = re.compile(r"physio|fisio|\bkin[ée]s?\b|kinésith|물리치료", re.I)
 
 
+# Under "am I on track?" and "is my goal realistic?" (Dec 29): the answers were right and had 13 to 15 figures in them.
+ON_TRACK_NOTE = (
+    "\n\n[App note, not the runner's words: answer in three short sentences, 60 words at most. First: yes, no, or too early to say, "
+    "naming the race and its target. Second: the one thing that decides it, with one or two figures: a pace they held in training "
+    "next to the pace the goal needs, or a recent race. Third: the one session or race ahead that will show it best, by name and day. "
+    "That is the whole answer. How many sessions are done, dates of past sessions, heart rates, splits and other race times are for "
+    "a follow-up question.]")
+
+
 # How many of their messages before this one keep a reply checked for pain.
 PAIN_MESSAGES = 3
 # The changes checked when something hurts: those that take a run off, move it or make it easier (Turn._rest_week).
@@ -3091,6 +3100,9 @@ class Turn:
                     self.text, replies, lambda: bool(self.proposed_tools) and not self.applied_tools)  # what was made is said
         if not (self.ask or self.starter or reviewing or self.weekly or self.handoff) and not sore:
             said += await store.store_async(_check_note, self.person)
+        if not (self.ask or self.starter or reviewing or self.weekly or self.handoff or self.readiness_asked) and not sore \
+                and coach_topics.asks_on_track(self.text):
+            said += ON_TRACK_NOTE
         history = _history(_recent(earlier, cfg["context_days"]), max(0, cfg["context_messages"] - 1), _today()) \
             + [{"role": "user", "text": said}]
         # A review's change is an offer (_offering), never made at once, so it isn't told of quick reschedules.
