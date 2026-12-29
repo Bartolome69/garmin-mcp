@@ -140,7 +140,8 @@ async def assemble(fx: dict[str, Any]) -> dict[str, Any]:
 
     today, held, ask = today_of(fx), held_of(fx), fx.get("ask")
     review = coach_review.build(await gather_raw(fx), today)
-    base = chat_pilot.compose(held, today)
+    # A fixed time of reading: with the clock's own, a saved answer was stale a minute after it was written, so never judged.
+    base = chat_pilot.compose(held, today, read_at="08:00")
     try:
         from garmin_mcp import coach_offers
     except ImportError:   # an older checkout (main before PR #161), so the same script can compare both
