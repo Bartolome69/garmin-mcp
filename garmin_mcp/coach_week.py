@@ -17,8 +17,8 @@ readiness, and how runs felt), and the model only writes it up. The block holds:
   training status, load ratio, never a number;
 - what's next: the coming week's sessions by day and kind, and a race in it.
 
-The answer shape and its number budget are the run review's (at most five numbers, 90 to 140
-words, plain text). It may offer one change, from coach_offers' checked list, on a Confirm card.
+The answer shape is the run review's (90 to 140 words, plain text), with a tighter number budget:
+at most five. It may offer one change, from coach_offers' checked list, on a Confirm card.
 
 Pure apart from the feel lookup, which is one SQLite read. Nothing is kept between requests.
 """

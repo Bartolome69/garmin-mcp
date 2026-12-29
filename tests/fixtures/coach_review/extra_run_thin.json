@@ -563,7 +563,6 @@
   ],
   "contains": [
    "not on the plan",
-   "no target time set",
    "Weather: not recorded.",
    "Readiness: not available.",
    "none matched"

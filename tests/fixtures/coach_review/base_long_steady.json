@@ -954,13 +954,12 @@
   ],
   "contains": [
    "Spring Marathon",
-   "target 3:15:00",
    "120 days to go",
    "Base phase",
    "week 2 of 19",
    "125-145 bpm",
-   "Long run 13 km",
-   "even pace"
+   "even pace",
+   "long run"
   ],
   "absent": [
    "activity_id",

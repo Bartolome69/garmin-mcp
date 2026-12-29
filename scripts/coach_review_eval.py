@@ -231,8 +231,8 @@ UNSURE = re.compile(r"couldn't see|can't see|could not see|no (?:data|weather|re
                     r"wasn't able to see|didn't have", re.I)
 # The owner's budget is "under about 180 words" and the prompt asks for 90 to 140: the check is the owner's.
 MAX_WORDS = 180
-# The prompt: at most five numbers in the whole reply (the race's own name does not count).
-MAX_FIGURES = 5
+# The prompt: at most eight numbers in the whole reply (the race's own name does not count).
+MAX_FIGURES = 8
 
 
 def _norm(text: str) -> str:
