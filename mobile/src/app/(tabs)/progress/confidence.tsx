@@ -7,7 +7,7 @@ import { useDb } from '../../../db/DbContext';
 import { sampleData } from '../../../data/sample';
 import { useResource, type Cached, type ResourceStore } from '../../../data/resource';
 import { ConfidenceView } from '../../../features/progress/ConfidenceView';
-import { sampleConfidence, type ConfidenceAnswer } from '../../../features/progress/confidence';
+import { sampleConfidence, type ConfidenceAnswer, type ConfidenceFeel } from '../../../features/progress/confidence';
 import { TodayEmpty } from '../../../features/today/TodayView';
 import { FailureBanner } from '../../../ui/StateViews';
 
@@ -30,11 +30,18 @@ export default function ConfidenceScreen() {
     setChanged(value);
     await store?.save(value).catch(() => {});
   };
-  if (!r.data) return <TodayEmpty error={r.error} failure={r.failure} provider={r.provider} what="goal confidence" testID="confidence" onRetry={r.refresh} />;
+  const answer = changed && changed.fetchedAt > (r.fetchedAt ?? 0) ? changed.data : r.data;
+  // Kept on the phone too, so the answer is still there when the screen is opened again without a signal.
+  const onFeel = async (said: string, why: string) => {
+    const { feel } = await postJson<{ feel: ConfidenceFeel }>('/app/api/v1/confidence/feel', { answer: said, why });
+    if (answer) await store?.save({ data: { ...answer, feel }, fetchedAt: Date.now() }).catch(() => {});
+    return feel;
+  };
+  if (!answer) return <TodayEmpty error={r.error} failure={r.failure} provider={r.provider} what="goal confidence" testID="confidence" onRetry={r.refresh} />;
   return (
     <>
       <FailureBanner failure={r.failure} provider={r.provider} onSignedIn={r.refresh} />
-      <ConfidenceView answer={changed && changed.fetchedAt > (r.fetchedAt ?? 0) ? changed.data : r.data} onTarget={onTarget} />
+      <ConfidenceView answer={answer} onTarget={onTarget} onFeel={onFeel} />
     </>
   );
 }

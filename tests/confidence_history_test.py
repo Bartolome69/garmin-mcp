@@ -153,6 +153,40 @@ def test_forgotten() -> None:
     check("deleting the account forgets both", store.confidence_note("runner-d", "weeks") is None and store.confidence_note("runner-d", "builds") is None)
 
 
+def test_feel() -> None:
+    from garmin_mcp import confidence_feel as feel
+
+    def refused(*args) -> bool:
+        try:
+            feel.save(*args)
+        except feel.FeelError:
+            return True
+        return False
+
+    got = goal_confidence.assess(**personas(TODAY)["marathon-sub3"].inputs())
+    check("nothing to answer about before an estimate is shown", refused("runner-e", "too_slow", None, TODAY))
+    history.keep_week("runner-e", history.with_week([], got, TODAY))
+    asked = feel.for_screen("runner-e", got, TODAY)
+    check("it's asked under an estimate", asked["said"] is None and [o["key"] for o in asked["options"]] == list(feel.ANSWERS))
+    check("and not without one", feel.for_screen("runner-e", {"state": "insufficient", "estimate": None}, TODAY) is None)
+    check("an answer that isn't one of them, or a long reason, is refused", refused("runner-e", "maybe", None, TODAY)
+          and refused("runner-e", "too_slow", "x" * 281, TODAY) and refused("runner-e", None, None, TODAY))
+    feel.save("runner-e", "too_slow", None, TODAY)
+    said = feel.save("runner-e", "too_slow", "  Windy\nlong run ", TODAY)
+    kept = feel._kept("runner-e")
+    check("a reason joins its answer instead of making a second", said["why"] == "Windy long run" and len(kept) == 1, kept)
+    check("it's kept beside the estimate it was about", kept[0]["seconds"] == got["estimate"]["seconds"] and kept[0]["v"] == got["version"])
+    check("it's still there on the next look", feel.for_screen("runner-e", got, TODAY + timedelta(days=10))["said"] == "too_slow")
+    check("and asked again a month on", feel.for_screen("runner-e", got, TODAY + timedelta(days=28))["said"] is None)
+    check("another race is another question", feel.for_screen("runner-e", {**got, "race": {**got["race"], "date": "2027-04-01"}}, TODAY)["said"] is None)
+    check("the estimate doesn't move", goal_confidence.assess(**personas(TODAY)["marathon-sub3"].inputs())["estimate"] == got["estimate"])
+    text = feel.report(r for p in store.confidence_people("feel") for r in feel._kept(p))
+    check("the report counts answers and gives reasons, with nobody named", "1 answer" in text and "Windy long run" in text and "runner-e" not in text
+          and "Too slow" in text, text)
+    store.forget_native("runner-e")
+    check("deleting the account forgets it", feel._kept("runner-e") == [] and store.confidence_people("feel") == [])
+
+
 def test_event() -> None:
     for name, p in personas(TODAY).items():
         got = goal_confidence.assess(**p.inputs())

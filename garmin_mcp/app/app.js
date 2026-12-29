@@ -3036,6 +3036,50 @@ function confTrend(t, goal) {
     <circle class="conf-now" cx="${x(n).toFixed(1)}" cy="${y(last.seconds).toFixed(1)}" r="4"/></svg>`;
 }
 
+// Does this estimate feel right? A tap keeps the answer; why is asked after it, and is optional.
+function confFeel(f) {
+  if (!f) return "";
+  return `<section class="card pad stack feel" style="gap:12px" id="conf-feel" aria-labelledby="conf-feel-q"><span class="strong" id="conf-feel-q">${esc(f.question)}</span>
+      <div class="pills" role="radiogroup" aria-labelledby="conf-feel-q">${f.options.map((o) => `<button type="button" class="pill feel-level" role="radio" aria-checked="${o.key === f.said}" data-conf-feel="${esc(o.key)}">${esc(o.label)}</button>`).join("")}</div>
+      ${f.said ? `<form class="stack-8" id="conf-why-form"><label class="stack-tight"><span class="field-label">${esc(f.why_label)}</span>
+        <input class="field" id="conf-why" type="text" autocomplete="off" maxlength="${Number(f.why_max)}" value="${esc(f.why || "")}"/></label>
+        <button type="submit" class="pill">Save reason</button></form>` : ""}
+      <span class="meta conf-error" id="conf-feel-said" role="alert"></span>
+      <span class="meta">${esc(f.note)}</span></section>`;
+}
+
+function wireConfFeel(d) {
+  const box = $("conf-feel");
+  if (!box) return;
+  const save = async (answer, why, thanks) => {
+    const buttons = box.querySelectorAll("button");
+    $("conf-feel-said").textContent = "";
+    buttons.forEach((b) => { b.disabled = true; });
+    try {
+      const { feel } = await api("confidence/feel", { method: "POST", body: JSON.stringify({ answer, why }) });
+      d.feel = feel;
+      cache.put("confidence", d);
+      if (!box.isConnected) return;
+      box.outerHTML = confFeel(feel);
+      wireConfFeel(d);
+      const on = document.querySelector(`[data-conf-feel="${feel.said}"]`);
+      if (on) on.focus({ preventScroll: true });
+      toast(thanks);
+    } catch (e) {
+      if (e instanceof SignedOut) return route();
+      if (!box.isConnected) return;
+      $("conf-feel-said").textContent = e.message;
+      buttons.forEach((b) => { b.disabled = false; });
+    }
+  };
+  const why = () => ($("conf-why") ? $("conf-why").value.trim() : "");
+  box.querySelectorAll("[data-conf-feel]").forEach((b) => {
+    b.onclick = () => { if (b.dataset.confFeel !== d.feel.said) save(b.dataset.confFeel, why(), "Thanks, saved."); };
+  });
+  const form = $("conf-why-form");
+  if (form) form.onsubmit = (e) => { e.preventDefault(); save(d.feel.said, why(), "Thanks, reason saved."); };
+}
+
 function confidenceView(d, from) {
   const back = from === "you" ? "#/you" : "#/plan";
   const race = d.race, e = d.estimate, goal = d.goal || {};
@@ -3081,7 +3125,7 @@ function confidenceView(d, from) {
       <div class="stack-8" style="margin-top:10px"><p class="meta">${esc(d.how)}</p>
       ${d.typical ? `<p class="meta">${esc(d.typical.line)}</p>` : ""}${d.targets_from ? `<p class="meta">${esc(d.targets_from)}</p>` : ""}
       ${(d.sources || []).length ? `<ul class="conf-sources">${d.sources.map((x) => `<li class="meta"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></li>`).join("")}</ul>` : ""}</div></details>`;
-  return `${head}${top}${changed}${actions}${factors}${trend}${history}${how}`;
+  return `${head}${top}${confFeel(d.feel)}${changed}${actions}${factors}${trend}${history}${how}`;
 }
 
 // The goal time, changed where it's judged. The answer that comes back is the new screen.
@@ -3130,6 +3174,7 @@ async function showConfidence(params) {
     $("screen").innerHTML = confidenceView(d, from);
     const change = $("conf-target");
     if (change) change.onclick = () => confTargetSheet(d, draw);
+    wireConfFeel(d);
   };
   return show("confidence", draw, (e) => failed(e.message, () => showConfidence(params)));
 }

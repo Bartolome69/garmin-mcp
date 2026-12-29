@@ -230,6 +230,18 @@ def shape_checks(client: TestClient, auth: dict) -> None:
             r = put(bad)
             check(f"{bad!r} is refused with what to write", r.status_code == 400 and len(r.json().get("error", "")) > 20, r.text[:200])
         check("a target that isn't text is refused", put(5).status_code == 400)
+        now = client.get("/app/api/v1/confidence", headers=auth).json()
+        if now.get("feel"):
+            events = len(posted("confidence_assessed"))
+            say = lambda body, base="/app/api/v1/": client.post(base + "confidence/feel", headers=auth, json=body)  # noqa: E731
+            r = say({"answer": "too_slow", "why": "Windy long run"})
+            check("whether it feels right is kept", r.status_code == 200 and r.json()["feel"]["said"] == "too_slow", r.text[:300])
+            check("and the web app shows it", client.get("/app/api/confidence", headers={**auth, "x-daash-ahead": "1"}).json()["feel"]["why"] == "Windy long run")
+            check("an answer it doesn't know is refused, on both", say({"answer": "meh"}).status_code == 400 and say({"answer": 3}, "/app/api/").status_code == 400)
+            check("without signing in there's no answer to keep", client.post("/app/api/v1/confidence/feel", json={"answer": "too_slow"}).status_code == 401)
+            check("and analytics hears nothing of it", len(posted("confidence_assessed")) == events)
+        else:
+            check("the test runner has an estimate to ask about", False, str(now)[:300])
         check("clearing it leaves the plan's own", put("").json()["race"]["target_seconds"] == before.get("target_seconds"))
     check("five weeks around this one, Monday first", [w["start"] for w in plan.get("weeks") or []] ==
           [(MONDAY + timedelta(weeks=i)).isoformat() for i in range(-1, 4)] and plan.get("currentWeek") == MONDAY.isoformat())

@@ -240,6 +240,28 @@
     }
    ]
   },
+  "feel": {
+   "question": "Does this estimate feel right?",
+   "options": [
+    {
+     "key": "too_fast",
+     "label": "Too fast"
+    },
+    {
+     "key": "about_right",
+     "label": "About right"
+    },
+    {
+     "key": "too_slow",
+     "label": "Too slow"
+    }
+   ],
+   "said": null,
+   "why": null,
+   "why_label": "What makes you say that? (optional)",
+   "why_max": 280,
+   "note": "Saved with this estimate, so I can improve how it's worked out. I may read it. It won't change your estimate."
+  },
   "import_history": null,
   "can_target": true,
   "today": "2026-10-07",
@@ -453,6 +475,28 @@
     }
    ]
   },
+  "feel": {
+   "question": "Does this estimate feel right?",
+   "options": [
+    {
+     "key": "too_fast",
+     "label": "Too fast"
+    },
+    {
+     "key": "about_right",
+     "label": "About right"
+    },
+    {
+     "key": "too_slow",
+     "label": "Too slow"
+    }
+   ],
+   "said": null,
+   "why": null,
+   "why_label": "What makes you say that? (optional)",
+   "why_max": 280,
+   "note": "Saved with this estimate, so I can improve how it's worked out. I may read it. It won't change your estimate."
+  },
   "import_history": null,
   "can_target": true,
   "today": "2026-10-07",
@@ -661,6 +705,28 @@
      "said": "4:22"
     }
    ]
+  },
+  "feel": {
+   "question": "Does this estimate feel right?",
+   "options": [
+    {
+     "key": "too_fast",
+     "label": "Too fast"
+    },
+    {
+     "key": "about_right",
+     "label": "About right"
+    },
+    {
+     "key": "too_slow",
+     "label": "Too slow"
+    }
+   ],
+   "said": null,
+   "why": null,
+   "why_label": "What makes you say that? (optional)",
+   "why_max": 280,
+   "note": "Saved with this estimate, so I can improve how it's worked out. I may read it. It won't change your estimate."
   },
   "import_history": null,
   "can_target": true,
@@ -880,6 +946,28 @@
     }
    ]
   },
+  "feel": {
+   "question": "Does this estimate feel right?",
+   "options": [
+    {
+     "key": "too_fast",
+     "label": "Too fast"
+    },
+    {
+     "key": "about_right",
+     "label": "About right"
+    },
+    {
+     "key": "too_slow",
+     "label": "Too slow"
+    }
+   ],
+   "said": null,
+   "why": null,
+   "why_label": "What makes you say that? (optional)",
+   "why_max": 280,
+   "note": "Saved with this estimate, so I can improve how it's worked out. I may read it. It won't change your estimate."
+  },
   "import_history": null,
   "can_target": true,
   "today": "2026-10-07",
@@ -1092,6 +1180,28 @@
      "said": "4:57"
     }
    ]
+  },
+  "feel": {
+   "question": "Does this estimate feel right?",
+   "options": [
+    {
+     "key": "too_fast",
+     "label": "Too fast"
+    },
+    {
+     "key": "about_right",
+     "label": "About right"
+    },
+    {
+     "key": "too_slow",
+     "label": "Too slow"
+    }
+   ],
+   "said": null,
+   "why": null,
+   "why_label": "What makes you say that? (optional)",
+   "why_max": 280,
+   "note": "Saved with this estimate, so I can improve how it's worked out. I may read it. It won't change your estimate."
   },
   "import_history": null,
   "can_target": true,
@@ -1306,6 +1416,28 @@
     }
    ]
   },
+  "feel": {
+   "question": "Does this estimate feel right?",
+   "options": [
+    {
+     "key": "too_fast",
+     "label": "Too fast"
+    },
+    {
+     "key": "about_right",
+     "label": "About right"
+    },
+    {
+     "key": "too_slow",
+     "label": "Too slow"
+    }
+   ],
+   "said": null,
+   "why": null,
+   "why_label": "What makes you say that? (optional)",
+   "why_max": 280,
+   "note": "Saved with this estimate, so I can improve how it's worked out. I may read it. It won't change your estimate."
+  },
   "import_history": null,
   "can_target": true,
   "today": "2026-10-07",
@@ -1519,6 +1651,28 @@
     }
    ]
   },
+  "feel": {
+   "question": "Does this estimate feel right?",
+   "options": [
+    {
+     "key": "too_fast",
+     "label": "Too fast"
+    },
+    {
+     "key": "about_right",
+     "label": "About right"
+    },
+    {
+     "key": "too_slow",
+     "label": "Too slow"
+    }
+   ],
+   "said": null,
+   "why": null,
+   "why_label": "What makes you say that? (optional)",
+   "why_max": 280,
+   "note": "Saved with this estimate, so I can improve how it's worked out. I may read it. It won't change your estimate."
+  },
   "import_history": null,
   "can_target": true,
   "today": "2026-10-07",
@@ -1659,6 +1813,28 @@
    "reasons": []
   },
   "trend": null,
+  "feel": {
+   "question": "Does this estimate feel right?",
+   "options": [
+    {
+     "key": "too_fast",
+     "label": "Too fast"
+    },
+    {
+     "key": "about_right",
+     "label": "About right"
+    },
+    {
+     "key": "too_slow",
+     "label": "Too slow"
+    }
+   ],
+   "said": null,
+   "why": null,
+   "why_label": "What makes you say that? (optional)",
+   "why_max": 280,
+   "note": "Saved with this estimate, so I can improve how it's worked out. I may read it. It won't change your estimate."
+  },
   "import_history": "https://example.test/history?u=demo&s=demo",
   "can_target": true,
   "today": "2026-10-07",
@@ -1871,6 +2047,28 @@
      "said": "2:51"
     }
    ]
+  },
+  "feel": {
+   "question": "Does this estimate feel right?",
+   "options": [
+    {
+     "key": "too_fast",
+     "label": "Too fast"
+    },
+    {
+     "key": "about_right",
+     "label": "About right"
+    },
+    {
+     "key": "too_slow",
+     "label": "Too slow"
+    }
+   ],
+   "said": null,
+   "why": null,
+   "why_label": "What makes you say that? (optional)",
+   "why_max": 280,
+   "note": "Saved with this estimate, so I can improve how it's worked out. I may read it. It won't change your estimate."
   },
   "import_history": null,
   "can_target": true,
@@ -2089,6 +2287,28 @@
      "said": "1:35"
     }
    ]
+  },
+  "feel": {
+   "question": "Does this estimate feel right?",
+   "options": [
+    {
+     "key": "too_fast",
+     "label": "Too fast"
+    },
+    {
+     "key": "about_right",
+     "label": "About right"
+    },
+    {
+     "key": "too_slow",
+     "label": "Too slow"
+    }
+   ],
+   "said": null,
+   "why": null,
+   "why_label": "What makes you say that? (optional)",
+   "why_max": 280,
+   "note": "Saved with this estimate, so I can improve how it's worked out. I may read it. It won't change your estimate."
   },
   "import_history": null,
   "can_target": true,
@@ -2309,6 +2529,28 @@
     }
    ]
   },
+  "feel": {
+   "question": "Does this estimate feel right?",
+   "options": [
+    {
+     "key": "too_fast",
+     "label": "Too fast"
+    },
+    {
+     "key": "about_right",
+     "label": "About right"
+    },
+    {
+     "key": "too_slow",
+     "label": "Too slow"
+    }
+   ],
+   "said": null,
+   "why": null,
+   "why_label": "What makes you say that? (optional)",
+   "why_max": 280,
+   "note": "Saved with this estimate, so I can improve how it's worked out. I may read it. It won't change your estimate."
+  },
   "import_history": null,
   "can_target": true,
   "today": "2026-10-07",
@@ -2512,6 +2754,28 @@
     }
    ]
   },
+  "feel": {
+   "question": "Does this estimate feel right?",
+   "options": [
+    {
+     "key": "too_fast",
+     "label": "Too fast"
+    },
+    {
+     "key": "about_right",
+     "label": "About right"
+    },
+    {
+     "key": "too_slow",
+     "label": "Too slow"
+    }
+   ],
+   "said": null,
+   "why": null,
+   "why_label": "What makes you say that? (optional)",
+   "why_max": 280,
+   "note": "Saved with this estimate, so I can improve how it's worked out. I may read it. It won't change your estimate."
+  },
   "import_history": null,
   "can_target": true,
   "today": "2026-10-07",
@@ -2577,6 +2841,7 @@
   },
   "change": null,
   "trend": null,
+  "feel": null,
   "import_history": null,
   "can_target": false,
   "today": "2026-10-07",
@@ -2638,6 +2903,7 @@
   "result": null,
   "change": null,
   "trend": null,
+  "feel": null,
   "import_history": null,
   "can_target": false,
   "today": "2026-10-07",
@@ -2699,6 +2965,7 @@
   "result": null,
   "change": null,
   "trend": null,
+  "feel": null,
   "import_history": null,
   "can_target": true,
   "today": "2026-10-07",
@@ -2743,6 +3010,7 @@
   "result": null,
   "change": null,
   "trend": null,
+  "feel": null,
   "import_history": null,
   "can_target": false,
   "today": "2026-10-07",

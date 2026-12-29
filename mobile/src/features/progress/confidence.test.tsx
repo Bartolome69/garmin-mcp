@@ -63,6 +63,34 @@ describe('goal confidence', () => {
     await waitFor(() => expect(onTarget).toHaveBeenLastCalledWith('finish'));
   });
 
+  it('asks whether the estimate feels right, keeps a tap at once, and takes a reason after', async () => {
+    const asked = SAID['marathon-330'].feel!;
+    const onFeel = jest.fn(async (said: string, why: string) => {
+      if (why === 'broken') throw new Error('Keep it to 280 characters.');
+      return { ...asked, said, why: why || null };
+    });
+    await render(<ThemeProvider><ConfidenceView answer={SAID['marathon-330']} onFeel={onFeel} /></ThemeProvider>);
+    expect(screen.getByText(asked.question)).toBeTruthy();
+    expect(screen.getByText(asked.note)).toBeTruthy();
+    expect(screen.queryByTestId('confidence-feel-why')).toBeNull();
+    await fireEvent.press(screen.getByTestId('confidence-feel-too_slow'));
+    await waitFor(() => expect(screen.getByTestId('confidence-feel-why')).toBeTruthy());
+    expect(onFeel).toHaveBeenLastCalledWith('too_slow', '');
+    expect(screen.getByTestId('confidence-feel-too_slow').props.accessibilityState).toMatchObject({ checked: true });
+    await fireEvent.changeText(screen.getByTestId('confidence-feel-why'), 'broken');
+    await fireEvent.press(screen.getByText('Save reason'));
+    await waitFor(() => expect(screen.getByTestId('confidence-feel-said')).toHaveTextContent(/280/));
+    await fireEvent.changeText(screen.getByTestId('confidence-feel-why'), 'My last long run was into the wind');
+    await fireEvent.press(screen.getByText('Save reason'));
+    await waitFor(() => expect(screen.getByTestId('confidence-feel-said')).toHaveTextContent(/reason saved/));
+    expect(onFeel).toHaveBeenLastCalledWith('too_slow', 'My last long run was into the wind');
+  });
+
+  it('asks nothing where there is no estimate', async () => {
+    await render(<ThemeProvider><ConfidenceView answer={SAID.sparse} onFeel={async () => SAID['marathon-330'].feel!} /></ThemeProvider>);
+    expect(screen.queryByTestId('confidence-feel')).toBeNull();
+  });
+
   it('Progress summarises it and opens the full screen', async () => {
     const open = jest.fn();
     await render(<ThemeProvider><ConfidenceSummary answer={sampleConfidence()} onOpen={open} /></ThemeProvider>);

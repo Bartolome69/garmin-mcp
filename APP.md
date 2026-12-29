@@ -913,5 +913,6 @@ earlier builds, looked up in the background at most now and then. Raise
 `ALGORITHM` when a change moves scores. Both apps' tests draw
 `tests/fixtures/confidence.json`. `confidence_change.py` says what changed this
 week: it scores last week again from the runs there were then, against today's
-goal, and names what moved. After changing the engine's words or
+goal, and names what moved. `confidence_feel.py` keeps whether an estimate felt
+right to the runner; run it as a module on the server to read the answers. After changing the engine's words or
 numbers, run `python scripts/confidence_eval.py --fixtures`.
