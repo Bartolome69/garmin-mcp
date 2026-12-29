@@ -4225,7 +4225,9 @@ async def api_chat_send(request: Request) -> Response:
         await store.store_async(store.chat_prune_maybe)  # conversations are kept 90 days; at most once an hour, from here
     # The day's messages are counted from the runner's own midnight (London's where no zone is known).
     start_of_day = int(datetime.now(clock.zone() or LONDON).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
-    if (await store.store_async(store.chat_sent_since, person, start_of_day)) >= cfg["daily_cap"]:
+    # Chest pain and the like (Dec 29) is answered past the cap and without Pro: a fixed message, no model call.
+    urgent = coach_pain.emergency(text)
+    if not urgent and (await store.store_async(store.chat_sent_since, person, start_of_day)) >= cfg["daily_cap"]:
         _track("chat_cap_reached", {"cap": cfg["daily_cap"]})
         _track("coach_capped", {"cap": cfg["daily_cap"], "platform": app_routes._platform(request),
                                 "lang": (await store.store_async(store.language_of, token))})
@@ -4233,7 +4235,7 @@ async def api_chat_send(request: Request) -> Response:
                                           "It resets at midnight.", "code": "cap"}, 429)
     # Dec 21: Daash Pro (pro.py). Off by default; when on, an eligible account past its free messages and
     # without Pro is answered here, before the model is called. The daily cap above applies to Pro too.
-    refused = await store.store_async(pro.locked, token, person, "coach")
+    refused = None if urgent else await store.store_async(pro.locked, token, person, "coach")
     if refused:
         platform = app_routes._platform(request)
         pro.paywall_hit(person, platform, refused, "coach")

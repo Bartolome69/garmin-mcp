@@ -2611,6 +2611,8 @@ def main() -> int:
     check("coach_capped says the cap, the platform and the language, and nothing else",
           capped.get("cap") == int(os.environ["CHAT_DAILY_MESSAGE_CAP"]) and capped.get("platform") == "pwa"
           and capped.get("lang") == "en" and not ({"text", "message"} & set(capped)), str(capped))
+    r = client.post("/app/api/chat/send", headers=bart, json={"text": "I have chest pain"})
+    check("chest pain is answered past the cap", r.status_code == 200 and "medical help" in r.text, r.text)
     os.environ.pop("CHAT_DAILY_MESSAGE_CAP")
     check("the cap defaults to 30 a day", chat_pilot.env()["daily_cap"] == 30)
     os.environ["CHAT_DAILY_MESSAGE_CAP"] = "250"
