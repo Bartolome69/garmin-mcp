@@ -1454,30 +1454,31 @@ def _condition(person: str | None, sessions: Sequence[Mapping[str, Any]], today:
     return None
 
 
-async def payload(today: date) -> dict[str, Any]:
-    """Gather cached plan and activities, then assess. One activity-range read,
-    reused from the same cache Today and Plan already fill. Garmin's prediction
-    is asked only for a Garmin account, for a moment, and a miss is ignored.
+async def _read_plan() -> Any:
+    from . import server as server_mod
+    return await server_mod.get_plan()
 
-    A plan or runs that couldn't be read is an error to try again, never "no goal" or "not enough data".
-    """
-    import time
 
-    from . import clock, coach_memory, store, units
+async def _read_runs(since: date, today: date) -> Any:
+    from . import server as server_mod
+    return await server_mod._activities_from(since, today)
+
+
+async def _goal(today: date, person: str | None) -> tuple[dict[str, Any], dict[str, Any] | None, str | None]:
+    """(the plan, the goal race with the runner's own target on it, what went wrong reading them)."""
+    from . import coach_memory, store
     from . import server as server_mod
 
-    today = today or clock.today()
-    person = server_mod._note_person()
-    no_calendar = bool(server_mod._on_suunto() or server_mod._on_polar())
     try:
-        plan = await server_mod.get_plan()
+        plan = await _read_plan()
     except Exception as exc:  # noqa: BLE001
         log.warning("goal confidence: the plan couldn't be read (%s)", type(exc).__name__)
         plan = {"error": CANT_READ}
     if not isinstance(plan, dict) or plan.get("error"):
         # "Nothing scheduled" also comes with an error for the chat, and a source that says it was read fine.
-        if not no_calendar and not (isinstance(plan, dict) and plan.get("source") in ("log", "none", "waiting")):
-            return {"error": (plan if isinstance(plan, dict) else {}).get("error") or CANT_READ, "state": "error"}
+        if not (server_mod._on_suunto() or server_mod._on_polar()) and not (
+                isinstance(plan, dict) and plan.get("source") in ("log", "none", "waiting")):
+            return {}, None, str((plan if isinstance(plan, dict) else {}).get("error") or CANT_READ)
         plan = {}  # nothing on a calendar, or none to read: the plan made in the app is asked below
     race = goal_from_plan(plan, today)
     if person and (not race or (_day(race["date"]) or today) < today):
@@ -1491,23 +1492,141 @@ async def payload(today: date) -> dict[str, Any]:
                     "target": made.get("target")}
     if race:
         # with_targets reads a plan's own races only: a goal just a later block lists needs the target laid on it here.
-        laid = coach_memory.with_targets({"races": [race]}, coach_memory.targets(person)) or {}
+        saved = await store.store_async(coach_memory.targets, person)
+        laid = coach_memory.with_targets({"races": [race]}, saved) or {}
         race = dict((laid.get("races") or [race])[0])
+    return plan, race, None
+
+
+async def payload(today: date) -> dict[str, Any]:
+    """Gather cached plan and activities, then assess. One activity-range read,
+    reused from the same cache Today and Plan already fill. Garmin's prediction
+    is asked only for a Garmin account, for a moment, and a miss is ignored.
+
+    A plan or runs that couldn't be read is an error to try again, never "no goal" or "not enough data".
+    """
+    import time
+
+    from . import clock, confidence_history, store, units
+    from . import server as server_mod
+
+    today = today or clock.today()
+    person = await store.store_async(server_mod._note_person)
+    plan, race, wrong = await _goal(today, person)
+    if wrong:
+        return {"error": wrong, "state": "error"}
     try:
-        raw = await server_mod._activities_from(today - timedelta(days=LOOKBACK_DAYS + SMOOTHING[-1][0]), today) if race else []
+        raw = await _read_runs(today - timedelta(days=LOOKBACK_DAYS + SMOOTHING[-1][0]), today) if race else []
     except Exception as exc:  # noqa: BLE001
         log.warning("goal confidence: runs couldn't be read (%s)", type(exc).__name__)
         return {"error": CANT_READ, "state": "error"}
+    ahead = bool(race and race.get("km") and (_day(race["date"]) or today) >= today)
+    past: tuple[dict[str, Any], ...] = ()
+    kept: list[dict[str, Any]] = []
+    try:
+        if ahead and person:
+            past = await confidence_history.past_builds(person, race["km"], today)
+            kept = await store.store_async(confidence_history.weeks, person)
+    except Exception as exc:  # noqa: BLE001 - what's remembered only adds to the answer
+        log.info("goal confidence: nothing remembered could be read (%s)", type(exc).__name__)
     garmin = None
-    if race and race.get("km") and (_day(race["date"]) or today) >= today and not no_calendar and not server_mod._on_intervals():
+    if ahead and not (server_mod._on_suunto() or server_mod._on_polar() or server_mod._on_intervals()):
         try:
             from . import native
             garmin = await asyncio.wait_for(native._garmin_prediction(float(race["km"])), PREDICTION_WAIT_S)
         except Exception as exc:  # noqa: BLE001 - optional input
             log.debug("goal confidence: no Garmin prediction (%s)", type(exc).__name__)
     listed = [s for w in plan.get("weeks") or [] for s in w.get("sessions") or [] if isinstance(s, Mapping)]
+    condition = await store.store_async(_condition, person, listed, today, time.time())
     answer = assess(today=today, race=race, activities=raw or [], sessions=sessions_from_plan(plan), garmin_seconds=garmin,
-                    plan_weeks=planned_weeks(plan), condition=_condition(person, listed, today, time.time()))
+                    plan_weeks=planned_weeks(plan), past=past, condition=condition,
+                    previous=confidence_history.previous(kept, race, today))
+    if person:
+        now = confidence_history.with_week(kept, answer, today)
+        if now is not None:
+            kept = now
+            try:
+                await store.store_async(confidence_history.keep_week, person, kept)
+            except Exception as exc:  # noqa: BLE001
+                log.info("goal confidence: this week couldn't be kept (%s)", type(exc).__name__)
+    answer["trend"] = confidence_history.trend(kept, answer)
+    # Official Garmin starts with no history: its CSV page fills it, for the range now and for past builds.
+    thin = answer["state"] == "insufficient" or answer["evidence_weeks"] < WINDOW_WEEKS or not past
+    answer["import_history"] = await store.store_async(server_mod._history_link) if ahead and thin else None
+    answer["can_target"] = bool(person and ahead and answer["state"] in ("ok", "insufficient"))
     answer["today"] = today.isoformat()
     answer["units"] = units.unit()
     return answer
+
+
+async def set_target(target: Any, today: date) -> dict[str, Any]:
+    """Keep the runner's target for the goal race ("finish" for no time, None to clear it), and the answer it makes.
+    Raises coach_memory.NoteError with what to say when it can't be kept."""
+    from . import coach_memory, store
+    from . import server as server_mod
+
+    person = await store.store_async(server_mod._note_person)
+    wanted = coach_memory.clean_target(target)
+    if not person:
+        raise coach_memory.NoteError("Sign in to keep a target.")
+    _plan, race, wrong = await _goal(today, person)
+    if wrong:
+        return {"error": wrong, "state": "error"}
+    if not race or (_day(race["date"]) or today) < today:
+        raise coach_memory.NoteError("There's no race ahead in your plan to set a target for.")
+    if wanted and read_target(wanted, race.get("km"))["status"] == "unreadable":
+        raise coach_memory.NoteError(f"{wanted} doesn't read as a finish time for {race_words(None, race.get('km'))}. "
+                                     f"Write it like {_example(race.get('km'))}.")
+    await store.store_async(coach_memory.save_target, person, race, wanted, today, "app")
+    return await payload(today)
+
+
+def _example(km: float | None) -> str:
+    return {"5k": "24:30", "10k": "49:30", "half": "1:52", "marathon": "3:45"}[family(km)]
+
+
+# -- one event a view ---------------------------------------------------------------------------------------
+
+EVENT = "confidence_assessed"
+EVENT_WORDS: dict[str, tuple[Any, ...]] = {
+    "algorithm": (ALGORITHM,),
+    "state": ("ok", "insufficient", "no_goal", "no_distance", "finished", "ultra", "error"),
+    "distance": ("5k", "10k", "half", "marathon", "ultra", "unknown"),
+    "band": ("on_track", "building", "behind", "none"),
+    "target": ("ok", "missing", "unreadable", "finish_only", "none"),
+    "weeks": ("0", "1-2", "3-5", "6-11", "12+"),
+    "past_builds": (True, False),
+    "provider": ("garmin", "garmin_official", "intervals", "suunto", "polar"),
+}
+
+
+def event_of(answer: Mapping[str, Any], provider: str) -> dict[str, Any]:
+    """The view as a handful of known words: no time, pace, distance, heart rate, date or name. Anything not on
+    the lists is left out."""
+    race, seen = answer.get("race") or {}, int(answer.get("evidence_weeks") or 0)
+    km = race.get("km")
+    said = {
+        "algorithm": ALGORITHM, "state": answer.get("state"),
+        "distance": "unknown" if not km else "ultra" if km > plan_builder.ULTRA_KM else family(km),
+        "band": answer.get("band") if answer.get("state") == "ok" else "none",
+        "target": (answer.get("goal") or {}).get("status") or "none",
+        "weeks": "0" if seen < 1 else "1-2" if seen < 3 else "3-5" if seen < 6 else "6-11" if seen < 12 else "12+",
+        "past_builds": bool(answer.get("past_used")), "provider": provider,
+    }
+    return {k: v for k, v in said.items() if v in EVENT_WORDS[k]}
+
+
+def note_view(answer: Mapping[str, Any]) -> None:
+    """One coarse event for a screen opened, under the person's opaque id alone. Never fails the screen."""
+    from . import analytics, official, store
+    from . import server as server_mod
+
+    try:
+        token = official.current()
+        user = store.get_user(token) if token else None
+        provider = ("suunto" if server_mod._on_suunto() else "polar" if server_mod._on_polar() else
+                    "intervals" if server_mod._on_intervals() else "garmin_official" if server_mod._official_only() else "garmin")
+        if user is not None:
+            analytics.capture(EVENT, user.email_hash or token, event_of(answer, provider))
+    except Exception as exc:  # noqa: BLE001
+        log.info("goal confidence: the view wasn't counted (%s)", type(exc).__name__)

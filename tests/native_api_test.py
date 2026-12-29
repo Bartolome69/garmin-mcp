@@ -209,6 +209,28 @@ def shape_checks(client: TestClient, auth: dict) -> None:
           and "not a chance" in str(body.get("honest") or ""), conf.text[:240])
     check("the web app reads the same confidence answer",
           client.get("/app/api/confidence", headers=auth).json().get("state") == body.get("state"))
+    before = body.get("race") or {}
+    seen = posted("confidence_assessed")
+    from garmin_mcp import goal_confidence
+    allowed = {k: v for k, v in goal_confidence.EVENT_WORDS.items()}
+    said = {k: v for k, v in (seen[-1]["properties"] if seen else {}).items() if k in allowed}
+    extra = {k for k in (seen[-1]["properties"] if seen else {}) if k not in allowed and not k.startswith("$")}
+    check("one coarse event a view, each word from its list", len(seen) == 2 and set(said) == set(allowed)
+          and all(v in allowed[k] for k, v in said.items()) and "account" not in extra, f"{len(seen)} {said} {extra}")
+    client.get("/app/api/confidence", headers={**auth, "x-daash-ahead": "1"})
+    check("a screen fetched ahead isn't a view", len(posted("confidence_assessed")) == 2)
+    if before:
+        put = lambda t, base="/app/api/v1/": client.post(base + "confidence/target", headers=auth, json={"target": t})  # noqa: E731
+        r = put("sub 3:05")
+        check("a target set on the screen comes back in the answer", r.status_code == 200 and r.json()["race"]["target_seconds"] == 11100, r.text[:300])
+        check("and the web app reads it", client.get("/app/api/confidence", headers=auth).json()["race"]["target_seconds"] == 11100)
+        r = put("finish", "/app/api/")
+        check("just finishing is kept as that", r.status_code == 200 and r.json()["goal"]["status"] == "finish_only", r.text[:300])
+        for bad in ("soon", "0:20"):
+            r = put(bad)
+            check(f"{bad!r} is refused with what to write", r.status_code == 400 and len(r.json().get("error", "")) > 20, r.text[:200])
+        check("a target that isn't text is refused", put(5).status_code == 400)
+        check("clearing it leaves the plan's own", put("").json()["race"]["target_seconds"] == before.get("target_seconds"))
     check("five weeks around this one, Monday first", [w["start"] for w in plan.get("weeks") or []] ==
           [(MONDAY + timedelta(weeks=i)).isoformat() for i in range(-1, 4)] and plan.get("currentWeek") == MONDAY.isoformat())
     check("every week has its seven days", all(len(w["days"]) == 7 for w in plan.get("weeks") or []))
