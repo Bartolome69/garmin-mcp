@@ -9,6 +9,8 @@ const { chromium } = require("playwright");
 
 const DIR = path.join(__dirname, "..", "garmin_mcp", "app");
 const SAID = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "confidence.json"), "utf8"));
+// An answer from before the rebuild: accounts the new one isn't on for yet (garmin_mcp/confidence_switch.py).
+const SAID_V1 = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "confidence_v1.json"), "utf8"));
 const SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".webmanifest": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
 let failed = 0;
@@ -140,8 +142,22 @@ const contrast = () => {
     await w.page.click("#conf-why-form button");
     await w.page.waitForFunction(() => document.getElementById("conf-feel-said").textContent === "");
     check("a reason goes with the answer, as text", w.sent.at(-1).why === 'Hilly "course" <b>' && (await w.page.inputValue("#conf-why")) === 'Hilly "course" <b>' && !w.errors.length);
-    if (SHOTS) await (await w.page.$("#conf-feel")).screenshot({ path: path.join(SHOTS, "feel-said.png") });
+    if (SHOTS) await w.page.waitForTimeout(400);   // the card is drawn again once it's kept
+    if (SHOTS) await w.page.locator("#conf-feel").screenshot({ path: path.join(SHOTS, "feel-said.png") });
     await w.ctx.close();
+
+    console.log("an account the new one isn't on for");
+    for (const theme of ["dark", "light"]) {
+      const v = await open(browser, SAID_V1, { theme });
+      const got = await v.page.evaluate(() => ({ text: document.getElementById("screen").textContent.replace(/\s+/g, " "), h1: document.querySelector("h1").textContent,
+        wide: document.documentElement.scrollWidth <= innerWidth, fresh: !!document.querySelector("#conf-target, #conf-feel, #conf-change, .conf-trend, .conf-bar"),
+        score: getComputedStyle(document.querySelector(".confv1-n")).fontSize, dots: document.querySelectorAll(".confv1-dot").length }));
+      const lost = [SAID_V1.headline, SAID_V1.honest, SAID_V1.estimate.range_said, SAID_V1.next_step, SAID_V1.set_target, SAID_V1.how, ...SAID_V1.factors.map((x) => x.line)].filter((x) => !got.text.includes(x));
+      check(`${theme}: the screen is the one they had`, !lost.length && got.h1 === SAID_V1.headline && got.score === "44px" && got.dots === SAID_V1.factors.length, lost[0] || JSON.stringify(got));
+      check(`${theme}: with nothing of the new one, and no errors`, !got.fresh && got.wide && !/undefined|null|NaN/.test(got.text) && !v.errors.length, v.errors[0]);
+      if (SHOTS) await v.page.screenshot({ path: path.join(SHOTS, `v1-${theme}.png`), fullPage: true });
+      await v.ctx.close();
+    }
 
     console.log("a failed read");
     const f = await open(browser, { error: "Couldn't load your training just now. Try again in a moment.", state: "error" });

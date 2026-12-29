@@ -344,17 +344,14 @@ def day_limit(person: str | None, day: date) -> str | None:
 _TIME = r"\d{1,2}(?::[0-5]\d){1,2}"
 _ONE = re.compile(rf"(?:(sub|under)\s*)?({_TIME})", re.I)
 _RANGE = re.compile(rf"({_TIME})\s*(?:to|-|–|—|and)\s*({_TIME})", re.I)
-FINISH_WORDS = ("finish", "to finish", "just finish", "just to finish")
 CLEAR_WORDS = ("", "none", "clear", "remove", "no target")
 
 
 def clean_target(text: Any) -> str | None:
-    """A target as kept: "1:21", "1:21:30", "sub 3:00", "1:21 to 1:22", or "finish" for no time in mind. None clears it."""
+    """A target as kept: "1:21", "1:21:30", "sub 3:00" or "1:21 to 1:22". None clears it."""
     said = re.sub(r"\s+", " ", str(text or "")).strip()
     if said.lower() in CLEAR_WORDS:
         return None
-    if said.lower() in FINISH_WORDS:
-        return "finish"
     found = _RANGE.fullmatch(said)
     if found:
         return f"{found.group(1)} to {found.group(2)}"

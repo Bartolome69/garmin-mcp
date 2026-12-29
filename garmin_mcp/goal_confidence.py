@@ -1588,11 +1588,14 @@ async def payload(today: date) -> dict[str, Any]:
     """
     import time
 
-    from . import clock, confidence_change, confidence_feel, confidence_history, store, units
+    from . import clock, confidence_change, confidence_feel, confidence_history, confidence_switch, store, units
     from . import server as server_mod
 
     today = today or clock.today()
     person = await store.store_async(server_mod._note_person)
+    if not confidence_switch.on_for(person):
+        from . import goal_confidence_v1
+        return await goal_confidence_v1.payload(today)
     plan, race, wrong = await _goal(today, person)
     if wrong:
         return {"error": wrong, "state": "error"}
@@ -1657,13 +1660,15 @@ async def payload(today: date) -> dict[str, Any]:
 async def set_target(target: Any, today: date) -> dict[str, Any]:
     """Keep the runner's target for the goal race ("finish" for no time, None to clear it), and the answer it makes.
     Raises coach_memory.NoteError with what to say when it can't be kept."""
-    from . import coach_memory, store
+    from . import coach_memory, confidence_switch, store
     from . import server as server_mod
 
     person = await store.store_async(server_mod._note_person)
-    wanted = coach_memory.clean_target(target)
     if not person:
         raise coach_memory.NoteError("Sign in to keep a target.")
+    if not confidence_switch.on_for(person):
+        raise coach_memory.NoteError(confidence_switch.NOT_YET)
+    wanted = "finish" if FINISH_WORDS.match(str(target or "").strip()) else coach_memory.clean_target(target)
     _plan, race, wrong = await _goal(today, person)
     if wrong:
         return {"error": wrong, "state": "error"}
@@ -1678,12 +1683,14 @@ async def set_target(target: Any, today: date) -> dict[str, Any]:
 
 async def save_feel(answer: Any, why: Any, today: date) -> dict[str, Any]:
     """Keep whether the estimate feels right to them. Raises confidence_feel.FeelError with what to say when it can't be."""
-    from . import confidence_feel, store
+    from . import confidence_feel, confidence_switch, store
     from . import server as server_mod
 
     person = await store.store_async(server_mod._note_person)
     if not person:
         raise confidence_feel.FeelError("Sign in to answer.")
+    if not confidence_switch.on_for(person):
+        raise confidence_feel.FeelError(confidence_switch.NOT_YET)
     return {"feel": await store.store_async(confidence_feel.save, person, answer, why, today)}
 
 
@@ -1727,6 +1734,8 @@ def note_view(answer: Mapping[str, Any]) -> None:
     from . import analytics, official, store
     from . import server as server_mod
 
+    if not (answer.get("version") or answer.get("state") == "error"):
+        return   # the old answer (confidence_switch.py)
     try:
         token = official.current()
         user = store.get_user(token) if token else None

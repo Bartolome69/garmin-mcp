@@ -1,6 +1,6 @@
 // Goal confidence, the same content and order as the web app's #/confidence, in the server's words: the race and the weeks
 // to go, the estimate beside the goal with the gap and the range, what would help, the factors, a short trend, and how it
-// is worked out. Fields a phone's older saved answer may lack are optional: that part is left out until the next read.
+// is worked out. An answer without a version is the old one, drawn by ConfidenceViewV1.tsx.
 import { useState } from 'react';
 import { Linking, TextInput, View } from 'react-native';
 import { Circle, Line, Polygon, Polyline } from 'react-native-svg';
@@ -13,6 +13,7 @@ import { ChartFrame } from '../../ui/chart';
 import { Screen } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
 import { TextLink } from '../../ui/TextLink';
+import { ConfidenceSummaryV1 } from './ConfidenceViewV1';
 import type { ConfidenceAnswer, ConfidenceChange, ConfidenceFactor, ConfidenceFeel, ConfidenceTrend } from './confidence';
 
 /** On track green, Building amber, Behind the harder orange: always beside its label, never on its own. */
@@ -49,6 +50,7 @@ function Times({ answer }: { answer: ConfidenceAnswer }) {
 }
 
 export function ConfidenceSummary({ answer, onOpen }: { answer: ConfidenceAnswer; onOpen: () => void }) {
+  if (!answer.version) return <ConfidenceSummaryV1 answer={answer} onOpen={onOpen} />;
   return (
     <Card testID="goal-confidence">
       <Text variant="label">Goal confidence</Text>

@@ -53,6 +53,7 @@ os.environ["GARMIN_MCP_SECRET"] = Fernet.generate_key().decode()
 os.environ["GARMIN_MCP_OAUTH"] = "1"
 os.environ["GARMIN_MCP_BASE_URL"] = "http://localhost"
 os.environ["GARMIN_MCP_POSTHOG_KEY"] = "phc_test_key"
+os.environ["DAASH_CONFIDENCE"] = "on"
 os.environ.pop("DEMO_RAN", None)
 os.environ.pop("DEMO_READINESS", None)
 # The coach is on for everyone signed in by default; these checks turn it on themselves (patching

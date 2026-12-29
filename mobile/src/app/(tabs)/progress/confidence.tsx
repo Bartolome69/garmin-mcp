@@ -1,4 +1,5 @@
 // Goal confidence: the same screen as the web app's #/confidence, from GET /app/api/v1/confidence.
+import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 
 import { getJson, postJson } from '../../../api/client';
@@ -6,13 +7,18 @@ import { kv } from '../../../db/kv';
 import { useDb } from '../../../db/DbContext';
 import { sampleData } from '../../../data/sample';
 import { useResource, type Cached, type ResourceStore } from '../../../data/resource';
+import { useFlags } from '../../../flags/FlagsProvider';
+import { goalQuestion } from '../../../features/connections/model';
 import { ConfidenceView } from '../../../features/progress/ConfidenceView';
+import { ConfidenceViewV1 } from '../../../features/progress/ConfidenceViewV1';
 import { sampleConfidence, type ConfidenceAnswer, type ConfidenceFeel } from '../../../features/progress/confidence';
 import { TodayEmpty } from '../../../features/today/TodayView';
 import { FailureBanner } from '../../../ui/StateViews';
 
 export default function ConfidenceScreen() {
   const db = useDb();
+  const router = useRouter();
+  const { flags } = useFlags();
   const key = 'confidence';
   const source = useMemo(() => async () => {
     if (sampleData()) return sampleConfidence();
@@ -38,10 +44,15 @@ export default function ConfidenceScreen() {
     return feel;
   };
   if (!answer) return <TodayEmpty error={r.error} failure={r.failure} provider={r.provider} what="goal confidence" testID="confidence" onRetry={r.refresh} />;
+  const race = answer.race;
   return (
     <>
       <FailureBanner failure={r.failure} provider={r.provider} onSignedIn={r.refresh} />
-      <ConfidenceView answer={answer} onTarget={onTarget} onFeel={onFeel} />
+      {answer.version ? <ConfidenceView answer={answer} onTarget={onTarget} onFeel={onFeel} /> : (
+        <ConfidenceViewV1 answer={answer} onSetTarget={() => (flags.coach_enabled
+          ? router.push({ pathname: '/coach', params: { draft: goalQuestion(race ? { name: race.name, date: race.date, target: race.target } : null) } })
+          : router.push('/onboarding/goal?from=plan'))} />
+      )}
     </>
   );
 }
