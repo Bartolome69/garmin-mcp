@@ -940,12 +940,14 @@ def assess(*, today: date, race: Mapping[str, Any] | None,
            past: Sequence[Mapping[str, Any]] = (),
            condition: str | None = None,
            max_hr: float | None = None,
-           previous: Mapping[str, Any] | None = None) -> dict[str, Any]:
+           previous: Mapping[str, Any] | None = None,
+           facts: dict[str, Any] | None = None) -> dict[str, Any]:
     """The screen's answer, from inputs already in memory. Same inputs, same answer.
 
     plan_weeks: planned km by Monday (planned_weeks). past: summaries of the runner's own earlier builds.
     condition: "injury" or "easing" when they've said something hurts or made sessions easier lately.
     max_hr: the maximum heart rate the watch is set to. previous: last week's {band, target_seconds, algorithm}, so a score sitting on an edge doesn't flicker.
+    facts: filled, when given, with what the factors were measured from, for what changed this week (confidence_change).
     """
     race_day = _day((race or {}).get("date"))
     if not race or not race_day:
@@ -982,6 +984,8 @@ def assess(*, today: date, race: Mapping[str, Any] | None,
 
     gap = _gap(estimate, target, km, now["build_weeks"])
     weights = WEIGHTS[family(km)]
+    if facts is not None:
+        facts.update({**now, "runs": runs, "weights": weights, "blended": estimate, "gap": gap, "today": today})
     score = 0.0
     for weight, found in readings:
         own = _gap(_ranged(found["estimate"]), target, km, found["build_weeks"])
@@ -1584,7 +1588,7 @@ async def payload(today: date) -> dict[str, Any]:
     """
     import time
 
-    from . import clock, confidence_history, store, units
+    from . import clock, confidence_change, confidence_history, store, units
     from . import server as server_mod
 
     today = today or clock.today()
@@ -1616,9 +1620,16 @@ async def payload(today: date) -> dict[str, Any]:
             log.debug("goal confidence: nothing extra from Garmin (%s)", type(exc).__name__)
     listed = [s for w in plan.get("weeks") or [] for s in w.get("sessions") or [] if isinstance(s, Mapping)]
     condition = await store.store_async(_condition, person, listed, today, time.time())
-    answer = assess(today=today, race=race, activities=raw or [], sessions=sessions_from_plan(plan), garmin_seconds=garmin, max_hr=max_hr,
-                    plan_weeks=planned_weeks(plan), past=past, condition=condition,
-                    previous=confidence_history.previous(kept, race, today))
+    inputs = {"today": today, "race": race, "activities": raw or [], "sessions": sessions_from_plan(plan), "garmin_seconds": garmin,
+              "max_hr": max_hr, "plan_weeks": planned_weeks(plan), "past": past, "condition": condition,
+              "previous": confidence_history.previous(kept, race, today)}
+    facts: dict[str, Any] = {}
+    answer = assess(**inputs, facts=facts)
+    try:
+        answer["change"] = confidence_change.since_last_week(answer, facts, inputs)
+    except Exception as exc:  # noqa: BLE001 - it only adds to the answer
+        log.warning("goal confidence: this week's change couldn't be worked out (%s)", type(exc).__name__)
+        answer["change"] = None
     if person:
         now = confidence_history.with_week(kept, answer, today)
         if now is not None:

@@ -3060,6 +3060,12 @@ function confidenceView(d, from) {
       ${d.garmin ? `<span class="meta">${esc(d.garmin.line)}</span>` : ""}
       ${change}
       ${d.score_said ? `<span class="meta">${esc(d.honest)}</span>` : ""}</section>`;
+  const c = d.change;
+  const changed = c ? `<section class="stack-8" id="conf-change"><h2 class="section-title">What changed this week</h2>
+      <div class="card conf-factors"><div class="conf-factor"><span class="strong">${esc(c.line)}</span>
+        <span class="meta">${[c.score_line, c.week].filter(Boolean).map(esc).join(" ")}</span></div>
+        ${(c.reasons || []).map((r) => `<div class="conf-factor"><div class="conf-row"><span class="strong">${esc(r.title)}</span>${r.label ? `<span class="conf-label conf-way-${esc(r.way)}">${esc(r.label)}</span>` : ""}</div>
+        <span class="meta">${esc(r.text)}</span></div>`).join("")}</div></section>` : "";
   const actions = (d.actions || []).length ? `<section class="stack-8"><h2 class="section-title">${d.state === "ok" && d.actions.length > 1 ? "What would help most" : "What to do next"}</h2>
       <ol class="card conf-factors conf-actions">${d.actions.map((a) => `<li class="conf-factor"><span class="strong">${esc(a.text)}</span>${a.why ? `<span class="meta">${esc(a.why)}</span>` : ""}</li>`).join("")}</ol></section>` : "";
   const factors = (d.factors || []).length ? `<section class="stack-8"><h2 class="section-title">What it's based on</h2>
@@ -3075,7 +3081,7 @@ function confidenceView(d, from) {
       <div class="stack-8" style="margin-top:10px"><p class="meta">${esc(d.how)}</p>
       ${d.typical ? `<p class="meta">${esc(d.typical.line)}</p>` : ""}${d.targets_from ? `<p class="meta">${esc(d.targets_from)}</p>` : ""}
       ${(d.sources || []).length ? `<ul class="conf-sources">${d.sources.map((x) => `<li class="meta"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></li>`).join("")}</ul>` : ""}</div></details>`;
-  return `${head}${top}${actions}${factors}${trend}${history}${how}`;
+  return `${head}${top}${changed}${actions}${factors}${trend}${history}${how}`;
 }
 
 // The goal time, changed where it's judged. The answer that comes back is the new screen.

@@ -585,6 +585,7 @@ def test_payload() -> None:
         got = asyncio.run(goal_confidence.payload(p.today))
         check("the endpoint's answer matches the persona, and a slow prediction is left behind",
               got["state"] == "ok" and got["garmin"] is None and got["band"] == SAID["marathon-240"]["band"], str(got.get("headline")))
+        check("and says what changed this week", bool(got["change"]) and "a week ago" in got["change"]["line"], str(got.get("change")))
         check("sessions and plan weeks come from the plan", sessions_from_plan(plan_answer(p)) and planned_weeks(plan_answer(p)))
         server._activities_from = broken
         got = asyncio.run(goal_confidence.payload(p.today))

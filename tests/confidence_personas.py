@@ -227,6 +227,11 @@ def personas(today: date = date(2026, 10, 7)) -> dict[str, Persona]:
     r = Runner(today, easy=420, hr=150).weeks([14, 13, 12, 10, 9, 8], [6, 5.5, 5, 4.5, 4, 4], days=3, tempo=None)
     keep(Persona("first-10k", "First race ever, six weeks of running, no target", today, goal(today, 6, 10, None, "Charity 10K"), r.rows))
 
+    r = Runner(today, easy=335, hr=142).weeks(ramp(48, 12, .95), ramp(18, 12, .95, .7), days=5, tempo_pace=272)
+    r.run(38, 10, 43.6 * 6, "Bridge 10K", hr=171, race=True)
+    r.run(3, 10, 41.4 * 6, "River 10K", hr=173, race=True)
+    keep(Persona("fresh-race", "A 10K best three days ago, half in 6 weeks", today, goal(today, 6, HM, "1:32", "Meadow Half"), r.rows))
+
     # -- the awkward ones --------------------------------------------------------------------------------
     r = Runner(today, easy=345, hr=None).weeks(ramp(45, 12, .9), ramp(20, 12, .9, .6), days=4, tempo_pace=290)
     r.run(30, 10, 43.5 * 6, "Lake 10K", race=True)
@@ -288,10 +293,12 @@ def earlier_weeks(p: Persona) -> list[dict[str, Any]]:
 
 def screen_answer(p: Persona) -> dict[str, Any]:
     """The whole answer a screen gets for this persona, trend and all (goal_confidence.payload without the reads)."""
-    from garmin_mcp import confidence_history, goal_confidence, share
+    from garmin_mcp import confidence_change, confidence_history, goal_confidence, share
 
     kept = earlier_weeks(p)
-    got = goal_confidence.assess(**p.inputs())
+    facts: dict[str, Any] = {}
+    got = goal_confidence.assess(**p.inputs(), facts=facts)
+    got["change"] = confidence_change.since_last_week(got, facts, p.inputs())
     kept = confidence_history.with_week(kept, got, p.today) or kept
     got.update({"trend": confidence_history.trend(kept, got),
                 "import_history": "https://example.test/history?u=demo&s=demo" if p.provider == "official" else None,
@@ -301,7 +308,7 @@ def screen_answer(p: Persona) -> dict[str, Any]:
 
 # The ones the apps' own tests and the screenshots draw (tests/fixtures/confidence.json).
 DRAWN = ("marathon-330", "conservative-goal", "very-ambitious-short", "taper", "beginner-finish", "past-build", "intervals-miles",
-         "official-two-weeks", "injured", "unreadable-target", "after-race", "ultra", "sparse", "no-goal")
+         "official-two-weeks", "injured", "fresh-race", "back-from-break", "unreadable-target", "after-race", "ultra", "sparse", "no-goal")
 
 
 def install(name: str, person: str, today: date) -> Persona:
