@@ -100,8 +100,9 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     check("open, it says which sessions are there", (await text(page, "#pg-more-fitness")).includes("Your latest sessions are here, and older ones you have opened"));
     await page.click('#pg-fitness [data-key="long"]');
     check("Long runs: the plan's weeks, and the drift on steady ones", /Long runs are on plan: 14 km so far/.test(await text(page, "#pg-fitness")) && (await text(page, "#pg-drift")).startsWith("Cardiac drift: +4 bpm"), await text(page, "#pg-fitness"));
-    const box = await page.locator('.pg-chart[data-chart="volume"]').boundingBox();
-    await page.mouse.click(box.x + box.width * 0.5, box.y + 60);
+    // Clicked through the locator, which brings the chart into view first: the Fitness card below it was just in use.
+    const bars = page.locator('.pg-chart[data-chart="volume"]');
+    await bars.click({ position: { x: (await bars.boundingBox()).width / 2, y: 60 } });
     check("a tapped week says its km", /^Week of \d+ \w+ · [\d.]+ km run/.test(await text(page, "#pg-volume-read")), await text(page, "#pg-volume-read"));
     await page.click('[data-pg="recap"]');
     check("the month's recap opens", (await text(page, "#pg-recap-text")) === "202 km in 20 runs, longest 17 km. 49 km more than October.", await text(page, "#pg-recap-text"));

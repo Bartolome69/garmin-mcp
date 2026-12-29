@@ -119,7 +119,43 @@ async def row_labels() -> None:
           s[4].get("optional") is True and "alsoOn" not in s[4] and not any(k in x for x in s[:2] for k in ("optional", "alsoOn")), str(s[4]))
 
 
+async def done_other() -> None:
+    """Dec 28: Today says what was done today when it wasn't a run, as the web app's Today does."""
+    ride = {"date": day(6), "name": "Morning ride", "sport": "ride", "kind": "ride", "actual_km": 30.2, "actual": "1h 12m 05s", "activity_id": 910}
+    swim = session(7, 6, "Swim 1500", "swim", None, "done", None, 911) | {"sport": "swim", "kind": "swim", "actual_km": 1.5}
+    gym = session(8, 6, "Strength", "strength", None, "done", None, 912) | {"sport": "strength", "kind": "strength"}
+    listed = [{"activityId": 910, "startTimeLocal": "2026-12-06 07:40:00", "duration": 4325.4}]
+
+    async def said(sessions, extra=None, ran=False, fail=False):
+        async def read(start, end):
+            if fail:
+                raise RuntimeError("Garmin is away")
+            return listed
+        kept, native._activities = native._activities, read
+        try:
+            plan = native.Plan({"weeks": [{"starts": MONDAY.isoformat(), "sessions": sessions, "extra": extra}]}, None, "extras-test", TODAY)
+            return await native._done_today_other(plan, TODAY, ran)
+        finally:
+            native._activities = kept
+
+    got = await said([], [ride])
+    check("a ride that wasn't planned: its time, distance and how long", got == {"activityId": "910", "sport": "ride",
+          "title": "Morning ride", "time": "07:40", "summary": "30.2 km · 1:12:05"}, str(got))
+    got = await said([], [ride], fail=True)
+    check("with Garmin's list away, the plan's own figures", got and got["summary"] == "30.2 km · 1h 12m 05s" and "time" not in got, str(got))
+    got = await said([swim])
+    check("a planned swim, with no distance in km", got and got["sport"] == "swim" and "km" not in got.get("summary", ""), str(got))
+    got = await said([], [{**gym, "actual": "44m 33s"}])
+    check("a strength session that wasn't planned", got and got["sport"] == "strength" and got["summary"] == "44m 33s", str(got))
+    check("a planned strength session is the app's own to read", await said([gym]) is None)
+    check("a run today comes first", await said([], [ride], ran=True) is None
+          and await said([session(9, 6, "Easy run", "easy", 8.0, "done", 8.0, 913)], [ride]) is None)
+    check("an unplanned run is the week strip's", await said([], [{**ride, "sport": "run", "kind": "run"}]) is None)
+    check("nothing done today, or only yesterday: nothing", await said([]) is None and await said([], [{**ride, "date": day(5)}]) is None)
+
+
 async def main() -> int:
+    await done_other()
     joined_session()
     plan = native.Plan(GARMIN, None, "extras-test", TODAY)
     # Garmin lists the extra run under Friday too (a late-night run): it must not become the missed session's run.
