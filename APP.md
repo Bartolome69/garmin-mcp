@@ -468,7 +468,11 @@ signed-in person (never a self-hosted `local` runner). Code in
 - **The prompt** is short: today in Europe/London, this week's and next
   week's sessions (with their ids), the last six activities, today's readiness.
   The model is told to be brief, use tools for figures, propose changes rather
-  than claim them, and give no medical or injury advice.
+  than claim them, and give no medical advice. When something hurts it asks how bad
+  (out of ten) and since when, then offers one change to the next few runs and names a
+  physio: no diagnosis, no treatment, never that it's fine to run on. The answer
+  ("about a 4, since Sunday") is recognised by the question before it
+  (`_answers_pain`), so the rule is under that message too.
 - **Storage**: `chat_threads` and `chat_messages` (store.py, `CHAT_SCHEMA`),
   one active thread a person, text and a change's arguments encrypted like the
   Garmin tokens. Deleted with the account. The model sees the last
