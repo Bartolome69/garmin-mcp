@@ -10,6 +10,7 @@ const { chromium } = require("playwright");
 const DIR = path.join(__dirname, "..", "garmin_mcp", "app");
 const ANSWERS = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "progress_answers.json"), "utf8"));
 const FULL = ANSWERS["plan and history"];
+const NEW_GOAL = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "confidence.json"), "utf8"))["marathon-330"];
 const SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".webmanifest": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
 let failed = 0;
@@ -73,7 +74,7 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
   {
     const { ctx, page, asked, events, errors, ahead } = await open(browser, "#/progress");
     await page.waitForSelector("#pg-records");
-    await page.waitForSelector("#pg-goal .conf-n");
+    await page.waitForSelector("#pg-goal .confv1-n");
     check("the tabs are Today, Plan, Progress, You, with Progress on", (await page.locator("#tabs a").allInnerTexts()).join() === "Today,Plan,Progress,You"
       && (await text(page, '#tabs a[aria-current="page"]')) === "Progress" && await page.locator('#tabs a[href="#/progress"] svg').count() === 1);
     const order = await page.evaluate(() => [...document.querySelectorAll("#screen > *")].map((e) => e.id || e.className.split(" ").pop()));
@@ -112,7 +113,7 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     check("nothing is wider than the phone", !(await wide(page)));
 
     await page.click("#pg-goal");
-    await page.waitForSelector(".conf-how");
+    await page.waitForSelector(".confv1-how");
     check("its summary opens goal confidence, still under Progress", page.url().endsWith("#/confidence?from=progress") && (await text(page, '#tabs a[aria-current="page"]')) === "Progress");
     await page.click(".back");
     await page.waitForSelector("#pg-records");
@@ -123,7 +124,7 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
   for (const [at, light] of [["phone", true], ["desk", false], ["desk", true], ["small", false]]) {
     const { ctx, page, errors } = await open(browser, "#/progress?open=long", { at, light });
     await page.waitForSelector("#pg-records");
-    await page.waitForSelector("#pg-goal .conf-n");
+    await page.waitForSelector("#pg-goal .confv1-n");
     const name = `${at}${light ? ", light" : ""}`;
     check(`${name}: ?open=long opens the sections on Long runs`, await page.locator("#pg-more-volume").count() === 1 && await page.locator('#pg-fitness [data-key="long"][aria-pressed="true"]').count() === 1);
     check(`${name}: nothing runs off the side, and no error`, !(await wide(page)) && errors.length === 0, errors);
@@ -197,6 +198,18 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     await page.waitForSelector("#pg-records");
     check("no plan: the long runs go by date, with nothing said of a plan", (await text(page, "#pg-fitness")).includes("Your longest run in the last 12 weeks is 17 km.") && !/plan/i.test(await page.getAttribute('[data-chart="long"]', "aria-label")) && !errors.length, await text(page, "#pg-fitness"));
     await shot(page, "progress-no-plan");
+    await ctx.close();
+  }
+  {
+    // The new goal confidence answer (it has a version), which some accounts get: the same card in its own words, and its screen.
+    const { ctx, page, errors } = await open(browser, "#/progress", { at: "small", api: { confidence: NEW_GOAL } });
+    await page.waitForSelector("#pg-goal .conf-n");
+    const said = await text(page, "#pg-goal");
+    check("the new answer: the word, readiness, estimate, goal and gap", ["Building", "Readiness 56 of 100", "Estimate now", NEW_GOAL.estimate.said, "Your goal", "3:30", NEW_GOAL.gap.line].every((w) => said.includes(w)) && !(await wide(page)), said);
+    await shot(page, "progress-new-goal");
+    await page.click("#pg-goal");
+    await page.waitForSelector("#conf-target, .conf-factors");
+    check("its screen goes back to Progress, which stays on", (await text(page, "#screen .back")) === "Progress" && (await text(page, '#tabs a[aria-current="page"]')) === "Progress" && !errors.length, errors);
     await ctx.close();
   }
   {

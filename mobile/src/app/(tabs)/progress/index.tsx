@@ -54,7 +54,7 @@ export default function ProgressScreen() {
     const load = sampleData()
       ? Promise.resolve(sampleConfidence())
       // The header says this is for the summary here, not the confidence screen being opened.
-      : getJson<ConfidenceAnswer>('/app/api/v1/confidence', { headers: { 'x-daash-ahead': '1' } });
+      : getJson<ConfidenceAnswer>('/app/api/v1/confidence', { headers: { 'X-Daash-Ahead': '1' } });
     load.then((answer) => { if (live) setConfidence(answer); }).catch(() => { if (live) setConfidence(null); }).finally(() => { if (live) setAsked(true); });
     return () => { live = false; };
   }, [r.fetchedAt]);

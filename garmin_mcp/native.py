@@ -3381,7 +3381,41 @@ async def api_confidence(request: Request) -> Response:
     from . import goal_confidence
 
     await server_mod.one_screen()
-    return _json(_sourced(await goal_confidence.payload(_today(request))))
+    answer = await goal_confidence.payload(_today(request))
+    if request.headers.get("x-daash-ahead") != "1":
+        await store.store_async(goal_confidence.note_view, answer)
+    return _json(_sourced(_checked(answer)))
+
+
+@mcp.custom_route(V1 + "confidence/target", methods=["POST"])
+@app_mod._safe
+@_typed
+async def api_confidence_target(request: Request) -> Response:
+    """The web app's confidence/target: a time, "finish", or nothing to clear it. The new answer comes back."""
+    from . import goal_confidence
+
+    target = (await _body(request)).get("target")
+    if not isinstance(target, (str, type(None))):
+        return _json({"error": "Write a finish time."}, 400)
+    await server_mod.one_screen()
+    try:
+        return _json(_sourced(_checked(await goal_confidence.set_target((target or "")[:40], _today(request)))))
+    except coach_memory.NoteError as exc:
+        return _json({"error": str(exc)}, 400)
+
+
+@mcp.custom_route(V1 + "confidence/feel", methods=["POST"])
+@app_mod._safe
+@_typed
+async def api_confidence_feel(request: Request) -> Response:
+    """The web app's confidence/feel: whether the estimate feels right, and why."""
+    from . import confidence_feel, goal_confidence
+
+    body = await _body(request)
+    try:
+        return _json(await goal_confidence.save_feel(body.get("answer"), body.get("why"), _today(request)))
+    except confidence_feel.FeelError as exc:
+        return _json({"error": str(exc)}, 400)
 
 
 @mcp.custom_route(V1 + "progress", methods=["GET"])

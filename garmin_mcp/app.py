@@ -3407,7 +3407,46 @@ async def api_confidence(request: Request) -> Response:
     from . import clock, goal_confidence
 
     await server_mod.one_screen()
-    return _json(await goal_confidence.payload(clock.today()))
+    answer = await goal_confidence.payload(clock.today())
+    if request.headers.get("x-daash-ahead") != "1":
+        await store.store_async(goal_confidence.note_view, answer)
+    return _json(answer)
+
+
+@mcp.custom_route(API_PREFIX + "confidence/target", methods=["POST"])
+@_safe
+async def api_confidence_target(request: Request) -> Response:
+    """The runner's target for their goal race, set on the confidence screen: a time, "finish", or nothing to clear it."""
+    from . import clock, coach_memory, goal_confidence
+
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict) or not isinstance(body.get("target"), (str, type(None))):
+        return _json({"error": "Write a finish time."}, 400)
+    await server_mod.one_screen()
+    try:
+        return _json(await goal_confidence.set_target((body["target"] or "")[:40] if "target" in body else None, clock.today()))
+    except coach_memory.NoteError as exc:
+        return _json({"error": str(exc)}, 400)
+
+
+@mcp.custom_route(API_PREFIX + "confidence/feel", methods=["POST"])
+@_safe
+async def api_confidence_feel(request: Request) -> Response:
+    """Whether the estimate feels right: {answer: too_fast|about_right|too_slow, why}. Kept, never counted in analytics."""
+    from . import clock, confidence_feel, goal_confidence
+
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    body = body if isinstance(body, dict) else {}
+    try:
+        return _json(await goal_confidence.save_feel(body.get("answer"), body.get("why"), clock.today()))
+    except confidence_feel.FeelError as exc:
+        return _json({"error": str(exc)}, 400)
 
 
 @mcp.custom_route(API_PREFIX + "progress", methods=["GET"])

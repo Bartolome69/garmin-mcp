@@ -53,6 +53,7 @@ os.environ["GARMIN_MCP_SECRET"] = Fernet.generate_key().decode()
 os.environ["GARMIN_MCP_OAUTH"] = "1"
 os.environ["GARMIN_MCP_BASE_URL"] = "http://localhost"
 os.environ["GARMIN_MCP_POSTHOG_KEY"] = "phc_test_key"
+os.environ["DAASH_CONFIDENCE"] = "on"
 os.environ.pop("DEMO_RAN", None)
 os.environ.pop("DEMO_READINESS", None)
 # The coach is on for everyone signed in by default; these checks turn it on themselves (patching
@@ -209,6 +210,40 @@ def shape_checks(client: TestClient, auth: dict) -> None:
           and "not a chance" in str(body.get("honest") or ""), conf.text[:240])
     check("the web app reads the same confidence answer",
           client.get("/app/api/confidence", headers=auth).json().get("state") == body.get("state"))
+    before = body.get("race") or {}
+    seen = posted("confidence_assessed")
+    from garmin_mcp import goal_confidence
+    allowed = {k: v for k, v in goal_confidence.EVENT_WORDS.items()}
+    said = {k: v for k, v in (seen[-1]["properties"] if seen else {}).items() if k in allowed}
+    extra = {k for k in (seen[-1]["properties"] if seen else {}) if k not in allowed and not k.startswith("$")}
+    check("one coarse event a view, each word from its list", len(seen) == 2 and set(said) == set(allowed)
+          and all(v in allowed[k] for k, v in said.items()) and "account" not in extra, f"{len(seen)} {said} {extra}")
+    client.get("/app/api/confidence", headers={**auth, "x-daash-ahead": "1"})
+    check("a screen fetched ahead isn't a view", len(posted("confidence_assessed")) == 2)
+    if before:
+        put = lambda t, base="/app/api/v1/": client.post(base + "confidence/target", headers=auth, json={"target": t})  # noqa: E731
+        r = put("sub 3:05")
+        check("a target set on the screen comes back in the answer", r.status_code == 200 and r.json()["race"]["target_seconds"] == 11100, r.text[:300])
+        check("and the web app reads it", client.get("/app/api/confidence", headers=auth).json()["race"]["target_seconds"] == 11100)
+        r = put("finish", "/app/api/")
+        check("just finishing is kept as that", r.status_code == 200 and r.json()["goal"]["status"] == "finish_only", r.text[:300])
+        for bad in ("soon", "0:20"):
+            r = put(bad)
+            check(f"{bad!r} is refused with what to write", r.status_code == 400 and len(r.json().get("error", "")) > 20, r.text[:200])
+        check("a target that isn't text is refused", put(5).status_code == 400)
+        now = client.get("/app/api/v1/confidence", headers=auth).json()
+        if now.get("feel"):
+            events = len(posted("confidence_assessed"))
+            say = lambda body, base="/app/api/v1/": client.post(base + "confidence/feel", headers=auth, json=body)  # noqa: E731
+            r = say({"answer": "too_slow", "why": "Windy long run"})
+            check("whether it feels right is kept", r.status_code == 200 and r.json()["feel"]["said"] == "too_slow", r.text[:300])
+            check("and the web app shows it", client.get("/app/api/confidence", headers={**auth, "x-daash-ahead": "1"}).json()["feel"]["why"] == "Windy long run")
+            check("an answer it doesn't know is refused, on both", say({"answer": "meh"}).status_code == 400 and say({"answer": 3}, "/app/api/").status_code == 400)
+            check("without signing in there's no answer to keep", client.post("/app/api/v1/confidence/feel", json={"answer": "too_slow"}).status_code == 401)
+            check("and analytics hears nothing of it", len(posted("confidence_assessed")) == events)
+        else:
+            check("the test runner has an estimate to ask about", False, str(now)[:300])
+        check("clearing it leaves the plan's own", put("").json()["race"]["target_seconds"] == before.get("target_seconds"))
     check("five weeks around this one, Monday first", [w["start"] for w in plan.get("weeks") or []] ==
           [(MONDAY + timedelta(weeks=i)).isoformat() for i in range(-1, 4)] and plan.get("currentWeek") == MONDAY.isoformat())
     check("every week has its seven days", all(len(w["days"]) == 7 for w in plan.get("weeks") or []))
@@ -1339,6 +1374,8 @@ def native_person() -> str:
 
 def progress_checks(client: TestClient, auth: dict) -> None:
     """Dec 29: Progress's one answer, the same for the web app and this one (tests/progress_screen_test.py has the sections)."""
+    client.get("/app/api/v1/progress", headers=auth)
+    session_mod._ahead.submit(lambda: None).result(timeout=30)     # the laps the first look sent it to read
     r = client.get("/app/api/v1/progress", headers=auth)
     found = r.json()
     plan, runs = client.get("/app/api/v1/plan", headers=auth).json(), client.get("/app/api/v1/runs", headers=auth).json()

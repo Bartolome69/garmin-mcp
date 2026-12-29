@@ -1384,22 +1384,61 @@ body.desk.st-has-bar .toast { bottom: 28px; }
 /* A column to read, on a computer too. */
 #screen > .st-page { display: flex; flex-direction: column; gap: inherit; padding: 0; width: 100%; max-width: 720px; }
 .panel-body > .btn, .panel-body > .pill { flex-shrink: 0; }
-/* Goal confidence: the readiness score, the estimate and the factors, from the server's words. */
-.conf-score { display: flex; align-items: baseline; gap: 12px; }
-.conf-n { font-size: 44px; font-weight: 650; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
-.conf-band { font-size: 16px; font-weight: 600; }
-.conf-band.on_track { color: var(--easy); }
-.conf-band.building { color: var(--hard); }
-.conf-band.behind { color: var(--red-text); }
-.conf-est { font-size: 28px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+/* Goal confidence: where the runner is, what would help and what it rests on, from the server's words. Colour only
+   repeats a label: On track green, Building amber, Behind the harder orange. */
+.conf-score { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.conf-n { font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
+.conf-band { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
+.conf-band.on_track, .conf-label.on_track { color: var(--easy); }
+.conf-band.building, .conf-label.building { color: var(--amber); }
+.conf-band.behind, .conf-label.behind { color: var(--hard); }
+.conf-head { line-height: 1.4; }
+.conf-times { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px 0; border-block: 1px solid var(--hairline); }
+.conf-est { font-size: 34px; font-weight: 650; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .conf-factors { overflow: hidden; }
-.conf-factor { display: flex; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--hairline); }
+.conf-factor { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-top: 1px solid var(--hairline); }
 .conf-factor:first-child { border-top: 0; }
-.conf-dot { width: 8px; height: 8px; border-radius: 4px; margin-top: 6px; flex: none; background: var(--muted); }
-.conf-dot.good { background: var(--easy); }
-.conf-dot.warn { background: var(--hard); }
+.conf-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.conf-label { font-size: 13px; font-weight: 600; flex: none; }
+.conf-way-up { color: var(--easy); }
+.conf-way-down { color: var(--amber); }
+.conf-bar { display: block; height: 6px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
+.conf-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--muted); }
+.conf-bar > .on_track { background: var(--easy); }
+.conf-bar > .building { background: var(--amber); }
+.conf-bar > .behind { background: var(--hard); }
+.conf-actions { margin: 0; padding: 0; list-style: none; counter-reset: conf; }
+.conf-actions .conf-factor { position: relative; padding-left: 40px; gap: 4px; counter-increment: conf; }
+.conf-actions .conf-factor::before { content: counter(conf); position: absolute; left: 14px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.conf-actions .conf-factor:only-child { padding-left: 14px; }
+.conf-actions .conf-factor:only-child::before { content: none; }
+.conf-trend { display: block; width: 100%; height: auto; }
+.conf-band-area { fill: var(--sunken); }
+.conf-line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.conf-goal-line { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.conf-now { fill: var(--ink); }
+.conf-error { color: var(--red-text); }
+.conf-error:empty { display: none; }
+.conf-sources { margin: 0; padding-left: 18px; }
+.conf-how p { margin: 0; line-height: 1.5; }
 .conf-how summary { cursor: pointer; font-weight: 600; font-size: 15px; }
 .conf-how summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* The old Goal confidence screen (confidenceViewV1): the readiness score, the estimate and the factors, from the server's words. */
+.confv1-score { display: flex; align-items: baseline; gap: 12px; }
+.confv1-n { font-size: 44px; font-weight: 650; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.confv1-band { font-size: 16px; font-weight: 600; }
+.confv1-band.on_track { color: var(--easy); }
+.confv1-band.building { color: var(--hard); }
+.confv1-band.behind { color: var(--red-text); }
+.confv1-est { font-size: 28px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.confv1-factors { overflow: hidden; }
+.confv1-factor { display: flex; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--hairline); }
+.confv1-factor:first-child { border-top: 0; }
+.confv1-dot { width: 8px; height: 8px; border-radius: 4px; margin-top: 6px; flex: none; background: var(--muted); }
+.confv1-dot.good { background: var(--easy); }
+.confv1-dot.warn { background: var(--hard); }
+.confv1-how summary { cursor: pointer; font-weight: 600; font-size: 15px; }
+.confv1-how summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 /* Progress (progress.js): its cards, tiles and charts. A chart never says something in colour alone: planned is an outline, a band is a shape, and each has its words. */
 .pg-col { gap: 20px; min-width: 0; }
 .pg-kicker { margin: 0; font-weight: 400; }

@@ -69,17 +69,22 @@ const more = (key, label, html) => `<div class="pg-more"><button type="button" c
 const mark = `<span class="pg-bang" aria-hidden="true">!</span>`;
 const key = (items) => `<div class="legend" aria-hidden="true">${items.map(([shape, word]) => `<span><i class="pg-k ${shape}"></i>${t(word)}</span>`).join("")}</div>`;
 
-/** The words both of the server's versions of the answer have; one with a part missing draws what is there. */
+/** The summary, opening the full screen. An answer without a version is the old one (confidence_switch.py), with its own words. */
 function confidence(a) {
-  const race = a.race ? [a.race.name, a.race.distance, a.race.target ? `Target ${a.race.target}` : null].filter(Boolean).join(" · ") : "";
-  const scored = a.state === "ok" && a.score_said;
+  const e = a.estimate, goal = a.goal && a.goal.said;
+  const cell = (label, value) => `<div class="stack-tight"><span class="meta">${label}</span><span class="confv1-est">${esc(value)}</span></div>`;
+  const inside = a.version
+    ? `<span class="conf-score"><span class="conf-band ${esc(a.band || "")}">${esc(a.band_said || a.headline || "")}</span>${a.score_said ? `<span class="meta">Readiness <span class="conf-n">${esc(a.score_said)}</span> of 100</span>` : ""}</span>
+      ${e || goal ? `<div class="pg-figs two">${e ? cell("Estimate now", e.said) : ""}${goal ? cell("Your goal", goal) : ""}</div>` : ""}
+      ${a.gap ? `<span class="pg-body">${esc(a.gap.line)}</span>` : ""}`
+    : `${a.state === "ok" && a.score_said ? `<span class="confv1-score"><span class="confv1-n">${esc(a.score_said)}</span><span class="confv1-band ${esc(a.band || "")}">${esc(a.band_said || "")}</span></span>`
+      : a.band_said || a.headline ? `<span class="confv1-band">${esc(a.band_said || a.headline)}</span>` : ""}
+      ${e && e.said ? `<span class="pg-body">Daash estimate ${esc(e.said)}${e.range_said ? ` (${esc(e.range_said)})` : ""}</span>` : ""}
+      ${a.honest ? `<span class="meta">${esc(a.honest)}</span>` : ""}`;
+  const race = a.race ? [a.race.name, a.race.distance, !a.version && a.race.target ? `Target ${a.race.target}` : null].filter(Boolean).join(" · ") : "";
   return `<a class="card pad stack pg-goal" id="pg-goal" href="#/confidence?from=progress">
     <span class="section-head"><span class="kicker">Goal confidence</span>${H.ICON.right(16, "var(--muted)")}</span>
-    ${race ? `<span class="meta">${esc(race)}</span>` : ""}
-    ${scored ? `<span class="conf-score"><span class="conf-n">${esc(a.score_said)}</span><span class="conf-band ${esc(a.band || "")}">${esc(a.band_said || "")}</span></span>`
-      : a.band_said || a.headline ? `<span class="conf-band">${esc(a.band_said || a.headline)}</span>` : ""}
-    ${a.estimate && a.estimate.said ? `<span class="pg-body">Daash estimate ${esc(a.estimate.said)}${a.estimate.range_said ? ` (${esc(a.estimate.range_said)})` : ""}</span>` : ""}
-    ${a.honest ? `<span class="meta">${esc(a.honest)}</span>` : ""}</a>`;
+    ${race ? `<span class="meta">${esc(race)}</span>` : ""}${inside}</a>`;
 }
 
 /** Garmin's own prediction, only when goal confidence has no answer. */
@@ -87,8 +92,8 @@ function garminEstimate(vm) {
   const g = vm.estimate;
   if (!g || g.kind !== "garmin") return "";
   return `<section class="card pad stack" id="pg-garmin">${kicker(vm.raceLabel)}${g.distance ? `<span class="meta">${esc(g.distance)}</span>` : ""}
-    <div class="pg-figs two"><div><span class="conf-est">${esc(g.value)}</span><span class="meta">Garmin’s estimate</span></div>
-      ${g.target ? `<div><span class="conf-est">${esc(g.target)}</span><span class="meta">Your target</span></div>` : ""}</div>
+    <div class="pg-figs two"><div><span class="confv1-est">${esc(g.value)}</span><span class="meta">Garmin’s estimate</span></div>
+      ${g.target ? `<div><span class="confv1-est">${esc(g.target)}</span><span class="meta">Your target</span></div>` : ""}</div>
     ${g.note ? `<span class="meta">${esc(g.note.charAt(0).toUpperCase() + g.note.slice(1))}</span>` : ""}</section>`;
 }
 
