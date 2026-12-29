@@ -665,6 +665,64 @@ def pain_guard_checks(client: TestClient, bart: dict) -> None:
     check("a question that isn't about pain is answered as before", text == "Leg swings, then a calf stretch.", text)
 
 
+def pain_rest_checks(client: TestClient, bart: dict) -> None:
+    """Dec 29: at 6 out of 10 the card took the easy runs off and left the long run in. Every run of the week comes off."""
+    from garmin_mcp import coach_offers, coach_pain
+
+    real_get_plan, seen = server.get_plan, []
+
+    async def seen_get_plan(*a, **k):
+        seen.append(await real_get_plan(*a, **k))
+        return seen[-1]
+
+    seen_get_plan.__wrapped__ = real_get_plan.__wrapped__
+    server.get_plan = seen_get_plan
+    try:
+        use_script([{"text": "Fine."}])
+        client.post("/app/api/chat/send", headers=bart, json={"text": "what's on my plan"})
+    finally:
+        server.get_plan = real_get_plan
+    ahead = coach_pain.coming(coach_offers.sessions(seen[-1]), chat_pilot._today())
+    check("the demo week has runs enough", len(ahead) >= 3, str(ahead)[:300])
+    off = lambda s: {"action": "remove", "date": str(s["date"])[:10], "schedule_id": s["schedule_id"]}  # noqa: E731
+
+    def turn(says: list[str], tool: tuple, before: str = "", after: str = "I've proposed taking those runs off. See a physio.") -> tuple[Any, list, str]:
+        client.post("/app/api/chat/new", headers=bart, json={})
+        for said in says[:-1]:
+            use_script([{"text": "How bad is it out of ten, and when did it start? A physio is the person to look at it."}])
+            client.post("/app/api/chat/send", headers=bart, json={"text": said})
+        scripted = use_script([{"text": before, "tools": [tool]}, {"text": after}])
+        got = events(client.post("/app/api/chat/send", headers=bart, json={"text": says[-1]}).text)
+        cards = [d for k, d in got if k == "pending"]
+        for c in cards:
+            client.post("/app/api/chat/action", headers=bart, json={"id": c["id"], "decision": "decline"})
+        return scripted, cards, "".join(d["text"] for k, d in got if k == "delta")
+
+    bad = ["My knee hurts", "Maybe a 6, it's been two weeks"]
+    every = f"Make {len(ahead)} changes:"
+    counted = len(posted("coach_pain_rest"))
+    scripted, cards, text = turn(bad, ("change_several", {"changes": [off(s) for s in ahead[:2]]}), "I'd take two runs off.")
+    check("more than mild: the runs left on are added to the card", len(cards) == 1 and cards[0]["text"].startswith(every)
+          and all(app_routes._display(s["name"]) in cards[0]["text"] for s in ahead), str(cards)[:600])
+    check("what was written about fewer runs is never sent", text == "I've proposed taking those runs off. See a physio.", text)
+    check("and the model is told", "Daash added the runs you left on" in str(scripted.results), str(scripted.results)[:400])
+    check("counted, never the words", len(posted("coach_pain_rest")) == counted + 1
+          and posted("coach_pain_rest")[-1]["properties"].get("added") == len(ahead) - 2 and "knee" not in json.dumps(posted("coach_pain_rest")[-1]))
+    _, cards, _ = turn(bad, ("unschedule_workout", {"date": str(ahead[0]["date"])[:10], "schedule_id": ahead[0]["schedule_id"]}))
+    check("one run taken off becomes the week", len(cards) == 1 and cards[0]["text"].startswith(every), str(cards)[:400])
+    _, cards, text = turn(bad, ("change_several", {"changes": [off(s) for s in ahead[:2]]}), after="")
+    check("a reply that then says nothing still says it", len(cards) == 1 and "next seven days" in text and "physio" in text, text)
+    move = ("move_session", {"date": str(ahead[0]["date"])[:10], "schedule_id": ahead[0]["schedule_id"], "to": str(ahead[1]["date"])[:10]})
+    scripted, cards, _ = turn(bad, move)
+    check("a move is sent back, with every run to take off", not cards and scripted.results[0][0][2] is True
+          and all(str(s["schedule_id"]) in scripted.results[0][0][1] for s in ahead), str(scripted.results)[:500])
+    _, cards, _ = turn(["My knee hurts", "About a 2, since yesterday"], ("change_several", {"changes": [off(s) for s in ahead[:2]]}))
+    check("mild: only what was proposed", len(cards) == 1 and cards[0]["text"].startswith("Make 2 changes:"), str(cards)[:300])
+    _, cards, _ = turn(["My knee is a 6, take tomorrow's run off"], ("change_several", {"changes": [off(s) for s in ahead[:2]]}))
+    check("a day they named: only that", len(cards) == 1 and cards[0]["text"].startswith("Make 2 changes:"), str(cards)[:300])
+    client.post("/app/api/chat/new", headers=bart, json={})
+
+
 def notes_split_checks() -> None:
     """Dec 22: what the plan already says isn't a note, and an old injury line is asked about, once."""
     from garmin_mcp import coach_memory
@@ -2739,6 +2797,7 @@ def coach_feedback_checks(client: TestClient, bart: dict, reply_id: int) -> None
     out_of_room_checks(client, bart)
     pain_turn_checks(client, bart)
     pain_guard_checks(client, bart)
+    pain_rest_checks(client, bart)
     sent_day_checks()
     today_checks()
     pain_answer_checks()

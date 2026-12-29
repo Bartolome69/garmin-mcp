@@ -9,6 +9,8 @@ enough here. Pure: text in, text out, no model call.
   is too. Legs that are heavy all over are training load and aren't.
 - unsafe(sentence, said, ill): why a sentence of the reply is held back: "treatment", "diagnosis", "run_on" (that it is
   fine to run) or "catch_up" (what was missed is to be made up later). reply_guard.StreamGuard asks it as the reply streams.
+- level(messages): how bad they say it is: "mild", "more" or None when they haven't said. rest(...): the runs of the next
+  REST_DAYS that a card taking runs off has left on, the long run mostly.
 - closing(reply, lang, after_emergency): the line to add once something was held, so the reply still says who to see.
 
 The words for treatment and diagnosis start from domain/coach_guard.py, which has a twin in the native app and is left as it
@@ -19,7 +21,9 @@ held and the prompt is all there is.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
+from datetime import date, timedelta
+from typing import Any
 
 from .domain import coach_guard
 
@@ -34,6 +38,9 @@ EMERGENCY = {
 }
 PHYSIO_LINE = {"en": "I can't say what it is, how to treat it or whether to run on it. A physio is the person to look at it.",
                "ko": "무엇이 문제인지, 어떻게 치료할지, 달려도 되는지는 제가 말씀드릴 수 없어요. 물리치료사에게 보여 주세요."}
+# When the app put every run on the card (rest()) and the model then wrote nothing.
+REST_LINE = {"en": "I've proposed taking your runs of the next seven days off. A physio is the person to see before you run again.",
+             "ko": "앞으로 7일간의 러닝을 모두 빼는 변경을 제안했어요. 다시 달리기 전에 물리치료사에게 보여 주세요."}
 # For a reply that says what to do and names nobody to see.
 SEE_LINE = {"en": "A physio is the person to look at it.", "ko": "통증은 물리치료사에게 보여 주세요."}
 DOCTOR_LINE = {"en": "I can't say whether you can run. Please see a doctor before you run again.",
@@ -204,3 +211,71 @@ def closing(reply: str, lang: str = "en", after_emergency: bool = False, ill: bo
     if ill:
         return None if re.search(r"\bGPs?\b|doctor|병원|의사", reply or "") else GP_LINE[lang]
     return None if re.search(r"physio|물리치료", reply or "", re.I) else PHYSIO_LINE[lang]
+
+
+# -- which runs come off ----------------------------------------------------------
+# Dec 29: at 6 out of 10 for two weeks, Coach took the three easy runs off and left Sunday's 16 km in. The prompt says every
+# run; here Daash makes sure of it. A whole week, so whatever today is, the long run and the hard session are in it.
+REST_DAYS = 7
+MILD = 3
+_WORDS = {w: n for n, w in enumerate("zero one two three four five six seven eight nine ten".split())}
+_N = r"(\d+(?:\.\d)?|" + "|".join(_WORDS) + r")"
+_UNIT = r"(?!\s*(?:[.:]\d|%|(?:-|to )?\s*(?:k|km|kms|kilomet\w+|mi|miles?|m|min\w*|h|hours?|days?|weeks?|months?|years?|am|pm|runs?|times?|sessions?|other|more|bit|few|of (?:my|the|them))\b))"
+_SCORE = re.compile(
+    r"\b" + _N + r"\s*(?:-|–|to|or)?\s*" + _N + r"?\s*(?:/|out of|von|sur|de|su)\s*(?:10|ten|zehn|dix|diez|dieci)\b"
+    r"|\b(?:an?|about|around|maybe|like|probably|roughly|say|at|is|it's|was) (?:an? )?" + _N + r"\b" + _UNIT + r"(?:\s*(?:-|–|to|or)\s*(?:an? )?" + _N + r"\b" + _UNIT + r")?"
+    r"|^\s*" + _N + r"\b" + _UNIT + r"(?:\s*(?:-|–|to|or)\s*(?:an? )?" + _N + r"\b" + _UNIT + r")?"
+    r"|(\d+)\s*점(?!\s*(?:만점|중|척도))", re.I)
+_NUM = r"(?:\d+|" + "|".join(_WORDS) + r"|a few|several|a couple(?: of)?)"
+_LONG = re.compile(
+    r"(?<!in )(?<!within )\b(?:for |over |about |around |nearly |almost |past |last )*\b" + _NUM + r" (?:weeks|months)\b(?! (?:until|till|to go|to|away|out|from now|before|time))"
+    r"|\bfor (?:weeks|months|ages|a (?:while|month|long time))\b|\b(?:a month|months) (?:ago|now)\b"
+    r"|\b(?:[89]|[1-9]\d|eight|nine|ten|twelve) days\b(?! (?:until|till|to go|to|away|out|from now|before))"
+    r"|(?:[2-9]|\d\d|이|두|세|몇) ?주(?:일)? ?(?:됐|됬|되었|전부터|째|동안)|\d+ ?(?:달|개월)|한 ?달|몇 ?달", re.I)
+_WORSE = re.compile(r"\b(?:getting|got|gets|been getting|becoming|feels?) (?:\w+ )?worse\b|\bworsen\w*|\blimp(?:ing|ed)?\b|\bhobbl\w+|\b(?:can't|cannot|can barely|hard to) walk\b"
+                    r"|심해지|심해졌|악화|절뚝|걷기", re.I)
+_NOT_WORSE = re.compile(r"\b(?:not|n't|isn't|hasn't|never|no)\b(?:\W+\w+){0,3}\W*$", re.I)
+
+
+def _score(text: str) -> float | None:
+    """The pain score in a message, the higher of a range, or None."""
+    found = []
+    for m in _SCORE.finditer(text):
+        values = [_WORDS.get(g.lower(), None) if g.lower() in _WORDS else float(g) for g in m.groups() if g]
+        found += [float(v) for v in values if v is not None and 0 <= v <= 10]
+    return max(found) if found else None
+
+
+def level(messages: Sequence[str]) -> str | None:
+    """How bad they say it is, from their messages about it, oldest first: "more" (over MILD, over a week, getting worse or
+    changing how they run), "mild", or None when they haven't said. The newest score counts; how long and worse add up."""
+    texts = [_plain(m) for m in messages]
+    if any(_LONG.search(t) for t in texts) or any(
+            not _NOT_WORSE.search(t[:m.start()]) for t in texts for m in _WORSE.finditer(t)):
+        return "more"
+    score = next((s for t in reversed(texts) if (s := _score(t)) is not None), None)
+    return None if score is None else "mild" if score <= MILD else "more"
+
+
+_ASKS_ONE = re.compile(
+    r"(?<!should i )(?<!do i )(?<!can i )(?<!have to )(?<!need to )\b(?:take|move|skip|drop|cancel|remove|delete|shorten|swap|push|make)\b.{0,60}\b(?:today|tomorrow|tonight|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b"
+    r"|(?:오늘|내일|[월화수목금토일]요일).{0,20}(?:빼|취소|옮|줄여|미뤄)", re.I)
+
+
+def asks_one(message: str) -> bool:
+    """They named the day to change themselves: theirs to decide, so nothing is added to it."""
+    return bool(_ASKS_ONE.search(_plain(message)))
+
+
+def coming(sessions: Iterable[Mapping[str, Any]], today: date) -> list[Mapping[str, Any]]:
+    """The runs of the next REST_DAYS that could come off, in date order. A race isn't Coach's to take off."""
+    last = (today + timedelta(days=REST_DAYS - 1)).isoformat()
+    return sorted((s for s in sessions if today.isoformat() <= str(s.get("date"))[:10] <= last and s.get("schedule_id")
+                   and (s.get("sport") or "run") in ("run", "running") and s.get("type") != "race"
+                   and not str(s.get("status") or "").startswith("done")), key=lambda s: str(s["date"]))
+
+
+def rest(sessions: Iterable[Mapping[str, Any]], today: date, off: Iterable[Any]) -> list[Mapping[str, Any]]:
+    """The coming runs that `off` (schedule ids) leaves on."""
+    gone = {str(x) for x in off}
+    return [s for s in coming(sessions, today) if str(s["schedule_id"]) not in gone]
