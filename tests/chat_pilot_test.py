@@ -665,6 +665,32 @@ def pain_guard_checks(client: TestClient, bart: dict) -> None:
     check("a question that isn't about pain is answered as before", text == "Leg swings, then a calf stretch.", text)
 
 
+def on_track_checks(client: TestClient, bart: dict) -> None:
+    """Dec 29: "am I on track?" got 15 figures, and "three threshold sessions" with four dates after it."""
+    from garmin_mcp import coach_topics, reply_guard
+
+    for text, want in (("Am I on track for my race?", True), ("Is under 1:35 realistic for me?", True), ("Can I still hit my goal time?", True),
+                       ("Will I be ready for the half?", True), ("목표 달성 가능할까요?", True), ("Can I run tomorrow?", False),
+                       ("Can I hit the gym at 6?", False), ("Can I make Thursday shorter?", False), ("How did my last run go?", False)):
+        check(f"asks if they're on track: {text!r}", coach_topics.asks_on_track(text) is want)
+    for said, want in (("Three threshold sessions (Dec 7, 14, 21 and 28) went well.", "Four threshold sessions (Dec 7, 14, 21 and 28) went well."),
+                       ("You ran two long runs (13 Dec, 20 Dec and 27 Dec).", "You ran three long runs (13 Dec, 20 Dec and 27 Dec).")):
+        check("a count agrees with the dates it lists", reply_guard.mend_count(said) == want, reply_guard.mend_count(said))
+    for said in ("three sessions (Dec 7, 14 and 21)", "three weeks of runs (Dec 7, 14, 21 and 28)", "two of three sessions (Dec 7, 14 and 21)",
+                 "four runs on Dec 7 and 9", "two 8 km runs (12, 14 and 16 km)", "10 km runs (Dec 7, 14 and 21)", "four runs (5, 8 and 10)"):
+        check(f"left alone: {said!r}", reply_guard.mend_count(said) == said, reply_guard.mend_count(said))
+    client.post("/app/api/chat/new", headers=bart, json={})
+    scripted = use_script([{"text": "Yes. You've held the pace in three threshold sessions (Dec 7, 14, 21 and 28)."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "Am I on track for my race?"})
+    last = client.get("/app/api/chat", headers=bart).json()["messages"][-1]["text"]
+    check("the short shape is under the question", scripted.history[-1]["text"].endswith(chat_pilot.ON_TRACK_NOTE))
+    check("and the count is put right as it streams", "four threshold sessions" in last, last)
+    scripted = use_script([{"text": "Easy 8 km."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "What's on Friday?"})
+    check("not under another question", chat_pilot.ON_TRACK_NOTE not in scripted.history[-1]["text"])
+    client.post("/app/api/chat/new", headers=bart, json={})
+
+
 def pain_rest_checks(client: TestClient, bart: dict) -> None:
     """Dec 29: at 6 out of 10 the card took the easy runs off and left the long run in. Every run of the week comes off."""
     from garmin_mcp import coach_offers, coach_pain
@@ -2812,6 +2838,7 @@ def coach_feedback_checks(client: TestClient, bart: dict, reply_id: int) -> None
     out_of_room_checks(client, bart)
     pain_turn_checks(client, bart)
     pain_guard_checks(client, bart)
+    on_track_checks(client, bart)
     pain_rest_checks(client, bart)
     sent_day_checks()
     today_checks()

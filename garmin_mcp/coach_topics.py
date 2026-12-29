@@ -112,6 +112,17 @@ _BY_TOOL = (("calendar_cleanup", ("remove_plan", "delete_workout")),
             ("plan_progress", ("set_race_target",)), ("crew", ("join_crew", "update_crew", "leave_crew")))
 
 
+_ON_TRACK = re.compile(
+    r"\b(on (track|course|target)|realistic|achievable|(am|will) i (be )?ready for|"
+    r"(can|could|will) i (still )?(hit|reach|make|manage|achieve|break|run (under|sub)).{0,40}(\d:\d\d|sub|under|goal|target|\bpb\b|race))\b"
+    r"|계획대로|목표.{0,12}(가능|현실|달성)|준비가 (됐|되)", re.IGNORECASE)
+
+
+def asks_on_track(text: str | None) -> bool:
+    """Whether they ask if they'll make their race or their goal: answered in its own short shape (chat_pilot.ON_TRACK_NOTE)."""
+    return bool(_ON_TRACK.search((text or "")[:_READ]))
+
+
 def label(text: str | None, *, run: bool = False, week: bool = False, plan: bool = False,
           proposed: Iterable[str] = (), after_reply: bool = False) -> str:
     """What a message is counted as, from LABELS. run, week and plan: the turn was a run review, a weekly review, or
