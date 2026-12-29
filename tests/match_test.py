@@ -352,10 +352,36 @@ got = shape([at(1, THU, "07:00:00", 6.0, 36), at(2, THU, "07:40:00", 5.0, 30, "E
 check("started from tomorrow's workout: not added to today's", got[0].get(911) != 11.0, str(got))
 got = shape(pair(3), [item(941, WED, "Easy 10 km", 93)], {93: 10000})
 check("on a free day it catches up yesterday's 10", got == ({941: 10.0}, []), str(got))
-got = shape(pair(3, 5.0, 1.0), [item(942, SAT, "Easy 5 km", 94)], {94: 5000})
+got = shape(pair(3, 5.0, 1.0), [item(942, FRI, "Easy 5 km", 94)], {94: 5000})
 check("added up it fits, or each is looked at by itself", got[0].get(942) in (5.0, 6.0), str(got))
-got = shape(pair(3, 5.0, 3.0), [item(942, SAT, "Easy 5 km", 94)], {94: 5000})
+got = shape(pair(3, 5.0, 3.0), [item(942, FRI, "Easy 5 km", 94)], {94: 5000})
 check("added up it fits nothing: each is looked at by itself", got == ({942: 5.0}, [3.0]), str(got))
+
+print("\na session still ahead isn't ticked off by a run that only looks like it (Dec 29)")
+WEEK = [item(951, MON, "Sub-T 5x1km", 51), item(952, TUE, "Easy 6 km", 52), item(953, SAT, "Long 16 km", 53)]
+WEEK_M = {51: 14000, 52: 6000, 53: 16000}
+got = shape([at(1, MON, "07:00:00", 16.1, 96)], WEEK[2:], WEEK_M, today=MON)
+check("an unplanned 16 km on Monday doesn't tick off Saturday's 16 km", got == ({}, [16.1]), str(got))
+got = shape([at(1, MON, "07:00:00", 16.1, 96, "Park - Long 16 km")], WEEK[2:], WEEK_M, today=MON)
+check("started from Saturday's own workout, it does", got == ({953: 16.1}, []), str(got))
+got = shape([at(1, MON, "07:00:00", 2.0, 12, "Park - Long 16 km")], WEEK[2:], WEEK_M, today=MON)
+check("but not when it was cut off after 2 km", got == ({}, [2.0]), str(got))
+intervals, evening = at(1, MON, "07:00:00", 13.5, 70), at(2, MON, "18:00:00", 6.5, 39)
+got = shape([intervals, evening], WEEK, WEEK_M, today=MON)
+check("a second run on a day whose session is done doesn't tick off tomorrow's", got == ({951: 13.5}, [6.5]), str(got))
+got = shape([intervals, evening], WEEK, WEEK_M, today=MON, matching_ctx={"choices": {"2": "952"}})
+check("unless they say it was", got == ({951: 13.5, 952: 6.5}, []), str(got))
+got = shape([evening], [item(954, WED, "Easy 6 km", 52)], {52: 6000}, today=MON)
+check("two days ahead is too far to guess", got == ({}, [6.5]), str(got))
+same = [item(955, MON, "Easy 8 km", 54), item(956, THU, "Easy 8 km", 54)]
+got = shape([at(1, MON, "07:00:00", 8.0, 48, "Easy 8 km"), at(2, MON, "18:00:00", 7.0, 42, "Easy 8 km")], same, {54: 8000}, today=MON)
+check("one workout on two days, started twice on the first: Thursday's stays", got == ({955: 8.0}, [7.0]), str(got))
+got = shape([at(1, TUE, "07:00:00", 6.0, 36), at(2, TUE, "18:00:00", 14.0, 80)], WEEK[:2], WEEK_M, today=TUE)
+check("a second run still catches up a session missed earlier", got == ({951: 14.0, 952: 6.0}, []), str(got))
+got = shape([at(1, THU, "07:00:00", 6.0, 36), at(2, THU, "07:00:20", 6.0, 36)],
+            [item(957, WED, "Easy 6 km", 55), item(958, THU, "Easy 6 km", 55)], {55: 6000})
+check("one run from two devices is one session, not yesterday's too", got == ({958: 6.0}, [6.0]), str(got))
+
 
 print("\nundo puts the plan and the watch back")
 user_token = "tok-bart-0123456789"
@@ -452,6 +478,47 @@ matching.undo(user_token, 5)
 result = read(THU, calendar)
 check("Undo again: back to matching it automatically", row(result, 403)["status"] == "done, moved"
       and calls[-1] == ("unschedule", 403), str(calls))
+
+print("\na session taken off the watch by the old rule goes back (Dec 29)")
+
+
+def pinned_read(today, cal, acts, pulled, metres_, **said):
+    state = matching.load(user_token)
+    state.update({"choices": {k: {"choice": v} for k, v in said.items()}, "history": {}, "pulled": pulled})
+    matching.save(user_token, state)
+    calls.clear()
+    ctx = matching.context(user_token)
+    all_items = list(cal) + matching.off_watch_items(ctx)
+    res = plan(all_items, acts, today, metres=metres_, matching_ctx=ctx)
+    asyncio.run(matching.sync_watch(ctx, res, all_items, today, call))
+    return res
+
+
+def off(sid, aid, day, title, wid):
+    return {str(sid): {"activity_id": aid, "item": {k: v for k, v in item(sid, day, title, wid).items() if k != "id"}}}
+
+
+monday_run = [at(1, MON, "07:00:00", 16.1, 96)]
+saturday_off = off(953, 1, SAT, "Long 16 km", 53)
+result = pinned_read(WED, [], monday_run, saturday_off, WEEK_M)
+check("Saturday's run, ticked off by Monday's, is ahead again and back on the watch", row(result, 953)["status"] == "ahead"
+      and calls == [("schedule", 53, SAT.isoformat())] and not matching.load(user_token)["pulled"], str(calls))
+result = pinned_read(SAT, [], [*monday_run, at(9, SAT, "09:00:00", 16.0, 96)], saturday_off, WEEK_M)
+check("on Saturday itself, Saturday's run is the one that counts", row(result, 953)["activity_id"] == 9, str(row(result, 953)))
+result = pinned_read(WED, [], monday_run, saturday_off, WEEK_M, **{"1": "953"})
+check("one the runner chose stays done", row(result, 953)["status"] == "done, moved" and calls == [], str(calls))
+result = pinned_read(TUE, WEEK[:1], [intervals, evening], off(952, 2, TUE, "Easy 6 km", 52), WEEK_M)
+check("today's run, ticked off by yesterday's second run, is today's again", row(result, 952)["status"] == "today"
+      and calls == [("schedule", 52, TUE.isoformat())], str((row(result, 952)["status"], calls)))
+friday_off = off(402, 5, FRI, "Easy 9 km", 42)
+result = pinned_read(THU, [], [run(5, THU, 9.0)], friday_off, {})
+check("tomorrow's run done today stays done, its distance unread or not", row(result, 402)["status"] == "done, moved"
+      and calls == [], str(calls))
+result = pinned_read(SUN, [], [at(1, MON, "07:00:00", 8.0, 48)], off(961, 1, WED, "Easy 8 km", 54), {54: 8000})
+check("a day that has passed is left as it was", row(result, 961)["status"] == "done, moved" and calls == [], str(calls))
+state = matching.load(user_token)
+state.update({"choices": {}, "history": {}, "pulled": {}})
+matching.save(user_token, state)
 
 print("\nevery decision recorded once, with its reason")
 sent.clear()
