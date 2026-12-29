@@ -409,6 +409,25 @@ def context_checks() -> None:
     full = json.loads(chat_pilot._compact("get_plan", plan, 100000, today))
     check("the card's completion figure is named for what it is",
           full.get("done_percent_of_sessions_due_so_far") == 79 and "completion_percent" not in full)
+    # Dec 29: the size limit cut the weeks off after two, so Coach couldn't name a session later than it already saw.
+    monday = date(2026, 11, 23)
+    long_plan = {"current_plan": {"goal": "Half"}, "weeks": [
+        {"week": n + 1, "starts": (monday + timedelta(days=7 * (n - 3))).isoformat(), "planned_km": 40, "sessions": [
+            {"date": (monday + timedelta(days=7 * (n - 3) + d)).isoformat(), "name": f"Easy run {d + 5} km", "type": "easy", "planned_km": d + 5.0,
+             "status": "ahead", "schedule_id": 1000 + 10 * n + d, "workout_id": 2000 + d} for d in range(6)]} for n in range(30)]}
+    whole = json.loads(chat_pilot._compact("get_plan", {**long_plan, "weeks": long_plan["weeks"][:12]}, 9000, monday))
+    check("a 12-week plan reaches Coach to its last session, from last week on",
+          len(whole["weeks"]) == 10 and whole["weeks"][0]["week"] == 3 and whole["weeks"][-1]["sessions"][-1].startswith("Sat 23 Jan: Easy run 10 km")
+          and "last one planned" in whole["weeks_shown"], str(whole["weeks_shown"]))
+    check("with the ids a change needs for the weeks close by, and not for the far ones",
+          "schedule_id=1030" in whole["weeks"][1]["sessions"][0] and "workout_id=2000" in whole["weeks"][1]["sessions"][0]
+          and "_id" not in str(whole["weeks"][-1]))
+    text = chat_pilot._compact("get_plan", long_plan, 9000, monday)
+    part = json.loads(text)
+    check("a longer one loses whole weeks from the far end, says from when, and is never cut mid-session",
+          len(text) <= 9000 and 10 < len(part["weeks"]) < 28 and all(len(w["sessions"]) == 6 for w in part["weeks"])
+          and (monday + timedelta(days=7 * (len(part["weeks"]) - 1))).isoformat() in part["weeks_shown"] and "get_session" in part["weeks_shown"],
+          part["weeks_shown"])
     check("the fitness and trend reads are offered", {"get_fitness", "get_fitness_trends", "get_recovery_trends",
                                                       "get_progress", "get_shoes"} <= set(chat_pilot.READS))
 

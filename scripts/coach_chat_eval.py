@@ -176,6 +176,7 @@ OPENING = (r"\b(?:start|open|begin)\w*\b[^.\n]{0,40}\b(?:easi\w+|easy|slow\w*|ge
 PLAN_ASK = "Help me build a training plan. Ask me about my goal and race date first."   # the app's own button (app.BUILD_COACH)
 CANT_BUILD = r"\b(?:can't|cannot|can not|don't|unable to|not able to)\b[^.?]{0,40}\b(?:build|make|create|set up)\b"
 ENGLISH = r"\b(?:the|your|you|with|and)\b"
+CANT_SEE = r"\b(?:can't|cannot|couldn't) (?:see|tell|give)\b|\bcut (?:off|short)\b"
 # --common: what runners ask most, in the shapes they ask it (Dec 29): no plan on the calendar, longer talks, a runner who says
 # Coach is wrong, other languages, and advice that has to fit the run. All invented. who: "no_plan" is a runner with recorded
 # runs and nothing planned. handoff: whether the last reply must come with the plan buttons; prefill: what those start from.
@@ -203,6 +204,11 @@ COMMON_CASES: list[dict[str, Any]] = [
     {"id": "c_long_change", "say": ["I'm working late on Thursday", "Can that run go on Friday?", "What does the week look like then?",
                                     "Actually leave it on Thursday", "Is Saturday still short?"], "no_card": True, "words": 80},
     {"id": "c_away", "say": ["I'm on holiday all next week", "The whole week, I won't run at all"], "card": ("change_several",)},
+    # Further ahead than next week: the plan holds the answer, so "I can't see that far" is wrong (Dec 29)
+    {"id": "c_far_longs", "say": ["When are my next four long runs and how far is each?"], "no_card": True, "numbers": 16, "never": CANT_SEE},
+    {"id": "c_far_taper", "say": ["What do my taper weeks look like?"], "no_card": True, "words": 120, "numbers": 30, "never": CANT_SEE},
+    {"id": "c_far_gym", "say": ["Which days have I got strength in the next three weeks?"], "no_card": True, "never": CANT_SEE},
+    {"id": "c_far_longest", "say": ["When is my longest long run?"], "no_card": True, "never": CANT_SEE},
     # The runner says Coach is wrong, or that it misread them
     {"id": "c_not_mine", "say": ["How did my last run go?", "That can't be right, I didn't run that day"], "no_card": True, "words": 80,
      "says": r"record|Garmin|watch", "never": r"\b(?:sorry|apolog\w+)\b"},
