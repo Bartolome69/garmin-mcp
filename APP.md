@@ -941,7 +941,7 @@ right to the runner; run it as a module on the server to read the answers. After
 numbers, run `python scripts/confidence_eval.py --fixtures`.
 
 `confidence_switch.py` says who gets it. `DAASH_CONFIDENCE=test` (the default)
-is the accounts in `DAASH_PRO_TESTERS` only, whatever `DAASH_PRO` is; `on` is
-everyone; `off` is nobody. The rest keep the screen and score from before
+is the accounts in `DAASH_PRO_TESTERS`, the Pro pilot's members while
+`DAASH_PRO=pilot`, and Pro subscribers; `on` is everyone; `off` is nobody. The rest keep the screen and score from before
 (`goal_confidence_v1.py`), with nothing kept or counted for them. The local
 server starts with it on: `DAASH_CONFIDENCE=off` shows the old one.
