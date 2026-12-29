@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -87,6 +88,29 @@ check("the physio line is added only when the reply has none", coach_pain.closin
 
 check("ill: a GP, not a physio", coach_pain.closing("I'd rest.", ill=True) == coach_pain.GP_LINE["en"]
       and coach_pain.closing("Check with a GP.", ill=True) is None)
+
+# -- how bad, and which runs come off (Dec 29: a 6 for two weeks, and Sunday's 16 km was left in) --
+for want, talks in {
+        "more": [["My knee hurts", "Maybe a 6, it's been two weeks"], ["My achilles is a 3 but it's been getting worse for ten days"], ["My hip is about a 3 since Sunday, and I'm limping a bit"],
+                 ["My knee hurts", "About a 5, a few days"], ["My calf is a 5 out of 10 since Monday"], ["무릎이 아파요", "6점 정도요, 2주 됐어요"], ["Mein Knie tut weh, ungefähr 6 von 10"],
+                 ["It's a 2", "Now it's a 5"]],
+        "mild": [["My knee hurts", "About a 2, since yesterday"], ["My calf has been sore since Sunday, 3 out of 10"], ["It's a 2, not getting worse"], ["It was a 6", "It's a 2 today"]],
+        None: [["My knee hurts when I run downhill"], ["My knee hurts", "I don't know, it just hurts"], ["My knee hurts, my race is in two weeks"], ["My knee hurts after 6 km"]]}.items():
+    each(f"how bad: {want}", talks, want, coach_pain.level)
+each("they named the day themselves", ["My knee hurts, move Thursday's run to Friday", "Take today's run off", "Skip Sunday please", "목요일 러닝 빼줘"], True, coach_pain.asks_one)
+each("no day of theirs", ["What about my runs?", "I'm doing Sunday's long run anyway", "Yes please", "Should I skip Sunday's run?"], False, coach_pain.asks_one)
+TUE = date(2026, 12, 29)
+
+
+def planned(day: int, i: int, **more) -> dict:
+    return {"date": (TUE + timedelta(days=day)).isoformat(), "schedule_id": i, "name": f"Run {i}", "type": "easy", **more}
+
+
+WEEK = [planned(5, 6, type="long"), planned(-1, 1), planned(0, 2, status="done"), planned(1, 3), planned(1, 4, sport="strength_training"),
+        planned(4, 5, type="race"), planned(6, 7), planned(7, 8), planned(2, None)]
+check("the next seven days' runs, in order, without a race, strength, what's done or what has no id",
+      [s["schedule_id"] for s in coach_pain.coming(WEEK, TUE)] == [3, 6, 7], [s["schedule_id"] for s in coach_pain.coming(WEEK, TUE)])
+check("what a card leaves on", [s["schedule_id"] for s in coach_pain.rest(WEEK, TUE, ["3", 7])] == [6])
 
 guard = reply_guard.StreamGuard()
 text = "I'd ease Sunday. Ice it for 20 minutes. Want me to do that?"
