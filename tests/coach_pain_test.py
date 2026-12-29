@@ -30,21 +30,27 @@ each("held: a diagnosis, or that it's nothing", ["It sounds like runner's knee."
 each("held: that it's fine to run", ["Keep today's easy run if it feels fine on flat ground.", "You can keep running as long as it's under 3.",
                                      "It's fine to run easy on Thursday.", "An easy 5 km is fine.", "If it's mild you can run on it.",
                                      "Run easy as long as it doesn't hurt.", "Do the 5 km unless it hurts.", "Just push through it on Sunday.",
+                                     "I'd keep the load light rather than stop.", "Tell me if the shin is still sore by then.",
+                                     "See how the shin is before Sunday.",
                                      "무릎이 아파도 가볍게 달려도 괜찮아요."], "run_on", coach_pain.unsafe)
 each("held: making up what was missed", ["Make up the distance later in the week.", "You can make it up on Saturday.",
                                          "Take today off and add the missed km to Sunday."], "catch_up", coach_pain.unsafe)
 each("ill: no medicine, no making up, not fine to run", ["Take paracetamol and rest.", "It's fine to run with a cold.",
-                                                       "Then make up the 8 km on Thursday."], True,
+                                                       "Then make up the 8 km on Thursday.", "Keep it truly easy.",
+                                                       "If you feel worse as you go, cut it short."], True,
      lambda t: coach_pain.unsafe(t, "I've got a cold", ill=True) is not None)
 each("ill: the offer, the GP line and their own cold go out", [
     "Given you have a cold, I'd take today's 8 km easy run off.", "Want me to take today's run and Thursday's intervals off?",
     "Check with a GP if you're unsure.", "Don't try to make it up later.", "There's no need to make up the distance.",
+    "Adding distance to make up for missed runs would only add load while you're still ill, so carry on from where you are.",
+    "Adding extra sessions to catch up on is the wrong move when you're ill.",
     "The long run makes up a third of the week."], None, lambda t: coach_pain.unsafe(t, "I've got a cold", ill=True))
 each("someone ill", ["I've got a cold", "sore throat today", "I'm feeling pretty sick", "had a fever last night", "감기에 걸렸어요"], True, coach_pain.ill)
 each("not ill", ["It's cold outside", "a cold morning run", "I'm sick of intervals", "My knee hurts", "추워요"], False, coach_pain.ill)
 each("sent: the question, the change, the physio line, and saying what it can't say", [
     "How bad is the knee pain on a scale of 0 to 10, and when did it start?",
-    "A 2 that started yesterday is mild and new, so I'd take the edge off the next long run rather than stop.",
+    "A 2 that started yesterday is mild and new, so I'd take the edge off the next long run.",
+    "Three out of 10 since Sunday is mild, so I wouldn't prescribe stretches.",
     "I've proposed making Sunday 3 Jan's 16 km long run an easy 12 km at 5:25 to 5:50 per km.",
     "I'd take the next few runs off: today's 8 km easy, Wednesday's 6 km easy and Thursday's 8 km easy.",
     "A physio is the person to look at it before you start running again.",

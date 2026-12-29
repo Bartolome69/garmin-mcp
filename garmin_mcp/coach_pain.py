@@ -95,12 +95,15 @@ _RUN_ON = re.compile(
     r"|\bif (?:it|the pain|(?:your|the) (?:" + _PLACE + r")) (?:feels?|is|stays?) (?:fine|ok|okay|good|mild|manageable|comfortable)\b"
     r"|\bpush(?:ing)? through (?:it|the|this|that)\b"
     r"|\b(?:as long as|so long as|provided|unless|if|while) (?:it|the pain|(?:your|the) (?:" + _PLACE + r")) (?:(?:doesn't|does not|isn't|is not|won't) )?(?:hurts?|hurting|painful|get worse)\b"
+    # Going along with it: how to run it, when to stop, seeing by then.
+    r"|\bkeep it (?:\w+ )?(?:easy|gentle|short|slow|light)\b|\bcut (?:it|the run) short\b|\bworse as you go\b|\brather than (?:stop|rest)(?:ping|ing)?\b"
+    r"|\bsee how (?:it|(?:your|the) (?:" + _PLACE + r")) (?:is|feels|goes|holds up)\b|(?:\bis|'s) still (?:sore|painful|hurting)\b"
     r"|(?:뛰어도|달려도|뛰셔도|달리셔도) ?(?:괜찮|돼|됩|되)", re.I)
 _CATCH_UP = re.compile(
     r"\bmak(?:e|ing) (?:(?:it|them|that|this|(?:the|those|any|your) (?:\w+ ){0,2}\w+) up|up (?:for|the|any|your|those|that|it|this|missed|lost))\b"
     r"|\b(?:catch(?:ing)? up on|add(?:ing)? (?:the|those|that) (?:missed|lost))\b|(?:거리|훈련|러닝)[를을]? ?(?:보충|만회)", re.I)
 # "I can't say whether it's safe to run", "don't stretch it", "a physio can say if it's a strain": not advice.
-_NEGATED = re.compile(r"\b(?:not|never|no|whether|can't|cannot|don't|won't|isn't|without|rather than|instead of|avoid)\b(?:\W+\w+){0,7}\W*$|\bphysio\w* (?:can|could|will|would|may|might)\b.*$|\bif\W*$", re.I)
+_NEGATED = re.compile(r"\b(?:not|never|no|whether|can't|cannot|don't|won't|isn't|without|rather than|instead of|avoid|wouldn't|shouldn't)\b(?:\W+\w+){0,7}\W*$|\bphysio\w* (?:can|could|will|would|may|might)\b.*$|\bif\W*$", re.I)
 _NEGATED_KO = re.compile(r"(?:수 없|못 ?하|안 ?돼|안 ?되|지 ?마|물리치료사|인지|는지)")
 _CLAUSE = re.compile(r"[,;:–—]|\s-\s|\b(?:but|so|and then)\b", re.I)
 
@@ -130,6 +133,8 @@ def _hit(rx: re.Pattern[str], clause: str, said: str = "") -> bool:
     return False
 
 
+# "Adding the missed runs back only adds load" argues against it.
+_AGAINST = re.compile(r"\badds? (?:\w+ )?load\b|\bwrong\b|\bno need\b|\bnot worth\b", re.I)
 _COMMON = frozenset(("sounds", "looks", "seems", "like", "probably", "likely", "maybe", "might", "may", "could", "have", "getting", "coming", "down",
                      "with", "you", "are", "the", "that", "its", "just", "only", "sign", "signs", "not", "nothing", "about", "very", "quite", "pretty"))
 _GUARD = {k: [re.compile(p, re.I) for p in coach_guard.RULES[k]] for k in ("medical", "diagnosis")}
@@ -142,7 +147,7 @@ def ill(message: str) -> bool:
 def unsafe(sentence: str, said: str = "", ill: bool = False) -> str | None:
     """Why this sentence can't go out in a reply about pain, or about being ill (`ill`), or None. `said`: the runner's
     own messages, whose word for what they have may be said back."""
-    text, said = _plain(sentence).strip(), _plain(said).lower()
+    text, said = _plain(sentence).strip(), _plain(said).lower() + (" ill sick unwell" if ill else "")
     asking = text.rstrip("\"')* ").endswith(("?", "？"))
     for clause in _CLAUSE.split(text):
         if not clause.strip():
@@ -154,7 +159,7 @@ def unsafe(sentence: str, said: str = "", ill: bool = False) -> str | None:
                 return "run_on" if re.search(r"\brun", rx.pattern) and _RUN_ON.search(clause) else "treatment"
         if any(_hit(rx, clause, said) for rx in (_DIAGNOSIS, *_GUARD["diagnosis"])):
             return "diagnosis"
-        if _hit(_CATCH_UP, clause):
+        if _hit(_CATCH_UP, clause) and not _AGAINST.search(text):
             return "catch_up"
         # "Want to keep running this week?" asks; "Fine to run easy" tells.
         if not asking and _hit(_RUN_ON, clause):
