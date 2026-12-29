@@ -140,7 +140,8 @@ async def assemble(fx: dict[str, Any]) -> dict[str, Any]:
 
     today, held, ask = today_of(fx), held_of(fx), fx.get("ask")
     review = coach_review.build(await gather_raw(fx), today)
-    base = chat_pilot.compose(held, today)
+    # A fixed time of reading: with the clock's own, a saved answer was stale a minute after it was written, so never judged.
+    base = chat_pilot.compose(held, today, read_at="08:00")
     try:
         from garmin_mcp import coach_offers
     except ImportError:   # an older checkout (main before PR #161), so the same script can compare both
@@ -213,6 +214,9 @@ CONTRADICTS = {
                          r"|heart rate (?:stayed|held|sat|was) (?:level|flat|steady)", re.I),
 }
 # Reassurance about a body, or a cause read into it: the Coach says what happened, not why or that it is fine.
+# Advice about how a run starts: right for a quick opening rep, and said of nearly every run before 29 Dec.
+OPENING_ADVICE = re.compile(r"\b(?:start|open|begin)\w*\b[^.\n]{0,40}\b(?:easi\w+|slow\w*|gentl\w+|relaxed|controlled|calm\w*|steadier|conservative\w*)\b"
+                            r"|\bhold(?:ing)? (?:the \w+ \w+ )?back\b|\bfirst (?:few |couple of )?(?:rep|km|kilomet\w+|miles?|minutes?|part)\b|\bopening\b", re.I)
 REASSURES = re.compile(r"\bnormal\b|points? to|read it as|nothing to worry|no cause for concern|\bcommon\b|looks like|which is what|\bnatural\b", re.I)
 INTERPRETIVE = re.compile(
     r"\b(fitness|fatigue|fresh|tired|comfortable|controlled|strong|sharp|steady|drift\w*|economy|effort|aerobic|ready|pacing"
@@ -294,6 +298,8 @@ def validate(text: str, fixture: dict[str, Any] | None = None) -> list[str]:
         problems.append("needs a line starting 'One thing to work on:' with at least 4 words")
     if not nxt or len(nxt.split(":", 1)[1].split()) < 3:
         problems.append("needs a line starting 'What's next:' with at least 3 words")
+    if work and fixture and "firstrep" not in review_of(fixture).flags and (hit := OPENING_ADVICE.search(work)):
+        problems.append(f"advice about the start of a run that didn't open quickly: {hit.group(0)}")
     # 5. length: the owner's "under about 180 words"
     if len(text.split()) > MAX_WORDS:
         problems.append(f"over {MAX_WORDS} words ({len(text.split())})")

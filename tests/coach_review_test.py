@@ -160,7 +160,7 @@ def budget_checks() -> None:
     full = coach_review.build(raw, ev.today_of(fx))
     old = coach_review.MAX_CHARS
     try:
-        coach_review.MAX_CHARS = 1300
+        coach_review.MAX_CHARS = 1400
         tight = coach_review.build(raw, ev.today_of(fx))
     finally:
         coach_review.MAX_CHARS = old
@@ -587,6 +587,17 @@ def fixture_validator_checks() -> None:
                "- 5:48 5:49 at 143 144 across 8 km.\nOne thing to work on: keep it easy next time.\nWhat's next: easy Wednesday, long run Saturday.")
     got = v(numbers, fx["easy_hit"])
     check("fixture check: a list of the numbers with a verdict word fails", any("numbers back" in p or "interprets" in p for p in got), str(got))
+    early = "One thing to work on: hold the first rep back next time so the Spring Half feels controlled."
+    said = re.sub(r"One thing to work on:.*", early, GOOD)
+    flagged = {f["id"] for f in FIXTURES if any("didn't open quickly" in p for p in ev.validate(said, f))}
+    check("fixture check: advice to start easier fails for every run but one with a quick opening rep",
+          flagged == {f["id"] for f in FIXTURES if "firstrep" not in ev.review_of(f).flags} and flagged, str(flagged))
+    focus = {f["id"]: next((l for l in ev.review_of(f).text.splitlines() if l.startswith("What to work on")), "") for f in FIXTURES}
+    check("every review names what to work on, by rule, and they aren't all the same", all(focus.values()) and len(set(focus.values())) >= 4,
+          json.dumps(focus, indent=1))
+    check("the opening rep is the thing to work on only when it was quick, in a session that was finished",
+          {i for i, l in focus.items() if "opening rep" in l}
+          == {f["id"] for f in FIXTURES if "firstrep" in ev.review_of(f).flags and "cut" not in ev.review_of(f).flags}, json.dumps(focus))
     check("fixture check: the race's own '10k' is not counted as a figure",
           not any("numbers back" in p for p in v(GOOD.replace("Spring Half", "City 10k") + " The 10k is near and the 10k plan is set.", fx["race_week_shakeout"])), "")
 

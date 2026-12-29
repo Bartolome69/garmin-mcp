@@ -88,6 +88,25 @@ def main() -> int:
     said = "build me a new plan for my race"
     check("no goal race in the plan, none filled in", coach_scope.from_plan(said, coach_scope.plan_intent(said, TODAY), None).prefill == {})
 
+    # The answer to the plan buttons' question goes to the builder; anything else is Coach's.
+    half = {"dist": "half", "km": 21.1, "name": "Half marathon"}
+    for said, before, want in (
+        ("A marathon on 12 September", {}, {"dist": "marathon", "km": 42.2, "name": "Marathon", "date": "2027-09-12"}),
+        ("Half marathon", {}, half), ("16 May", half, {**half, "date": "2027-05-16"}),
+        ("23 May", {**half, "month": "2027-06"}, {**half, "date": "2027-05-23"}), ("under 1:45", half, half),
+        ("Sunday 16 May", half, {**half, "date": "2027-05-16"}), ("10월 10일 하프 마라톤이에요", {}, {**half, "date": "2027-10-10"}),
+        ("Halvmaraton 15 maj", {}, {**half, "date": "2027-05-15"}), ("Ein Halbmarathon am 3. Oktober", {}, {**half, "date": "2027-10-03"}),
+        ("un semi-marathon le 12 avril", {}, {**half, "date": "2027-04-12"}), ("Maratón, 3 de octubre de 2027", {}, {"dist": "marathon", "km": 42.2, "name": "Marathon", "date": "2027-10-03"}),
+        ("I ran a 10k yesterday", {}, None), ("Can I run 5k tomorrow?", {}, None), ("10k on Sunday", {}, None), ("thanks", {}, None),
+        ("yes", half, None), ("move my long run to 16 May", {}, None), ("how did my last run go", {}, None), ("", {}, None)):
+        got = coach_scope.carry_on(said, before, TODAY)
+        check(f"after the plan buttons: {said!r}", (got.prefill if got else None) == want, str(got))
+    go = coach_scope.plan_intent("Ok, make the plan", TODAY)
+    check("ok, make the plan: the race already given stays", coach_scope.with_before(go, half).prefill == half)
+    own = coach_scope.plan_intent("build me a 10k plan", TODAY)
+    check("a plan for another race starts from that alone", coach_scope.with_before(own, {**half, "date": "2027-05-16"}).prefill["dist"] == "10k"
+          and "date" not in coach_scope.with_before(own, {**half, "date": "2027-05-16"}).prefill)
+
     # A day already past this year is next year's; a day that isn't one is nothing.
     check("a month already past means next year's", coach_scope.plan_intent("marathon plan for November", TODAY).prefill["month"] == "2027-11")
     check("this month is this year's", coach_scope.plan_intent("marathon plan for December", TODAY).prefill["month"] == "2026-12")

@@ -1815,6 +1815,20 @@ def scope_checks(client: TestClient, bart: dict, bart_token: str) -> None:
     check("with no words from the model, the plain line still says where to go",
           said == chat_pilot.HANDOFF_LINE_HAS_PLAN, said)
 
+    # The race they're asked for goes to the builder: the answer straight after the buttons is handed on too (Dec 29).
+    scripted = use_script([{"text": "Plan builds it from that race."}])
+    r = client.post("/app/api/chat/send", headers=bart, json={"text": "A half marathon on 26 April"})
+    got = [d for k, d in events(r.text) if k == "handoff"]
+    check("the answer to the buttons' question comes back as buttons, filled in, with nothing left to ask",
+          len(got) == 1 and got[0]["prefill"].get("dist") == "half" and got[0]["prefill"].get("date", "").endswith("-04-26")
+          and "Ask nothing" in scripted.system and scripted.tools == [], json.dumps(got)[:300])
+    scripted = use_script([{"text": "It's there now."}])
+    r = client.post("/app/api/chat/send", headers=bart, json={"text": "thanks"})
+    check("a thank-you after the buttons is not a plan", not [k for k, _ in events(r.text) if k == "handoff"])
+    check("no race known: the reply asks which, and when", "which race" in chat_pilot._handoff_ask({}, False)
+          and "what date" in chat_pilot._handoff_ask({"dist": "half"}, False) and "what distance" in chat_pilot._handoff_ask({"date": "2027-04-26"}, False)
+          and chat_pilot._handoff_ask({}, True) == "Ask nothing.")
+
     # Connected to ChatGPT: the button opens it with the goal written out, and says so.
     real = chat_pilot.oauth_app_for
     chat_pilot.oauth_app_for = lambda token: "ChatGPT"
