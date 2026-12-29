@@ -135,6 +135,11 @@ def clear_payload(job_id: int) -> None:
     _conn().execute("UPDATE jobs SET payload = NULL WHERE id = ?", (job_id,))
 
 
+def drop_queued(type_: str) -> int:
+    """Take a recurring job's queued run away, when what it does has been switched off."""
+    return _conn().execute("DELETE FROM jobs WHERE type = ? AND status = 'queued'", (type_,)).rowcount
+
+
 def requeue_stale() -> int:
     """At start: jobs a stopped worker left running go back in the queue."""
     return _conn().execute(

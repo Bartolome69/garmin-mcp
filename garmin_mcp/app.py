@@ -3293,7 +3293,7 @@ def _safe(handler):
                                "source": _came_from(request),
                                # Nov 16: which link of the weekly email opened it.
                                "link": _came_link(request),
-                               "utm_source": "weekly_email" if _came_from(request) == "weekly_email" else None,
+                               "utm_source": _came_from(request) if _came_from(request) in TAGGED_EMAILS else None,
                                "pulled": pulled or None})
             # Dec 23: and where a slow one's time went.
             seen.update(timing.figures(timed, seconds))
@@ -4331,9 +4331,11 @@ def _tokens(subject: str) -> dict[str, Any]:
             "client_id": oauth.APP_CLIENT_ID}
 
 
-# Links from an email, as opposed to a chat's card (BAR-69 adds the welcome series; Dec 28: the
+# Links from an email, as opposed to a chat's card (BAR-69 adds the welcome email; Dec 28: the
 # fresh link someone asks for in place of a spent one).
 EMAIL_SOURCES = ("weekly_email", "welcome_email", "fresh_email")
+# The emails whose own links are a campaign (utm_source), on the events of whoever opens the app from one.
+TAGGED_EMAILS = ("weekly_email", "welcome_email")
 
 
 def _link_dead(source: str | None, result: str) -> str:
@@ -4343,7 +4345,10 @@ def _link_dead(source: str | None, result: str) -> str:
                 "used": "That link from your email has already been used: each one works once."}.get(
             result, "That link from your email doesn't work any more.")
     if source in EMAIL_SOURCES:
-        return {"expired": "That link has expired: links in our emails work for 24 hours.",
+        # Dec 29: the welcome email's own link works for 3 days; a fresh one sent in its place, 24 hours.
+        lasts = ("links in the welcome email work for 3 days" if source == "welcome_email"
+                 else "a fresh link works for 24 hours")
+        return {"expired": f"That link has expired: {lasts}.",
                 "used": "That link has already been used: each one works once."}.get(
             result, "That link doesn't work any more.")
     # Dec 18: a chat card's link is made when the card is drawn and works once, for 15 minutes; one
@@ -4391,13 +4396,13 @@ async def sign_in_handoff(request: Request) -> Response:
     link = link if _FROM.fullmatch(link) else None
     client = analytics.ai_client(str(asked.get("ai") or ""))
     came = drop_empty({"source": source, "link": link,
-                       "utm_source": "weekly_email" if source == "weekly_email" else None,
+                       "utm_source": source if source in TAGGED_EMAILS else None,
                        "ai_client": client if client != "unknown" or source not in EMAIL_SOURCES else None})
     opened = {**came, "platform": _signin_platform(request),
               "in_app_browser": hosted._device(request).get("browser") == "in-app",
               "standalone": asked.get("standalone") is True}
     # Nov 23: a link given in a chat (its card, or the app card on a workout push)
-    # is a deep link; one in an email is a magic link (BAR-69: the welcome series' too).
+    # is a deep link; one in an email is a magic link (BAR-69: the welcome email's too).
     method = "magic_link" if source in EMAIL_SOURCES else "deep_link"
 
     here, me, sent = await _session_here(request)
@@ -4436,7 +4441,7 @@ async def sign_in_handoff(request: Request) -> Response:
            subject if result != "invalid" else None)
     if result != "success":
         _track("app_sign_in_failed", {"method": method, "reason": result})
-        # A spent or expired link offers to email a fresh one, never a dead end: the welcome emails'
+        # A spent or expired link offers to email a fresh one, never a dead end: the welcome email's
         # (BAR-69), a chat's (Dec 18) and the weekly email's (Dec 28). It goes to the address the account
         # is under, so a stale link still signs nobody in. "invalid" (unknown, or long gone) falls back
         # to signing in by email code or Garmin.

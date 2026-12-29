@@ -210,9 +210,9 @@ jobs:
           python tests/pro_test.py
           python tests/pro_pilot_test.py
 
-      # The welcome series (garmin_mcp/welcome.py): each email goes to the right people at the
-      # right time, once, and nothing goes with the flag off or in a dry run.
-      - name: Welcome series
+      # The welcome email (garmin_mcp/welcome.py): it goes to the right people at the right time, once,
+      # within the caps, and nothing goes with the flag off or in a dry run.
+      - name: Welcome email
         run: python tests/welcome_test.py
 
       # A person's language and the Korean Daash writes for them (garmin_mcp/language.py): stored,
@@ -468,9 +468,10 @@ jobs:
         # password sign-ins kept meeting Garmin's blocks and locks; phones
         # still get the password (see _signup_route). The listed address is
         # always official.
-        # WEEKLY_EMAIL=on sends the Monday email, from 2 Nov 2026.
+        # WEEKLY_EMAIL=on sent the Monday email, from 2 Nov 2026; off from Dec 29, for the welcome email
+        # (WELCOME_EMAILS_ENABLED, a Fly secret, off until launch). The code and the links already sent stay.
         # GARMIN_MCP_BUILDER=1 opens the app's plan builder to everyone, from 11 Nov 2026.
-        run: flyctl deploy --app "$FLY_APP" --remote-only --env GARMIN_MCP_SIGNUP=official --env GARMIN_OFFICIAL_SIGNUPS=paused --env WEEKLY_EMAIL=on --env GARMIN_MCP_BUILDER=1 --env GARMIN_MCP_VERSION=${{ github.sha }}
+        run: flyctl deploy --app "$FLY_APP" --remote-only --env GARMIN_MCP_SIGNUP=official --env GARMIN_OFFICIAL_SIGNUPS=paused --env WEEKLY_EMAIL=off --env GARMIN_MCP_BUILDER=1 --env GARMIN_MCP_VERSION=${{ github.sha }}
 
       # Dec 16: a deploy's boots died one after another and the reason had left Fly's short log
       # buffer before anyone looked. When the deploy step fails, keep what Fly still has: the

@@ -60,6 +60,22 @@ lives in memory, so a restart lifts it.
 | `GARMIN_MCP_APP_OFFER` | Optional. At most once a week, for someone who hasn't opened the app in two weeks, the plan's answer asks the model to mention the app in one plain line. Preview accounts have it; `on` gives it to everyone. Each one sends `app_link_offered`, and every link says where it was given (`from=chat`, `chat_offer`, `session_card`), which `app_viewed` records. |
 | `PORT` | Defaults to 8000. |
 
+### The welcome email
+
+One email about an hour after someone first connects (`garmin_mcp/welcome.py`), off by default. The
+weekly email (`WEEKLY_EMAIL=on`) is separate: with it off, the stuck-connection and first-run emails and
+phone notifications carry on.
+
+| Setting | Default | |
+|---|---|---|
+| `WELCOME_EMAILS_ENABLED` | off | `on` sends it. The first pass with it on is the launch: nobody who connected before gets it, and the holdout test's days count from there. |
+| `WELCOME_EMAILS_DRY_RUN` | off | `on` (with the one above) only logs who would get it. Sends, records and starts nothing. |
+| `WELCOME_EMAIL_CAP` | 80 | The most a day. `EMAIL_RESERVE` (20) of `RESEND_DAILY_CAP` (100) always stay for sign-in codes, and `RESEND_MONTHLY_CAP` (3,000) is kept to. |
+| `WELCOME_HOLDOUT_SHARE` | 0.2 | The share of new people held back, to see whether the email helps. |
+| `WELCOME_HOLDOUT_DAYS` | 14 | For how long after the launch. Whoever is held back never gets it. |
+
+See it without sending: `python scripts/welcome_preview.py` writes the English and Korean emails as HTML.
+
 ## OAuth (optional, and the better mode)
 
 Set `GARMIN_MCP_OAUTH=1` and the credential stops being the URL. Everyone shares

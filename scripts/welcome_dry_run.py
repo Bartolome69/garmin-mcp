@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Who the welcome series would write to right now, and with which email. Sends nothing, claims nothing.
+"""Who the welcome email would go to right now. Sends nothing, records nothing.
 
     python scripts/welcome_dry_run.py [--db PATH] [--now UNIX_TIME] [--since UNIX_TIME]
 
-Reads the database the server uses (GARMIN_MCP_DB, or --db) and prints one line a email that is due:
-the email, a short hash of the person (never an address), how long ago they connected, and why.
---since overrides the "connected before this shipped" cutoff for the run only, to see what the series
-would do against today's users as if it had shipped earlier. Reads with a short-lived connection.
+Reads the database the server uses (GARMIN_MCP_DB, or --db) and prints one line a person who connected
+between one hour and two days ago and hasn't been decided on: a short hash (never an address), how long
+ago they connected, and what would happen. --since pretends the email launched then, for this run only.
+The holdout group is worked out from GARMIN_MCP_SECRET's fingerprints, so it matches the server's.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--db", help="the SQLite database (default: GARMIN_MCP_DB)")
     parser.add_argument("--now", type=float, default=None, help="pretend it is this Unix time")
-    parser.add_argument("--since", type=float, default=None, help="pretend the series shipped at this Unix time")
+    parser.add_argument("--since", type=float, default=None, help="pretend the email launched at this Unix time")
     args = parser.parse_args()
     if args.db:
         os.environ["GARMIN_MCP_DB"] = args.db
@@ -34,15 +34,18 @@ def main() -> int:
     from garmin_mcp import hosted, store, welcome
 
     now = args.now if args.now is not None else time.time()
-    if args.since is not None:
-        store.welcome_since = lambda: int(args.since)  # type: ignore[assignment]
-    due = hosted.welcome_due(now)
-    why = {e.key: e.why for e in welcome.SERIES}
-    for key, person, _token, connected in sorted(due, key=lambda d: (welcome.KEYS.index(d[0]), d[3])):
-        print(f"{key:10} {person[:8]}  connected {(now - connected) / 3600:6.1f} h ago  ({why[key]})")
-    tally = Counter(key for key, *_ in due)
-    print("\n" + (", ".join(f"{tally[k]} {k}" for k in welcome.KEYS if tally[k]) or "nothing is due")
-          + f"  (since {int(store.welcome_since())}; the flag is {'on' if hosted.welcome_enabled() else 'off'})")
+    launched = store.welcome_since()
+    since = args.since if args.since is not None else launched or now - welcome.GIVE_UP
+    tally: Counter[str] = Counter()
+    for person, _token, connected, why in hosted.welcome_new(now, since, limit=100_000):
+        what = f"skipped: {why}" if why else hosted.welcome_group(person, now, since)
+        tally[what] += 1
+        print(f"{person[:8]}  connected {(now - connected) / 3600:5.1f} h ago  {what}")
+    print("\n" + (", ".join(f"{n} {what}" for what, n in tally.most_common()) or "nobody new")
+          + f"\n{len(store.welcome_waiting())} given the email and still waiting for it; "
+          f"room for {hosted.email_room('welcome', hosted.WELCOME_CAP, now)} now; "
+          + (f"launched at {launched}" if launched else "not launched")
+          + f"; the flag is {'on' if hosted.welcome_enabled() else 'off'}")
     return 0
 
 
