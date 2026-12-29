@@ -423,14 +423,54 @@ def test_gap() -> None:
         check(f"{name}: no push for more", not any(a["key"] in ("volume", "endurance", "evidence", "quality") for a in SAID[name]["actions"]),
               str(SAID[name]["actions"]))
     g = SAID["marathon-240"]
-    check("the gap is the two times as shown", g["estimate"]["said"] == "2:43" and g["gap"]["said"] == "3 minutes", str(g["gap"]))
+    check("the gap is the two times as shown", g["estimate"]["said"] == "2:41" and g["gap"]["said"] == "1 minute", str(g["gap"]))
 
 
 def test_signals() -> None:
     clean, dirty = SAID["clean-twin"], SAID["glitch-duplicate"]
     check("a GPS jump, a duplicate and a watch left on change little", abs(clean["estimate"]["seconds"] - dirty["estimate"]["seconds"]) <= 60
           and abs(clean["score"] - dirty["score"]) <= 4, f"{clean['estimate']['said']}/{clean['score']} vs {dirty['estimate']['said']}/{dirty['score']}")
-    check("Korean workout names count as hard sessions", SAID["korean-names"]["estimate"]["basis"] == "hard")
+    check("Korean workout names count as hard sessions", SAID["korean-names"]["estimate"]["basis"] in ("hard", "heart")
+          and goal_confidence.HARD_NAME.search("역치 3km"))
+    test_heart()
+
+
+def made_up_line(days: int = 84, *, steady_10k: bool = False, half: str | None = None, hr: bool = True) -> list[dict]:
+    """A made-up runner whose pace follows heart rate exactly: 3.0 m/s at 130 bpm and 0.02 m/s more for each beat."""
+    rows = []
+    def put(ago: int, km: float, beats: int, name: str, peak: int) -> None:
+        rows.append({"date": (TODAY - timedelta(days=ago)).isoformat(), "km": km, "seconds": km * 1000 / (3.0 + 0.02 * (beats - 130)),
+                     "hr": beats if hr else None, "max_hr": peak if hr else None, "name": name, "type": "running"})
+    for week in range(days // 7):
+        put(7 * week + 1, 16, 134, "Long run", 146)
+        put(7 * week + 3, 10.4, 150, "6x1km", 176)
+        put(7 * week + 5, 9, 128, "Running", 140)
+        put(7 * week + 6, 8, 130, "Running", 142)
+    if steady_10k:
+        put(9, 10.1, 148, "Running", 158)
+    if half:
+        put(20, 21.3, 167, half, 180)
+    return rows
+
+
+def test_heart() -> None:
+    """What a backtest showed: a steady 10 km isn't a race, and intervals say more than their average pace."""
+    race = {"name": "Made-up Half", "date": (TODAY + timedelta(days=30)).isoformat(), "km": 21.0975}
+    at = lambda **k: assess(today=TODAY, race=race, activities=made_up_line(**k), max_hr=180)["estimate"]  # noqa: E731
+    plain, steady, no_hr = at(), at(steady_10k=True), at(hr=False)
+    # 180 bpm at most, about 90% of it over a half: 162 bpm, 3.64 m/s, 1:36:36.
+    check("pace is read on to race heart rate", plain["basis"] == "heart" and abs(plain["seconds"] / 5796 - 1) < 0.04, str(plain))
+    check("a steady 10 km well under race heart rate isn't a 10K race", steady["basis"] == "heart"
+          and abs(steady["seconds"] / plain["seconds"] - 1) < 0.01, str(steady))
+    check("no heart rate falls back to the hard sessions", no_hr["basis"] == "hard" and no_hr["seconds"] > plain["seconds"], str(no_hr))
+    raced, session = at(half="City Half"), at(half="Half marathon pace blocks")
+    check("a hard half marathon named as one is a race", raced["basis"] == "races", str(raced))
+    runs = goal_confidence.clean_runs(goal_confidence.runs_from_raw(made_up_line(half="Half marathon pace blocks")))
+    goal_confidence._mark_efforts(runs, [])
+    check("a race-pace session isn't one", not any(r["race"] for r in runs), str(session))
+    pool = goal_confidence.clean_runs(goal_confidence.runs_from_raw(made_up_line()))
+    to = lambda top: goal_confidence._from_heart(pool, TODAY, 21.0975, top)  # noqa: E731
+    check("a watch set to a wild maximum is believed only so far", to(230) == to(176 + goal_confidence.HEART_MORE) < to(None))
     p = EVERY["marathon-sub3"]
     once = [r for r in p.runs if r["activityName"] != "Long run"] + [r for r in p.runs if r["activityName"] == "Long run"][:1]
     f = lambda got: next(x["score"] for x in got["factors"] if x["key"] == "endurance")  # noqa: E731

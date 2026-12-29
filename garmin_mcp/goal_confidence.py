@@ -46,7 +46,7 @@ from .race_result import looks_like_race
 log = logging.getLogger(__name__)
 
 # Raised with any change that moves a score or an estimate, so stored weeks and events can be told apart.
-ALGORITHM = 2
+ALGORITHM = 3
 
 # Standard distances a race-like effort is recognised against.
 STANDARDS = (5.0, 10.0, 21.0975, 42.195)
@@ -84,14 +84,22 @@ GROWTH_MOST = 1.6
 # The weekly distance and long runs a race pace needs behind it (Vickers and Vertosick 2016: the usual
 # formula is ten minutes or more too fast for about half of marathon runners). At most this much slower.
 THIN_MOST = {"half": 0.03, "marathon": 0.08}
+# The share of their highest heart rate a runner holds for a race this many minutes long. About 87 to 89% over a
+# marathon (PMC3356747, 14 runners, and PMC9566186, 10); the shorter races and the slowest finishes are coaching judgement.
+RACE_HEART = ((15, 0.95), (40, 0.93), (90, 0.90), (165, 0.88), (210, 0.87), (300, 0.82))
+HEART_DAYS = 56                 # pace against heart rate is read over this many days
+HEART_MORE = 8                  # how far past the highest beat in these runs a watch's own maximum is believed
+HEART_SHARE = 0.6               # the most it counts for next to a race; a recent race of the distance leaves it nothing
 SPREAD_LEAST, SPREAD_MOST = 0.02, 0.14
 
 RUN_TYPES = ("run", "trail", "treadmill", "track", "virtual", "indoor_running")
 # What a quality run is called. The Korean words are the ones language.py writes on a watch.
 HARD_NAME = re.compile(
     r"\b(tempo|threshold|intervals?|repeats?|reps|vo2|fartlek|race|parkrun|"
-    r"time[- ]trial|tt)\b|템포|역치|인터벌|파크런|대회", re.I)
+    r"time[- ]trial|tt|sub[- ]?t|\d+ ?x ?\d+ ?(?:k|km|m|min|mins|sec|s|mi))\b|템포|역치|인터벌|파크런|대회", re.I)
 RACE_NAME = re.compile(r"\b(race|parkrun|time[- ]trial|tt)\b|파크런|대회", re.I)
+# "City Half", "Harbour Marathon": a race when it is also the distance and was run hard. "Marathon pace" is a session.
+EVENT_NAME = re.compile(r"\b(?:half|marathon)\b(?![- ]?(?:marathon )?(?:pace|effort|block|prep|training|build))|마라톤", re.I)
 EASY_NAME = re.compile(r"\b(easy|recovery|long|shakeout|warm[- ]?up|cool[- ]?down)\b|이지|회복|롱런|장거리|조깅", re.I)
 QUALITY_TYPES = {"threshold", "sub", "tempo", "intervals", "race"}
 CALM_TYPES = {"easy", "recovery", "long"}
@@ -115,7 +123,8 @@ FINISH_WORDS = re.compile(r"^(?:just |to |only )*(?:finish|finishing|complete)(?
 HONEST = ("This is a readiness score from your recent training, not a chance "
           "of hitting the time.")
 HOW = ("Daash turns your recent races and hard efforts into a time for your race distance, "
-       "newer ones and ones nearer the distance counting for more. If the weekly distance or "
+       "newer ones and ones nearer the distance counting for more, and reads how your pace rises with "
+       "your heart rate in training. If the weekly distance or "
        "long runs behind it are light, the time gets a little slower and the range wider. "
        "Your training is then compared with where you'd be by now: your own plan's distance "
        "when it has one, and what usually goes with your goal time. The gap to your goal and "
@@ -530,6 +539,11 @@ def _mark_efforts(runs: list[dict[str, Any]], sessions: Sequence[Mapping[str, An
             r["hard"] = True
         else:
             r["hard"] = bool(HARD_NAME.search(r["name"])) and not EASY_NAME.search(r["name"])
+        # Whether it was run hard enough to be a race: by heart rate when there is one, by pace when there isn't.
+        r["raced"] = r["hr"] >= 0.87 * top if top and r.get("hr") else None
+        if (r["raced"] and kind not in QUALITY_TYPES and kind not in CALM_TYPES and EVENT_NAME.search(r["name"])
+                and (_near_standard(r["km"]) or 0) > 15 and usual and _pace(r) <= usual * 0.92):
+            r["race"] = True
         # A tempo run that happens to be 10 km isn't a 10K race, however quick.
         r["session"] = not r["race"] and (kind in QUALITY_TYPES or bool(
             HARD_NAME.search(r["name"]) and not RACE_NAME.search(r["name"])))
@@ -571,8 +585,39 @@ def _thin_weight(km: float) -> float:
                                           (math.log(42.195), THIN_MOST["marathon"])))
 
 
+def _from_heart(pool: Sequence[Mapping[str, Any]], as_of: date, goal_km: float, max_hr: float | None = None) -> float | None:
+    """A finish from how pace rises with heart rate in training, read on to race effort. A run's warm-up and rests
+    pull its pace and its heart rate down together, so interval days and easy days sit on one line, where a
+    session's average pace alone makes it look slow. None unless there are easy and hard days to draw the line.
+
+    max_hr: the maximum the watch is set to. Training rarely reaches it, so without it this errs slow."""
+    peaks = sorted((r["max_hr"] for r in pool if r.get("max_hr")), reverse=True)
+    seen = [r for r in pool if r.get("hr") and r["trust"] == 1.0 and r["km"] >= 4 and (as_of - r["date"]).days <= HEART_DAYS]
+    if len(peaks) < 8 or len(seen) < 8:
+        return None
+    top = peaks[1]                      # the second highest: one spike on the wrist isn't a maximum
+    if max_hr and max_hr > top:
+        top = min(max_hr, top + HEART_MORE)
+    beats = sorted(r["hr"] for r in seen)
+    if beats[-3] - beats[len(beats) // 4] < 12:
+        return None
+    points = [(r["hr"], 1000 / _pace(r), math.exp(-(as_of - r["date"]).days / 28)) for r in seen]
+    total = sum(w for _, _, w in points)
+    hr_mean, v_mean = sum(h * w for h, _, w in points) / total, sum(v * w for _, v, w in points) / total
+    across = sum(w * (h - hr_mean) ** 2 for h, _, w in points)
+    both = sum(w * (h - hr_mean) * (v - v_mean) for h, v, w in points)
+    up = sum(w * (v - v_mean) ** 2 for _, v, w in points)
+    if both <= 0 or not up or both * both / (across * up) < 0.5:
+        return None                     # pace doesn't follow heart rate here: hills, heat, or a loose strap
+    seconds = goal_km * 1000 / v_mean
+    for _ in range(12):                 # a longer race is run at a lower heart rate, and a lower heart rate takes longer
+        held = min(top * _line(seconds / 60, RACE_HEART), beats[-1] + 20)
+        seconds = goal_km * 1000 / (v_mean + both / across * (held - hr_mean))
+    return seconds
+
+
 def _predict(runs: Sequence[Mapping[str, Any]], as_of: date, goal_km: float, week_avg: float | None,
-             longest: float | None, garmin_seconds: int | None) -> dict[str, Any] | None:
+             longest: float | None, garmin_seconds: int | None, max_hr: float | None = None) -> dict[str, Any] | None:
     """Today's shape at the race distance. Nothing about the goal goes in, so a different goal can't move it."""
     pool = [r for r in runs if r["pace_ok"] and 0 <= (as_of - r["date"]).days <= LOOKBACK_DAYS]
     calm = [_pace(r) for r in pool if r["km"] >= 3 and not r["race"] and not r["hard"]]
@@ -580,7 +625,7 @@ def _predict(runs: Sequence[Mapping[str, Any]], as_of: date, goal_km: float, wee
     best: dict[float, float] = {}
     for r in pool:
         std = _near_standard(r["km"])
-        if std and not r["session"] and (r["race"] or (easy and _pace(r) <= easy * 0.92)):
+        if std and not r["session"] and (r["race"] or (easy and r["raced"] is not False and _pace(r) <= easy * 0.92)):
             best[std] = min(best.get(std, math.inf), _pace(r))
 
     races: list[tuple[float, float]] = []
@@ -591,7 +636,7 @@ def _predict(runs: Sequence[Mapping[str, Any]], as_of: date, goal_km: float, wee
         std = _near_standard(r["km"])
         # An easy 10 km is not a 10K race: only near the best at that distance, and clearly quicker than easy running.
         raced = r["race"] and r["km"] >= 2.8 or bool(
-            std and easy and not r["session"] and _pace(r) <= easy * 0.92 and _pace(r) <= best[std] * 1.05)
+            std and easy and not r["session"] and r["raced"] is not False and _pace(r) <= easy * 0.92 and _pace(r) <= best[std] * 1.05)
         weight = recency((as_of - r["date"]).days) * r["trust"]
         if raced:
             weight *= _relevance(r["km"], goal_km) * (1.0 if r["race"] else 0.8)
@@ -639,6 +684,17 @@ def _predict(runs: Sequence[Mapping[str, Any]], as_of: date, goal_km: float, wee
         basis, mid, spread = "easy", from_easy, 0.10
     else:
         return None
+    # Read from training this errs slow, so a time they've raced is never made slower by it.
+    heart = _from_heart(pool, as_of, goal_km, max_hr)
+    if heart and 0.75 <= heart / mid <= (1.0 if races else 1.15):
+        if races:
+            # A race of the distance last week says it all; one from months ago, or a 5K before a marathon, much less.
+            share = HEART_SHARE * (1 - min(1.0, sum(w for _, w in races)))
+            spread += 0.02 * share / HEART_SHARE
+        else:
+            # A session's average is only "at least this", so a quicker reading here replaces it.
+            basis, share, spread = "heart", 1.0 if heart < mid else 0.5, 0.05
+        mid += (heart - mid) * share
     if garmin_seconds and garmin_seconds > 0 and 0.7 <= garmin_seconds / mid <= 1.4:
         mid = mid * (1 - GARMIN_BLEND) + garmin_seconds * GARMIN_BLEND
 
@@ -687,7 +743,7 @@ def _week_average(runs: Sequence[Mapping[str, Any]], end: date) -> tuple[float, 
 
 def _measure(runs: Sequence[dict[str, Any]], sessions: Sequence[Mapping[str, Any]], as_of: date, race_day: date,
              goal_km: float, target: int | None, garmin_seconds: int | None, plan_weeks: Mapping[date, float],
-             past: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+             past: Sequence[Mapping[str, Any]], max_hr: float | None = None) -> dict[str, Any]:
     """Every factor as it stood on one day. Runs and sessions after it are not looked at."""
     seen = [r for r in runs if 0 <= (as_of - r["date"]).days <= LOOKBACK_DAYS]
     done = [s for s in sessions if s["date"] < as_of or (s["date"] == as_of and s["status"] in DONE)]
@@ -698,7 +754,7 @@ def _measure(runs: Sequence[dict[str, Any]], sessions: Sequence[Mapping[str, Any
     before = [r for r in seen if r["date"] <= end]
     avg, avg_weeks = _week_average(before, end)
     longs = _long_days([r for r in before if r["date"] > end - timedelta(weeks=LONG_WEEKS)])
-    estimate = _predict(seen, as_of, goal_km, avg, longs[0] if longs else None, garmin_seconds)
+    estimate = _predict(seen, as_of, goal_km, avg, longs[0] if longs else None, garmin_seconds, max_hr)
     easy = (estimate or {}).get("easy") or _median([_pace(r) for r in seen if r["pace_ok"]])
     usual = benchmarks.typical(goal_km, target, easy, past)
     growth = _growth(build_weeks)
@@ -845,7 +901,7 @@ def _gap(estimate: Mapping[str, Any] | None, target: int | None, goal_km: float,
     share = _closing(build_weeks)
     # A rough estimate can't say a goal inside its range is far off: what it doesn't know comes off the gap first.
     # Only for how it was made: thin training widens the range too, and mustn't make a goal look nearer.
-    unsure = {"races": 0.0, "hard": 0.015, "easy": 0.03}[estimate["basis"]]
+    unsure = {"races": 0.0, "heart": 0.015, "hard": 0.015, "easy": 0.03}[estimate["basis"]]
     asked = max(0.0, under - unsure) / share if under > 0 else under
     verdict = plan_builder.goal_verdict(max(1, round(mid * (1 - asked))), family(goal_km), min(goal_km, plan_builder.ULTRA_KM),
                                         plan_builder.Fitness(recent_race={"km": min(goal_km, plan_builder.ULTRA_KM), "secs": mid}))
@@ -883,12 +939,13 @@ def assess(*, today: date, race: Mapping[str, Any] | None,
            plan_weeks: Mapping[date, float] | None = None,
            past: Sequence[Mapping[str, Any]] = (),
            condition: str | None = None,
+           max_hr: float | None = None,
            previous: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """The screen's answer, from inputs already in memory. Same inputs, same answer.
 
     plan_weeks: planned km by Monday (planned_weeks). past: summaries of the runner's own earlier builds.
     condition: "injury" or "easing" when they've said something hurts or made sessions easier lately.
-    previous: last week's {band, target_seconds, algorithm}, so a score sitting on an edge doesn't flicker.
+    max_hr: the maximum heart rate the watch is set to. previous: last week's {band, target_seconds, algorithm}, so a score sitting on an edge doesn't flicker.
     """
     race_day = _day((race or {}).get("date"))
     if not race or not race_day:
@@ -913,7 +970,7 @@ def assess(*, today: date, race: Mapping[str, Any] | None,
     readings = []
     for back, weight in SMOOTHING:
         found = _measure(runs, planned, today - timedelta(days=back), race_day, km, target, garmin_seconds,
-                         plan_weeks or {}, past)
+                         plan_weeks or {}, past, max_hr)
         if back == 0 or found["weeks"] >= 3 and len(found["factors"]) >= 2:
             readings.append((weight, found))
     now = readings[0][1]
@@ -981,6 +1038,7 @@ def _blend_estimate(readings: Sequence[tuple[float, Mapping[str, Any]]]) -> dict
     spread = now["spread"] + (0.015 if readings[0][1]["weeks"] < WINDOW_WEEKS else 0)
     found = _ranged({**now, "seconds": mid, "spread": spread}) or {}
     said = {"races": "From your recent races and race-pace efforts",
+            "heart": "From your pace and heart rate in training. A race would narrow it",
             "hard": "From your hard sessions. A race would narrow it",
             "easy": "From your easy pace alone, so it's a rough guide until you race or run hard"}[now["basis"]]
     return {**found, "seconds": int(round(mid)), "low": int(round(found["low"])), "high": int(round(found["high"])),
@@ -1454,6 +1512,25 @@ def _condition(person: str | None, sessions: Sequence[Mapping[str, Any]], today:
     return None
 
 
+async def _in_time(reading: Any) -> Any:
+    """An extra from Garmin, or None when it is slow or fails: nothing waits on it."""
+    try:
+        return await asyncio.wait_for(reading, PREDICTION_WAIT_S)
+    except Exception as exc:  # noqa: BLE001 - optional input
+        log.debug("goal confidence: an extra from Garmin didn't come (%s)", type(exc).__name__)
+        return None
+
+
+async def _max_hr() -> float | None:
+    """The maximum heart rate this runner's watch is set to."""
+    from . import native, zones
+    from . import server as server_mod
+    if not server_mod._saves():
+        return None
+    raw = await server_mod._read(("you_hr_zones",), native.TRAINING_MEMORY, lambda c: c.get_heart_rate_zones())
+    return _hr((zones.heart_rate(raw) or {}).get("max_hr"))
+
+
 async def payload(today: date) -> dict[str, Any]:
     """Gather cached plan and activities, then assess. One activity-range read,
     reused from the same cache Today and Plan already fill. Garmin's prediction
@@ -1498,15 +1575,16 @@ async def payload(today: date) -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001
         log.warning("goal confidence: runs couldn't be read (%s)", type(exc).__name__)
         return {"error": CANT_READ, "state": "error"}
-    garmin = None
+    garmin = max_hr = None
     if race and race.get("km") and (_day(race["date"]) or today) >= today and not no_calendar and not server_mod._on_intervals():
         try:
             from . import native
-            garmin = await asyncio.wait_for(native._garmin_prediction(float(race["km"])), PREDICTION_WAIT_S)
+            garmin, max_hr = await asyncio.gather(
+                _in_time(native._garmin_prediction(float(race["km"]))), _in_time(_max_hr()))
         except Exception as exc:  # noqa: BLE001 - optional input
-            log.debug("goal confidence: no Garmin prediction (%s)", type(exc).__name__)
+            log.debug("goal confidence: nothing extra from Garmin (%s)", type(exc).__name__)
     listed = [s for w in plan.get("weeks") or [] for s in w.get("sessions") or [] if isinstance(s, Mapping)]
-    answer = assess(today=today, race=race, activities=raw or [], sessions=sessions_from_plan(plan), garmin_seconds=garmin,
+    answer = assess(today=today, race=race, activities=raw or [], sessions=sessions_from_plan(plan), garmin_seconds=garmin, max_hr=max_hr,
                     plan_weeks=planned_weeks(plan), condition=_condition(person, listed, today, time.time()))
     answer["today"] = today.isoformat()
     answer["units"] = units.unit()
