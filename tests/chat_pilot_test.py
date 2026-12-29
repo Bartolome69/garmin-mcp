@@ -608,6 +608,31 @@ def pain_turn_checks(client: TestClient, bart: dict) -> None:
     check("a yes to the offer is a yes, not another answer", "That is a yes to" in said and "don't ask it again" not in said, said)
 
 
+def pain_guard_checks(client: TestClient, bart: dict) -> None:
+    """Dec 29: what the prompt says about pain, held by rule, through the whole Coach."""
+    from garmin_mcp import coach_pain
+
+    def send(text: str, reply: str) -> tuple[Any, str]:
+        scripted = use_script([{"text": reply}])
+        client.post("/app/api/chat/send", headers=bart, json={"text": text})
+        return scripted, client.get("/app/api/chat", headers=bart).json()["messages"][-1]["text"]
+    before = len(posted("coach_pain_held"))
+    _, text = send("My knee hurts", "I'd ease Sunday. Ice it for 20 minutes. It sounds like runner's knee.")
+    check("pain: treatment and a diagnosis never reach them, and a physio is named", text == "I'd ease Sunday. \n\n" + coach_pain.PHYSIO_LINE["en"]
+          or text == "I'd ease Sunday.\n\n" + coach_pain.PHYSIO_LINE["en"], text)
+    held = posted("coach_pain_held")
+    check("counted by kind, never the words", len(held) == before + 1 and held[-1]["properties"].get("count") == 2
+          and held[-1]["properties"].get("kinds") == "diagnosis,treatment" and "knee" not in json.dumps(held[-1]), str(held[-1:]))
+    _, text = send("So can I run on it?", "It's fine to run on it.")
+    check("asked again with no word for pain, it still can't say it's fine: never an empty reply", text == coach_pain.PHYSIO_LINE["en"], text)
+    scripted, text = send("I had chest pain on my run", "Never said.")
+    check("chest pain: the fixed message, and the model isn't asked", text == coach_pain.EMERGENCY["en"] and not scripted.history, text)
+    _, text = send("It's gone now, can I run tomorrow?", "It's fine to run tomorrow.")
+    check("and after it, a doctor, not a physio", text == coach_pain.DOCTOR_LINE["en"], text)
+    _, text = send("What stretches are good before a run?", "Leg swings, then a calf stretch.")
+    check("a question that isn't about pain is answered as before", text == "Leg swings, then a calf stretch.", text)
+
+
 def notes_split_checks() -> None:
     """Dec 22: what the plan already says isn't a note, and an old injury line is asked about, once."""
     from garmin_mcp import coach_memory
@@ -2679,6 +2704,7 @@ def coach_feedback_checks(client: TestClient, bart: dict, reply_id: int) -> None
           == ["xs", "xs", "s", "s", "m", "m", "l", "l", "xl"])
     out_of_room_checks(client, bart)
     pain_turn_checks(client, bart)
+    pain_guard_checks(client, bart)
     sent_day_checks()
     today_checks()
     pain_answer_checks()

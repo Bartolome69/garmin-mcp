@@ -373,6 +373,10 @@ class StreamGuard:
         # What came after a proposal claimed before its card was made ("I've proposed Friday. That keeps one run a day.").
         # Without the held sentence it points at nothing, so it waits for release() or for a reply that says it properly.
         self.waiting: str | None = None
+        # Why a sentence can't be said when something hurts (coach_pain.unsafe), or None to leave replies unchecked.
+        # `unsafe_held`: the reasons, one a sentence held, never its words.
+        self.unsafe: Callable[[str], str | None] | None = None
+        self.unsafe_held: list[str] = []
         self.buf = ""
         self.claims: list[Claim] = []
         # Set once the model was told a sentence of its was made up; how many claims there were by then.
@@ -397,6 +401,9 @@ class StreamGuard:
         self.leaked = self.leaked or cut
         if not sentence.strip():
             return sentence
+        if self.unsafe and (why := self.unsafe(sentence)):
+            self.unsafe_held.append(why)
+            return "\n" if sentence.endswith("\n") else ""
         claim = claim_in(sentence, self.proposed(), self.confirmed, self.pending, self.moved)
         if self._changed(sentence, claim):
             claim = Claim(sentence, "phantom", "changed")

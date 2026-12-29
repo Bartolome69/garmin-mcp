@@ -472,7 +472,12 @@ signed-in person (never a self-hosted `local` runner). Code in
   (out of ten) and since when, then offers one change to the next few runs and names a
   physio: no diagnosis, no treatment, never that it's fine to run on. The answer
   ("about a 4, since Sunday") is recognised by the question before it
-  (`_answers_pain`), so the rule is under that message too.
+  (`_answers_pain`), so the rule is under that message too. `garmin_mcp/coach_pain.py`
+  holds this by rule: in a reply about pain, a sentence that names a treatment or a
+  condition, or says it's fine to run, is never sent (`coach_pain_held` counts them by
+  kind), and a line says a physio is the person to see. Chest pain, trouble breathing
+  or fainting gets a fixed message to get medical help, with no model call. English
+  and Korean.
 - **Storage**: `chat_threads` and `chat_messages` (store.py, `CHAT_SCHEMA`),
   one active thread a person, text and a change's arguments encrypted like the
   Garmin tokens. Deleted with the account. The model sees the last
