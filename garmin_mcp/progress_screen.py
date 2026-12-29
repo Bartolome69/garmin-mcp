@@ -15,6 +15,7 @@ mobile/src/features/progress/model.ts: the native app runs it, and the web app r
     records   the most of the last 12 weeks. Never called a personal best: 12 weeks can't say so.
     recap     last month in a sentence.
     backfill  only when runs were imported.
+    reading   how many runs' laps are being read right now, so a screen can ask again shortly. Absent when none are.
     coming    what isn't there yet for want of runs, with how far along it is ("2 of 4 weeks"). Left out when the runs
               couldn't be read, and for a section the runner's own running will never fill.
 
@@ -22,8 +23,9 @@ Not sent: `raceEstimate` (goal confidence is the estimate, from its own endpoint
 and interval paces aren't one scale, and Daash has nothing that ranks one session above another).
 
 Everything comes from the activity list and the plan the other screens already read. Reps and heart rate drift need
-laps, and laps are only looked at where Daash already holds them (a run somebody opened, today's run): none is
-fetched, so those two sections grow as runs are opened, and are left out until there is enough. No model is called.
+laps, which Garmin gives one run at a time. An answer only uses the laps Daash already holds; the ones it lacks, for the
+last few hard and long runs (LAPS_AHEAD), are read behind it (read_laps), each once and then kept, so those sections
+fill without anyone opening their runs. Only for accounts whose laps are kept. No model is called.
 
 Distances are km and paces seconds per km whatever the runner's unit: each app turns them.
 (garmin_mcp/progress.py is something else: how planned sessions are matched to runs.)
@@ -38,9 +40,10 @@ from datetime import date, timedelta
 from statistics import median
 from typing import Any, Callable, Mapping, Sequence
 
-from . import analysis, calibrated, coach_review, garmin_cache, native, race_result, share, units
+from . import analysis, calibrated, coach_review, garmin_cache, native, race_result, share, store, units
 from . import server as server_mod
 from .domain.model import MONTHS
+from .gate import gate
 
 log = logging.getLogger("garmin-mcp.progress")
 
@@ -63,6 +66,10 @@ ZONE_COVER = 0.8            # zones have to cover this much of the time to speak
 QUALITY_POINTS = 3          # sessions of one kind before they are compared
 SHORT_REP_S = 120           # 200s and 400s are not compared with kilometre reps
 LAPS_READ = 40              # the most runs whose laps are looked for in the cache
+LAPS_AHEAD = 10             # the most recent hard and long runs whose laps are read from Garmin if they aren't held
+LONG_AHEAD = 4              # of those, long runs: what the drift rows show
+LAPS_AGAIN_S = 6 * 3600     # a run Garmin had no laps for, or failed on, isn't asked about again for this long
+NO_LAPS = "progress_no_laps"    # the cache's note of one
 
 DRIFT_ROWS = 4
 PEAK_WITHIN_KM = 3
@@ -156,6 +163,34 @@ def lap_facts(runs: Sequence[Mapping[str, Any]], owner: str | None) -> dict[str,
         if facts:
             out[r["id"]] = facts
     return out
+
+
+def laps_wanted(runs: Sequence[Mapping[str, Any]], owner: str) -> list[Mapping[str, Any]]:
+    """The recent hard and long runs whose laps aren't held yet, newest first. Hard ones come first when there are many
+    of both: it takes three sessions of one kind to show any."""
+    newest = sorted((r for r in runs if r["id"].isdigit()), key=lambda r: r["day"], reverse=True)
+    hard = [r for r in newest if r["type"] in ("tempo", "intervals")]
+    long = [r for r in newest if r["type"] == "long"]
+    longs = max(LONG_AHEAD, LAPS_AHEAD - len(hard))
+    recent = [*hard[:LAPS_AHEAD - min(longs, len(long))], *long[:longs]]
+    ids = [r["id"] for r in recent]
+    have = garmin_cache.holds(owner, "activity_splits", ids) | garmin_cache.holds(owner, NO_LAPS, ids)
+    return [r for r in recent if r["id"] not in have]
+
+
+def read_laps(ids: Sequence[str], owner: str) -> int:
+    """Start reading these runs' laps behind the answer, one at a time. How many are on their way."""
+    if gate.cooling(owner) > 0:
+        return 0
+    for aid in ids:
+        def read(client: Any, aid: str = aid) -> Any:
+            if not store.get_user(owner):       # they left while this waited its turn
+                return True
+            return client.get_activity_splits(int(aid))
+
+        server_mod.session.read_ahead(("laps_ahead", aid), read,
+                                      functools.partial(garmin_cache.put, owner, NO_LAPS, aid, True, LAPS_AGAIN_S))
+    return len(ids)
 
 
 def _reps_point(run: Mapping[str, Any], facts: Mapping[str, Any]) -> tuple[str, str, dict[str, Any]] | None:
@@ -335,7 +370,7 @@ def recap(runs: Sequence[Mapping[str, Any]], today: date) -> dict[str, str] | No
 
 
 def coming(runs: Sequence[Mapping[str, Any]], every: Sequence[Mapping[str, Any]], facts: Mapping[str, Mapping[str, Any]],
-           shown: Mapping[str, Any], plan: Any, today: date, keeps_laps: bool) -> list[dict[str, Any]]:
+           shown: Mapping[str, Any], plan: Any, today: date, keeps_laps: bool, reading: bool = False) -> list[dict[str, Any]]:
     """The sections still to fill, and how far along each is, for the app to word: {key, have, need}. `shown` is what
     did fill. A section waiting on something other than running more says what (`why`), or isn't promised."""
     fitness, out = shown.get("fitness") or {}, []
@@ -346,13 +381,13 @@ def coming(runs: Sequence[Mapping[str, Any]], every: Sequence[Mapping[str, Any]]
         out.append({"key": "easy", "have": len(_easy_weeks(runs)[1]), "need": EASY_WEEKS, **({"why": "heart_rate"} if no_hr else {})})
     if not fitness.get("long"):
         out.append({"key": "long", "have": len(weeks_run), "need": 2})
-    # Reps come from laps kept when a session is opened. An account whose laps aren't kept can't count up to three, and
+    # An account whose laps aren't kept can't count up to three, and
     # someone who runs every week, never hard and with nothing hard planned, isn't waiting for this one.
     hard = ("tempo", "intervals")
     does = any(r["type"] in hard for r in runs) or any(s.get("type") in hard for s in getattr(plan, "sessions", None) or [])
     if not fitness.get("quality") and keeps_laps and (does or len(weeks_run) < EASY_WEEKS):
         most = max((len(k["points"]) for k in _rep_kinds(runs, facts).values()), default=0)
-        out.append({"key": "quality", "have": most, "need": QUALITY_POINTS})
+        out.append({"key": "quality", "have": most, "need": QUALITY_POINTS, **({"why": "reading"} if reading else {})})
     if not shown.get("recap"):
         first = today.replace(day=1)
         begun = min((r["day"] for r in every), default=today)
@@ -382,9 +417,13 @@ def _section(name: str, make: Callable[[], Any]) -> Any:
 
 
 def sections(activities: Sequence[Mapping[str, Any]], plan: Any, today: date, owner: str | None = None) -> dict[str, Any]:
-    """The ProgressExtras: each section from the runs, or left out. Reads the lap cache, so call it on a thread."""
+    """The ProgressExtras: each section from the runs, or left out. Reads the lap cache, so call it on a thread. For an
+    owner, whose laps are kept, it also starts reading the laps that are missing."""
     every = [r for r in (_section("run", functools.partial(_run, a, today)) for a in activities) if r]
     recent = [r for r in every if r["day"] >= today - timedelta(weeks=WEEKS)]
+    # Asked before the laps are looked at: one that arrives in between is shown now and again on the next look.
+    wanted = _section("laps wanted", lambda: laps_wanted(recent, owner)) or [] if owner else []
+    reading = _section("laps ahead", lambda: read_laps([r["id"] for r in wanted], owner)) or 0 if wanted else 0
     facts = _section("laps", lambda: lap_facts(recent, owner)) or {}
     fitness = {k: v for k, v in {
         "easy": _section("easy", lambda: easy(recent, today)),
@@ -397,8 +436,9 @@ def sections(activities: Sequence[Mapping[str, Any]], plan: Any, today: date, ow
         "recap": _section("recap", lambda: recap(every, today)),
         "backfill": _section("backfill", lambda: backfill(recent)),
     }.items() if v}
-    waiting = _section("coming", lambda: coming(recent, every, facts, out, plan, today, owner is not None))
-    return {**out, "coming": waiting} if waiting else out
+    waiting = _section("coming", lambda: coming(recent, every, facts, out, plan, today, owner is not None,
+                                                reading > 0 and any(r["type"] != "long" for r in wanted)))
+    return {**out, **({"coming": waiting} if waiting else {}), **({"reading": reading} if reading else {})}
 
 
 def _as_listed(a: Mapping[str, Any]) -> dict[str, Any]:

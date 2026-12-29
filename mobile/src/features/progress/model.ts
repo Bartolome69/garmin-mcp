@@ -71,6 +71,8 @@ export type ProgressExtras = {
   records?: RecordRow[] | null;
   backfill?: Backfill | null;
   coming?: Coming[] | null;
+  /** Runs whose laps are being read from the watch's service right now: worth asking again in a few seconds. */
+  reading?: number | null;
 };
 
 /** The plan payload with the extras a server may add (additive; absent today). */
@@ -246,6 +248,13 @@ export function buildProgress(i: { plan: PlanWithProgress | null; runs: readonly
   return vm;
 }
 
+/** How long to wait before asking again while the server is still reading runs, in ms, by how often it has been asked. Then it
+ *  is left for the next visit. */
+const ASK_AGAIN = [5000, 8000, 15000, 30000];
+export function askAgainIn(plan: PlanWithProgress | null | undefined, asked: number): number | null {
+  return (plan?.progress?.reading ?? 0) > 0 ? ASK_AGAIN[asked] ?? null : null;
+}
+
 /** progress_seen's yes or no for each section: which were on the screen, and nothing of what they said. */
 export function sectionsSeen(vm: ProgressVM, also: { confidence: boolean; strength: boolean }): Record<string, boolean> {
   return {
@@ -265,7 +274,9 @@ const COMING: Record<string, (c: Coming) => Pick<ComingVM, 'title' | 'text'> & {
     ? { title: 'Easy pace', text: 'Whether your easy runs are getting quicker at the same heart rate. Needs runs recorded with heart rate.', of: null }
     : { title: 'Easy pace', text: 'Whether your easy runs are getting quicker at the same heart rate. Counts easy runs of 3 km or more.', of: 'weeks' }),
   long: () => ({ title: 'Long runs', text: 'Your longest run, week by week.', of: 'weeks' }),
-  quality: () => ({ title: 'Quality', text: 'Your pace and heart rate in the reps. Open a tempo or interval session after you run it to add it.', of: 'sessions of one kind' }),
+  quality: (c) => (c.why === 'reading'
+    ? { title: 'Quality', text: 'Your pace and heart rate in the reps. Reading your recent sessions now, this can take a minute.', of: null }
+    : { title: 'Quality', text: 'Your pace and heart rate in the reps, from tempo and interval sessions.', of: 'sessions of one kind' }),
   recap: (c) => ({ title: 'Month recap', text: `${c.month} in a sentence, from ${shortDate(c.from!)}.`, of: c.have < c.need ? `runs in ${c.month}` : null }),
 };
 
@@ -530,8 +541,8 @@ export function qualitySpoken(k: QualityKind): string {
   return `${k.label} reps, pace and heart rate: ${k.points.map((p) => `${shortDate(p.date)} ${mmss(paceSeconds(p.paceSeconds))} at ${p.hr}`).join(', ')}.`;
 }
 
-export const QUALITY_NOTE = 'Reps only, warm-up and recoveries left out. Only sessions whose laps Daash has read are here: ones you have opened, and today’s.';
-export const DRIFT_NOTE = 'Cardiac drift: how much heart rate rose in the second half of a long run at steady pace. Runs with big pace changes are left out, and so are runs whose laps Daash hasn’t read: open one to add it.';
+export const QUALITY_NOTE = 'Reps only, warm-up and recoveries left out. Your latest sessions are here, and older ones you have opened.';
+export const DRIFT_NOTE = 'Cardiac drift: how much heart rate rose in the second half of a long run at steady pace. Runs with big pace changes are left out, and so are older runs you haven’t opened.';
 
 /** Two pace gridlines on 10-second steps that hold every point, the quicker first. */
 export function paceGrid(paces: number[]): [number, number] {

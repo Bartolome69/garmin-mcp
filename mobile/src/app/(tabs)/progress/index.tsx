@@ -16,7 +16,7 @@ import { localToday } from '../../../data/today';
 import { useResource, type Cached, type ResourceStore } from '../../../data/resource';
 import { useFlags } from '../../../flags/FlagsProvider';
 import { trimWeek } from '../../../features/plan/model';
-import { buildProgress, sectionsSeen } from '../../../features/progress/model';
+import { askAgainIn, buildProgress, sectionsSeen } from '../../../features/progress/model';
 import { ProgressView, type ProgressOpen } from '../../../features/progress/ProgressView';
 import { progressData, progressSource, type ProgressData } from '../../../features/progress/source';
 import { TodayEmpty } from '../../../features/today/TodayView';
@@ -73,6 +73,17 @@ export default function ProgressScreen() {
     counted.current = true;
     track('progress_seen', { action: 'shown', ...sectionsSeen(vm, { confidence: !!confidence, strength: !!strength }) });
   }, [focused, vm, asked, confidence, strength]);
+
+  // While the server is still reading past sessions, ask again so what they add appears without a pull.
+  const again = useRef(0);
+  const { refresh, refreshing, fetchedAt } = r;
+  useEffect(() => {
+    if (!focused) { again.current = 0; return; }
+    const wait = refreshing ? null : askAgainIn(r.data?.plan, again.current);
+    if (wait == null) return;
+    const timer = setTimeout(() => { again.current += 1; refresh(); }, wait);
+    return () => clearTimeout(timer);
+  }, [focused, refreshing, fetchedAt, r.data, refresh]);
 
   if (!vm) return <TodayEmpty error={r.error} failure={r.failure} provider={r.provider} what="your progress" testID="progress" onRetry={r.refresh} />;
   const open = (OPEN.includes(params.open ?? '') ? params.open : null) as ProgressOpen;

@@ -98,7 +98,7 @@ describe('real-shaped answers on the native screen', () => {
     await draw(few);
     expect(screen.getByTestId('coming')).toBeTruthy();
     expect(screen.getByTestId('coming-easy').props.accessibilityLabel).toMatch(/1 of 4 weeks so far\.$/);
-    expect(screen.getByTestId('coming-quality').props.accessibilityLabel).toMatch(/0 of 3 sessions of one kind so far\.$/);
+    expect(screen.getByTestId('coming-quality').props.accessibilityLabel).toMatch(/1 of 3 sessions of one kind so far\.$/);
     // Three runs already, all this week: the averages only wait for it to finish.
     expect(screen.getByTestId('coming-averages').props.accessibilityLabel).toMatch(/From Monday, when this week is finished\.$/);
     expect(model.buildProgress({ ...progressData(full), today: full.today }).coming).toEqual([]);

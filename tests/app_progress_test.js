@@ -96,7 +96,7 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     await page.click('#pg-fitness [data-key="quality"]');
     check("Quality is reps, by kind, and says where they come from", (await text(page, "#pg-fitness")).includes("Threshold reps got") && await page.evaluate(() => document.activeElement.dataset.key) === "quality", await text(page, "#pg-fitness"));
     await page.click('#pg-fitness [data-pg="more"]');
-    check("open, it says only sessions whose laps were read are there", (await text(page, "#pg-more-fitness")).includes("Only sessions whose laps Daash has read are here"));
+    check("open, it says which sessions are there", (await text(page, "#pg-more-fitness")).includes("Your latest sessions are here, and older ones you have opened"));
     await page.click('#pg-fitness [data-key="long"]');
     check("Long runs: the plan's weeks, and the drift on steady ones", /Long runs are on plan: 14 km so far/.test(await text(page, "#pg-fitness")) && (await text(page, "#pg-drift")).startsWith("Cardiac drift: +4 bpm"), await text(page, "#pg-fitness"));
     const box = await page.locator('.pg-chart[data-chart="volume"]').boundingBox();
@@ -187,7 +187,7 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     await page.waitForSelector("#pg-records");
     check("three runs: the longest one and this week, no trend, no plan strip, nothing invented", await page.locator("#pg-fitness, #pg-plan, #pg-load, #pg-recap").count() === 0 && await page.locator("#pg-volume").count() === 1 && !errors.length, errors);
     const soon = await text(page, "#pg-coming");
-    check("and says what is still to come, how close it is, and how reps get there", soon.includes("1 of 4 weeks") && soon.includes("0 of 3 sessions of one kind") && soon.includes("Open a tempo or interval session after you run it")
+    check("and says what is still to come, how close it is, and what reps come from", soon.includes("1 of 4 weeks") && soon.includes("1 of 3 sessions of one kind") && soon.includes("from tempo and interval sessions")
       && soon.includes("January in a sentence, from 1 Feb.") && await page.locator("[data-coming=easy] i.on").count() === 1 && !(await wide(page)), soon);
     await shot(page, "progress-three-runs");
     await ctx.close();
@@ -197,6 +197,20 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     await page.waitForSelector("#pg-records");
     check("no plan: the long runs go by date, with nothing said of a plan", (await text(page, "#pg-fitness")).includes("Your longest run in the last 12 weeks is 17 km.") && !/plan/i.test(await page.getAttribute('[data-chart="long"]', "aria-label")) && !errors.length, await text(page, "#pg-fitness"));
     await shot(page, "progress-no-plan");
+    await ctx.close();
+  }
+  {
+    // The first look at a long history: past sessions are still being read, and what they add appears by itself.
+    const done = ANSWERS["history, no plan"], early = JSON.parse(JSON.stringify(done));
+    delete early.plan.progress.fitness.quality;
+    Object.assign(early.plan.progress, { reading: 6, coming: [{ key: "quality", have: 0, need: 3, why: "reading" }] });
+    const { ctx, page, asked, events, errors } = await open(browser, "#/progress", { api: { progress: (n) => (n === 1 ? early : done) } });
+    await page.waitForSelector("#pg-coming");
+    check("past sessions still being read: it says so", (await text(page, "#pg-coming")).includes("Reading your recent sessions now") && await page.locator("#pg-coming .pg-dots").count() === 0, await text(page, "#pg-coming"));
+    await page.waitForSelector("#pg-coming", { state: "detached" });
+    await page.waitForTimeout(9000);
+    check("then they appear without a touch, it stops asking, and the visit is counted once", asked.filter((n) => n === "progress").length === 2 && /Quality/.test(await text(page, "#pg-fitness"))
+      && events.filter((e) => JSON.stringify(e).includes("progress_seen")).length === 1 && !errors.length, { asked, errors });
     await ctx.close();
   }
   {

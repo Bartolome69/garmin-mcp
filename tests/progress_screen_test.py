@@ -119,6 +119,10 @@ class APlan:
                           "garmin": {"planned_km": km}} for i, km in enumerate(kms[:written])]
 
 
+ahead: list[tuple] = []
+server_mod.session.read_ahead = lambda *a: ahead.append(a)      # what would be read from Garmin, not read
+
+
 def sections(rows: list[dict], plan: Any = None) -> dict[str, Any]:
     return progress_screen.sections(rows, plan, TODAY, OWNER)
 
@@ -176,6 +180,87 @@ def laps_not_held() -> None:
     whole = {a["activityId"]: {"lapDTOs": [lap(1, 300, 158) for _ in range(10)]} for a in named(rows, "Tempo")}
     held(whole)
     check("a tempo run with nothing but kilometre laps isn't plotted as reps", "quality" not in sections(rows)["fitness"])
+
+
+def laps_ahead() -> None:
+    ids = lambda: [key[1] for key, *_ in ahead]  # noqa: E731
+    rows = history()
+    hard = sorted(named(rows, "Tempo") + named(rows, "Intervals"), key=lambda a: a["startTimeLocal"], reverse=True)
+    long = sorted(named(rows, "Long run"), key=lambda a: a["startTimeLocal"], reverse=True)
+    held({})
+    ahead.clear()
+    x = sections(rows)
+    wanted = [str(a["activityId"]) for a in [*hard[:6], *long[:4]]]
+    check("the last 6 hard and 4 long runs are read behind the answer, which says so", sorted(ids()) == sorted(wanted) and x["reading"] == 10
+          and x["coming"] == [{"key": "quality", "have": 0, "need": 3, "why": "reading"}], (ids(), x.get("coming")))
+    held({int(aid): reps(3, 3, 250, 168) for aid in wanted})
+    ahead.clear()
+    x = sections(rows)
+    check("once held, none is read again", not ahead and "reading" not in x and "quality" in x["fitness"], ids())
+    held({int(aid): reps(3, 3, 250, 168) for aid in wanted[1:]})
+    ahead.clear()
+    sections(rows)
+    check("a new session is one read", ids() == wanted[:1], ids())
+    ahead[0][2]()       # Garmin had nothing
+    ahead.clear()
+    check("a run Garmin has no laps for isn't asked about on every look", "reading" not in sections(rows) and not ahead, ids())
+    held({})
+    few = [a for a in rows if a in hard[:2] or a in long]
+    ahead.clear()
+    sections(few)
+    check("few hard runs leave the room to long ones", len(ids()) == 10, ids())
+    ahead.clear()
+    progress_screen.sections(rows, None, TODAY, None)
+    check("an account whose laps aren't kept has none read", not ahead)
+    real, progress_screen.gate.cooling = progress_screen.gate.cooling, lambda _o: 60
+    x = sections(rows)
+    progress_screen.gate.cooling = real
+    check("while Garmin is limiting this account, nothing is asked or promised", not ahead and "reading" not in x and "why" not in x["coming"][0], x.get("coming"))
+
+
+def reading_ahead() -> None:
+    """session.read_ahead itself: behind the screen, once at a time, and what it does with a failure."""
+    from garmin_mcp import gate as gate_mod
+    from garmin_mcp import session as session_mod
+
+    class Client:
+        def get_activity_splits(self, aid):
+            asked.append((aid, gate_mod.BEHIND.get()))
+            if aid == 2:
+                return None
+            if aid == 3:
+                raise RuntimeError("API Error 500")
+            return {"lapDTOs": [1]}
+
+    asked, missed = [], []
+    s = session_mod.GarminSession()
+    s._owner, s.client = OWNER, lambda: Client()
+    settle = lambda: session_mod._ahead.submit(lambda: None).result(timeout=20)  # noqa: E731
+    garmin_cache.clear()
+    for aid in (1, 1, 2, 3):
+        s.read_ahead(("laps_ahead", aid), lambda c, aid=aid: c.get_activity_splits(aid), lambda aid=aid: missed.append(aid))
+    settle()
+    check("laps read ahead are kept, behind the screen on view", garmin_cache.get(OWNER, "activity_splits", "1") == (True, {"lapDTOs": [1]})
+          and all(behind for _, behind in asked) and [a for a, _ in asked].count(1) == 1, asked)
+    check("an empty answer and a failure are both noted", missed == [2, 3], missed)
+
+    def turned_away(_fn):
+        try:
+            raise gate_mod.GarminBusy("busy")
+        except gate_mod.GateError as exc:
+            raise session_mod.GarminError(str(exc)) from None
+
+    s.run = turned_away
+    s.read_ahead("later", lambda c: c, lambda: missed.append("later"))
+    settle()
+    check("a read the gate turned away says nothing about the run", missed == [2, 3] and not s._reading_ahead, missed)
+
+    store_user, progress_screen.store.get_user = progress_screen.store.get_user, lambda _o: None
+    ahead.clear()
+    asked.clear()
+    progress_screen.read_laps(["9"], OWNER)
+    check("someone who has left since has nothing read", ahead[0][1](Client()) is True and not asked, asked)
+    progress_screen.store.get_user = store_user
 
 
 def new_runner() -> None:
@@ -368,7 +453,7 @@ async def suunto_and_polar() -> None:
 
 
 def main() -> int:
-    for part in (full_history, laps_not_held, new_runner, no_heart_rate, intervals_icu, official_garmin, korean_names, bad_data, distances):
+    for part in (full_history, laps_not_held, laps_ahead, reading_ahead, new_runner, no_heart_rate, intervals_icu, official_garmin, korean_names, bad_data, distances):
         part()
     asyncio.run(suunto_and_polar())
     asyncio.run(answers())

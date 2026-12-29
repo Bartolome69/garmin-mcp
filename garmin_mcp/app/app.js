@@ -3105,6 +3105,18 @@ async function showProgress(params) {
   };
   const shown = show("progress", draw, (e) => failed(e.message, () => showProgress(params)));
   const mine = showing;
+  // While the server is still reading past sessions, ask again and draw what they add, where the runner is.
+  const again = (d, asked) => {
+    const wait = d ? PG.askAgainIn(d.plan, asked) : null;
+    if (wait != null) setTimeout(async () => {
+      if (mine !== showing || document.hidden) return;
+      const next = await fresh("progress", true).catch(() => null);
+      if (!next || mine !== showing || dragging) return;
+      if (JSON.stringify(next) !== JSON.stringify(d)) { drawn = { mine, again: () => draw(next) }; repaint(); }
+      again(next, asked + 1);
+    }, wait);
+  };
+  shown.then(() => { if (mine === showing) again(cache.get("progress"), 0); });
   fresh("confidence", true).then((a) => { goal.answer = a; }, () => {}).then(() => {
     goal.settled = true;
     if (mine === showing) repaint();

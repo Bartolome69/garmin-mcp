@@ -333,8 +333,9 @@ the crew's page link, or its invite code when the link is off.
 ## Progress
 
 - `GET /app/api/progress` (web) and `GET /app/api/v1/progress` (native) are one answer, from `progress_screen.payload()`: the native
-  plan payload with its `progress` extras, and the last 12 weeks of runs. Summaries and laps already kept only: nothing new is
-  fetched run by run. A section with too little behind it is left out, and one that fails doesn't take the rest with it.
+  plan payload with its `progress` extras, and the last 12 weeks of runs. It uses summaries and laps already kept. Laps
+  missing for the last 10 hard and long runs are read behind the answer (`read_laps`), each once, for accounts whose laps are kept;
+  `reading` counts them, and both apps ask again a few times until it is gone. A section with too little behind it is left out, and one that fails doesn't take the rest with it.
 - What there isn't enough for yet is listed under "Still to come" with how close it is (`coming()`), and a section the runner's
   own running won't fill isn't promised.
 - Every calculation, headline and spoken chart is the native app's (`mobile/src/features/progress`), bundled into `progress-core.js`

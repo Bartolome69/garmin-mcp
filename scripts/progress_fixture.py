@@ -93,7 +93,11 @@ def ask(client: TestClient, email: str, paths: list[str]) -> Any:
     token = secrets.token_urlsafe(32)
     store.save_oauth_token(token, kind="access", client_id="fixture", subject=who, scopes="", resource=None,
                            expires_at=int(datetime.now().timestamp()) + 3600)
-    for path in paths:
+    # Asked once more at the end: the first look sends the server to read past laps, and this is the answer once it has.
+    for path in [*paths, None, paths[-1]]:
+        if path is None:
+            session_mod._ahead.submit(lambda: None).result()
+            continue
         res = client.get(path, headers={"Authorization": f"Bearer {token}"})
         if res.status_code != 200:
             raise SystemExit(f"{path}: {res.status_code} {res.text[:300]}")
@@ -107,7 +111,7 @@ def answers() -> dict[str, Any]:
         if a["activityName"].startswith("Easy run"):
             a.update({f"hrTimeInZone_{i}": z * a["duration"] for i, z in enumerate((.3, .56, .14, 0, 0), start=1)})
     progress = "/app/api/v1/progress"
-    # The sessions somebody opened: their laps are held from then on, which is where reps and drift come from.
+    # Sessions somebody opened, further back than the laps the server reads by itself.
     opened = [f"/app/api/v1/runs/{aid}?detail=1" for aid, a in sorted(DEMO.demo_activities.items())
               if a["activityName"].startswith(("Threshold", "Long run"))]
     every, calendar = dict(DEMO.demo_activities), list(DEMO.scheduled)

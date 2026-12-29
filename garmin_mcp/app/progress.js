@@ -32,6 +32,7 @@ export function model(d) {
   units();
   return C.buildProgress({ plan: d.plan || null, runs: Array.isArray(d.runs) ? d.runs : [], missing: Array.isArray(d.missing) ? d.missing : [], today: d.today || H.today() });
 }
+export const askAgainIn = (plan, asked) => C.askAgainIn(plan, asked);
 export const seen = (vm, also) => C.sectionsSeen(vm, also);
 
 // -- the screen ---------------------------------------------------------------------------------------------------------

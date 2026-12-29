@@ -920,6 +920,7 @@ function distanceWords(km) {
 "features/progress/model"(exports) {
 exports.addWeeks = exports.weekStartLabel = exports.recordWhen = exports.RECORDS_TITLE = exports.volumeKey = exports.LOAD_NOTE = exports.volumeNote = exports.CONSISTENCY = exports.RAMP = exports.VOLUME_WEEKS = exports.peakKmWords = exports.lastWeekLabel = exports.DRIFT_NOTE = exports.QUALITY_NOTE = exports.EASY_SHARE_TARGET = exports.fitnessTabs = exports.FITNESS_TABS = exports.plausibleFinish = exports.comingSpoken = exports.COMING_NOTE = exports.COMING_TITLE = exports.paceText = exports.km1 = exports.monthOf = exports.NOT_ENOUGH = exports.PROBLEMS = exports.EMPTY_WORDS = exports.raceKmOf = exports.distanceWords = void 0;
 exports.buildProgress = buildProgress;
+exports.askAgainIn = askAgainIn;
 exports.sectionsSeen = sectionsSeen;
 exports.goalBarSpoken = goalBarSpoken;
 exports.tileFigures = tileFigures;
@@ -1019,6 +1020,12 @@ function buildProgress(i) {
     vm.empty = !vm.problem && !vm.estimate && !vm.tiles.length && !vm.fitness && !vm.volume && !vm.load && !vm.records.length;
     return vm;
 }
+/** How long to wait before asking again while the server is still reading runs, in ms, by how often it has been asked. Then it
+ *  is left for the next visit. */
+const ASK_AGAIN = [5000, 8000, 15000, 30000];
+function askAgainIn(plan, asked) {
+    return (plan?.progress?.reading ?? 0) > 0 ? ASK_AGAIN[asked] ?? null : null;
+}
 /** progress_seen's yes or no for each section: which were on the screen, and nothing of what they said. */
 function sectionsSeen(vm, also) {
     return {
@@ -1035,7 +1042,9 @@ const COMING = {
         ? { title: 'Easy pace', text: 'Whether your easy runs are getting quicker at the same heart rate. Needs runs recorded with heart rate.', of: null }
         : { title: 'Easy pace', text: 'Whether your easy runs are getting quicker at the same heart rate. Counts easy runs of 3 km or more.', of: 'weeks' }),
     long: () => ({ title: 'Long runs', text: 'Your longest run, week by week.', of: 'weeks' }),
-    quality: () => ({ title: 'Quality', text: 'Your pace and heart rate in the reps. Open a tempo or interval session after you run it to add it.', of: 'sessions of one kind' }),
+    quality: (c) => (c.why === 'reading'
+        ? { title: 'Quality', text: 'Your pace and heart rate in the reps. Reading your recent sessions now, this can take a minute.', of: null }
+        : { title: 'Quality', text: 'Your pace and heart rate in the reps, from tempo and interval sessions.', of: 'sessions of one kind' }),
     recap: (c) => ({ title: 'Month recap', text: `${c.month} in a sentence, from ${(0, format_1.shortDate)(c.from)}.`, of: c.have < c.need ? `runs in ${c.month}` : null }),
 };
 /** What the server says is still to fill, in words; and the averages (tiles.ts), which wait for runs in finished weeks. */
@@ -1292,8 +1301,8 @@ function qualityHeadline(k) {
 function qualitySpoken(k) {
     return `${k.label} reps, pace and heart rate: ${k.points.map((p) => `${(0, format_1.shortDate)(p.date)} ${(0, format_1.mmss)((0, units_1.paceSeconds)(p.paceSeconds))} at ${p.hr}`).join(', ')}.`;
 }
-exports.QUALITY_NOTE = 'Reps only, warm-up and recoveries left out. Only sessions whose laps Daash has read are here: ones you have opened, and today’s.';
-exports.DRIFT_NOTE = 'Cardiac drift: how much heart rate rose in the second half of a long run at steady pace. Runs with big pace changes are left out, and so are runs whose laps Daash hasn’t read: open one to add it.';
+exports.QUALITY_NOTE = 'Reps only, warm-up and recoveries left out. Your latest sessions are here, and older ones you have opened.';
+exports.DRIFT_NOTE = 'Cardiac drift: how much heart rate rose in the second half of a long run at steady pace. Runs with big pace changes are left out, and so are older runs you haven’t opened.';
 /** Two pace gridlines on 10-second steps that hold every point, the quicker first. */
 function paceGrid(paces) {
     const lo = Math.floor(Math.min(...paces) / 10) * 10;
@@ -1794,6 +1803,7 @@ export const addDays = use("domain/format").addDays;
 export const addWeeks = use("features/progress/model").addWeeks;
 export const against = use("features/progress/model").against;
 export const alongDates = use("features/progress/model").alongDates;
+export const askAgainIn = use("features/progress/model").askAgainIn;
 export const avgRun = use("features/progress/tiles").avgRun;
 export const blockStats = use("features/plan/blockModel").blockStats;
 export const blockTitle = use("features/plan/blockModel").blockTitle;
