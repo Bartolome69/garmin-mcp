@@ -1092,13 +1092,13 @@ def _one_step(name: str, args: Mapping[str, Any], plan: Any) -> list[dict[str, A
 HANDOFF_TARGETS = ("plan_builder", "llm")
 # Where "Ask Claude or ChatGPT" goes for someone who hasn't connected Daash to either yet.
 CONNECT_GUIDE_URL = os.environ.get("COACH_CONNECT_GUIDE_URL", "").strip() or "https://daash.run/"
-HANDOFF_NOTE = ("\n\nThis message asks for a whole training plan, a race build or a multi-week block. You don't build those, "
+HANDOFF_NOTE = ("\n\nThis message asks for a whole training plan, a race build or a multi-week block. Plan builds those, "
                 "and there are no tools for this message. Answer in one or two short sentences, no more: Plan builds it "
                 "for them{what}, and for a custom or unusual block they can ask Claude or ChatGPT. Two buttons under "
                 "your reply do both, so give no links or steps, and suggest no workouts. {ask}{has_plan}")
 HANDOFF_ASK = ("Open with what Plan does for them, then end with one short question: {missing}. Their answer is filled in "
                "for them when Plan opens.")
-HANDOFF_READY = "Ask nothing: open by naming that race back to them, and say the button opens Plan with it filled in."
+HANDOFF_READY = "Ask nothing: open by naming that race back to them, and say the button opens Plan with it filled in. Leave Claude and ChatGPT to their own button."
 HANDOFF_HAS_PLAN = (" They already have a plan running: say so, and that starting a new plan in Plan sets up the new one "
                     "rather than you changing this one here.")
 HANDOFF_LINE = "Coach makes single sessions and changes to your plan. A whole plan is built in Plan, or ask Claude or ChatGPT for a custom block."
