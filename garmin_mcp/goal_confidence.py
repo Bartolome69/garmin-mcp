@@ -1334,7 +1334,7 @@ def _actions(now: Mapping[str, Any], estimate: Mapping[str, Any] | None, gap: Ma
                 add(worth, "quality", f"Run your plan's {KINDS[nxt['type']]} on {_dated(nxt['date'])} at its set effort.",
                     "Faster sessions are what bring the time down once the easy running is there.")
         elif not has_plan and load["week"] >= 15:
-            if speedy >= 3:
+            if speedy >= min(3, max(1, now["weeks"])):     # one a week, over the weeks there are
                 add(worth, "quality", "Keep one faster run every week, and make its hard part a few minutes longer each time.",
                     "Faster running is what brings the time down now. Keep the rest easy.")
             else:

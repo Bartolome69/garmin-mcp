@@ -48,7 +48,7 @@ export default function ProgressScreen() {
     let live = true;
     const load = sampleData()
       ? Promise.resolve(sampleConfidence())
-      : getJson<ConfidenceAnswer>('/app/api/v1/confidence');
+      : getJson<ConfidenceAnswer>('/app/api/v1/confidence', { headers: { 'X-Daash-Ahead': '1' } });   // the summary card: not a view of the screen
     load.then((answer) => { if (live) setConfidence(answer); }).catch(() => { if (live) setConfidence(null); });
     return () => { live = false; };
   }, [r.fetchedAt]);

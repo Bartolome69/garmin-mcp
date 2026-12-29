@@ -898,3 +898,18 @@ an Open in Daash style link, and, for the email sign-in, the code itself.
 `DEMO_RAN=1` shows today's session as run, for the analysis screen;
 `DEMO_READINESS=low` shows the low-readiness state; `DEMO_CREW=0` leaves the
 demo runner out of the demo crew.
+`DEMO_CONFIDENCE=taper` (any name in `tests/confidence_personas.py`) makes Goal
+confidence, and only it, a made-up runner's; `scripts/confidence_eval.py`
+prints the same runners as a report.
+
+## Goal confidence (Dec 29)
+
+`garmin_mcp/goal_confidence.py` answers it for both apps, with no model call:
+the web screen (`#/confidence`) and the native one draw the same fields in the
+same order. The training ranges and their sources are one table,
+`confidence_benchmarks.py`. `confidence_history.py` keeps one row a user
+(`confidence_notes`): a reading a week for the trend, and a short summary of
+earlier builds, looked up in the background at most now and then. Raise
+`ALGORITHM` when a change moves scores. Both apps' tests draw
+`tests/fixtures/confidence.json`; after changing the engine's words or
+numbers, run `python scripts/confidence_eval.py --fixtures`.

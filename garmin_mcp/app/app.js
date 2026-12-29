@@ -3021,44 +3021,111 @@ const NEW_WORKOUT = `<button type="button" class="pill" data-new-workout>New wor
 
 // Goal confidence (garmin_mcp/goal_confidence.py): the server's readiness score, estimate, factors and next step.
 // The words are the server's. The score is not a chance of hitting the time, and the screen says so.
+// The estimate week by week: quicker is higher, the likely range behind it and the goal as a dashed line.
+// The sentence under it says the same, so the drawing itself is hidden from a screen reader.
+function confTrend(t, goal) {
+  const W = 320, H = 84, all = t.weeks.flatMap((w) => [w.low, w.high]).concat(goal ? [goal] : []);
+  const lo = Math.min(...all), hi = Math.max(...all), n = t.weeks.length - 1;
+  const x = (i) => 6 + (i / n) * (W - 12), y = (s) => 8 + ((s - lo) / (hi - lo || 1)) * (H - 16);
+  const at = (key) => t.weeks.map((w, i) => `${x(i).toFixed(1)},${y(w[key]).toFixed(1)}`);
+  const last = t.weeks[n];
+  return `<svg class="conf-trend" viewBox="0 0 ${W} ${H}" aria-hidden="true">
+    <polygon class="conf-band-area" points="${[...at("low"), ...at("high").reverse()].join(" ")}"/>
+    ${goal ? `<line class="conf-goal-line" x1="6" x2="${W - 6}" y1="${y(goal).toFixed(1)}" y2="${y(goal).toFixed(1)}"/>` : ""}
+    <polyline class="conf-line" points="${at("seconds").join(" ")}"/>
+    <circle class="conf-now" cx="${x(n).toFixed(1)}" cy="${y(last.seconds).toFixed(1)}" r="4"/></svg>`;
+}
+
 function confidenceView(d, from) {
   const back = from === "you" ? "#/you" : "#/plan";
-  const backWord = from === "you" ? "You" : "Plan";
-  const race = d.race;
-  const raceLine = race
-    ? `${esc(race.name)} · ${esc(race.distance)} · ${esc(race.date_said)}${race.target ? ` · target ${esc(race.target)}` : ""}`
-    : "";
-  const score = d.state === "ok"
-    ? `<div class="conf-score"><span class="conf-n">${esc(d.score_said)}</span><span class="conf-band ${esc(d.band)}">${esc(d.band_said)}</span></div>`
-    : `<div class="conf-score"><span class="conf-band">${esc(d.band_said)}</span></div>`;
-  const estimate = d.estimate
-    ? `<div class="card pad stack-tight"><span class="kicker">Daash estimate</span>
-        <span class="conf-est">${esc(d.estimate.said)}</span>
-        <span class="meta">Likely range ${esc(d.estimate.range_said)}</span>
-        ${d.garmin ? `<span class="meta">${esc(d.garmin.line)}</span>` : ""}</div>`
-    : (d.garmin ? `<div class="card pad"><span class="meta">${esc(d.garmin.line)}</span></div>` : "");
-  const factors = (d.factors || []).length
-    ? `<section class="stack-8"><span class="section-title">What this rests on</span><div class="card conf-factors">${d.factors.map((f) =>
-        `<div class="conf-factor"><span class="conf-dot ${esc(f.tone)}"></span><span class="stack-tight" style="gap:2px"><span class="strong">${esc(f.title)}</span><span class="meta">${esc(f.line)}</span></span></div>`).join("")}</div></section>`
-    : "";
-  return `<a class="back" href="${back}">${ICON.left()}${backWord}</a>
+  const race = d.race, e = d.estimate, goal = d.goal || {};
+  const left = !race || race.days_left < 0 ? "" : race.weeks_said === "today" ? "Today" : (race.weeks_said || "").replace(/^with /, "");
+  const head = `<a class="back" href="${back}">${ICON.left()}${from === "you" ? "You" : "Plan"}</a>
     <header class="stack-tight" style="gap:6px"><span class="kicker">Goal confidence</span>
-      <h1 class="headline">${esc(d.headline)}</h1>
-      ${raceLine ? `<span class="meta">${raceLine}</span>` : ""}</header>
-    <div class="card pad stack" style="gap:10px">${score}<span class="meta">${esc(d.honest)}</span></div>
-    ${estimate}
-    ${factors}
-    <div class="card pad stack-tight"><span class="kicker">Next step</span><span class="strong">${esc(d.next_step)}</span>
-      ${d.set_target ? `<span class="meta">${esc(d.set_target)}</span><a class="take-ask" href="#/you">Set a target on You</a>` : ""}</div>
-    <details class="card pad conf-how"><summary>How this is calculated</summary><p class="meta" style="margin:8px 0 0">${esc(d.how)}</p></details>`;
+      <h1 class="headline">${esc(race ? race.name : d.headline)}</h1>
+      ${race ? `<span class="meta">${[race.distance, race.date_said, left].filter(Boolean).map(esc).join(" · ")}</span>` : ""}</header>`;
+  const change = d.can_target ? `<button type="button" class="pill" id="conf-target">${goal.status === "ok" ? "Change goal" : "Set a goal time"}</button>` : "";
+  const times = e || goal.said ? `<div class="conf-times">
+      ${e ? `<div class="stack-tight"><span class="meta">Estimate now</span><span class="conf-est">${esc(e.said)}</span></div>` : ""}
+      ${goal.said ? `<div class="stack-tight"><span class="meta">Your goal</span><span class="conf-est">${esc(goal.said)}</span></div>` : ""}</div>` : "";
+  const top = `<section class="card pad stack" style="gap:12px" aria-label="Where you are">
+      <div class="conf-score"><span class="conf-band ${esc(d.band)}">${esc(d.band_said)}</span>${d.score_said ? `<span class="meta">Readiness <span class="conf-n">${esc(d.score_said)}</span> of 100</span>` : ""}</div>
+      ${race ? `<span class="strong conf-head">${esc(d.headline)}</span>` : ""}
+      ${times}
+      ${d.gap ? `<span class="strong">${esc(d.gap.line)}</span>` : ""}
+      ${e ? `<span class="meta">Likely range ${esc(e.range_said)}. ${esc(e.from)}.</span>` : ""}
+      ${d.result ? `<span class="strong">${esc(d.result.line)}</span>` : ""}
+      ${[goal.note, d.set_target].filter((t, i, a) => t && a.indexOf(t) === i).map((t) => `<span class="meta">${esc(t)}</span>`).join("")}
+      ${d.data_note ? `<span class="meta">${esc(d.data_note)}</span>` : ""}
+      ${d.garmin ? `<span class="meta">${esc(d.garmin.line)}</span>` : ""}
+      ${change}
+      ${d.score_said ? `<span class="meta">${esc(d.honest)}</span>` : ""}</section>`;
+  const actions = (d.actions || []).length ? `<section class="stack-8"><h2 class="section-title">${d.state === "ok" && d.actions.length > 1 ? "What would help most" : "What to do next"}</h2>
+      <ol class="card conf-factors conf-actions">${d.actions.map((a) => `<li class="conf-factor"><span class="strong">${esc(a.text)}</span>${a.why ? `<span class="meta">${esc(a.why)}</span>` : ""}</li>`).join("")}</ol></section>` : "";
+  const factors = (d.factors || []).length ? `<section class="stack-8"><h2 class="section-title">What it's based on</h2>
+      <div class="card conf-factors">${d.factors.map((f) => `<div class="conf-factor"><div class="conf-row"><span class="strong">${esc(f.title)}</span><span class="conf-label ${esc(f.level)}">${esc(f.label)}</span></div>
+        <span class="conf-bar" aria-hidden="true"><span class="${esc(f.level)}" style="width:${Math.max(4, Math.min(100, Number(f.score) || 0))}%"></span></span>
+        <span class="meta">${esc(f.line)}</span></div>`).join("")}</div>
+      ${d.past_line ? `<span class="meta">${esc(d.past_line)}</span>` : ""}</section>` : "";
+  const trend = d.trend ? `<section class="stack-8"><h2 class="section-title">Your estimate over time</h2>
+      <div class="card pad stack-tight">${confTrend(d.trend, race && race.target_seconds)}<span class="meta">${esc(d.trend.line)}${goal.said ? " The dashed line is your goal." : ""}</span></div></section>` : "";
+  const history = d.import_history ? `<div class="card pad stack-tight"><span class="strong">Add your past runs</span><span class="meta">Garmin only sends runs from the day you connected. A file from Garmin Connect fills in the rest.</span>
+      <a class="take-ask" href="${esc(d.import_history)}" target="_blank" rel="noopener">Add past runs</a></div>` : "";
+  const how = `<details class="card pad conf-how"><summary>How it's calculated, and where the ranges come from</summary>
+      <div class="stack-8" style="margin-top:10px"><p class="meta">${esc(d.how)}</p>
+      ${d.typical ? `<p class="meta">${esc(d.typical.line)}</p>` : ""}${d.targets_from ? `<p class="meta">${esc(d.targets_from)}</p>` : ""}
+      ${(d.sources || []).length ? `<ul class="conf-sources">${d.sources.map((x) => `<li class="meta"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></li>`).join("")}</ul>` : ""}</div></details>`;
+  return `${head}${top}${actions}${factors}${trend}${history}${how}`;
+}
+
+// The goal time, changed where it's judged. The answer that comes back is the new screen.
+function confTargetSheet(d, redraw) {
+  const race = d.race, now = (d.goal || {}).status === "ok" ? race.target_text || (d.goal || {}).said || "" : "";
+  const like = race.km > 30 ? "3:45" : race.km > 15 ? "1:52" : race.km > 7.5 ? "49:30" : "24:30";
+  sheet(`<form class="stack" id="conf-form"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Your goal for ${esc(race.name)}</span>
+      <label class="stack-tight"><span class="field-label">Finish time</span>
+        <input class="field" id="conf-time" type="text" autocomplete="off" maxlength="40" placeholder="${like}" value="${esc(now)}" aria-describedby="conf-help conf-said"/></label>
+      <span class="meta" id="conf-help">A time like ${like}, a range like "${like} to ${race.km > 30 ? "3:50" : race.km > 15 ? "1:55" : race.km > 7.5 ? "51:00" : "25:30"}", or "sub ${like}".</span>
+      <span class="meta conf-error" id="conf-said" role="alert"></span>
+      <button type="submit" class="pill tall light">Save goal</button>
+      <button type="button" class="pill tall" id="conf-finish">I just want to finish</button>
+      <button type="button" class="pill tall" data-close>Cancel</button></form>`, (holder, close) => {
+    const said = $("conf-said"), buttons = holder.querySelectorAll("button");
+    const save = async (target) => {
+      said.textContent = "";
+      buttons.forEach((b) => { b.disabled = true; });
+      try {
+        const next = await api("confidence/target", { method: "POST", body: JSON.stringify({ target }) });
+        cache.drop((k) => /^(today|plan|you)/.test(k));     // the target shows there too
+        cache.put("confidence", next);
+        close();
+        redraw(next);
+        toast(target === "finish" ? "Judged on finishing now." : "Goal saved.");
+      } catch (e) {
+        if (e instanceof SignedOut) { close(); return route(); }
+        said.textContent = e.message;
+        buttons.forEach((b) => { b.disabled = false; });
+      }
+    };
+    $("conf-form").onsubmit = (e) => {
+      e.preventDefault();
+      const target = $("conf-time").value.trim();
+      if (target) save(target); else said.textContent = `Write a finish time like ${like}.`;
+    };
+    $("conf-finish").onclick = () => save("finish");
+    $("conf-time").focus();
+  });
 }
 
 async function showConfidence(params) {
   const from = params.get("from") === "you" ? "you" : "plan";
   tabs(from);
-  return show("confidence", (d) => {
+  const draw = (d) => {
     $("screen").innerHTML = confidenceView(d, from);
-  }, (e) => failed(e.message, () => showConfidence(params)));
+    const change = $("conf-target");
+    if (change) change.onclick = () => confTargetSheet(d, draw);
+  };
+  return show("confidence", draw, (e) => failed(e.message, () => showConfidence(params)));
 }
 
 async function showPlan(view, params, quiet = false) {
