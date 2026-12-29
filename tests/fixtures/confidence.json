@@ -144,6 +144,34 @@
   "taper": false,
   "evidence_weeks": 12,
   "result": null,
+  "change": {
+   "line": "Your estimate is about the same as a week ago, at 3:43.",
+   "score_line": "Readiness has held at about 56.",
+   "week": "4 runs in the last seven days, 38 km in all. The longest was 20 km.",
+   "reasons": [
+    {
+     "key": "consistency",
+     "title": "Consistency",
+     "way": "down",
+     "label": "Down",
+     "text": "13 of 16 planned sessions done in the last four weeks. A week ago it was 15 of 16."
+    },
+    {
+     "key": "endurance",
+     "title": "Long runs",
+     "way": "up",
+     "label": "Up",
+     "text": "Tuesday's 20 km is your longest run in the last 8 weeks."
+    },
+    {
+     "key": "quality",
+     "title": "Key sessions",
+     "way": "down",
+     "label": "Down",
+     "text": "5 of 12 key sessions covered their distance. A week ago it was 5 of 11."
+    }
+   ]
+  },
   "trend": {
    "line": "Your estimate has gone from 4:04 to 3:43 since 10 Aug, 21 minutes quicker.",
    "weeks": [
@@ -343,6 +371,20 @@
   "taper": false,
   "evidence_weeks": 14,
   "result": null,
+  "change": {
+   "line": "Your estimate is about the same as a week ago, at 2:51.",
+   "score_line": "Readiness has held at about 98.",
+   "week": "5 runs in the last seven days, 70 km in all. The longest was 30 km.",
+   "reasons": [
+    {
+     "key": "endurance",
+     "title": "Long runs",
+     "way": "up",
+     "label": "Up",
+     "text": "Tuesday's 30 km is your longest run in the last 8 weeks."
+    }
+   ]
+  },
   "trend": {
    "line": "Your estimate has gone from 3:12 to 2:51 since 10 Aug, 21 minutes quicker.",
    "weeks": [
@@ -552,6 +594,20 @@
   "taper": false,
   "evidence_weeks": 8,
   "result": null,
+  "change": {
+   "line": "Your estimate is about the same as a week ago, at 4:22.",
+   "score_line": "Readiness has held at about 4.",
+   "week": "4 runs in the last seven days, 30 km in all. The longest was 14 km.",
+   "reasons": [
+    {
+     "key": "endurance",
+     "title": "Long runs",
+     "way": "up",
+     "label": "Up",
+     "text": "Tuesday's 14 km is your longest run in the last 8 weeks."
+    }
+   ]
+  },
   "trend": {
    "line": "Your estimate has gone from 4:28 to 4:22 since 24 Aug, 6 minutes quicker.",
    "weeks": [
@@ -742,6 +798,20 @@
   "taper": true,
   "evidence_weeks": 15,
   "result": null,
+  "change": {
+   "line": "Your estimate is about the same as a week ago, at 3:18.",
+   "score_line": "Readiness has held at about 78.",
+   "week": "5 runs in the last seven days, 44 km in all. The longest was 18 km.",
+   "reasons": [
+    {
+     "key": "taper",
+     "title": "Taper",
+     "way": "same",
+     "label": "",
+     "text": "Running less is the point of these last weeks. It isn't counted against you."
+    }
+   ]
+  },
   "trend": {
    "line": "Your estimate has gone from 3:37 to 3:18 since 10 Aug, 19 minutes quicker.",
    "weeks": [
@@ -941,6 +1011,34 @@
   "taper": false,
   "evidence_weeks": 9,
   "result": null,
+  "change": {
+   "line": "Your estimate is about the same as a week ago, at 4:57.",
+   "score_line": "Readiness is up from 76 to 82.",
+   "week": "3 runs in the last seven days, 20 km in all. The longest was 11 km.",
+   "reasons": [
+    {
+     "key": "endurance",
+     "title": "Long runs",
+     "way": "up",
+     "label": "Up",
+     "text": "Tuesday's 11 km is your longest run in the last 8 weeks."
+    },
+    {
+     "key": "efficiency",
+     "title": "Aerobic efficiency",
+     "way": "up",
+     "label": "Up",
+     "text": "Your easy runs are getting quicker at the same heart rate."
+    },
+    {
+     "key": "volume",
+     "title": "Weekly distance",
+     "way": "up",
+     "label": "Up",
+     "text": "Your average week has gone from 16 km to 17 km."
+    }
+   ]
+  },
   "trend": {
    "line": "Your estimate has gone from 5:02 to 4:57 since 24 Aug, 5 minutes quicker.",
    "weeks": [
@@ -1126,6 +1224,20 @@
   "taper": false,
   "evidence_weeks": 14,
   "result": null,
+  "change": {
+   "line": "Your estimate is about the same as a week ago, at 2:51.",
+   "score_line": "Readiness is up from 88 to 92.",
+   "week": "5 runs in the last seven days, 70 km in all. The longest was 30 km.",
+   "reasons": [
+    {
+     "key": "endurance",
+     "title": "Long runs",
+     "way": "up",
+     "label": "Up",
+     "text": "Tuesday's 30 km is your longest run in the last 8 weeks."
+    }
+   ]
+  },
   "trend": {
    "line": "Your estimate has gone from 3:12 to 2:51 since 10 Aug, 21 minutes quicker.",
    "weeks": [
@@ -1325,6 +1437,20 @@
   "taper": false,
   "evidence_weeks": 14,
   "result": null,
+  "change": {
+   "line": "Your estimate is about the same as a week ago, at 2:51.",
+   "score_line": "Readiness has held at about 96.",
+   "week": "5 runs in the last seven days, 43.5 mi in all. The longest was 18.6 mi.",
+   "reasons": [
+    {
+     "key": "endurance",
+     "title": "Long runs",
+     "way": "up",
+     "label": "Up",
+     "text": "Tuesday's 18.6 mi is your longest run in the last 8 weeks."
+    }
+   ]
+  },
   "trend": {
    "line": "Your estimate has gone from 3:12 to 2:51 since 10 Aug, 21 minutes quicker.",
    "weeks": [
@@ -1526,6 +1652,12 @@
   "taper": false,
   "evidence_weeks": 2,
   "result": null,
+  "change": {
+   "line": "This is the first week with enough running to judge.",
+   "score_line": null,
+   "week": "4 runs in the last seven days, 44 km in all. The longest was 18 km.",
+   "reasons": []
+  },
   "trend": null,
   "import_history": "https://example.test/history?u=demo&s=demo",
   "can_target": true,
@@ -1658,6 +1790,20 @@
   "taper": false,
   "evidence_weeks": 14,
   "result": null,
+  "change": {
+   "line": "Your estimate is about the same as a week ago, at 2:51.",
+   "score_line": "Readiness is up from 88 to 92.",
+   "week": "5 runs in the last seven days, 70 km in all. The longest was 30 km.",
+   "reasons": [
+    {
+     "key": "endurance",
+     "title": "Long runs",
+     "way": "up",
+     "label": "Up",
+     "text": "Tuesday's 30 km is your longest run in the last 8 weeks."
+    }
+   ]
+  },
   "trend": {
    "line": "Your estimate has gone from 3:12 to 2:51 since 10 Aug, 21 minutes quicker.",
    "weeks": [
@@ -1723,6 +1869,443 @@
      "low": 9946,
      "high": 10672,
      "said": "2:51"
+    }
+   ]
+  },
+  "import_history": null,
+  "can_target": true,
+  "today": "2026-10-07",
+  "units": "km"
+ },
+ "fresh-race": {
+  "state": "ok",
+  "version": 3,
+  "race": {
+   "name": "Meadow Half",
+   "phrase": "Meadow Half",
+   "date": "2026-11-22",
+   "date_said": "22 Nov",
+   "km": 21.098,
+   "distance": "Half marathon",
+   "target": "1:32",
+   "target_seconds": 5520,
+   "target_text": "1:32",
+   "days_left": 46,
+   "weeks_said": "with 7 weeks to go"
+  },
+  "goal": {
+   "status": "ok",
+   "kind": "time",
+   "said": "1:32",
+   "note": null
+  },
+  "score": 68,
+  "score_said": "68",
+  "band": "building",
+  "band_said": "Building",
+  "headline": "Your 1:32 goal for Meadow Half is a stretch from today's 1:35.",
+  "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+  "estimate": {
+   "seconds": 5743,
+   "low": 5495,
+   "high": 5992,
+   "said": "1:35",
+   "range_said": "1:31–1:39",
+   "basis": "races",
+   "from": "From your recent races and race-pace efforts"
+  },
+  "gap": {
+   "seconds": 180,
+   "said": "3 minutes",
+   "kind": "stretch",
+   "outside": false,
+   "line": "3 minutes to find, with 7 weeks to go."
+  },
+  "garmin": null,
+  "factors": [
+   {
+    "key": "pace",
+    "title": "Race pace",
+    "level": "building",
+    "label": "Building",
+    "tone": "muted",
+    "line": "Your training points to about 1:35 today, 3 minutes slower than your 1:32 goal.",
+    "score": 66
+   },
+   {
+    "key": "endurance",
+    "title": "Long runs",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Longest run 17 km in the last 8 weeks, with 7 runs of at least 11 km. The longest is typically 17 to 20 km for 1:32.",
+    "score": 99
+   },
+   {
+    "key": "volume",
+    "title": "Weekly distance",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "About 41 km a week lately. Typical for 1:32 is 42 to 69 km in the main weeks, and about 33 km by now.",
+    "score": 96
+   },
+   {
+    "key": "consistency",
+    "title": "Consistency",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "6 of the last 6 weeks had three or more running days.",
+    "score": 100
+   },
+   {
+    "key": "efficiency",
+    "title": "Aerobic efficiency",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Easy-run pace at the same heart rate is holding steady.",
+    "score": 76
+   }
+  ],
+  "actions": [
+   {
+    "key": "quality",
+    "text": "Keep one faster run every week, and make its hard part a few minutes longer each time.",
+    "why": "Faster running is what brings the time down now. Keep the rest easy."
+   }
+  ],
+  "next_step": "Keep one faster run every week, and make its hard part a few minutes longer each time.",
+  "typical": {
+   "week": "42 to 69 km",
+   "long": "17 to 20 km",
+   "line": "Typical for 1:32: 42 to 69 km a week in the main weeks, and a longest run of 17 to 20 km.",
+   "assumed": true,
+   "personal": false
+  },
+  "past_line": null,
+  "past_used": false,
+  "data_note": null,
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
+  "sources": [
+   {
+    "title": "Fokkema et al., Scandinavian Journal of Medicine & Science in Sports 2020",
+    "url": "https://doi.org/10.1111/sms.13725",
+    "what": "997 half marathon and marathon runners. Marathon: under 40 km a week or no run of 25 km went with slower finishes, over 65 km a week with faster ones. Half: over 32 km a week, or a run longer than 21 km, went with faster ones."
+   },
+   {
+    "title": "Vickers and Vertosick, BMC Sports Science, Medicine and Rehabilitation 2016",
+    "url": "https://doi.org/10.1186/s13102-016-0052-y",
+    "what": "2,303 recreational runners: the usual race-time formula holds up to the half marathon, and is ten minutes or more too fast for about half of marathon runners."
+   }
+  ],
+  "weeks_left": 7,
+  "days_left": 46,
+  "finish_only": false,
+  "set_target": null,
+  "taper": false,
+  "evidence_weeks": 12,
+  "result": null,
+  "change": {
+   "line": "Your estimate is 3 minutes quicker than a week ago: 1:38 then, 1:35 now.",
+   "score_line": "Readiness is up from 52 to 68.",
+   "week": "5 runs in the last seven days, 48 km in all. The longest was 17 km.",
+   "reasons": [
+    {
+     "key": "pace",
+     "title": "Race pace",
+     "way": "up",
+     "label": "Up",
+     "text": "Sunday's 10 km race was quicker than your earlier runs pointed to."
+    }
+   ]
+  },
+  "trend": {
+   "line": "Your estimate has gone from 1:41 to 1:35 since 10 Aug, 6 minutes quicker.",
+   "weeks": [
+    {
+     "week": "2026-08-10",
+     "seconds": 6119,
+     "low": 5700,
+     "high": 6538,
+     "said": "1:41"
+    },
+    {
+     "week": "2026-08-17",
+     "seconds": 6110,
+     "low": 5695,
+     "high": 6525,
+     "said": "1:41"
+    },
+    {
+     "week": "2026-08-24",
+     "seconds": 6108,
+     "low": 5784,
+     "high": 6432,
+     "said": "1:41"
+    },
+    {
+     "week": "2026-08-31",
+     "seconds": 5930,
+     "low": 5708,
+     "high": 6152,
+     "said": "1:38"
+    },
+    {
+     "week": "2026-09-07",
+     "seconds": 5918,
+     "low": 5703,
+     "high": 6133,
+     "said": "1:38"
+    },
+    {
+     "week": "2026-09-14",
+     "seconds": 5910,
+     "low": 5699,
+     "high": 6121,
+     "said": "1:38"
+    },
+    {
+     "week": "2026-09-21",
+     "seconds": 5906,
+     "low": 5695,
+     "high": 6117,
+     "said": "1:38"
+    },
+    {
+     "week": "2026-09-28",
+     "seconds": 5898,
+     "low": 5691,
+     "high": 6104,
+     "said": "1:38"
+    },
+    {
+     "week": "2026-10-05",
+     "seconds": 5743,
+     "low": 5495,
+     "high": 5992,
+     "said": "1:35"
+    }
+   ]
+  },
+  "import_history": null,
+  "can_target": true,
+  "today": "2026-10-07",
+  "units": "km"
+ },
+ "back-from-break": {
+  "state": "ok",
+  "version": 3,
+  "race": {
+   "name": "Riverside Marathon",
+   "phrase": "Riverside Marathon",
+   "date": "2027-01-03",
+   "date_said": "3 Jan",
+   "km": 42.195,
+   "distance": "Marathon",
+   "target": "3:20",
+   "target_seconds": 12000,
+   "target_text": "3:20",
+   "days_left": 88,
+   "weeks_said": "with 13 weeks to go"
+  },
+  "goal": {
+   "status": "ok",
+   "kind": "time",
+   "said": "3:20",
+   "note": null
+  },
+  "score": 62,
+  "score_said": "62",
+  "band": "building",
+  "band_said": "Building",
+  "headline": "Your 3:20 goal for Riverside Marathon is a stretch from today's 3:32.",
+  "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+  "estimate": {
+   "seconds": 12752,
+   "low": 11987,
+   "high": 13518,
+   "said": "3:32",
+   "range_said": "3:19–3:45",
+   "basis": "races",
+   "from": "From your recent races and race-pace efforts"
+  },
+  "gap": {
+   "seconds": 720,
+   "said": "12 minutes",
+   "kind": "stretch",
+   "outside": false,
+   "line": "12 minutes to find, with 13 weeks to go."
+  },
+  "garmin": null,
+  "factors": [
+   {
+    "key": "pace",
+    "title": "Race pace",
+    "level": "building",
+    "label": "Building",
+    "tone": "muted",
+    "line": "Your training points to about 3:32 today, 12 minutes slower than your 3:20 goal.",
+    "score": 62
+   },
+   {
+    "key": "endurance",
+    "title": "Long runs",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Longest run 24 km in the last 8 weeks, with 2 runs of at least 14 km. The longest is typically 27 to 31 km for 3:20, and about 17 km by now.",
+    "score": 99
+   },
+   {
+    "key": "volume",
+    "title": "Weekly distance",
+    "level": "behind",
+    "label": "Behind",
+    "tone": "warn",
+    "line": "About 14 km a week lately. Typical for 3:20 is 49 to 75 km in the main weeks, and about 30 km by now.",
+    "score": 37
+   },
+   {
+    "key": "consistency",
+    "title": "Consistency",
+    "level": "behind",
+    "label": "Behind",
+    "tone": "warn",
+    "line": "3 of the last 6 weeks had three or more running days.",
+    "score": 50
+   }
+  ],
+  "actions": [
+   {
+    "key": "return",
+    "text": "Run easy for the next two weeks before you add distance or speed.",
+    "why": "You've had a break of 25 days in the last six weeks. Building straight away is when things go wrong."
+   },
+   {
+    "key": "consistency",
+    "text": "Run on at least three days every week, even if one is short.",
+    "why": "Regular weeks count for more than one big one."
+   }
+  ],
+  "next_step": "Run easy for the next two weeks before you add distance or speed.",
+  "typical": {
+   "week": "49 to 75 km",
+   "long": "27 to 31 km",
+   "line": "Typical for 3:20: 49 to 75 km a week in the main weeks, and a longest run of 27 to 31 km.",
+   "assumed": true,
+   "personal": false
+  },
+  "past_line": null,
+  "past_used": false,
+  "data_note": null,
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
+  "sources": [
+   {
+    "title": "Doherty et al., Journal of Science and Medicine in Sport 2020",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/31704026/",
+    "what": "85 studies pooled: more weekly distance and a longer longest run go with a faster marathon. About 44 km a week goes with a 4:00 finish."
+   },
+   {
+    "title": "Fokkema et al., Scandinavian Journal of Medicine & Science in Sports 2020",
+    "url": "https://doi.org/10.1111/sms.13725",
+    "what": "997 half marathon and marathon runners. Marathon: under 40 km a week or no run of 25 km went with slower finishes, over 65 km a week with faster ones. Half: over 32 km a week, or a run longer than 21 km, went with faster ones."
+   },
+   {
+    "title": "Vickers and Vertosick, BMC Sports Science, Medicine and Rehabilitation 2016",
+    "url": "https://doi.org/10.1186/s13102-016-0052-y",
+    "what": "2,303 recreational runners: the usual race-time formula holds up to the half marathon, and is ten minutes or more too fast for about half of marathon runners."
+   }
+  ],
+  "weeks_left": 13,
+  "days_left": 88,
+  "finish_only": false,
+  "set_target": null,
+  "taper": false,
+  "evidence_weeks": 9,
+  "result": null,
+  "change": {
+   "line": "Your estimate is 2 minutes slower than a week ago: 3:30 then, 3:32 now.",
+   "score_line": "Readiness is down from 70 to 62.",
+   "week": "4 runs in the last seven days, 18 km in all. The longest was 8 km.",
+   "reasons": [
+    {
+     "key": "volume",
+     "title": "Weekly distance",
+     "way": "down",
+     "label": "Down",
+     "text": "Your average week has gone from 20 km to 14 km."
+    }
+   ]
+  },
+  "trend": {
+   "line": "Your estimate has gone from 3:44 to 3:32 since 10 Aug, 12 minutes quicker.",
+   "weeks": [
+    {
+     "week": "2026-08-10",
+     "seconds": 13454,
+     "low": 12528,
+     "high": 14379,
+     "said": "3:44"
+    },
+    {
+     "week": "2026-08-17",
+     "seconds": 12275,
+     "low": 11572,
+     "high": 12977,
+     "said": "3:24"
+    },
+    {
+     "week": "2026-08-24",
+     "seconds": 12235,
+     "low": 11741,
+     "high": 12729,
+     "said": "3:23"
+    },
+    {
+     "week": "2026-08-31",
+     "seconds": 12182,
+     "low": 11720,
+     "high": 12644,
+     "said": "3:23"
+    },
+    {
+     "week": "2026-09-07",
+     "seconds": 12247,
+     "low": 11721,
+     "high": 12774,
+     "said": "3:24"
+    },
+    {
+     "week": "2026-09-14",
+     "seconds": 12370,
+     "low": 11773,
+     "high": 12968,
+     "said": "3:26"
+    },
+    {
+     "week": "2026-09-21",
+     "seconds": 12533,
+     "low": 11859,
+     "high": 13208,
+     "said": "3:28"
+    },
+    {
+     "week": "2026-09-28",
+     "seconds": 12639,
+     "low": 11930,
+     "high": 13347,
+     "said": "3:30"
+    },
+    {
+     "week": "2026-10-05",
+     "seconds": 12752,
+     "low": 11987,
+     "high": 13518,
+     "said": "3:32"
     }
    ]
   },
@@ -1847,6 +2430,20 @@
   "taper": false,
   "evidence_weeks": 14,
   "result": null,
+  "change": {
+   "line": "Your estimate is about the same as a week ago, at 2:51.",
+   "score_line": "Readiness has held at about 96.",
+   "week": "5 runs in the last seven days, 70 km in all. The longest was 30 km.",
+   "reasons": [
+    {
+     "key": "endurance",
+     "title": "Long runs",
+     "way": "up",
+     "label": "Up",
+     "text": "Tuesday's 30 km is your longest run in the last 8 weeks."
+    }
+   ]
+  },
   "trend": {
    "line": "Your estimate has gone from 3:12 to 2:51 since 10 Aug, 21 minutes quicker.",
    "weeks": [
@@ -1978,6 +2575,7 @@
    "said": "3:17",
    "line": "You ran 3:17, 2 minutes outside your 3:15 goal. By your watch, so your official time may differ a little."
   },
+  "change": null,
   "trend": null,
   "import_history": null,
   "can_target": false,
@@ -2038,6 +2636,7 @@
   "taper": false,
   "evidence_weeks": 0,
   "result": null,
+  "change": null,
   "trend": null,
   "import_history": null,
   "can_target": false,
@@ -2098,6 +2697,7 @@
   "taper": false,
   "evidence_weeks": 1,
   "result": null,
+  "change": null,
   "trend": null,
   "import_history": null,
   "can_target": true,
@@ -2141,6 +2741,7 @@
   "taper": false,
   "evidence_weeks": 0,
   "result": null,
+  "change": null,
   "trend": null,
   "import_history": null,
   "can_target": false,

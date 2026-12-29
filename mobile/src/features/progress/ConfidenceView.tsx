@@ -13,7 +13,7 @@ import { ChartFrame } from '../../ui/chart';
 import { Screen } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
 import { TextLink } from '../../ui/TextLink';
-import type { ConfidenceAnswer, ConfidenceFactor, ConfidenceTrend } from './confidence';
+import type { ConfidenceAnswer, ConfidenceChange, ConfidenceFactor, ConfidenceTrend } from './confidence';
 
 /** On track green, Building amber, Behind the harder orange: always beside its label, never on its own. */
 function useLevelColor() {
@@ -107,6 +107,28 @@ function Factor({ f }: { f: ConfidenceFactor }) {
   );
 }
 
+function Change({ change }: { change: ConfidenceChange }) {
+  const { colors } = useTheme();
+  return (
+    <Card testID="confidence-change">
+      <Text variant="label">What changed this week</Text>
+      <View style={{ gap: 4 }}>
+        <Text variant="t15" weight="semibold" numeric>{change.line}</Text>
+        <Text variant="t12" tone="text2" numeric>{[change.score_line, change.week].filter(Boolean).join(' ')}</Text>
+      </View>
+      {change.reasons.map((r) => (
+        <View key={r.key} accessible testID={`confidence-change-${r.key}`} style={{ gap: 2 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 12 }}>
+            <Text variant="t15" weight="semibold">{r.title}</Text>
+            {r.label ? <Text variant="t12" weight="semibold" style={{ color: r.way === 'up' ? colors.good : r.way === 'down' ? colors.warn : colors.text }}>{r.label}</Text> : null}
+          </View>
+          <Text variant="t12" tone="text2" numeric>{r.text}</Text>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
 /** The goal time, changed where it's judged. onTarget rejects with the server's own words when it can't read the time. */
 function GoalForm({ answer, onTarget, onDone }: { answer: ConfidenceAnswer; onTarget: (target: string) => Promise<void>; onDone: () => void }) {
   const { colors, layout } = useTheme();
@@ -177,6 +199,7 @@ export function ConfidenceView({ answer, onTarget }: { answer: ConfidenceAnswer;
         ) : null}
         {answer.score_said ? <Text variant="t12" tone="muted">{answer.honest}</Text> : null}
       </Card>
+      {answer.change ? <Change change={answer.change} /> : null}
       {actions.length ? (
         <Card testID="confidence-next">
           <Text variant="label">{answer.state === 'ok' && actions.length > 1 ? 'What would help most' : 'What to do next'}</Text>

@@ -18,6 +18,7 @@ describe('goal confidence', () => {
     const { toJSON } = await draw(d, async () => {});
     const text = JSON.stringify(toJSON()).replace(/\\"/g, '"');
     const lines = [d.headline, d.band_said, d.how, d.gap?.line, d.estimate?.said, d.result?.line, d.set_target, d.data_note, d.past_line, d.trend?.line,
+      d.change?.line, d.change?.score_line, d.change?.week, ...(d.change?.reasons ?? []).flatMap((r) => [r.title, r.label, r.text]),
       ...(d.actions ?? []).flatMap((a) => [a.text, a.why]), ...d.factors.flatMap((f) => [f.label, f.line])].filter((t): t is string => !!t);
     expect(lines.filter((t) => !text.includes(t))).toEqual([]);
     expect(text).not.toMatch(/undefined|% chance|NaN/);
@@ -29,12 +30,20 @@ describe('goal confidence', () => {
     expect(screen.queryByTestId('confidence-factors')).toBeNull();
   });
 
+  it('says what changed this week, and leaves it out when the server does', async () => {
+    const { unmount } = await draw(SAID['fresh-race']);
+    expect(screen.getByTestId('confidence-change-pace')).toHaveTextContent(/10 km race/);
+    await unmount();
+    await draw(SAID['after-race']);
+    expect(screen.queryByTestId('confidence-change')).toBeNull();
+  });
+
   it('an answer saved on the phone by an older app still draws', async () => {
-    const { goal, gap, actions, trend, can_target, ...old } = sampleConfidence();
+    const { goal, gap, actions, change, trend, can_target, ...old } = sampleConfidence();
     await draw({ ...old, factors: old.factors.map(({ level, label, ...f }) => f) } as ConfidenceAnswer);
     expect(screen.getByText(old.headline)).toBeTruthy();
     expect(screen.getByText(old.next_step as string)).toBeTruthy();
-    expect([goal, gap, actions, trend, can_target].every((x) => x !== undefined)).toBe(true);
+    expect([goal, gap, actions, change, trend, can_target].every((x) => x !== undefined)).toBe(true);
   });
 
   it('changes the goal on the screen, and says why a time could not be read', async () => {

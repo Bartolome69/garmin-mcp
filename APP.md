@@ -911,5 +911,7 @@ same order. The training ranges and their sources are one table,
 (`confidence_notes`): a reading a week for the trend, and a short summary of
 earlier builds, looked up in the background at most now and then. Raise
 `ALGORITHM` when a change moves scores. Both apps' tests draw
-`tests/fixtures/confidence.json`; after changing the engine's words or
+`tests/fixtures/confidence.json`. `confidence_change.py` says what changed this
+week: it scores last week again from the runs there were then, against today's
+goal, and names what moved. After changing the engine's words or
 numbers, run `python scripts/confidence_eval.py --fixtures`.

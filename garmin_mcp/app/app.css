@@ -1400,6 +1400,8 @@ body.desk.st-has-bar .toast { bottom: 28px; }
 .conf-factor:first-child { border-top: 0; }
 .conf-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .conf-label { font-size: 13px; font-weight: 600; flex: none; }
+.conf-way-up { color: var(--easy); }
+.conf-way-down { color: var(--amber); }
 .conf-bar { display: block; height: 6px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
 .conf-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--muted); }
 .conf-bar > .on_track { background: var(--easy); }

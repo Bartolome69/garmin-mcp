@@ -64,14 +64,18 @@ const contrast = () => {
     for (const [name, d] of Object.entries(SAID)) {
       const p = await open(browser, d);
       const got = await p.page.evaluate(() => ({ text: document.getElementById("screen").textContent.replace(/\s+/g, " "), h1: document.querySelector("h1").textContent,
-        wide: document.documentElement.scrollWidth <= innerWidth, labels: [...document.querySelectorAll(".conf-label")].map((x) => x.textContent),
-        bars: document.querySelectorAll(".conf-bar > span").length, trend: !!document.querySelector(".conf-trend") }));
+        wide: document.documentElement.scrollWidth <= innerWidth, labels: [...document.querySelectorAll(".conf-label:not([class*=conf-way])")].map((x) => x.textContent),
+        bars: document.querySelectorAll(".conf-bar > span").length, trend: !!document.querySelector(".conf-trend"),
+        ways: [...document.querySelectorAll("#conf-change .conf-label")].map((x) => x.textContent), change: !!document.querySelector("#conf-change") }));
       const squash = (t) => String(t).replace(/\s+/g, " ");
       const words = [d.headline, d.band_said, ...d.actions.flatMap((a) => [a.text, a.why]), ...d.factors.map((f) => f.line), d.how, d.data_note, d.past_line,
-        d.set_target, d.result && d.result.line, d.gap && d.gap.line, d.estimate && d.estimate.range_said, d.trend && d.trend.line].filter(Boolean);
+        d.set_target, d.result && d.result.line, d.gap && d.gap.line, d.estimate && d.estimate.range_said, d.trend && d.trend.line,
+        ...(d.change ? [d.change.line, d.change.score_line, d.change.week, ...d.change.reasons.flatMap((r) => [r.title, r.text])] : [])].filter(Boolean);
       const missing = words.filter((w) => !got.text.includes(squash(w)));
       check(`${name}: every sentence is the server's`, !missing.length, missing[0]);
       check(`${name}: labels, bars and the trend match the answer`, got.labels.join() === d.factors.map((f) => f.label).join() && got.bars === d.factors.length && got.trend === !!d.trend);
+      check(`${name}: what changed this week is there when the server says so`, got.change === !!d.change
+        && got.ways.join() === (d.change ? d.change.reasons.map((r) => r.label).filter(Boolean) : []).join(), got.ways.join());
       check(`${name}: no "undefined", no chance, no sideways scroll, no errors`, !/undefined|null|NaN|% chance/.test(got.text) && got.wide && !p.errors.length, p.errors[0] || got.text.match(/.{30}(undefined|null|NaN).{10}/));
       if (d.race) check(`${name}: the race is named at the top`, got.h1 === d.race.name, got.h1);
       if (SHOTS) await p.page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
@@ -81,8 +85,8 @@ const contrast = () => {
     console.log("the order, and both themes");
     for (const theme of ["dark", "light"]) {
       const p = await open(browser, SAID["marathon-330"], { theme });
-      const at = await p.page.evaluate(() => [".conf-times", ".conf-actions", ".conf-label", ".conf-trend", ".conf-how"].map((s) => document.querySelector(s).getBoundingClientRect().top));
-      check(`${theme}: estimate and goal, actions, factors, trend, how`, at.every((y, i) => !i || y > at[i - 1]), at.join());
+      const at = await p.page.evaluate(() => [".conf-times", "#conf-change", ".conf-actions", ".conf-bar", ".conf-trend", ".conf-how"].map((s) => document.querySelector(s).getBoundingClientRect().top));
+      check(`${theme}: estimate and goal, what changed, actions, factors, trend, how`, at.every((y, i) => !i || y > at[i - 1]), at.join());
       const least = await p.page.evaluate(contrast);
       check(`${theme}: every label and line reads at 4.5:1`, least >= 4.5, least);
       if (SHOTS && theme === "light") await p.page.screenshot({ path: path.join(SHOTS, "marathon-330-light.png"), fullPage: true });

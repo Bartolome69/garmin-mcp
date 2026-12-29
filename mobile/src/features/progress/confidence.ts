@@ -18,6 +18,14 @@ export type ConfidenceFactor = {
 
 export type ConfidenceTrend = { line: string; weeks: { week: string; seconds: number; low: number; high: number; said: string }[] };
 
+/** This week against seven days ago, worked out by the server from the same runs. `way` is which way it moved readiness. */
+export type ConfidenceChange = {
+  line: string;
+  score_line: string | null;
+  week: string;
+  reasons: { key: string; title: string; way: 'up' | 'down' | 'same'; label: string; text: string }[];
+};
+
 /** The optional fields came with the second version of the score: an answer kept on the phone from before it lacks them. */
 export type ConfidenceAnswer = {
   state: 'ok' | 'insufficient' | 'no_goal' | 'no_distance' | 'finished' | 'ultra';
@@ -42,6 +50,7 @@ export type ConfidenceAnswer = {
   typical?: { line: string } | null;
   past_line?: string | null;
   data_note?: string | null;
+  change?: ConfidenceChange | null;
   trend?: ConfidenceTrend | null;
   result?: { line: string } | null;
   how: string;
@@ -83,6 +92,12 @@ export function sampleConfidence(today = localToday()): ConfidenceAnswer {
       { key: 'volume', text: 'Run about 53 km a week, up from 48 km, on easy runs.', why: 'Add about a tenth at a time, with an easier week every fourth.' },
     ],
     next_step: 'Take the long run to 28 km, then add about 2 km most weeks.',
+    change: {
+      line: 'Your estimate is 1 minute quicker than a week ago: 3:17 then, 3:16 now.',
+      score_line: 'Readiness has held at about 82.',
+      week: '5 runs in the last seven days, 48 km in all. The longest was 26 km.',
+      reasons: [{ key: 'endurance', title: 'Long runs', way: 'up', label: 'Up', text: 'Sunday’s 26 km is your longest run in the last 8 weeks.' }],
+    },
     trend: { line: 'Your estimate has gone from 3:24 to 3:16 in 5 weeks, 8 minutes quicker.', weeks: [week(5, 12240, '3:24'), week(4, 12180, '3:23'), week(3, 12000, '3:20'), week(2, 11940, '3:19'), week(1, 11820, '3:17'), week(0, 11760, '3:16')] },
     how: "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
     can_target: false,
