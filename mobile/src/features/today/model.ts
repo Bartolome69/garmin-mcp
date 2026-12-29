@@ -82,6 +82,9 @@ export type DoneToday = {
   note?: string | null;
 };
 
+/** Something done today that isn't a run, with the server's own words. Only strength has a page here to open. */
+export type DoneOther = { activityId: string; sport?: string; title: string; time?: string; summary?: string };
+
 export type WeekDay = {
   date: string;
   letter: string;                // "M"
@@ -107,6 +110,8 @@ export type TodayVM = {
     summary?: string | null };
   /** Typed placeholder: a run recorded today (the Done today card). */
   done?: DoneToday | null;
+  /** Done today and not a run: a ride, a swim, or strength that wasn't planned. Absent on a day with a run, and from a server before Dec 28. */
+  doneOther?: DoneOther | null;
   /** Typed placeholder: the watch's name, under the title (hidden when unknown, never invented). */
   watch?: { name: string } | null;
   /** The plan in one object, the same as on Plan and the reveal. Absent from an older server. */

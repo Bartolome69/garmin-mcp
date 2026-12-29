@@ -1390,6 +1390,37 @@ def _waiting(plan: Plan, today: date, this_week: bool = False) -> list[dict[str,
             and str(s.get("status") or "") not in ("missed", "skipped")]
 
 
+async def _done_today_other(plan: Plan, today: date, ran: bool) -> dict[str, Any] | None:
+    """What was done today when it wasn't a run, as the web app's Done today card says it (app._done_today, _extra_today):
+    a ride, a swim, or a strength session that wasn't planned. Its own key, so an app from before Dec 28 sees what it
+    always did. A run comes first, and the app reads that and a planned strength session itself, by the week strip."""
+    day = today.isoformat()
+    here = [x for x in app_mod._sessions(plan.garmin) if x.get("date") == day
+            and str(x.get("status") or "").startswith("done") and x.get("activity_id")]
+    if ran or any((x.get("sport") or "run") in ("run", "strength") for x in here):
+        return None
+    extras = [x for x in _garmin_week(plan, _monday(today)).get("extra") or [] if x.get("date") == day and x.get("activity_id")]
+    if here:
+        x = min(here, key=training_plan._rank)
+    elif extras and (extras[-1].get("sport") or "run") != "run":
+        x = extras[-1]
+    else:
+        return None
+    aid = str(x["activity_id"])
+    try:
+        found = await _activities(today - timedelta(weeks=12), today)  # remembered: today_payload has just read them
+    except Exception:  # noqa: BLE001 - the plan's own figures still say what was done
+        found = []
+    a = next((a for a in found if str(a.get("activityId")) == aid), {})
+    start = _start_of(a)
+    sport = x.get("kind") or x.get("sport")
+    took = app_mod._clock(a["duration"]) if a.get("duration") else x.get("actual")
+    km = x.get("actual_km") if sport in ("ride", "walk", "hike") else None
+    return drop_empty({"activityId": aid, "sport": sport, "title": app_mod._display(x.get("name")) or "Activity",
+                       "time": f"{start:%H:%M}" if start else None,
+                       "summary": " · ".join(v for v in (f"{float(km):g} km" if km else None, took) if v) or None})
+
+
 async def today_payload(today: date, fresh: bool, coach: bool = False) -> dict[str, Any]:
     plan, ready, runs, device = await asyncio.gather(
         _plan(today), _readiness_view(today, fresh), _runs_since(today - timedelta(weeks=12), today), _device(),
@@ -1458,6 +1489,9 @@ async def today_payload(today: date, fresh: bool, coach: bool = False) -> dict[s
                         "days": days},
                # The one plan object: the same on Plan and on the onboarding reveal.
                "options": options, "plan": summary}
+    other = await _done_today_other(plan, today, bool(by_day.get(today)))
+    if other:
+        payload["doneOther"] = other
     if starts_later:
         payload["planStart"] = starts_later
     ask = _ask_plan(summary)
