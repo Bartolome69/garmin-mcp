@@ -1,47 +1,64 @@
-// Goal confidence draws the server's words: the score, the estimate range, the factors, the next step,
-// and that the score is not a chance. Sparse data shows no score.
+// Goal confidence draws the server's words for made-up runners (tests/fixtures/confidence.json, which the web app's test
+// draws too): the estimate beside the goal, the gap, what would help, the factors with their labels, and the trend.
+// The goal is changed on the screen. The score is not a chance, and thin data shows none.
 import { describe, expect, it, jest } from '@jest/globals';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
+import said from '../../../../tests/fixtures/confidence.json';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { ConfidenceSummary, ConfidenceView } from './ConfidenceView';
 import { sampleConfidence, type ConfidenceAnswer } from './confidence';
 
-const SAMPLE_CONFIDENCE = sampleConfidence();
-
-const draw = (answer: ConfidenceAnswer) => render(<ThemeProvider><ConfidenceView answer={answer} /></ThemeProvider>);
+const SAID = said as unknown as Record<string, ConfidenceAnswer>;
+const draw = (answer: ConfidenceAnswer, onTarget?: (t: string) => Promise<void>) => render(<ThemeProvider><ConfidenceView answer={answer} onTarget={onTarget} /></ThemeProvider>);
 
 describe('goal confidence', () => {
-  it('shows the race, the score, the estimate range, a factor, the next step and how it is calculated', async () => {
-    await draw(SAMPLE_CONFIDENCE);
-    expect(screen.getByText(SAMPLE_CONFIDENCE.headline)).toBeTruthy();
-    expect(screen.getByTestId('confidence-score')).toHaveTextContent('82');
-    expect(screen.getByText('On track')).toBeTruthy();
-    expect(screen.getByText(/not a chance/)).toBeTruthy();
-    expect(screen.getByText('3:08')).toBeTruthy();
-    expect(screen.getByText(/3:02–3:13/)).toBeTruthy();
-    expect(screen.getByText(/Longest recent run 32 km/)).toBeTruthy();
-    expect(screen.getByText(SAMPLE_CONFIDENCE.next_step)).toBeTruthy();
-    expect(screen.getByText('How this is calculated')).toBeTruthy();
-    expect(screen.queryByText(/% chance/)).toBeNull();
+  it.each(Object.keys(SAID))('%s: draws every sentence the server sent', async (name) => {
+    const d = SAID[name];
+    const { toJSON } = await draw(d, async () => {});
+    const text = JSON.stringify(toJSON()).replace(/\\"/g, '"');
+    const lines = [d.headline, d.band_said, d.how, d.gap?.line, d.estimate?.said, d.result?.line, d.set_target, d.data_note, d.past_line, d.trend?.line,
+      ...(d.actions ?? []).flatMap((a) => [a.text, a.why]), ...d.factors.flatMap((f) => [f.label, f.line])].filter((t): t is string => !!t);
+    expect(lines.filter((t) => !text.includes(t))).toEqual([]);
+    expect(text).not.toMatch(/undefined|% chance|NaN/);
   });
 
-  it('sparse data shows no score, and says missing days are not poor training', async () => {
-    const sparse: ConfidenceAnswer = {
-      ...SAMPLE_CONFIDENCE, state: 'insufficient', score: null, score_said: null, band: 'insufficient',
-      band_said: 'Not enough data yet', headline: "There isn't enough recent training yet to judge this goal.",
-      estimate: null, factors: [], next_step: 'Log a few more weeks of runs. Missing days are not treated as poor training.',
-    };
-    await draw(sparse);
+  it('thin data shows no score and says missing days are not poor training', async () => {
+    await draw(SAID.sparse);
     expect(screen.queryByTestId('confidence-score')).toBeNull();
-    expect(screen.getByText('Not enough data yet')).toBeTruthy();
-    expect(screen.getByText(/Missing days are not treated as poor training/)).toBeTruthy();
+    expect(screen.queryByTestId('confidence-factors')).toBeNull();
   });
 
-  it('Progress summarises the score and opens the full screen', async () => {
+  it('an answer saved on the phone by an older app still draws', async () => {
+    const { goal, gap, actions, trend, can_target, ...old } = sampleConfidence();
+    await draw({ ...old, factors: old.factors.map(({ level, label, ...f }) => f) } as ConfidenceAnswer);
+    expect(screen.getByText(old.headline)).toBeTruthy();
+    expect(screen.getByText(old.next_step as string)).toBeTruthy();
+    expect([goal, gap, actions, trend, can_target].every((x) => x !== undefined)).toBe(true);
+  });
+
+  it('changes the goal on the screen, and says why a time could not be read', async () => {
+    const onTarget = jest.fn(async (t: string) => { if (t === 'soon') throw new Error('Write the target as a finish time like 1:21.'); });
+    await draw(SAID['marathon-330'], onTarget);
+    await fireEvent.press(screen.getByText('Change goal'));
+    expect(screen.getByTestId('confidence-goal-time').props.value).toBe('3:30');
+    await fireEvent.changeText(screen.getByTestId('confidence-goal-time'), 'soon');
+    await fireEvent.press(screen.getByText('Save goal'));
+    await waitFor(() => expect(screen.getByTestId('confidence-goal-problem')).toHaveTextContent(/finish time/));
+    await fireEvent.changeText(screen.getByTestId('confidence-goal-time'), '3:20');
+    await fireEvent.press(screen.getByText('Save goal'));
+    await waitFor(() => expect(screen.queryByTestId('confidence-goal-form')).toBeNull());
+    expect(onTarget).toHaveBeenLastCalledWith('3:20');
+    await fireEvent.press(screen.getByText('Change goal'));
+    await fireEvent.press(screen.getByText('I just want to finish'));
+    await waitFor(() => expect(onTarget).toHaveBeenLastCalledWith('finish'));
+  });
+
+  it('Progress summarises it and opens the full screen', async () => {
     const open = jest.fn();
-    await render(<ThemeProvider><ConfidenceSummary answer={SAMPLE_CONFIDENCE} onOpen={open} /></ThemeProvider>);
+    await render(<ThemeProvider><ConfidenceSummary answer={sampleConfidence()} onOpen={open} /></ThemeProvider>);
     expect(screen.getByTestId('goal-confidence')).toBeTruthy();
-    expect(screen.getByText('See goal confidence')).toBeTruthy();
+    await fireEvent.press(screen.getByText('See goal confidence'));
+    expect(open).toHaveBeenCalled();
   });
 });

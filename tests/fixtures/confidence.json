@@ -1,0 +1,2150 @@
+{
+ "marathon-330": {
+  "state": "ok",
+  "version": 3,
+  "race": {
+   "name": "Riverside Marathon",
+   "phrase": "Riverside Marathon",
+   "date": "2026-12-13",
+   "date_said": "13 Dec",
+   "km": 42.195,
+   "distance": "Marathon",
+   "target": "3:30",
+   "target_seconds": 12600,
+   "target_text": "3:30",
+   "days_left": 67,
+   "weeks_said": "with 10 weeks to go"
+  },
+  "goal": {
+   "status": "ok",
+   "kind": "time",
+   "said": "3:30",
+   "note": null
+  },
+  "score": 56,
+  "score_said": "56",
+  "band": "building",
+  "band_said": "Building",
+  "headline": "Your 3:30 goal for Riverside Marathon is a stretch from today's 3:43.",
+  "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+  "estimate": {
+   "seconds": 13423,
+   "low": 12821,
+   "high": 14025,
+   "said": "3:43",
+   "range_said": "3:33–3:53",
+   "basis": "races",
+   "from": "From your recent races and race-pace efforts"
+  },
+  "gap": {
+   "seconds": 780,
+   "said": "13 minutes",
+   "kind": "stretch",
+   "outside": true,
+   "line": "13 minutes to find, with 10 weeks to go."
+  },
+  "garmin": null,
+  "factors": [
+   {
+    "key": "pace",
+    "title": "Race pace",
+    "level": "building",
+    "label": "Building",
+    "tone": "muted",
+    "line": "Your training points to about 3:43 today, 13 minutes slower than your 3:30 goal.",
+    "score": 55
+   },
+   {
+    "key": "endurance",
+    "title": "Long runs",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Longest run 20 km in the last 8 weeks, with 5 runs of at least 15 km. The longest is typically 26 to 30 km for 3:30, and about 18 km by now.",
+    "score": 99
+   },
+   {
+    "key": "volume",
+    "title": "Weekly distance",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "About 34 km a week lately, against 40 km in your plan. Typical for 3:30 is 46 to 69 km a week.",
+    "score": 91
+   },
+   {
+    "key": "consistency",
+    "title": "Consistency",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "13 of 16 planned sessions done in the last four weeks.",
+    "score": 81
+   },
+   {
+    "key": "quality",
+    "title": "Key sessions",
+    "level": "behind",
+    "label": "Behind",
+    "tone": "warn",
+    "line": "5 of 12 key sessions covered their planned distance in the last six weeks. 5 of the 5 faster ones checked were clearly harder than your easy runs.",
+    "score": 42
+   },
+   {
+    "key": "efficiency",
+    "title": "Aerobic efficiency",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Easy-run pace at the same heart rate is holding steady.",
+    "score": 76
+   }
+  ],
+  "actions": [
+   {
+    "key": "consistency",
+    "text": "Make the next key session count: threshold session on Sat 10 Oct.",
+    "why": "3 key sessions went missing in the last four weeks. Skip an easy run before one of these."
+   }
+  ],
+  "next_step": "Make the next key session count: threshold session on Sat 10 Oct.",
+  "typical": {
+   "week": "46 to 69 km",
+   "long": "26 to 30 km",
+   "line": "Typical for 3:30: 46 to 69 km a week in the main weeks, and a longest run of 26 to 30 km.",
+   "assumed": true,
+   "personal": false
+  },
+  "past_line": null,
+  "past_used": false,
+  "data_note": null,
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
+  "sources": [
+   {
+    "title": "Doherty et al., Journal of Science and Medicine in Sport 2020",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/31704026/",
+    "what": "85 studies pooled: more weekly distance and a longer longest run go with a faster marathon. About 44 km a week goes with a 4:00 finish."
+   },
+   {
+    "title": "Fokkema et al., Scandinavian Journal of Medicine & Science in Sports 2020",
+    "url": "https://doi.org/10.1111/sms.13725",
+    "what": "997 half marathon and marathon runners. Marathon: under 40 km a week or no run of 25 km went with slower finishes, over 65 km a week with faster ones. Half: over 32 km a week, or a run longer than 21 km, went with faster ones."
+   },
+   {
+    "title": "Vickers and Vertosick, BMC Sports Science, Medicine and Rehabilitation 2016",
+    "url": "https://doi.org/10.1186/s13102-016-0052-y",
+    "what": "2,303 recreational runners: the usual race-time formula holds up to the half marathon, and is ten minutes or more too fast for about half of marathon runners."
+   }
+  ],
+  "weeks_left": 10,
+  "days_left": 67,
+  "finish_only": false,
+  "set_target": null,
+  "taper": false,
+  "evidence_weeks": 12,
+  "result": null,
+  "trend": {
+   "line": "Your estimate has gone from 4:04 to 3:43 since 10 Aug, 21 minutes quicker.",
+   "weeks": [
+    {
+     "week": "2026-08-10",
+     "seconds": 14672,
+     "low": 13456,
+     "high": 15889,
+     "said": "4:04"
+    },
+    {
+     "week": "2026-08-17",
+     "seconds": 14631,
+     "low": 13439,
+     "high": 15823,
+     "said": "4:03"
+    },
+    {
+     "week": "2026-08-24",
+     "seconds": 14619,
+     "low": 13638,
+     "high": 15599,
+     "said": "4:03"
+    },
+    {
+     "week": "2026-08-31",
+     "seconds": 14571,
+     "low": 13624,
+     "high": 15517,
+     "said": "4:02"
+    },
+    {
+     "week": "2026-09-07",
+     "seconds": 13552,
+     "low": 12874,
+     "high": 14230,
+     "said": "3:45"
+    },
+    {
+     "week": "2026-09-14",
+     "seconds": 13521,
+     "low": 12862,
+     "high": 14179,
+     "said": "3:45"
+    },
+    {
+     "week": "2026-09-21",
+     "seconds": 13524,
+     "low": 12859,
+     "high": 14188,
+     "said": "3:45"
+    },
+    {
+     "week": "2026-09-28",
+     "seconds": 13483,
+     "low": 12846,
+     "high": 14119,
+     "said": "3:44"
+    },
+    {
+     "week": "2026-10-05",
+     "seconds": 13423,
+     "low": 12821,
+     "high": 14025,
+     "said": "3:43"
+    }
+   ]
+  },
+  "import_history": null,
+  "can_target": true,
+  "today": "2026-10-07",
+  "units": "km"
+ },
+ "conservative-goal": {
+  "state": "ok",
+  "version": 3,
+  "race": {
+   "name": "Riverside Marathon",
+   "phrase": "Riverside Marathon",
+   "date": "2026-11-29",
+   "date_said": "29 Nov",
+   "km": 42.195,
+   "distance": "Marathon",
+   "target": "3:15",
+   "target_seconds": 11700,
+   "target_text": "3:15",
+   "days_left": 53,
+   "weeks_said": "with 8 weeks to go"
+  },
+  "goal": {
+   "status": "ok",
+   "kind": "time",
+   "said": "3:15",
+   "note": null
+  },
+  "score": 98,
+  "score_said": "98",
+  "band": "on_track",
+  "band_said": "On track",
+  "headline": "You're ahead of your 3:15 goal for Riverside Marathon.",
+  "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+  "estimate": {
+   "seconds": 10309,
+   "low": 9946,
+   "high": 10672,
+   "said": "2:51",
+   "range_said": "2:45–2:57",
+   "basis": "races",
+   "from": "From your recent races and race-pace efforts"
+  },
+  "gap": {
+   "seconds": -1440,
+   "said": "24 minutes",
+   "kind": "ahead",
+   "outside": false,
+   "line": "24 minutes inside your goal, with 8 weeks to go."
+  },
+  "garmin": null,
+  "factors": [
+   {
+    "key": "pace",
+    "title": "Race pace",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Your training points to about 2:51 today, 24 minutes inside your 3:15 goal.",
+    "score": 100
+   },
+   {
+    "key": "endurance",
+    "title": "Long runs",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Longest run 30 km in the last 8 weeks, with 8 runs of at least 18 km. The longest is typically 27 to 32 km for 3:15.",
+    "score": 99
+   },
+   {
+    "key": "volume",
+    "title": "Weekly distance",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "About 62 km a week lately. Typical for 3:15 is 50 to 78 km in the main weeks.",
+    "score": 100
+   },
+   {
+    "key": "consistency",
+    "title": "Consistency",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "6 of the last 6 weeks had three or more running days.",
+    "score": 100
+   },
+   {
+    "key": "efficiency",
+    "title": "Aerobic efficiency",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Easy-run pace at the same heart rate is holding steady.",
+    "score": 76
+   }
+  ],
+  "actions": [
+   {
+    "key": "steady",
+    "text": "Hold steady: keep the training you're doing.",
+    "why": "You're already inside 3:15. Staying healthy matters more now than adding anything."
+   }
+  ],
+  "next_step": "Hold steady: keep the training you're doing.",
+  "typical": {
+   "week": "50 to 78 km",
+   "long": "27 to 32 km",
+   "line": "Typical for 3:15: 50 to 78 km a week in the main weeks, and a longest run of 27 to 32 km.",
+   "assumed": true,
+   "personal": false
+  },
+  "past_line": null,
+  "past_used": false,
+  "data_note": null,
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
+  "sources": [
+   {
+    "title": "Vickers and Vertosick, BMC Sports Science, Medicine and Rehabilitation 2016",
+    "url": "https://doi.org/10.1186/s13102-016-0052-y",
+    "what": "2,303 recreational runners: the usual race-time formula holds up to the half marathon, and is ten minutes or more too fast for about half of marathon runners."
+   }
+  ],
+  "weeks_left": 8,
+  "days_left": 53,
+  "finish_only": false,
+  "set_target": null,
+  "taper": false,
+  "evidence_weeks": 14,
+  "result": null,
+  "trend": {
+   "line": "Your estimate has gone from 3:12 to 2:51 since 10 Aug, 21 minutes quicker.",
+   "weeks": [
+    {
+     "week": "2026-08-10",
+     "seconds": 11533,
+     "low": 10870,
+     "high": 12196,
+     "said": "3:12"
+    },
+    {
+     "week": "2026-08-17",
+     "seconds": 11471,
+     "low": 10833,
+     "high": 12108,
+     "said": "3:11"
+    },
+    {
+     "week": "2026-08-24",
+     "seconds": 11452,
+     "low": 10813,
+     "high": 12091,
+     "said": "3:10"
+    },
+    {
+     "week": "2026-08-31",
+     "seconds": 11394,
+     "low": 10788,
+     "high": 11999,
+     "said": "3:09"
+    },
+    {
+     "week": "2026-09-07",
+     "seconds": 11330,
+     "low": 10754,
+     "high": 11905,
+     "said": "3:08"
+    },
+    {
+     "week": "2026-09-14",
+     "seconds": 10382,
+     "low": 9974,
+     "high": 10790,
+     "said": "2:53"
+    },
+    {
+     "week": "2026-09-21",
+     "seconds": 10390,
+     "low": 9977,
+     "high": 10802,
+     "said": "2:53"
+    },
+    {
+     "week": "2026-09-28",
+     "seconds": 10357,
+     "low": 9969,
+     "high": 10745,
+     "said": "2:52"
+    },
+    {
+     "week": "2026-10-05",
+     "seconds": 10309,
+     "low": 9946,
+     "high": 10672,
+     "said": "2:51"
+    }
+   ]
+  },
+  "import_history": null,
+  "can_target": true,
+  "today": "2026-10-07",
+  "units": "km"
+ },
+ "very-ambitious-short": {
+  "state": "ok",
+  "version": 3,
+  "race": {
+   "name": "Riverside Marathon",
+   "phrase": "Riverside Marathon",
+   "date": "2026-11-15",
+   "date_said": "15 Nov",
+   "km": 42.195,
+   "distance": "Marathon",
+   "target": "3:00",
+   "target_seconds": 10800,
+   "target_text": "3:00",
+   "days_left": 39,
+   "weeks_said": "with 6 weeks to go"
+  },
+  "goal": {
+   "status": "ok",
+   "kind": "time",
+   "said": "3:00",
+   "note": null
+  },
+  "score": 4,
+  "score_said": "4",
+  "band": "behind",
+  "band_said": "Behind",
+  "headline": "Your 3:00 goal for Riverside Marathon is beyond what your training points to today.",
+  "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+  "estimate": {
+   "seconds": 15744,
+   "low": 14928,
+   "high": 16560,
+   "said": "4:22",
+   "range_said": "4:08–4:36",
+   "basis": "races",
+   "from": "From your recent races and race-pace efforts"
+  },
+  "gap": {
+   "seconds": 4920,
+   "said": "82 minutes",
+   "kind": "far",
+   "outside": true,
+   "line": "82 minutes to find, with 6 weeks to go."
+  },
+  "garmin": null,
+  "factors": [
+   {
+    "key": "pace",
+    "title": "Race pace",
+    "level": "behind",
+    "label": "Behind",
+    "tone": "warn",
+    "line": "Your training points to about 4:22 today, 82 minutes slower than your 3:00 goal.",
+    "score": 0
+   },
+   {
+    "key": "endurance",
+    "title": "Long runs",
+    "level": "behind",
+    "label": "Behind",
+    "tone": "warn",
+    "line": "Longest run 14 km in the last 8 weeks. The longest is typically 28 to 32 km for 3:00, and about 23 km by now.",
+    "score": 47
+   },
+   {
+    "key": "volume",
+    "title": "Weekly distance",
+    "level": "behind",
+    "label": "Behind",
+    "tone": "warn",
+    "line": "About 26 km a week lately. Typical for 3:00 is 58 to 89 km in the main weeks, and about 48 km by now.",
+    "score": 43
+   },
+   {
+    "key": "consistency",
+    "title": "Consistency",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "6 of the last 6 weeks had three or more running days.",
+    "score": 100
+   },
+   {
+    "key": "efficiency",
+    "title": "Aerobic efficiency",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Easy-run pace at the same heart rate is holding steady.",
+    "score": 76
+   }
+  ],
+  "actions": [
+   {
+    "key": "target",
+    "text": "Think about 4:18 for this one, and keep 3:00 for a later build.",
+    "why": "With 6 weeks left, about 4:18 is what this build supports."
+   },
+   {
+    "key": "endurance",
+    "text": "Make your next long run about 16 km, then add about 2 km most weeks.",
+    "why": "Your longest in the last four weeks is 14 km."
+   },
+   {
+    "key": "volume",
+    "text": "Run about 29 km a week, up from 26 km, on easy runs.",
+    "why": "Add about a tenth at a time, with an easier week every fourth."
+   }
+  ],
+  "next_step": "Think about 4:18 for this one, and keep 3:00 for a later build.",
+  "typical": {
+   "week": "58 to 89 km",
+   "long": "28 to 32 km",
+   "line": "Typical for 3:00: 58 to 89 km a week in the main weeks, and a longest run of 28 to 32 km.",
+   "assumed": true,
+   "personal": false
+  },
+  "past_line": null,
+  "past_used": false,
+  "data_note": null,
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
+  "sources": [
+   {
+    "title": "Vickers and Vertosick, BMC Sports Science, Medicine and Rehabilitation 2016",
+    "url": "https://doi.org/10.1186/s13102-016-0052-y",
+    "what": "2,303 recreational runners: the usual race-time formula holds up to the half marathon, and is ten minutes or more too fast for about half of marathon runners."
+   }
+  ],
+  "weeks_left": 6,
+  "days_left": 39,
+  "finish_only": false,
+  "set_target": null,
+  "taper": false,
+  "evidence_weeks": 8,
+  "result": null,
+  "trend": {
+   "line": "Your estimate has gone from 4:28 to 4:22 since 24 Aug, 6 minutes quicker.",
+   "weeks": [
+    {
+     "week": "2026-08-24",
+     "seconds": 16121,
+     "low": 14620,
+     "high": 17621,
+     "said": "4:28"
+    },
+    {
+     "week": "2026-08-31",
+     "seconds": 16605,
+     "low": 15232,
+     "high": 17979,
+     "said": "4:36"
+    },
+    {
+     "week": "2026-09-07",
+     "seconds": 16572,
+     "low": 15211,
+     "high": 17933,
+     "said": "4:36"
+    },
+    {
+     "week": "2026-09-14",
+     "seconds": 16523,
+     "low": 15193,
+     "high": 17853,
+     "said": "4:35"
+    },
+    {
+     "week": "2026-09-21",
+     "seconds": 15799,
+     "low": 14946,
+     "high": 16653,
+     "said": "4:23"
+    },
+    {
+     "week": "2026-09-28",
+     "seconds": 15783,
+     "low": 14940,
+     "high": 16626,
+     "said": "4:23"
+    },
+    {
+     "week": "2026-10-05",
+     "seconds": 15744,
+     "low": 14928,
+     "high": 16560,
+     "said": "4:22"
+    }
+   ]
+  },
+  "import_history": null,
+  "can_target": true,
+  "today": "2026-10-07",
+  "units": "km"
+ },
+ "taper": {
+  "state": "ok",
+  "version": 3,
+  "race": {
+   "name": "Riverside Marathon",
+   "phrase": "Riverside Marathon",
+   "date": "2026-10-19",
+   "date_said": "19 Oct",
+   "km": 42.195,
+   "distance": "Marathon",
+   "target": "3:15",
+   "target_seconds": 11700,
+   "target_text": "3:15",
+   "days_left": 12,
+   "weeks_said": "with 12 days to go"
+  },
+  "goal": {
+   "status": "ok",
+   "kind": "time",
+   "said": "3:15",
+   "note": null
+  },
+  "score": 78,
+  "score_said": "78",
+  "band": "on_track",
+  "band_said": "On track",
+  "headline": "Your training supports your 3:15 goal for Riverside Marathon.",
+  "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+  "estimate": {
+   "seconds": 11930,
+   "low": 11513,
+   "high": 12348,
+   "said": "3:18",
+   "range_said": "3:11–3:25",
+   "basis": "races",
+   "from": "From your recent races and race-pace efforts"
+  },
+  "gap": {
+   "seconds": 180,
+   "said": "3 minutes",
+   "kind": "stretch",
+   "outside": false,
+   "line": "3 minutes to find, with 12 days to go."
+  },
+  "garmin": null,
+  "factors": [
+   {
+    "key": "pace",
+    "title": "Race pace",
+    "level": "building",
+    "label": "Building",
+    "tone": "muted",
+    "line": "Your training points to about 3:18 today, 3 minutes slower than your 3:15 goal.",
+    "score": 74
+   },
+   {
+    "key": "endurance",
+    "title": "Long runs",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Longest run 30 km in the last 8 weeks, with 4 runs of at least 23 km. The longest is typically 27 to 32 km for 3:15.",
+    "score": 97
+   },
+   {
+    "key": "volume",
+    "title": "Weekly distance",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "About 57 km a week lately. Typical for 3:15 is 50 to 78 km in the main weeks.",
+    "score": 90
+   },
+   {
+    "key": "consistency",
+    "title": "Consistency",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "6 of the last 6 weeks had three or more running days.",
+    "score": 100
+   },
+   {
+    "key": "efficiency",
+    "title": "Aerobic efficiency",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Easy-run pace at the same heart rate is holding steady.",
+    "score": 78
+   }
+  ],
+  "actions": [
+   {
+    "key": "taper",
+    "text": "Keep the taper easy: run less, keep a little quick running in, and rest.",
+    "why": "The fitness for race day is already in. More distance now won't raise this score."
+   },
+   {
+    "key": "pacing",
+    "text": "Run the first half at about 4:43 /km, then push on if you feel good.",
+    "why": "That's the pace your training points to. 3:15 is close enough to go for late on."
+   }
+  ],
+  "next_step": "Keep the taper easy: run less, keep a little quick running in, and rest.",
+  "typical": {
+   "week": "50 to 78 km",
+   "long": "27 to 32 km",
+   "line": "Typical for 3:15: 50 to 78 km a week in the main weeks, and a longest run of 27 to 32 km.",
+   "assumed": true,
+   "personal": false
+  },
+  "past_line": null,
+  "past_used": false,
+  "data_note": null,
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
+  "sources": [
+   {
+    "title": "Vickers and Vertosick, BMC Sports Science, Medicine and Rehabilitation 2016",
+    "url": "https://doi.org/10.1186/s13102-016-0052-y",
+    "what": "2,303 recreational runners: the usual race-time formula holds up to the half marathon, and is ten minutes or more too fast for about half of marathon runners."
+   }
+  ],
+  "weeks_left": 2,
+  "days_left": 12,
+  "finish_only": false,
+  "set_target": null,
+  "taper": true,
+  "evidence_weeks": 15,
+  "result": null,
+  "trend": {
+   "line": "Your estimate has gone from 3:37 to 3:18 since 10 Aug, 19 minutes quicker.",
+   "weeks": [
+    {
+     "week": "2026-08-10",
+     "seconds": 13064,
+     "low": 12367,
+     "high": 13761,
+     "said": "3:37"
+    },
+    {
+     "week": "2026-08-17",
+     "seconds": 13035,
+     "low": 12338,
+     "high": 13733,
+     "said": "3:37"
+    },
+    {
+     "week": "2026-08-24",
+     "seconds": 12967,
+     "low": 12307,
+     "high": 13626,
+     "said": "3:36"
+    },
+    {
+     "week": "2026-08-31",
+     "seconds": 12923,
+     "low": 12277,
+     "high": 13569,
+     "said": "3:35"
+    },
+    {
+     "week": "2026-09-07",
+     "seconds": 12896,
+     "low": 12251,
+     "high": 13541,
+     "said": "3:34"
+    },
+    {
+     "week": "2026-09-14",
+     "seconds": 11930,
+     "low": 11513,
+     "high": 12348,
+     "said": "3:18"
+    },
+    {
+     "week": "2026-09-21",
+     "seconds": 11930,
+     "low": 11513,
+     "high": 12348,
+     "said": "3:18"
+    },
+    {
+     "week": "2026-09-28",
+     "seconds": 11930,
+     "low": 11513,
+     "high": 12348,
+     "said": "3:18"
+    },
+    {
+     "week": "2026-10-05",
+     "seconds": 11930,
+     "low": 11513,
+     "high": 12348,
+     "said": "3:18"
+    }
+   ]
+  },
+  "import_history": null,
+  "can_target": true,
+  "today": "2026-10-07",
+  "units": "km"
+ },
+ "beginner-finish": {
+  "state": "ok",
+  "version": 3,
+  "race": {
+   "name": "Riverside Marathon",
+   "phrase": "Riverside Marathon",
+   "date": "2027-01-31",
+   "date_said": "31 Jan",
+   "km": 42.195,
+   "distance": "Marathon",
+   "target": null,
+   "target_seconds": null,
+   "target_text": null,
+   "days_left": 116,
+   "weeks_said": "with 17 weeks to go"
+  },
+  "goal": {
+   "status": "finish_only",
+   "kind": null,
+   "said": null,
+   "note": null
+  },
+  "score": 82,
+  "score_said": "82",
+  "band": "on_track",
+  "band_said": "On track to finish",
+  "headline": "Your training supports finishing Riverside Marathon.",
+  "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+  "estimate": {
+   "seconds": 17829,
+   "low": 15629,
+   "high": 20028,
+   "said": "4:57",
+   "range_said": "4:20–5:33",
+   "basis": "easy",
+   "from": "From your easy pace alone, so it's a rough guide until you race or run hard"
+  },
+  "gap": null,
+  "garmin": null,
+  "factors": [
+   {
+    "key": "endurance",
+    "title": "Long runs",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Longest run 11 km in the last 8 weeks. The longest is typically 21 to 24 km to finish well, and about 13 km by now.",
+    "score": 76
+   },
+   {
+    "key": "volume",
+    "title": "Weekly distance",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "About 17 km a week lately. Typical to finish well is 26 to 44 km in the main weeks, and about 16 km by now.",
+    "score": 83
+   },
+   {
+    "key": "consistency",
+    "title": "Consistency",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "6 of the last 6 weeks had three or more running days.",
+    "score": 100
+   },
+   {
+    "key": "efficiency",
+    "title": "Aerobic efficiency",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Easy runs are quicker at the same heart rate than a month ago.",
+    "score": 92
+   }
+  ],
+  "actions": [
+   {
+    "key": "evidence",
+    "text": "Race a parkrun, or run a hard 5K, in the next few weeks in place of one of your usual runs.",
+    "why": "There's no recent race to go by, so the range is wide."
+   },
+   {
+    "key": "endurance",
+    "text": "Make your next long run about 13 km, then add about 2 km most weeks, until you reach 21 to 24 km.",
+    "why": "Your longest in the last four weeks is 11 km."
+   },
+   {
+    "key": "volume",
+    "text": "Run about 20 km a week, up from 17 km, on easy runs.",
+    "why": "Add about a tenth at a time, with an easier week every fourth."
+   }
+  ],
+  "next_step": "Race a parkrun, or run a hard 5K, in the next few weeks in place of one of your usual runs.",
+  "typical": {
+   "week": "26 to 44 km",
+   "long": "21 to 24 km",
+   "line": "Typical to finish well: 26 to 44 km a week in the main weeks, and a longest run of 21 to 24 km.",
+   "assumed": false,
+   "personal": false
+  },
+  "past_line": null,
+  "past_used": false,
+  "data_note": null,
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
+  "sources": [
+   {
+    "title": "Fokkema et al., Scandinavian Journal of Medicine & Science in Sports 2020",
+    "url": "https://doi.org/10.1111/sms.13725",
+    "what": "997 half marathon and marathon runners. Marathon: under 40 km a week or no run of 25 km went with slower finishes, over 65 km a week with faster ones. Half: over 32 km a week, or a run longer than 21 km, went with faster ones."
+   },
+   {
+    "title": "Vickers and Vertosick, BMC Sports Science, Medicine and Rehabilitation 2016",
+    "url": "https://doi.org/10.1186/s13102-016-0052-y",
+    "what": "2,303 recreational runners: the usual race-time formula holds up to the half marathon, and is ten minutes or more too fast for about half of marathon runners."
+   }
+  ],
+  "weeks_left": 17,
+  "days_left": 116,
+  "finish_only": true,
+  "set_target": "You're running this one to finish, so there's no time to judge against.",
+  "taper": false,
+  "evidence_weeks": 9,
+  "result": null,
+  "trend": {
+   "line": "Your estimate has gone from 5:02 to 4:57 since 24 Aug, 5 minutes quicker.",
+   "weeks": [
+    {
+     "week": "2026-08-24",
+     "seconds": 18137,
+     "low": 15598,
+     "high": 20676,
+     "said": "5:02"
+    },
+    {
+     "week": "2026-08-31",
+     "seconds": 18104,
+     "low": 15569,
+     "high": 20638,
+     "said": "5:01"
+    },
+    {
+     "week": "2026-09-07",
+     "seconds": 18061,
+     "low": 15533,
+     "high": 20590,
+     "said": "5:01"
+    },
+    {
+     "week": "2026-09-14",
+     "seconds": 18006,
+     "low": 15699,
+     "high": 20312,
+     "said": "5:00"
+    },
+    {
+     "week": "2026-09-21",
+     "seconds": 17981,
+     "low": 15678,
+     "high": 20283,
+     "said": "4:59"
+    },
+    {
+     "week": "2026-09-28",
+     "seconds": 17913,
+     "low": 15661,
+     "high": 20165,
+     "said": "4:58"
+    },
+    {
+     "week": "2026-10-05",
+     "seconds": 17829,
+     "low": 15629,
+     "high": 20028,
+     "said": "4:57"
+    }
+   ]
+  },
+  "import_history": null,
+  "can_target": true,
+  "today": "2026-10-07",
+  "units": "km"
+ },
+ "past-build": {
+  "state": "ok",
+  "version": 3,
+  "race": {
+   "name": "Riverside Marathon",
+   "phrase": "Riverside Marathon",
+   "date": "2026-11-29",
+   "date_said": "29 Nov",
+   "km": 42.195,
+   "distance": "Marathon",
+   "target": "2:50",
+   "target_seconds": 10200,
+   "target_text": "2:50",
+   "days_left": 53,
+   "weeks_said": "with 8 weeks to go"
+  },
+  "goal": {
+   "status": "ok",
+   "kind": "time",
+   "said": "2:50",
+   "note": null
+  },
+  "score": 92,
+  "score_said": "92",
+  "band": "on_track",
+  "band_said": "On track",
+  "headline": "Your training supports your 2:50 goal for Riverside Marathon.",
+  "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+  "estimate": {
+   "seconds": 10309,
+   "low": 9946,
+   "high": 10672,
+   "said": "2:51",
+   "range_said": "2:45–2:57",
+   "basis": "races",
+   "from": "From your recent races and race-pace efforts"
+  },
+  "gap": {
+   "seconds": 60,
+   "said": "1 minute",
+   "kind": "close",
+   "outside": false,
+   "line": "1 minute to find, with 8 weeks to go."
+  },
+  "garmin": null,
+  "factors": [
+   {
+    "key": "pace",
+    "title": "Race pace",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Your training points to about 2:51 today, 1 minute slower than your 2:50 goal.",
+    "score": 84
+   },
+   {
+    "key": "endurance",
+    "title": "Long runs",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Longest run 30 km in the last 8 weeks, with 7 runs of at least 19 km. The longest is typically 28 to 32 km for 2:50.",
+    "score": 99
+   },
+   {
+    "key": "volume",
+    "title": "Weekly distance",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "About 62 km a week lately. Typical for 2:50 is 63 to 90 km in the main weeks, and about 49 km by now.",
+    "score": 100
+   },
+   {
+    "key": "consistency",
+    "title": "Consistency",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "6 of the last 6 weeks had three or more running days.",
+    "score": 100
+   },
+   {
+    "key": "efficiency",
+    "title": "Aerobic efficiency",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Easy-run pace at the same heart rate is holding steady.",
+    "score": 76
+   }
+  ],
+  "actions": [
+   {
+    "key": "quality",
+    "text": "Keep one faster run every week, and make its hard part a few minutes longer each time.",
+    "why": "Faster running is what brings the time down now. Keep the rest easy."
+   }
+  ],
+  "next_step": "Keep one faster run every week, and make its hard part a few minutes longer each time.",
+  "typical": {
+   "week": "63 to 90 km",
+   "long": "28 to 32 km",
+   "line": "Typical for 2:50: 63 to 90 km a week in the main weeks, and a longest run of 28 to 32 km. This is part typical, part your own past builds.",
+   "assumed": true,
+   "personal": true
+  },
+  "past_line": "Before your 2:45 you averaged 78 km a week with a 34 km longest run.",
+  "past_used": true,
+  "data_note": null,
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
+  "sources": [
+   {
+    "title": "Vickers and Vertosick, BMC Sports Science, Medicine and Rehabilitation 2016",
+    "url": "https://doi.org/10.1186/s13102-016-0052-y",
+    "what": "2,303 recreational runners: the usual race-time formula holds up to the half marathon, and is ten minutes or more too fast for about half of marathon runners."
+   }
+  ],
+  "weeks_left": 8,
+  "days_left": 53,
+  "finish_only": false,
+  "set_target": null,
+  "taper": false,
+  "evidence_weeks": 14,
+  "result": null,
+  "trend": {
+   "line": "Your estimate has gone from 3:12 to 2:51 since 10 Aug, 21 minutes quicker.",
+   "weeks": [
+    {
+     "week": "2026-08-10",
+     "seconds": 11533,
+     "low": 10870,
+     "high": 12196,
+     "said": "3:12"
+    },
+    {
+     "week": "2026-08-17",
+     "seconds": 11471,
+     "low": 10833,
+     "high": 12108,
+     "said": "3:11"
+    },
+    {
+     "week": "2026-08-24",
+     "seconds": 11452,
+     "low": 10813,
+     "high": 12091,
+     "said": "3:10"
+    },
+    {
+     "week": "2026-08-31",
+     "seconds": 11394,
+     "low": 10788,
+     "high": 11999,
+     "said": "3:09"
+    },
+    {
+     "week": "2026-09-07",
+     "seconds": 11330,
+     "low": 10754,
+     "high": 11905,
+     "said": "3:08"
+    },
+    {
+     "week": "2026-09-14",
+     "seconds": 10382,
+     "low": 9974,
+     "high": 10790,
+     "said": "2:53"
+    },
+    {
+     "week": "2026-09-21",
+     "seconds": 10390,
+     "low": 9977,
+     "high": 10802,
+     "said": "2:53"
+    },
+    {
+     "week": "2026-09-28",
+     "seconds": 10357,
+     "low": 9969,
+     "high": 10745,
+     "said": "2:52"
+    },
+    {
+     "week": "2026-10-05",
+     "seconds": 10309,
+     "low": 9946,
+     "high": 10672,
+     "said": "2:51"
+    }
+   ]
+  },
+  "import_history": null,
+  "can_target": true,
+  "today": "2026-10-07",
+  "units": "km"
+ },
+ "intervals-miles": {
+  "state": "ok",
+  "version": 3,
+  "race": {
+   "name": "Riverside Marathon",
+   "phrase": "Riverside Marathon",
+   "date": "2026-11-29",
+   "date_said": "29 Nov",
+   "km": 42.195,
+   "distance": "Marathon",
+   "target": "2:55",
+   "target_seconds": 10500,
+   "target_text": "2:55",
+   "days_left": 53,
+   "weeks_said": "with 8 weeks to go"
+  },
+  "goal": {
+   "status": "ok",
+   "kind": "time",
+   "said": "2:55",
+   "note": null
+  },
+  "score": 96,
+  "score_said": "96",
+  "band": "on_track",
+  "band_said": "On track",
+  "headline": "Your training supports your 2:55 goal for Riverside Marathon.",
+  "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+  "estimate": {
+   "seconds": 10309,
+   "low": 9946,
+   "high": 10672,
+   "said": "2:51",
+   "range_said": "2:45–2:57",
+   "basis": "races",
+   "from": "From your recent races and race-pace efforts"
+  },
+  "gap": {
+   "seconds": -240,
+   "said": "4 minutes",
+   "kind": "close",
+   "outside": false,
+   "line": "4 minutes inside your goal, with 8 weeks to go."
+  },
+  "garmin": null,
+  "factors": [
+   {
+    "key": "pace",
+    "title": "Race pace",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Your training points to about 2:51 today, 4 minutes inside your 2:55 goal.",
+    "score": 96
+   },
+   {
+    "key": "endurance",
+    "title": "Long runs",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Longest run 18.6 mi in the last 8 weeks, with 7 runs of at least 11.2 mi. The longest is typically 17.4 to 19.9 mi for 2:55.",
+    "score": 99
+   },
+   {
+    "key": "volume",
+    "title": "Weekly distance",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "About 38.5 mi a week lately. Typical for 2:55 is 37.3 to 57.8 mi in the main weeks.",
+    "score": 100
+   },
+   {
+    "key": "consistency",
+    "title": "Consistency",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "6 of the last 6 weeks had three or more running days.",
+    "score": 100
+   },
+   {
+    "key": "efficiency",
+    "title": "Aerobic efficiency",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Easy-run pace at the same heart rate is holding steady.",
+    "score": 76
+   }
+  ],
+  "actions": [
+   {
+    "key": "steady",
+    "text": "Keep going as you are.",
+    "why": "Nothing in your recent training needs changing."
+   }
+  ],
+  "next_step": "Keep going as you are.",
+  "typical": {
+   "week": "37.3 to 57.8 mi",
+   "long": "17.4 to 19.9 mi",
+   "line": "Typical for 2:55: 37.3 to 57.8 mi a week in the main weeks, and a longest run of 17.4 to 19.9 mi.",
+   "assumed": true,
+   "personal": false
+  },
+  "past_line": null,
+  "past_used": false,
+  "data_note": null,
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
+  "sources": [
+   {
+    "title": "Vickers and Vertosick, BMC Sports Science, Medicine and Rehabilitation 2016",
+    "url": "https://doi.org/10.1186/s13102-016-0052-y",
+    "what": "2,303 recreational runners: the usual race-time formula holds up to the half marathon, and is ten minutes or more too fast for about half of marathon runners."
+   }
+  ],
+  "weeks_left": 8,
+  "days_left": 53,
+  "finish_only": false,
+  "set_target": null,
+  "taper": false,
+  "evidence_weeks": 14,
+  "result": null,
+  "trend": {
+   "line": "Your estimate has gone from 3:12 to 2:51 since 10 Aug, 21 minutes quicker.",
+   "weeks": [
+    {
+     "week": "2026-08-10",
+     "seconds": 11533,
+     "low": 10870,
+     "high": 12196,
+     "said": "3:12"
+    },
+    {
+     "week": "2026-08-17",
+     "seconds": 11471,
+     "low": 10833,
+     "high": 12108,
+     "said": "3:11"
+    },
+    {
+     "week": "2026-08-24",
+     "seconds": 11452,
+     "low": 10813,
+     "high": 12091,
+     "said": "3:10"
+    },
+    {
+     "week": "2026-08-31",
+     "seconds": 11394,
+     "low": 10788,
+     "high": 11999,
+     "said": "3:09"
+    },
+    {
+     "week": "2026-09-07",
+     "seconds": 11330,
+     "low": 10754,
+     "high": 11905,
+     "said": "3:08"
+    },
+    {
+     "week": "2026-09-14",
+     "seconds": 10382,
+     "low": 9974,
+     "high": 10790,
+     "said": "2:53"
+    },
+    {
+     "week": "2026-09-21",
+     "seconds": 10390,
+     "low": 9977,
+     "high": 10802,
+     "said": "2:53"
+    },
+    {
+     "week": "2026-09-28",
+     "seconds": 10357,
+     "low": 9969,
+     "high": 10745,
+     "said": "2:52"
+    },
+    {
+     "week": "2026-10-05",
+     "seconds": 10309,
+     "low": 9946,
+     "high": 10672,
+     "said": "2:51"
+    }
+   ]
+  },
+  "import_history": null,
+  "can_target": true,
+  "today": "2026-10-07",
+  "units": "mi"
+ },
+ "official-two-weeks": {
+  "state": "ok",
+  "version": 3,
+  "race": {
+   "name": "Riverside Marathon",
+   "phrase": "Riverside Marathon",
+   "date": "2026-12-20",
+   "date_said": "20 Dec",
+   "km": 42.195,
+   "distance": "Marathon",
+   "target": "3:30",
+   "target_seconds": 12600,
+   "target_text": "3:30",
+   "days_left": 74,
+   "weeks_said": "with 11 weeks to go"
+  },
+  "goal": {
+   "status": "ok",
+   "kind": "time",
+   "said": "3:30",
+   "note": null
+  },
+  "score": 56,
+  "score_said": "56",
+  "band": "building",
+  "band_said": "Building",
+  "headline": "Your 3:30 goal for Riverside Marathon is a stretch from today's 3:47.",
+  "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+  "estimate": {
+   "seconds": 13657,
+   "low": 12546,
+   "high": 14768,
+   "said": "3:47",
+   "range_said": "3:29–4:06",
+   "basis": "hard",
+   "from": "From your hard sessions. A race would narrow it"
+  },
+  "gap": {
+   "seconds": 1020,
+   "said": "17 minutes",
+   "kind": "stretch",
+   "outside": false,
+   "line": "17 minutes to find, with 11 weeks to go."
+  },
+  "garmin": null,
+  "factors": [
+   {
+    "key": "pace",
+    "title": "Race pace",
+    "level": "building",
+    "label": "Building",
+    "tone": "muted",
+    "line": "Your training points to about 3:47 today, 17 minutes slower than your 3:30 goal.",
+    "score": 57
+   },
+   {
+    "key": "endurance",
+    "title": "Long runs",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Longest run 18 km in the last 8 weeks, with 2 runs of at least 15 km. The longest is typically 26 to 30 km for 3:30, and about 18 km by now.",
+    "score": 82
+   },
+   {
+    "key": "volume",
+    "title": "Weekly distance",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "About 43 km a week lately. Typical for 3:30 is 46 to 69 km in the main weeks, and about 31 km by now.",
+    "score": 100
+   }
+  ],
+  "actions": [
+   {
+    "key": "endurance",
+    "text": "Make your next long run about 20 km, then add about 2 km most weeks, until you reach 26 to 30 km.",
+    "why": "Your longest in the last four weeks is 18 km."
+   },
+   {
+    "key": "evidence",
+    "text": "Race a parkrun, or run a hard 5K, in the next few weeks in place of one of your usual runs.",
+    "why": "There's no recent race to go by, so the range is wide."
+   },
+   {
+    "key": "quality",
+    "text": "Keep one faster run every week, and make its hard part a few minutes longer each time.",
+    "why": "Faster running is what brings the time down now. Keep the rest easy."
+   }
+  ],
+  "next_step": "Make your next long run about 20 km, then add about 2 km most weeks, until you reach 26 to 30 km.",
+  "typical": {
+   "week": "46 to 69 km",
+   "long": "26 to 30 km",
+   "line": "Typical for 3:30: 46 to 69 km a week in the main weeks, and a longest run of 26 to 30 km.",
+   "assumed": true,
+   "personal": false
+  },
+  "past_line": null,
+  "past_used": false,
+  "data_note": "Based on 2 weeks of runs, so the range is wider.",
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
+  "sources": [
+   {
+    "title": "Doherty et al., Journal of Science and Medicine in Sport 2020",
+    "url": "https://pubmed.ncbi.nlm.nih.gov/31704026/",
+    "what": "85 studies pooled: more weekly distance and a longer longest run go with a faster marathon. About 44 km a week goes with a 4:00 finish."
+   },
+   {
+    "title": "Fokkema et al., Scandinavian Journal of Medicine & Science in Sports 2020",
+    "url": "https://doi.org/10.1111/sms.13725",
+    "what": "997 half marathon and marathon runners. Marathon: under 40 km a week or no run of 25 km went with slower finishes, over 65 km a week with faster ones. Half: over 32 km a week, or a run longer than 21 km, went with faster ones."
+   },
+   {
+    "title": "Vickers and Vertosick, BMC Sports Science, Medicine and Rehabilitation 2016",
+    "url": "https://doi.org/10.1186/s13102-016-0052-y",
+    "what": "2,303 recreational runners: the usual race-time formula holds up to the half marathon, and is ten minutes or more too fast for about half of marathon runners."
+   }
+  ],
+  "weeks_left": 11,
+  "days_left": 74,
+  "finish_only": false,
+  "set_target": null,
+  "taper": false,
+  "evidence_weeks": 2,
+  "result": null,
+  "trend": null,
+  "import_history": "https://example.test/history?u=demo&s=demo",
+  "can_target": true,
+  "today": "2026-10-07",
+  "units": "km"
+ },
+ "injured": {
+  "state": "ok",
+  "version": 3,
+  "race": {
+   "name": "Riverside Marathon",
+   "phrase": "Riverside Marathon",
+   "date": "2026-11-29",
+   "date_said": "29 Nov",
+   "km": 42.195,
+   "distance": "Marathon",
+   "target": "2:50",
+   "target_seconds": 10200,
+   "target_text": "2:50",
+   "days_left": 53,
+   "weeks_said": "with 8 weeks to go"
+  },
+  "goal": {
+   "status": "ok",
+   "kind": "time",
+   "said": "2:50",
+   "note": null
+  },
+  "score": 92,
+  "score_said": "92",
+  "band": "on_track",
+  "band_said": "On track",
+  "headline": "Your training supports your 2:50 goal for Riverside Marathon.",
+  "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+  "estimate": {
+   "seconds": 10309,
+   "low": 9946,
+   "high": 10672,
+   "said": "2:51",
+   "range_said": "2:45–2:57",
+   "basis": "races",
+   "from": "From your recent races and race-pace efforts"
+  },
+  "gap": {
+   "seconds": 60,
+   "said": "1 minute",
+   "kind": "close",
+   "outside": false,
+   "line": "1 minute to find, with 8 weeks to go."
+  },
+  "garmin": null,
+  "factors": [
+   {
+    "key": "pace",
+    "title": "Race pace",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Your training points to about 2:51 today, 1 minute slower than your 2:50 goal.",
+    "score": 84
+   },
+   {
+    "key": "endurance",
+    "title": "Long runs",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Longest run 30 km in the last 8 weeks, with 7 runs of at least 19 km. The longest is typically 28 to 32 km for 2:50.",
+    "score": 99
+   },
+   {
+    "key": "volume",
+    "title": "Weekly distance",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "About 62 km a week lately. Typical for 2:50 is 63 to 96 km in the main weeks, and about 49 km by now.",
+    "score": 99
+   },
+   {
+    "key": "consistency",
+    "title": "Consistency",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "6 of the last 6 weeks had three or more running days.",
+    "score": 100
+   },
+   {
+    "key": "efficiency",
+    "title": "Aerobic efficiency",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Easy-run pace at the same heart rate is holding steady.",
+    "score": 76
+   }
+  ],
+  "actions": [
+   {
+    "key": "hold",
+    "text": "Hold your distance where it is and keep running easy until this settles.",
+    "why": "You've told Daash something hurts. If it doesn't ease, see a physio before you build again."
+   }
+  ],
+  "next_step": "Hold your distance where it is and keep running easy until this settles.",
+  "typical": {
+   "week": "63 to 96 km",
+   "long": "28 to 32 km",
+   "line": "Typical for 2:50: 63 to 96 km a week in the main weeks, and a longest run of 28 to 32 km.",
+   "assumed": true,
+   "personal": false
+  },
+  "past_line": null,
+  "past_used": false,
+  "data_note": null,
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
+  "sources": [
+   {
+    "title": "Vickers and Vertosick, BMC Sports Science, Medicine and Rehabilitation 2016",
+    "url": "https://doi.org/10.1186/s13102-016-0052-y",
+    "what": "2,303 recreational runners: the usual race-time formula holds up to the half marathon, and is ten minutes or more too fast for about half of marathon runners."
+   }
+  ],
+  "weeks_left": 8,
+  "days_left": 53,
+  "finish_only": false,
+  "set_target": null,
+  "taper": false,
+  "evidence_weeks": 14,
+  "result": null,
+  "trend": {
+   "line": "Your estimate has gone from 3:12 to 2:51 since 10 Aug, 21 minutes quicker.",
+   "weeks": [
+    {
+     "week": "2026-08-10",
+     "seconds": 11533,
+     "low": 10870,
+     "high": 12196,
+     "said": "3:12"
+    },
+    {
+     "week": "2026-08-17",
+     "seconds": 11471,
+     "low": 10833,
+     "high": 12108,
+     "said": "3:11"
+    },
+    {
+     "week": "2026-08-24",
+     "seconds": 11452,
+     "low": 10813,
+     "high": 12091,
+     "said": "3:10"
+    },
+    {
+     "week": "2026-08-31",
+     "seconds": 11394,
+     "low": 10788,
+     "high": 11999,
+     "said": "3:09"
+    },
+    {
+     "week": "2026-09-07",
+     "seconds": 11330,
+     "low": 10754,
+     "high": 11905,
+     "said": "3:08"
+    },
+    {
+     "week": "2026-09-14",
+     "seconds": 10382,
+     "low": 9974,
+     "high": 10790,
+     "said": "2:53"
+    },
+    {
+     "week": "2026-09-21",
+     "seconds": 10390,
+     "low": 9977,
+     "high": 10802,
+     "said": "2:53"
+    },
+    {
+     "week": "2026-09-28",
+     "seconds": 10357,
+     "low": 9969,
+     "high": 10745,
+     "said": "2:52"
+    },
+    {
+     "week": "2026-10-05",
+     "seconds": 10309,
+     "low": 9946,
+     "high": 10672,
+     "said": "2:51"
+    }
+   ]
+  },
+  "import_history": null,
+  "can_target": true,
+  "today": "2026-10-07",
+  "units": "km"
+ },
+ "unreadable-target": {
+  "state": "ok",
+  "version": 3,
+  "race": {
+   "name": "Riverside Marathon",
+   "phrase": "Riverside Marathon",
+   "date": "2026-11-29",
+   "date_said": "29 Nov",
+   "km": 42.195,
+   "distance": "Marathon",
+   "target": null,
+   "target_seconds": null,
+   "target_text": "fast",
+   "days_left": 53,
+   "weeks_said": "with 8 weeks to go"
+  },
+  "goal": {
+   "status": "unreadable",
+   "kind": null,
+   "said": null,
+   "note": "Your target is saved as \"fast\", which doesn't read as a finish time for the marathon. Change it to judge against a time."
+  },
+  "score": 96,
+  "score_said": "96",
+  "band": "on_track",
+  "band_said": "On track to finish",
+  "headline": "Your training supports finishing Riverside Marathon.",
+  "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+  "estimate": {
+   "seconds": 10309,
+   "low": 9946,
+   "high": 10672,
+   "said": "2:51",
+   "range_said": "2:45–2:57",
+   "basis": "races",
+   "from": "From your recent races and race-pace efforts"
+  },
+  "gap": null,
+  "garmin": null,
+  "factors": [
+   {
+    "key": "endurance",
+    "title": "Long runs",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Longest run 30 km in the last 8 weeks, with 8 runs of at least 16 km. The longest is typically 24 to 30 km to finish well.",
+    "score": 99
+   },
+   {
+    "key": "volume",
+    "title": "Weekly distance",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "About 62 km a week lately. Typical to finish well is 26 to 44 km in the main weeks.",
+    "score": 100
+   },
+   {
+    "key": "consistency",
+    "title": "Consistency",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "6 of the last 6 weeks had three or more running days.",
+    "score": 100
+   },
+   {
+    "key": "efficiency",
+    "title": "Aerobic efficiency",
+    "level": "on_track",
+    "label": "On track",
+    "tone": "good",
+    "line": "Easy-run pace at the same heart rate is holding steady.",
+    "score": 76
+   }
+  ],
+  "actions": [
+   {
+    "key": "steady",
+    "text": "Keep going as you are.",
+    "why": "Nothing in your recent training needs changing."
+   }
+  ],
+  "next_step": "Keep going as you are.",
+  "typical": {
+   "week": "26 to 44 km",
+   "long": "24 to 30 km",
+   "line": "Typical to finish well: 26 to 44 km a week in the main weeks, and a longest run of 24 to 30 km.",
+   "assumed": false,
+   "personal": false
+  },
+  "past_line": null,
+  "past_used": false,
+  "data_note": null,
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
+  "sources": [
+   {
+    "title": "Fokkema et al., Scandinavian Journal of Medicine & Science in Sports 2020",
+    "url": "https://doi.org/10.1111/sms.13725",
+    "what": "997 half marathon and marathon runners. Marathon: under 40 km a week or no run of 25 km went with slower finishes, over 65 km a week with faster ones. Half: over 32 km a week, or a run longer than 21 km, went with faster ones."
+   },
+   {
+    "title": "Vickers and Vertosick, BMC Sports Science, Medicine and Rehabilitation 2016",
+    "url": "https://doi.org/10.1186/s13102-016-0052-y",
+    "what": "2,303 recreational runners: the usual race-time formula holds up to the half marathon, and is ten minutes or more too fast for about half of marathon runners."
+   }
+  ],
+  "weeks_left": 8,
+  "days_left": 53,
+  "finish_only": true,
+  "set_target": "Your target is saved as \"fast\", which doesn't read as a finish time for the marathon. Change it to judge against a time.",
+  "taper": false,
+  "evidence_weeks": 14,
+  "result": null,
+  "trend": {
+   "line": "Your estimate has gone from 3:12 to 2:51 since 10 Aug, 21 minutes quicker.",
+   "weeks": [
+    {
+     "week": "2026-08-10",
+     "seconds": 11533,
+     "low": 10870,
+     "high": 12196,
+     "said": "3:12"
+    },
+    {
+     "week": "2026-08-17",
+     "seconds": 11471,
+     "low": 10833,
+     "high": 12108,
+     "said": "3:11"
+    },
+    {
+     "week": "2026-08-24",
+     "seconds": 11452,
+     "low": 10813,
+     "high": 12091,
+     "said": "3:10"
+    },
+    {
+     "week": "2026-08-31",
+     "seconds": 11394,
+     "low": 10788,
+     "high": 11999,
+     "said": "3:09"
+    },
+    {
+     "week": "2026-09-07",
+     "seconds": 11330,
+     "low": 10754,
+     "high": 11905,
+     "said": "3:08"
+    },
+    {
+     "week": "2026-09-14",
+     "seconds": 10382,
+     "low": 9974,
+     "high": 10790,
+     "said": "2:53"
+    },
+    {
+     "week": "2026-09-21",
+     "seconds": 10390,
+     "low": 9977,
+     "high": 10802,
+     "said": "2:53"
+    },
+    {
+     "week": "2026-09-28",
+     "seconds": 10357,
+     "low": 9969,
+     "high": 10745,
+     "said": "2:52"
+    },
+    {
+     "week": "2026-10-05",
+     "seconds": 10309,
+     "low": 9946,
+     "high": 10672,
+     "said": "2:51"
+    }
+   ]
+  },
+  "import_history": null,
+  "can_target": true,
+  "today": "2026-10-07",
+  "units": "km"
+ },
+ "after-race": {
+  "state": "finished",
+  "version": 3,
+  "race": {
+   "name": "Riverside Marathon",
+   "phrase": "Riverside Marathon",
+   "date": "2026-10-03",
+   "date_said": "3 Oct",
+   "km": 42.195,
+   "distance": "Marathon",
+   "target": "3:15",
+   "target_seconds": 11700,
+   "target_text": "3:15",
+   "days_left": -4,
+   "weeks_said": "done"
+  },
+  "goal": {
+   "status": "ok",
+   "kind": "time",
+   "said": "3:15",
+   "note": null
+  },
+  "score": null,
+  "score_said": null,
+  "band": "finished",
+  "band_said": "Finished",
+  "headline": "Riverside Marathon is done.",
+  "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+  "estimate": null,
+  "gap": null,
+  "garmin": null,
+  "factors": [],
+  "actions": [
+   {
+    "key": "finished",
+    "text": "Take a couple of easy weeks, then add your next goal race when you're ready for one.",
+    "why": ""
+   }
+  ],
+  "next_step": "Take a couple of easy weeks, then add your next goal race when you're ready for one.",
+  "typical": null,
+  "past_line": null,
+  "past_used": false,
+  "data_note": null,
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
+  "sources": [],
+  "weeks_left": 0,
+  "days_left": -4,
+  "finish_only": false,
+  "set_target": null,
+  "taper": false,
+  "evidence_weeks": 0,
+  "result": {
+   "seconds": 11840,
+   "said": "3:17",
+   "line": "You ran 3:17, 2 minutes outside your 3:15 goal. By your watch, so your official time may differ a little."
+  },
+  "trend": null,
+  "import_history": null,
+  "can_target": false,
+  "today": "2026-10-07",
+  "units": "km"
+ },
+ "ultra": {
+  "state": "ultra",
+  "version": 3,
+  "race": {
+   "name": "Forest Ultra",
+   "phrase": "Forest Ultra",
+   "date": "2026-12-06",
+   "date_said": "6 Dec",
+   "km": 50.0,
+   "distance": "50 km",
+   "target": "5:00",
+   "target_seconds": 18000,
+   "target_text": "5:00",
+   "days_left": 60,
+   "weeks_said": "with 9 weeks to go"
+  },
+  "goal": {
+   "status": "ok",
+   "kind": "time",
+   "said": "5:00",
+   "note": null
+  },
+  "score": null,
+  "score_said": null,
+  "band": "ultra",
+  "band_said": "Beyond a marathon",
+  "headline": "Goal confidence doesn't cover races beyond a marathon yet.",
+  "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+  "estimate": null,
+  "gap": null,
+  "garmin": null,
+  "factors": [],
+  "actions": [
+   {
+    "key": "ultra",
+    "text": "Time on your feet, the terrain and eating well decide an ultra more than a pace does. Ask Coach how your build is going.",
+    "why": ""
+   }
+  ],
+  "next_step": "Time on your feet, the terrain and eating well decide an ultra more than a pace does. Ask Coach how your build is going.",
+  "typical": null,
+  "past_line": null,
+  "past_used": false,
+  "data_note": null,
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
+  "sources": [],
+  "weeks_left": 9,
+  "days_left": 60,
+  "finish_only": false,
+  "set_target": null,
+  "taper": false,
+  "evidence_weeks": 0,
+  "result": null,
+  "trend": null,
+  "import_history": null,
+  "can_target": false,
+  "today": "2026-10-07",
+  "units": "km"
+ },
+ "sparse": {
+  "state": "insufficient",
+  "version": 3,
+  "race": {
+   "name": "Spring Half",
+   "phrase": "Spring Half",
+   "date": "2026-12-06",
+   "date_said": "6 Dec",
+   "km": 21.098,
+   "distance": "Half marathon",
+   "target": "1:55",
+   "target_seconds": 6900,
+   "target_text": "1:55",
+   "days_left": 60,
+   "weeks_said": "with 9 weeks to go"
+  },
+  "goal": {
+   "status": "ok",
+   "kind": "time",
+   "said": "1:55",
+   "note": null
+  },
+  "score": null,
+  "score_said": null,
+  "band": "insufficient",
+  "band_said": "Not enough data yet",
+  "headline": "There isn't enough recent running yet to judge Spring Half.",
+  "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+  "estimate": null,
+  "gap": null,
+  "garmin": null,
+  "factors": [],
+  "actions": [
+   {
+    "key": "insufficient",
+    "text": "Log a few more weeks of runs. Missing days are not treated as poor training.",
+    "why": ""
+   }
+  ],
+  "next_step": "Log a few more weeks of runs. Missing days are not treated as poor training.",
+  "typical": null,
+  "past_line": null,
+  "past_used": false,
+  "data_note": "Based on 1 week of runs.",
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
+  "sources": [],
+  "weeks_left": 9,
+  "days_left": 60,
+  "finish_only": false,
+  "set_target": null,
+  "taper": false,
+  "evidence_weeks": 1,
+  "result": null,
+  "trend": null,
+  "import_history": null,
+  "can_target": true,
+  "today": "2026-10-07",
+  "units": "km"
+ },
+ "no-goal": {
+  "state": "no_goal",
+  "version": 3,
+  "race": null,
+  "goal": null,
+  "score": null,
+  "score_said": null,
+  "band": "no_goal",
+  "band_said": "No goal race",
+  "headline": "Add a goal race to your plan to see how training supports it.",
+  "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+  "estimate": null,
+  "gap": null,
+  "garmin": null,
+  "factors": [],
+  "actions": [
+   {
+    "key": "no_goal",
+    "text": "Set a goal race on your plan. A target time is optional.",
+    "why": ""
+   }
+  ],
+  "next_step": "Set a goal race on your plan. A target time is optional.",
+  "typical": null,
+  "past_line": null,
+  "past_used": false,
+  "data_note": null,
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
+  "sources": [],
+  "weeks_left": null,
+  "days_left": null,
+  "finish_only": true,
+  "set_target": null,
+  "taper": false,
+  "evidence_weeks": 0,
+  "result": null,
+  "trend": null,
+  "import_history": null,
+  "can_target": false,
+  "today": "2026-10-07",
+  "units": "km"
+ }
+}

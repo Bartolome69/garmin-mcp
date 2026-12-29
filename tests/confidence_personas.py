@@ -271,3 +271,64 @@ def plan_answer(p: Persona) -> dict[str, Any]:
     race = {"name": p.race["name"], "date": p.race["date"], "distance_km": p.race["km"], "target": p.race["target"], "tier": "goal"}
     return {"races": [race], "weeks": [{"starts": m.isoformat(), "planned_km": p.plan_weeks.get(m), "sessions": rows}
                                        for m, rows in sorted(by_week.items())]}
+
+
+def earlier_weeks(p: Persona) -> list[dict[str, Any]]:
+    """What the last eight weeks' screens would have kept for this persona."""
+    from garmin_mcp import confidence_history, goal_confidence
+
+    kept: list[dict[str, Any]] = []
+    for back in range(8, 0, -1) if p.race else ():
+        then = p.today - timedelta(weeks=back)
+        got = goal_confidence.assess(**{**p.inputs(), "today": then, "activities": [
+            r for r in p.runs if r["startTimeLocal"][:10] <= then.isoformat()]})
+        kept = confidence_history.with_week(kept, got, then) or kept
+    return kept
+
+
+def screen_answer(p: Persona) -> dict[str, Any]:
+    """The whole answer a screen gets for this persona, trend and all (goal_confidence.payload without the reads)."""
+    from garmin_mcp import confidence_history, goal_confidence, share
+
+    kept = earlier_weeks(p)
+    got = goal_confidence.assess(**p.inputs())
+    kept = confidence_history.with_week(kept, got, p.today) or kept
+    got.update({"trend": confidence_history.trend(kept, got),
+                "import_history": "https://example.test/history?u=demo&s=demo" if p.provider == "official" else None,
+                "can_target": got["state"] in ("ok", "insufficient"), "today": p.today.isoformat(), "units": "mi" if p.miles else "km"})
+    return share.miles_json(got) if p.miles else got
+
+
+# The ones the apps' own tests and the screenshots draw (tests/fixtures/confidence.json).
+DRAWN = ("marathon-330", "conservative-goal", "very-ambitious-short", "taper", "beginner-finish", "past-build", "intervals-miles",
+         "official-two-weeks", "injured", "unreadable-target", "after-race", "ultra", "sparse", "no-goal")
+
+
+def install(name: str, person: str, today: date) -> Persona:
+    """Make Goal confidence, and only it, read this persona for a local server (scripts/app_dev.py): its plan, its
+    runs, a trend from its earlier weeks, and its past builds. The other screens keep the demo runner."""
+    import json
+
+    from garmin_mcp import confidence_history, goal_confidence, native, plan_builder, store
+
+    every = personas(today)
+    if name not in every:
+        raise SystemExit(f"No persona {name!r}. There are: {', '.join(every)}")
+    p = every[name]
+
+    async def plan() -> dict[str, Any]:
+        return plan_answer(p)
+
+    async def runs(since: date, _today: date) -> list[dict[str, Any]]:
+        return [r for r in p.runs if r["startTimeLocal"][:10] >= since.isoformat()]
+
+    async def prediction(_km: float) -> int | None:
+        return p.garmin
+
+    goal_confidence._read_plan, goal_confidence._read_runs, native._garmin_prediction = plan, runs, prediction
+    goal_confidence._condition = lambda *_: p.condition
+    kept = earlier_weeks(p)
+    confidence_history.keep_week(person, kept)
+    store.save_confidence_note(person, "builds", json.dumps(
+        {d: {"at": 4_000_000_000, "ok": True, "builds": list(p.past) if d == "marathon" else []} for d in plan_builder.DISTANCES}))
+    return p

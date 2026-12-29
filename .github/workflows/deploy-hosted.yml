@@ -250,6 +250,7 @@ jobs:
           python scripts/domain_fixtures.py --check
           python tests/purpose_test.py
           python tests/goal_confidence_test.py
+          python tests/confidence_history_test.py
           python tests/native_api_test.py
           python tests/native_week_extras_test.py
           python tests/strength_log_test.py

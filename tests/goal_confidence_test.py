@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from confidence_eval import backtest  # noqa: E402
+from confidence_eval import FIXTURES, backtest, fixtures  # noqa: E402
 from confidence_personas import Persona, personas, plan_answer  # noqa: E402
 from garmin_mcp import confidence_benchmarks as bench  # noqa: E402
 from garmin_mcp import goal_confidence, plan_builder, share  # noqa: E402
@@ -527,6 +527,17 @@ def test_miles() -> None:
         check(f"{name}: every sentence reads in miles", not left and not halves, str((left + halves)[:2]))
     line = next(f["line"] for f in SAID["conservative-goal"]["factors"] if f["key"] == "endurance")
     check("a count of runs isn't taken for a distance", re.search(r"with (\d+) runs", share.miles_text(line))[1] == re.search(r"with (\d+) runs", line)[1], share.miles_text(line))
+
+
+def test_faster_run_already_there() -> None:
+    p = personas()["official-two-weeks"]
+    said = [a["text"] for a in assess(**p.inputs())["actions"]]
+    check("two weeks with a hard session in each are told to keep it, not to start one",
+          any(t.startswith("Keep one faster run") for t in said) and not any(t.startswith("Make one run a week faster") for t in said), said)
+
+
+def test_fixtures() -> None:
+    check("the answers the apps' tests draw are current (python scripts/confidence_eval.py --fixtures)", FIXTURES.read_text() == fixtures())
 
 
 def test_backtest() -> None:

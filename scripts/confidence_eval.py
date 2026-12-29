@@ -4,6 +4,7 @@
     python scripts/confidence_eval.py --persona taper     one of them
     python scripts/confidence_eval.py --markdown          the report and the benchmark table, for a pull request
     python scripts/confidence_eval.py --table             the benchmark table with its sources
+    python scripts/confidence_eval.py --fixtures          write tests/fixtures/confidence.json, what the apps' tests draw
     python scripts/confidence_eval.py --backtest FILE [--max-hr BPM]     score past races as of 2, 4, 8 and 12 weeks before them
 
 FILE is a JSON list of activities as Garmin or Intervals.icu gives them (or {"activities": [...]}). It is read here
@@ -22,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from confidence_personas import Persona, personas  # noqa: E402
+from confidence_personas import DRAWN, Persona, personas, screen_answer  # noqa: E402
 from garmin_mcp import confidence_benchmarks, plan_builder, share  # noqa: E402
 from garmin_mcp.goal_confidence import assess, clean_runs, finish_time, runs_from_raw  # noqa: E402
 
@@ -64,6 +65,14 @@ def table() -> str:
     return "\n".join(out)
 
 
+FIXTURES = ROOT / "tests" / "fixtures" / "confidence.json"
+
+
+def fixtures() -> str:
+    found = personas()
+    return json.dumps({name: screen_answer(found[name]) for name in DRAWN}, ensure_ascii=False, indent=1) + "\n"
+
+
 def backtest(path: str | None, max_hr: float | None = None) -> list[str]:
     """Each past race near a standard distance, estimated from only what came before it."""
     if not path or not Path(path).is_file():
@@ -101,8 +110,12 @@ def main() -> int:
     ask.add_argument("--table", action="store_true")
     ask.add_argument("--markdown", action="store_true")
     ask.add_argument("--backtest", metavar="FILE", nargs="?", const="")
+    ask.add_argument("--fixtures", action="store_true")
     ask.add_argument("--max-hr", type=float, help="the maximum heart rate the watch is set to, for --backtest")
     a = ask.parse_args()
+    if a.fixtures:
+        FIXTURES.write_text(fixtures())
+        return 0
     if a.backtest is not None:
         print("\n".join(backtest(a.backtest, a.max_hr)), end="\n" if a.backtest and Path(a.backtest).is_file() else "")
         return 0
