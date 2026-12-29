@@ -1102,25 +1102,25 @@ class _Block:
         steady = kind in ("easy", "recovery", "long") or not self.reps
         reps = self.reps
         if "cut" in f:
-            what = "getting to the end of the session: the full distance or every rep matters more than the pace"
+            what = "finishing the session: every rep and the full distance before pace"
         elif "firstrep" in f:
             what = "the opening rep: run the first one at the pace of the last"
         elif "quick" in f:
-            what = ("the effort all the way through: stay under the top of the target on the hills and late in the run too" if steady
-                    else "the middle of the range: every rep there, with no credit for going quicker")
+            what = ("the effort all the way through: under the top of the target, hills and late on too" if steady
+                    else "the middle of the range, every rep")
         elif "slow" in f:
             what = ("running by effort when it is like this, and letting the pace follow" if self.parts.get("conditions")
                     else "the slow end of the range: reach it and hold it, rep after rep" if not steady
                     else "a little more rhythm: bring the pace up to the slow end of its range")
         elif len(reps) >= 3 and reps[0]["pace"] - reps[-1]["pace"] >= QUICK_FIRST_S:
-            what = "nothing to fix. The finish was the strong part: build through the reps the same way next time"
+            what = "nothing to fix. The finish was the strong part: build through the reps the same way"
         elif "drift" in f or "hrrise" in f:
-            what = ("the last third: when the heart rate climbs, keep the effort level and let the pace give a little" if steady
-                    else "the last rep: the same pace with relaxed shoulders and quick, light steps as the heart rate climbs")
+            what = ("the last third: hold the effort as heart rate climbs, and let the pace give a little" if steady
+                    else "the last rep: the same pace, staying relaxed as heart rate climbs")
         elif len(self.run_parts) >= 2:
-            what = "nothing to fix. The change of pace is the thing to repeat: the same shift into the last part next time"
+            what = "nothing to fix. Repeat the change of pace into the last part"
         else:
-            what = "nothing to fix. Repeat it as it was, and take the freshness into the next harder session"
+            what = "nothing to fix. Repeat it as it was, ready for the next harder session"
         return f"What to work on (by rule): {what}."
 
     def _low_readiness(self) -> bool:
@@ -1529,7 +1529,7 @@ RUN_REVIEW_PROMPT = """The message above is a run review. Daash has already read
 Write it the way a good coach talks to a runner after a session, not as a report. This reply replaces the short-answer rule above. It has exactly this shape, in plain text with no headings and no bold:
 Line 1: exactly one sentence, under 35 words, with one full stop at its very end and none before. Join the verdict and the reason with a comma: the verdict in two or three words, then why it matters in this phase of the plan (name the phase; near the race, the weeks or days to go). Anything more goes in the bullets, never a second sentence on line 1. Take the verdict from the block's "Verdict basis" and "What the numbers show" lines: inside its targets is "Spot on" or "Solid and steady"; over what the session asked (quicker than its range, heart rate over its cap, a quick opening rep) is "A touch quick", never "Spot on"; not completed is "Cut short" or "Missed". "Slightly hot" is only for notable conditions in the block, never for an effort overrun in mild weather.
 Then two or three lines that each start with "- ". Each one says what something means, in words, and agrees with "What the numbers show" (if the first rep was quicker than the last, don't say the effort stayed level). Cover: what the pace and heart rate say about fitness and fatigue, as observations; the day's conditions when they were notable, as conditions; and one pattern against the last similar sessions (a quick first rep, heart rate climbing, the same pace at fewer beats), in words ("a few seconds quicker", "a few beats lower", "steadier than the last two"). A pattern that is new against those sessions is "worth watching"; never call a rise "normal" or "common", and don't reassure about the body.
-One thing to work on: the block's "What to work on" line, said to the runner in your own words as one cue for the next session like this one. Where it says there is nothing to fix, say that, then what to repeat. When the block has a goal race, say what the cue does for that race, by name (not its pace or time).
+One thing to work on: the block's "What to work on" line in your own words, as one cue for the next session like this one (or that nothing needs fixing, and what to repeat), and what it does for the goal race, if there is one, by name.
 What's next: the next sessions by day and kind only, then whether the plan stands. It stands when the run went to plan. When the session was cut short or missed, the runner's feel was hard or very hard, or the block shows low readiness or a strained load, say what you would ease or swap; if Daash's checked list below has that change, propose it (one at most), else say it as a suggestion. Say readiness as an observation ("readiness was low today"), not as the reason for anything.
 
 The number rule matters most. The whole reply may hold at most five numbers: count every time, pace, heart rate, distance, date and count of days or weeks (the race's name does not count). Most of the reply should have none. Use a number only where it proves the point you just made, once, never as a list, never a range, never a column of paces or heart rates. A bullet with no number at all is usually the best one. "What's next" and "One thing to work on" carry no distances, dates or paces. If a line would only repeat figures from the block, say what they mean instead.
@@ -1543,5 +1543,5 @@ The shape. Square brackets are placeholders to fill from this run's block; no wo
 - [what the effort and heart rate mean for fitness or fatigue, agreeing with the block]
 - [the conditions, only when the block calls them notable]
 - [one pattern against the last similar sessions, in words]
-One thing to work on: [the block's "What to work on", in your own words, and what it does for the named race if there is one].
+One thing to work on: [the block's "What to work on", tied to the named race].
 What's next: [the next sessions by day and kind]. [The plan stands, or: I would ease something, as a suggestion, and offer to propose it.]"""
