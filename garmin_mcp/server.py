@@ -3817,7 +3817,7 @@ def app_link(route: str, source: str | None = None, week: str | None = None,
 # as it asks for a fresh link when it's tapped (card_app_link).
 CHAT_LINK_SOURCES = ("chat", "chat_offer", "first_push", "reminder", "app_line")
 # The screens and sources app_link_issued may name: anything else is "other".
-LINK_ROUTES = ("today", "plan", "session", "run", "coach", "build")
+LINK_ROUTES = ("today", "plan", "progress", "session", "run", "coach", "build")
 LINK_SOURCES = (*CHAT_LINK_SOURCES, "card", "weekly_email", "welcome_email", "fresh_email")
 
 
@@ -3837,7 +3837,7 @@ def link_issued(source: str | None, route: str, person: str | None, tool: str | 
 # (MCP Apps visibility "app"; ChatGPT's private), and opens what it gives; if the
 # chat app won't run it, the card opens the link it was drawn with.
 CARD_LINK_TOOL = "card_app_link"
-_CARD_LINK_ROUTE = re.compile(r"(?:plan|today|coach|run/\d{1,20}|session/\d{4}-\d{2}-\d{2})")
+_CARD_LINK_ROUTE = re.compile(r"(?:plan|progress|today|coach|run/\d{1,20}|session/\d{4}-\d{2}-\d{2})")
 _CARD_LINK_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 _CARD_LINK_SOURCE = re.compile(r"[a-z_]{1,24}")
 CARD_LINK_META = {"ui": {"visibility": ["app"]}, "openai/widgetAccessible": True, "openai/visibility": "private"}

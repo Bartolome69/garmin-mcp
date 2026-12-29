@@ -1,5 +1,6 @@
-// Goal confidence on the web app: the server's score, estimate, factors, next step and how-it-works,
-// drawn on #/confidence. Words come from the answer; the screen does not invent a probability.
+// Goal confidence on the web app, drawn on #/confidence from the server's answer for made-up runners
+// (tests/fixtures/confidence.json, written by scripts/confidence_eval.py --fixtures). Words come from the
+// answer; the screen doesn't invent a probability. Both themes, the order of the screen, and changing the goal.
 // Run: node tests/app_confidence_test.js  (needs playwright and Chromium; SHOTS=dir to save screenshots)
 
 const fs = require("fs");
@@ -7,6 +8,9 @@ const path = require("path");
 const { chromium } = require("playwright");
 
 const DIR = path.join(__dirname, "..", "garmin_mcp", "app");
+const SAID = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "confidence.json"), "utf8"));
+// An answer from before the rebuild: accounts the new one isn't on for yet (garmin_mcp/confidence_switch.py).
+const SAID_V1 = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "confidence_v1.json"), "utf8"));
 const SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".webmanifest": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
 let failed = 0;
@@ -15,41 +19,23 @@ function check(name, ok, detail) {
   if (!ok) failed += 1;
 }
 
-const OK = {
-  state: "ok",
-  race: { name: "City Marathon", date: "2027-04-18", date_said: "18 Apr", km: 42.195, distance: "Marathon", target: "3:10", target_seconds: 11400 },
-  score: 82, score_said: "82", band: "on_track", band_said: "On track",
-  headline: "Training supports your 3:10 goal for City Marathon.",
-  honest: "This is a readiness score from your recent training, not a chance of hitting the time.",
-  estimate: { seconds: 11280, low: 10940, high: 11620, said: "3:08", range_said: "3:02–3:13" },
-  garmin: { seconds: 11460, said: "3:11", line: "Garmin's own prediction is 3:11. Daash uses it only as a light check." },
-  factors: [
-    { key: "pace", title: "Race pace", tone: "good", line: "Recent efforts convert to about 3:08, inside your 3:10 target.", score: 86 },
-    { key: "endurance", title: "Endurance", tone: "good", line: "Longest recent run 32 km, enough for this race's long-run need of about 30 km.", score: 100 },
-    { key: "volume", title: "Volume", tone: "good", line: "About 62 km a week lately. This race usually wants around 55 km a week.", score: 100 },
-  ],
-  next_step: "Keep the next long run and quality session as planned.",
-  how: "Daash reads your recent races and hard efforts, weekly volume, longest runs, whether planned sessions got done, pace at a given heart rate, and how those have moved.",
-  finish_only: false, set_target: null,
-};
-
-const SPARSE = {
-  state: "insufficient",
-  race: OK.race,
-  score: null, score_said: null, band: "insufficient", band_said: "Not enough data yet",
-  headline: "There isn't enough recent training yet to judge this goal.",
-  honest: OK.honest, estimate: null, garmin: null, factors: [],
-  next_step: "Log a few more weeks of runs. Missing days are not treated as poor training.",
-  how: OK.how, finish_only: false, set_target: null,
-};
-
-async function open(browser, answer, viewport = { width: 390, height: 844 }) {
-  const ctx = await browser.newContext({ viewport, serviceWorkers: "block", colorScheme: "dark", deviceScaleFactor: 2 });
+async function open(browser, answer, { theme = "dark", target, feel } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", colorScheme: theme, deviceScaleFactor: 2 });
   await ctx.addInitScript(() => { localStorage.setItem("daash.access", "x"); localStorage.setItem("daash.refresh", "y"); });
+  const sent = [], serve = { answer };
   await ctx.route("**/*", (r) => {
     const u = new URL(r.request().url());
     if (u.hostname !== "localhost") return r.fulfill({ status: 200, body: "" });
-    if (u.pathname === "/app/api/confidence") return r.fulfill({ json: answer });
+    if (u.pathname === "/app/api/confidence/target") {
+      const body = r.request().postDataJSON();
+      sent.push(body);
+      return target(body, r);
+    }
+    if (u.pathname === "/app/api/confidence/feel") {
+      sent.push(r.request().postDataJSON());
+      return feel(sent.at(-1), r);
+    }
+    if (u.pathname === "/app/api/confidence") return r.fulfill(serve.answer.error ? { status: 502, json: serve.answer } : { json: serve.answer });
     if (u.pathname === "/app/api/event") return r.fulfill({ json: { ok: true } });
     if (u.pathname === "/app/api/features") return r.fulfill({ json: { chat: false } });
     if (u.pathname.startsWith("/app/api/")) return r.fulfill({ json: { error: "not in this test" } });
@@ -61,52 +47,123 @@ async function open(browser, answer, viewport = { width: 390, height: 844 }) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("http://localhost/app/#/confidence?from=plan");
-  await page.waitForSelector("h1.headline");
-  await page.waitForTimeout(300);
-  return { ctx, page, errors };
+  await page.waitForSelector(answer.error ? "#screen button" : "h1.headline");
+  await page.waitForTimeout(250);
+  return { ctx, page, errors, sent, serve };
 }
+
+// Contrast of each label and meta line against what's behind it.
+const contrast = () => {
+  const rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number);
+  const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const behind = (el) => { for (let e = el; e; e = e.parentElement) { const c = rgb(getComputedStyle(e).backgroundColor); if (c.length === 3 || c[3] > 0.99) return c; } return [255, 255, 255]; };
+  return Math.min(...[...document.querySelectorAll(".conf-label, .conf-band, #screen .meta")].map((el) => {
+    const a = lum(rgb(getComputedStyle(el).color)), b = lum(behind(el));
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  }));
+};
 
 (async () => {
   const browser = await chromium.launch();
   try {
-    console.log("a scored goal");
-    const p = await open(browser, OK);
-    const got = await p.page.evaluate(() => ({
-      head: document.querySelector("h1.headline")?.textContent,
-      score: document.querySelector(".conf-n")?.textContent,
-      band: document.querySelector(".conf-band")?.textContent,
-      honest: document.body.innerText.includes("not a chance"),
-      estimate: document.querySelector(".conf-est")?.textContent,
-      range: document.body.innerText.includes("3:02–3:13"),
-      factor: document.body.innerText.includes("Longest recent run 32 km"),
-      next: document.body.innerText.includes("Keep the next long run"),
-      how: document.querySelector(".conf-how")?.textContent || "",
-      chance: /\b\d+\s*% chance\b/i.test(document.body.innerText),
-      wide: document.documentElement.scrollWidth <= innerWidth,
-    }));
-    check("the headline, score and band are the server's", got.head === OK.headline && got.score === "82" && got.band === "On track", JSON.stringify(got));
-    check("the screen says the score is not a chance", got.honest && !got.chance, JSON.stringify(got));
-    check("the estimate range, a factor and the next step are shown", got.estimate === "3:08" && got.range && got.factor && got.next, JSON.stringify(got));
-    check("how it is calculated is on the page", got.how.includes("How this is calculated") && got.how.includes("recent races"), got.how.slice(0, 120));
-    check("the phone layout does not scroll sideways", got.wide);
-    check("no page errors", p.errors.length === 0, p.errors.join("; "));
-    if (SHOTS) {
-      fs.mkdirSync(SHOTS, { recursive: true });
-      await p.page.screenshot({ path: path.join(SHOTS, "confidence.png"), fullPage: true });
+    if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+    for (const [name, d] of Object.entries(SAID)) {
+      const p = await open(browser, d);
+      const got = await p.page.evaluate(() => ({ text: document.getElementById("screen").textContent.replace(/\s+/g, " "), h1: document.querySelector("h1").textContent,
+        wide: document.documentElement.scrollWidth <= innerWidth, labels: [...document.querySelectorAll(".conf-label:not([class*=conf-way])")].map((x) => x.textContent),
+        bars: document.querySelectorAll(".conf-bar > span").length, trend: !!document.querySelector(".conf-trend"),
+        ways: [...document.querySelectorAll("#conf-change .conf-label")].map((x) => x.textContent), change: !!document.querySelector("#conf-change"),
+        asks: !!document.querySelector("#conf-feel") }));
+      const squash = (t) => String(t).replace(/\s+/g, " ");
+      const words = [d.headline, d.band_said, ...d.actions.flatMap((a) => [a.text, a.why]), ...d.factors.map((f) => f.line), d.how, d.data_note, d.past_line,
+        d.set_target, d.result && d.result.line, d.gap && d.gap.line, d.estimate && d.estimate.range_said, d.trend && d.trend.line,
+        ...(d.change ? [d.change.line, d.change.score_line, d.change.week, ...d.change.reasons.flatMap((r) => [r.title, r.text])] : [])].filter(Boolean);
+      const missing = words.filter((w) => !got.text.includes(squash(w)));
+      check(`${name}: every sentence is the server's`, !missing.length, missing[0]);
+      check(`${name}: labels, bars and the trend match the answer`, got.labels.join() === d.factors.map((f) => f.label).join() && got.bars === d.factors.length && got.trend === !!d.trend);
+      check(`${name}: what changed this week is there when the server says so`, got.change === !!d.change
+        && got.ways.join() === (d.change ? d.change.reasons.map((r) => r.label).filter(Boolean) : []).join(), got.ways.join());
+      check(`${name}: asks if it feels right only where there's an estimate`, got.asks === !!(d.state === "ok" && d.estimate));
+      check(`${name}: no "undefined", no chance, no sideways scroll, no errors`, !/undefined|null|NaN|% chance/.test(got.text) && got.wide && !p.errors.length, p.errors[0] || got.text.match(/.{30}(undefined|null|NaN).{10}/));
+      if (d.race) check(`${name}: the race is named at the top`, got.h1 === d.race.name, got.h1);
+      if (SHOTS) await p.page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
+      await p.ctx.close();
     }
+
+    console.log("the order, and both themes");
+    for (const theme of ["dark", "light"]) {
+      const p = await open(browser, SAID["marathon-330"], { theme });
+      const at = await p.page.evaluate(() => [".conf-times", "#conf-feel", "#conf-change", ".conf-actions", ".conf-bar", ".conf-trend", ".conf-how"].map((s) => document.querySelector(s).getBoundingClientRect().top));
+      check(`${theme}: estimate and goal, does it feel right, what changed, actions, factors, trend, how`, at.every((y, i) => !i || y > at[i - 1]), at.join());
+      const least = await p.page.evaluate(contrast);
+      check(`${theme}: every label and line reads at 4.5:1`, least >= 4.5, least);
+      if (SHOTS && theme === "light") await p.page.screenshot({ path: path.join(SHOTS, "marathon-330-light.png"), fullPage: true });
+      await p.ctx.close();
+    }
+
+    console.log("changing the goal");
+    const p = await open(browser, SAID["marathon-330"], { target: (body, r) => body.target === "soon"
+      ? r.fulfill({ status: 400, json: { error: "Write the target as a finish time like 1:21." } })
+      : r.fulfill({ json: body.target === "finish" ? SAID["beginner-finish"] : SAID["conservative-goal"] }) });
+    await p.page.click("#conf-target");
+    check("the sheet starts from the goal there is, ready to type", await p.page.evaluate(() => document.activeElement.id === "conf-time" && document.activeElement.value === "3:30"));
+    if (SHOTS) await p.page.screenshot({ path: path.join(SHOTS, "target-sheet.png") });
+    await p.page.fill("#conf-time", "soon");
+    await p.page.press("#conf-time", "Enter");
+    await p.page.waitForFunction(() => document.getElementById("conf-said").textContent);
+    check("a time that can't be read says so and stays open", (await p.page.textContent("#conf-said")).includes("finish time"));
+    await p.page.fill("#conf-time", "3:15");
+    p.serve.answer = SAID["conservative-goal"];
+    await p.page.press("#conf-time", "Enter");
+    await p.page.waitForFunction((h) => document.getElementById("screen").textContent.includes(h), SAID["conservative-goal"].headline);
+    check("the new answer is drawn at once", p.sent.at(-1).target === "3:15" && !(await p.page.$("#scrim")));
+    await p.page.click("#conf-target");
+    await p.page.click("#conf-finish");
+    await p.page.waitForFunction((h) => document.getElementById("screen").textContent.includes(h), SAID["beginner-finish"].headline);
+    check("just finishing is one tap", p.sent.at(-1).target === "finish");
+    check("no page errors", !p.errors.length, p.errors.join("; "));
     await p.ctx.close();
 
-    console.log("not enough data");
-    const s = await open(browser, SPARSE);
-    const sparse = await s.page.evaluate(() => ({
-      band: document.querySelector(".conf-band")?.textContent,
-      score: document.querySelector(".conf-n"),
-      next: document.body.innerText.includes("Missing days are not treated as poor training"),
-    }));
-    check("sparse data shows no score", sparse.band === "Not enough data yet" && !sparse.score, JSON.stringify(sparse));
-    check("sparse data says missing days are not poor training", sparse.next);
-    if (SHOTS) await s.page.screenshot({ path: path.join(SHOTS, "confidence-sparse.png"), fullPage: true });
-    await s.ctx.close();
+    console.log("does it feel right");
+    const q = SAID["marathon-330"].feel;
+    const w = await open(browser, SAID["marathon-330"], { feel: (body, r) => body.why === "x"
+      ? r.fulfill({ status: 400, json: { error: "Keep it to 280 characters." } })
+      : r.fulfill({ json: { feel: { ...q, said: body.answer, why: body.why || null } } }) });
+    check("no reason is asked for before an answer", !(await w.page.$("#conf-why")));
+    await w.page.click('[data-conf-feel="too_fast"]');
+    await w.page.waitForSelector("#conf-why");
+    check("one tap is kept", w.sent.length === 1 && w.sent[0].answer === "too_fast" && w.sent[0].why === ""
+      && await w.page.getAttribute('[data-conf-feel="too_fast"]', "aria-checked") === "true", JSON.stringify(w.sent));
+    await w.page.fill("#conf-why", "x");
+    await w.page.press("#conf-why", "Enter");
+    await w.page.waitForFunction(() => document.getElementById("conf-feel-said").textContent);
+    check("what the server refuses is said, and the words stay", (await w.page.inputValue("#conf-why")) === "x");
+    await w.page.fill("#conf-why", 'Hilly "course" <b>');
+    await w.page.click("#conf-why-form button");
+    await w.page.waitForFunction(() => document.getElementById("conf-feel-said").textContent === "");
+    check("a reason goes with the answer, as text", w.sent.at(-1).why === 'Hilly "course" <b>' && (await w.page.inputValue("#conf-why")) === 'Hilly "course" <b>' && !w.errors.length);
+    if (SHOTS) await w.page.waitForTimeout(400);   // the card is drawn again once it's kept
+    if (SHOTS) await w.page.locator("#conf-feel").screenshot({ path: path.join(SHOTS, "feel-said.png") });
+    await w.ctx.close();
+
+    console.log("an account the new one isn't on for");
+    for (const theme of ["dark", "light"]) {
+      const v = await open(browser, SAID_V1, { theme });
+      const got = await v.page.evaluate(() => ({ text: document.getElementById("screen").textContent.replace(/\s+/g, " "), h1: document.querySelector("h1").textContent,
+        wide: document.documentElement.scrollWidth <= innerWidth, fresh: !!document.querySelector("#conf-target, #conf-feel, #conf-change, .conf-trend, .conf-bar"),
+        score: getComputedStyle(document.querySelector(".confv1-n")).fontSize, dots: document.querySelectorAll(".confv1-dot").length }));
+      const lost = [SAID_V1.headline, SAID_V1.honest, SAID_V1.estimate.range_said, SAID_V1.next_step, SAID_V1.set_target, SAID_V1.how, ...SAID_V1.factors.map((x) => x.line)].filter((x) => !got.text.includes(x));
+      check(`${theme}: the screen is the one they had`, !lost.length && got.h1 === SAID_V1.headline && got.score === "44px" && got.dots === SAID_V1.factors.length, lost[0] || JSON.stringify(got));
+      check(`${theme}: with nothing of the new one, and no errors`, !got.fresh && got.wide && !/undefined|null|NaN/.test(got.text) && !v.errors.length, v.errors[0]);
+      if (SHOTS) await v.page.screenshot({ path: path.join(SHOTS, `v1-${theme}.png`), fullPage: true });
+      await v.ctx.close();
+    }
+
+    console.log("a failed read");
+    const f = await open(browser, { error: "Couldn't load your training just now. Try again in a moment.", state: "error" });
+    const text = await f.page.textContent("#screen");
+    check("says so and offers to try again, not an empty goal", /Couldn't load your training/.test(text) && /try again/i.test(text) && !/goal race/i.test(text), text);
+    await f.ctx.close();
   } finally {
     await browser.close();
   }

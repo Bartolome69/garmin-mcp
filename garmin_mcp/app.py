@@ -2292,7 +2292,7 @@ async def you_payload() -> dict[str, Any]:
         ("Crew", [
             row(member["crew"], f"{member['people']} people", href="#/crew",
                 sub="They see days and times of your easy and long runs. Never pace, heart rate or routes.")
-            if member else row("Not in a crew", "Start one", href="#/crew", tone="red"),
+            if member else row("Crew", sub="Run with friends nearby", href="#/crew"),
         ]),
         ("Your data", [
             row("Past runs", "Add from Garmin", href=history,
@@ -3018,6 +3018,11 @@ PWA_EVENTS: dict[str, dict[str, Any]] = {
     "race_result_viewed": {"beat_goal": bool, "has_goal": bool},
     # Dec 23: a planned run was opened, and which purpose it showed (purpose.py), or none. A word from its list.
     "run_purpose_seen": {"kind": PURPOSE_LABELS},
+    # Dec 29: Progress was drawn (`shown`), or one of its Fitness tabs opened (`fitness_tab`): the sections it had,
+    # each a yes or no, and the tab as one of three words. Never a pace, a heart rate, a distance or a race's name.
+    "progress_seen": {"action": ("shown", "fitness_tab"), "tab": ("easy", "quality", "long"),
+                      **{f"has_{s}": bool for s in ("confidence", "estimate", "plan", "tiles", "recap", "volume", "fitness",
+                                                    "strength", "training", "records", "coming")}},
     # Dec 7: backing Daash. The You row's sheet opened, and a tap on either option; known words only.
     "support_prompt_shown": {"placement": ("you",)},
     "support_link_clicked": {"type": ("beer", "monthly"), "placement": ("you", "watch_send")},
@@ -3055,9 +3060,9 @@ NATIVE_BEFORE_SIGNIN = ("native_first_open", "native_signin_started", "native_si
 # These two say they came from the app, as the chat's say "chat".
 SUPPORT_EVENTS = ("support_prompt_shown", "support_link_clicked")
 # These also carry where it came from and the person's language (never anything they wrote).
-PLATFORM_EVENTS = ("app_opened", "coach_opened", "race_result_viewed", "run_purpose_seen", "you_row_tapped")
+PLATFORM_EVENTS = ("app_opened", "coach_opened", "race_result_viewed", "run_purpose_seen", "you_row_tapped", "progress_seen")
 # The screens a view can name: the app's own GET routes.
-APP_SCREENS = {"today", "session", "run", "plan", "crew", "you", "build", "confidence"}
+APP_SCREENS = {"today", "session", "run", "plan", "progress", "crew", "you", "build", "confidence"}
 
 
 def _track(event: str, properties: Mapping[str, Any] | None = None, user_token: str | None = None,
@@ -3254,7 +3259,7 @@ def _safe(handler):
 
 
 # The app's own files, fetched by their build's address (sw.js keeps the same ones on the phone).
-BUILD_FILES = ("app.js", "app.css", "strength.js", "strength-core.js")
+BUILD_FILES = ("app.js", "app.css", "strength.js", "strength-core.js", "progress.js", "progress-core.js")
 
 
 def _build() -> str:
@@ -3402,7 +3407,60 @@ async def api_confidence(request: Request) -> Response:
     from . import clock, goal_confidence
 
     await server_mod.one_screen()
-    return _json(await goal_confidence.payload(clock.today()))
+    answer = await goal_confidence.payload(clock.today())
+    if request.headers.get("x-daash-ahead") != "1":
+        await store.store_async(goal_confidence.note_view, answer)
+    return _json(answer)
+
+
+@mcp.custom_route(API_PREFIX + "confidence/target", methods=["POST"])
+@_safe
+async def api_confidence_target(request: Request) -> Response:
+    """The runner's target for their goal race, set on the confidence screen: a time, "finish", or nothing to clear it."""
+    from . import clock, coach_memory, goal_confidence
+
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict) or not isinstance(body.get("target"), (str, type(None))):
+        return _json({"error": "Write a finish time."}, 400)
+    await server_mod.one_screen()
+    try:
+        return _json(await goal_confidence.set_target((body["target"] or "")[:40] if "target" in body else None, clock.today()))
+    except coach_memory.NoteError as exc:
+        return _json({"error": str(exc)}, 400)
+
+
+@mcp.custom_route(API_PREFIX + "confidence/feel", methods=["POST"])
+@_safe
+async def api_confidence_feel(request: Request) -> Response:
+    """Whether the estimate feels right: {answer: too_fast|about_right|too_slow, why}. Kept, never counted in analytics."""
+    from . import clock, confidence_feel, goal_confidence
+
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    body = body if isinstance(body, dict) else {}
+    try:
+        return _json(await goal_confidence.save_feel(body.get("answer"), body.get("why"), clock.today()))
+    except confidence_feel.FeelError as exc:
+        return _json({"error": str(exc)}, 400)
+
+
+@mcp.custom_route(API_PREFIX + "progress", methods=["GET"])
+@_safe
+async def api_progress(request: Request) -> Response:
+    """Progress, the native app's own answer: its model, bundled (app/progress-core.js), draws both."""
+    from . import clock, native, progress_screen
+
+    @native._typed
+    async def read(_: Request) -> Response:
+        await server_mod.one_screen()
+        return progress_screen.answer(await progress_screen.payload(clock.today()))
+
+    return await read(request)
 
 
 @mcp.custom_route(API_PREFIX + "crew", methods=["GET"])

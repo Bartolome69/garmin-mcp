@@ -5,8 +5,8 @@ name: Deploy hosted server
 # run `flyctl deploy` by hand — and a forgotten deploy looks exactly like a
 # change that did not work.
 #
-# Everything lives on main, hosted server included. Every push to main runs
-# the tests. Deploying is a deliberate step: run this workflow by hand
+# Everything lives on main, hosted server included. Every pull request that
+# touches the server, and every push to main, runs the tests. Deploying is a deliberate step: run this workflow by hand
 # (Actions -> Deploy hosted server -> Run workflow, on main), and only if the
 # tests pass is the image built and rolled out. A merge never reaches the
 # people using the connector without somebody choosing to ship it.
@@ -21,6 +21,19 @@ on:
     branches: [main]
     # Documentation and local-install scripts change often and cannot affect
     # what the server runs. Deploying for them would just add noise and risk.
+    paths:
+      - "garmin_mcp/**"
+      - "tests/**"
+      - "docs/share/**"
+      - "Dockerfile"
+      - "litestream.yml"
+      - "scripts/start.sh"
+      - "fly.toml"
+      - "requirements-hosted.txt"
+      - ".github/workflows/deploy-hosted.yml"
+  # Dec 29: until now the whole suite first ran after a merge, so a broken test was only found on main.
+  # The same paths as above.
+  pull_request:
     paths:
       - "garmin_mcp/**"
       - "tests/**"
@@ -52,6 +65,11 @@ env:
 jobs:
   test:
     name: Test
+    # On a pull request a failure still shows as a red Test check, but the run itself doesn't count as
+    # failed, so GitHub sends no failure email for work in progress. On main and in a deploy it does.
+    continue-on-error: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
     runs-on: ubuntu-24.04  # Nov 10: ubuntu-latest became 26.04, where Playwright has no Chromium yet
     steps:
       - uses: actions/checkout@v4
@@ -250,8 +268,15 @@ jobs:
           python scripts/domain_fixtures.py --check
           python tests/purpose_test.py
           python tests/goal_confidence_test.py
+          python tests/confidence_history_test.py
+          python tests/confidence_change_test.py
+          python tests/goal_confidence_v1_test.py
+          python tests/confidence_switch_test.py
           python tests/native_api_test.py
           python tests/native_week_extras_test.py
+          # Dec 29: Progress, one answer for both apps; the made-up runners its web and native tests draw are up to date.
+          python tests/progress_screen_test.py
+          python scripts/progress_fixture.py --check
           python tests/strength_log_test.py
           # The strength logger's exercise search is the list garminconnect ships.
           python scripts/strength_catalogue.py --check
@@ -285,6 +310,8 @@ jobs:
           # Dec 28: the strength logger, from Start to saved, offline, on two devices and signing out.
           node tests/app_strength_test.js
           node tests/app_confidence_test.js
+          # Dec 29: Progress on the web, drawn from the server's own answers, and Crew as a page of You.
+          node tests/app_progress_test.js
           node tests/app_plan_start_test.js
           node tests/app_run_extra_test.js
           node tests/app_run_strides_test.js

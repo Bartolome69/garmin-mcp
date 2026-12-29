@@ -192,7 +192,7 @@
       The other sends you to Garmin&rsquo;s own sign-in page, and Daash never
       sees the password. Here is what each one keeps, and how to delete it.
     </p>
-    <p class="stamp">Last updated 18 November 2026</p>
+    <p class="stamp">Last updated 29 December 2026</p>
 
     <dl class="facts">
       <div><dt>Password</dt><dd>Never stored, anywhere</dd></div>
@@ -303,16 +303,35 @@
         Coach, kept for 90 days and then deleted, and deleted at once if you delete
         your account. They are not sent to PostHog.</span>
       </li>
+      <li>
+        <span><strong>If you open Goal confidence in the Daash app</strong>: one
+        estimate a week for your goal race (the time and its range, the
+        readiness score, your goal, and the race&rsquo;s date and distance), for up to
+        26 weeks, so it can show how the estimate moves. And, for up to four of
+        your own earlier races over the same distance, a short summary of the
+        training before each: its date, distance and finish time, the average and biggest
+        week, the longest run and how many weeks you ran. They are worked out
+        from your training, kept encrypted, used only for your own
+        estimate, and deleted with your account.</span>
+      </li>
+      <li>
+        <span><strong>If you answer &ldquo;Does this estimate feel right?&rdquo;</strong>:
+        your answer, your reason if you write one, the day, and the estimate it was
+        about. They are read by me to improve how estimates are worked
+        out, kept encrypted, never sent to PostHog, and deleted with your
+        account. Only your last 12 answers are kept.</span>
+      </li>
     </ul>
     <div class="stack">
       <p class="small">
-        Nothing from Garmin is stored for a password connection: no activities,
+        Beyond the few Goal confidence figures above, nothing from Garmin is
+        stored for a password connection: no activities,
         no heart rate, no sleep, no location. Each question fetches from Garmin
         fresh and the answer is gone when the request ends. The one exception
         is speed: your scheduled workouts and workout list are held in memory
         for up to ten minutes, so a chat about your plan doesn&rsquo;t refetch
         them every turn, and are dropped whenever a change is made through
-        Daash. Nothing of that is written to disk, so there is no copy of that
+        Daash. Nothing of that is written to disk, so there is no copy of your
         training history on this server to leak, subpoena or lose. A connection
         made on Garmin&rsquo;s own page does keep summaries, described below.
         Joining a Daash crew keeps the days and distances described below.

@@ -281,7 +281,7 @@ the crew's page link, or its invite code when the link is off.
 
 ## Desktop, 1024px and wider
 
-- A top bar replaces the tabs: the wordmark, Today, Plan, Crew and You, Ask
+- A top bar replaces the tabs: the wordmark, Today, Plan, Progress and You, Ask
   Claude (or ChatGPT) about this week, and your initial.
 - **Today** is last week, this week and next as a calendar, from the same
   `get_plan` answer (`calendar` on `/app/api/today`), with the phone's cards
@@ -294,6 +294,8 @@ the crew's page link, or its invite code when the link is off.
   the cross or Esc, and never leaves the calendar. A run shows planned and
   run beside the splits, open. An edit made in the panel shows on the
   calendar at once.
+- **Progress** is two columns: goal confidence, the plan, the tiles and weekly
+  volume on the left; fitness, strength, load and records on the right.
 - **Crew** is two columns: the matches and the invite on the left, the
   view-only calendar on the right with each person's initial and an AM, PM,
   EVE key.
@@ -327,6 +329,19 @@ the crew's page link, or its invite code when the link is off.
   can't happen.
 - Crew's grid places a Daash member's run at their usual time of day for
   weekdays or weekends; a run with no usual time fills all three slots.
+
+## Progress
+
+- `GET /app/api/progress` (web) and `GET /app/api/v1/progress` (native) are one answer, from `progress_screen.payload()`: the native
+  plan payload with its `progress` extras, and the last 12 weeks of runs. It uses summaries and laps already kept. Laps
+  missing for the last 10 hard and long runs are read behind the answer (`read_laps`), each once, for accounts whose laps are kept;
+  `reading` counts them, and both apps ask again a few times until it is gone. A section with too little behind it is left out, and one that fails doesn't take the rest with it.
+- What there isn't enough for yet is listed under "Still to come" with how close it is (`coming()`), and a section the runner's
+  own running won't fill isn't promised.
+- Every calculation, headline and spoken chart is the native app's (`mobile/src/features/progress`), bundled into `progress-core.js`
+  by `npm run progress:web` in `mobile/`. Run it after changing those files; CI fails when it is behind. `progress.js` only draws.
+- `tests/fixtures/progress_answers.json` holds the server's answers for four made-up runners, made by `scripts/progress_fixture.py`.
+- Crew has no tab: `#/crew` is a page of You.
 
 ## The strength logger (Dec 28)
 
@@ -898,3 +913,27 @@ an Open in Daash style link, and, for the email sign-in, the code itself.
 `DEMO_RAN=1` shows today's session as run, for the analysis screen;
 `DEMO_READINESS=low` shows the low-readiness state; `DEMO_CREW=0` leaves the
 demo runner out of the demo crew.
+`DEMO_CONFIDENCE=taper` (any name in `tests/confidence_personas.py`) makes Goal
+confidence, and only it, a made-up runner's; `scripts/confidence_eval.py`
+prints the same runners as a report.
+
+## Goal confidence (Dec 29)
+
+`garmin_mcp/goal_confidence.py` answers it for both apps, with no model call:
+the web screen (`#/confidence`) and the native one draw the same fields in the
+same order. The training ranges and their sources are one table,
+`confidence_benchmarks.py`. `confidence_history.py` keeps one row a user
+(`confidence_notes`): a reading a week for the trend, and a short summary of
+earlier builds, looked up in the background at most now and then. Raise
+`ALGORITHM` when a change moves scores. Both apps' tests draw
+`tests/fixtures/confidence.json`. `confidence_change.py` says what changed this
+week: it scores last week again from the runs there were then, against today's
+goal, and names what moved. `confidence_feel.py` keeps whether an estimate felt
+right to the runner; run it as a module on the server to read the answers. After changing the engine's words or
+numbers, run `python scripts/confidence_eval.py --fixtures`.
+
+`confidence_switch.py` says who gets it. `DAASH_CONFIDENCE=test` (the default)
+is the accounts in `DAASH_PRO_TESTERS` only, whatever `DAASH_PRO` is; `on` is
+everyone; `off` is nobody. The rest keep the screen and score from before
+(`goal_confidence_v1.py`), with nothing kept or counted for them. The local
+server starts with it on: `DAASH_CONFIDENCE=off` shows the old one.

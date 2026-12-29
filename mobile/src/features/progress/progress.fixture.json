@@ -14,7 +14,7 @@
       "footnote": "Worked out from your best recent races (older ones count less), threshold and marathon-pace reps against heart rate, and the last 8 weeks of volume and long runs. Not a promise."
     },
     "bestSession": { "paceSeconds": 221, "title": "Intervals 5 × 1 km", "w": -1, "d": 2 },
-    "recap": { "text": "Training recap: 4 weeks, 172 km, 15 runs, longest 22 km." },
+    "recap": { "text": "172 km in 15 runs, longest 22 km." },
     "fitness": {
       "easy": { "hr": 142, "easyShare": 84, "paces": [352, 351, 349, 350, 347, 346, 344, 345, 342, 341, 340, 341] },
       "quality": { "kinds": [
@@ -25,11 +25,10 @@
       "long": { "drift": [3, 4, 6, 6] }
     },
     "records": [
-      { "title": "First intervals under 3:45 /km", "value": "3:41 /km", "w": -1, "d": 2 },
-      { "title": "Longest run since you connected", "value": "22.1 km", "w": -1, "d": 6 },
-      { "title": "Fastest 10 km inside a run", "value": "41:50", "w": -3, "d": 3 },
-      { "title": "First week over 45 km", "value": "46 km", "w": -2, "d": 6 },
-      { "title": "Fastest 5 km inside a run", "value": "19:58", "w": -5, "d": 3 }
+      { "title": "Longest run", "value": "22.1 km", "w": -1, "d": 6 },
+      { "title": "Biggest week", "value": "49 km", "w": -1, "d": 0, "week": true },
+      { "title": "Fastest 5K", "value": "19:58", "w": -5, "d": 3 },
+      { "title": "Fastest 10K", "value": "41:50", "w": -3, "d": 3 }
     ]
   },
   "first": {
@@ -46,7 +45,7 @@
       "footnote": "Worked out from the runs imported from Garmin Connect. It sharpens as your plan's sessions come in. Not a promise."
     },
     "bestSession": { "paceSeconds": 238, "title": "threshold reps", "w": -1, "d": 2 },
-    "recap": { "text": "Training recap: 4 weeks, 172 km, 15 runs, longest 22 km." },
+    "recap": { "text": "172 km in 15 runs, longest 22 km." },
     "fitness": {
       "easy": { "hr": 142, "easyShare": 84, "paces": [352, 351, 349, 350, 347, 346, 344, 345, 342, 341, 340, 341] },
       "quality": { "kinds": [
@@ -55,10 +54,10 @@
       ] }
     },
     "records": [
-      { "title": "Longest run since you connected", "value": "22.1 km", "w": -1, "d": 6 },
-      { "title": "Fastest 10 km inside a run", "value": "41:50", "w": -3, "d": 3 },
-      { "title": "Fastest half marathon", "value": "1:31:40", "w": -9, "d": 6 },
-      { "title": "Fastest 5 km inside a run", "value": "19:58", "w": -5, "d": 3 }
+      { "title": "Longest run", "value": "22.1 km", "w": -1, "d": 6 },
+      { "title": "Fastest 5K", "value": "19:58", "w": -5, "d": 3 },
+      { "title": "Fastest 10K", "value": "41:50", "w": -3, "d": 3 },
+      { "title": "Fastest half marathon", "value": "1:31:40", "w": -9, "d": 6 }
     ]
   }
 }

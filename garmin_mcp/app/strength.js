@@ -545,8 +545,8 @@ document.addEventListener("keydown", (ev) => {
 
 // -- a saved workout, and an exercise over time -------------------------------------------------------------------------
 
-const TABS = { today: ["#/today", "Today"], plan: ["#/plan", "Plan"] };
-const tabOf = (from) => (from === "plan" ? "plan" : "today");
+const TABS = { today: ["#/today", "Today"], plan: ["#/plan", "Plan"], progress: ["#/progress", "Progress"] };
+const tabOf = (from) => (from === "plan" || from === "progress" ? from : "today");
 const savedHref = (id, from) => `#/strength/workout/${encodeURIComponent(id)}?from=${tabOf(from)}`;
 const exHref = (key, from, w) => `#/strength/exercise?key=${encodeURIComponent(key)}&from=${tabOf(from)}${w ? `&w=${encodeURIComponent(w)}` : ""}`;
 
@@ -638,7 +638,7 @@ function chart(h) {
     <text x="${L}" y="${T - 6}">${C.shortDate(h.points[0].date)}</text><text x="${W - 2}" y="${T - 6}" text-anchor="end">${C.shortDate(h.points[n - 1].date)}</text></svg>`;
 }
 function historyHtml(key, from, w) {
-  const u = unit(), h = C.historyOf(S.saved, key), back = w ? backTo(savedHref(w, from), "Workout") : backTo("#/strength/exercises", "Exercises");
+  const u = unit(), h = C.historyOf(S.saved, key), back = w ? backTo(savedHref(w, from), "Workout") : backTo(`#/strength/exercises${tabOf(from) === "progress" ? "?from=progress" : ""}`, "Exercises");
   if (!h) return `${back}<p class="meta" style="font-size:15px">Nothing logged for this exercise yet.</p>`;
   const each = h.movement.load === "each" ? " each" : "", n = h.points.length;
   const top = h.counts === "weight" ? `Heaviest set, ${u}${each}` : h.counts === "time" ? "Longest set" : "Most reps in a set";
@@ -647,10 +647,10 @@ function historyHtml(key, from, w) {
     ${n > 1 ? `<div class="card st-card"><div class="section-head"><span class="kicker">${esc(top)}</span><span class="meta">${n} sessions</span></div>${chart(h)}</div>` : ""}
     <div class="card st-rows"><h2 class="kicker st-rows-t">By date${h.counts === "weight" ? `, ${u}${each} × reps` : ""}</h2>${h.sessions.map(({ workout, exercise }) => `<a class="st-row st-date" href="${esc(savedHref(workout.id, from))}"><span class="strong">${esc(C.dayDate(workout.date))}</span><span class="st-row-v">${esc(exercise.sets.map((s) => C.previousText(exercise, s, u)).join(" · "))}</span></a>`).join("")}</div>`;
 }
-function exercisesHtml() {
+function exercisesHtml(from) {
   const u = unit(), list = C.exercisesDone(S.saved);
-  return `${backTo(...TABS.plan)}<header class="stack-tight"><span class="kicker">Strength</span><h1 class="title-xl">Exercises</h1></header>
-    ${list.length ? `<div class="card st-rows">${list.map((x) => { const h = C.historyOf(S.saved, x.key); return `<a class="st-row" href="${esc(exHref(x.key, "plan"))}"><span class="grow"><span class="strong">${exName(x.movement)}</span>${h ? `<span class="st-sub">${esc(C.bestLine(h, u))}</span>` : ""}</span>${go()}</a>`; }).join("")}</div>`
+  return `${backTo(...TABS[from])}<header class="stack-tight"><span class="kicker">Strength</span><h1 class="title-xl">Exercises</h1></header>
+    ${list.length ? `<div class="card st-rows">${list.map((x) => { const h = C.historyOf(S.saved, x.key); return `<a class="st-row" href="${esc(exHref(x.key, from))}"><span class="grow"><span class="strong">${exName(x.movement)}</span>${h ? `<span class="st-sub">${esc(C.bestLine(h, u))}</span>` : ""}</span>${go()}</a>`; }).join("")}</div>`
       : `<p class="meta" style="font-size:15px">Exercises show here once you save a strength workout.</p>`}`;
 }
 
@@ -712,12 +712,17 @@ function session(d) {
 function card(d) {
   const w = d && d.week && d.week.current && d.week.days.length ? d.week : null;
   const weeks = w ? [{ start: w.days[0].date, days: w.days.map((day) => ({ date: day.date, sessions: day.sessions.filter((r) => r.colour === "strength" && r.schedule_id && r.state !== "skipped").map((r) => sessionOf({ ...r, date: day.date })) })) }] : [];
-  const vm = C.strengthCard(S.saved, { weeks }, H.today(), unit());
+  return cardHtml(C.strengthCard(S.saved, { weeks }, H.today(), unit()), "plan");
+}
+/** The same card on Progress, from the native app's plan, whose weeks are all there. */
+const progressCard = (plan) => cardHtml(C.strengthCard(S.saved, plan ? C.withLogged(plan, S.saved) : null, H.today(), unit()), "progress");
+
+function cardHtml(vm, from) {
   if (!vm) return "";
   return `<section class="card st-card st-strength" aria-label="Strength"><div class="section-head"><span class="kicker">Strength</span><span class="meta">Last 4 weeks</span></div><h2 class="st-q">${esc(vm.headline)}</h2>
     ${figures([{ label: "This week", value: vm.week }, { label: "Avg time", value: vm.avgMinutes ? `${vm.avgMinutes} min` : "–" }, { label: "Sets", value: String(vm.sets) }])}
-    <div class="st-recent"><h3 class="kicker">Recent workouts</h3>${vm.recent.map((x) => `<a class="st-row" href="${esc(savedHref(x.id, "plan"))}"><span class="grow"><span class="strong">${esc(x.title)}</span><span class="st-sub">${esc(C.savedLine(x))}</span></span>${go()}</a>`).join("")}
-      <a class="st-text left" href="#/strength/exercises">All exercises ${go(14)}</a></div></section>`;
+    <div class="st-recent"><h3 class="kicker">Recent workouts</h3>${vm.recent.map((x) => `<a class="st-row" href="${esc(savedHref(x.id, from))}"><span class="grow"><span class="strong">${esc(x.title)}</span><span class="st-sub">${esc(C.savedLine(x))}</span></span>${go()}</a>`).join("")}
+      <a class="st-text left" href="#/strength/exercises${from === "progress" ? "?from=progress" : ""}">All exercises ${go(14)}</a></div></section>`;
 }
 
 let opened = "";
@@ -810,7 +815,7 @@ const inPage = (html) => `<div class="st-page">${html}</div>`;
 function drawPage() {
   const { screen, id, params } = page, from = params.get("from"), w = id && S.saved.find((x) => x.id === id);
   if (screen === "edit" && w && draft && draft.w.id === id) { morph($("screen"), inPage(editHtml(from))); return; }
-  $("screen").innerHTML = inPage(screen === "exercises" ? exercisesHtml() : screen === "exercise" ? historyHtml(params.get("key") || "", from, params.get("w"))
+  $("screen").innerHTML = inPage(screen === "exercises" ? exercisesHtml(tabOf(params.get("from") || "plan")) : screen === "exercise" ? historyHtml(params.get("key") || "", from, params.get("w"))
     : w ? savedHtml(w, from) : `${backTo(...TABS[tabOf(from)])}<p class="meta" style="font-size:15px">This workout isn’t in your log any more.</p>`);
 }
 
@@ -861,7 +866,7 @@ export function route(screen, rest, params) {
   } else {
     at = null; inApp = true;
     showFull(false);
-    H.tabs(tabOf(what === "exercises" ? "plan" : params.get("from")));
+    H.tabs(tabOf(params.get("from") || (what === "exercises" ? "plan" : "")));
     page = { screen: what, id: id && decodeURIComponent(id), params };
     const w = page.id && S.saved.find((x) => x.id === page.id);
     draft = what === "edit" && w ? { w, title: w.title, minutes: String(Math.max(1, Math.round(w.clock / 60))) } : null;
@@ -1023,4 +1028,4 @@ export function start(core, host) {
   returnBar();
 }
 
-export const views = { today, session, card, settings, logged, loggedLine: (w) => C.loggedLine(w), savedHref, loggedHref, activity, logLink, newWorkout, onlyHere, reset, syncNow, signedOut };
+export const views = { today, session, card, progressCard, settings, logged, loggedLine: (w) => C.loggedLine(w), savedHref, loggedHref, activity, logLink, newWorkout, onlyHere, reset, syncNow, signedOut };

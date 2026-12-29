@@ -72,6 +72,9 @@ describe('Easy / hard', () => {
     const runs = weeks(4, (w) => week(w, [{ d: 1, km: 10, zones: null }, { d: 2, km: 10, zones: null, type: w % 2 ? 'tempo' : 'intervals' },
       { d: 4, km: 10, zones: null, type: w === 0 ? 'race' : 'easy' }, { d: 6, km: 18, zones: null, type: 'long' }]));
     expect(easyHard(runs, TODAY)).toEqual({ kind: 'sessions', perWeek: 1.5, weeks: [1, 1, 1, 2], note: 'No heart rate zones, so no 80 / 20 split' });
+    // Some runs have them (so the Easy tab can speak of this week's), too few to split four weeks by.
+    const few = runs.map((r, i) => (i === runs.length - 1 ? { ...r, zones: [600, 600, 0, 0, 0] } : r));
+    expect(easyHard(few, TODAY)).toMatchObject({ kind: 'sessions', note: 'Zones on too few runs for an 80 / 20 split' });
   });
   it('leaves the tile out with neither zones nor types', () => {
     const runs = weeks(4, steady).map(({ zones, type, ...r }) => r);

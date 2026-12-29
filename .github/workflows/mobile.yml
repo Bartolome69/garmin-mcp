@@ -20,6 +20,8 @@ on:
       - "mobile/**"
       - "garmin_mcp/app/app.css"
       - "garmin_mcp/app/strength-core.js"
+      - "garmin_mcp/app/progress-core.js"
+      - "tests/fixtures/progress_answers.json"
       - "scripts/build_tokens.py"
       - "tests/tokens_test.py"
       - ".github/workflows/mobile.yml"
@@ -31,6 +33,8 @@ on:
       - "mobile/**"
       - "garmin_mcp/app/app.css"
       - "garmin_mcp/app/strength-core.js"
+      - "garmin_mcp/app/progress-core.js"
+      - "tests/fixtures/progress_answers.json"
       - "scripts/build_tokens.py"
       - "tests/tokens_test.py"
       - ".github/workflows/mobile.yml"
@@ -68,6 +72,8 @@ jobs:
           npm run lint:colours
           # The web app's copy of the strength logger's rules is what these files make (npm run strength:web writes it).
           npm run strength:web -- --check
+          # And of Progress's calculations (npm run progress:web).
+          npm run progress:web -- --check
           npm run typecheck
           npx jest --ci
       - name: The race date in four time zones (UTC, London, Los Angeles, Auckland)

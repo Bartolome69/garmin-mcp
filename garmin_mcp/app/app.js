@@ -84,6 +84,7 @@ const ICON = {
   today: () => svg('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>', 20),
   plan: () => svg('<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>', 20),
   crew: () => svg('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>', 20),
+  progress: () => svg('<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/>', 20),
   you: () => svg('<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>', 20),
   chat: () => svg('<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>', 20),
 };
@@ -492,7 +493,8 @@ function warm() {
   if (warmed) return;
   warmed = true;
   const go = () => {
-    ["today", "plan", "crew", "you"].forEach((p) => { if (!inflight.has(p) && !cache.get(p)) fresh(p, true).catch(() => {}); });
+    // Not Progress: its first answer reads 12 weeks of runs and the whole plan, too much for a screen that may not be opened.
+    ["today", "plan", "you"].forEach((p) => { if (!inflight.has(p) && !cache.get(p)) fresh(p, true).catch(() => {}); });
     // And the next few sessions on screen, the ones most likely tapped.
     [...new Set([...document.querySelectorAll('#screen a[href^="#/session/"]')].map((a) => apiPathFor(a.getAttribute("href"))))]
       .filter((p) => p && !cache.get(p)).slice(0, 3).forEach((p) => fresh(p, true).catch(() => {}));
@@ -770,9 +772,10 @@ function topbar(current) {
     <a class="avatar small" href="#/you" aria-label="You">${esc(me.initial || "Y")}</a>`;
 }
 
+// Crew was one until Dec 29: it is a page of You now, and #/crew still opens it.
 // The tabs: Coach (the Chat pilot, named Coach from Nov 29) sits before You for the pilot's people only.
 function tabList() {
-  const list = [["today", "Today"], ["plan", "Plan"], ["crew", "Crew"], ["you", "You"]];
+  const list = [["today", "Today"], ["plan", "Plan"], ["progress", "Progress"], ["you", "You"]];
   if (CHAT) list.splice(3, 0, ["chat", "Coach"]);
   return list;
 }
@@ -3021,25 +3024,174 @@ const NEW_WORKOUT = `<button type="button" class="pill" data-new-workout>New wor
 
 // Goal confidence (garmin_mcp/goal_confidence.py): the server's readiness score, estimate, factors and next step.
 // The words are the server's. The score is not a chance of hitting the time, and the screen says so.
+// The estimate week by week: quicker is higher, the likely range behind it and the goal as a dashed line.
+// The sentence under it says the same, so the drawing itself is hidden from a screen reader.
+function confTrend(t, goal) {
+  const W = 320, H = 84, all = t.weeks.flatMap((w) => [w.low, w.high]).concat(goal ? [goal] : []);
+  const lo = Math.min(...all), hi = Math.max(...all), n = t.weeks.length - 1;
+  const x = (i) => 6 + (i / n) * (W - 12), y = (s) => 8 + ((s - lo) / (hi - lo || 1)) * (H - 16);
+  const at = (key) => t.weeks.map((w, i) => `${x(i).toFixed(1)},${y(w[key]).toFixed(1)}`);
+  const last = t.weeks[n];
+  return `<svg class="conf-trend" viewBox="0 0 ${W} ${H}" aria-hidden="true">
+    <polygon class="conf-band-area" points="${[...at("low"), ...at("high").reverse()].join(" ")}"/>
+    ${goal ? `<line class="conf-goal-line" x1="6" x2="${W - 6}" y1="${y(goal).toFixed(1)}" y2="${y(goal).toFixed(1)}"/>` : ""}
+    <polyline class="conf-line" points="${at("seconds").join(" ")}"/>
+    <circle class="conf-now" cx="${x(n).toFixed(1)}" cy="${y(last.seconds).toFixed(1)}" r="4"/></svg>`;
+}
+
+// Does this estimate feel right? A tap keeps the answer; why is asked after it, and is optional.
+function confFeel(f) {
+  if (!f) return "";
+  return `<section class="card pad stack feel" style="gap:12px" id="conf-feel" aria-labelledby="conf-feel-q"><span class="strong" id="conf-feel-q">${esc(f.question)}</span>
+      <div class="pills" role="radiogroup" aria-labelledby="conf-feel-q">${f.options.map((o) => `<button type="button" class="pill feel-level" role="radio" aria-checked="${o.key === f.said}" data-conf-feel="${esc(o.key)}">${esc(o.label)}</button>`).join("")}</div>
+      ${f.said ? `<form class="stack-8" id="conf-why-form"><label class="stack-tight"><span class="field-label">${esc(f.why_label)}</span>
+        <input class="field" id="conf-why" type="text" autocomplete="off" maxlength="${Number(f.why_max)}" value="${esc(f.why || "")}"/></label>
+        <button type="submit" class="pill">Save reason</button></form>` : ""}
+      <span class="meta conf-error" id="conf-feel-said" role="alert"></span>
+      <span class="meta">${esc(f.note)}</span></section>`;
+}
+
+function wireConfFeel(d) {
+  const box = $("conf-feel");
+  if (!box) return;
+  const save = async (answer, why, thanks) => {
+    const buttons = box.querySelectorAll("button");
+    $("conf-feel-said").textContent = "";
+    buttons.forEach((b) => { b.disabled = true; });
+    try {
+      const { feel } = await api("confidence/feel", { method: "POST", body: JSON.stringify({ answer, why }) });
+      d.feel = feel;
+      cache.put("confidence", d);
+      if (!box.isConnected) return;
+      box.outerHTML = confFeel(feel);
+      wireConfFeel(d);
+      const on = document.querySelector(`[data-conf-feel="${feel.said}"]`);
+      if (on) on.focus({ preventScroll: true });
+      toast(thanks);
+    } catch (e) {
+      if (e instanceof SignedOut) return route();
+      if (!box.isConnected) return;
+      $("conf-feel-said").textContent = e.message;
+      buttons.forEach((b) => { b.disabled = false; });
+    }
+  };
+  const why = () => ($("conf-why") ? $("conf-why").value.trim() : "");
+  box.querySelectorAll("[data-conf-feel]").forEach((b) => {
+    b.onclick = () => { if (b.dataset.confFeel !== d.feel.said) save(b.dataset.confFeel, why(), "Thanks, saved."); };
+  });
+  const form = $("conf-why-form");
+  if (form) form.onsubmit = (e) => { e.preventDefault(); save(d.feel.said, why(), "Thanks, reason saved."); };
+}
+
+// The way back from it: the screen it was opened from.
+const confidenceBack = (from) => ({ you: ["#/you", "You"], progress: ["#/progress", "Progress"] }[from] || ["#/plan", "Plan"]);
+
 function confidenceView(d, from) {
-  const back = from === "you" ? "#/you" : "#/plan";
-  const backWord = from === "you" ? "You" : "Plan";
+  const [back, backWord] = confidenceBack(from);
+  const race = d.race, e = d.estimate, goal = d.goal || {};
+  const left = !race || race.days_left < 0 ? "" : race.weeks_said === "today" ? "Today" : (race.weeks_said || "").replace(/^with /, "");
+  const head = `<a class="back" href="${back}">${ICON.left()}${backWord}</a>
+    <header class="stack-tight" style="gap:6px"><span class="kicker">Goal confidence</span>
+      <h1 class="headline">${esc(race ? race.name : d.headline)}</h1>
+      ${race ? `<span class="meta">${[race.distance, race.date_said, left].filter(Boolean).map(esc).join(" · ")}</span>` : ""}</header>`;
+  const change = d.can_target ? `<button type="button" class="pill" id="conf-target">${goal.status === "ok" ? "Change goal" : "Set a goal time"}</button>` : "";
+  const times = e || goal.said ? `<div class="conf-times">
+      ${e ? `<div class="stack-tight"><span class="meta">Estimate now</span><span class="conf-est">${esc(e.said)}</span></div>` : ""}
+      ${goal.said ? `<div class="stack-tight"><span class="meta">Your goal</span><span class="conf-est">${esc(goal.said)}</span></div>` : ""}</div>` : "";
+  const top = `<section class="card pad stack" style="gap:12px" aria-label="Where you are">
+      <div class="conf-score"><span class="conf-band ${esc(d.band)}">${esc(d.band_said)}</span>${d.score_said ? `<span class="meta">Readiness <span class="conf-n">${esc(d.score_said)}</span> of 100</span>` : ""}</div>
+      ${race ? `<span class="strong conf-head">${esc(d.headline)}</span>` : ""}
+      ${times}
+      ${d.gap ? `<span class="strong">${esc(d.gap.line)}</span>` : ""}
+      ${e ? `<span class="meta">Likely range ${esc(e.range_said)}. ${esc(e.from)}.</span>` : ""}
+      ${d.result ? `<span class="strong">${esc(d.result.line)}</span>` : ""}
+      ${[goal.note, d.set_target].filter((t, i, a) => t && a.indexOf(t) === i).map((t) => `<span class="meta">${esc(t)}</span>`).join("")}
+      ${d.data_note ? `<span class="meta">${esc(d.data_note)}</span>` : ""}
+      ${d.garmin ? `<span class="meta">${esc(d.garmin.line)}</span>` : ""}
+      ${change}
+      ${d.score_said ? `<span class="meta">${esc(d.honest)}</span>` : ""}</section>`;
+  const c = d.change;
+  const changed = c ? `<section class="stack-8" id="conf-change"><h2 class="section-title">What changed this week</h2>
+      <div class="card conf-factors"><div class="conf-factor"><span class="strong">${esc(c.line)}</span>
+        <span class="meta">${[c.score_line, c.week].filter(Boolean).map(esc).join(" ")}</span></div>
+        ${(c.reasons || []).map((r) => `<div class="conf-factor"><div class="conf-row"><span class="strong">${esc(r.title)}</span>${r.label ? `<span class="conf-label conf-way-${esc(r.way)}">${esc(r.label)}</span>` : ""}</div>
+        <span class="meta">${esc(r.text)}</span></div>`).join("")}</div></section>` : "";
+  const actions = (d.actions || []).length ? `<section class="stack-8"><h2 class="section-title">${d.state === "ok" && d.actions.length > 1 ? "What would help most" : "What to do next"}</h2>
+      <ol class="card conf-factors conf-actions">${d.actions.map((a) => `<li class="conf-factor"><span class="strong">${esc(a.text)}</span>${a.why ? `<span class="meta">${esc(a.why)}</span>` : ""}</li>`).join("")}</ol></section>` : "";
+  const factors = (d.factors || []).length ? `<section class="stack-8"><h2 class="section-title">What it's based on</h2>
+      <div class="card conf-factors">${d.factors.map((f) => `<div class="conf-factor"><div class="conf-row"><span class="strong">${esc(f.title)}</span><span class="conf-label ${esc(f.level)}">${esc(f.label)}</span></div>
+        <span class="conf-bar" aria-hidden="true"><span class="${esc(f.level)}" style="width:${Math.max(4, Math.min(100, Number(f.score) || 0))}%"></span></span>
+        <span class="meta">${esc(f.line)}</span></div>`).join("")}</div>
+      ${d.past_line ? `<span class="meta">${esc(d.past_line)}</span>` : ""}</section>` : "";
+  const trend = d.trend ? `<section class="stack-8"><h2 class="section-title">Your estimate over time</h2>
+      <div class="card pad stack-tight">${confTrend(d.trend, race && race.target_seconds)}<span class="meta">${esc(d.trend.line)}${goal.said ? " The dashed line is your goal." : ""}</span></div></section>` : "";
+  const history = d.import_history ? `<div class="card pad stack-tight"><span class="strong">Add your past runs</span><span class="meta">Garmin only sends runs from the day you connected. A file from Garmin Connect fills in the rest.</span>
+      <a class="take-ask" href="${esc(d.import_history)}" target="_blank" rel="noopener">Add past runs</a></div>` : "";
+  const how = `<details class="card pad conf-how"><summary>How it's calculated, and where the ranges come from</summary>
+      <div class="stack-8" style="margin-top:10px"><p class="meta">${esc(d.how)}</p>
+      ${d.typical ? `<p class="meta">${esc(d.typical.line)}</p>` : ""}${d.targets_from ? `<p class="meta">${esc(d.targets_from)}</p>` : ""}
+      ${(d.sources || []).length ? `<ul class="conf-sources">${d.sources.map((x) => `<li class="meta"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></li>`).join("")}</ul>` : ""}</div></details>`;
+  return `${head}${top}${confFeel(d.feel)}${changed}${actions}${factors}${trend}${history}${how}`;
+}
+
+// The goal time, changed where it's judged. The answer that comes back is the new screen.
+function confTargetSheet(d, redraw) {
+  const race = d.race, now = (d.goal || {}).status === "ok" ? race.target_text || (d.goal || {}).said || "" : "";
+  const like = race.km > 30 ? "3:45" : race.km > 15 ? "1:52" : race.km > 7.5 ? "49:30" : "24:30";
+  sheet(`<form class="stack" id="conf-form"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Your goal for ${esc(race.name)}</span>
+      <label class="stack-tight"><span class="field-label">Finish time</span>
+        <input class="field" id="conf-time" type="text" autocomplete="off" maxlength="40" placeholder="${like}" value="${esc(now)}" aria-describedby="conf-help conf-said"/></label>
+      <span class="meta" id="conf-help">A time like ${like}, a range like "${like} to ${race.km > 30 ? "3:50" : race.km > 15 ? "1:55" : race.km > 7.5 ? "51:00" : "25:30"}", or "sub ${like}".</span>
+      <span class="meta conf-error" id="conf-said" role="alert"></span>
+      <button type="submit" class="pill tall light">Save goal</button>
+      <button type="button" class="pill tall" id="conf-finish">I just want to finish</button>
+      <button type="button" class="pill tall" data-close>Cancel</button></form>`, (holder, close) => {
+    const said = $("conf-said"), buttons = holder.querySelectorAll("button");
+    const save = async (target) => {
+      said.textContent = "";
+      buttons.forEach((b) => { b.disabled = true; });
+      try {
+        const next = await api("confidence/target", { method: "POST", body: JSON.stringify({ target }) });
+        cache.drop((k) => /^(today|plan|you)/.test(k));     // the target shows there too
+        cache.put("confidence", next);
+        close();
+        redraw(next);
+        toast(target === "finish" ? "Judged on finishing now." : "Goal saved.");
+      } catch (e) {
+        if (e instanceof SignedOut) { close(); return route(); }
+        said.textContent = e.message;
+        buttons.forEach((b) => { b.disabled = false; });
+      }
+    };
+    $("conf-form").onsubmit = (e) => {
+      e.preventDefault();
+      const target = $("conf-time").value.trim();
+      if (target) save(target); else said.textContent = `Write a finish time like ${like}.`;
+    };
+    $("conf-finish").onclick = () => save("finish");
+    $("conf-time").focus();
+  });
+}
+
+// The screen as it was, for an answer without a version: accounts the new one isn't on for yet (confidence_switch.py).
+function confidenceViewV1(d, from) {
+  const [back, backWord] = confidenceBack(from);
   const race = d.race;
   const raceLine = race
     ? `${esc(race.name)} · ${esc(race.distance)} · ${esc(race.date_said)}${race.target ? ` · target ${esc(race.target)}` : ""}`
     : "";
   const score = d.state === "ok"
-    ? `<div class="conf-score"><span class="conf-n">${esc(d.score_said)}</span><span class="conf-band ${esc(d.band)}">${esc(d.band_said)}</span></div>`
-    : `<div class="conf-score"><span class="conf-band">${esc(d.band_said)}</span></div>`;
+    ? `<div class="confv1-score"><span class="confv1-n">${esc(d.score_said)}</span><span class="confv1-band ${esc(d.band)}">${esc(d.band_said)}</span></div>`
+    : `<div class="confv1-score"><span class="confv1-band">${esc(d.band_said)}</span></div>`;
   const estimate = d.estimate
     ? `<div class="card pad stack-tight"><span class="kicker">Daash estimate</span>
-        <span class="conf-est">${esc(d.estimate.said)}</span>
+        <span class="confv1-est">${esc(d.estimate.said)}</span>
         <span class="meta">Likely range ${esc(d.estimate.range_said)}</span>
         ${d.garmin ? `<span class="meta">${esc(d.garmin.line)}</span>` : ""}</div>`
     : (d.garmin ? `<div class="card pad"><span class="meta">${esc(d.garmin.line)}</span></div>` : "");
   const factors = (d.factors || []).length
-    ? `<section class="stack-8"><span class="section-title">What this rests on</span><div class="card conf-factors">${d.factors.map((f) =>
-        `<div class="conf-factor"><span class="conf-dot ${esc(f.tone)}"></span><span class="stack-tight" style="gap:2px"><span class="strong">${esc(f.title)}</span><span class="meta">${esc(f.line)}</span></span></div>`).join("")}</div></section>`
+    ? `<section class="stack-8"><span class="section-title">What this rests on</span><div class="card confv1-factors">${d.factors.map((f) =>
+        `<div class="confv1-factor"><span class="confv1-dot ${esc(f.tone)}"></span><span class="stack-tight" style="gap:2px"><span class="strong">${esc(f.title)}</span><span class="meta">${esc(f.line)}</span></span></div>`).join("")}</div></section>`
     : "";
   return `<a class="back" href="${back}">${ICON.left()}${backWord}</a>
     <header class="stack-tight" style="gap:6px"><span class="kicker">Goal confidence</span>
@@ -3050,15 +3202,81 @@ function confidenceView(d, from) {
     ${factors}
     <div class="card pad stack-tight"><span class="kicker">Next step</span><span class="strong">${esc(d.next_step)}</span>
       ${d.set_target ? `<span class="meta">${esc(d.set_target)}</span><a class="take-ask" href="#/you">Set a target on You</a>` : ""}</div>
-    <details class="card pad conf-how"><summary>How this is calculated</summary><p class="meta" style="margin:8px 0 0">${esc(d.how)}</p></details>`;
+    <details class="card pad confv1-how"><summary>How this is calculated</summary><p class="meta" style="margin:8px 0 0">${esc(d.how)}</p></details>`;
 }
 
 async function showConfidence(params) {
-  const from = params.get("from") === "you" ? "you" : "plan";
+  const from = ["you", "progress"].includes(params.get("from")) ? params.get("from") : "plan";
   tabs(from);
-  return show("confidence", (d) => {
+  const draw = (d) => {
+    if (!d.version) { $("screen").innerHTML = confidenceViewV1(d, from); return; }
     $("screen").innerHTML = confidenceView(d, from);
-  }, (e) => failed(e.message, () => showConfidence(params)));
+    const change = $("conf-target");
+    if (change) change.onclick = () => confTargetSheet(d, draw);
+    wireConfFeel(d);
+  };
+  return show("confidence", draw, (e) => failed(e.message, () => showConfidence(params)));
+}
+
+// -- Progress (Dec 29): progress.js, with the native app's own calculations in progress-core.js ---------------------
+// Fetched the first time the tab is opened, and kept by build like the strength files (sw.js).
+
+let PG = null, pgLoading = null;
+function loadProgress() {
+  pgLoading ||= Promise.all([import(`/app/progress.js?v=${BUILD}`), import(`/app/progress-core.js?v=${BUILD}`)]).then(([m, core]) => {
+    m.start(core, { esc, ICON, desktop, track, repaint, miles: () => MILES, today: () => phoneDay() });
+    PG = m;
+  });
+  pgLoading.catch(() => { pgLoading = null; });
+  return pgLoading;
+}
+
+async function showProgress(params) {
+  tabs("progress");
+  base = "progress";
+  if (!PG) {
+    showing += 1;
+    loading();
+    const mine = showing;
+    try { await loadProgress(); } catch { if (mine === showing) failed("Couldn't open Progress. Check your connection.", () => showProgress(params)); return; }
+    if (mine !== showing) return;
+  }
+  // progress_seen, once for each time the screen is opened: when what it draws is known.
+  let count = !calm, last = null;
+  if (!calm) PG.open(params.get("open"));
+  // Goal confidence is its own read, so a slow or failed one never holds the rest back. Read ahead: it isn't the confidence screen being opened.
+  const goal = { answer: cache.get("confidence"), settled: false };
+  const counted = () => {
+    if (!count || !last || !goal.settled) return;
+    count = false;
+    track("progress_seen", { action: "shown", ...PG.seen(last, { confidence: !!goal.answer, strength: !!(ST && ST.progressCard(null)) }) });
+  };
+  const draw = (d) => {
+    last = PG.model(d);
+    $("screen").innerHTML = PG.view(d, last, { goal, strength: ST ? ST.progressCard(d.plan) : "", source: d.sourceName || "Garmin",
+      ask: CHAT ? (text) => coachButton({ text }, "take-ask", "Ask the coach about this week") : null });
+    PG.draw(last);
+    counted();
+  };
+  const shown = show("progress", draw, (e) => failed(e.message, () => showProgress(params)));
+  const mine = showing;
+  // While the server is still reading past sessions, ask again and draw what they add, where the runner is.
+  const again = (d, asked) => {
+    const wait = d ? PG.askAgainIn(d.plan, asked) : null;
+    if (wait != null) setTimeout(async () => {
+      if (mine !== showing || document.hidden) return;
+      const next = await fresh("progress", true).catch(() => null);
+      if (!next || mine !== showing || dragging) return;
+      if (JSON.stringify(next) !== JSON.stringify(d)) { drawn = { mine, again: () => draw(next) }; repaint(); }
+      again(next, asked + 1);
+    }, wait);
+  };
+  shown.then(() => { if (mine === showing) again(cache.get("progress"), 0); });
+  fresh("confidence", true).then((a) => { goal.answer = a; }, () => {}).then(() => {
+    goal.settled = true;
+    if (mine === showing) repaint();
+  });
+  return shown;
 }
 
 async function showPlan(view, params, quiet = false) {
@@ -3532,16 +3750,17 @@ function crewEmpty(d) {
 }
 
 async function showCrew(params = new URLSearchParams()) {
-  tabs("crew");
+  tabs("you");
   base = "crew";
+  const back = `<a class="back" href="#/you">${ICON.left()}You</a>`;
   const next = params.get("week") === "next";
   return show(next ? "crew?week=next" : "crew", (d) => {
     remember(d);
     if (d.none) {
-      $("screen").innerHTML = crewEmpty(d);
+      $("screen").innerHTML = back + crewEmpty(d);
       return;
     }
-    $("screen").innerHTML = crewView(d);
+    $("screen").innerHTML = back + crewView(d);
     const copy = $("copy");
     if (copy) copy.onclick = async () => {
       try { await navigator.clipboard.writeText(copy.dataset.value); toast(copy.textContent.includes("link") ? "Link copied." : "Code copied."); }
@@ -3640,7 +3859,7 @@ function youSections(d) {
   const training = [
     ...(CHAT ? [{ l: "What the coach knows", sub: "Your plan and what you've told it", href: "#/you/coach", word: "coach" }] : []),
     ...(rowsOf("Training").length ? [{ l: "Training settings", sub: "Zones, threshold pace, units and usual run time", href: "#/you/training", word: "training" }] : []),
-    ...rowsOf("Crew").map((r) => ({ ...r, l: r.tone === "red" ? r.l : `Crew: ${r.l}` })),
+    ...rowsOf("Crew").map((r) => ({ ...r, l: r.v ? `Crew: ${r.l}` : r.l })),
   ];
   return [
     group("Connections"),
@@ -4925,11 +5144,11 @@ let cameLink = null;
 // Which chat app the link was given in (Dec 28), kept for the whole open.
 let openedAi = null;
 async function handOff() {
-  // The app's own links say which tab Back returns to with from=today or
-  // from=plan: those stay. Nov 9: stripping them too sent Back from a session
+  // The app's own links say which tab Back returns to with from=today, plan,
+  // progress or you: those stay. Nov 9: stripping them too sent Back from a session
   // opened in Plan to Today. Nov 15: links from outside say where they were
   // given as source= (card, ai_mention, weekly_email); from= still works.
-  const from = location.hash.match(/[?&](?:source|from)=(?!(?:today|plan|choice_today|choice_plan)(?:&|$))([a-z_]{1,24})/);
+  const from = location.hash.match(/[?&](?:source|from)=(?!(?:today|plan|progress|you|choice_today|choice_plan)(?:&|$))([a-z_]{1,24})/);
   const m = location.hash.match(/[?&]login=([\w-]+)/);
   const linked = location.hash.match(/[?&]link=([a-z_]{1,24})/);
   const ai = location.hash.match(/[?&]ai=([a-z]{1,16})(?=&|$)/);
@@ -4938,7 +5157,7 @@ async function handOff() {
   if (linked) cameLink = linked[1];
   if (ai) openedAi = ai[1];
   const clean = location.hash.replace(/[?&]login=[\w-]+/g, "").replace(/[?&]link=[a-z_]+/g, "").replace(/[?&]ai=[a-z]+(?=&|$)/g, "")
-    .replace(/[?&](?:source|from)=(?!(?:today|plan|choice_today|choice_plan)(?:&|$))[\w-]+/g, "").replace(/^([^?&]*)&/, "$1?").replace(/\?$/, "");
+    .replace(/[?&](?:source|from)=(?!(?:today|plan|progress|you|choice_today|choice_plan)(?:&|$))[\w-]+/g, "").replace(/^([^?&]*)&/, "$1?").replace(/\?$/, "");
   // The screen the link was opening stays in the address, so signing in by
   // hand after a spent or expired link still lands on it.
   history.replaceState(null, "", `/app/${clean || "#/today"}`);
@@ -5992,7 +6211,7 @@ async function askFeatures() {
   const screen = document.body.dataset.screen;
   if (!on && (screen === "chat" || screen === "coach")) { location.hash = "#/today"; return; }
   // Drawn again, so its Ask buttons match (Ask the coach, or Ask Claude as before).
-  if (["today", "plan", "crew", "you", "session", "run"].includes(screen)) route(true);
+  if (["today", "plan", "progress", "crew", "you", "session", "run"].includes(screen)) route(true);
 }
 
 // draft: what's in the box, kept across redraws. ask: where an Ask the coach question came
@@ -7035,6 +7254,7 @@ async function route(stay) {
   if (screen === "run" && /^\d+$/.test(arg || "")) return wide ? showPanel("run", arg, params) : showRun(arg, params);
   if (screen === "plan") return showPlan(arg === "block" ? "block" : "week", params);
   if (screen === "confidence") return showConfidence(params);
+  if (screen === "progress") return showProgress(params);
   if (screen === "crew") return showCrew(params);
   if (screen === "you") return showYou();
   // #/coach is the same screen, by its name in the pilot.
@@ -7063,7 +7283,7 @@ document.addEventListener("visibilitychange", () => {
   awayAt = 0;
   const screen = document.body.dataset.screen;
   if (!long || dragging || document.querySelector("dialog[open]") || $("sheet").innerHTML) return;
-  if (["today", "plan", "crew", "you"].includes(screen)) { giveUpWaiting(); route(true); }
+  if (["today", "plan", "progress", "crew", "you"].includes(screen)) { giveUpWaiting(); route(true); }
 });
 
 // -- pull to refresh (Nov 13) -----------------------------------------------

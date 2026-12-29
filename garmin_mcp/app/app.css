@@ -1384,19 +1384,133 @@ body.desk.st-has-bar .toast { bottom: 28px; }
 /* A column to read, on a computer too. */
 #screen > .st-page { display: flex; flex-direction: column; gap: inherit; padding: 0; width: 100%; max-width: 720px; }
 .panel-body > .btn, .panel-body > .pill { flex-shrink: 0; }
-/* Goal confidence: the readiness score, the estimate and the factors, from the server's words. */
-.conf-score { display: flex; align-items: baseline; gap: 12px; }
-.conf-n { font-size: 44px; font-weight: 650; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
-.conf-band { font-size: 16px; font-weight: 600; }
-.conf-band.on_track { color: var(--easy); }
-.conf-band.building { color: var(--hard); }
-.conf-band.behind { color: var(--red-text); }
-.conf-est { font-size: 28px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+/* Goal confidence: where the runner is, what would help and what it rests on, from the server's words. Colour only
+   repeats a label: On track green, Building amber, Behind the harder orange. */
+.conf-score { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.conf-n { font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
+.conf-band { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
+.conf-band.on_track, .conf-label.on_track { color: var(--easy); }
+.conf-band.building, .conf-label.building { color: var(--amber); }
+.conf-band.behind, .conf-label.behind { color: var(--hard); }
+.conf-head { line-height: 1.4; }
+.conf-times { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px 0; border-block: 1px solid var(--hairline); }
+.conf-est { font-size: 34px; font-weight: 650; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .conf-factors { overflow: hidden; }
-.conf-factor { display: flex; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--hairline); }
+.conf-factor { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-top: 1px solid var(--hairline); }
 .conf-factor:first-child { border-top: 0; }
-.conf-dot { width: 8px; height: 8px; border-radius: 4px; margin-top: 6px; flex: none; background: var(--muted); }
-.conf-dot.good { background: var(--easy); }
-.conf-dot.warn { background: var(--hard); }
+.conf-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.conf-label { font-size: 13px; font-weight: 600; flex: none; }
+.conf-way-up { color: var(--easy); }
+.conf-way-down { color: var(--amber); }
+.conf-bar { display: block; height: 6px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
+.conf-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--muted); }
+.conf-bar > .on_track { background: var(--easy); }
+.conf-bar > .building { background: var(--amber); }
+.conf-bar > .behind { background: var(--hard); }
+.conf-actions { margin: 0; padding: 0; list-style: none; counter-reset: conf; }
+.conf-actions .conf-factor { position: relative; padding-left: 40px; gap: 4px; counter-increment: conf; }
+.conf-actions .conf-factor::before { content: counter(conf); position: absolute; left: 14px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.conf-actions .conf-factor:only-child { padding-left: 14px; }
+.conf-actions .conf-factor:only-child::before { content: none; }
+.conf-trend { display: block; width: 100%; height: auto; }
+.conf-band-area { fill: var(--sunken); }
+.conf-line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.conf-goal-line { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.conf-now { fill: var(--ink); }
+.conf-error { color: var(--red-text); }
+.conf-error:empty { display: none; }
+.conf-sources { margin: 0; padding-left: 18px; }
+.conf-how p { margin: 0; line-height: 1.5; }
 .conf-how summary { cursor: pointer; font-weight: 600; font-size: 15px; }
 .conf-how summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* The old Goal confidence screen (confidenceViewV1): the readiness score, the estimate and the factors, from the server's words. */
+.confv1-score { display: flex; align-items: baseline; gap: 12px; }
+.confv1-n { font-size: 44px; font-weight: 650; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.confv1-band { font-size: 16px; font-weight: 600; }
+.confv1-band.on_track { color: var(--easy); }
+.confv1-band.building { color: var(--hard); }
+.confv1-band.behind { color: var(--red-text); }
+.confv1-est { font-size: 28px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.confv1-factors { overflow: hidden; }
+.confv1-factor { display: flex; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--hairline); }
+.confv1-factor:first-child { border-top: 0; }
+.confv1-dot { width: 8px; height: 8px; border-radius: 4px; margin-top: 6px; flex: none; background: var(--muted); }
+.confv1-dot.good { background: var(--easy); }
+.confv1-dot.warn { background: var(--hard); }
+.confv1-how summary { cursor: pointer; font-weight: 600; font-size: 15px; }
+.confv1-how summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* Progress (progress.js): its cards, tiles and charts. A chart never says something in colour alone: planned is an outline, a band is a shape, and each has its words. */
+.pg-col { gap: 20px; min-width: 0; }
+.pg-kicker { margin: 0; font-weight: 400; }
+.pg-body { font-size: 15px; line-height: 1.45; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.pg-say { font-size: 18px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; text-wrap: balance; }
+.pg-card { gap: 14px; }
+.pg-wait { min-height: 148px; }
+.pg-goal { text-decoration: none; }
+.pg-goal:hover { border-color: var(--button); }
+.pg-figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; }
+.pg-figs.two { display: flex; flex-wrap: wrap; gap: 12px 40px; }
+.pg-figs > div { display: flex; flex-direction: column; gap: 2px; }
+.pg-figs .warn, .pg-value.warn { color: var(--hard); }
+.pg-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pg-tile { padding: 14px; }
+.pg-tile > div { display: flex; flex-direction: column; gap: 6px; }
+.pg-tile svg { max-width: 100%; height: auto; }
+.pg-value { font-size: 28px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.pg-value small { font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+.pg-note { font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+.pg-note.good { color: var(--easy); } .pg-note.warn { color: var(--hard); }
+.pg-split { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--hairline); }
+.pg-bars { display: flex; align-items: flex-end; gap: 4px; height: 30px; }
+.pg-bars i { flex: 1; border-radius: 2px; background: var(--hairline); }
+.pg-bars .long { background: var(--long); } .pg-bars .over, .pg-bars .hard { background: var(--hard); } .pg-bars .race { background: var(--button); }
+.pg-toggle { all: unset; box-sizing: border-box; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; font-size: 14.5px; font-weight: 500; }
+.pg-toggle:focus-visible, .pg-chip:focus-visible, .pg-seg button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 6px; }
+.pg-toggle.small { font-size: 13px; color: var(--ink-2); margin: -13px 0; }
+.pg-turn { display: inline-flex; color: var(--muted); }
+.pg-toggle[aria-expanded="true"] .pg-turn { transform: rotate(180deg); }
+.pg-more { border-top: 1px solid var(--hairline); margin-bottom: -10px; }
+.pg-detail { padding-bottom: 12px; }
+.pg-recap { margin: -8px 0; padding: 0 2px; }
+.pg-read { min-height: 22px; }
+.pg-line { display: flex; gap: 10px; align-items: flex-start; }
+.pg-line .grow { min-width: 0; }
+.pg-line .take-ask { display: flex; }
+.pg-bang, .pg-tick { flex: none; width: 18px; height: 18px; margin-top: 2px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; background: var(--hard); color: var(--on-tag); }
+.pg-tick { background: var(--easy); }
+.pg-hits { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--hairline); padding-top: 12px; }
+.pg-dots { display: flex; align-items: center; gap: 6px; }
+.pg-dots i { width: 10px; height: 10px; border-radius: 999px; border: 1.5px solid var(--muted); flex: none; }
+.pg-dots i.on { background: var(--ink); border-color: var(--ink); }
+.pg-dots .pg-body { margin-left: 4px; }
+.pg-seg button { all: unset; box-sizing: border-box; cursor: pointer; height: 40px; border-radius: 999px; color: var(--muted); font-size: 14.5px; font-weight: 600; text-align: center; }
+.pg-seg button.on { background: var(--ink); color: var(--ground); }
+.pg-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.pg-chip { all: unset; box-sizing: border-box; cursor: pointer; min-height: 40px; padding: 0 14px; display: inline-flex; align-items: center; border: 1px solid var(--button); border-radius: 999px; font-size: 13.5px; font-weight: 600; }
+.pg-chip.on { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+.pg-row, .pg-record { display: flex; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; }
+.pg-row .meta { width: 56px; }
+.pg-record { padding: 12px 0; }
+.pg-record + .pg-record { border-top: 1px solid var(--hairline); }
+.pg-soon { flex-direction: column; align-items: flex-start; gap: 4px; }
+.pg-soon .pg-dots > span[aria-hidden] { display: flex; gap: 6px; }
+.pg-record:last-child { padding-bottom: 0; } .pg-record:first-child { padding-top: 0; }
+.pg-chart { width: 100%; min-width: 0; overflow: hidden; }
+.pg-chart[data-chart="volume"] { cursor: pointer; }
+.pg-chart svg { display: block; }
+.pg-chart text { font-family: var(--sans); font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.pg-chart text.warn { fill: var(--hard); } .pg-chart text.pg-on { fill: var(--ink-2); }
+.pg-rule { stroke: var(--hairline); stroke-width: 1; }
+.pg-done { fill: var(--ink); } .pg-now { fill: var(--red-text); } .pg-band { fill: var(--swatch-1); } .pg-line-fill { fill: var(--hairline); }
+.pg-plan { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.pg-dash { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 3; } .pg-dash.warn { stroke: var(--hard); }
+.pg-ring { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.pg-path { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+.pg-target { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.pg-base { fill: var(--easy); opacity: 0.2; } .pg-base-line { stroke: var(--easy); stroke-width: 1; stroke-dasharray: 3 3; }
+.legend .pg-k { background: var(--ink); }
+.legend .pg-k.now { background: var(--red-text); } .legend .pg-k.band { background: var(--swatch-1); } .legend .pg-k.dot { border-radius: 999px; }
+.legend .pg-k.plan { background: none; border: 1.5px solid var(--muted); } .legend .pg-k.ring { background: none; border: 1.5px solid var(--ink); border-radius: 999px; }
+.legend .pg-k.base { width: 14px; background: var(--easy); opacity: 0.45; }
+/* A very narrow window, or text made much larger: one tile a row. */
+@media (max-width: 319px) { .pg-tiles { grid-template-columns: 1fr; } }

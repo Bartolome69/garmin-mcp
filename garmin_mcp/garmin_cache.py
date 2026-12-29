@@ -48,7 +48,7 @@ import time
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Callable
+from typing import Any, Callable, Sequence
 
 from . import telemetry
 
@@ -298,6 +298,20 @@ def get(user_id: str, kind: str, key: str, now: float | None = None) -> tuple[bo
     except Exception:  # noqa: BLE001 - the cache never stops a read; Garmin answers instead
         log.warning("cache read failed", exc_info=True)
         return False, None
+
+
+def holds(user_id: str, kind: str, keys: Sequence[str], now: float | None = None) -> set[str]:
+    """Which of these keys have a fresh entry, without opening any."""
+    if not keys:
+        return set()
+    now = int(time.time() if now is None else now)
+    try:
+        return {row[0] for row in _conn().execute(
+            f"SELECT key FROM garmin_cache WHERE user_id = ? AND kind = ? AND key IN ({','.join('?' * len(keys))}) "
+            "AND (expires_at IS NULL OR expires_at > ?)", (user_id, kind, *keys, now))}
+    except Exception:  # noqa: BLE001 - as get(): the cache never stops a read
+        log.warning("cache read failed", exc_info=True)
+        return set()
 
 
 def put(user_id: str, kind: str, key: str, value: Any, ttl: int | None, now: float | None = None) -> bool:
