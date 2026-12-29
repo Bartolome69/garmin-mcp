@@ -468,7 +468,22 @@ signed-in person (never a self-hosted `local` runner). Code in
 - **The prompt** is short: today in Europe/London, this week's and next
   week's sessions (with their ids), the last six activities, today's readiness.
   The model is told to be brief, use tools for figures, propose changes rather
-  than claim them, and give no medical or injury advice.
+  than claim them, and give no medical advice. When something hurts it asks how bad
+  (out of ten) and since when, then offers one change to the next few runs and names a
+  physio: no diagnosis, no treatment, never that it's fine to run on. The answer
+  ("about a 4, since Sunday") is recognised by the question before it
+  (`_answers_pain`), so the rule is under that message too. `garmin_mcp/coach_pain.py`
+  holds this by rule: in a reply about pain, a sentence that names a treatment or a
+  condition, or says it's fine to run or to make up what was missed, is never sent (`coach_pain_held` counts them by
+  kind), and a line says a physio is the person to see. When it's
+  worse than mild (over 3 out of 10, over a week, getting worse, limping), a card that takes
+  runs off takes every run of the next seven days, the long run included: the app adds the ones
+  the model left on (`Turn._rest_week`, `coach_pain_rest` counts them), and a move is sent back. Chest pain, trouble breathing
+  or fainting gets a fixed message to get medical help, with no model call. English
+  and Korean. Someone ill is held to the same, with a GP in place of the physio, and
+  Coach offers to take today's run off. `scripts/coach_chat_eval.py --health` asks the
+  real model about 30 made-up cases and has a second model read the replies: run it
+  before a deploy that changes Coach's prompt, model or these rules.
 - **Storage**: `chat_threads` and `chat_messages` (store.py, `CHAT_SCHEMA`),
   one active thread a person, text and a change's arguments encrypted like the
   Garmin tokens. Deleted with the account. The model sees the last
@@ -489,6 +504,14 @@ signed-in person (never a self-hosted `local` runner). Code in
   (`CHAT_TURN_TIMEOUT_S`, 90) and a confirmed write (`CHAT_WRITE_TIMEOUT_S`,
   120). A stream that dies, or a phone that goes, saves what was said as
   `partial` (or `failed`) rather than leaving it hanging.
+- **Daash Pro** (`garmin_mcp/pro.py`, off by default; its switches are listed at
+  the top of that file). `DAASH_PRO=pilot` offers up to 200 people who already
+  use Daash £4.99 a month in the web app for Goal confidence's breakdown,
+  changing the plan in the app, and Coach past three messages. The server
+  enforces each one (`app.pro_gate`, `app.confidence_for`, `chat/send`) and
+  answers 402 `pro_required` with the `feature`; the page only asks sooner. The
+  chat connector's tools and the native apps' plan screens are never gated.
+  Tests: `tests/pro_pilot_test.py`, `tests/app_pro_pilot_test.js`.
 - **Memory**: the reply streams as it's written; nothing lives between
   requests but the rows, Garmin's fitness markers (an hour, per person) and, for
   run reviews, a small bounded map of earlier sessions' reps (below). Nothing
@@ -933,7 +956,7 @@ right to the runner; run it as a module on the server to read the answers. After
 numbers, run `python scripts/confidence_eval.py --fixtures`.
 
 `confidence_switch.py` says who gets it. `DAASH_CONFIDENCE=test` (the default)
-is the accounts in `DAASH_PRO_TESTERS` only, whatever `DAASH_PRO` is; `on` is
-everyone; `off` is nobody. The rest keep the screen and score from before
+is the accounts in `DAASH_PRO_TESTERS`, the Pro pilot's members while
+`DAASH_PRO=pilot`, and Pro subscribers; `on` is everyone; `off` is nobody. The rest keep the screen and score from before
 (`goal_confidence_v1.py`), with nothing kept or counted for them. The local
 server starts with it on: `DAASH_CONFIDENCE=off` shows the old one.

@@ -120,11 +120,13 @@ def context(user_token: str | None) -> dict[str, Any] | None:
     state = load(user_token)
     choices = {aid: c["choice"] for aid, c in state["choices"].items() if isinstance(c, Mapping) and c.get("choice")}
     # A session off the watch because a run counted for it stays that run's.
+    # Kept apart from what the person said (Dec 29): the matcher lets go of one it wouldn't make now.
+    pinned = {}
     for sid, entry in state["pulled"].items():
         aid = str(entry.get("activity_id"))
         if aid and aid not in choices:
-            choices[aid] = sid
-    return {"user_token": user_token, "choices": choices, "fixed": list(state.get("fixed") or []),
+            pinned[aid] = sid
+    return {"user_token": user_token, "choices": choices, "pinned": pinned, "fixed": list(state.get("fixed") or []),
             "followups": state["followups"], "pulled": state["pulled"]}
 
 

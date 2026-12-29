@@ -126,6 +126,15 @@ PHANTOM = re.compile(
     r"(?:your|you to)\s+(?:confirm|save|tap|ok|go-ahead)"
     r"|\b(?:on|in) the card (?:above|below)\b"
     r"|\buntil you tap (?:it|confirm|save)\b"
+    # Dec 29: other ways to say it, with no card made.
+    r"|\b(?:i|we)(?:'m| am|'re| are) (?:now )?proposing (?:to|that|a|the)\b"
+    r"|\b(?:i|we)(?:'ve| have) (?:just |now )?(?:set up|made|prepared|drafted|put together|lined up) (?:a|the|that|one) (?:change|proposal|card)\b"
+    # "[Proposed: take today's run off]", written out as if it were the card.
+    r"|^\W*(?:(?:i|change|changes|card)\s+)?(?:proposed|proposal|proposing)(?:\s+(?:change|changes|card))?\s*:"
+    # Dec 29: "I've put that change on a card for you to confirm", "The card would remove today's run".
+    r"|\b(?:i|we)(?:'ve| have) (?:just |now )?(?:put|added|got) (?:\w+ ){1,5}?(?:on|in|onto) (?:a|one|the) (?:\w+ )?card\b"
+    r"|\b(?:the|this|that|your) (?:change |confirm )?card (?:above |below )?(?:would |will |now )?(?:remove|take|cover|move|swap|clear)s?\b"
+    r"|(?:'s|\b(?:is|are|all)) on (?:the|a|one) card\b|^\W*confirm (?:it |them |that )?on the card\b"
     # Dec 22: the card said to be there, and the runner told to tap it.
     r"|\b(?:the|your|a) (?:confirm )?card(?:'s| is)\s+(?:now\s+)?(?:ready|up|there|waiting|below|above)\b"
     r"|\bready for you to (?:confirm|save|tap)\b"
@@ -145,7 +154,8 @@ _CLAUSE = re.compile(r"\s*(?:[,;:–—]|\s-\s|\band\b|\bbut\b|\bso\b|\bwhich\b|
 
 # A sentence ends at . ! ? followed by space and a new sentence, in Latin, Korean, Japanese or Chinese letters; a line
 # ends at a newline.
-_BOUNDARY = re.compile(r"(?<=[.!?])[ \t]+(?=[A-ZÀ-ÖØ-Þ0-9\"'(\-•*¿¡\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7a3])|\n+")
+# "Montag, 4. Januar" is one date.
+_BOUNDARY = re.compile(r"(?<=[.!?])[ \t]+(?!(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\b)(?=[A-ZÀ-ÖØ-Þ0-9\"'(\-•*¿¡\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7a3])|\n+")
 FORCE_AT = 400
 # Said when a proposal was claimed and still none was made: no card, and how to get one.
 # A tool call written out as text (Dec 18 eval: '"<br>", "unschedule_workout", {"date": ..., "schedule_id": ...}').
@@ -324,6 +334,27 @@ def claim_in(sentence: str, proposed: frozenset[str] = frozenset(), confirmed: f
     return None
 
 
+_COUNTS = "one two three four five six seven eight nine ten".split()
+_MONTH = r"(?:Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec)[a-z]*"
+_DATE = rf"(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]* )?(?:{_MONTH} \d{{1,2}}|\d{{1,2}} {_MONTH}|\d{{1,2}})"
+_COUNTED = re.compile(rf"\b({'|'.join(_COUNTS)})((?: [\w-]+){{1,4}}?) \(({_DATE}(?:(?:, and |, | and | & ){_DATE})+)\b"
+                      r"(?![.:]\d|\s?(?:km|k|mi|miles?|min\w*|bpm|%)\b)", re.I)
+# "three weeks of runs (Dec 7, 14 ...)" counts weeks, and "two of three" says two things: neither is touched.
+_OTHER_COUNT = re.compile(rf"\b(?:{'|'.join(_COUNTS)}|of|weeks?|days?|months?|times|km|k|kilomet\w+|miles?|minutes?|hours?)\b", re.I)
+
+
+def mend_count(sentence: str) -> str:
+    """The count made to agree with the dates listed after it (Dec 29): "three threshold sessions (Dec 7, 14, 21 and 28)"."""
+    def fix(m: re.Match[str]) -> str:
+        listed = len(re.findall(r"\d{1,2}", m.group(3)))
+        if _OTHER_COUNT.search(m.group(2)) or not re.search(_MONTH, m.group(3)) or not 2 <= listed <= len(_COUNTS) \
+                or _COUNTS[listed - 1] == m.group(1).lower() or m.group(1).lower() == "one":
+            return m.group(0)
+        word = _COUNTS[listed - 1]
+        return (word.capitalize() if m.group(1)[0].isupper() else word) + m.group(0)[len(m.group(1)):]
+    return _COUNTED.sub(fix, sentence)
+
+
 def split_sentences(text: str) -> list[str]:
     """Sentences and lines, each keeping its trailing space or newline, so they join back into the text."""
     out, rest = [], text
@@ -373,6 +404,10 @@ class StreamGuard:
         # What came after a proposal claimed before its card was made ("I've proposed Friday. That keeps one run a day.").
         # Without the held sentence it points at nothing, so it waits for release() or for a reply that says it properly.
         self.waiting: str | None = None
+        # Why a sentence can't be said when something hurts (coach_pain.unsafe), or None to leave replies unchecked.
+        # `unsafe_held`: the reasons, one a sentence held, never its words.
+        self.unsafe: Callable[[str], str | None] | None = None
+        self.unsafe_held: list[str] = []
         self.buf = ""
         self.claims: list[Claim] = []
         # Set once the model was told a sentence of its was made up; how many claims there were by then.
@@ -394,9 +429,13 @@ class StreamGuard:
 
     def _pass(self, sentence: str) -> str:
         sentence, cut = scrub_leak(sentence)
+        sentence = mend_count(sentence)
         self.leaked = self.leaked or cut
         if not sentence.strip():
             return sentence
+        if self.unsafe and (why := self.unsafe(sentence)):
+            self.unsafe_held.append(why)
+            return "\n" if sentence.endswith("\n") else ""
         claim = claim_in(sentence, self.proposed(), self.confirmed, self.pending, self.moved)
         if self._changed(sentence, claim):
             claim = Claim(sentence, "phantom", "changed")
@@ -442,6 +481,12 @@ class StreamGuard:
     def flush(self) -> str:
         tail, self.buf = self.buf, ""
         return self._pass(tail) if tail else ""
+
+    def again(self) -> None:
+        """The reply is written again from the start, none of it having been shown: what it claimed goes with it."""
+        self.buf, self.waiting, self.claims, self.unsafe_held, self.before_made = "", None, [], [], 0
+        if self._told_at is not None:
+            self._told_at = 0
 
     def release(self) -> str:
         """What waited behind a claimed proposal, now to be sent."""

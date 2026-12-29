@@ -8,7 +8,7 @@
 let C, H;
 let esc;
 /** What the runner has opened here, kept across redraws and forgotten when they leave: see open(). */
-let at = {};
+let at = null;
 
 export function start(core, helpers) {
   C = core; H = helpers; esc = H.esc;
@@ -16,6 +16,9 @@ export function start(core, helpers) {
   let was = window.innerWidth;
   window.addEventListener("resize", () => { if (window.innerWidth !== was) { was = window.innerWidth; fit(); } });
 }
+
+/** Whether a visit has begun: the first one can be drawn by a redraw, when what Coach offers arrives while this file loads. */
+export const opened = () => at !== null;
 
 /** A visit to the screen: nothing open, or (#/progress?open=easy|quality|long) every section open on that Fitness tab. */
 export function open(tab) {
@@ -84,7 +87,8 @@ function confidence(a) {
   const race = a.race ? [a.race.name, a.race.distance, !a.version && a.race.target ? `Target ${a.race.target}` : null].filter(Boolean).join(" · ") : "";
   return `<a class="card pad stack pg-goal" id="pg-goal" href="#/confidence?from=progress">
     <span class="section-head"><span class="kicker">Goal confidence</span>${H.ICON.right(16, "var(--muted)")}</span>
-    ${race ? `<span class="meta">${esc(race)}</span>` : ""}${inside}</a>`;
+    ${race ? `<span class="meta">${esc(race)}</span>` : ""}${inside}
+    ${a.locked ? `<span class="meta" id="pg-locked">Your estimated finish time and what would help most are part of Daash Pro.</span>` : ""}</a>`;
 }
 
 /** Garmin's own prediction, only when goal confidence has no answer. */

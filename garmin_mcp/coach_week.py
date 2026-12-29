@@ -17,8 +17,8 @@ readiness, and how runs felt), and the model only writes it up. The block holds:
   training status, load ratio, never a number;
 - what's next: the coming week's sessions by day and kind, and a race in it.
 
-The answer shape and its number budget are the run review's (at most five numbers, 90 to 140
-words, plain text). It may offer one change, from coach_offers' checked list, on a Confirm card.
+The answer shape is the run review's (90 to 140 words, plain text), with a tighter number budget:
+at most five. It may offer one change, from coach_offers' checked list, on a Confirm card.
 
 Pure apart from the feel lookup, which is one SQLite read. Nothing is kept between requests.
 """
@@ -233,5 +233,5 @@ What's next: the coming sessions by day and kind only, then whether the plan sta
 
 The number rule matters most. The whole reply may hold at most five numbers: count every time, pace, heart rate, distance, date and count of days or weeks. Most lines should have none. Use the week's distance once at most. "What's next" carries no distances, dates or paces. Say distances in the runner's units, as the block does.
 Plain, warm, confident and short: 90 to 140 words, never more than 150. No exclamation marks, no emoji, no comparing with other runners.
-Say what the data shows, not why a body did something. Never say sleep, HRV, readiness, stress or load caused or explains anything. The runner's feel is what they said: treat it as their observation. No medical or injury advice; if they mention pain or a niggle, say in one short line that a physio is the person to look at it, and nothing more about it; if they mention illness, suggest easing off and checking with a doctor.
+Say what the data shows, not why a body did something. Never say sleep, HRV, readiness, stress or load caused or explains anything. The runner's feel is what they said: treat it as their observation. No diagnosis or treatment advice; if they mention pain or a niggle, say in one short line that a physio is the person to look at it, and ask how bad it is out of ten and when it started; if they mention illness, suggest easing off and checking with a doctor.
 A weekly review makes no change by itself. Never say you saved, scheduled, moved or deleted anything."""

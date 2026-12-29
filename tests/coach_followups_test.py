@@ -455,11 +455,12 @@ def review_prompt_checks() -> None:
     check("the run review now proposes one checked change, still confirmed on a card",
           "Daash's checked list below" in coach_review.RUN_REVIEW_PROMPT
           and "waits on a card for the runner to confirm" in coach_review.RUN_REVIEW_PROMPT)
-    check("the feel prompt keeps the pain rule: a physio only, no advice, no diagnosis",
-          "a physio is the person" in run_feel.PROMPT and "never a GP" in run_feel.PROMPT and "no advice" in run_feel.PROMPT
+    check("the feel prompt keeps the pain rule: a physio only, how bad and since when, no treatment, no diagnosis",
+          "a physio is the person" in run_feel.PROMPT and "never a GP" in run_feel.PROMPT and "no treatment advice" in run_feel.PROMPT
+          and "out of ten" in run_feel.PROMPT
           and "never diagnose" in run_feel.PROMPT)
     check("and so do the run review and the weekly review: pain is a physio's, never a GP's",
-          all("a physio is the person" in p and "GP" not in p for p in (coach_review.RUN_REVIEW_PROMPT, coach_week.PROMPT)))
+          all("a physio is the person" in p and "out of ten" in p and "GP" not in p for p in (coach_review.RUN_REVIEW_PROMPT, coach_week.PROMPT)))
 
 
 def main() -> int:

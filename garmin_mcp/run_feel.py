@@ -12,7 +12,7 @@ heart rate only. This is the smallest version of that input:
   "Runner's feel: hard. Note: ..." so the review and later answers take it into account.
 
 It is an observation from the runner, never a diagnosis. The Coach's pain rule still holds: a line
-that mentions pain gets one short answer (a physio is the person to look at it, and no advice), and
+that mentions pain gets a physio named as the person to look at it and a question (how bad, since when), and
 the coach can offer to keep a lasting detail (a niggle) as a coach note through its usual Save card.
 Nothing here runs a model, nothing is kept in memory between requests, and nothing of what was said
 goes to analytics: only the level and whether there was a line.
@@ -108,6 +108,6 @@ def event(feel: Mapping[str, Any], where: str) -> dict[str, Any]:
 PROMPT = ("The block may hold the runner's own feel for the run (\"Runner's feel\") and a line in their words. Take it "
           "into account as what they said, next to the numbers: say plainly when it agrees or doesn't with what the numbers "
           "show, as an observation, never why. If their line mentions pain or a niggle, keep the pain rule: one short "
-          "line saying a physio is the person to look at it (never a GP), and no advice about it; never diagnose or say "
-          "what caused it. If it is a lasting detail worth remembering (a niggle, a shoe that "
+          "line saying a physio is the person to look at it (never a GP), and one question, how bad it is out of ten and when "
+          "it started, unless they said; no treatment advice, and never diagnose or say what caused it. If it is a lasting detail worth remembering (a niggle, a shoe that "
           "rubs), offer to keep it as a note with update_coach_notes; they Save it on a card.")

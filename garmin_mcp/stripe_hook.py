@@ -145,7 +145,7 @@ def handle(event: Mapping[str, Any], now: int | None = None) -> str:
             if kind_of == RENEWED_EVENT:
                 return _renewed(obj)
             return _refunded(obj, (event.get("data") or {}).get("previous_attributes"))
-        return _subscription(kind_of, obj, now, created)
+        return _subscription(kind_of, obj, now, created, (event.get("data") or {}).get("previous_attributes"))
     except Exception:
         # Let Stripe retry: forget the id, and say nothing of the payload in the log.
         store.release_stripe_event(event_id)
@@ -247,11 +247,11 @@ def _refunded(charge: Mapping[str, Any], previous: Any) -> str:
     return "refunded"
 
 
-def _subscription(kind_of: str, sub: Mapping[str, Any], now: int, created: int | None = None) -> str:
+def _subscription(kind_of: str, sub: Mapping[str, Any], now: int, created: int | None = None, changed: Any = None) -> str:
     sub_id = sub.get("id") if isinstance(sub.get("id"), str) else None
     pro_row = store.pro_subscription(subscription=sub_id) if sub_id else None
     if pro_row is not None:
-        return pro.subscription_changed(kind_of, sub, pro_row, now if created is None else created, now)
+        return pro.subscription_changed(kind_of, sub, pro_row, now if created is None else created, now, changed)
     if pro.plan_for_price(pro.subscription_price(sub)):
         # A Pro subscription we haven't seen the checkout for (yet): never a supporter's.
         return "unknown"

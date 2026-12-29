@@ -3029,9 +3029,6 @@ PWA_EVENTS: dict[str, dict[str, Any]] = {
     # Dec 9: a workout sent from the web builder, from Plan's New workout or a Coach card's Edit first,
     # and whether anything was changed in it. Nothing about the workout itself.
     "workout_built": {"source": ("plan", "coach"), "edited": bool},
-    # Dec 21: Daash Pro (pro.py). The Pro card drawn, on Coach or from the You row; a checkout button tapped.
-    "pro_paywall_viewed": {"source": ("coach", "you")},
-    "pro_checkout_started": {"plan": ("monthly", "yearly"), "source": ("coach", "you")},
 }
 # Dec 23: a row on You tapped, on the web and in the native app (which has some rows of its own): which row,
 # as one known word. Never what the row says.
@@ -3040,7 +3037,8 @@ YOU_ROWS = ("refresh", "connections", "goal_race", "back", "pro", "feedback", "n
             "home_code", "sign_out", "delete",
             "priority", "coach_switch", "activities", "widgets", "data_use", "help", "goal_confidence")
 PWA_EVENTS["you_row_tapped"] = {"row": YOU_ROWS}
-# Daash Pro's two: only while Pro is on, under the person's opaque id alone (no masked account on them).
+# Dec 21: Daash Pro (pro.py). The Pro card drawn; a checkout button tapped. Only while Pro is on, under the
+# person's opaque id alone (no masked account on them). `feature` is what the card was opened from (Dec 28).
 PRO_EVENTS = ("pro_paywall_viewed", "pro_checkout_started")
 # Dec 15 (BAR-75): the native app's launch funnel. Every property is required and must be one of
 # its known words; an unknown event, a missing word or an unknown one is refused (400), never
@@ -3109,11 +3107,15 @@ async def _garmin_signed_in(request: Request, said: Mapping[str, Any]) -> None:
 
 
 async def _pro_event(name: str, said: Mapping[str, Any]) -> Response:
-    """pro_paywall_viewed / pro_checkout_started: known words only, and nothing at all while Pro is off."""
+    """pro_paywall_viewed / pro_checkout_started: known words only, and nothing at all while Pro is off. The route
+    and the pilot cohort are the server's own answer, never the page's."""
     from . import analytics, official, pro
 
-    keep = {key: said.get(key) for key, allowed in PWA_EVENTS[name].items() if said.get(key) in allowed}
-    if len(keep) != len(PWA_EVENTS[name]):
+    # An app.js from before Dec 28 says `source` (coach or you) for the same thing.
+    keep = {"feature": said.get("feature") or said.get("source")}
+    if name == "pro_checkout_started":
+        keep["plan"] = said.get("plan")
+    if keep["feature"] not in pro.FEATURES or keep.get("plan", "monthly") not in pro.PLANS:
         return _json({"error": "Unknown value."}, 400)
     token = official.current()
     if pro.mode() == "off" or not token:
@@ -3122,10 +3124,59 @@ async def _pro_event(name: str, said: Mapping[str, Any]) -> Response:
     if user is None:
         return _json({"ok": True})
     person = user.email_hash or token
-    analytics.capture(name, person, keep)
+    try:
+        found = await store.store_async(pro.standing, token, person)
+    except Exception:  # noqa: BLE001 - counting never fails the tap
+        log.warning("pro event not tagged", exc_info=True)
+        found = None
+    if found is not None:
+        analytics.capture(name, person, {**keep, "route": found.route, "cohort": found.cohort})
     if name == "pro_checkout_started":
         await store.store_async(pro.note_checkout, token, person, keep["plan"])
     return _json({"ok": True})
+
+
+async def _pro_who(request: Request) -> tuple[str, str] | None:
+    """(token, person) for a request from the web app, the only place Daash Pro is offered or enforced on plan and
+    Goal confidence; None for the native apps, which get neither prices nor these gates."""
+    from . import official
+
+    token = official.current()
+    if not token or token == "local" or _platform(request) != "pwa":
+        return None
+    try:
+        user = await store.store_async(store.get_user, token)
+    except Exception:  # noqa: BLE001 - our own failure never locks anyone out, or takes a screen away
+        log.warning("pro check skipped", exc_info=True)
+        return None
+    return token, (user.email_hash if user and user.email_hash else None) or token
+
+
+async def _with_pro(request: Request, payload: Any) -> Any:
+    """A web app screen's answer with Daash Pro's state on it (pro.opened), where there is any."""
+    from . import pro
+
+    if isinstance(payload, dict) and "error" not in payload and (who := await _pro_who(request)):
+        found = await store.store_async(pro.opened, *who)
+        if found:
+            payload["pro"] = found
+    return payload
+
+
+async def pro_gate(request: Request, feature: str) -> Response | None:
+    """402 pro_required when this account is stopped at one of the pilot's gates, else None: carry on.
+
+    The answer has the pro object, so the page can draw the card wherever the refusal lands."""
+    from . import pro
+
+    if pro.mode() == "off" or not (who := await _pro_who(request)):
+        return None
+    stopped = await store.store_async(pro.locked, *who, feature)
+    if stopped is None:
+        return None
+    pro.paywall_hit(who[1], "pwa", stopped, feature)
+    return _json({"error": pro.REFUSED_CONFIDENCE if feature == "confidence" else pro.REFUSED_PLAN, "code": "pro_required", "feature": feature,
+                  "pro": await store.store_async(pro.view, *who)}, 402)
 
 
 def _note_support_click(token: str | None, kind: str, placement: str) -> None:
@@ -3317,7 +3368,7 @@ def _schedule_id(request: Request, body: Mapping[str, Any] | None = None) -> int
 @_safe
 async def api_today(request: Request) -> Response:
     await server_mod.one_screen()
-    return _json(await _credited(await today_payload()))
+    return _json(await _with_pro(request, await _credited(await today_payload())))
 
 
 async def _icu_settings() -> dict[str, Any] | None:
@@ -3397,20 +3448,69 @@ async def api_run(request: Request) -> Response:
 async def api_plan(request: Request) -> Response:
     week = request.query_params.get("week")
     await server_mod.one_screen()
-    return _json(await _credited(await _with_device(plan_payload(week if week and _DAY_RE.match(week) else None))))
+    return _json(await _with_pro(request, await _credited(
+        await _with_device(plan_payload(week if week and _DAY_RE.match(week) else None)))))
 
 
 @mcp.custom_route(API_PREFIX + "confidence", methods=["GET"])
 @_safe
 async def api_confidence(request: Request) -> Response:
-    """How recent training supports the goal race. Cached plan and activities; no model."""
-    from . import clock, goal_confidence
+    """How recent training supports the goal race. Cached plan and activities; no model.
+
+    ?summary=1 is the score and headline alone, for the cards on Today, Plan and You."""
+    from . import clock, goal_confidence, pro
 
     await server_mod.one_screen()
     answer = await goal_confidence.payload(clock.today())
+    if request.query_params.get("summary") == "1":
+        return _json(pro.confidence_summary(answer))
     if request.headers.get("x-daash-ahead") != "1":
         await store.store_async(goal_confidence.note_view, answer)
-    return _json(answer)
+    return _json(await confidence_for(request, answer))
+
+
+async def confidence_for(request: Request, answer: dict[str, Any], opened: bool = True) -> dict[str, Any]:
+    """Goal confidence as this request may see it: whole, or the summary alone for someone in the pilot without Pro.
+    With no score there is nothing worth locking, so what's missing is said to everyone.
+
+    opened: the screen was opened, which counts as meeting the lock; saving a goal on it doesn't count again."""
+    from . import pro
+
+    who = await _pro_who(request) if answer.get("state") == "ok" and pro.mode() != "off" else None
+    stopped = await store.store_async(pro.locked, *who, "confidence") if who else None
+    if stopped is not None:
+        if opened and request.headers.get("x-daash-ahead") != "1":
+            pro.paywall_hit(who[1], "pwa", stopped, "confidence")
+        answer = pro.confidence_locked(answer)
+    return await _with_pro(request, answer)
+
+
+@mcp.custom_route(API_PREFIX + "pro/teaser", methods=["POST"])
+@_safe
+async def api_pro_teaser(request: Request) -> Response:
+    """Today's Daash Pro teaser closed."""
+    from . import pro
+
+    if pro.mode() != "off" and (who := await _pro_who(request)):
+        await store.store_async(pro.dismiss_teaser, *who)
+    return _json({"ok": True})
+
+
+@mcp.custom_route(API_PREFIX + "pro/preview", methods=["POST"])
+@_safe
+async def api_pro_preview(request: Request) -> Response:
+    """A tester's switch between the pilot's states. Not there for anyone else."""
+    from . import pro
+
+    try:
+        body = await request.json()
+    except ValueError:
+        body = {}
+    state = str((body if isinstance(body, dict) else {}).get("state") or "")
+    who = await _pro_who(request)
+    if not who or not await store.store_async(pro.preview, who[1], state):
+        return _json({"error": "Not available."}, 404)
+    return _json({"pro": await store.store_async(pro.view, *who)})
 
 
 @mcp.custom_route(API_PREFIX + "confidence/target", methods=["POST"])
@@ -3427,7 +3527,8 @@ async def api_confidence_target(request: Request) -> Response:
         return _json({"error": "Write a finish time."}, 400)
     await server_mod.one_screen()
     try:
-        return _json(await goal_confidence.set_target((body["target"] or "")[:40] if "target" in body else None, clock.today()))
+        answer = await goal_confidence.set_target((body["target"] or "")[:40] if "target" in body else None, clock.today())
+        return _json(await confidence_for(request, answer, opened=False))
     except coach_memory.NoteError as exc:
         return _json({"error": str(exc)}, 400)
 
@@ -3438,6 +3539,8 @@ async def api_confidence_feel(request: Request) -> Response:
     """Whether the estimate feels right: {answer: too_fast|about_right|too_slow, why}. Kept, never counted in analytics."""
     from . import clock, confidence_feel, goal_confidence
 
+    if (stop := await pro_gate(request, "confidence")) is not None:
+        return stop
     try:
         body = await request.json()
     except ValueError:
@@ -3475,18 +3578,8 @@ async def api_crew(request: Request) -> Response:
 @mcp.custom_route(API_PREFIX + "you", methods=["GET"])
 @_safe
 async def api_you(request: Request) -> Response:
-    payload = await you_payload()
-    # Dec 21: Daash Pro's row, in the web app only (no prices or checkout links in the native apps), and only
-    # while Pro is on and this account is eligible.
-    from . import official, pro
-
-    token = official.current() or ""
-    if token and pro.mode() != "off" and _platform(request) == "pwa":
-        user = await store.store_async(store.get_user, token)
-        found = await store.store_async(pro.view, token, (user.email_hash if user and user.email_hash else None) or token)
-        if found:
-            payload["pro"] = found
-    return _json(payload)
+    # Dec 21: Daash Pro's row, in the web app only (no prices or checkout links in the native apps).
+    return _json(await _with_pro(request, await you_payload()))
 
 
 @mcp.custom_route(API_PREFIX + "you/times", methods=["POST"])
@@ -3586,7 +3679,7 @@ async def api_event(request: Request) -> Response:
     name = str((body or {}).get("name") or "")
     if name.startswith("native_"):
         return _native_event(request, name, (body or {}).get("properties"))
-    if name not in APP_EVENTS and name not in PWA_EVENTS:
+    if name not in APP_EVENTS and name not in PWA_EVENTS and name not in PRO_EVENTS:
         return _json({"error": "Unknown event."}, 400)
     said = (body or {}).get("properties") or {}
     if name == "viewed":
@@ -3928,6 +4021,9 @@ async def api_edit(request: Request) -> Response:
     except ValueError:
         body = {}
     body = body if isinstance(body, dict) else {}
+    # Sending a session to the watch again, and undoing a change already made, stay free.
+    if action not in ("resend", "undo") and (stopped := await pro_gate(request, "plan_edit")):
+        return stopped
     try:
         if action == "move":
             to = str(body.get("to") or "")
@@ -3982,6 +4078,8 @@ async def api_not_100_apply(request: Request) -> Response:
         days = None
     if not day or choice not in NOT_100_CHOICES:
         return _json({"error": "Unknown choice."}, 400)
+    if stopped := await pro_gate(request, "plan_edit"):
+        return stopped
     said = drop_empty({"action": "not_100", "via": "button", "choice": choice,
                        "days": days if choice == "days_off" else None, "retry": body.get("retry") is True or None,
                        "layout": _layout(request), "home_screen": _home(request)})
@@ -4171,6 +4269,8 @@ async def api_partial(request: Request) -> Response:
         matching.followup(token, sid, choice)
         matching.event(token, "partial_followup_chosen", {"choice": choice})
         return _json({"message": "Left as it is." if choice == "leave" else "The rest is skipped."})
+    if stopped := await pro_gate(request, "plan_edit"):
+        return stopped
     offer = row.get("followup_offer")
     if not offer:
         return _json({"error": "No later run this week can take it."}, 409)
@@ -5335,6 +5435,9 @@ async def api_build_send(request: Request) -> Response:
             body = await request.json()
         except ValueError:
             body = {}
+        # A first plan, or the next one after this, is free. Putting one in place of the plan running now is a change.
+        if isinstance(body, dict) and body.get("replace") and (stopped := await pro_gate(request, "plan_edit")):
+            return stopped
         return _json(await build_send(body))
     except BuildUnavailable:
         return _json({"error": "Building a plan here isn't open yet."}, 404)

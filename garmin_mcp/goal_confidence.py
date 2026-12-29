@@ -1593,7 +1593,7 @@ async def payload(today: date) -> dict[str, Any]:
 
     today = today or clock.today()
     person = await store.store_async(server_mod._note_person)
-    if not confidence_switch.on_for(person):
+    if not await store.store_async(confidence_switch.on_for, person):
         from . import goal_confidence_v1
         return await goal_confidence_v1.payload(today)
     plan, race, wrong = await _goal(today, person)
@@ -1666,7 +1666,7 @@ async def set_target(target: Any, today: date) -> dict[str, Any]:
     person = await store.store_async(server_mod._note_person)
     if not person:
         raise coach_memory.NoteError("Sign in to keep a target.")
-    if not confidence_switch.on_for(person):
+    if not await store.store_async(confidence_switch.on_for, person):
         raise coach_memory.NoteError(confidence_switch.NOT_YET)
     wanted = "finish" if FINISH_WORDS.match(str(target or "").strip()) else coach_memory.clean_target(target)
     _plan, race, wrong = await _goal(today, person)
@@ -1689,7 +1689,7 @@ async def save_feel(answer: Any, why: Any, today: date) -> dict[str, Any]:
     person = await store.store_async(server_mod._note_person)
     if not person:
         raise confidence_feel.FeelError("Sign in to answer.")
-    if not confidence_switch.on_for(person):
+    if not await store.store_async(confidence_switch.on_for, person):
         raise confidence_feel.FeelError(confidence_switch.NOT_YET)
     return {"feel": await store.store_async(confidence_feel.save, person, answer, why, today)}
 
