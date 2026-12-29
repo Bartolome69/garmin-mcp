@@ -5,14 +5,27 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
+import re
 import sys
+import tempfile
 from datetime import date, timedelta
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from garmin_mcp.goal_confidence import assess, runs_from_raw  # noqa: E402
+sys.path.insert(0, str(ROOT / "tests"))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from confidence_eval import backtest  # noqa: E402
+from confidence_personas import Persona, personas, plan_answer  # noqa: E402
+from garmin_mcp import confidence_benchmarks as bench  # noqa: E402
+from garmin_mcp import goal_confidence, plan_builder, share  # noqa: E402
+from garmin_mcp.goal_confidence import (  # noqa: E402
+    ALGORITHM, assess, clean_runs, goal_from_plan, planned_weeks, read_target, runs_from_raw, sessions_from_plan)
 
 FAILED: list[str] = []
 TODAY = date(2026, 12, 27)
@@ -199,15 +212,348 @@ def test_no_goal() -> None:
     check("no goal race is its own state", got["state"] == "no_goal" and got["score"] is None)
 
 
+# -- the goal ------------------------------------------------------------------------------------------
+
+def test_targets() -> None:
+    def read(text: Any, km: float = 42.195) -> tuple:
+        got = read_target(text, km)
+        return got["status"], got["seconds"]
+
+    check("a plain time", read("2:40") == ("ok", 9600) and read("2:40:30") == ("ok", 9630))
+    check("sub 2:40 means 2:40", all(read(t) == ("ok", 9600) for t in ("sub 2:40", "Sub-2:40", "under 2:40")), str(read("sub 2:40")))
+    check("a range is judged by its slower end, and says so",
+          all(read(t) == ("ok", 9900) for t in ("2:40 to 2:45", "2:40-2:45", "2:40–2:45"))
+          and "slower end, 2:45" in read_target("2:40 to 2:45", 42.195)["note"])
+    check("a 5K time", read("22:30", 5) == ("ok", 1350) and read("sub 20:00", 5) == ("ok", 1200))
+    check("an hour and minutes over 15 km", read("1:10", 15) == ("ok", 4200))
+    check("implausible times are unreadable, not missing",
+          all(read(t)[0] == "unreadable" for t in ("1:15", "0:40", "20:00:00", "fast", "2:40 to fast")), str(read("1:15")))
+    check("no target is missing", all(read(t) == ("missing", None) for t in (None, "", "  ")))
+    check("just finishing is its own answer", all(read(t) == ("finish_only", None) for t in ("finish", "just finish", "to finish")))
+    got = assess(today=TODAY, race={**MARATHON, "target": "quick", "target_seconds": None},
+                 activities=weeks_of_running(weekly=62, long_km=32), sessions=[])
+    check("an unreadable target says so, not that none is set",
+          "doesn't read as a finish time" in got["set_target"] and "No target" not in got["set_target"], str(got["set_target"]))
+
+
+def test_goal_race() -> None:
+    today = date(2026, 6, 1)
+    later = {"races": [], "upcoming_plan": {"milestones": [{"label": "Autumn Marathon", "date": "2026-10-18", "tier": "goal", "target": "3:10"}]}}
+    got = goal_from_plan(later, today)
+    check("a race only a later block lists is found", bool(got) and got["date"] == "2026-10-18" and 42 < got["km"] < 42.3 and got["target"] == "3:10", str(got))
+    both = {"races": [{"name": "Spring Half", "date": "2026-05-24", "distance_km": 21.1, "tier": "goal"},
+                      {"name": "Autumn Marathon", "date": "2026-10-18", "distance_km": 42.2, "tier": "goal"}]}
+    got = goal_from_plan(both, today)
+    check("a race that's been run gives way to the next goal", bool(got) and got["name"] == "Autumn Marathon", str(got))
+
+
+# -- what it says about the personas ------------------------------------------------------------------
+
+EVERY = personas()
+SAID: dict[str, dict] = {name: assess(**p.inputs()) for name, p in EVERY.items()}
+
+
+def sentences(x: Any, key: str = "") -> list[str]:
+    if isinstance(x, dict):
+        return [t for k, v in x.items() if k not in ("url", "title", "what") for t in sentences(v, k)]
+    if isinstance(x, (list, tuple)):
+        return [t for v in x for t in sentences(v, key)]
+    return [x] if isinstance(x, str) else []
+
+
+FIELDS = {"state", "version", "race", "goal", "score", "score_said", "band", "band_said", "headline", "honest", "estimate", "gap",
+          "garmin", "factors", "actions", "next_step", "typical", "past_line", "past_used", "data_note", "how", "targets_from",
+          "sources", "weeks_left", "days_left", "finish_only", "set_target", "taper", "evidence_weeks", "result"}
+
+
+def test_well_formed() -> None:
+    for name, got in SAID.items():
+        text = " ".join(sentences(got))
+        bad = []
+        if set(got) != FIELDS:
+            bad.append(f"fields {set(got) ^ FIELDS}")
+        if got["version"] != ALGORITHM:
+            bad.append("version")
+        if "this race" in text.lower() or re.search(r"\b(None|nan|inf)\b", text) or re.search(r"(?<![\d–\w])-\d", text.replace(str((got["race"] or {}).get("date")), "")):
+            bad.append("words: " + text[:200])
+        if "on course for" in text:
+            bad.append("share.miles_text would take the time after it for a distance")
+        if got["state"] == "ok":
+            if not (isinstance(got["score"], int) and 0 <= got["score"] <= 100 and 1 <= len(got["actions"]) <= 3):
+                bad.append("score or actions")
+            if got["next_step"] != got["actions"][0]["text"] or len({a["key"] for a in got["actions"]}) != len(got["actions"]):
+                bad.append("next step")
+            if any(not 0 <= f["score"] <= 100 or f["label"] not in ("On track", "Building", "Behind") or not f["line"] for f in got["factors"]):
+                bad.append("factors")
+        else:
+            if got["score"] is not None or got["factors"] or got["estimate"]:
+                bad.append("a score where there shouldn't be one")
+        e = got["estimate"]
+        if e and not e["low"] <= e["seconds"] <= e["high"]:
+            bad.append("range")
+        if json.loads(json.dumps(got)) != got:
+            bad.append("not plain JSON")
+        check(f"{name}: well formed", not bad, "; ".join(bad))
+
+
+def contradicts(got: dict) -> str | None:
+    head, band, gap = got["headline"].lower(), got["band"], got["gap"]
+    if band == "on_track" and any(w in head for w in ("isn't there", "beyond", "well short", "still coming", "stretch")):
+        return "on track over a discouraging headline"
+    if band != "on_track" and "training supports" in head or band == "behind" and "you're ahead" in head:
+        return "a good headline under a poor band"
+    if band == "on_track" and gap and gap["kind"] == "far":
+        return "on track over a goal out of reach"
+    if band == "on_track" and gap and gap["outside"] and got["weeks_left"] <= 6:
+        return "on track over a goal outside the range with little time"
+    if (band == "on_track") != (got["score"] >= goal_confidence.ON_TRACK):
+        return "band and score"
+    return None
+
+
+def test_band_and_headline_agree() -> None:
+    for name, p in EVERY.items():
+        if SAID[name]["state"] != "ok":
+            continue
+        found = []
+        for minutes in range(-60, 61, 6):   # and across a range of goals, and days to the race
+            for days in (2, 18, 45, 120):
+                target = SAID[name]["estimate"]["seconds"] * (1 + minutes / 200)
+                got = assess(**{**p.inputs(), "race": {**p.race, "target": None, "target_seconds": int(target),
+                                                       "date": (p.today + timedelta(days=days)).isoformat()}})
+                if got["state"] == "ok" and contradicts(got):
+                    found.append(f"{contradicts(got)}: {got['score']} {got['band_said']} / {got['headline']}")
+        check(f"{name}: band and headline agree", not found and not contradicts(SAID[name]), str(found[:2]))
+
+
+def test_faster_goal_never_helps() -> None:
+    for name, p in EVERY.items():
+        if SAID[name]["state"] != "ok" or not SAID[name]["estimate"]:
+            continue
+        mid, scores, mids = SAID[name]["estimate"]["seconds"], [], set()
+        for part in (1.2, 1.1, 1.05, 1.02, 1.0, 0.99, 0.97, 0.95, 0.92, 0.88, 0.8):
+            got = assess(**{**p.inputs(), "race": {**p.race, "target": None, "target_seconds": int(mid * part)}})
+            scores.append(got["score"])
+            mids.add(got["estimate"]["seconds"])
+        check(f"{name}: a faster goal never raises confidence", scores == sorted(scores, reverse=True), str(scores))
+        check(f"{name}: the goal never moves the estimate", len(mids) == 1, str(mids))
+
+
+def test_more_training_never_hurts() -> None:
+    for name, p in EVERY.items():
+        if SAID[name]["state"] != "ok":
+            continue
+        days = {r["startTimeLocal"][:10] for r in p.runs}
+        easy = sorted(r["duration"] / r["distance"] for r in p.runs if r["activityName"] == "Easy run")
+        pace = easy[len(easy) // 2] * 1000
+        extra = []
+        for ago in range(2, 57, 7):
+            free = next((d for d in (p.today - timedelta(days=ago + i) for i in range(6)) if d.isoformat() not in days
+                         and d.isoformat() > min(days)), None)   # older runs would show weeks nobody had seen were thin
+            if free:
+                extra.append({"activityId": f"x{ago}", "activityName": "Easy run", "activityType": {"typeKey": "running"},
+                              "startTimeLocal": f"{free} 18:00:00", "distance": 6000, "duration": 6 * pace, "averageHR": None})
+        more = assess(**{**p.inputs(), "activities": [*p.runs, *extra]})
+        check(f"{name}: an extra easy run a week never lowers the score", more["score"] >= SAID[name]["score"], f"{more['score']} vs {SAID[name]['score']}")
+        kept = assess(**{**p.inputs(), "sessions": [{**s, "status": "done"} if s["status"] == "missed" else s for s in p.sessions]})
+        check(f"{name}: doing what was missed never lowers the score", kept["score"] >= SAID[name]["score"], f"{kept['score']} vs {SAID[name]['score']}")
+        if p.race["km"] > 30 and SAID[name]["estimate"]:
+            races = [r for r in p.runs if r.get("eventType")]
+            less = [r for i, r in enumerate(x for x in p.runs if not x.get("eventType") and x["activityName"] == "Easy run") if i % 2]
+            rest = [r for r in p.runs if not r.get("eventType") and r["activityName"] != "Easy run"]
+            light = assess(**{**p.inputs(), "activities": [*races, *less, *rest]})
+            check(f"{name}: less running never gives a faster marathon", not light["estimate"]
+                  or light["estimate"]["seconds"] >= SAID[name]["estimate"]["seconds"] - 30,
+                  f"{(light['estimate'] or {}).get('said')} vs {SAID[name]['estimate']['said']}")
+
+
+def test_safe_steps() -> None:
+    """No action asks for much more than the last four weeks held, whatever the plan says."""
+    for name, p in EVERY.items():
+        for days in (30, 60, 150):
+            got = assess(**{**p.inputs(), "race": {**p.race, "date": (p.today + timedelta(days=days)).isoformat()}} if p.race else p.inputs())
+            if got["state"] != "ok":
+                continue
+            last = [r for r in clean_runs(runs_from_raw(p.runs)) if (p.today - r["date"]).days < 28]
+            longest, week = max(r["km"] for r in last), sum(r["km"] for r in last) / min(4, got["evidence_weeks"])
+            bad = []
+            for a in got["actions"]:
+                m = re.search(r"about (\d+) km", a["text"])
+                if a["key"] == "endurance" and m and int(m[1]) > longest + 2.5:
+                    bad.append(f"{a['text']} from {longest:.0f}")
+                m = re.search(r"(\d+) km (?:a week|next week)", a["text"])
+                if a["key"] == "volume" and m and int(m[1]) > max(week * 1.36, week + 5.5):
+                    bad.append(f"{a['text']} from {week:.0f}")
+            check(f"{name}, {days} days out: steps are safe", not bad, str(bad))
+    p = EVERY["marathon-330"]
+    jump = [{**s, "planned_km": 36} if s["type"] == "long" else s for s in p.sessions]
+    got = assess(**{**p.inputs(), "sessions": jump, "race": {**p.race, "target": "3:05"}, "activities": [
+        r for r in p.runs if r["distance"] < 15_000]})
+    text = " ".join(a["text"] + a["why"] for a in got["actions"])
+    check("a big jump in the runner's own plan is named and shortened", "Your plan has 36 km" in text and "Shorten" in text, text)
+
+
+def test_states() -> None:
+    check("a race in the past is finished, not scored", SAID["after-race"]["state"] == "finished" and SAID["after-race"]["score"] is None)
+    check("and says what was run", "3:17" in SAID["after-race"]["result"]["line"], str(SAID["after-race"]["result"]))
+    check("beyond a marathon says so and predicts nothing", SAID["ultra"]["state"] == "ultra" and SAID["ultra"]["estimate"] is None)
+    check("two runs aren't enough", SAID["sparse"]["state"] == "insufficient" and "1 week" in SAID["sparse"]["data_note"])
+    two = SAID["official-two-weeks"]
+    check("two weeks says so, with a wider range and nothing on track yet", two["evidence_weeks"] == 2 and "2 weeks" in two["data_note"]
+          and two["band"] != "on_track" and two["estimate"]["high"] / two["estimate"]["seconds"] > 1.05, str(two["data_note"]))
+    check("odd distances interpolate", SAID["odd-30k"]["state"] == SAID["odd-15k"]["state"] == "ok"
+          and "30 km" == SAID["odd-30k"]["race"]["distance"])
+    check("finishing is judged as finishing", "finish" in SAID["beginner-finish"]["headline"] and SAID["beginner-finish"]["goal"]["status"] == "finish_only")
+    check("a race with no name of its own is named by its distance", "the 10K" in SAID["10k-50"]["headline"], SAID["10k-50"]["headline"])
+    nokm = assess(today=TODAY, race={"name": "Mystery run", "date": MARATHON["date"], "km": None}, activities=[], sessions=[])
+    check("a race with no distance says that", nokm["state"] == "no_distance" and "how far" in nokm["headline"])
+
+
+def test_gap() -> None:
+    short, early = SAID["very-ambitious-short"], SAID["very-ambitious-early"]
+    check("a goal far off is behind, and a time that fits is given", short["band"] == "behind" and short["actions"][0]["key"] == "target"
+          and "for a later build" in short["next_step"], short["next_step"])
+    check("more weeks never lower it", early["score"] >= short["score"], f"{early['score']} vs {short['score']}")
+    ahead = SAID["conservative-goal"]
+    check("ahead of the goal: hold steady, nothing else made up", ahead["gap"]["kind"] == "ahead" and len(ahead["actions"]) == 1
+          and "Hold steady" in ahead["next_step"], str(ahead["actions"]))
+    check("the taper stays calm", all(SAID[n]["actions"][0]["key"] == "taper" and not any(
+        a["key"] in ("volume", "endurance", "evidence", "quality") for a in SAID[n]["actions"]) for n in ("taper", "race-week")))
+    for name in ("injured", "not-100", "back-from-break"):
+        check(f"{name}: no push for more", not any(a["key"] in ("volume", "endurance", "evidence", "quality") for a in SAID[name]["actions"]),
+              str(SAID[name]["actions"]))
+    g = SAID["marathon-240"]
+    check("the gap is the two times as shown", g["estimate"]["said"] == "2:43" and g["gap"]["said"] == "3 minutes", str(g["gap"]))
+
+
+def test_signals() -> None:
+    clean, dirty = SAID["clean-twin"], SAID["glitch-duplicate"]
+    check("a GPS jump, a duplicate and a watch left on change little", abs(clean["estimate"]["seconds"] - dirty["estimate"]["seconds"]) <= 60
+          and abs(clean["score"] - dirty["score"]) <= 4, f"{clean['estimate']['said']}/{clean['score']} vs {dirty['estimate']['said']}/{dirty['score']}")
+    check("Korean workout names count as hard sessions", SAID["korean-names"]["estimate"]["basis"] == "hard")
+    p = EVERY["marathon-sub3"]
+    once = [r for r in p.runs if r["activityName"] != "Long run"] + [r for r in p.runs if r["activityName"] == "Long run"][:1]
+    f = lambda got: next(x["score"] for x in got["factors"] if x["key"] == "endurance")  # noqa: E731
+    one = assess(**{**p.inputs(), "activities": once})
+    check("one long run counts for less than several", f(one) < f(SAID["marathon-sub3"]), f"{f(one)} vs {f(SAID['marathon-sub3'])}")
+    before = SAID["conservative-goal"]["estimate"]["seconds"]
+    q = EVERY["conservative-goal"]
+    trail = [*q.runs, {"activityId": 5, "activityName": "Hill race", "activityType": {"typeKey": "trail_running"}, "elevationGain": 700,
+                       "startTimeLocal": f"{q.today - timedelta(days=5)} 09:00:00", "distance": 21100, "duration": 7500, "eventType": {"typeKey": "race"}}]
+    after = assess(**{**q.inputs(), "activities": trail})["estimate"]["seconds"]
+    check("one slow trail race barely moves the estimate", after / before < 1.02, f"{after / before:.3f}")
+    flip = assess(**{**q.inputs(), "race": {**q.race, "target": "2:50"}})
+    quiet = assess(**{**q.inputs(), "race": {**q.race, "target": "2:50"}, "activities": [
+        r for r in q.runs if r["startTimeLocal"][:10] < (q.today - timedelta(days=7)).isoformat()]})
+    check("a quiet week doesn't flip the verdict", quiet["band"] == flip["band"], f"{flip['score']} then {quiet['score']}")
+    edge = goal_confidence._band(74, None, 100, {"band": "on_track", "algorithm": ALGORITHM, "target_seconds": 100})
+    check("a score on the edge keeps last week's band only when the gap allows it", edge != "on_track")
+    held = goal_confidence._band(56, {"asked": 0.01, "rough": False, "under": 0.01}, 100, {"band": "behind", "algorithm": ALGORITHM, "target_seconds": 100})
+    check("and doesn't leave a band by a point", held == "behind")
+
+
+def test_benchmarks() -> None:
+    for dist, km in plan_builder.DISTANCES.items():
+        fast = bench.TABLE[dist][0].seconds * 0.8
+        slow = bench.TABLE[dist][-1].seconds * 1.2
+        prev = None
+        for i in range(60):
+            got = bench.typical(km, fast + (slow - fast) * i / 59)
+            assert_ok = (0 < got["week"][0] < got["week"][1] and 0 < got["long"][0] <= got["long"][1] <= plan_builder.LONG_CAP_KM[dist] + 0.01
+                         and (prev is None or got["week"][0] <= prev["week"][0] + 1e-6))
+            if not assert_ok:
+                check(f"{dist}: ranges hold at any goal", False, str(got))
+                break
+            prev = got
+        else:
+            check(f"{dist}: ranges fall with the goal time, are clamped and stay under plan_builder's long run", True)
+    check("every row has a source or is marked an assumption", all(r["source"] for r in bench.table_rows()))
+    past = EVERY["past-build"].past
+    plain, own = bench.typical(42.195, 9900), bench.typical(42.195, 9900, past=past)
+    check("past builds move the range toward them, not onto them", own["personal"] and own["week"] != plain["week"]
+          and abs(own["week"][0] - plain["week"][0]) < 0.25 * plain["week"][0], f"{plain['week']} {own['week']}")
+    far = bench.typical(42.195, 8100, past=past)
+    check("a goal far past those builds isn't extrapolated from them",
+          bench.personal(past, 42.195, 8100)["week"] <= 1.1 * 71.5, str(far["week"]))
+    check("the past line", SAID["past-build"]["past_line"] == "Before your 2:45 you averaged 78 km a week with a 34 km longest run.",
+          str(SAID["past-build"]["past_line"]))
+
+
+def test_miles() -> None:
+    for name, got in SAID.items():
+        said = share.miles_json({**got, "race": None})
+        left = [t for t in sentences(said) if re.search(r"\d[\d.]* km\b|/km\b", t)]
+        halves = [t for t in sentences(said) if re.search(r"\d+ km|\bto \d+(?:\.\d+)? mi\b", t) and re.search(r"\bkm\b", t)]
+        check(f"{name}: every sentence reads in miles", not left and not halves, str((left + halves)[:2]))
+    line = next(f["line"] for f in SAID["conservative-goal"]["factors"] if f["key"] == "endurance")
+    check("a count of runs isn't taken for a distance", re.search(r"with (\d+) runs", share.miles_text(line))[1] == re.search(r"with (\d+) runs", line)[1], share.miles_text(line))
+
+
+def test_backtest() -> None:
+    check("no file is silence", backtest(None) == [] and backtest("/nowhere/at/all.json") == [])
+    p = EVERY["after-race"]
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+        json.dump(p.runs, f)
+    try:
+        out = backtest(f.name)
+    finally:
+        Path(f.name).unlink()
+    check("a past race is scored from what came before it", any("weeks before" in x and "ran 3:17" in x and "estimated" in x for x in out), str(out[:3]))
+
+
+# -- reading it all ------------------------------------------------------------------------------------
+
+def test_payload() -> None:
+    from garmin_mcp import server
+
+    p: Persona = EVERY["marathon-240"]
+    calls = {"runs": 0}
+
+    async def plan() -> dict:
+        return plan_answer(p)
+
+    async def runs(since: date, today: date) -> list:
+        calls["runs"] += 1
+        return p.runs
+
+    async def broken(*_: Any) -> Any:
+        raise RuntimeError("Garmin said no to runner@example.com")
+
+    async def refused() -> dict:
+        return {"error": "Garmin isn't answering."}
+
+    async def slow(_km: float) -> int:
+        await asyncio.sleep(30)
+        return 1
+
+    from garmin_mcp import native
+    old = server.get_plan, server._activities_from, native._garmin_prediction, goal_confidence.PREDICTION_WAIT_S
+    try:
+        server.get_plan, server._activities_from, native._garmin_prediction = plan, runs, slow
+        goal_confidence.PREDICTION_WAIT_S = 0.05
+        got = asyncio.run(goal_confidence.payload(p.today))
+        check("the endpoint's answer matches the persona, and a slow prediction is left behind",
+              got["state"] == "ok" and got["garmin"] is None and got["band"] == SAID["marathon-240"]["band"], str(got.get("headline")))
+        check("sessions and plan weeks come from the plan", sessions_from_plan(plan_answer(p)) and planned_weeks(plan_answer(p)))
+        server._activities_from = broken
+        got = asyncio.run(goal_confidence.payload(p.today))
+        check("runs that can't be read are an error, not thin data", bool(got.get("error")) and got.get("state") == "error" and "example" not in got["error"])
+        server._activities_from, server.get_plan = runs, broken
+        got = asyncio.run(goal_confidence.payload(p.today))
+        check("a plan that can't be read is an error, not no goal", bool(got.get("error")) and "example" not in got["error"])
+        server.get_plan = refused
+        async def empty() -> dict:
+            return {"error": "There's no plan yet.", "source": "none"}
+        server.get_plan = empty
+        check("nothing scheduled is no goal, not an error", asyncio.run(goal_confidence.payload(p.today)).get("state") == "no_goal")
+        server.get_plan = refused
+        check("the plan's own words are passed on", asyncio.run(goal_confidence.payload(p.today))["error"] == "Garmin isn't answering.")
+    finally:
+        server.get_plan, server._activities_from, native._garmin_prediction, goal_confidence.PREDICTION_WAIT_S = old
+
+
 if __name__ == "__main__":
-    test_well_prepared()
-    test_fast_but_short_long_runs()
-    test_missed_sessions()
-    test_taper()
-    test_sparse()
-    test_intervals_no_garmin()
-    test_missing_hr_and_finish_only()
-    test_stable_next_day()
-    test_no_goal()
+    for test in [f for n, f in list(globals().items()) if n.startswith("test_")]:
+        test()
     print(f"\n{len(FAILED)} failed" if FAILED else "\nall passed")
     sys.exit(1 if FAILED else 0)
