@@ -219,6 +219,9 @@ def main() -> int:
     check("the native app's refusal reads as a plain error: no Pro, no price, no link",
           r.status_code == 402 and "Pro" not in r.json()["error"] and "£" not in r.json()["error"], r.text)
     check("earlier messages stay readable", len([m for m in chat(client, bea)["messages"] if m["role"] == "user"]) == 10)
+    r = send(client, bea, "I have chest pain")
+    check("chest pain is answered without Pro, and without the model",
+          r.status_code == 200 and "medical help" in r.text and MODEL_CALLS[0] == calls, r.text)
     thread = store.chat_thread(b_person)
     action = store.chat_add(thread, b_person, "action", "pending", "Move it", tool="move_session", args={})
     r = client.post("/app/api/chat/action", headers={**bea, **WEB}, json={"id": action, "decision": "decline"})

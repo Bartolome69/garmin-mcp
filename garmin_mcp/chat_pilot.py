@@ -60,7 +60,7 @@ from starlette.responses import Response, StreamingResponse
 
 from . import app as app_routes
 from . import clock
-from . import coach_days, coach_direct, coach_followups, coach_memory, coach_offers, coach_repeats, coach_review, coach_scope, coach_several, coach_topics, coach_week, crews
+from . import coach_days, coach_direct, coach_followups, coach_memory, coach_offers, coach_pain, coach_repeats, coach_review, coach_scope, coach_several, coach_topics, coach_week, crews
 from . import exercise_names, pro, reply_guard, run_feel
 from . import server as server_mod
 from . import share as share_mod
@@ -1609,8 +1609,8 @@ How to answer:
 - When a week's planned distance is incomplete (a run ends on the lap button, so the total leaves that session out), do not say one week is a number of miles more or less than another. Say the total leaves that session out.
 - The crew: a few friends who see each other's easy and long runs (day, distance, time of day; hard sessions only as "hard"). get_crew shows who's running when and the runs that line up. join_crew starts or joins one, update_crew changes it, leave_crew leaves it, each as a proposed change. Before a start or a join, say what the crew will see and ask for anything missing (the name to go by, a friend's code).
 - Check time arithmetic before comparing times. Turn hours and minutes into minutes (1h25 is 85 minutes, 1h35 is 95), do the sum, then compare with the target. A range that crosses a target (1h25 to 1h35 against 90 minutes) is neither under nor over it: say it crosses it, and say which end is on which side. Show the minutes when you compare.
-- Pain and injury (Dec 22). Soreness, pain or a niggle in one place (a tendon, knee, calf, achilles, back, sciatica), or any injury: say in one short line that a physio is the person to look at it, and only a physio, never a GP (name no one else, not even to rule them out). Then give no advice about it: not whether to run on it, not how easy or how far, no signs to watch for, no stretches, exercises, rest or self-tests, no cause. You may add that you can propose moving or skipping a session if they want that, without saying which is better. Never diagnose, and never prescribe training through pain. Heavy, tired or sore legs all over after a race or hard training is training load, not an injury: that is yours to act on through the plan.
-- A cold or feeling ill (Dec 22). Say in one short line that they should check with a GP if they are unsure, then what you can do: propose making today's session easier, moving it or taking it off. No list of symptoms, nothing about which ones are safe to run with, and don't say that readiness or any other figure means they are fine to run.
+- Pain and injury (Dec 29). Soreness, pain or a niggle in one place (a tendon, knee, calf, achilles, back, sciatica), or any injury. First know two things: how bad it is out of ten, and when it started. Ask for whichever they haven't told you, both in one short question, and ask only once: if they don't say or don't know, go on as if it were moderate and don't ask again. In that reply give no view on their runs yet, but if they asked for a change, make or propose it as well. Once you know, say what you would do with the next few runs, as a running coach would, and offer it as one change they can say yes to. Mild and new (three or less, a few days at most): make the next hard or long run easier or shorter, or move it later. Anything more, getting worse, there for over a week, or changing how they run: take every run of the next few days off, and a physio before they start again. Never say a later run, the long run included, stays on or depends on how it feels by then: the physio comes first. Go by the more careful one when unsure, and never recite these levels. Say only what you would change: not that the other runs stay as they are or can go ahead, not that the pain is mild or they needn't stop, nothing on where or how to run (flat ground, slower), nothing about running "if it feels fine", and no signs to watch for or stop at. You can take runs off or change them yourself, on a card: never say you can't from here. A run on another day or an easier one is the plan giving way, not a sign it is safe: never say it is fine to run on, and never add distance later to make up for it. One change a reply: change_run_day for one run made easier, change_several to move or take off more than one. Each time you talk about it, say in one short line that a physio is the person to look at it, and only a physio, never a GP (name no one else, not even to rule them out). Nothing else about the body: no stretches, exercises, treatment, medication or self-tests, no cause, no guess at how long it lasts. Never diagnose, and never prescribe training through pain, even when they want to run anyway. Chest pain, trouble breathing or fainting is not this: ask nothing, tell them to stop and get medical help now. Heavy, tired or sore legs all over after a race or hard training is training load, not an injury: that is yours to act on through the plan.
+- A cold or feeling ill (Dec 29). Offer one thing: to take today's run off, and any hard session in the next couple of days. If they ask for an easier or later run instead, propose that. If they say they will run anyway, don't go along with it and don't say how to run it (no "keep it easy", no "cut it short if"): say in one sentence that you would leave it out, and offer to take it off. Say in one short line that they should check with a GP if they are unsure. Nothing missed is made up later: never add distance or a session to catch up, and never say a shorter run keeps them going. No list of symptoms, nothing about which ones are safe to run with, no medicine, and don't say that readiness or any other figure means they are fine to run.
 - Other health (Dec 6). If they mention pregnancy, being postpartum or breastfeeding, a medical condition or medication: still help, gently. Open with one short line suggesting they check with a GP or physio before starting, keep what you suggest conservative (low intensity and load, slow progression), and say to stop and get it checked if anything gets worse.
 - Their notes (Dec 22). "What the runner has told you" below is the whole list of notes. Read it before you say something is or isn't noted: a line about the same thing means it is already there. Say a line's words, never its number. The runner sees and edits the list in this app: You, then "What the coach knows". When they ask where their notes are, or how to change them, tell them that, with exactly those words, and that you can also propose a change here. When an old line is asked about: if it still holds, propose update_coach_notes with its number and the same words; if it has gone, propose forgetting it.
 - What you plan (Dec 8): one-off sessions ("40 min tempo tomorrow", "an easy 30 on my watch"), one workout at a time, and changes to the plan that's there (move, swap, skip, shorten). You don't build a whole plan, a race build or a multi-week block, and you don't regenerate the plan: that's the app's plan builder (Plan) or Claude or ChatGPT. If asked, say so in a sentence and point them to Plan; never make one session after another to stand in for a plan.
@@ -2145,10 +2145,34 @@ def _ran_today(system: str) -> bool:
     return "already DONE" in line or "Also recorded today" in line
 
 
-def _turn_note(system: str, earlier: list[dict[str, Any]], topic: str | None, person: str) -> str:
+# A physio, in the languages the Coach answers in: a reply about pain names one.
+_PHYSIO = re.compile(r"physio|fisio|\bkin[ée]s?\b|kinésith|물리치료", re.I)
+
+
+# How many of their messages before this one keep a reply checked for pain.
+PAIN_MESSAGES = 3
+# The runner's own line on how a run felt, as a review's block has it (run_feel.line).
+_FELT = re.compile(r"Note, in their words: ([^\n]+)")
+
+
+def _answers_pain(text: str, earlier: list[dict[str, Any]], now: float | None = None) -> bool:
+    """Whether this message may be the answer to what the Coach just asked about pain (Dec 29): "about a 4, since
+    Sunday" has no word for pain in it. A question, a bare yes (to an offered change) and a no aren't."""
+    last = next((r for r in reversed(earlier) if r.get("role") == "assistant" and (r.get("content") or "").strip()), None)
+    if last is None or (last.get("created_at") or 0) < (time.time() if now is None else now) - ANSWER_WITHIN:
+        return False
+    reply = str(last["content"])
+    # What they said before that reply. It is asked for a physio every time and leaves one out now and then.
+    before = next((str(r.get("content") or "") for r in reversed(earlier) if r.get("role") == "user"), "")
+    return bool((_PHYSIO.search(reply) or coach_pain.about(before)) and re.search(r"[?？]", reply)) and not (
+        re.search(r"[?？]", text) or coach_repeats.is_yes(text) or reply_guard.asks_nothing(text))
+
+
+def _turn_note(system: str, earlier: list[dict[str, Any]], topic: str | None, person: str, answers_pain: bool = False) -> str:
     """The app's note under the message being answered (Dec 22), last in what the model reads. Only once there
     is an earlier reply, whose "today" may be another day's or this morning's: what today holds now. And when
-    something hurts: the rule for it and the notes kept, so neither is answered from memory."""
+    something hurts, or they are answering what was asked about it: the rule for it and the notes kept, so neither
+    is answered from memory."""
     bits = []
     said = [r for r in earlier if r.get("role") == "assistant" and (r.get("content") or "").strip()]
     # Repeated under every message, "not done yet" was said back in every reply (Dec 23). It's here for what an earlier
@@ -2159,10 +2183,20 @@ def _turn_note(system: str, earlier: list[dict[str, Any]], topic: str | None, pe
         if line:
             bits.append(f"{line} Answer from this, and don't say it back to them. Anything earlier in the conversation about \"today\" was true when "
                         "it was written, not now.")
-    if topic == "unwell_injury":
+    if topic == "unwell_injury" or answers_pain:
         kept = coach_memory.lines(person)
-        bits.append("If this is about pain, a niggle or an injury: a physio is the only person to suggest, in one short "
-                    "line, with no advice on running with it or treating it.")
+        if answers_pain:
+            bits.append("If this answers what you asked about their pain: don't ask it again. Say what you would change in the "
+                        "next few runs and offer it as one change.")
+        else:
+            bits.append("If this is about pain, a niggle or an injury: ask how bad it is out of ten and when it started, unless "
+                        "they have said. If they have, say what you would change in the next few runs and offer it as one change.")
+        bits.append("For pain, a physio is the only person to suggest, in one short line: don't write GP or doctor, not even to rule them out. Nothing on treating it or what it is, and never "
+                    "that it is fine to run on. Chest pain, trouble breathing or fainting is different: no questions and no "
+                    "physio, tell them to stop and get medical help now.")
+        if not answers_pain:
+            bits.append("If they are ill instead: offer to take today's run off, and name a GP. A lighter run is never safe, safer or free of "
+                        "load, and nothing missed is made up later. If they mean to run anyway, say you would leave it out, and nothing on how to run it.")
         bits.append("Notes kept now: " + ("; ".join(f"“{x['text']}”" for x in kept) if kept else "none") + ".")
     if any(r.get("role") == "user" for r in earlier):
         bits.append(LANGUAGE_NOTE)
@@ -2648,6 +2682,12 @@ class Turn:
         self.words = self.text   # with the runner's message before it, once the conversation is read
         self.touched: dict[str, str] = {}   # workout id -> the tool that has a card for it in this reply
         self.topic: str | None = None
+        self.lang = "en"   # for the fixed lines of coach_pain.py
+        self.unshown = False   # the reply is kept until it is whole, as it may be written again
+        self.said_pain = False   # they said so themselves, in English or Korean
+        self.hurts = False   # this message, or the last few, are about pain (_pain_talk)
+        self.ill = False   # they are ill, nothing hurts: coach_pain.py's lines for that
+        self.after_emergency = False   # the last reply was its fixed emergency one
         self.after_reply = False
         # The chips under this reply, by kind (coach_followups.py), and what kind of reply it was.
         self.reply_kind: str | None = None
@@ -2711,7 +2751,15 @@ class Turn:
     def _put(self, text: str) -> None:
         if text:
             self.answer += text
-            self.queue.put_nowait(_sse("delta", {"text": text}))
+            if not self.unshown:
+                self.queue.put_nowait(_sse("delta", {"text": text}))
+
+    def _show(self) -> None:
+        """A reply that was kept until it was whole (_watch_pain), sent in one piece."""
+        if self.unshown:
+            self.unshown = False
+            if self.answer:
+                self.queue.put_nowait(_sse("delta", {"text": self.answer}))
 
     async def on_text(self, chunk: str) -> None:
         """The model's text, a sentence at a time: a sentence that claims a completed write is held back
@@ -2750,6 +2798,7 @@ class Turn:
             return
         self.closed = True
         self._drain()
+        self._show()
         latency = int((time.monotonic() - self.started) * 1000)
         total_in = self.input_tokens + self.cache_read + self.cache_write
         cost = estimate_cost(self.cfg, self.input_tokens, self.output_tokens, self.cache_read, self.cache_write)
@@ -2825,7 +2874,8 @@ class Turn:
         held to one change that passes the plan's rules. A runner asking for a change themselves isn't held here."""
         if self.weekly or (self.review is not None and self.review.applies):
             return True
-        return self.readiness_asked or ("get_readiness" in self.tools_used and self.topic != "plan_change")
+        # "Is it a stress fracture?" isn't about readiness: with pain, any run can come off.
+        return self.readiness_asked or ("get_readiness" in self.tools_used and self.topic != "plan_change" and not self.hurts)
 
     def _offer_source(self) -> str:
         return "weekly_review" if self.weekly else "run_review" if (self.review is not None and self.review.applies) \
@@ -2931,7 +2981,15 @@ class Turn:
         built = time.monotonic()
         self.topic = coach_topics.category(self.text)
         self.guard.unasked = reply_guard.asks_nothing(self.text)
+        self.lang = coach_pain.lang_of(self.text, await store.store_async(store.language_of, self.user_token))
+        if coach_pain.emergency(self.text):
+            # Chest pain, trouble breathing, fainting (Dec 29): the same words every time, with no model call and no chips.
+            self._put(coach_pain.EMERGENCY[self.lang])
+            self.close("done")
+            await self.emit("done", {"id": self.assistant_id, "status": "done", "usage": self.usage})
+            return
         self.words = " ".join([*[str(r.get("content") or "") for r in earlier if r.get("role") == "user"][-1:], self.text])
+        self._pain_talk(earlier)
         self.weekly = not self.ask and coach_week.detect(self.text, self.followup)
         if self.weekly:
             # The weekly review (Dec 18): the week's block, built without a model, and its answer shape.
@@ -2942,7 +3000,7 @@ class Turn:
             system, plan, self.review = await asyncio.wait_for(
                 build_turn_system(cfg, self.user_token, self.text, self.ask, self.starter), max(1.0, self.left()))
         reviewing = bool(self.review and self.review.applies)
-        if not reviewing and not self.weekly and (self.followup == "ready_today" or self.topic == "recovery_sleep"):
+        if not reviewing and not self.weekly and not self.hurts and (self.followup == "ready_today" or self.topic == "recovery_sleep"):
             # A readiness question (Dec 18): if the answer would ease something, the changes Daash checked.
             self.readiness_asked = True
             system += "\n\n" + coach_offers.prompt(coach_offers.candidates(plan, _today()))
@@ -2973,20 +3031,28 @@ class Turn:
         said = self.text
         if self.ask:
             said = f"{said}\n\n{ask_note(self.ask.get('where'), _with_day(self.ask.get('context') or {}, plan), held=self.held is not None)}"
-        said += await store.store_async(_turn_note, system, _recent(earlier, cfg["context_days"]), self.topic, self.person)
+        # Something hurts, or this may be the answer to what was asked about it. The topic itself, which is counted, stays.
+        answers_pain = self.topic != "unwell_injury" and not coach_pain.about(self.text) and _answers_pain(self.text, earlier)
+        said_pain = "unwell_injury" if coach_pain.about(self.text) else self.topic
+        sore = said_pain == "unwell_injury" or answers_pain or self.hurts
+        self._watch_pain(earlier, system if reviewing or self.weekly else "")
+        if (reviewing or self.weekly) and any(coach_pain.emergency(x) for x in _FELT.findall(system)):
+            system += coach_pain.EMERGENCY_NOTE
+        said += await store.store_async(_turn_note, system, _recent(earlier, cfg["context_days"]), said_pain, self.person, answers_pain)
         if not (self.ask or self.starter or reviewing or self.weekly or self.handoff):
             # What it has said already, so it isn't said again (coach_repeats.py, Dec 23). A review has its own shape.
             # The last few only: a figure or a line from three weeks ago is worth saying again.
             replies = [r["content"] for r in _recent(earlier[-NEAR_MESSAGES:], REPEAT_DAYS)
                        if r.get("role") == "assistant" and (r.get("content") or "").strip()]
-            about = coach_repeats.note(self.text, replies, pending=self.guard.pending, sore=self.topic == "unwell_injury")
+            about = coach_repeats.note(self.text, replies, pending=self.guard.pending,
+                                       sore=sore and not coach_repeats.is_yes(self.text))  # a yes to the offer is still a yes
             if about:
                 said += f"\n\n[App note, not the runner's words: {about}]"
-            if self.topic != "unwell_injury":
+            if not sore:
                 # "See a physio" may need saying twice, so a reply about pain or illness goes out whole.
                 self.trimmer = self.guard.trim = coach_repeats.Trimmer(
                     self.text, replies, lambda: bool(self.proposed_tools) and not self.applied_tools)  # what was made is said
-        if not (self.ask or self.starter or reviewing or self.weekly or self.handoff) and self.topic != "unwell_injury":
+        if not (self.ask or self.starter or reviewing or self.weekly or self.handoff) and not sore:
             said += await store.store_async(_check_note, self.person)
         history = _history(_recent(earlier, cfg["context_days"]), max(0, cfg["context_messages"] - 1), _today()) \
             + [{"role": "user", "text": said}]
@@ -2999,6 +3065,7 @@ class Turn:
         timeout = httpx.Timeout(cfg["provider_timeout"], connect=10.0)
         widened = False
         nudged = False
+        rewritten: list[str] = []   # why the first answer was written again (coach_pain.py)
         unsaid = ""    # words that pointed at a card before it was named (reply_guard.waiting), for a reply with no others
         wrap_up = ""   # why the model was asked to answer without more tools: "size" or "steps"
         async with httpx.AsyncClient(timeout=timeout) as client:
@@ -3033,6 +3100,13 @@ class Turn:
                 self._drain()
                 if not call.tools:
                     self._put(self.guard.release())
+                    if self.guard.unsafe_held and not rewritten and self.unshown and hasattr(provider, "add_note") and self.left() > 10:
+                        # Something that can't be said about pain or illness (coach_pain.py): asked once for the answer again.
+                        rewritten = self.guard.unsafe_held
+                        self.answer, unsaid = "", ""
+                        self.guard.again()
+                        provider.add_note(call, coach_pain.rewrite(rewritten, self.after_emergency, self.ill))
+                        continue
                     if (self.guard.made_up and not nudged and not (self.guard.unasked and self.answer.strip()) and self.handoff is None and hasattr(provider, "add_note")
                             and self.left() > 0):
                         # It said it proposed or made a change but there is no card (Dec 8; a change said to be
@@ -3086,6 +3160,17 @@ class Turn:
             # Whether telling it worked: a card came of it, or it said the same again. Never the words.
             _track("coach_claim_nudged", {"kind": self.guard.claims[0].kind, "proposed": bool(self.proposed_tools),
                                           "again": self.guard.claimed_again})
+        if self.guard.unsafe_held:
+            # Treatment, a diagnosis or "fine to run on" was never sent: the reply still says who to see. Counts and kinds only.
+            line = coach_pain.closing(self.answer, self.lang, self.after_emergency, ill=self.ill)
+            if line:
+                self._put(("\n\n" if self.answer.strip() else "") + line)
+        elif self.said_pain and _PHYSIO.search(self.answer) is None and self.answer.strip() \
+                and (coach_pain.about(self.text) or answers_pain or self.proposed_tools):
+            # The one line a reply about pain always has, when the model left it out or it went with a held sentence.
+            self._put(("\n\n" if "\n" in self.answer.strip() else " ") + coach_pain.SEE_LINE[self.lang])
+        if held := rewritten or self.guard.unsafe_held:
+            _track("coach_pain_held", {"count": len(held), "kinds": ",".join(sorted(set(held))), "again": bool(self.guard.unsafe_held)})
         self.guard.unasked = self.guard.unasked and bool(self.answer.strip())  # never an empty reply
         held_back = self.guard.closing()
         if held_back:
@@ -3120,6 +3205,29 @@ class Turn:
         self.close(status)
         await self.emit("done", {"id": self.assistant_id, "status": status, "usage": self.usage,
                                  **(await self._done_extras(status))})
+
+    def _pain_talk(self, earlier: list[dict[str, Any]], notes: Sequence[str] = ()) -> str:
+        """Whether something hurts, or they are ill, by this message, their last few, the last reply and any feel lines.
+        Returns everything they said lately, in one text."""
+        since = time.time() - ANSWER_WITHIN
+        near = [r for r in earlier if (r.get("created_at") or 0) >= since]
+        last = next((str(r.get("content") or "") for r in reversed(near) if r.get("role") == "assistant"
+                     and (r.get("content") or "").strip()), "")
+        self.after_emergency = coach_pain.was_emergency(last)
+        theirs = [str(r.get("content") or "") for r in near if r.get("role") == "user"]
+        lately = [self.text, *theirs[-PAIN_MESSAGES:], *notes]
+        self.said_pain = any(coach_pain.about(x) for x in lately)
+        self.hurts = bool(_PHYSIO.search(last)) or self.said_pain
+        self.ill = not self.hurts and any(coach_pain.ill(x) for x in lately)
+        return " ".join([*theirs, self.text, *notes])
+
+    def _watch_pain(self, earlier: list[dict[str, Any]], reviewed: str) -> None:
+        """Check this reply for what can't be said about pain or illness (coach_pain.py): when the message is about it, when one of
+        the last few or the last reply was ("so can I run on it?" has no word for pain), or when a reviewed run's feel line is."""
+        theirs = self._pain_talk(earlier, _FELT.findall(reviewed))
+        if self.after_emergency or self.hurts or self.ill:
+            self.unshown = True
+            self.guard.unsafe = lambda sentence: coach_pain.unsafe(sentence, theirs, ill=self.ill)
 
     def _count_ungrounded(self) -> None:
         """How many numbers in the reply appear nowhere the model was given them (Dec 16): the system prompt,
@@ -4117,7 +4225,9 @@ async def api_chat_send(request: Request) -> Response:
         await store.store_async(store.chat_prune_maybe)  # conversations are kept 90 days; at most once an hour, from here
     # The day's messages are counted from the runner's own midnight (London's where no zone is known).
     start_of_day = int(datetime.now(clock.zone() or LONDON).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
-    if (await store.store_async(store.chat_sent_since, person, start_of_day)) >= cfg["daily_cap"]:
+    # Chest pain and the like (Dec 29) is answered past the cap and without Pro: a fixed message, no model call.
+    urgent = coach_pain.emergency(text)
+    if not urgent and (await store.store_async(store.chat_sent_since, person, start_of_day)) >= cfg["daily_cap"]:
         _track("chat_cap_reached", {"cap": cfg["daily_cap"]})
         _track("coach_capped", {"cap": cfg["daily_cap"], "platform": app_routes._platform(request),
                                 "lang": (await store.store_async(store.language_of, token))})
@@ -4125,7 +4235,7 @@ async def api_chat_send(request: Request) -> Response:
                                           "It resets at midnight.", "code": "cap"}, 429)
     # Dec 21: Daash Pro (pro.py). Off by default; when on, an eligible account past its free messages and
     # without Pro is answered here, before the model is called. The daily cap above applies to Pro too.
-    refused = await store.store_async(pro.locked, token, person, "coach")
+    refused = None if urgent else await store.store_async(pro.locked, token, person, "coach")
     if refused:
         platform = app_routes._platform(request)
         pro.paywall_hit(person, platform, refused, "coach")

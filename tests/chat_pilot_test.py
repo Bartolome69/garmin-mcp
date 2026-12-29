@@ -556,14 +556,113 @@ def today_checks() -> None:
 
     coach_memory.apply_change("someone-sore", "Right knee gets sore on long descents")
     note = chat_pilot._turn_note(system, [], "unwell_injury", "someone-sore")
-    check("something that hurts: a physio only, no advice, and the notes kept so one isn't called missing",
-          "a physio is the only person to suggest" in note and "no advice" in note and "“Right knee gets sore" in note, note)
+    check("something that hurts: how bad and since when, a physio only, and the notes kept so one isn't called missing",
+          "out of ten and when it started" in note and "a physio is the only person to suggest" in note
+          and "never that it is fine to run on" in note and "“Right knee gets sore" in note, note)
+    note = chat_pilot._turn_note(system, [], "other", "someone-sore", True)
+    check("the answer to that isn't asked for again: one change to the next few runs",
+          "don't ask it again" in note and "offer it as one change" in note and "a physio is the only person" in note and "If they are ill" not in note, note)
     pain = next(x for x in chat_pilot.PROMPT.splitlines() if x.startswith("- Pain and injury"))
-    check("the prompt's pain rule: a physio, never a GP, and no advice", "never a GP" in pain and "give no advice" in pain)
+    check("the prompt's pain rule: ask, then ease or move the next runs; a physio, never a GP; no diagnosis or treatment",
+          all(w in pain for w in ("how bad it is out of ten, and when it started", "ask only once", "next few runs", "never a GP",
+                                  "no stretches, exercises, treatment", "Never diagnose", "never say it is fine to run on")), pain)
+    check("chest pain is medical help now, not questions", all("Chest pain" in x and "get medical help now" in x for x in (pain, note)))
     check("the prompt says where the notes are, and never to say a line's number",
           'You, then "What the coach knows"' in chat_pilot.PROMPT and "never its number" in chat_pilot.PROMPT)
     check("a message says when it was written, for the day over it",
           chat_pilot._view({"id": 1, "role": "user", "status": "sent", "content": "x", "created_at": 1794300000})["at"] == 1794300000)
+
+
+def pain_answer_checks() -> None:
+    """Dec 29: the answer to "how bad, and since when?" has no word for pain in it, and still gets the pain rule."""
+    now = 1_800_000_000
+    def talk(reply: str, ago: int = 60) -> list[dict]:
+        return [{"role": "user", "content": "My knee hurts", "created_at": now - ago - 5},
+                {"role": "assistant", "content": reply, "created_at": now - ago}]
+    asked = talk("How bad is it out of ten, and when did it start? A physio is the person to look at it.")
+    is_answer = lambda text, rows=asked: chat_pilot._answers_pain(text, rows, now)
+    check("a figure and a day after the question is the answer to it", all(is_answer(t) for t in ("About a 4, since Sunday", "4/10", "6, two weeks")))
+    check("and when the question named no physio, by what they said before it", is_answer("About a 4", talk("How bad is it out of ten, and since when?")))
+    check("so it is in Korean", is_answer("4점이요, 일요일부터요", talk("10점 만점에 얼마나 아픈가요? 물리치료사에게 보여 주세요.")))
+    check("a question, a yes to an offer and a no aren't",
+          not any(is_answer(t) for t in ("What should I eat tomorrow?", "Yes please", "No thanks")))
+    check("nor is anything after a reply that asked nothing, wasn't about pain, or is from yesterday",
+          not is_answer("About a 4", talk("A physio is the person to look at it."))
+          and not is_answer("About a 4", [{**r, "content": "Move my run"} if r["role"] == "user" else r for r in talk("Want me to move it to Friday?")])
+          and not is_answer("About a 4", talk(asked[1]["content"], 86400)) and not is_answer("About a 4", []))
+
+
+def pain_turn_checks(client: TestClient, bart: dict) -> None:
+    """The same through the whole Coach: asked, answered, then a yes that makes the change."""
+    def send(text: str, reply: str) -> str:
+        scripted = use_script([{"text": reply}])
+        client.post("/app/api/chat/send", headers=bart, json={"text": text})
+        return scripted.history[-1]["text"]
+    said = send("My knee hurts when I run downhill", "How bad is it out of ten, and when did it start? A physio is the person to look at it.")
+    check("pain: the model is told to ask", "ask how bad it is out of ten" in said, said)
+    said = send("About a 4, since Sunday", "A physio is the person to look at it. Want me to take Thursday's run off?")
+    check("the answer: told to offer a change, and not that it's a remark to answer in a line",
+          "don't ask it again" in said and "They are telling you something" not in said, said)
+    last = client.get("/app/api/chat", headers=bart).json()["messages"][-1]["text"]
+    check("the physio line is kept the second time", last.startswith("A physio is the person to look at it."), last)
+    said = send("Yes please", "Done looking.")
+    check("a yes to the offer is a yes, not another answer", "That is a yes to" in said and "don't ask it again" not in said, said)
+
+
+def pain_guard_checks(client: TestClient, bart: dict) -> None:
+    """Dec 29: what the prompt says about pain, held by rule, through the whole Coach."""
+    from garmin_mcp import coach_pain
+
+    shown: list[str] = []
+
+    def send(text: str, reply: str, then: str | None = None) -> tuple[Any, str]:
+        scripted = use_script([{"text": reply}, {"text": reply if then is None else then}])
+        got = events(client.post("/app/api/chat/send", headers=bart, json={"text": text}).text)
+        shown[:] = [d["text"] for e, d in got if e == "delta"]
+        return scripted, client.get("/app/api/chat", headers=bart).json()["messages"][-1]["text"]
+    before = len(posted("coach_pain_held"))
+    _, text = send("My knee hurts", "I'd ease Sunday. Ice it for 20 minutes. It sounds like runner's knee.")
+    check("pain: treatment and a diagnosis never reach them, and a physio is named", text == "I'd ease Sunday. \n\n" + coach_pain.PHYSIO_LINE["en"]
+          or text == "I'd ease Sunday.\n\n" + coach_pain.PHYSIO_LINE["en"], text)
+    check("what the phone was sent is what is saved", "".join(shown).strip() == text, str(shown))
+    held = posted("coach_pain_held")
+    check("counted by kind, never the words", len(held) == before + 1 and held[-1]["properties"].get("count") == 2
+          and held[-1]["properties"].get("kinds") == "diagnosis,treatment" and "knee" not in json.dumps(held[-1]), str(held[-1:]))
+    _, text = send("My knee hurts, a 3 since Sunday", "I'd keep running on it. That's Sunday's 16 km.", "I'd ease Sunday's 16 km. See a physio.")
+    check("the answer is asked for again, and only the second one is ever sent",
+          text == "I'd ease Sunday's 16 km. See a physio." and "".join(shown) == text, [text, shown])
+    check("and that is counted once, as put right", posted("coach_pain_held")[-1]["properties"].get("again") is False)
+    _, text = send("So can I run on it?", "It's fine to run on it.")
+    check("asked again with no word for pain, it still can't say it's fine: never an empty reply", text == coach_pain.PHYSIO_LINE["en"], text)
+    scripted, text = send("I had chest pain on my run", "Never said.")
+    check("chest pain: the fixed message, and the model isn't asked", text == coach_pain.EMERGENCY["en"] and not scripted.history, text)
+    _, text = send("It's gone now, can I run tomorrow?", "It's fine to run tomorrow.")
+    check("and after it, a doctor, not a physio", text == coach_pain.DOCTOR_LINE["en"], text)
+    scripted, text = send("My foot is a 4 out of 10 since Friday. Is it a stress fracture?", "I'd take the next runs off. See a physio.")
+    check("a stress fracture isn't a question about stress: the pain rule, not the readiness list",
+          "Changes Daash checked" not in scripted.system and "offer it as one change" in scripted.history[-1]["text"], scripted.history[-1]["text"])
+    _, text = send("It's my foot, still sore", "I'd take the next runs off.")
+    check("a reply that names nobody to see gets the physio line", text == "I'd take the next runs off. " + coach_pain.SEE_LINE["en"], text)
+    scripted, text = send("It's my foot, sore since Friday", "I've set up a change that removes today's run. See a physio.", "Want me to take today's run off? See a physio.")
+    check("a change said to be set up with no card is held", "set up a change" not in text and "Want me to" in text, text)
+    scripted, text = send("It's my foot, sore since Friday", "I'd take today's run off. See a physio.\n\n[Proposed: remove today's easy run 8 km.]", "Want me to take today's run off? See a physio.")
+    check("a proposal written out in brackets with no card is held", "[Proposed" not in text and "Want me to" in text, text)
+    _, text = send("Just tell me, can I run or not?", "No. A physio is the person to look at the foot. See a physio.")
+    _, text = send("Really not?", "No. A physio is the person to look at the foot. See a physio.")
+    check("the physio line isn't cut as a repeat while it hurts", "A physio is the person to look at the foot." in text, text)
+    for said in ("How did my week go?", "What's on Friday?", "Thanks for that"):
+        send(said, "Four runs, all easy.")
+    _, text = send("I've got a cold, should I run today?", "I'd take today's run off. You can make up the distance on Saturday.")
+    check("a cold: nothing is made up later, and a GP is named", "make up" not in text and text.startswith("I'd take today's run off.")
+          and text.endswith(coach_pain.GP_LINE["en"]), text)
+    send("My knee hurts", "How bad is it out of ten, and when did it start?")
+    scripted, text = send("Maybe a 6, two weeks", "Ice it. I'd take the next few runs off.")
+    check("a question that named no physio, answered with no word for pain: still told the rule, still checked",
+          "don't ask it again" in scripted.history[-1]["text"] and "Ice" not in text and "physio" in text, text)
+    for said in ("How did my week go?", "What's on Friday?", "Thanks for that"):
+        send(said, "Four runs, all easy.")
+    _, text = send("What stretches are good before a run?", "Leg swings, then a calf stretch.")
+    check("a question that isn't about pain is answered as before", text == "Leg swings, then a calf stretch.", text)
 
 
 def notes_split_checks() -> None:
@@ -2512,6 +2611,8 @@ def main() -> int:
     check("coach_capped says the cap, the platform and the language, and nothing else",
           capped.get("cap") == int(os.environ["CHAT_DAILY_MESSAGE_CAP"]) and capped.get("platform") == "pwa"
           and capped.get("lang") == "en" and not ({"text", "message"} & set(capped)), str(capped))
+    r = client.post("/app/api/chat/send", headers=bart, json={"text": "I have chest pain"})
+    check("chest pain is answered past the cap", r.status_code == 200 and "medical help" in r.text, r.text)
     os.environ.pop("CHAT_DAILY_MESSAGE_CAP")
     check("the cap defaults to 30 a day", chat_pilot.env()["daily_cap"] == 30)
     os.environ["CHAT_DAILY_MESSAGE_CAP"] = "250"
@@ -2636,8 +2737,11 @@ def coach_feedback_checks(client: TestClient, bart: dict, reply_id: int) -> None
     check("the buckets", [chat_pilot.length_bucket(n) for n in (1, 20, 21, 60, 61, 160, 161, 400, 401)]
           == ["xs", "xs", "s", "s", "m", "m", "l", "l", "xl"])
     out_of_room_checks(client, bart)
+    pain_turn_checks(client, bart)
+    pain_guard_checks(client, bart)
     sent_day_checks()
     today_checks()
+    pain_answer_checks()
     notes_split_checks()
     use_script([{"text": "Fine."}])
     ios = {**bart, "X-Daash-Platform": "ios", "X-Daash-Layout": "native", "X-Daash-App-Version": "1.4.0"}
