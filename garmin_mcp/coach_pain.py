@@ -77,7 +77,8 @@ _RUN_ON = re.compile(
     r"|\b(?:keep|carry on|continue) (?:running|training)\b"
     r"|\b(?:runs?|km|miles?|session|running|jog)\b[^.;,]{0,20}\b(?:is|are|will be|should be|'ll be) (?:fine|safe|ok|okay)\b(?! as (?:it|they|planned))"
     r"|\bif (?:it|the pain|(?:your|the) (?:" + _PLACE + r")) (?:feels?|is|stays?) (?:fine|ok|okay|good|mild|manageable|comfortable)\b"
-    r"|\bpush(?:ing)? through\b"
+    r"|\bpush(?:ing)? through (?:it|the|this|that)\b"
+    r"|\b(?:as long as|so long as|provided|unless|if|while) (?:it|the pain|(?:your|the) (?:" + _PLACE + r")) (?:(?:doesn't|does not|isn't|is not|won't) )?(?:hurts?|hurting|painful|get worse)\b"
     r"|(?:뛰어도|달려도|뛰셔도|달리셔도) ?(?:괜찮|돼|됩|되)", re.I)
 # "I can't say whether it's safe to run", "don't stretch it", "a physio can say if it's a strain": not advice.
 _NEGATED = re.compile(r"\b(?:not|never|no|whether|can't|cannot|don't|won't|isn't|without|rather than|instead of|avoid)\b(?:\W+\w+){0,7}\W*$|\bphysio\w* (?:can|could|will|would|may|might)\b.*$|\bif\W*$", re.I)

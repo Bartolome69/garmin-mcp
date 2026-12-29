@@ -582,12 +582,13 @@ def pain_answer_checks() -> None:
     asked = talk("How bad is it out of ten, and when did it start? A physio is the person to look at it.")
     is_answer = lambda text, rows=asked: chat_pilot._answers_pain(text, rows, now)
     check("a figure and a day after the question is the answer to it", all(is_answer(t) for t in ("About a 4, since Sunday", "4/10", "6, two weeks")))
+    check("and when the question named no physio, by what they said before it", is_answer("About a 4", talk("How bad is it out of ten, and since when?")))
     check("so it is in Korean", is_answer("4점이요, 일요일부터요", talk("10점 만점에 얼마나 아픈가요? 물리치료사에게 보여 주세요.")))
     check("a question, a yes to an offer and a no aren't",
           not any(is_answer(t) for t in ("What should I eat tomorrow?", "Yes please", "No thanks")))
     check("nor is anything after a reply that asked nothing, wasn't about pain, or is from yesterday",
           not is_answer("About a 4", talk("A physio is the person to look at it."))
-          and not is_answer("About a 4", talk("Want me to move it to Friday?"))
+          and not is_answer("About a 4", [{**r, "content": "Move my run"} if r["role"] == "user" else r for r in talk("Want me to move it to Friday?")])
           and not is_answer("About a 4", talk(asked[1]["content"], 86400)) and not is_answer("About a 4", []))
 
 
@@ -629,6 +630,12 @@ def pain_guard_checks(client: TestClient, bart: dict) -> None:
     check("chest pain: the fixed message, and the model isn't asked", text == coach_pain.EMERGENCY["en"] and not scripted.history, text)
     _, text = send("It's gone now, can I run tomorrow?", "It's fine to run tomorrow.")
     check("and after it, a doctor, not a physio", text == coach_pain.DOCTOR_LINE["en"], text)
+    send("My knee hurts", "How bad is it out of ten, and when did it start?")
+    scripted, text = send("Maybe a 6, two weeks", "Ice it. I'd take the next few runs off.")
+    check("a question that named no physio, answered with no word for pain: still told the rule, still checked",
+          "don't ask it again" in scripted.history[-1]["text"] and "Ice" not in text and "physio" in text, text)
+    for said in ("How did my week go?", "What's on Friday?", "Thanks for that"):
+        send(said, "Four runs, all easy.")
     _, text = send("What stretches are good before a run?", "Leg swings, then a calf stretch.")
     check("a question that isn't about pain is answered as before", text == "Leg swings, then a calf stretch.", text)
 

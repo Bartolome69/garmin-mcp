@@ -2149,6 +2149,8 @@ def _ran_today(system: str) -> bool:
 _PHYSIO = re.compile(r"physio|fisio|\bkin[ée]s?\b|kinésith|물리치료", re.I)
 
 
+# How many of their messages before this one keep a reply checked for pain.
+PAIN_MESSAGES = 3
 # The runner's own line on how a run felt, as a review's block has it (run_feel.line).
 _FELT = re.compile(r"Note, in their words: ([^\n]+)")
 
@@ -2160,7 +2162,9 @@ def _answers_pain(text: str, earlier: list[dict[str, Any]], now: float | None = 
     if last is None or (last.get("created_at") or 0) < (time.time() if now is None else now) - ANSWER_WITHIN:
         return False
     reply = str(last["content"])
-    return bool(_PHYSIO.search(reply) and re.search(r"[?？]", reply)) and not (
+    # What they said before that reply. It is asked for a physio every time and leaves one out now and then.
+    before = next((str(r.get("content") or "") for r in reversed(earlier) if r.get("role") == "user"), "")
+    return bool((_PHYSIO.search(reply) or coach_pain.about(before)) and re.search(r"[?？]", reply)) and not (
         re.search(r"[?？]", text) or coach_repeats.is_yes(text) or reply_guard.asks_nothing(text))
 
 
@@ -3170,15 +3174,16 @@ class Turn:
                                  **(await self._done_extras(status))})
 
     def _watch_pain(self, earlier: list[dict[str, Any]], reviewed: str) -> None:
-        """Check this reply for what can't be said about pain (coach_pain.py): when the message is about it, when the last
-        reply was ("so can I run on it?" has no word for pain), or when a reviewed run's feel line is."""
+        """Check this reply for what can't be said about pain (coach_pain.py): when the message is about it, when one of
+        the last few or the last reply was ("so can I run on it?" has no word for pain), or when a reviewed run's feel line is."""
         since = time.time() - ANSWER_WITHIN
         near = [r for r in earlier if (r.get("created_at") or 0) >= since]
         last = next((str(r.get("content") or "") for r in reversed(near) if r.get("role") == "assistant"
                      and (r.get("content") or "").strip()), "")
         self.after_emergency = coach_pain.was_emergency(last)
         notes = _FELT.findall(reviewed)
-        if self.after_emergency or _PHYSIO.search(last) or coach_pain.about(self.text) or any(coach_pain.about(n) for n in notes):
+        lately = [str(r.get("content") or "") for r in near if r.get("role") == "user"][-PAIN_MESSAGES:]
+        if self.after_emergency or _PHYSIO.search(last) or any(coach_pain.about(x) for x in [self.text, *lately, *notes]):
             theirs = " ".join([*(str(r.get("content") or "") for r in near if r.get("role") == "user"), self.text, *notes])
             self.guard.unsafe = lambda sentence: coach_pain.unsafe(sentence, theirs)
 
