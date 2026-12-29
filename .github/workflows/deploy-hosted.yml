@@ -208,6 +208,7 @@ jobs:
           python tests/stripe_webhook_test.py
           # Dec 21: Daash Pro on the in-app Coach (switches, the taste, the gate, Pro's webhook, deletion).
           python tests/pro_test.py
+          python tests/pro_pilot_test.py
 
       # The welcome series (garmin_mcp/welcome.py): each email goes to the right people at the
       # right time, once, and nothing goes with the flag off or in a dry run.
@@ -311,6 +312,7 @@ jobs:
           # Dec 28: the strength logger, from Start to saved, offline, on two devices and signing out.
           node tests/app_strength_test.js
           node tests/app_confidence_test.js
+          node tests/app_pro_pilot_test.js
           # Dec 29: Progress on the web, drawn from the server's own answers, and Crew as a page of You.
           node tests/app_progress_test.js
           node tests/app_plan_start_test.js

@@ -505,13 +505,13 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
       ["monthly", "£4.99/month", PRO_LINKS.monthly], ["yearly", "£49/year · 2 months free", PRO_LINKS.yearly]]), JSON.stringify(buttons));
     check("the typed message stays in the composer", (await page.inputValue("#chat-input")) === "Move my long run to Sunday please", await page.inputValue("#chat-input"));
     check("and isn't drawn as sent", !(await page.textContent("#chat-log")).includes("Move my long run to Sunday please"));
-    check("pro_paywall_viewed is counted from Coach", seen.events.some((e) => e.name === "pro_paywall_viewed" && e.properties.source === "coach"), JSON.stringify(seen.events));
+    check("pro_paywall_viewed is counted from Coach", seen.events.some((e) => e.name === "pro_paywall_viewed" && e.properties.feature === "coach"), JSON.stringify(seen.events));
     await page.screenshot({ path: path.join(PRO_SHOTS, "coach-pro-card.png") });
     await page.evaluate(() => document.querySelectorAll("[data-pro-plan]").forEach((a) => a.addEventListener("click", (e) => e.preventDefault())));
     await page.click("[data-pro-plan=yearly]");
     await page.waitForTimeout(300);
     check("a checkout button says its plan and where", seen.events.some((e) => e.name === "pro_checkout_started"
-      && e.properties.plan === "yearly" && e.properties.source === "coach"), JSON.stringify(seen.events));
+      && e.properties.plan === "yearly" && e.properties.feature === "coach"), JSON.stringify(seen.events));
     check("no page threw an error", !errors.length, errors);
     await ctx.close();
   }
@@ -567,7 +567,7 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
         && !said.join(" ").includes("watch"), JSON.stringify(said));
       check("the sheet has no earlier-conversations line and no free-elsewhere line",
         !(await page.$(".sheet .pro-quiet")) && !(await page.textContent(".sheet")).includes("stays free"));
-      check("and counts it from You", seen.events.some((e) => e.name === "pro_paywall_viewed" && e.properties.source === "you"), JSON.stringify(seen.events));
+      check("and counts it from You", seen.events.some((e) => e.name === "pro_paywall_viewed" && e.properties.feature === "you"), JSON.stringify(seen.events));
       await page.screenshot({ path: path.join(PRO_SHOTS, "you-free-sheet.png") });
     }
     check("no page threw an error", !errors.length, errors);
