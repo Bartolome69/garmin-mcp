@@ -199,12 +199,12 @@ def _typed(handler):
 OWN_WORDS = frozenset({"workout_name", "activity_name", "title", "title_raw", "workout"})
 
 
-def _json(body: Any, status: int = 200) -> JSONResponse:
+def _json(body: Any, status: int = 200, as_is: bool = False) -> JSONResponse:
     """Every answer, in the person's own unit (Dec 5): the sentences Daash wrote say miles for a Garmin set to
     miles, and X-Daash-Units says which, so the app turns the km figures it draws from (distanceKm and the like,
-    which stay km underneath) the same way (src/domain/units.ts)."""
+    which stay km underneath) the same way (src/domain/units.ts). as_is: the caller has done its own (Progress)."""
     miles = units.miles()
-    if miles and isinstance(body, (dict, list)):
+    if miles and not as_is and isinstance(body, (dict, list)):
         body = share_mod.miles_json(body, own=OWN_WORDS)
     return JSONResponse(body, status_code=status, headers={
         "Cache-Control": "no-store", "X-Daash-Build": app_mod.APP_BUILD, "X-Daash-Units": "mi" if miles else "km"})
@@ -2030,8 +2030,13 @@ async def _read_workouts(plan: Plan, first: date, before: date) -> None:
     await server_mod._together([functools.partial(app_mod._workout, w) for w in wanted])
 
 
-async def plan_payload(today: date, coach: bool = False) -> dict[str, Any]:
-    plan, device, runs = await asyncio.gather(_plan(today), _device(), _runs_since(today - timedelta(weeks=5), today),
+async def _held(plan: Plan) -> Plan:
+    return plan
+
+
+async def plan_payload(today: date, coach: bool = False, plan: Plan | None = None) -> dict[str, Any]:
+    """plan: the plan already read (Progress reads it for its own sections too), so it isn't read twice."""
+    plan, device, runs = await asyncio.gather(_held(plan) if plan else _plan(today), _device(), _runs_since(today - timedelta(weeks=5), today),
                                               return_exceptions=True)
     if isinstance(plan, BaseException):
         _raise_for(plan)
@@ -2968,9 +2973,13 @@ async def run_list(today: date, every_sport: bool = False) -> list[dict[str, Any
     """The last 12 weeks, newest first. Runs only, as Progress and apps before Dec 26 read it; every_sport adds the
     rides, swims, gym sessions and the rest for Activities."""
     since = today - timedelta(weeks=12)
-    runs = await (_activities(since, today) if every_sport else _runs_since(since, today))
+    return run_rows(await (_activities(since, today) if every_sport else _runs_since(since, today)))
+
+
+def run_rows(activities: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Activities as the list draws them, newest first."""
     out = []
-    for a in sorted(runs, key=lambda a: str(a.get("startTimeLocal") or ""), reverse=True):
+    for a in sorted(activities, key=lambda a: str(a.get("startTimeLocal") or ""), reverse=True):
         start = _start_of(a)
         if not start or not a.get("activityId"):
             continue
@@ -3407,6 +3416,17 @@ async def api_confidence_feel(request: Request) -> Response:
         return _json(await goal_confidence.save_feel(body.get("answer"), body.get("why"), _today(request)))
     except confidence_feel.FeelError as exc:
         return _json({"error": str(exc)}, 400)
+
+
+@mcp.custom_route(V1 + "progress", methods=["GET"])
+@app_mod._safe
+@_typed
+async def api_progress(request: Request) -> Response:
+    """Everything Progress draws but goal confidence, which is read on its own: the web app reads the same."""
+    from . import progress_screen
+
+    await server_mod.one_screen()
+    return progress_screen.answer(await progress_screen.payload(_today(request), _coach_on(request)))
 
 
 @mcp.custom_route(V1 + "plan/week", methods=["GET"])

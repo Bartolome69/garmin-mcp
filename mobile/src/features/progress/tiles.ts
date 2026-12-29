@@ -120,7 +120,7 @@ export function easyHard(runs: readonly EffortRun[], today: string): SplitVM | n
   if (!rs.some((r) => r.type)) return null;
   const per = weeks.map((m) => inWeeks(rs, [m]).filter((r) => HARD_TYPES.has(String(r.type))).length);
   return { kind: 'sessions', perWeek: Math.round((per.reduce((a, b) => a + b, 0) / WEEKS) * 2) / 2, weeks: per,
-    note: 'No heart rate zones, so no 80 / 20 split' };
+    note: total > 0 ? 'Zones on too few runs for an 80 / 20 split' : 'No heart rate zones, so no 80 / 20 split' };
 }
 
 export const shareLimit = (perWeek: number): number => (perWeek >= 5 ? 40 : perWeek === 4 ? 45 : 50);

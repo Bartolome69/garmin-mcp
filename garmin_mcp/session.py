@@ -44,6 +44,8 @@ SLOW_SAVE_S = 1.0
 # Reads made after an answer has gone out, so the next one is current (refresh_later).
 # One at a time for the whole server: nobody is waiting on them.
 _refresher = ThreadPoolExecutor(max_workers=1, thread_name_prefix="garmin-refresh")
+# Reads made ahead of need (read_ahead): a thread of their own, so a dozen of them never hold up the ones above.
+_ahead = ThreadPoolExecutor(max_workers=1, thread_name_prefix="garmin-ahead")
 
 # Every Garmin client still alive in this process, counted for the heartbeat
 # (garmin_clients_live): sessions dropped from memory should take theirs with
@@ -362,6 +364,7 @@ class GarminSession:
         self._recall_lock = threading.Lock()
         self._recalled = False
         self._refreshing: set[Any] = set()
+        self._reading_ahead: set[Any] = set()
         # When the person last pulled to refresh: what was read before then is only
         # good for a caller that takes saved copies (pulled).
         self._pulled_at = float("-inf")
@@ -651,6 +654,30 @@ class GarminSession:
 
         _refresher.submit(contextvars.copy_context().run, read)
 
+    def read_ahead(self, key: Any, fn: Callable[[Any], Any], missed: Callable[[], None]) -> None:
+        """Make one read behind whatever is on screen, for the saved copy it leaves (garmin_cache). Its answer isn't
+        remembered here. missed: Garmin had nothing, or failed; not called when the gate turned the read away, which
+        says nothing about the read."""
+        if key in self._reading_ahead:
+            return
+        self._reading_ahead.add(key)
+
+        def read() -> None:
+            timing.leave()
+            REQUEST.set(None)
+            BEHIND.set(True)
+            try:
+                if gate.cooling(self._owner or "local") <= 0 and not self.run(fn):
+                    missed()
+            except Exception as exc:  # noqa: BLE001 - nobody is waiting for it
+                log.info("read ahead failed (%s)", type(exc).__name__)
+                if not isinstance(exc.__context__, GateError):      # run() words the gate's own as a GarminError
+                    missed()
+            finally:
+                self._reading_ahead.discard(key)
+
+        _ahead.submit(contextvars.copy_context().run, read)
+
     def _keep(self, key: Any, entry: tuple[float, Any]) -> None:
         with contextlib.suppress(Exception):
             self._memo.pop(key, None)
@@ -787,6 +814,9 @@ class _ActiveSession:
 
     def refresh_later(self, key: Any, older_than: float, fn: Callable[[Any], Any]) -> None:
         self._target().refresh_later(key, older_than, fn)
+
+    def read_ahead(self, key: Any, fn: Callable[[Any], Any], missed: Callable[[], None]) -> None:
+        self._target().read_ahead(key, fn, missed)
 
     def pulled(self) -> None:
         self._target().pulled()

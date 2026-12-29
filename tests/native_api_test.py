@@ -100,8 +100,8 @@ TODAY = date.today()
 MONDAY = TODAY - timedelta(days=TODAY.weekday())
 EMAIL = "phone@example.test"
 NATIVE = oauth.NATIVE_CALLBACK
-ROUTES_GET = ("today", "plan", "plan/week?start=2027-01-04", "plan/remove", "runs", "runs/880001", "connections",
-              "entitlements")
+ROUTES_GET = ("today", "plan", "plan/week?start=2027-01-04", "plan/remove", "progress", "runs", "runs/880001",
+              "connections", "entitlements")
 ROUTES_POST = ("plan/propose", "plan/remove", "watch/ops", "watch/synced", "onboarding/import", "onboarding/plan",
                "connections/priority", "connections/keep-apart", "connections/request")
 
@@ -1372,6 +1372,34 @@ def native_person() -> str:
     return store.email_fingerprint(EMAIL)
 
 
+def progress_checks(client: TestClient, auth: dict) -> None:
+    """Dec 29: Progress's one answer, the same for the web app and this one (tests/progress_screen_test.py has the sections)."""
+    client.get("/app/api/v1/progress", headers=auth)
+    session_mod._ahead.submit(lambda: None).result(timeout=30)     # the laps the first look sent it to read
+    r = client.get("/app/api/v1/progress", headers=auth)
+    found = r.json()
+    plan, runs = client.get("/app/api/v1/plan", headers=auth).json(), client.get("/app/api/v1/runs", headers=auth).json()
+    check("Progress answers with the Plan screen's plan and the runs list, and its own sections beside them",
+          r.status_code == 200 and {k: v for k, v in found["plan"].items() if k not in ("progress", "sourceName")} == {k: v for k, v in plan.items() if k != "sourceName"}
+          and found["runs"] == runs and found["sourceName"] == "Garmin", r.text[:300])
+    extras = found["plan"]["progress"]
+    check("the demo runner has long runs against the plan and records", extras.get("records") and extras["fitness"]["long"]["byDate"] is False,
+          json.dumps(extras)[:300])
+    web = client.get("/app/api/progress", headers=auth)
+    check("the web app's address gives the same answer", web.status_code == 200 and web.json() == found, web.text[:200])
+    SENT.clear()
+    client.get("/app/api/progress", headers=auth)
+    client.get("/app/api/progress", headers={**auth, "X-Daash-Ahead": "1"})
+    seen = [e["properties"].get("screen") for e in posted("app_viewed")]
+    check("opening it counts one view of progress, and a fetch ahead counts none", seen == ["progress"], str(seen))
+    ok = client.post("/app/api/event", headers=auth, json={"name": "progress_seen", "properties": {
+        "action": "fitness_tab", "tab": "easy", "has_fitness": True, "has_training": False, "pace": 281, "race": "Any Marathon", "has_plan": "yes"}})
+    sent = [e["properties"] for e in posted("progress_seen")]
+    check("progress_seen keeps its known words and nothing else", ok.status_code == 200 and len(sent) == 1
+          and (sent[0].get("action"), sent[0].get("tab"), sent[0].get("has_fitness"), sent[0].get("has_training")) == ("fitness_tab", "easy", True, False)
+          and not any(k in sent[0] for k in ("pace", "race", "has_plan")), str(sent))
+
+
 def runs_checks(client: TestClient, auth: dict) -> None:
     r = client.get("/app/api/v1/runs", headers=auth)
     runs = r.json()
@@ -2216,6 +2244,7 @@ def main() -> int:
     week_route_checks(client, auth)
     adjust_checks(client, auth)
     coach_checks(auth)
+    progress_checks(client, auth)
     runs_checks(client, auth)
     connections_checks(client, auth)
     reconnect_checks(client, auth)

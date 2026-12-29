@@ -1,14 +1,12 @@
-// Progress (design brief, N07): at most four sections, each a card, and at most three charts in view:
-//   1. Race estimate (collapsible): the headline, the estimate with its range and status, the goal bar,
-//      Garmin's own line and three signals; open, the longer signal lines, what would sharpen it and how
-//      it is worked out. Until Daash's model exists (no estimate from the server): Garmin's estimate, with its reason
-//      when stale, and no range or signals.
-//   2. Snapshot: four number tiles, then the month recap link and its share icon.
-//   3. Fitness (collapsible): Easy / Quality / Long runs, one headline and one chart per tab.
-//   4. Weekly volume (collapsible, option D): the 4-week average, a 10% build and this week's plan against it; 12 weeks
-//      of bars with the band between the first two; one line; how many recent planned weeks reached 80% of plan; open,
-//      what the band means. Then training load against each week's band, and PBs and firsts.
-// With a plan, a strip of its phases (Block's, initials where a name does not fit) sits under the race estimate.
+// Progress (design brief, N07), each section a card:
+//   1. Goal confidence, opening its own screen; without it, Garmin's estimate (or the race estimate of a model that
+//      doesn't exist yet: the tests only).
+//   2. The plan's phases as a strip, then the number tiles and the month recap.
+//   3. Weekly volume (collapsible, option D): the 4-week average, a 10% build and this week's plan against it; 12 weeks
+//      of bars with the band between the first two; one line; how many recent planned weeks reached 80% of plan.
+//   4. Fitness (collapsible): Easy / Quality / Long runs, one headline and one chart per tab.
+//   5. Strength, training load against each week's band, and the best of the last 12 weeks.
+// The web app draws the same sections in the same order (garmin_mcp/app/progress.js) from the same model.
 // Every number is the server's or computed from its numbers (model.ts); a section without data is left
 // out, and the screen with nothing says so in one line. No primary action here: nothing takes the accent
 // but the chart's "now" marks.
@@ -16,8 +14,8 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 
-import { mmss, shortDate } from '../../domain/format';
-import { distance, paceSeconds, unitText } from '../../domain/units';
+import { shortDate } from '../../domain/format';
+import { unitText } from '../../domain/units';
 import { useUnits } from '../../ui/useUnits';
 import { useTheme } from '../../theme/ThemeProvider';
 import { MIN_TOUCH } from '../../ui/Button';
@@ -35,8 +33,9 @@ import { GoalBar } from './GoalBar';
 import { LoadChart, LoadLegend } from './LoadChart';
 import { PlanStrip } from './PlanStrip';
 import {
-  driftLine, easyHeadline, km1, peakKmWords, EMPTY_WORDS, FITNESS_TABS, fitnessTabs, longHeadline, qualityHeadline,
-  type EstimateVM, type Fitness, type FitnessTab, type GarminEstimateVM, type LoadVM, type ProgressVM, type RecordRow, type Tile, type TileViz as TileVizVM, type VolumeVM,
+  COMING_NOTE, COMING_TITLE, comingSpoken, DRIFT_NOTE, driftLine, easyHeadline, peakKmWords, EMPTY_WORDS, FITNESS_TABS, fitnessTabs, hitWords, LOAD_NOTE, longHeadline, QUALITY_NOTE, qualityHeadline,
+  RECORDS_TITLE, recordWhen, tileFigures, volumeNote, volumeStats,
+  type ComingVM, type EstimateVM, type Fitness, type FitnessTab, type GarminEstimateVM, type LoadVM, type ProgressVM, type RecordRow, type Tile, type TileViz as TileVizVM, type VolumeVM,
 } from './model';
 import { ConfidenceSummary } from './ConfidenceView';
 import type { ConfidenceAnswer } from './confidence';
@@ -53,6 +52,8 @@ export type ProgressActions = {
   askWeek?: () => void;
   /** The month recap's share icon. */
   shareRecap?: (text: string) => void;
+  /** A Fitness tab was opened (counted, by its word). */
+  fitnessTab?: (tab: FitnessTab) => void;
   /** Opens the goal confidence screen, when the server has answered. */
   openConfidence?: () => void;
 };
@@ -67,7 +68,6 @@ export function ProgressView({ vm, open = null, actions = {}, confidence = null,
   /** The Strength card, for a runner who has logged a workout (strength/cards.tsx). */
   strength?: ReactNode;
 }) {
-  const first = !!vm.sync;
   return (
     <Screen testID="progress-screen">
       <View style={{ gap: 4 }}>
@@ -81,6 +81,9 @@ export function ProgressView({ vm, open = null, actions = {}, confidence = null,
         ) : null}
       </View>
 
+      {vm.problem ? (
+        <Card testID="progress-problem"><Text variant="t15" tone="text2">{vm.problem}</Text></Card>
+      ) : null}
       {vm.empty && !strength ? (
         <Card testID="progress-empty"><Text variant="t15" tone="text2">{EMPTY_WORDS}</Text></Card>
       ) : null}
@@ -94,8 +97,9 @@ export function ProgressView({ vm, open = null, actions = {}, confidence = null,
       {vm.tiles.length ? <Tiles tiles={vm.tiles} /> : null}
       {vm.recap ? <RecapRow recap={vm.recap} onShare={actions.shareRecap} /> : null}
 
-      {vm.fitness ? <FitnessCard f={vm.fitness} first={first} open={open} /> : null}
       {vm.volume ? <VolumeCard v={vm.volume} open={!!open} onTrim={actions.trim} onAsk={actions.askWeek} /> : null}
+      {vm.fitness ? <FitnessCard f={vm.fitness} first={vm.first} open={open} onTab={actions.fitnessTab} /> : null}
+      {vm.coming.length ? <ComingCard rows={vm.coming} /> : null}
       {strength}
       {vm.load ? <LoadCard l={vm.load} /> : null}
       {vm.records.length ? <Records rows={vm.records} /> : null}
@@ -188,20 +192,12 @@ function GarminEstimateCard({ g, label }: { g: GarminEstimateVM; label: string }
 
 // -- snapshot -------------------------------------------------------------------------------------------------------
 
-/** A tile's figures, in the runner's unit: km and pace per km underneath (model.ts), miles and per mile for a Garmin set to miles. */
-function tileFigures(t: Tile, miles: boolean): { value: string; of?: string; unit?: string } {
-  if (!miles) return { value: t.value, of: t.of, unit: t.unit };
-  if (t.km != null) return { value: km1(distance(t.km)), of: t.ofKm != null ? `of ${km1(distance(t.ofKm))}` : t.of, unit: 'mi' };
-  if (t.paceKm != null) return { value: mmss(paceSeconds(t.paceKm)), of: t.of, unit: '/mi' };
-  return { value: t.value, of: t.of, unit: t.unit };
-}
-
 function Tiles({ tiles }: { tiles: Tile[] }) {
   const miles = useUnits() === 'mi';
   return (
     <View testID="snapshot" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
       {tiles.map((t) => {
-        const f = tileFigures(t, miles);
+        const f = tileFigures(t);
         return (
           <Card key={t.key} testID={`tile-${t.key}`} style={{ flexGrow: 1, flexBasis: '40%', minWidth: 140, gap: 6 }}>
             <View accessible accessibilityLabel={unitText(t.spoken)} style={{ gap: 6 }}>
@@ -266,7 +262,7 @@ function RecapRow({ recap, onShare }: { recap: { month: string; text: string }; 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <TextLink testID="recap-link" label={`Month recap · ${recap.month}`} onPress={() => setShown(!shown)}
           hint={shown ? 'Hides the recap' : 'Shows the recap'} style={{ flexShrink: 1 }} />
-        {onShare ? <IconButton testID="recap-share" icon="share" variant="small" label={`Share the ${recap.month} recap`} onPress={() => onShare(recap.text)} /> : null}
+        {onShare ? <IconButton testID="recap-share" icon="share" variant="small" label={`Share the ${recap.month} recap`} onPress={() => onShare(unitText(`${recap.month}: ${recap.text}`))} /> : null}
       </View>
       {shown ? <Text testID="recap-text" variant="t15" tone="text2" numeric>{recap.text}</Text> : null}
     </View>
@@ -275,7 +271,7 @@ function RecapRow({ recap, onShare }: { recap: { month: string; text: string }; 
 
 // -- fitness --------------------------------------------------------------------------------------------------------
 
-function FitnessCard({ f, first, open }: { f: Fitness; first: boolean; open: ProgressOpen }) {
+function FitnessCard({ f, first, open, onTab }: { f: Fitness; first: boolean; open: ProgressOpen; onTab?: (tab: FitnessTab) => void }) {
   const tabs = fitnessTabs(f);
   const [tab, setTab] = useState<FitnessTab>(open && tabs.includes(open) ? open : tabs[0]);
   const [expanded, setExpanded] = useState(!!open);
@@ -294,14 +290,14 @@ function FitnessCard({ f, first, open }: { f: Fitness; first: boolean; open: Pro
           <Text variant="t15" weight="semibold" numeric>{`${r.bpm >= 0 ? '+' : '−'}${Math.abs(r.bpm)} bpm`}</Text>
         </View>
       ))}
-      <Text variant="t12" tone="muted">Cardiac drift: how much heart rate rose in the second half of a long run at steady pace. Runs with big pace changes are left out.</Text>
+      <Text variant="t12" tone="muted">{DRIFT_NOTE}</Text>
     </View>
   ) : tab === 'quality' ? (
-    <Text testID="quality-detail" variant="t12" tone="muted">Reps only, warm-up and recoveries left out. Sessions are grouped by type from the plan, or by pace and structure for imported runs.</Text>
+    <Text testID="quality-detail" variant="t12" tone="muted">{QUALITY_NOTE}</Text>
   ) : undefined;
   return (
     <Card variant="collapsible" testID="fitness" label="Fitness" expanded={expanded} onToggle={setExpanded} detail={detail}>
-      {options.length > 1 ? <Segmented testID="fitness-tabs" options={options} value={tab} onChange={setTab} tone="bg" /> : null}
+      {options.length > 1 ? <Segmented testID="fitness-tabs" options={options} value={tab} onChange={(t) => { setTab(t); onTab?.(t); }} tone="bg" /> : null}
       {tab === 'easy' && f.easy ? (
         <>
           <Text variant="t20" accessibilityRole="header" numeric>{easyHeadline(f.easy, first)}</Text>
@@ -330,7 +326,7 @@ function FitnessCard({ f, first, open }: { f: Fitness; first: boolean; open: Pro
           <Text variant="t20" accessibilityRole="header" numeric>{longHeadline(f.long)}</Text>
           <LongChart l={f.long} />
           {drift ? <Text testID="drift" variant="t15" numeric>{drift}</Text> : null}
-          <ChartKey items={[{ shape: 'done', word: 'Longest run' }, { shape: 'planned', word: 'Planned' }, ...(f.long.peak ? [{ shape: 'band' as const, word: `Peak ${peakKmWords(f.long.peak)}` }] : [])]} />
+          <ChartKey items={[{ shape: 'done', word: 'Longest run' }, ...(f.long.weeks.some((w) => w.plannedKm != null) ? [{ shape: 'planned' as const, word: 'Planned' }] : []), ...(f.long.peak ? [{ shape: 'band' as const, word: `Peak ${peakKmWords(f.long.peak)}` }] : [])]} />
         </>
       ) : null}
     </Card>
@@ -354,23 +350,17 @@ function Chip({ label, on, onPress, testID }: { label: string; on: boolean; onPr
 
 function VolumeCard({ v, open, onTrim, onAsk }: { v: VolumeVM; open: boolean; onTrim?: () => void; onAsk?: () => void }) {
   const [expanded, setExpanded] = useState(open);
-  const cur = v.weeks.find((w) => w.current) ?? null;
-  const avgLabel = v.base ? (v.base.weeks === 1 ? 'Last week' : `${v.base.weeks}-week avg`) : null;
+  const stats = volumeStats(v);
   return (
     <Card variant="collapsible" testID="volume" label="Weekly volume" expanded={expanded} onToggle={setExpanded}
       detail={(
         <View testID="volume-detail" style={{ gap: 12 }}>
-          <Text variant="t12" tone="muted">Bars are the km you ran. The green band runs from your average over the last 4 weeks to 10% above it, a steady build. Plan reached means at least 80% of that week's planned km. A guide, not a rule.</Text>
+          <Text variant="t12" tone="muted">{volumeNote(v)}</Text>
         </View>
       )}>
-      {v.base && avgLabel ? (
+      {stats.length ? (
         <View testID="volume-stats" accessible accessibilityLabel={v.headline} style={{ flexDirection: 'row', gap: 12 }}>
-          <Stat label={avgLabel} value={`${Math.round(v.base.km)} km`} sub="a week" />
-          <Stat label="10% build" value={`${Math.round(v.build as number)} km`} sub="a steady step" />
-          {v.thisWeek ? (
-            <Stat label="This week" value={`${v.thisWeek.pct > 0 ? '+' : v.thisWeek.pct < 0 ? '−' : ''}${Math.abs(v.thisWeek.pct)}%`}
-              sub={`${km1(v.thisWeek.planned)} km planned`} tone={v.thisWeek.tone === 'big' ? 'warn' : 'text'} />
-          ) : cur ? <Stat label="This week" value={`${km1(cur.done)} km`} sub="run so far" /> : null}
+          {stats.map((st) => <Stat key={st.label} label={st.label} value={st.value} sub={st.sub} tone={st.warn ? 'warn' : 'text'} />)}
         </View>
       ) : <Text variant="t20" accessibilityRole="header" numeric>{v.headline}</Text>}
       <VolumeChart v={v} />
@@ -408,21 +398,50 @@ function Stat({ label, value, sub, tone = 'text' }: { label: string; value: stri
   );
 }
 
+/** What there isn't enough for yet: each with what it will show and how close it is. Quiet, and gone once everything shows. */
+function ComingCard({ rows }: { rows: ComingVM[] }) {
+  return (
+    <Card testID="coming">
+      <View style={{ gap: 4 }}>
+        <SectionLabel>{COMING_TITLE}</SectionLabel>
+        <Text variant="t12" tone="muted">{COMING_NOTE}</Text>
+      </View>
+      {rows.map((c, i) => (
+        <View key={c.key} style={{ gap: 12 }}>
+          {i > 0 ? <Divider /> : null}
+          <View testID={`coming-${c.key}`} accessible accessibilityLabel={unitText(comingSpoken(c))} style={{ gap: 6 }}>
+            <Text variant="t15" weight="semibold">{c.title}</Text>
+            <Text variant="t12" tone="text2" numeric>{c.text}</Text>
+            {c.dots ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                {Array.from({ length: c.dots.need }, (_, n) => <Dot key={n} on={n < c.dots!.have} />)}
+                <Text variant="t12" tone="text2" numeric style={{ marginLeft: 4, flexShrink: 1 }}>{c.dots.words}</Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+function Dot({ on }: { on: boolean }) {
+  const { colors } = useTheme();
+  return <View style={on ? { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.text }
+    : { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: colors.muted }} />;
+}
+
 /** "Plan reached ● ● ○ ● ○ ○ 3 of last 6 weeks": filled where the week reached 80% of its plan, oldest first. */
 function HitDots({ hits }: { hits: NonNullable<VolumeVM['hits']> }) {
   const { colors } = useTheme();
-  const n = hits.marks.length;
-  const words = n === 1 ? (hits.hit ? 'Last planned week' : 'Not last planned week') : `${hits.hit} of last ${n} weeks`;
+  const words = hitWords(hits);
   return (
-    <View testID="volume-hits" accessible accessibilityLabel={`Plan reached in ${hits.hit} of the last ${n} ${n === 1 ? 'week' : 'weeks'} that had a plan`}
+    <View testID="volume-hits" accessible accessibilityLabel={words.spoken}
       style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12 }}>
       <Text variant="t15" tone="text2">Plan reached</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
-        {hits.marks.map((ok, i) => (
-          <View key={i} style={ok ? { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.text }
-            : { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: colors.muted }} />
-        ))}
-        <Text variant="t15" numeric style={{ marginLeft: 4, flexShrink: 1 }}>{words}</Text>
+        {hits.marks.map((ok, i) => <Dot key={i} on={ok} />)}
+        <Text variant="t15" numeric style={{ marginLeft: 4, flexShrink: 1 }}>{words.text}</Text>
       </View>
     </View>
   );
@@ -435,7 +454,7 @@ function LoadCard({ l }: { l: LoadVM }) {
       <Text variant="t15" numeric>{l.headline}</Text>
       <LoadChart l={l} />
       <LoadLegend l={l} />
-      <Text variant="t12" tone="muted">Each week’s load against the band its plan allows. An observation to watch, not a rule.</Text>
+      <Text variant="t12" tone="muted">{LOAD_NOTE}</Text>
     </Card>
   );
 }
@@ -449,16 +468,16 @@ function Records({ rows }: { rows: RecordRow[] }) {
   return (
     <Card testID="records">
       <SectionLabel right={more ? <TextLink testID="records-all" size={12} label={all ? 'Show fewer' : `See all ${rows.length}`} onPress={() => setAll(!all)} /> : undefined}>
-        PBs and firsts
+        {RECORDS_TITLE}
       </SectionLabel>
       {shown.map((r, i) => (
         <View key={`${r.title}-${r.date}`} style={{ gap: 12 }}>
           {i > 0 ? <Divider /> : null}
-          <View testID={`record-${i}`} accessible accessibilityLabel={`${r.title}, ${r.value}, ${shortDate(r.date)}`}
+          <View testID={`record-${i}`} accessible accessibilityLabel={`${r.title}, ${r.value}, ${recordWhen(r)}`}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={{ flex: 1, gap: 2 }}>
               <Text variant="t15" weight="semibold">{r.title}</Text>
-              <Text variant="t12" tone="muted" numeric>{shortDate(r.date)}</Text>
+              <Text variant="t12" tone="muted" numeric>{recordWhen(r)}</Text>
             </View>
             <Text variant="t15" weight="semibold" numeric>{r.value}</Text>
           </View>

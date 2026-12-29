@@ -75,13 +75,22 @@ describe('reads', () => {
     await planSource(true)();
     expect(last().path).toBe('/app/api/v1/plan?coach=1');
   });
-  it('Progress reads the same plan with no plus=1 (Plus is gone), with ?coach=1 when the Coach is on', async () => {
-    reply(PERSONA_PLAN);
-    await progressSource(false)();
-    expect(calls.map((c) => c.path)).toEqual(['/app/api/v1/plan', '/app/api/v1/runs']);
+  it('Progress: one read, GET /app/api/v1/progress, with ?coach=1 when the Coach is on; plan, runs and what is missing', async () => {
+    reply({ today: '2027-01-22', plan: PERSONA_PLAN, runs: [{ id: '1', totalKm: 8, date: '2027-01-20' }], missing: ['runs'] });
+    await expect(progressSource(false)()).resolves.toEqual({ plan: PERSONA_PLAN, runs: [{ id: '1', totalKm: 8, date: '2027-01-20' }], missing: ['runs'] });
+    expect(calls.map((c) => c.path)).toEqual(['/app/api/v1/progress']);
     calls = [];
     await progressSource(true)();
-    expect(calls.map((c) => c.path)).toEqual(['/app/api/v1/plan?coach=1', '/app/api/v1/runs']);
+    expect(calls.map((c) => c.path)).toEqual(['/app/api/v1/progress?coach=1']);
+  });
+  it('Progress on a server without that route (404) reads the plan and the runs, as it did; any other failure is a failure', async () => {
+    reply({ error: 'Not found' }, 404);
+    await expect(progressSource(false)()).rejects.toMatchObject({ status: 404 });
+    expect(calls.map((c) => c.path)).toEqual(['/app/api/v1/progress', '/app/api/v1/plan', '/app/api/v1/runs']);
+    calls = [];
+    reply({ error: 'reconnect', code: 'reconnect_needed' }, 409);
+    await expect(progressSource(false)()).rejects.toBeTruthy();
+    expect(calls.map((c) => c.path)).toEqual(['/app/api/v1/progress']);
   });
   it('no request the app makes carries plus (the server ignores it; nothing asks for it any more)', async () => {
     reply(PERSONA_PLAN);
