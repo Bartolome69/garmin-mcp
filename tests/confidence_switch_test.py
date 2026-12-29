@@ -22,7 +22,7 @@ os.environ["GARMIN_MCP_SECRET"] = Fernet.generate_key().decode()
 os.environ["GARMIN_MCP_OAUTH"] = "1"
 os.environ["GARMIN_MCP_BASE_URL"] = "http://localhost"
 os.environ["GARMIN_MCP_POSTHOG_KEY"] = "phc_test_key"
-for name in ("DAASH_CONFIDENCE", "DAASH_PRO", "DAASH_PRO_TESTERS"):
+for name in ("DAASH_CONFIDENCE", "DAASH_PRO", "DAASH_PRO_TESTERS", "DAASH_PRO_LINK_MONTHLY"):
     os.environ.pop(name, None)
 
 from garmin_mcp import session as session_mod  # noqa: E402
@@ -33,7 +33,7 @@ DEMO = DemoGarmin()
 session_mod.build_client = lambda **_: DEMO
 
 import garmin_mcp.hosted as hosted  # noqa: E402
-from garmin_mcp import analytics, clock, confidence_switch, server, store  # noqa: E402
+from garmin_mcp import analytics, clock, confidence_switch, pro, server, store, support  # noqa: E402
 from starlette.testclient import TestClient  # noqa: E402
 
 SENT: list[dict] = []
@@ -107,6 +107,24 @@ def is_new(client: TestClient, auth: dict[str, str]) -> bool:
     return all(client.get(path, headers=auth).json().get("version") for path in GETS)
 
 
+def locked(client: TestClient, auth: dict[str, str]) -> bool:
+    return bool(client.get(GETS[0], headers=auth).json().get("locked"))
+
+
+def is_locked(client: TestClient, auth: dict[str, str]) -> bool:
+    got = client.get(GETS[0], headers=auth).json()
+    return bool(got.get("version") and got.get("locked")) and not {"estimate", "gap", "actions", "trend", "factors"} & set(got)
+
+
+def token_of(who: str) -> str:
+    with store._connect() as conn:
+        return conn.execute("SELECT user_token FROM users WHERE email_hash = ?", (who,)).fetchone()[0]
+
+
+def broken(*_a, **_k):
+    raise RuntimeError("no store")
+
+
 def main() -> None:
     with TestClient(hosted.build_app(), base_url="http://localhost") as client:
         tester, mine = person("tester@example.com")
@@ -119,9 +137,9 @@ def main() -> None:
 
         print("one tester")
         setting(DAASH_PRO_TESTERS=analytics.distinct_id(tester))
-        for pro in (None, "off", "test", "on"):
-            setting(DAASH_PRO=pro)
-            check(f"with Pro {pro or 'unset'}: new for the tester, the old one for everyone else", is_new(client, mine) and is_old(client, theirs))
+        for word in (None, "off", "test", "on"):
+            setting(DAASH_PRO=word)
+            check(f"with Pro {word or 'unset'}: new for the tester, the old one for everyone else", is_new(client, mine) and is_old(client, theirs))
         setting(DAASH_PRO=None)
         setting(DAASH_PRO_TESTERS=f"nobody, {tester}")
         check("an email fingerprint names a tester too", is_new(client, mine) and is_old(client, theirs))
@@ -142,6 +160,41 @@ def main() -> None:
         check("and still nothing is kept", not kept(other) and not store.native_prefs(other), store.native_prefs(other))
         r = client.post("/app/api/v1/confidence/target", headers=mine, json={"target": "finish"})
         check("the tester can set theirs", r.status_code == 200 and r.json()["goal"]["status"] == "finish_only", r.text)
+
+        print("the Pro pilot")
+        member, joined = person("member@example.com")
+        full, waiting = person("not-joined@example.com")
+        payer, paying = person("payer@example.com")
+        store.join_pro_pilot(support.ref_for(member), "official", 200)
+        with store._connect() as conn:
+            conn.execute("UPDATE users SET route = 'official'")
+        store.save_pro_subscription(support.ref_for(payer), plan="monthly", status="active", subscription="sub_1", customer="cus_1",
+                                    price=None, current_period_end=int(time.time()) + 30 * 86400, updated_at=int(time.time()))
+        setting(DAASH_PRO="test", DAASH_PRO_LINK_MONTHLY="https://buy.stripe.com/test_monthly")
+        check("before it opens, a place in it changes nothing", is_old(client, joined))
+        setting(DAASH_PRO="pilot")
+        check("a member gets the new one, locked until they pay", is_locked(client, joined))
+        check("nobody else does, joined or not asked", is_old(client, waiting) and is_old(client, theirs))
+        check("a subscriber gets it whole", is_new(client, paying) and not locked(client, paying))
+        check("the tester still does", is_new(client, mine))
+        r = client.post("/app/api/v1/confidence/target", headers=joined, json={"target": "finish"})
+        check("a member can set a goal, and the reply is locked too", r.status_code == 200 and r.json().get("version")
+              and "estimate" not in r.json(), r.text)
+        setting(DAASH_PRO_LINK_MONTHLY=None)
+        check("with no way to pay, a member is back on the old one, unlocked", is_old(client, joined))
+        setting(DAASH_PRO_LINK_MONTHLY="https://buy.stripe.com/test_monthly")
+        was, store.pro_pilot = store.pro_pilot, broken
+        check("a check that fails gives the old one, not an error", is_old(client, joined))
+        store.pro_pilot = was
+        with store._connect() as conn:
+            conn.execute("UPDATE users SET route = 'suunto' WHERE email_hash = ?", (member,))
+        check("nor one whose Pro is Coach alone", not pro.sells_confidence(token_of(member), member))
+        with store._connect() as conn:
+            conn.execute("UPDATE users SET route = 'official' WHERE email_hash = ?", (member,))
+        setting(DAASH_PRO="off")
+        check("rolled back: members on the old one, the subscriber keeps the new one",
+              is_old(client, joined) and is_new(client, paying))
+        setting(DAASH_PRO=None, DAASH_PRO_LINK_MONTHLY=None)
 
         print("off, on, and a typo")
         setting(DAASH_CONFIDENCE="off")

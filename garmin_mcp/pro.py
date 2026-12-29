@@ -327,6 +327,19 @@ def locked(token: str, person: str, feature: str, now: int | None = None) -> Sta
         return None
 
 
+def sells_confidence(token: str | None, person: str) -> bool:
+    """Whether Goal confidence is part of what Pro offers this person, or of what they pay for: who gets the new one
+    while it isn't on for everyone (confidence_switch.py). A failure says no, which is the screen everyone else has."""
+    if not token:
+        return False
+    try:
+        s = standing(token, person)
+        return s is not None and "confidence" in gates_for(s.route) and (s.pro or s.offer == "pilot")
+    except Exception:  # noqa: BLE001
+        log.warning("pro check for goal confidence failed", exc_info=True)
+        return False
+
+
 # What a locked Goal confidence still says: the race, the runner's own goal, the score and one sentence. The rest never
 # leaves the server: the estimate, the gap to the goal, what would help, what the score rests on, this week's change,
 # the trend and past builds. A field added to the answer later is locked until it is named here.
