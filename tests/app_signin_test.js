@@ -478,7 +478,7 @@ async function visits(browser) {
       const ferrors = [];
       fpage.on("pageerror", (e) => ferrors.push(e.message));
       const code = "a".repeat(32);
-      await fpage.goto(`http://localhost/app/#/today?login=${code}&source=welcome_email&link=open`, { waitUntil: "load" });
+      await fpage.goto(`http://localhost/app/?utm_source=welcome_email&utm_medium=email#/today?login=${code}&source=welcome_email&link=open`, { waitUntil: "load" });
       await fpage.waitForSelector("#fresh", { timeout: 5000 });
       const shown = await fpage.locator(".signin").innerText();
       check("it says the link was used and offers to email a fresh one, with another way to sign in",

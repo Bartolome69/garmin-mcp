@@ -115,12 +115,18 @@ MIGRATIONS = (
     "ALTER TABLE users ADD COLUMN default_provider TEXT",
     # Dec 6: a line's kind (goal, days, ...), for a table made before it had one.
     "ALTER TABLE coach_notes ADD COLUMN kind TEXT",
+    # Dec 29: the welcome email looks for people who connected in the last two days, every five minutes.
+    "CREATE INDEX IF NOT EXISTS users_created_at ON users (created_at)",
 )
 
-# Dec 3: the welcome series (garmin_mcp/welcome.py). One row a person and email, so each email
+# Dec 3: the welcome emails (garmin_mcp/welcome.py). One row a person and email, so each email
 # goes at most once however often the job runs; `user_id` is the email fingerprint, or the token
 # without one (as watch_sends keys people). plans_made notes the first time a plan was put on
 # someone's watch through create_plan, for the day-7 email's "no plan yet".
+# Dec 29: the series is one email now (email_key welcome_app); rows of the earlier ones stay readable.
+# welcome_people is one row a person: the holdout test's group (grp "email" or "holdout"; null for someone
+# skipped before being given one), and how it ended (outcome "sent", "holdout" or a skip reason; null
+# while the email is still to go). `tries` and `next_try` are Resend's refusals.
 # Dec 13 (BAR-69): fresh_links notes each fresh sign-in link emailed from a spent or expired
 # one, by the old link's hash: one fresh link per old link, and a few a day per person.
 WELCOME_SCHEMA = """
@@ -130,6 +136,17 @@ CREATE TABLE IF NOT EXISTS welcome_emails (
     sent_at    INTEGER NOT NULL,
     PRIMARY KEY (user_id, email_key)
 );
+CREATE TABLE IF NOT EXISTS welcome_people (
+    person        TEXT PRIMARY KEY,
+    grp           TEXT,
+    connected_at  INTEGER NOT NULL,
+    assigned_at   INTEGER NOT NULL,
+    outcome       TEXT,
+    outcome_at    INTEGER,
+    tries         INTEGER NOT NULL DEFAULT 0,
+    next_try      INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS welcome_people_waiting ON welcome_people (connected_at) WHERE grp = 'email' AND outcome IS NULL;
 CREATE TABLE IF NOT EXISTS plans_made (
     person    TEXT PRIMARY KEY,
     first_at  INTEGER NOT NULL
@@ -384,7 +401,7 @@ CREATE TABLE IF NOT EXISTS plan_choices (
 # Every email sent through Resend, counted by UTC day and kind (Nov 16): the
 # free plan caps sends a day and a month, so the weekly email spends only
 # what's left once sign-in codes and alerts have their room. Kinds: "weekly",
-# "lifecycle" (first run, stuck connection), "code", "alert".
+# "lifecycle" (first run, stuck connection), "welcome", "code", "alert".
 EMAIL_SENDS_SCHEMA = """
 CREATE TABLE IF NOT EXISTS email_sends (
     day   TEXT NOT NULL,
@@ -3042,6 +3059,7 @@ def forget_usage(user_token: str, email_hash: str | None) -> None:
         conn.execute("DELETE FROM weekly_skips WHERE person IN (?, ?)", (user_token, email_hash or user_token))
         conn.execute("DELETE FROM heard_from WHERE person IN (?, ?)", (user_token, email_hash or user_token))
         conn.execute("DELETE FROM welcome_emails WHERE user_id IN (?, ?)", (user_token, email_hash or user_token))
+        conn.execute("DELETE FROM welcome_people WHERE person IN (?, ?)", (user_token, email_hash or user_token))
         conn.execute("DELETE FROM fresh_links WHERE subject = ?", (user_token,))
         conn.execute("DELETE FROM app_installs WHERE person IN (?, ?)", (user_token, email_hash or user_token))
         conn.execute("DELETE FROM plans_made WHERE person IN (?, ?)", (user_token, email_hash or user_token))
@@ -3120,48 +3138,101 @@ def latest_usage_week(person: str) -> str | None:
     return row[0] if row and row[0] else None
 
 
-# Dec 13 (BAR-69): the second series starts its own clock, so nobody part-way through the
-# Dec 3 series is given the new one on top.
-WELCOME_SINCE = "welcome_v2_since"
+# Dec 29: the one welcome email starts its own clock (the four-email series used welcome_v2_since, which
+# stays unread). Set by the first pass that sends for real, not by a deploy with the email off, so the
+# holdout test's days count from the launch and nobody who connected before it is written to.
+WELCOME_SINCE = "welcome_v3_since"
 
 
-def welcome_since() -> int:
-    """When this welcome series first existed here: nobody who connected before is written to.
-    Set once, the first time this is read after the feature ships."""
+def welcome_since() -> int | None:
+    """When the welcome email launched here, or None while it hasn't. Reads only."""
     seen = get_setting(WELCOME_SINCE)
-    if seen.isdigit():
-        return int(seen)
-    now = int(time.time())
+    return int(seen) if seen.isdigit() else None
+
+
+def start_welcome(now: float | None = None) -> int:
+    """The launch time, set to now the first time this is called."""
+    seen = welcome_since()
+    if seen is not None:
+        return seen
     with _connect() as conn:
-        conn.execute("INSERT OR IGNORE INTO settings (name, value) VALUES (?, ?)", (WELCOME_SINCE, str(now).encode()))
-    seen = get_setting(WELCOME_SINCE)
-    return int(seen) if seen.isdigit() else now
+        conn.execute("INSERT OR IGNORE INTO settings (name, value) VALUES (?, ?)",
+                     (WELCOME_SINCE, str(int(now or time.time())).encode()))
+    return welcome_since() or int(now or time.time())
 
 
-def welcome_last_sent(person: str) -> int | None:
-    """When this person was last sent an email of the welcome series, or None."""
-    with _connect() as conn:
-        row = conn.execute("SELECT MAX(sent_at) FROM welcome_emails WHERE user_id = ?", (person,)).fetchone()
-    return int(row[0]) if row and row[0] is not None else None
+def welcome_candidates(oldest: float, newest: float, limit: int = 200) -> list[tuple[str, str, int, bool, bool]]:
+    """(person, user_token, first connected at, has an address, opted out) for people who first connected
+    between `oldest` and `newest` (Unix times), whose app or connector has collected its sign-in, and who
+    are not in welcome_people yet. Oldest first, one row a person.
 
-
-def welcome_candidates(key: str, oldest: float, newest: float, limit: int = 200) -> list[tuple[str, str, int, int | None]]:
-    """(person, a user_token to email through, first connected at, last used at) for people who
-    connected between `oldest` and `newest` (Unix times, and never before welcome_since), have an address
-    kept, have not opted out, and have not been sent email `key`. One row a person however many
-    connections they have; at most `limit` rows, oldest first, so a pass never holds everyone."""
-    since = welcome_since()
+    Reads only the rows in that window (users_created_at), so it costs the same however many people Daash
+    has. Someone back after disconnecting isn't new: people_ever remembers when they first came.
+    """
     with _connect() as conn:
         rows = conn.execute(
-            "SELECT COALESCE(email_hash, user_token) AS person, MIN(user_token), MIN(created_at), MAX(last_seen_at) "
-            "FROM users WHERE email_enc IS NOT NULL AND email_hash IS NOT NULL "
-            "GROUP BY person "
-            "HAVING MIN(created_at) >= ? AND MIN(created_at) >= ? AND MIN(created_at) <= ? "
-            "AND MAX(COALESCE(email_opt_out, 0)) = 0 "
-            "AND NOT EXISTS (SELECT 1 FROM welcome_emails w WHERE w.user_id = person AND w.email_key = ?) "
-            "ORDER BY MIN(created_at) LIMIT ?",
-            (since, int(oldest), int(newest), key, int(limit))).fetchall()
-    return [(r[0], r[1], int(r[2]), int(r[3]) if r[3] is not None else None) for r in rows]
+            "SELECT COALESCE(u.email_hash, u.user_token) AS person, MAX(u.user_token), MIN(u.created_at), "
+            "MAX(u.email_enc IS NOT NULL AND u.email_hash IS NOT NULL), MAX(COALESCE(u.email_opt_out, 0)) "
+            "FROM users u WHERE u.created_at >= ? AND u.created_at <= ? "
+            "AND EXISTS (SELECT 1 FROM oauth_tokens t WHERE t.subject = u.user_token) "
+            "AND NOT EXISTS (SELECT 1 FROM welcome_people w WHERE w.person = COALESCE(u.email_hash, u.user_token)) "
+            "AND NOT EXISTS (SELECT 1 FROM users o WHERE o.email_hash = u.email_hash AND o.created_at < u.created_at) "
+            "AND NOT EXISTS (SELECT 1 FROM people_ever e WHERE e.person = COALESCE(u.email_hash, u.user_token) "
+            "AND e.first_at < u.created_at) "
+            "GROUP BY person ORDER BY MIN(u.created_at) LIMIT ?",
+            (int(oldest), int(newest), int(limit))).fetchall()
+    return [(r[0], r[1], int(r[2]), bool(r[3]), bool(r[4])) for r in rows]
+
+
+def settle_welcome(person: str, connected_at: int, group: str | None, outcome: str | None = None,
+                   now: float | None = None) -> bool:
+    """Record once what the welcome email does about this person: their group ("email" or "holdout"), or
+    no group and why they were skipped. True the first time only; it never changes a group already given."""
+    now = int(now or time.time())
+    with _connect() as conn:
+        # Someone whose address came after their account is in people_ever under their token alone; under
+        # their fingerprint too, they aren't new again if they disconnect and come back.
+        conn.execute("INSERT OR IGNORE INTO people_ever (person, first_at) VALUES (?, ?)", (person, int(connected_at)))
+        return conn.execute(
+            "INSERT OR IGNORE INTO welcome_people (person, grp, connected_at, assigned_at, outcome, outcome_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (person, group, int(connected_at), now, outcome, now if outcome else None)).rowcount > 0
+
+
+def welcome_waiting() -> list[tuple[str, int, int, int]]:
+    """(person, connected at, tries so far, next try at) for everyone in the email group still to be sent
+    it, oldest first: today's, and those the day's cap carried over."""
+    with _connect() as conn:
+        return [(r[0], int(r[1]), int(r[2]), int(r[3])) for r in conn.execute(
+            "SELECT person, connected_at, tries, next_try FROM welcome_people "
+            "WHERE grp = 'email' AND outcome IS NULL ORDER BY connected_at")]
+
+
+def welcome_done(person: str, outcome: str, now: float | None = None) -> bool:
+    """Record how it ended for someone in the email group: "sent", or why not. True the first time only."""
+    with _connect() as conn:
+        return conn.execute("UPDATE welcome_people SET outcome = ?, outcome_at = ? "
+                            "WHERE person = ? AND grp = 'email' AND outcome IS NULL",
+                            (outcome, int(now or time.time()), person)).rowcount > 0
+
+
+def welcome_retry_at(person: str, at: float) -> None:
+    """Resend refused it: count the try, and don't try them again before `at`."""
+    with _connect() as conn:
+        conn.execute("UPDATE welcome_people SET tries = tries + 1, next_try = ? WHERE person = ?", (int(at), person))
+
+
+def welcome_claimed_at(person: str, key: str) -> int | None:
+    """When this email was claimed for this person, or None."""
+    with _connect() as conn:
+        row = conn.execute("SELECT sent_at FROM welcome_emails WHERE user_id = ? AND email_key = ?", (person, key)).fetchone()
+    return int(row[0]) if row else None
+
+
+def opted_out_of_email(email_hash: str) -> bool:
+    with _connect() as conn:
+        return conn.execute("SELECT 1 FROM users WHERE email_hash = ? AND email_opt_out = 1 LIMIT 1",
+                            (email_hash,)).fetchone() is not None
 
 
 def claim_welcome(person: str, key: str, now: int | None = None) -> bool:

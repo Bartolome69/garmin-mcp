@@ -303,13 +303,15 @@ def main() -> None:
             except Exception:  # noqa: BLE001
                 log.exception("could not queue history for linked accounts")
 
-    from . import official_fit, support_mail
+    from . import official_fit
     official_fit.isolate()  # FIT files are read in a child process, with a time limit
-    if hosted.WEEKLY_EMAIL and support_mail.can_send():
-        # Garmin's pushes are kept here now: a new run's email and phone notice are jobs too.
-        official.on_activities = hosted._enqueue_activities_arrived
+    # Garmin's pushes are kept here now: a new run's email and phone notice are jobs too.
+    hosted.watch_activities(hosted._enqueue_activities_arrived)
 
     every = recurring()
+    for kind in ("weekly_email", "welcome_email"):
+        if kind not in every:
+            jobs.drop_queued(kind)  # switched off: its next run, queued before the restart, has no handler
     schedule(every)
     log.info("worker: running %s", ", ".join(sorted(every)))
     threading.Thread(target=_heartbeat_forever, name="worker-heartbeat", daemon=True).start()
