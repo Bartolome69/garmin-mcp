@@ -26,6 +26,17 @@ export type ConfidenceChange = {
   reasons: { key: string; title: string; way: 'up' | 'down' | 'same'; label: string; text: string }[];
 };
 
+/** Whether the estimate feels right to them, asked under it. The words are the server's; `said` is their answer, if any. */
+export type ConfidenceFeel = {
+  question: string;
+  options: { key: string; label: string }[];
+  said: string | null;
+  why: string | null;
+  why_label: string;
+  why_max: number;
+  note: string;
+};
+
 /** The optional fields came with the second version of the score: an answer kept on the phone from before it lacks them. */
 export type ConfidenceAnswer = {
   state: 'ok' | 'insufficient' | 'no_goal' | 'no_distance' | 'finished' | 'ultra';
@@ -51,6 +62,7 @@ export type ConfidenceAnswer = {
   past_line?: string | null;
   data_note?: string | null;
   change?: ConfidenceChange | null;
+  feel?: ConfidenceFeel | null;
   trend?: ConfidenceTrend | null;
   result?: { line: string } | null;
   how: string;

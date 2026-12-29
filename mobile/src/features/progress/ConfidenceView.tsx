@@ -13,7 +13,7 @@ import { ChartFrame } from '../../ui/chart';
 import { Screen } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
 import { TextLink } from '../../ui/TextLink';
-import type { ConfidenceAnswer, ConfidenceChange, ConfidenceFactor, ConfidenceTrend } from './confidence';
+import type { ConfidenceAnswer, ConfidenceChange, ConfidenceFactor, ConfidenceFeel, ConfidenceTrend } from './confidence';
 
 /** On track green, Building amber, Behind the harder orange: always beside its label, never on its own. */
 function useLevelColor() {
@@ -107,6 +107,52 @@ function Factor({ f }: { f: ConfidenceFactor }) {
   );
 }
 
+type SaveFeel = (answer: string, why: string) => Promise<ConfidenceFeel>;
+
+/** Does this estimate feel right? A tap keeps the answer; why is asked after it, and is optional. */
+function Feel({ feel, onFeel }: { feel: ConfidenceFeel; onFeel: SaveFeel }) {
+  const { colors, layout } = useTheme();
+  const [kept, setKept] = useState(feel);
+  const [why, setWhy] = useState(feel.why ?? '');
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<{ text: string; wrong: boolean } | null>(null);
+  const save = async (answer: string, thanks: string) => {
+    if (busy) return;
+    setBusy(true);
+    setSaid(null);
+    try {
+      setKept(await onFeel(answer, why.trim()));
+      setSaid({ text: thanks, wrong: false });
+    } catch (err) {
+      setSaid({ text: err instanceof Error && err.message ? err.message : 'That didn’t save. Try again.', wrong: true });
+    }
+    setBusy(false);
+  };
+  return (
+    <Card testID="confidence-feel">
+      <Text variant="t15" weight="semibold">{kept.question}</Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel={kept.question} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {kept.options.map((o) => (
+          <Button key={o.key} testID={`confidence-feel-${o.key}`} label={o.label} small kind={o.key === kept.said ? 'inverse' : 'secondary'}
+            accessibilityRole="radio" accessibilityState={{ checked: o.key === kept.said }}
+            onPress={() => { if (o.key !== kept.said) save(o.key, 'Thanks, saved.'); }} />
+        ))}
+      </View>
+      {kept.said ? (
+        <View style={{ gap: 10 }}>
+          <Text variant="t12" tone="muted">{kept.why_label}</Text>
+          <TextInput testID="confidence-feel-why" accessibilityLabel={kept.why_label} value={why} onChangeText={setWhy} maxLength={kept.why_max} multiline
+            style={{ minHeight: 72, paddingHorizontal: 16, paddingVertical: 12, borderRadius: layout.nestedRadius, backgroundColor: colors.sunken, color: colors.text,
+              fontSize: 15, fontFamily: BODY_FONT, textAlignVertical: 'top' }} />
+          <Button label="Save reason" disabled={busy} onPress={() => save(kept.said as string, 'Thanks, reason saved.')} />
+        </View>
+      ) : null}
+      {said ? <Text testID="confidence-feel-said" variant="t12" tone={said.wrong ? 'redText' : 'text2'} accessibilityRole="alert">{said.text}</Text> : null}
+      <Text variant="t12" tone="muted">{kept.note}</Text>
+    </Card>
+  );
+}
+
 function Change({ change }: { change: ConfidenceChange }) {
   const { colors } = useTheme();
   return (
@@ -166,7 +212,7 @@ function GoalForm({ answer, onTarget, onDone }: { answer: ConfidenceAnswer; onTa
   );
 }
 
-export function ConfidenceView({ answer, onTarget }: { answer: ConfidenceAnswer; onTarget?: (target: string) => Promise<void> }) {
+export function ConfidenceView({ answer, onTarget, onFeel }: { answer: ConfidenceAnswer; onTarget?: (target: string) => Promise<void>; onFeel?: SaveFeel }) {
   const [editing, setEditing] = useState(false);
   const race = answer.race;
   const goal = answer.goal;
@@ -199,6 +245,7 @@ export function ConfidenceView({ answer, onTarget }: { answer: ConfidenceAnswer;
         ) : null}
         {answer.score_said ? <Text variant="t12" tone="muted">{answer.honest}</Text> : null}
       </Card>
+      {answer.feel && onFeel ? <Feel key={`${race?.date}-${answer.feel.said}-${answer.feel.why}`} feel={answer.feel} onFeel={onFeel} /> : null}
       {answer.change ? <Change change={answer.change} /> : null}
       {actions.length ? (
         <Card testID="confidence-next">

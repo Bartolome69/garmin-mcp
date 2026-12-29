@@ -1588,7 +1588,7 @@ async def payload(today: date) -> dict[str, Any]:
     """
     import time
 
-    from . import clock, confidence_change, confidence_history, store, units
+    from . import clock, confidence_change, confidence_feel, confidence_history, store, units
     from . import server as server_mod
 
     today = today or clock.today()
@@ -1639,6 +1639,12 @@ async def payload(today: date) -> dict[str, Any]:
             except Exception as exc:  # noqa: BLE001
                 log.info("goal confidence: this week couldn't be kept (%s)", type(exc).__name__)
     answer["trend"] = confidence_history.trend(kept, answer)
+    answer["feel"] = None
+    try:
+        if person:
+            answer["feel"] = await store.store_async(confidence_feel.for_screen, person, answer, today)
+    except Exception as exc:  # noqa: BLE001 - only a question
+        log.info("goal confidence: what they said of it couldn't be read (%s)", type(exc).__name__)
     # Official Garmin starts with no history: its CSV page fills it, for the range now and for past builds.
     thin = answer["state"] == "insufficient" or answer["evidence_weeks"] < WINDOW_WEEKS or not past
     answer["import_history"] = await store.store_async(server_mod._history_link) if ahead and thin else None
@@ -1668,6 +1674,17 @@ async def set_target(target: Any, today: date) -> dict[str, Any]:
                                      f"Write it like {_example(race.get('km'))}.")
     await store.store_async(coach_memory.save_target, person, race, wanted, today, "app")
     return await payload(today)
+
+
+async def save_feel(answer: Any, why: Any, today: date) -> dict[str, Any]:
+    """Keep whether the estimate feels right to them. Raises confidence_feel.FeelError with what to say when it can't be."""
+    from . import confidence_feel, store
+    from . import server as server_mod
+
+    person = await store.store_async(server_mod._note_person)
+    if not person:
+        raise confidence_feel.FeelError("Sign in to answer.")
+    return {"feel": await store.store_async(confidence_feel.save, person, answer, why, today)}
 
 
 def _example(km: float | None) -> str:

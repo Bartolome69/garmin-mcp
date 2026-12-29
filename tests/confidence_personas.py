@@ -293,14 +293,14 @@ def earlier_weeks(p: Persona) -> list[dict[str, Any]]:
 
 def screen_answer(p: Persona) -> dict[str, Any]:
     """The whole answer a screen gets for this persona, trend and all (goal_confidence.payload without the reads)."""
-    from garmin_mcp import confidence_change, confidence_history, goal_confidence, share
+    from garmin_mcp import confidence_change, confidence_feel, confidence_history, goal_confidence, share
 
     kept = earlier_weeks(p)
     facts: dict[str, Any] = {}
     got = goal_confidence.assess(**p.inputs(), facts=facts)
     got["change"] = confidence_change.since_last_week(got, facts, p.inputs())
     kept = confidence_history.with_week(kept, got, p.today) or kept
-    got.update({"trend": confidence_history.trend(kept, got),
+    got.update({"trend": confidence_history.trend(kept, got), "feel": confidence_feel.view((), got, p.today),
                 "import_history": "https://example.test/history?u=demo&s=demo" if p.provider == "official" else None,
                 "can_target": got["state"] in ("ok", "insufficient"), "today": p.today.isoformat(), "units": "mi" if p.miles else "km"})
     return share.miles_json(got) if p.miles else got

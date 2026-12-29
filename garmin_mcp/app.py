@@ -3427,6 +3427,23 @@ async def api_confidence_target(request: Request) -> Response:
         return _json({"error": str(exc)}, 400)
 
 
+@mcp.custom_route(API_PREFIX + "confidence/feel", methods=["POST"])
+@_safe
+async def api_confidence_feel(request: Request) -> Response:
+    """Whether the estimate feels right: {answer: too_fast|about_right|too_slow, why}. Kept, never counted in analytics."""
+    from . import clock, confidence_feel, goal_confidence
+
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    body = body if isinstance(body, dict) else {}
+    try:
+        return _json(await goal_confidence.save_feel(body.get("answer"), body.get("why"), clock.today()))
+    except confidence_feel.FeelError as exc:
+        return _json({"error": str(exc)}, 400)
+
+
 @mcp.custom_route(API_PREFIX + "crew", methods=["GET"])
 @_safe
 async def api_crew(request: Request) -> Response:

@@ -552,8 +552,8 @@ CREATE TABLE IF NOT EXISTS strength_log (
 CREATE UNIQUE INDEX IF NOT EXISTS strength_log_rev ON strength_log (person, rev);
 """
 
-# Goal confidence (Dec 29, confidence_history.py): one small estimate a week ("weeks") and a summary of the
-# person's own past builds ("builds"), one encrypted JSON row each, capped there. Deleted like native_prefs.
+# Goal confidence (Dec 29, confidence_history.py): one small estimate a week ("weeks"), a summary of the
+# person's own past builds ("builds") and whether an estimate felt right to them ("feel", confidence_feel.py), one encrypted JSON row each, capped there. Deleted like native_prefs.
 CONFIDENCE_SCHEMA = """
 CREATE TABLE IF NOT EXISTS confidence_notes (
     person      TEXT NOT NULL,
@@ -4113,6 +4113,12 @@ def confidence_note(person: str, kind: str) -> str | None:
     with _connect() as conn:
         row = conn.execute("SELECT data_enc FROM confidence_notes WHERE person = ? AND kind = ?", (person, kind)).fetchone()
     return _open(row[0]) if row else None
+
+
+def confidence_people(kind: str) -> list[str]:
+    """Whose notes of one kind there are, for a report run by hand (confidence_feel.py)."""
+    with _connect() as conn:
+        return [r[0] for r in conn.execute("SELECT person FROM confidence_notes WHERE kind = ? ORDER BY updated_at", (kind,))]
 
 
 def save_confidence_note(person: str, kind: str, data: str) -> None:

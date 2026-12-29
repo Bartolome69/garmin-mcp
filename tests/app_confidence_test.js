@@ -17,7 +17,7 @@ function check(name, ok, detail) {
   if (!ok) failed += 1;
 }
 
-async function open(browser, answer, { theme = "dark", target } = {}) {
+async function open(browser, answer, { theme = "dark", target, feel } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", colorScheme: theme, deviceScaleFactor: 2 });
   await ctx.addInitScript(() => { localStorage.setItem("daash.access", "x"); localStorage.setItem("daash.refresh", "y"); });
   const sent = [], serve = { answer };
@@ -28,6 +28,10 @@ async function open(browser, answer, { theme = "dark", target } = {}) {
       const body = r.request().postDataJSON();
       sent.push(body);
       return target(body, r);
+    }
+    if (u.pathname === "/app/api/confidence/feel") {
+      sent.push(r.request().postDataJSON());
+      return feel(sent.at(-1), r);
     }
     if (u.pathname === "/app/api/confidence") return r.fulfill(serve.answer.error ? { status: 502, json: serve.answer } : { json: serve.answer });
     if (u.pathname === "/app/api/event") return r.fulfill({ json: { ok: true } });
@@ -66,7 +70,8 @@ const contrast = () => {
       const got = await p.page.evaluate(() => ({ text: document.getElementById("screen").textContent.replace(/\s+/g, " "), h1: document.querySelector("h1").textContent,
         wide: document.documentElement.scrollWidth <= innerWidth, labels: [...document.querySelectorAll(".conf-label:not([class*=conf-way])")].map((x) => x.textContent),
         bars: document.querySelectorAll(".conf-bar > span").length, trend: !!document.querySelector(".conf-trend"),
-        ways: [...document.querySelectorAll("#conf-change .conf-label")].map((x) => x.textContent), change: !!document.querySelector("#conf-change") }));
+        ways: [...document.querySelectorAll("#conf-change .conf-label")].map((x) => x.textContent), change: !!document.querySelector("#conf-change"),
+        asks: !!document.querySelector("#conf-feel") }));
       const squash = (t) => String(t).replace(/\s+/g, " ");
       const words = [d.headline, d.band_said, ...d.actions.flatMap((a) => [a.text, a.why]), ...d.factors.map((f) => f.line), d.how, d.data_note, d.past_line,
         d.set_target, d.result && d.result.line, d.gap && d.gap.line, d.estimate && d.estimate.range_said, d.trend && d.trend.line,
@@ -76,6 +81,7 @@ const contrast = () => {
       check(`${name}: labels, bars and the trend match the answer`, got.labels.join() === d.factors.map((f) => f.label).join() && got.bars === d.factors.length && got.trend === !!d.trend);
       check(`${name}: what changed this week is there when the server says so`, got.change === !!d.change
         && got.ways.join() === (d.change ? d.change.reasons.map((r) => r.label).filter(Boolean) : []).join(), got.ways.join());
+      check(`${name}: asks if it feels right only where there's an estimate`, got.asks === !!(d.state === "ok" && d.estimate));
       check(`${name}: no "undefined", no chance, no sideways scroll, no errors`, !/undefined|null|NaN|% chance/.test(got.text) && got.wide && !p.errors.length, p.errors[0] || got.text.match(/.{30}(undefined|null|NaN).{10}/));
       if (d.race) check(`${name}: the race is named at the top`, got.h1 === d.race.name, got.h1);
       if (SHOTS) await p.page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
@@ -85,8 +91,8 @@ const contrast = () => {
     console.log("the order, and both themes");
     for (const theme of ["dark", "light"]) {
       const p = await open(browser, SAID["marathon-330"], { theme });
-      const at = await p.page.evaluate(() => [".conf-times", "#conf-change", ".conf-actions", ".conf-bar", ".conf-trend", ".conf-how"].map((s) => document.querySelector(s).getBoundingClientRect().top));
-      check(`${theme}: estimate and goal, what changed, actions, factors, trend, how`, at.every((y, i) => !i || y > at[i - 1]), at.join());
+      const at = await p.page.evaluate(() => [".conf-times", "#conf-feel", "#conf-change", ".conf-actions", ".conf-bar", ".conf-trend", ".conf-how"].map((s) => document.querySelector(s).getBoundingClientRect().top));
+      check(`${theme}: estimate and goal, does it feel right, what changed, actions, factors, trend, how`, at.every((y, i) => !i || y > at[i - 1]), at.join());
       const least = await p.page.evaluate(contrast);
       check(`${theme}: every label and line reads at 4.5:1`, least >= 4.5, least);
       if (SHOTS && theme === "light") await p.page.screenshot({ path: path.join(SHOTS, "marathon-330-light.png"), fullPage: true });
@@ -115,6 +121,27 @@ const contrast = () => {
     check("just finishing is one tap", p.sent.at(-1).target === "finish");
     check("no page errors", !p.errors.length, p.errors.join("; "));
     await p.ctx.close();
+
+    console.log("does it feel right");
+    const q = SAID["marathon-330"].feel;
+    const w = await open(browser, SAID["marathon-330"], { feel: (body, r) => body.why === "x"
+      ? r.fulfill({ status: 400, json: { error: "Keep it to 280 characters." } })
+      : r.fulfill({ json: { feel: { ...q, said: body.answer, why: body.why || null } } }) });
+    check("no reason is asked for before an answer", !(await w.page.$("#conf-why")));
+    await w.page.click('[data-conf-feel="too_fast"]');
+    await w.page.waitForSelector("#conf-why");
+    check("one tap is kept", w.sent.length === 1 && w.sent[0].answer === "too_fast" && w.sent[0].why === ""
+      && await w.page.getAttribute('[data-conf-feel="too_fast"]', "aria-checked") === "true", JSON.stringify(w.sent));
+    await w.page.fill("#conf-why", "x");
+    await w.page.press("#conf-why", "Enter");
+    await w.page.waitForFunction(() => document.getElementById("conf-feel-said").textContent);
+    check("what the server refuses is said, and the words stay", (await w.page.inputValue("#conf-why")) === "x");
+    await w.page.fill("#conf-why", 'Hilly "course" <b>');
+    await w.page.click("#conf-why-form button");
+    await w.page.waitForFunction(() => document.getElementById("conf-feel-said").textContent === "");
+    check("a reason goes with the answer, as text", w.sent.at(-1).why === 'Hilly "course" <b>' && (await w.page.inputValue("#conf-why")) === 'Hilly "course" <b>' && !w.errors.length);
+    if (SHOTS) await (await w.page.$("#conf-feel")).screenshot({ path: path.join(SHOTS, "feel-said.png") });
+    await w.ctx.close();
 
     console.log("a failed read");
     const f = await open(browser, { error: "Couldn't load your training just now. Try again in a moment.", state: "error" });
