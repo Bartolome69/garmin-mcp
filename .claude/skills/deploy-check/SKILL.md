@@ -46,6 +46,10 @@ Work through every section. Say in the report which checks were skipped and why.
   touches sign-in. Scheduled checks that find nothing new say nothing.
 - Fetch and merge `origin/main` before pushing; other sessions merge PRs into it.
   Never force push. Push to `main` and to the session's branch.
+- Before merging a pull request, wait for its **Test** check to be green on its latest
+  commit (about 15 minutes), after merging `origin/main` into it if main has moved. The run
+  as a whole says "success" even when Test failed (deploy-hosted.yml says why), so read the
+  check, not the run.
 - Keep emails, distinct ids and secrets out of this repo: it is public.
 
 ## 1. Before deploying
