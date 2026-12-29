@@ -5,7 +5,7 @@
 //   node tests/app_strength_test.js
 
 const { chromium } = require("playwright");
-const { open, account } = require("./strength_fixture.js");
+const { open, account, api, SID } = require("./strength_fixture.js");
 
 let failed = 0;
 const check = (name, ok, more) => { console.log(`${ok ? "ok" : "FAIL"}  ${name}${ok || more === undefined ? "" : `  ${JSON.stringify(more)}`}`); if (!ok) failed += 1; };
@@ -80,6 +80,69 @@ const parts = {
     await p.evaluate(() => { location.hash = "#/today"; });
     await settle(p);
     check("Today doesn't offer it again", (await p.locator('[data-st="start"]:visible').count()) === 0);
+    check("nothing broke", !unexpected.length, unexpected);
+    await ctx.close();
+  },
+
+  async "the list stays where it was put"(browser) {
+    const { ctx, page: p, unexpected } = await open(browser, { scene: "supersets" });
+    await st(p, "start").click();
+    await hash(p, "#/strength");
+    const y = () => p.evaluate(() => Math.round(document.getElementById("st-scroll").scrollTop));
+    const put = async (n) => { await p.evaluate((i) => { const b = document.getElementById("st-scroll"), c = document.querySelectorAll(".st-ex")[i]; b.scrollTop = c.offsetTop - 80; }, n); await settle(p); return y(); };
+    const tick = (n, i) => p.locator(".st-ex").nth(n).locator('[data-st="tick"]').nth(i).click();
+    const at = await put(5);
+    for (const i of [0, 1, 2]) {
+      await tick(5, i);
+      await p.waitForTimeout(700);
+      check(`set ${i + 1} ticked: it hasn't moved`, (await y()) === at, [at, await y()]);
+    }
+    await st(p, "rest-end").click();
+    await p.waitForTimeout(500);
+    check("nor when the rest is over", (await y()) === at, [at, await y()]);
+    const end = await p.evaluate(() => { const b = document.getElementById("st-scroll"); b.scrollTop = b.scrollHeight; return Math.round(b.scrollTop); });
+    await tick(7, 2);
+    await st(p, "rest-end").click();
+    await p.waitForTimeout(500);
+    check("nor at the end of the list", (await y()) === end, [end, await y()]);
+    check("nothing broke", !unexpected.length, unexpected);
+    await ctx.close();
+  },
+
+  async "a set swiped away"(browser) {
+    const { ctx, page: p, unexpected } = await open(browser, { scene: "supersets" });
+    await st(p, "start").click();
+    await hash(p, "#/strength");
+    const sets = async (n = 0) => (await kept(p, "active")).workout.exercises[n].sets.length;
+    const row = (i) => p.locator(".st-swipe").nth(i);
+    const swipe = async (i, dx, dy = 0) => {
+      const b = await row(i).boundingBox(), x = b.x + b.width - 20, y = b.y + b.height / 2;
+      await p.mouse.move(x, y);
+      await p.mouse.down();
+      for (const k of [0.1, 0.4, 0.7, 1]) await p.mouse.move(x + dx * k, y + dy * k);
+      await p.mouse.up();
+      await settle(p);
+    };
+    const wide = (i) => row(i).locator(".st-del").evaluate((el) => el.offsetWidth);
+    await swipe(1, -90);
+    check("a short swipe shows Delete, and ticks nothing", (await wide(1)) === 88 && (await sets()) === 3 && await has(p, "0 of 24 sets"), await wide(1));
+    await swipe(2, -90);
+    check("one at a time", (await wide(1)) === 0 && (await wide(2)) === 88, [await wide(1), await wide(2)]);
+    await row(2).locator('[data-f="amount"]').click();
+    await settle(p);
+    check("a press on the set puts it away", (await wide(2)) === 0 && !(await p.locator('[role="dialog"]').count()));
+    await swipe(1, -90);
+    await row(1).locator(".st-del").click();
+    await settle(p);
+    check("Delete takes that set out", (await sets()) === 2 && await has(p, "0 of 23 sets"), await sets());
+    await swipe(0, -260);
+    check("so does a long swipe", (await sets()) === 1, await sets());
+    await swipe(0, -260);
+    check("the only set stays", (await sets()) === 1 && !(await row(0).locator(".st-del").count()));
+    await swipe(1, 0, 60);
+    check("up and down is no swipe", (await wide(1)) === 0 && (await sets(1)) === 3);
+    await row(1).locator('[data-st="tick"]').click();
+    check("and a press is still a press", await has(p, "1 of 22 sets") || await p.locator('[role="dialog"]').isVisible());
     check("nothing broke", !unexpected.length, unexpected);
     await ctx.close();
   },
@@ -162,6 +225,32 @@ const parts = {
     await ctx.close();
   },
 
+  async "logged here and recorded on the watch"(browser) {
+    const { ctx, page: p, unexpected } = await open(browser, { scene: "saved", hash: "#/today" });
+    // The watch's own strength recording arrives: Garmin's plan has the session done, with an activity and no sets.
+    const got = { state: "done", activity_id: 9001, movable: false, watch: false };
+    await p.route(/\/app\/api\/(today|plan|session)/, async (route) => {
+      const url = new URL(route.request().url()).pathname, d = api(url);
+      if (/today$/.test(url)) { d.done_today = { activity_id: 9001, name: "Runner strength A", line: "Runner strength A", at: "11:20", colour: "strength" }; d.next = { ...d.next, strength: undefined, date: "2026-12-29", name: "8km easy", colour: "easy", schedule_id: 502 }; }
+      else if (/plan/.test(url)) Object.assign(d.week.days[0].sessions[0], got);
+      else Object.assign(d, { done: true, activity_id: 9001 });
+      return route.fulfill({ json: d });
+    });
+    await p.reload();
+    await settle(p);
+    check("Today has it once, with its sets", (await p.locator('a[href*="#/strength/workout/today"]').count()) === 1 && !(await p.locator('a[href*="#/run/9001"]').count()), await text(p));
+    await p.evaluate(() => { location.hash = "#/plan"; });
+    await settle(p);
+    const row = p.locator(".plan-row.is-today");
+    check("its row in Plan opens the sets, not the watch's recording", (await row.getAttribute("href")).startsWith("#/strength/workout/today"), await row.getAttribute("href"));
+    check("and says how many", (await row.innerText()).includes("sets"), await row.innerText());
+    await p.evaluate((sid) => { location.hash = `#/session/2026-12-28?sid=${sid}&from=plan`; }, SID);
+    await hash(p, "#/strength/workout/today");
+    check("so does the session's own link", true);
+    check("nothing broke", !unexpected.length, unexpected);
+    await ctx.close();
+  },
+
   async "without a connection, then on another device"(browser) {
     const acct = account();
     acct.up = false;
@@ -235,6 +324,19 @@ const parts = {
     await ctx.close();
   },
 
+  async "supersets"(browser) {
+    const { ctx, page: p, unexpected } = await open(browser, { scene: "supersets" });
+    check("24 written-out sets are 8 lines in 4 supersets", await p.locator(".st-lines .st-super").count() === 4 && await p.locator(".st-super > div").count() === 8
+      && await has(p, "3 × 8 each") && await has(p, "8 exercises, 4 supersets"), await text(p, ".st-lines"));
+    await st(p, "start").click();
+    await hash(p, "#/strength");
+    check("and 8 cards in the workout, each saying what it goes with", await p.locator(".st-ex").count() === 8 && await has(p, "Superset with Pull up") && await has(p, "0 of 24 sets"));
+    const w = (await kept(p, "active")).workout;
+    check("each keeps its own rest", w.exercises[0].rest === 15 && w.exercises[1].rest === 60 && w.exercises[0].superset === w.exercises[1].superset, w.exercises.slice(0, 2));
+    check("nothing broke", !unexpected.length, unexpected);
+    await ctx.close();
+  },
+
   async "a plan week with no days"(browser) {
     const { ctx, page: p, unexpected } = await open(browser, { scene: "planned" });
     await p.route("**/app/api/plan*", (r) => r.fulfill({ json: { assistant: "Claude", ask: {}, today: "2026-12-28", block: null,
@@ -245,6 +347,54 @@ const parts = {
     check("Plan still opens, with the Strength card", (await has(p, "Empty week")) && await p.locator(".st-card").isVisible(), (await text(p)).slice(0, 300));
     check("nothing broke", !unexpected.length, unexpected);
     await ctx.close();
+  },
+
+  async "a watch beside it, a watch with the sets, and a watch alone"(browser) {
+    const run = "#/run/9001?from=today", bad = [];
+    const at = async (o) => { const x = await open(browser, o); await settle(x.page); bad.push(x.unexpected); return x; };
+    const beside = await at({ scene: "saved", hash: "#/strength/workout/today?from=today", watch: "free" }), b = beside.page;
+    check("a workout logged here has the watch's heart rate and calories", (await b.locator("#st-watch").innerText()).replace(/\s+/g, " ").includes("Avg heart rate 93 Max heart rate 145 Calories 262"), await text(b, ".st-page"));
+    check("and its own sets and time", (await has(b, "36:20")) && (await has(b, "Goblet squat")));
+    await b.evaluate((h) => { location.hash = h; }, run);
+    await hash(b, "#/strength/workout/today");
+    check("the watch's recording opens that workout: the app's sets win", await has(b, "Goblet squat"));
+    await beside.ctx.close();
+    const older = await at({ scene: "saved", hash: "#/strength/workout/a1?from=today", watch: "free" });
+    check("another day's workout doesn't take it", !(await older.page.locator("#st-watch").count()));
+    await older.ctx.close();
+
+    const sets = await at({ scene: "planned", hash: run, watch: "sets" }), s = sets.page;
+    check("the watch's sets read as a finished workout", (await has(s, "Goblet squat (dumbbell)")) && (await has(s, "3 × 45 s")) === false && (await has(s, "2 × 45 s")) && (await has(s, "Garmin Forerunner 965")), await text(s, ".st-page"));
+    await st(s, "add-sets").click();
+    await hash(s, "#/strength");
+    check("correcting them starts from what the watch had, ticked", await has(s, "7 of 7 sets"), (await text(s, ".st-full")).slice(0, 200));
+    await sets.ctx.close();
+
+    const free = await at({ scene: "planned", hash: run, watch: "free" }), f = free.page;
+    check("a free activity has its time and heart rate, and no made-up sets", (await has(f, "37:40")) && (await has(f, "93")) && (await has(f, "No sets recorded")));
+    await st(f, "add-sets").click();
+    await hash(f, "#/strength");
+    check("Add your sets starts from the plan, ticked, at last time's weights", (await has(f, "15 of 15 sets")) && (await has(f, "37:40")), (await text(f, ".st-full")).slice(0, 200));
+    await st(f, "tick").click();
+    await st(f, "tick").click();
+    check("a tick there starts no rest, and the clock stands still", !(await st(f, "rest-end").isVisible()) && !(await kept(f, "active")).workout.rest && (await has(f, "37:40")));
+    await st(f, "finish").click();
+    await hash(f, "#/strength/finish");
+    await st(f, "save").click();
+    await hash(f, "#/strength/workout/");
+    const w = (await kept(f, "saved"))[0];
+    check("saved, it is the watch's own time and the plan's session", w.clock === 2260 && w.endedAt - w.startedAt === 2260000 && w.sessionId === `g${SID}` && !("past" in w), w);
+    check("and has the watch's heart rate", await f.locator("#st-watch").isVisible());
+    check("it reached the account", free.acct.log.has(w.id));
+    await free.ctx.close();
+
+    const extra = await at({ scene: "first", hash: run, watch: "extra", width: 1280, height: 860 }), e = extra.page;
+    check("on a computer it opens in the side panel", await has(e, "No sets recorded"));
+    await st(e, "add-sets").click();
+    await hash(e, "#/strength");
+    check("with no plan the list starts empty", (await has(e, "No exercises yet")) && (await has(e, "Your watch has the time")));
+    await extra.ctx.close();
+    check("nothing broke", !bad.flat().length, bad.flat());
   },
 
   async "time away, on a computer, in pounds"(browser) {

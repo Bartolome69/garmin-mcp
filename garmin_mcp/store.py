@@ -223,6 +223,18 @@ CREATE TABLE IF NOT EXISTS app_handoffs (
 );
 """
 
+# Dec 28: who opens Daash from an icon on their phone's home screen, and when last. An iPhone's
+# home-screen app shares no storage with Safari, so a link opened in the browser can only learn
+# from here that the app is installed. One row per person and kind of phone, keyed like usage_weeks.
+INSTALL_SCHEMA = """
+CREATE TABLE IF NOT EXISTS app_installs (
+    person      TEXT NOT NULL,
+    platform    TEXT NOT NULL,
+    last_at     INTEGER NOT NULL,
+    PRIMARY KEY (person, platform)
+);
+"""
+
 # Races Daash has offered to plan for, from the Garmin calendar: when each was
 # first seen, how often "Not now" put it off, and whether it's not a goal race.
 # Keyed by the crews' member key and a hash of the race's date and name, so
@@ -557,6 +569,18 @@ CREATE TABLE IF NOT EXISTS strength_log (
 CREATE UNIQUE INDEX IF NOT EXISTS strength_log_rev ON strength_log (person, rev);
 """
 
+# Goal confidence (Dec 29, confidence_history.py): one small estimate a week ("weeks"), a summary of the
+# person's own past builds ("builds") and whether an estimate felt right to them ("feel", confidence_feel.py), one encrypted JSON row each, capped there. Deleted like native_prefs.
+CONFIDENCE_SCHEMA = """
+CREATE TABLE IF NOT EXISTS confidence_notes (
+    person      TEXT NOT NULL,
+    kind        TEXT NOT NULL,
+    data_enc    BLOB NOT NULL,
+    updated_at  INTEGER NOT NULL,
+    PRIMARY KEY (person, kind)
+);
+"""
+
 # Everyone who has ever connected, one row a person, kept when they disconnect
 # (Nov 13), for the front page's count. Keyed like watch_sends. A trigger fills
 # it on every new users row, whichever sign-in made it.
@@ -829,7 +853,7 @@ def _make_schema(conn: sqlite3.Connection) -> None:
                    PLAN_CHOICE_SCHEMA, EMAIL_SENDS_SCHEMA, USAGE_WEEKS_SCHEMA, WEEKLY_SKIPS_SCHEMA,
                    OAUTH_RETIRED_SCHEMA, CUT_OFF_SCHEMA, PROVIDER_SCHEMA, CHAT_SCHEMA, NATIVE_SCHEMA,
                    HEARD_SCHEMA, WELCOME_SCHEMA, FEEDBACK_SCHEMA, COACH_NOTES_SCHEMA, RUN_FEEL_SCHEMA,
-                   STRENGTH_SCHEMA):
+                   STRENGTH_SCHEMA, CONFIDENCE_SCHEMA, INSTALL_SCHEMA):
         conn.executescript(script)
     for statement in MIGRATIONS:
         try:
@@ -1829,6 +1853,9 @@ def load_oauth_token(token: str, kind: str) -> dict | None:
 # Nov 15: 15 minutes (was 30). A card tapped later than that falls back to
 # the app's own sign-in, with the screen it was opening kept.
 HANDOFF_LIFETIME = 15 * 60
+# Dec 28: a link written into a chat's answer can't ask for a fresh one when it's tapped, as a
+# card's button does, and is often tapped well after the answer: two hours.
+CHAT_HANDOFF_LIFETIME = 2 * 3600
 # How long a used or expired code is remembered, to say which it was.
 # Dec 13 (BAR-69): kept two weeks past expiry, not one day, so a welcome email's link opened
 # days late still knows whose it was and can offer a fresh one instead of "invalid".
@@ -1934,6 +1961,28 @@ def release_fresh_link(code: str) -> None:
     """Give a claim back when the email didn't go, so a second tap can try again."""
     with _connect() as conn:
         conn.execute("DELETE FROM fresh_links WHERE code_hash = ?", (token_hash(code),))
+
+
+INSTALL_PLATFORMS = ("ios", "android")
+# An icon not opened for this long may well be gone.
+INSTALL_RECENT = 60 * 86400
+
+
+def note_app_install(person: str, platform: str, now: int | None = None) -> None:
+    """Daash was opened from this person's home screen, on this kind of phone."""
+    if platform not in INSTALL_PLATFORMS:
+        return
+    with _connect() as conn:
+        conn.execute("INSERT INTO app_installs (person, platform, last_at) VALUES (?, ?, ?) "
+                     "ON CONFLICT (person, platform) DO UPDATE SET last_at = excluded.last_at",
+                     (person, platform, int(now or time.time())))
+
+
+def has_app_install(person: str, platform: str, within: int = INSTALL_RECENT) -> bool:
+    """Whether they've opened Daash from the home screen of this kind of phone lately."""
+    with _connect() as conn:
+        return conn.execute("SELECT 1 FROM app_installs WHERE person = ? AND platform = ? AND last_at > ?",
+                            (person, platform, int(time.time()) - within)).fetchone() is not None
 
 
 def clients_for(subject: str) -> list[str]:
@@ -3111,6 +3160,7 @@ def forget_usage(user_token: str, email_hash: str | None) -> None:
         conn.execute("DELETE FROM heard_from WHERE person IN (?, ?)", (user_token, email_hash or user_token))
         conn.execute("DELETE FROM welcome_emails WHERE user_id IN (?, ?)", (user_token, email_hash or user_token))
         conn.execute("DELETE FROM fresh_links WHERE subject = ?", (user_token,))
+        conn.execute("DELETE FROM app_installs WHERE person IN (?, ?)", (user_token, email_hash or user_token))
         conn.execute("DELETE FROM plans_made WHERE person IN (?, ?)", (user_token, email_hash or user_token))
         conn.execute("DELETE FROM support_prompts WHERE person IN (?, ?)", (user_token, email_hash or user_token))
         from . import analytics
@@ -4156,14 +4206,33 @@ def save_native_prefs(person: str, data: dict[str, Any]) -> bool:
 
 
 def forget_native(*people: str | None) -> None:
-    """Everything the native app kept for someone, and both apps' strength log, when they delete their account."""
+    """Everything the native app kept for someone, and both apps' strength log and Goal confidence's notes, when they delete their account."""
     people_ = [p for p in people if p]
     if not people_:
         return
     marks = ",".join("?" * len(people_))
     with _connect() as conn:
-        for table in ("native_plans", "native_watch_ops", "native_prefs", "strength_log"):
+        for table in ("native_plans", "native_watch_ops", "native_prefs", "strength_log", "confidence_notes"):
             conn.execute(f"DELETE FROM {table} WHERE person IN ({marks})", people_)
+
+
+def confidence_note(person: str, kind: str) -> str | None:
+    with _connect() as conn:
+        row = conn.execute("SELECT data_enc FROM confidence_notes WHERE person = ? AND kind = ?", (person, kind)).fetchone()
+    return _open(row[0]) if row else None
+
+
+def confidence_people(kind: str) -> list[str]:
+    """Whose notes of one kind there are, for a report run by hand (confidence_feel.py)."""
+    with _connect() as conn:
+        return [r[0] for r in conn.execute("SELECT person FROM confidence_notes WHERE kind = ? ORDER BY updated_at", (kind,))]
+
+
+def save_confidence_note(person: str, kind: str, data: str) -> None:
+    with _connect() as conn:
+        conn.execute("INSERT INTO confidence_notes (person, kind, data_enc, updated_at) VALUES (?, ?, ?, ?) "
+                     "ON CONFLICT(person, kind) DO UPDATE SET data_enc = excluded.data_enc, updated_at = excluded.updated_at",
+                     (person, kind, _seal(data), int(time.time())))
 
 
 def sync_strength(person: str, since: int, changes: list[tuple[str, int, str | None]], page: int, most: int) -> dict[str, Any]:

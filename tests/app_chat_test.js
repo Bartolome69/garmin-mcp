@@ -96,7 +96,7 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
     await page.goto("http://localhost/app/#/plan");
     await page.waitForTimeout(1000);
     let tabs = await page.$$eval("#tabs a", (as) => as.map((a) => a.textContent.trim()));
-    check("the Coach tab appears once the server says so, before You", tabs.join(",") === "Today,Plan,Crew,Coach,You", tabs);
+    check("the Coach tab appears once the server says so, before You", tabs.join(",") === "Today,Plan,Progress,Coach,You", tabs);
     await page.click("#tabs a[href='#/chat']");
     await page.waitForTimeout(600);
     check("the screen is called Coach, and nothing on it says Chat", (await page.textContent("h1.headline")).trim() === "Coach"

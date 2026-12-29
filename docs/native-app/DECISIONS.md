@@ -3038,8 +3038,8 @@ Bart, looking at Today after a run: "Should the insights be attached to the run 
 - **Same review on the run's page.** Run detail puts the same block right under the verdict (no card), with How did that feel?
   and the screen's one primary, Ask the coach (they were at the end of the page).
 - **Both apps, same words.** The PWA draws the same block in its Done today card (from the run's own analysis, fetched
-  and cached as the run page's) and at the top of the run's page. `mobile/src/features/today/runTake.expected.json`
-  holds the native app's take for every run-detail fixture; tests/app_run_take_test.js holds the PWA to it.
+  and cached as the run page's) and at the top of the run's page. Since Dec 28 the words come from the server; see
+  "The server writes the take" below.
 
 ## Several Coach changes on one card (Dec 22)
 
@@ -3085,3 +3085,14 @@ Bart, looking at Today after a run: "Should the insights be attached to the run 
   web or native app, and which kind it showed or `none`.
 - On the phone the steps of a 10-rep session still fit on one screen. Move, Swap and Skip under them now need a scroll,
   so `plan-check.js` holds the steps to one screen, not the buttons.
+
+## The server writes the take (Dec 28)
+
+- The take said too little about the run: one figure, then a line that was the same for every run of its kind. It
+  now says one thing the run showed (how pace and heart rate moved early to late, how the reps were paced, today against
+  a month ago or the last session like it, a longest run in weeks), then what to do next time.
+- **The server writes it** (`garmin_mcp/run_take.py`, `take` in the run's answer) and both apps draw it. The app's own
+  wording in coachNote.ts and app.js, and the file that held the two to each other, are gone. An app on a server without
+  `take` shows no take.
+- **No take rather than a filler one.** Every number is one the analysis holds, no cause is given, nothing medical.
+- Runs only. After a ride, a swim or another session the button says so ("Ask the coach about this ride").

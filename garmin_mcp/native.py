@@ -199,12 +199,12 @@ def _typed(handler):
 OWN_WORDS = frozenset({"workout_name", "activity_name", "title", "title_raw", "workout"})
 
 
-def _json(body: Any, status: int = 200) -> JSONResponse:
+def _json(body: Any, status: int = 200, as_is: bool = False) -> JSONResponse:
     """Every answer, in the person's own unit (Dec 5): the sentences Daash wrote say miles for a Garmin set to
     miles, and X-Daash-Units says which, so the app turns the km figures it draws from (distanceKm and the like,
-    which stay km underneath) the same way (src/domain/units.ts)."""
+    which stay km underneath) the same way (src/domain/units.ts). as_is: the caller has done its own (Progress)."""
     miles = units.miles()
-    if miles and isinstance(body, (dict, list)):
+    if miles and not as_is and isinstance(body, (dict, list)):
         body = share_mod.miles_json(body, own=OWN_WORDS)
     return JSONResponse(body, status_code=status, headers={
         "Cache-Control": "no-store", "X-Daash-Build": app_mod.APP_BUILD, "X-Daash-Units": "mi" if miles else "km"})
@@ -1390,6 +1390,37 @@ def _waiting(plan: Plan, today: date, this_week: bool = False) -> list[dict[str,
             and str(s.get("status") or "") not in ("missed", "skipped")]
 
 
+async def _done_today_other(plan: Plan, today: date, ran: bool) -> dict[str, Any] | None:
+    """What was done today when it wasn't a run, as the web app's Done today card says it (app._done_today, _extra_today):
+    a ride, a swim, or a strength session that wasn't planned. Its own key, so an app from before Dec 28 sees what it
+    always did. A run comes first, and the app reads that and a planned strength session itself, by the week strip."""
+    day = today.isoformat()
+    here = [x for x in app_mod._sessions(plan.garmin) if x.get("date") == day
+            and str(x.get("status") or "").startswith("done") and x.get("activity_id")]
+    if ran or any((x.get("sport") or "run") in ("run", "strength") for x in here):
+        return None
+    extras = [x for x in _garmin_week(plan, _monday(today)).get("extra") or [] if x.get("date") == day and x.get("activity_id")]
+    if here:
+        x = min(here, key=training_plan._rank)
+    elif extras and (extras[-1].get("sport") or "run") != "run":
+        x = extras[-1]
+    else:
+        return None
+    aid = str(x["activity_id"])
+    try:
+        found = await _activities(today - timedelta(weeks=12), today)  # remembered: today_payload has just read them
+    except Exception:  # noqa: BLE001 - the plan's own figures still say what was done
+        found = []
+    a = next((a for a in found if str(a.get("activityId")) == aid), {})
+    start = _start_of(a)
+    sport = x.get("kind") or x.get("sport")
+    took = app_mod._clock(a["duration"]) if a.get("duration") else x.get("actual")
+    km = x.get("actual_km") if sport in ("ride", "walk", "hike") else None
+    return drop_empty({"activityId": aid, "sport": sport, "title": app_mod._display(x.get("name")) or "Activity",
+                       "time": f"{start:%H:%M}" if start else None,
+                       "summary": " · ".join(v for v in (f"{float(km):g} km" if km else None, took) if v) or None})
+
+
 async def today_payload(today: date, fresh: bool, coach: bool = False) -> dict[str, Any]:
     plan, ready, runs, device = await asyncio.gather(
         _plan(today), _readiness_view(today, fresh), _runs_since(today - timedelta(weeks=12), today), _device(),
@@ -1458,6 +1489,9 @@ async def today_payload(today: date, fresh: bool, coach: bool = False) -> dict[s
                         "days": days},
                # The one plan object: the same on Plan and on the onboarding reveal.
                "options": options, "plan": summary}
+    other = await _done_today_other(plan, today, bool(by_day.get(today)))
+    if other:
+        payload["doneOther"] = other
     if starts_later:
         payload["planStart"] = starts_later
     ask = _ask_plan(summary)
@@ -2030,8 +2064,13 @@ async def _read_workouts(plan: Plan, first: date, before: date) -> None:
     await server_mod._together([functools.partial(app_mod._workout, w) for w in wanted])
 
 
-async def plan_payload(today: date, coach: bool = False) -> dict[str, Any]:
-    plan, device, runs = await asyncio.gather(_plan(today), _device(), _runs_since(today - timedelta(weeks=5), today),
+async def _held(plan: Plan) -> Plan:
+    return plan
+
+
+async def plan_payload(today: date, coach: bool = False, plan: Plan | None = None) -> dict[str, Any]:
+    """plan: the plan already read (Progress reads it for its own sections too), so it isn't read twice."""
+    plan, device, runs = await asyncio.gather(_held(plan) if plan else _plan(today), _device(), _runs_since(today - timedelta(weeks=5), today),
                                               return_exceptions=True)
     if isinstance(plan, BaseException):
         _raise_for(plan)
@@ -2968,9 +3007,13 @@ async def run_list(today: date, every_sport: bool = False) -> list[dict[str, Any
     """The last 12 weeks, newest first. Runs only, as Progress and apps before Dec 26 read it; every_sport adds the
     rides, swims, gym sessions and the rest for Activities."""
     since = today - timedelta(weeks=12)
-    runs = await (_activities(since, today) if every_sport else _runs_since(since, today))
+    return run_rows(await (_activities(since, today) if every_sport else _runs_since(since, today)))
+
+
+def run_rows(activities: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Activities as the list draws them, newest first."""
     out = []
-    for a in sorted(runs, key=lambda a: str(a.get("startTimeLocal") or ""), reverse=True):
+    for a in sorted(activities, key=lambda a: str(a.get("startTimeLocal") or ""), reverse=True):
         start = _start_of(a)
         if not start or not a.get("activityId"):
             continue
@@ -3372,8 +3415,56 @@ async def api_confidence(request: Request) -> Response:
     from . import goal_confidence
 
     await server_mod.one_screen()
+    answer = await goal_confidence.payload(_today(request))
+    if request.headers.get("x-daash-ahead") != "1":
+        await store.store_async(goal_confidence.note_view, answer)
     # The native apps get the whole answer; the web app's lock can't be walked round by asking here instead.
-    return _json(_sourced(await app_mod.confidence_for(request, await goal_confidence.payload(_today(request)))))
+    return _json(_sourced(await app_mod.confidence_for(request, _checked(answer))))
+
+
+@mcp.custom_route(V1 + "confidence/target", methods=["POST"])
+@app_mod._safe
+@_typed
+async def api_confidence_target(request: Request) -> Response:
+    """The web app's confidence/target: a time, "finish", or nothing to clear it. The new answer comes back."""
+    from . import goal_confidence
+
+    target = (await _body(request)).get("target")
+    if not isinstance(target, (str, type(None))):
+        return _json({"error": "Write a finish time."}, 400)
+    await server_mod.one_screen()
+    try:
+        answer = _checked(await goal_confidence.set_target((target or "")[:40], _today(request)))
+        return _json(_sourced(await app_mod.confidence_for(request, answer, opened=False)))
+    except coach_memory.NoteError as exc:
+        return _json({"error": str(exc)}, 400)
+
+
+@mcp.custom_route(V1 + "confidence/feel", methods=["POST"])
+@app_mod._safe
+@_typed
+async def api_confidence_feel(request: Request) -> Response:
+    """The web app's confidence/feel: whether the estimate feels right, and why."""
+    from . import confidence_feel, goal_confidence
+
+    if (stop := await app_mod.pro_gate(request, "confidence")) is not None:
+        return stop
+    body = await _body(request)
+    try:
+        return _json(await goal_confidence.save_feel(body.get("answer"), body.get("why"), _today(request)))
+    except confidence_feel.FeelError as exc:
+        return _json({"error": str(exc)}, 400)
+
+
+@mcp.custom_route(V1 + "progress", methods=["GET"])
+@app_mod._safe
+@_typed
+async def api_progress(request: Request) -> Response:
+    """Everything Progress draws but goal confidence, which is read on its own: the web app reads the same."""
+    from . import progress_screen
+
+    await server_mod.one_screen()
+    return progress_screen.answer(await progress_screen.payload(_today(request), _coach_on(request)))
 
 
 @mcp.custom_route(V1 + "plan/week", methods=["GET"])
@@ -3462,7 +3553,8 @@ async def api_run(request: Request) -> Response:
         raise Refused("That run isn't in Garmin Connect.", 404)
     if request.query_params.get("detail") == "1":
         # 1 Dec: the run screen's analysis, the same object the web app reads (run_detail.py).
-        return await run_detail_response(app_mod.activity_key(raw), _today(request), _coach_on(request))
+        return await run_detail_response(app_mod.activity_key(raw), _today(request), _coach_on(request),
+                                         request.query_params.get("strength") == "1")
     if icu:
         raise Refused("This run has no recording to show.", 404)
     return _json(await run_payload(int(raw), _coach_on(request), _today(request)))
@@ -3476,13 +3568,13 @@ def _sourced(body: Any) -> Any:
     return body
 
 
-async def run_detail_response(activity_id: int | str, today: date, coach: bool = False) -> JSONResponse:
+async def run_detail_response(activity_id: int | str, today: date, coach: bool = False, strength: bool = False) -> JSONResponse:
     """{"id", "detail"}: what Run Detail draws. Read the way the web app's run screen is (the same
     reads, through the same caches, and no model), in the person's own unit: the app renders the
     strings and numbers it is given, so a person on miles is sent miles. The Coach's question for the
     run is in it only when the app asked for the Coach (?coach=1) and the person has it."""
     try:
-        detail = await run_detail_mod.payload(activity_id, today=today, coach=coach)
+        detail = await run_detail_mod.payload(activity_id, today=today, coach=coach, strength=strength)
     except run_detail_mod.NotARun:
         raise Refused(NOT_RUN, 404) from None
     except run_detail_mod.RunUnavailable as exc:

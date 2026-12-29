@@ -240,6 +240,7 @@ jobs:
         run: |
           python tests/race_result_test.py
           python tests/run_detail_test.py
+          python tests/run_take_test.py
           python scripts/run_detail_fixtures.py --check
 
       # The phone app's API (/app/api/v1/*) against the demo account, its
@@ -250,8 +251,15 @@ jobs:
           python scripts/domain_fixtures.py --check
           python tests/purpose_test.py
           python tests/goal_confidence_test.py
+          python tests/confidence_history_test.py
+          python tests/confidence_change_test.py
+          python tests/goal_confidence_v1_test.py
+          python tests/confidence_switch_test.py
           python tests/native_api_test.py
           python tests/native_week_extras_test.py
+          # Dec 29: Progress, one answer for both apps; the made-up runners its web and native tests draw are up to date.
+          python tests/progress_screen_test.py
+          python scripts/progress_fixture.py --check
           python tests/strength_log_test.py
           # The strength logger's exercise search is the list garminconnect ships.
           python scripts/strength_catalogue.py --check
@@ -286,6 +294,8 @@ jobs:
           node tests/app_strength_test.js
           node tests/app_confidence_test.js
           node tests/app_pro_pilot_test.js
+          # Dec 29: Progress on the web, drawn from the server's own answers, and Crew as a page of You.
+          node tests/app_progress_test.js
           node tests/app_plan_start_test.js
           node tests/app_run_extra_test.js
           node tests/app_run_strides_test.js

@@ -110,7 +110,8 @@ def _exercise(raw: Mapping[str, Any]) -> dict[str, Any]:
             "equipment": _maybe(raw.get("equipment"), 60, "equipment"), "load": _one_of(raw.get("load"), LOADS, "load"),
             "measure": _one_of(raw.get("measure"), MEASURES, "measure"), "perSide": raw.get("perSide") is True,
             "rest": None if rest is None else _number(rest, 0, 3600, "rest"),
-            "note": _maybe(raw.get("note"), 400, "note"), "sets": sets, **({"added": True} if raw.get("added") is True else {})}
+            "note": _maybe(raw.get("note"), 400, "note"), "sets": sets, **({"added": True} if raw.get("added") is True else {}),
+            **({"superset": _text(raw["superset"], 20, "superset")} if raw.get("superset") else {})}
 
 
 def clean(raw: Any, wid: str) -> dict[str, Any]:

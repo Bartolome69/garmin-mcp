@@ -84,8 +84,7 @@ REFUSED_WEB = ("You've used your free Coach messages. Daash Pro gives you Coach 
                "free-message limit.")
 REFUSED_NATIVE = ("You've used your free Coach messages. Your earlier conversations are still here, "
                   "and Daash in Claude and ChatGPT stays free.")
-
-
+REFUSED_CONFIDENCE = "Your estimated finish time is part of Daash Pro."
 REFUSED_PLAN = ("Moving and changing sessions in the app is part of Daash Pro. "
                 "Changing your plan in ChatGPT or Claude stays free.")
 
@@ -328,14 +327,27 @@ def locked(token: str, person: str, feature: str, now: int | None = None) -> Sta
         return None
 
 
-# What a locked Goal confidence still says: the race, the score and its headline. The rest (the estimate, what the
-# score rests on, the next step) never leaves the server.
-_CONFIDENCE_FREE = ("state", "race", "score", "score_said", "band", "band_said", "headline", "honest", "weeks_left",
-                    "days_left", "finish_only", "taper", "today", "units")
+# What a locked Goal confidence still says: the race, the runner's own goal, the score and one sentence. The rest never
+# leaves the server: the estimate, the gap to the goal, what would help, what the score rests on, this week's change,
+# the trend and past builds. A field added to the answer later is locked until it is named here.
+_CONFIDENCE_FREE = ("state", "version", "race", "goal", "can_target", "score", "score_said", "band", "band_said", "headline",
+                    "honest", "weeks_left", "days_left", "finish_only", "taper", "today", "units")
+
+
+def _confidence_headline(answer: Mapping[str, Any]) -> str:
+    """The new screen's own headline can name the estimate, or what is short: this one says the band alone."""
+    race, said = answer.get("race") or {}, (answer.get("goal") or {}).get("said")
+    name = race.get("phrase") or "your race"
+    whole = f"your {said} goal for {name}" if said else f"finishing {name}"
+    return {"on_track": f"Your training supports {whole}.",
+            "building": f"You're building toward {whole}."}.get(str(answer.get("band")), f"There's more to build for {whole}.")
 
 
 def confidence_summary(answer: Mapping[str, Any]) -> dict[str, Any]:
-    return {k: answer[k] for k in _CONFIDENCE_FREE if k in answer}
+    out = {k: answer[k] for k in _CONFIDENCE_FREE if k in answer}
+    if answer.get("version") and answer.get("state") == "ok":
+        out["headline"] = _confidence_headline(answer)
+    return out
 
 
 def confidence_locked(answer: Mapping[str, Any]) -> dict[str, Any]:

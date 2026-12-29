@@ -292,11 +292,14 @@ describe('Progress with sample data', () => {
     await draw(sample(), 'quality');
     for (const id of ['quality-chart-threshold', 'quality-detail', 'volume-detail']) expect(screen.getByTestId(id)).toBeTruthy();
   });
-  it('PBs and firsts: the latest three, then all of them', async () => {
+  it('best of the last 12 weeks: the first three, then all of them, and never called a PB', async () => {
     await draw(sample());
     expect(screen.queryByTestId('record-3')).toBeNull();
     await fireEvent.press(screen.getByTestId('records-all'));
-    expect(screen.getByTestId('record-4')).toBeTruthy();
+    expect(screen.getByTestId('record-3')).toBeTruthy();
+    expect(screen.getByText('Best of the last 12 weeks')).toBeTruthy();
+    expect(screen.getByText(/^Week of \d+ \w+$/)).toBeTruthy();
+    expect(JSON.stringify(screen.toJSON())).not.toMatch(/\bPBs?\b|personal best/i);
   });
   it('the recap link shows the recap, its share icon hands the text over, both are 44 pt targets', async () => {
     const share = jest.fn();
@@ -304,7 +307,7 @@ describe('Progress with sample data', () => {
     await fireEvent.press(screen.getByTestId('recap-link'));
     expect(screen.getByTestId('recap-text')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('recap-share'));
-    expect(share).toHaveBeenCalledWith(expect.stringMatching(/^Training recap/));
+    expect(share).toHaveBeenCalledWith(expect.stringMatching(/^[A-Z][a-z]+: 172 km in 15 runs/));
     expect(screen.getByTestId('recap-link').props.style.minHeight ?? MIN_TOUCH).toBeGreaterThanOrEqual(MIN_TOUCH);
   });
   it('the synthetic history is invented and dated: 12 weeks, nothing after today', async () => {

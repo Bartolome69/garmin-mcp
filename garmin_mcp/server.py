@@ -332,6 +332,22 @@ def reset_cards(token) -> None:
 # Daash is listed under in the app directories. Tools not yet through their
 # review stay off that address, so the directories see what they reviewed.
 _LISTED: ContextVar[bool] = ContextVar("daash_listed_address", default=False)
+# Dec 28: which chat app is asking, as one of analytics.AI_CLIENTS. The app's own screens are "unknown".
+_AI_CLIENT: ContextVar[str] = ContextVar("daash_ai_client", default="unknown")
+
+
+def use_ai_client(name: str | None):
+    return _AI_CLIENT.set(analytics.ai_client(name))
+
+
+def reset_ai_client(token) -> None:
+    _AI_CLIENT.reset(token)
+
+
+def ai_client() -> str:
+    return _AI_CLIENT.get()
+
+
 # The _meta the caller sent with the tool call being answered (Nov 19): the
 # plan card marks the refresh it makes on its own, so it isn't counted or
 # timed as the model asking for the plan.
@@ -3769,13 +3785,20 @@ def app_link(route: str, source: str | None = None, week: str | None = None,
     preview accounts alone. It carries a single-use code, so it opens the app
     already signed in as this person: no second sign-in for someone who uses
     the connector. ``source`` says where it was given ("chat", "chat_offer",
-    "session_card"), so the app can count which ones get opened.
+    "card"), so the app can count which ones get opened, and how long it works.
     """
     base = os.environ.get("GARMIN_MCP_BASE_URL", "").strip().rstrip("/")
     if not base or not (preview.enabled() or app_link_on()):
         return None
     who = official.current()
-    query = [f"login={store.new_handoff(who)}"] if who else []
+    query = []
+    if who:
+        lifetime = store.CHAT_HANDOFF_LIFETIME if source in CHAT_LINK_SOURCES else store.HANDOFF_LIFETIME
+        query.append(f"login={store.new_handoff(who, lifetime)}")
+        link_issued(source, route, card_subject(), tool, ai_client())
+    # Dec 28: which chat app the link was given in, one word from a fixed list.
+    if ai_client() != "unknown":
+        query.append(f"ai={ai_client()}")
     # Nov 15: the week a session is in, with the session picked out, rather
     # than the app's front screen; and where the link was given as source=.
     if week:
@@ -3790,6 +3813,23 @@ def app_link(route: str, source: str | None = None, week: str | None = None,
     return f"{base}/app/#/{route}" + (f"?{'&'.join(query)}" if query else "")
 
 
+# Links written into an answer, which work for two hours; a card's own button gets 15 minutes,
+# as it asks for a fresh link when it's tapped (card_app_link).
+CHAT_LINK_SOURCES = ("chat", "chat_offer", "first_push", "reminder", "app_line")
+# The screens and sources app_link_issued may name: anything else is "other".
+LINK_ROUTES = ("today", "plan", "progress", "session", "run", "coach", "build")
+LINK_SOURCES = (*CHAT_LINK_SOURCES, "card", "weekly_email", "welcome_email", "fresh_email")
+
+
+def link_issued(source: str | None, route: str, person: str | None, tool: str | None = None,
+                client: str = "unknown") -> None:
+    """app_link_issued: a link that signs its person in was made. Known words only, never the link or its code."""
+    screen = route.split("/")[0].split("?")[0]
+    analytics.capture("app_link_issued", person, drop_empty({
+        "source": source if source in LINK_SOURCES else "other", "tool": tool if tool in _ANNOTATION_TITLES else None,
+        "route": screen if screen in LINK_ROUTES else "other", "ai_client": analytics.ai_client(client)}))
+
+
 # Dec 18: a card's Open in Daash asks for its link when it's tapped. The link drawn
 # with the card works once, for 15 minutes from when the card was drawn, so a card
 # tapped later, or tapped again in a browser that isn't signed in, opened the sign-in
@@ -3797,7 +3837,7 @@ def app_link(route: str, source: str | None = None, week: str | None = None,
 # (MCP Apps visibility "app"; ChatGPT's private), and opens what it gives; if the
 # chat app won't run it, the card opens the link it was drawn with.
 CARD_LINK_TOOL = "card_app_link"
-_CARD_LINK_ROUTE = re.compile(r"(?:plan|today|coach|run/\d{1,20}|session/\d{4}-\d{2}-\d{2})")
+_CARD_LINK_ROUTE = re.compile(r"(?:plan|progress|today|coach|run/\d{1,20}|session/\d{4}-\d{2}-\d{2})")
 _CARD_LINK_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 _CARD_LINK_SOURCE = re.compile(r"[a-z_]{1,24}")
 CARD_LINK_META = {"ui": {"visibility": ["app"]}, "openai/widgetAccessible": True, "openai/visibility": "private"}
@@ -3827,7 +3867,7 @@ def _card_link_now(route: str, week: str | None, focus: str | None, tool: str | 
         who = official.current()
         user = store.get_user(who) if who else None
         analytics.capture("card_link_fresh", (user.email_hash or who) if user else None,
-                          drop_empty({"route": route.split("/")[0], "tool": tool}))
+                          drop_empty({"route": route.split("/")[0], "tool": tool, "ai_client": ai_client()}))
     return url
 
 
@@ -3842,13 +3882,13 @@ except TypeError:  # an SDK that knows no tool meta: the card keeps its drawn li
 CHAT_LINK_NOTE = (
     "After answering, end with one short line of your own linking to this in the Daash app, such as "
     "'See it in the Daash app' with this link. This link only, once, as a plain aside: no sales talk. "
-    "It opens the app signed in (once, within 15 minutes)."
+    "It opens the app signed in (once, within 2 hours)."
 )
 # Dec 22: the same, on a run's answer: that run's own screen in the app.
 RUN_LINK_NOTE = (
     "After answering, end with one short line of your own linking to this run in the Daash app, such as "
     "'See this run in the Daash app' with this link. If they asked about several runs, only this one has a "
-    "link. Once, as a plain aside: no sales talk. It opens the app signed in (once, within 15 minutes)."
+    "link. Once, as a plain aside: no sales talk. It opens the app signed in (once, within 2 hours)."
 )
 
 
@@ -3857,7 +3897,7 @@ def app_card_note() -> str:
     return (
         "After confirming the workout is on their watch, show them app_card: its text as written, then its "
         "link as it is, as a button or link labelled with app_card.button. Give no other address for the app: "
-        "this link opens it signed in, once, within 15 minutes. Show it this once; don't bring the app up "
+        "this link opens it signed in, once, within 2 hours. Show it this once; don't bring the app up "
         "again unless they ask."
     )
 
@@ -3872,7 +3912,7 @@ def monday_of(day: str) -> str:
 # in ChatGPT, the model knew of no app and offered daash.run).
 APP_NOTE = (
     "The Daash app: this plan, today's session, the Coach and their crew, on their phone or computer. "
-    "This link opens it signed in (once, within 15 minutes). Give it when they ask for Daash's app, "
+    "This link opens it signed in (once, within 2 hours). Give it when they ask for Daash's app, "
     "the companion app or a link to their plan, and no other address for it. Don't offer it unasked."
 )
 
@@ -3880,7 +3920,7 @@ APP_NOTE = (
 # time the model brings the app up itself.
 APP_OFFER_NOTE = (
     "The Daash app: this plan, today's session and their crew, on their phone or computer. "
-    "This link opens it signed in (once, within 15 minutes). After answering, add one short line "
+    "This link opens it signed in (once, within 2 hours). After answering, add one short line "
     "of your own that the plan is also in the Daash app, with this link, as a plain aside: no "
     "sales talk, and not again in this chat unless they ask. No other address for it."
 )
@@ -7408,7 +7448,7 @@ def app_info(tool: str) -> dict[str, Any]:
         "open_signed_in": app_link("today", "chat", tool=tool),
         "coach": app_link("coach", "chat", tool=tool),
         "note": ("Asked whether Daash has an app, say yes and give address and add_to_home_screen. "
-                 "open_signed_in and coach open it already signed in, once, within 15 minutes."),
+                 "open_signed_in and coach open it already signed in, once, within 2 hours."),
     })
 
 

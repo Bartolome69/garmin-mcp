@@ -76,9 +76,14 @@ export type DoneToday = {
   title: string;                 // "Easy run 8 km"
   summary: string;               // "8.0 km at 5:20 /km"
   status: 'on_target' | 'slightly_off';
+  /** A strength session the watch recorded: it opens as a workout and the coach's take on a run isn't for it. */
+  strength?: boolean;
   /** With slightly_off: what was off ("quicker than easy, HR above 140"). */
   note?: string | null;
 };
+
+/** Something done today that isn't a run, with the server's own words. Only strength has a page here to open. */
+export type DoneOther = { activityId: string; sport?: string; title: string; time?: string; summary?: string };
 
 export type WeekDay = {
   date: string;
@@ -105,6 +110,8 @@ export type TodayVM = {
     summary?: string | null };
   /** Typed placeholder: a run recorded today (the Done today card). */
   done?: DoneToday | null;
+  /** Done today and not a run: a ride, a swim, or strength that wasn't planned. Absent on a day with a run, and from a server before Dec 28. */
+  doneOther?: DoneOther | null;
   /** Typed placeholder: the watch's name, under the title (hidden when unknown, never invented). */
   watch?: { name: string } | null;
   /** The plan in one object, the same as on Plan and the reveal. Absent from an older server. */

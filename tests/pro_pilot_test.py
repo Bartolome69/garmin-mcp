@@ -216,7 +216,42 @@ def main() -> int:
     goal_confidence.payload = sparse
     check("with no score yet, what's missing is said and nothing is locked", "locked" not in get("confidence", ann).json()
           and get("confidence", ann).json().get("next_step"))
-    goal_confidence.payload = scored
+
+    # The rebuilt answer (Dec 29) says the estimate in many more places. Every made-up runner's, as the screens get it.
+    answers = json.loads((Path(base.ROOT) / "tests" / "fixtures" / "confidence.json").read_text())
+    told, judged = {}, {n: a for n, a in answers.items() if a["state"] == "ok"}
+    for name, answer in judged.items():
+        e, goal = answer.get("estimate") or {}, (answer.get("goal") or {}).get("said")
+        secret = [e.get("said"), e.get("range_said"), (answer.get("gap") or {}).get("line"), answer.get("past_line"),
+                  (answer.get("trend") or {}).get("line"), (answer.get("change") or {}).get("line"), (answer.get("garmin") or {}).get("line"),
+                  *(a["text"] for a in answer["actions"]), *(f["line"] for f in answer["factors"])]
+        left = json.dumps([pro.confidence_locked(answer), pro.confidence_summary(answer)], ensure_ascii=False)
+        if found := [w for w in secret if w and w != goal and w in left]:
+            told[name] = found
+    check(f"the new answer: nothing behind the lock is in what {len(judged)} made-up runners get", len(judged) > 5 and not told, told)
+    stretch = {**answers["marathon-330"], "headline": "Your 3:30 goal for London is a stretch from today's 3:41.", "added_later": "3:41"}
+
+    async def rebuilt(_today):
+        return dict(stretch)
+
+    async def retargeted(_target, _today):
+        return dict(stretch)
+
+    goal_confidence.payload, real_target = rebuilt, goal_confidence.set_target
+    goal_confidence.set_target = retargeted
+    hits = len(posted("pro_paywall_hit"))
+    for where, got in {"the screen": get("confidence", ann), "the native address": get("v1/confidence", ann),
+                       "the cards": get("confidence?summary=1", ann), "saving a goal": post("confidence/target", ann, {"target": "3:30"}),
+                       "saving one by the native address": post("v1/confidence/target", ann, {"target": "3:30"})}.items():
+        check(f"the new answer: {where} doesn't say the estimate", got.status_code == 200 and "3:41" not in got.text
+              and got.json()["score"] == stretch["score"], (got.status_code, got.text[:300]))
+    check("and saving a goal isn't meeting the lock again", len(posted("pro_paywall_hit")) == hits + 2)
+    for path in ("confidence/feel", "v1/confidence/feel"):
+        r = post(path, ann, {"answer": "too_fast"})
+        check(f"{path}: an estimate they can't see isn't asked about", r.status_code == 402 and r.json().get("feature") == "confidence", r.text[:200])
+    whole = post("v1/confidence/target", ann, {"target": "3:30"}, NATIVE).json()
+    check("the native app's answer to a new goal is whole", whole.get("estimate") and "locked" not in whole, whole)
+    goal_confidence.payload, goal_confidence.set_target = scored, real_target
 
     ran.clear()
     refused = {

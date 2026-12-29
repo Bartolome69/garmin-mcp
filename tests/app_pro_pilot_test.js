@@ -29,6 +29,11 @@ const SUMMARY = { state: "ok", race: { name: "London Marathon", date_said: "20 J
   band: "building", band_said: "Building", headline: "Training is building towards your 3:00 goal for London Marathon.",
   honest: "This is a readiness score from your recent training, not a chance of hitting the time.", finish_only: false };
 const LOCKED = { ...SUMMARY, locked: true, behind: ["Race pace", "Endurance", "Volume", "Consistency"] };
+// The rebuilt answer (it has a version) as the server locks it (pro.confidence_locked, checked in pro_pilot_test.py).
+const NEW = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "confidence.json"), "utf8"))["marathon-330"];
+const LOCKED_NEW = { ...Object.fromEntries(["state", "version", "race", "goal", "score", "score_said", "band", "band_said", "honest", "today", "units"].map((k) => [k, NEW[k]])),
+  can_target: true, headline: `You're building toward your ${NEW.goal.said} goal for ${NEW.race.phrase}.`, locked: true, behind: NEW.factors.map((f) => f.title) };
+const PROGRESS = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "progress_answers.json"), "utf8"))["plan and history"];
 const WHOLE = { ...SUMMARY, estimate: { said: "3:04", range_said: "2:59–3:11" }, garmin: null, factors: [{ title: "Race pace", tone: "warn", line: "Recent efforts convert to about 3:04." }],
   next_step: "Keep Sunday's long run.", how: "How.", set_target: null };
 const TALK = [["user", "How did last week go?"], ["assistant", "You ran 52 km of the 54 planned, and Thursday's repeats were on target. A good week."],
@@ -36,7 +41,7 @@ const TALK = [["user", "How did last week go?"], ["assistant", "You ran 52 km of
   ["user", "What pace for the long run?"], ["assistant", "Keep Sunday between 5:10 and 5:35 /km. If it feels hard to talk, slow down."]]
   .map(([role, text], i) => ({ id: i + 1, role, text, status: "done", at: 1798450000 + i * 60 }));
 
-async function open(browser, hash, { pro = null, dark = true, wide = false, server = {}, messages = TALK } = {}) {
+async function open(browser, hash, { pro = null, dark = true, wide = false, server = {}, messages = TALK, locked = LOCKED } = {}) {
   const state = { pro };
   const seen = { posts: [], events: [] };
   const ctx = await browser.newContext({ viewport: wide ? { width: 1280, height: 860 } : { width: 390, height: 844 }, serviceWorkers: "block",
@@ -50,6 +55,8 @@ async function open(browser, hash, { pro = null, dark = true, wide = false, serv
     const withPro = (d) => (state.pro ? { ...d, pro: state.pro } : d);
     // The strength log syncs by itself, on every screen (Dec 28).
     if (api === "strength/sync") return r.fulfill({ json: { owner: "me", rev: 0, more: false, workouts: [], deleted: [], refused: [] } });
+    if (api === "progress") return r.fulfill({ json: PROGRESS });
+    if (api === "confidence/target") return r.fulfill({ json: withPro(locked) });
     if (api !== null && r.request().method() === "POST") {
       seen.posts.push(api);
       if (api === "pro/preview") { state.pro = { ...paid(), preview: JSON.parse(r.request().postData()).state }; return r.fulfill({ json: { pro: state.pro } }); }
@@ -62,7 +69,7 @@ async function open(browser, hash, { pro = null, dark = true, wide = false, serv
     if (api === "chat") return r.fulfill({ json: withPro({ messages, starters: [] }) });
     if (api === "confidence") {
       if (u.searchParams.get("summary")) return r.fulfill({ json: SUMMARY });
-      return r.fulfill({ json: withPro(state.pro && state.pro.gates.includes("confidence") ? LOCKED : WHOLE) });
+      return r.fulfill({ json: withPro(state.pro && state.pro.gates.includes("confidence") ? locked : WHOLE) });
     }
     if (api !== null) return r.fulfill({ json: { error: "not in this test" } });
     const fp = path.join(DIR, u.pathname.replace(/^\/app\/?/, "") || "index.html");
@@ -142,6 +149,34 @@ const closeSheet = async (page) => { await page.click(".sheet [data-close]"); aw
       check("counted once", o.viewed("confidence") === 1, o.viewed("confidence"));
       check("back goes to Today", (await o.page.getAttribute("a.back", "href")) === "#/today");
       await o.end("Goal confidence");
+    }
+
+    console.log("in the pilot, free: the rebuilt Goal confidence");
+    {
+      const o = await open(browser, "#/confidence?from=progress", { pro: free(), locked: LOCKED_NEW });
+      const text = await o.page.textContent("#screen");
+      check("where they are and their goal show", text.includes(LOCKED_NEW.band_said) && text.includes(LOCKED_NEW.goal.said) && text.includes(LOCKED_NEW.headline));
+      check("what's behind it is named and not shown", text.includes("Estimated finish time") && text.includes("What would help most")
+        && !text.includes("Estimate now") && !(await o.page.$("#conf-feel, #conf-change, .conf-trend, .conf-actions")) && !text.includes("undefined"), text);
+      check("the card is under it, counted once", (await o.page.$(".pro-card [data-pro-plan]")) !== null && o.viewed("confidence") === 1, o.viewed("confidence"));
+      check("the goal can still be changed", (await o.page.$("#conf-target")) !== null);
+      await o.page.click("#conf-target");
+      await o.page.fill("#conf-time", "3:25");
+      await o.page.click("#conf-form button[type=submit]");
+      await o.page.waitForSelector("#conf-form", { state: "detached" });
+      check("and the screen stays locked after it", (await o.page.$(".conf-locked")) !== null && o.viewed("confidence") === 1);
+      check("back goes to Progress", (await o.page.getAttribute("a.back", "href")) === "#/progress");
+      await o.end("the rebuilt Goal confidence");
+    }
+
+    console.log("in the pilot, free: Progress");
+    for (const [which, locked] of [["the old answer", LOCKED], ["the rebuilt one", LOCKED_NEW]]) {
+      const o = await open(browser, "#/progress", { pro: free(), locked });
+      await o.page.waitForSelector("#pg-goal");
+      const said = await o.page.textContent("#pg-goal");
+      check(`${which}: the score, and where the finish time is`, said.includes(locked.score_said) && said.includes("part of Daash Pro") && !said.includes("Estimate now") && !said.includes("undefined"), said);
+      check(`${which}: reading it there isn't opening the lock`, o.viewed("confidence") === 0);
+      await o.end(`Progress, ${which}`);
     }
 
     console.log("in the pilot, free: Plan");
@@ -251,7 +286,7 @@ const closeSheet = async (page) => { await page.click(".sheet [data-close]"); aw
           await o.page.screenshot({ path: path.join(SHOTS, `${name}-${dark ? "dark" : "light"}.png`) });
           await o.page.context().close();
         };
-        await shot("confidence-locked", "#/confidence?from=plan", { pro: free() }, (o) => o.page.setViewportSize({ width: 390, height: 1060 }));
+        await shot("confidence-locked", "#/confidence?from=plan", { pro: free(), locked: LOCKED_NEW }, (o) => o.page.setViewportSize({ width: 390, height: 1240 }));
         await shot("plan-block-preview", "#/plan/block", { pro: free() });
         await shot("plan-edit-gate", "#/plan", { pro: free() }, async (o) => {
           const b = await o.page.locator(".plan-row[data-movable]").first().boundingBox();

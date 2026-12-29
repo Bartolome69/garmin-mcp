@@ -16,6 +16,13 @@ const GOBLET = "#/strength/exercise?key=goblet%20squat%7Cdumbbell&from=today&w=t
 const SHOTS = [
   { name: "00-today", scene: "planned", hash: "#/today", tall: true, also: true },
   { name: "01-planned", scene: "planned", hash: "#/session/2026-12-28?from=today", tall: true, also: true },
+  { name: "36-supersets-today", scene: "supersets", hash: "#/today", tall: true, also: true },
+  { name: "37-supersets-planned", scene: "supersets", hash: "#/session/2026-12-28?from=today", tall: true, also: true },
+  { name: "38-supersets-workout", scene: "supersets", hash: "#/today", step: press("start"), tall: true },
+  { name: "39-swiped", scene: "mid", hash: "#/strength", also: true, step: async (p) => {
+    const b = await p.locator(".st-swipe").nth(2).boundingBox();
+    await p.mouse.move(b.x + b.width - 20, b.y + 20); await p.mouse.down(); await p.mouse.move(b.x + b.width - 60, b.y + 20); await p.mouse.move(b.x + b.width - 110, b.y + 20); await p.mouse.up();
+  } },
   { name: "02-started", scene: "started", hash: "#/strength" },
   { name: "03-keypad", scene: "started", hash: "#/strength", step: press("edit") },
   { name: "04-resting", scene: "mid", hash: "#/strength", also: true },
@@ -47,6 +54,11 @@ const SHOTS = [
   }) },
   { name: "34-equipment", scene: "mid", hash: "#/strength", step: press("kit") },
   { name: "35-search", scene: "mid", hash: "#/strength/add", tall: true, step: async (p) => { await p.locator("#st-search").fill("calf raise"); } },
+  { name: "40-watch-beside", scene: "saved", hash: "#/strength/workout/today?from=today", watch: "free", tall: true, also: true },
+  { name: "41-watch-sets", scene: "planned", hash: "#/run/9001?from=today", watch: "sets", tall: true, also: true },
+  { name: "42-watch-free", scene: "planned", hash: "#/run/9001?from=today", watch: "free", tall: true, also: true },
+  { name: "43-watch-adding", scene: "planned", hash: "#/run/9001?from=today", watch: "free", step: press("add-sets"), also: true },
+  { name: "44-watch-extra-adding", scene: "planned", hash: "#/run/9001?from=today", watch: "extra", step: press("add-sets") },
   { name: "32-edit", scene: "saved", hash: "#/strength/edit/today?from=today", tall: true },
 ];
 
@@ -62,15 +74,15 @@ const SHOTS = [
     for (const [tag, width, theme] of sizes) {
       const acct = account();
       acct.up = !s.offline;
-      const { ctx, page, unexpected } = await open(browser, { scene: s.scene, hash: s.hash, width, height: width === 1280 ? 860 : undefined, theme, miles: s.miles, acct, scale: 2 });
+      const { ctx, page, unexpected } = await open(browser, { scene: s.scene, hash: s.hash, width, height: width === 1280 ? 860 : undefined, theme, miles: s.miles, watch: s.watch, acct, scale: 2 });
       if (s.step) await s.step(page);
       if (s.tall && width < 1000) {
         const need = await page.evaluate(() => { const b = document.querySelector(".st-full:not([hidden]) .st-scroll"); return b ? b.scrollHeight : document.documentElement.scrollHeight; });
         await page.setViewportSize({ width, height: Math.max(width === 360 ? 800 : 844, need) });
       }
       await page.waitForTimeout(350);
-      const over = await page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1) && !e.closest("svg,.sr-only,#ptr"); }).map((e) => `${e.tagName}.${e.className}`).slice(0, 3)
-        .concat([...document.querySelectorAll(".st-full .strong,.st-ex-name,.st-val,.st-heads span,.pill,.st-fig")].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => `cut: ${e.textContent}`)));
+      const over = await page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1) && !e.closest("svg,.sr-only,#ptr,.st-del,.st-swipe[style]"); }).map((e) => `${e.tagName}.${e.className}`).slice(0, 3)
+        .concat([...document.querySelectorAll(".st-full .strong,.st-ex-name,.st-val,.st-heads span,.pill,.st-fig")].filter((e) => e.offsetParent && !e.closest(".st-del") && e.scrollWidth > e.clientWidth + 1).map((e) => `cut: ${e.textContent}`)));
       if (over.length || unexpected.length) { wide += 1; console.log(`FAIL ${s.name} ${tag}`, over, unexpected); }
       await page.screenshot({ path: path.join(OUT, `web-${s.name}-${tag}.png`) });
       await ctx.close();

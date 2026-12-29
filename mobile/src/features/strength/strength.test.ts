@@ -8,7 +8,7 @@ import type { PlanVM, StepItem } from '../plan/model';
 import { bestLine, exercisesDone, historyOf, lastLine, lastOf, strengthCard } from './history';
 import { loggedFor, withLogged } from './logged';
 import {
-  addExercise, addSet, columnHeads, currentSet, doneCount, editSet, elapsed, endRest, exerciseFrom, finish, metaParts, moveExercise, placeExercise, dropIndex, setEquipment, movementKey, nudgeRest,
+  addExercise, addSet, columnHeads, currentSet, doneCount, inGroups, planScheme, supersetWords, doneLines, editSet, elapsed, endRest, exerciseFrom, finish, metaParts, moveExercise, placeExercise, dropIndex, setEquipment, movementKey, nudgeRest,
   openSetWords, pause, previousText, removeExercise, removeSet, repeatOf, rename, restLeft, restWords, run, setExerciseRest, setText, startWorkout, swapExercise,
   tickSet, untickSet, type PlannedExercise, type Workout,
 } from './model';
@@ -18,6 +18,8 @@ import { catalogueSize, isAmong, plannedListed, searchCatalogue } from './catalo
 import { KITS, kitWords, matches, movementFor, plannedStaple, STAPLES } from './staples';
 import { newSync } from './sync';
 import { DEFAULT_SETTINGS, dbStore, memoryStrengthStore } from './store';
+import { aboutLine, plannedNote } from './words';
+import { addingTo, fromPlan, loggedDuring, recordingFor, watchFigures, workoutOf, type WatchActivity } from './watch';
 import { fromKg, toKg, WEIGHT_STEPS, weightText } from './weight';
 
 const T0 = Date.UTC(2027, 0, 22, 7, 0);
@@ -216,6 +218,67 @@ describe('the plan’s session', () => {
       expect.objectContaining({ name: 'Plank', equipment: 'bodyweight', load: 'body', measure: 'time', sets: 1, amount: 90, rest: null }),
     ]);
   });
+  // Garmin holds some workouts with every round written out: each set is a repeat of one.
+  const once = (reps: number, name: string, rest: string): StepItem => ({ kind: 'repeat', times: 1, steps: [row(`${reps} reps`, name), row(rest, 'Rest', 'rest')] });
+  const rounds = (n: number, ...of: StepItem[]): StepItem[] => Array.from({ length: n }, () => of).flat();
+  const pairs = [
+    ...rounds(3, once(8, 'Dumbbell bulgarian split squat', '15 s'), once(6, 'Pull up', '1 min')),
+    ...rounds(3, once(10, 'Dumbbell bench press', '15 s'), once(15, 'Standing calf raise', '1 min')),
+  ];
+  const short = (s: StepItem[]) => exercisesOf(s).map((e) => [e.name, planScheme(e, true), e.rest, e.superset ?? null]);
+  it('written out a round at a time is each exercise once, in its supersets', () => {
+    expect(short(pairs)).toEqual([
+      ['Bulgarian split squat', '3 × 8 each', 15, 's1'], ['Pull up', '3 × 6', 60, 's1'],
+      ['Bench press', '3 × 10', 15, 's2'], ['Standing calf raise', '3 × 15', 60, 's2'],
+    ]);
+    const p = plannedFrom({ id: 'g1', title: 'A', type: 'strength', detail: { meta: '', structure: [], legend: [], steps: pairs, adjustable: false } })!;
+    expect(aboutLine(p, [], 90)).toMatch(/ · 4 exercises, 2 supersets$/);
+    expect(plannedNote(p, [], 90)).toContain('Rest 60 s between sets.');
+  });
+  it('starts as bodyweight only where Garmin has it no other way, until it was last done with a weight', () => {
+    const of = (label: string, saved: Workout[] = []) => exercisesOf([row('6 reps', label)], saved)[0].load;
+    expect(['Pull up', 'Hanging knee raise', 'Bench press', 'Squat', 'Leg press', 'Leg extension'].map((n) => of(n))).toEqual(['body', 'body', 'weight', 'weight', 'weight', 'weight']);
+    expect(of('Pull up', [begin(ex('Pull up', { equipment: 'dumbbell', load: 'weight' }))])).toBe('weight');
+  });
+  it('a repeat of two exercises is the same superset, straight from one to the other', () => {
+    expect(short([{ kind: 'repeat', times: 3, steps: [row('8 reps', 'Goblet squat'), row('6 reps', 'Pull up'), row('90 s', 'Rest', 'rest')] }]))
+      .toEqual([['Goblet squat', '3 × 8', 0, 's1'], ['Pull up', '3 × 6', 90, 's1']]);
+  });
+  it('sets in a row are one exercise, whose counts can differ', () => {
+    const [squat, ...rest] = exercisesOf([once(10, 'Goblet squat', '90 s'), once(8, 'Goblet squat', '90 s'), once(6, 'Goblet squat', '90 s')]);
+    expect(rest).toEqual([]);
+    expect([planScheme(squat), squat.superset]).toEqual(['3 × 6–10', undefined]);
+    expect(begin(squat).exercises[0].sets.map((s) => s.amount)).toEqual([10, 8, 6]);
+  });
+  it('joins only what repeats: other exercises, a warm-up set apart, and a round cut short', () => {
+    const a = once(10, 'Goblet squat', '90 s'), b = once(6, 'Pull up', '90 s'), c = once(15, 'Standing calf raise', '90 s');
+    expect(short([a, b, c]).map((x) => x[3])).toEqual([null, null, null]);
+    expect(short([a, b, c, a]).map((x) => x[1])).toEqual(['1 × 10', '1 × 6', '1 × 15', '1 × 10']);
+    expect(short([a, b, a, b, a]).map((x) => x[1])).toEqual(['3 × 10', '2 × 6']);
+    expect(short([a, b, a, b, a, c, a, c]).map((x) => [x[0], x[1], x[3]])).toEqual([['Goblet squat', '2 × 10', 's1'], ['Pull up', '2 × 6', 's1'], ['Goblet squat', '2 × 10', 's2'], ['Standing calf raise', '2 × 15', 's2']]);
+    expect(short([a, b, c, a, b, c]).map((x) => x[3])).toEqual(['s1', 's1', 's1']);
+  });
+  it('a superset is two exercises, each with its own sets and rest, taken in turn by the runner', () => {
+    let w = begin(...exercisesOf(pairs));
+    w = tick(w, 0, 0);
+    expect([w.rest!.total, currentSet(w)!.exercise.name, currentSet(w)!.index]).toEqual([15, 'Bulgarian split squat', 1]);
+    w = tick(w, 1, 0, T0 + 2000);
+    expect([w.rest!.total, currentSet(w)!.exercise.name, currentSet(w)!.index]).toEqual([60, 'Pull up', 1]);
+    expect(supersetWords(w, w.exercises[0])).toBe('Superset with Pull up');
+    expect(inGroups(w.exercises).map((g) => g.length)).toEqual([2, 2]);
+    const apart = placeExercise(w, w.exercises[0].id, 3);
+    expect(supersetWords(apart, apart.exercises[0])).toBeNull();
+    const swapped = swapExercise(w, w.exercises[3].id, exerciseFrom(ex('Goblet squat'), null));
+    expect(supersetWords(swapped, swapped.exercises[2])).toBe('Superset with Goblet squat');
+    expect(repeatOf(finish(w, T0 + 9000, null)).exercises[0].superset).toBe('s1');
+  });
+  it('done, it says the same sets once and different ones each', () => {
+    const of = (o: Partial<PlannedExercise>, n = 0) => { const w = begin(ex('A', o)); return doneLines(n ? editSet(w, w.exercises[0].id, w.exercises[0].sets[2].id, { amount: n }).exercises[0] : w.exercises[0], 'kg'); };
+    expect(of({ load: 'each', perSide: true, amount: 8 })).toEqual(['3 × 8 each side · 2 × 20 kg']);
+    expect(of({}, 7)).toEqual(['20 kg × 10', '20 kg × 10', '20 kg × 7']);
+    expect(of({ load: 'body', kg: null, amount: 6 })).toEqual(['3 × 6']);
+    expect(of({ load: 'body', kg: null, amount: 6 }, 5)).toEqual(['6 reps', '6 reps', '5 reps']);
+  });
   it('is nothing for a run, and has a time of its own when it has been done before', () => {
     const s = { id: 'g1', title: 'A', type: 'strength' as const, detail: { meta: '', structure: [], legend: [], steps, adjustable: false } };
     expect(plannedFrom({ ...s, type: 'easy' })).toBeNull();
@@ -353,5 +416,46 @@ describe("Garmin's exercise list", () => {
     const steps = [{ kind: 'step', name: '12 reps', detail: 'Calf raise' }, { kind: 'step', name: '10 reps', detail: 'Dumbbell calf raise' }] as unknown as Parameters<typeof exercisesOf>[0];
     const w = startWorkout({ title: 'x', sessionId: null, exercises: [{ ...exercisesOf(steps)[0], equipment: 'barbell', load: 'weight' }] }, { now: 0, date: '2026-12-28', defaultRest: 90, last: () => null });
     expect(exercisesOf(steps, [w]).map((e) => e.equipment)).toEqual(['barbell', 'dumbbells']);
+  });
+});
+
+describe('a watch beside it, or alone', () => {
+  const MIN = 60000;
+  const rec = (startMin: number, minutes: number) => ({ activity_id: startMin, started_at: T0 + startMin * MIN, seconds: minutes * 60, hr: 93, max_hr: 145, calories: null });
+  const logged = (over: Partial<Workout> = {}): Workout => ({ ...finish(tick(begin(), 0, 0), T0 + 40 * MIN, null), ...over });
+  const step = (sets: number, name: string, detail: string): StepItem => ({ kind: 'repeat', times: sets, steps: [{ kind: 'work', name, detail, target: { kind: 'none' } }] }) as unknown as StepItem;
+  const activity = (exercises: WatchActivity['strength']['exercises'], steps: StepItem[] | null = null): WatchActivity => ({ activity_id: 7, name: 'Strength', date: '2027-01-22',
+    strength: { ...rec(0, 44), exercises, plan: steps && { session_id: 'g9', title: 'Strength', steps } } });
+
+  it('joins the recording that ran at the same time, and no other', () => {
+    expect(recordingFor(logged(), [rec(-300, 40), rec(-3, 45), rec(38, 30)])?.activity_id).toBe(-3);
+    expect(recordingFor(logged(), [rec(-300, 40), rec(60, 40)])).toBeNull();
+    expect(recordingFor(logged(), [{ ...rec(0, 40), started_at: null }])).toBeNull();
+    expect(watchFigures(rec(0, 40)).map((x) => `${x.label} ${x.value}`)).toEqual(['Avg heart rate 93', 'Max heart rate 145']);
+  });
+  it("a recording is the workout logged during it, or for the same session of the plan", () => {
+    const a = activity([], []).strength, w = logged({ sessionId: null }), later = logged({ id: 'later', startedAt: T0 + 300 * MIN, endedAt: T0 + 310 * MIN, sessionId: 'g9' });
+    expect(loggedDuring(a, [later, w])?.id).toBe(w.id);
+    expect(loggedDuring(a, [later])?.id).toBe('later');
+    expect(loggedDuring({ ...a, plan: null }, [later])).toBeNull();
+  });
+  it("the watch's sets are drawn as they were counted: a weight, the body, a hold", () => {
+    const w = workoutOf(activity([{ exercise: 'Pull up', sets: [{ reps: 6 }, { seconds: 20 }] }, { exercise: 'Dumbbell bench press', sets: [{ reps: 10, kg: 22.5 }] }, { exercise: 'Push up', sets: [{ reps: 8, kg: 10 }] }]), '2027-01-22');
+    expect(w.exercises.map((e) => [e.name, e.load === 'body', doneLines(e, 'kg')[0]])).toEqual([['Pull up', true, '1 × 6'], ['Pull up', true, '1 × 20 s'], ['Bench press', false, expect.stringContaining('22.5 kg')], ['Push-up', false, '1 × 8 · 10 kg']]);
+    expect(w.clock).toBe(2640);
+  });
+  it('adding to it starts from the plan when the watch has less of it, else from the watch', () => {
+    const steps = [step(3, '10 reps', 'Goblet squat'), step(2, '45 s', 'Plank')], opts = { today: '2027-01-22', defaultRest: 90 };
+    const half = activity([{ exercise: 'Goblet squat', sets: [{ reps: 3 }] }], steps);
+    expect(fromPlan(half, [])).toBe(true);
+    const w = addingTo(half, [], opts);
+    // Nobody has said what the squats weighed, so those are left to tick; the planks are done.
+    expect(w.exercises.map((e) => e.sets.map((s) => s.doneAt != null))).toEqual([[false, false, false], [true, true]]);
+    expect(w).toMatchObject({ past: true, clock: 2640, runningSince: null, sessionId: 'g9', startedAt: T0 });
+    const own = addingTo(activity([{ exercise: 'Dumbbell row', sets: [{ reps: 10, kg: 20 }] }]), [], opts);
+    expect(doneCount(own)).toBe(1);
+    const saved = finish(tickSet(run(w, T0 + 9e6), w.exercises[0].id, w.exercises[0].sets[0].id, T0 + 9e6), T0 + 9e6, 'right');
+    expect(saved).toMatchObject({ clock: 2640, endedAt: T0 + 2640000, runningSince: null, rest: null });
+    expect(saved).not.toHaveProperty('past');
   });
 });

@@ -53,6 +53,7 @@ os.environ["GARMIN_MCP_SECRET"] = Fernet.generate_key().decode()
 os.environ["GARMIN_MCP_OAUTH"] = "1"
 os.environ["GARMIN_MCP_BASE_URL"] = "http://localhost"
 os.environ["GARMIN_MCP_POSTHOG_KEY"] = "phc_test_key"
+os.environ["DAASH_CONFIDENCE"] = "on"
 os.environ.pop("DEMO_RAN", None)
 os.environ.pop("DEMO_READINESS", None)
 # The coach is on for everyone signed in by default; these checks turn it on themselves (patching
@@ -99,8 +100,8 @@ TODAY = date.today()
 MONDAY = TODAY - timedelta(days=TODAY.weekday())
 EMAIL = "phone@example.test"
 NATIVE = oauth.NATIVE_CALLBACK
-ROUTES_GET = ("today", "plan", "plan/week?start=2027-01-04", "plan/remove", "runs", "runs/880001", "connections",
-              "entitlements")
+ROUTES_GET = ("today", "plan", "plan/week?start=2027-01-04", "plan/remove", "progress", "runs", "runs/880001",
+              "connections", "entitlements")
 ROUTES_POST = ("plan/propose", "plan/remove", "watch/ops", "watch/synced", "onboarding/import", "onboarding/plan",
                "connections/priority", "connections/keep-apart", "connections/request")
 
@@ -209,6 +210,40 @@ def shape_checks(client: TestClient, auth: dict) -> None:
           and "not a chance" in str(body.get("honest") or ""), conf.text[:240])
     check("the web app reads the same confidence answer",
           client.get("/app/api/confidence", headers=auth).json().get("state") == body.get("state"))
+    before = body.get("race") or {}
+    seen = posted("confidence_assessed")
+    from garmin_mcp import goal_confidence
+    allowed = {k: v for k, v in goal_confidence.EVENT_WORDS.items()}
+    said = {k: v for k, v in (seen[-1]["properties"] if seen else {}).items() if k in allowed}
+    extra = {k for k in (seen[-1]["properties"] if seen else {}) if k not in allowed and not k.startswith("$")}
+    check("one coarse event a view, each word from its list", len(seen) == 2 and set(said) == set(allowed)
+          and all(v in allowed[k] for k, v in said.items()) and "account" not in extra, f"{len(seen)} {said} {extra}")
+    client.get("/app/api/confidence", headers={**auth, "x-daash-ahead": "1"})
+    check("a screen fetched ahead isn't a view", len(posted("confidence_assessed")) == 2)
+    if before:
+        put = lambda t, base="/app/api/v1/": client.post(base + "confidence/target", headers=auth, json={"target": t})  # noqa: E731
+        r = put("sub 3:05")
+        check("a target set on the screen comes back in the answer", r.status_code == 200 and r.json()["race"]["target_seconds"] == 11100, r.text[:300])
+        check("and the web app reads it", client.get("/app/api/confidence", headers=auth).json()["race"]["target_seconds"] == 11100)
+        r = put("finish", "/app/api/")
+        check("just finishing is kept as that", r.status_code == 200 and r.json()["goal"]["status"] == "finish_only", r.text[:300])
+        for bad in ("soon", "0:20"):
+            r = put(bad)
+            check(f"{bad!r} is refused with what to write", r.status_code == 400 and len(r.json().get("error", "")) > 20, r.text[:200])
+        check("a target that isn't text is refused", put(5).status_code == 400)
+        now = client.get("/app/api/v1/confidence", headers=auth).json()
+        if now.get("feel"):
+            events = len(posted("confidence_assessed"))
+            say = lambda body, base="/app/api/v1/": client.post(base + "confidence/feel", headers=auth, json=body)  # noqa: E731
+            r = say({"answer": "too_slow", "why": "Windy long run"})
+            check("whether it feels right is kept", r.status_code == 200 and r.json()["feel"]["said"] == "too_slow", r.text[:300])
+            check("and the web app shows it", client.get("/app/api/confidence", headers={**auth, "x-daash-ahead": "1"}).json()["feel"]["why"] == "Windy long run")
+            check("an answer it doesn't know is refused, on both", say({"answer": "meh"}).status_code == 400 and say({"answer": 3}, "/app/api/").status_code == 400)
+            check("without signing in there's no answer to keep", client.post("/app/api/v1/confidence/feel", json={"answer": "too_slow"}).status_code == 401)
+            check("and analytics hears nothing of it", len(posted("confidence_assessed")) == events)
+        else:
+            check("the test runner has an estimate to ask about", False, str(now)[:300])
+        check("clearing it leaves the plan's own", put("").json()["race"]["target_seconds"] == before.get("target_seconds"))
     check("five weeks around this one, Monday first", [w["start"] for w in plan.get("weeks") or []] ==
           [(MONDAY + timedelta(weeks=i)).isoformat() for i in range(-1, 4)] and plan.get("currentWeek") == MONDAY.isoformat())
     check("every week has its seven days", all(len(w["days"]) == 7 for w in plan.get("weeks") or []))
@@ -1337,6 +1372,34 @@ def native_person() -> str:
     return store.email_fingerprint(EMAIL)
 
 
+def progress_checks(client: TestClient, auth: dict) -> None:
+    """Dec 29: Progress's one answer, the same for the web app and this one (tests/progress_screen_test.py has the sections)."""
+    client.get("/app/api/v1/progress", headers=auth)
+    session_mod._ahead.submit(lambda: None).result(timeout=30)     # the laps the first look sent it to read
+    r = client.get("/app/api/v1/progress", headers=auth)
+    found = r.json()
+    plan, runs = client.get("/app/api/v1/plan", headers=auth).json(), client.get("/app/api/v1/runs", headers=auth).json()
+    check("Progress answers with the Plan screen's plan and the runs list, and its own sections beside them",
+          r.status_code == 200 and {k: v for k, v in found["plan"].items() if k not in ("progress", "sourceName")} == {k: v for k, v in plan.items() if k != "sourceName"}
+          and found["runs"] == runs and found["sourceName"] == "Garmin", r.text[:300])
+    extras = found["plan"]["progress"]
+    check("the demo runner has long runs against the plan and records", extras.get("records") and extras["fitness"]["long"]["byDate"] is False,
+          json.dumps(extras)[:300])
+    web = client.get("/app/api/progress", headers=auth)
+    check("the web app's address gives the same answer", web.status_code == 200 and web.json() == found, web.text[:200])
+    SENT.clear()
+    client.get("/app/api/progress", headers=auth)
+    client.get("/app/api/progress", headers={**auth, "X-Daash-Ahead": "1"})
+    seen = [e["properties"].get("screen") for e in posted("app_viewed")]
+    check("opening it counts one view of progress, and a fetch ahead counts none", seen == ["progress"], str(seen))
+    ok = client.post("/app/api/event", headers=auth, json={"name": "progress_seen", "properties": {
+        "action": "fitness_tab", "tab": "easy", "has_fitness": True, "has_training": False, "pace": 281, "race": "Any Marathon", "has_plan": "yes"}})
+    sent = [e["properties"] for e in posted("progress_seen")]
+    check("progress_seen keeps its known words and nothing else", ok.status_code == 200 and len(sent) == 1
+          and (sent[0].get("action"), sent[0].get("tab"), sent[0].get("has_fitness"), sent[0].get("has_training")) == ("fitness_tab", "easy", True, False)
+          and not any(k in sent[0] for k in ("pace", "race", "has_plan")), str(sent))
+
+
 def runs_checks(client: TestClient, auth: dict) -> None:
     r = client.get("/app/api/v1/runs", headers=auth)
     runs = r.json()
@@ -1403,6 +1466,19 @@ def runs_checks(client: TestClient, auth: dict) -> None:
           client.get(f"/app/api/v1/runs/{first}?detail=1", headers=auth).json() == shown)
     r = client.get(f"/app/api/v1/runs/{strength['activityId']}?detail=1", headers=auth)
     check("a strength session still isn't a run with ?detail=1", r.status_code == 404 and r.json().get("error") == native.NOT_RUN, r.text[:120])
+    # Dec 28: an app that can draw a strength session asks for it; the web app always gets it.
+    r = client.get(f"/app/api/v1/runs/{strength['activityId']}?detail=1&strength=1", headers=auth)
+    lifted = (r.json().get("detail") or {})
+    check("a strength session opens for an app that can draw one", r.status_code == 200 and lifted.get("type") == "strength"
+          and lifted["strength"]["seconds"] == round(strength["duration"]) and lifted["strength"]["hr"] == strength["averageHR"], r.text[:300])
+    web = client.get(f"/app/api/run/{strength['activityId']}", headers=auth).json()
+    check("and in the web app", web.get("strength") == lifted.get("strength"), str(web)[:300])
+    day = strength["startTimeLocal"][:10]
+    r = client.get(f"/app/api/strength/watch?date={day}", headers=auth)
+    check("a day's strength recordings, with none of its runs", r.status_code == 200 and [a["activity_id"] for a in r.json()["activities"]] == [strength["activityId"]]
+          and r.json()["activities"][0]["hr"] == strength["averageHR"], r.text[:300])
+    check("that needs a day", client.get("/app/api/strength/watch?date=yesterday", headers=auth).status_code == 400)
+    check("and a sign-in", client.get(f"/app/api/strength/watch?date={day}").status_code == 401)
     r = client.get("/app/api/v1/runs/not-a-number", headers=auth)
     check("a made-up id is a 404", r.status_code == 404)
 
@@ -2168,6 +2244,7 @@ def main() -> int:
     week_route_checks(client, auth)
     adjust_checks(client, auth)
     coach_checks(auth)
+    progress_checks(client, auth)
     runs_checks(client, auth)
     connections_checks(client, auth)
     reconnect_checks(client, auth)

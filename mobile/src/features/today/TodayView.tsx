@@ -16,7 +16,7 @@ import { Card } from '../../ui/Card';
 import { Text } from '../../ui/Text';
 import { CoachNoteCard } from './CoachNoteCard';
 import type { CoachNote } from './coachNote';
-import { DoneTodayCard } from './DoneTodayCard';
+import { DoneOtherCard, DoneTodayCard } from './DoneTodayCard';
 import type { FeelProps } from '../run/RunView';
 import { kickerFor, kickerText, type SignalKey, type TodayVM } from './model';
 import { NoPlanCard } from '../plan/NoPlanCard';
@@ -113,10 +113,14 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
   const pull = usePullRefresh(actions.refresh);
   const xl = fontScale >= XL_FONT_SCALE;
   const ios = os === 'ios';
-  const doneCard = !!vm.done && !!actions.openRun;
+  // A strength workout logged here and recorded on the watch is one card: the one with the sets.
+  const both = !!strength?.done && vm.week.days.some((d) => d.today && d.type === 'strength' && !!d.runId && d.runId === vm.done?.runId);
+  const doneCard = !!vm.done && !!actions.openRun && !both;
+  // A ride, a swim or unplanned strength. Strength logged here has its own card, with the sets.
+  const other = !doneCard && vm.doneOther && !(vm.doneOther.sport === 'strength' && strength?.done) ? vm.doneOther : null;
   // A run recorded today (the Done today card, or the server's week strip marking today done): today is not a
   // rest day, whatever comes next (Dec 20: a Sunday long run drew "Rest day" under its own Done today card).
-  const ranToday = !!vm.done || vm.week.days.some((d) => d.today && d.status === 'done');
+  const ranToday = !!vm.done || !!vm.doneOther || vm.week.days.some((d) => d.today && d.status === 'done');
   return (
     <ScrollView
       testID="today"
@@ -143,6 +147,7 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
       {/* With the Coach on, the coach's take on today's run is part of its Done today card (Dec 18): one unit. */}
       {doneCard ? <DoneTodayCard done={vm.done!} onOpen={() => actions.openRun!(vm.done!.runId)}
         take={coach ? { text: note?.when === 'after' ? note.text : null, onAsk: actions.askCoach, feel } : null} /> : null}
+      {other ? <DoneOtherCard done={other} onOpen={actions.openRun ? () => actions.openRun!(other.activityId) : undefined} /> : null}
       {coach && !doneCard && note?.when === 'after' ? <CoachNoteCard note={note} onAsk={actions.askCoach} /> : null}
       {strength?.inProgress}
       {strength?.done}

@@ -4,24 +4,25 @@
 // week strip says today is done. A day with no run and nothing planned keeps its rest card.
 import { describe, expect, it, jest } from '@jest/globals';
 import { render, screen } from '@testing-library/react-native';
+import { Text } from 'react-native';
 
 import { DEFAULT_FLAGS } from '../../flags/flags';
 import { FlagsProvider } from '../../flags/FlagsProvider';
 import { PERSONA_TODAY_FULL } from '../../testing/persona/today';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import type { TodayVM } from './model';
-import { TodayView, type TodayActions } from './TodayView';
+import { TodayView, type TodayActions, type TodayStrength } from './TodayView';
 
 const actions = (): TodayActions => ({
   signal: jest.fn(), options: jest.fn(), how: jest.fn(), openSession: jest.fn(), refresh: jest.fn(),
   share: jest.fn(), openRun: jest.fn(), openPlanned: jest.fn(),
 });
 
-async function draw(vm: TodayVM) {
+async function draw(vm: TodayVM, strength: TodayStrength | null = null) {
   await render(
     <ThemeProvider>
       <FlagsProvider initial={{ ...DEFAULT_FLAGS, coach_enabled: false }}>
-        <TodayView vm={vm} coach={false} brand fontScale={1} fresh={{ stale: false, label: '14:47' }} error={null} actions={actions()} />
+        <TodayView vm={vm} coach={false} brand fontScale={1} fresh={{ stale: false, label: '14:47' }} error={null} actions={actions()} strength={strength} />
       </FlagsProvider>
     </ThemeProvider>,
   );
@@ -49,5 +50,48 @@ describe('Today after a run with nothing else next', () => {
       week: { ...RAN_NOTHING_NEXT.week, days: RAN_NOTHING_NEXT.week.days.map((d) => (d.today ? { ...d, type: 'rest' as const, status: 'rest' as const, runId: undefined } : d)) } });
     expect(screen.getByText('Rest day')).toBeTruthy();
     expect(screen.getByText(REST)).toBeTruthy();
+  });
+});
+
+describe('a strength workout logged here and recorded on the watch', () => {
+  const strength: TodayStrength = { inProgress: null, done: <Text>Logged sets</Text>, replacesSession: false, planned: null };
+  const on = (type: 'strength' | 'easy'): TodayVM => ({ ...RAN_NOTHING_NEXT,
+    week: { ...RAN_NOTHING_NEXT.week, days: RAN_NOTHING_NEXT.week.days.map((d) => (d.today ? { ...d, type, status: 'done' as const, runId: RAN_NOTHING_NEXT.done!.runId } : d)) } });
+
+  it('is one card, the one with the sets', async () => {
+    await draw(on('strength'), strength);
+    expect(screen.getByText('Logged sets')).toBeTruthy();
+    expect(screen.queryByText(/^Done today ·/)).toBeNull();
+  });
+
+  it('a run the same day keeps its own card', async () => {
+    await draw(on('easy'), strength);
+    expect(screen.getByText('Logged sets')).toBeTruthy();
+    expect(screen.getByText(/^Done today ·/)).toBeTruthy();
+  });
+});
+
+describe('something done today that is not a run (Dec 28)', () => {
+  const RODE: TodayVM = { ...RAN_NOTHING_NEXT, done: null, doneOther: { activityId: '910', sport: 'ride', title: 'Morning ride', time: '07:40', summary: '30.2 km · 1:12:05' },
+    week: { ...RAN_NOTHING_NEXT.week, days: RAN_NOTHING_NEXT.week.days.map((d) => (d.today ? { ...d, type: 'rest' as const, status: 'rest' as const, runId: undefined } : d)) } };
+
+  it('a ride has its card, no rest day under it, and nothing to open', async () => {
+    await draw(RODE);
+    expect(screen.getByText('Done today · 07:40')).toBeTruthy();
+    expect(screen.getByText('Morning ride · 30.2 km · 1:12:05')).toBeTruthy();
+    expect(screen.queryByText('Rest day')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Morning ride/ })).toBeNull();
+  });
+
+  it('strength that was not planned opens its workout', async () => {
+    await draw({ ...RODE, doneOther: { activityId: '912', sport: 'strength', title: 'Strength', time: '17:25', summary: '44:33' } });
+    expect(screen.getByRole('button', { name: 'Done today, 17:25. Strength, 44:33' })).toBeTruthy();
+  });
+
+  it('strength logged here is one card, the one with the sets', async () => {
+    await draw({ ...RODE, doneOther: { activityId: '912', sport: 'strength', title: 'Strength', summary: '44:33' } },
+      { inProgress: null, done: <Text>Logged sets</Text>, replacesSession: false, planned: null });
+    expect(screen.getByText('Logged sets')).toBeTruthy();
+    expect(screen.queryByText(/^Done today/)).toBeNull();
   });
 });

@@ -23,7 +23,8 @@ const core = () => import(path.join(DIR, "strength-core.js"));
 const iso = (daysAgo) => new Date(NOON - daysAgo * DAY).toISOString().slice(0, 10);
 
 /** What the browser holds for a scene, as { active, seen, saved }. */
-async function seed(scene) {
+async function seed(given) {
+  const scene = given === "supersets" ? "planned" : given;
   const C = await core();
   const plan = (title, sessionId, steps) => C.plannedFrom({ id: sessionId, title, type: "strength", detail: { steps } });
   const ticked = (w, n, from) => { let out = w, i = 0; for (const e of w.exercises) for (const s of e.sets) if (i < n) { out = C.tickSet(out, e.id, s.id, from + i * 60000); i += 1; } return out; };
@@ -78,6 +79,15 @@ function api(url, rest) {
   return {};
 }
 
+// What the watch has of today, as garmin_mcp/strength_watch.py sends it: a free activity, or one with its sets.
+const FIGURES = { started_at: NOON - 2300 * 1000, seconds: 2260, hr: 93, max_hr: 145, calories: 262 };
+const LIFTED = [{ exercise: "Dumbbell goblet squat", sets: [{ reps: 10, kg: 20 }, { reps: 10, kg: 20 }, { reps: 8, kg: 22.5 }] }, { exercise: "Pull up", sets: [{ reps: 6 }, { reps: 5 }] },
+  { exercise: "Plank", sets: [{ seconds: 45 }, { seconds: 45 }] }];
+const WATCH_ID = 9001;
+const recorded = (kind) => ({ activity_id: WATCH_ID, date: TODAY, when: "Mon 28 Dec · 11:21", kicker: "Strength · Mon 28 Dec · 11:21", name: kind === "extra" ? "Strength" : "Runner strength A", type: "strength",
+  type_label: "Strength", colour: "strength", credit: "Garmin Forerunner 965", assistant: "Claude",
+  strength: { ...FIGURES, exercises: kind === "sets" ? LIFTED : [], plan: kind === "free" ? { session_id: `g${SID}`, title: "Runner strength A", steps: A } : null } });
+
 /** The account's log, as garmin_mcp/strength_log.py keeps it. */
 function account(owner = "me") {
   const log = new Map();
@@ -92,7 +102,13 @@ function account(owner = "me") {
     } };
 }
 
-async function open(browser, { scene = "planned", hash = "#/today", width = 390, height = width === 360 ? 800 : 844, theme = "dark", miles = false, scale = 1, acct = account(), touch = width < 1024, storage = null } = {}) {
+// The same runner with today's session as Garmin sends one built from supersets: every set written out, a repeat of one each.
+const PAIRS = [["Dumbbell bulgarian split squat", "8 reps", "Pull up", "6 reps"], ["Single leg romanian deadlift with dumbbell", "6 reps", "Single arm neutral grip dumbbell row", "12 reps"],
+  ["Dumbbell bench press", "10 reps", "Standing calf raise", "15 reps"], ["Weighted seated calf raise", "20 reps", "Hanging knee raise", "10 reps"]]
+  .flatMap(([a, x, b, y]) => [0, 1, 2].flatMap(() => [block(a, 1, x, "15 s"), block(b, 1, y, "1 min")]));
+const paired = (d) => ({ ...d, ...(d.strength ? { strength: PAIRS } : null), ...(d.next && d.next.strength ? { next: { ...d.next, strength: PAIRS } } : null) });
+
+async function open(browser, { scene = "planned", hash = "#/today", width = 390, height = width === 360 ? 800 : 844, theme = "dark", miles = false, scale = 1, acct = account(), touch = width < 1024, storage = null, watch = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, colorScheme: theme, timezoneId: "Europe/London", hasTouch: touch, serviceWorkers: "block", storageState: storage || undefined });
   await ctx.clock.install({ time: NOON });
   const data = await seed(scene);
@@ -112,7 +128,9 @@ async function open(browser, { scene = "planned", hash = "#/today", width = 390,
     if (p.startsWith("/app/api/")) {
       const headers = { "X-Daash-Units": miles ? "mi" : "km" };
       if (p.endsWith("strength/sync")) return acct.up ? route.fulfill({ json: acct.sync(route.request().postDataJSON()), headers }) : route.abort("internetdisconnected");
-      return route.fulfill({ json: api(p, scene === "rest"), headers });
+      if (watch && p.endsWith("strength/watch")) return route.fulfill({ json: { activities: url.searchParams.get("date") === TODAY ? [{ activity_id: WATCH_ID, ...FIGURES, credit: "Garmin Forerunner 965" }] : [] }, headers });
+      if (watch && p.endsWith(`run/${WATCH_ID}`)) return route.fulfill({ json: recorded(watch), headers });
+      return route.fulfill({ json: scene === "supersets" ? paired(api(p)) : api(p, scene === "rest"), headers });
     }
     const name = p.replace(/^\/app\/?/, "") || "index.html", file = path.join(DIR, name);
     if (!fs.existsSync(file)) return route.fulfill({ status: 200, body: "{}", contentType: "application/json" });
@@ -126,4 +144,4 @@ async function open(browser, { scene = "planned", hash = "#/today", width = 390,
   return { ctx, page, acct, unexpected };
 }
 
-module.exports = { open, account, seed, core, TODAY, SID };
+module.exports = { api, open, account, seed, core, recorded, TODAY, SID, WATCH_ID };

@@ -104,6 +104,16 @@ const card = (p, date, name) => p.page.locator(`.plan-row[data-date="${date}"]`,
     check("Mark as an extra run sends it for that run", sent && sent.body.action === "extra" && String(sent.body.activity_id) === "5", JSON.stringify(sent));
     await p.ctx.close();
 
+    // -- a gym session is an activity, never a run (Dec 28) --------------------------------
+    const gym = JSON.parse(JSON.stringify(OPEN));
+    for (const r of gym.week.days.flatMap((d) => d.sessions)) if (r.match_aid) Object.assign(r, { what: "activity" });
+    p = await open(browser, gym, "2026-11-26", answers);
+    await card(p, "2026-11-23", "Easy 8 km").locator("[data-change]").click();
+    await p.page.waitForSelector(".sheet");
+    const other = await p.page.textContent(".sheet");
+    check("its Change menu says activity", other.includes("Change how this activity counted") && other.includes("Mark as an extra activity") && !/this run|extra run/.test(other), other);
+    await p.ctx.close();
+
     // -- a session saved as two recordings (Dec 24) -------------------------------------
     p = await open(browser, JOINED, "2026-11-28", answers);
     const both = await card(p, "2026-11-28", "Easy 6 km").textContent();

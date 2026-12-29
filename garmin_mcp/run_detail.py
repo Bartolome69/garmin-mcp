@@ -19,15 +19,18 @@ opened here costs Garmin nothing more than it always did.
 from __future__ import annotations
 
 import asyncio
+import logging
 from datetime import date, datetime, timedelta
 from typing import Any, Awaitable, Callable, Mapping, Sequence
 
-from . import analysis, calibrated, race_result, run_view, stream, units
+from . import analysis, calibrated, race_result, run_take, run_view, stream, units
 from . import gate as gate_mod
 from . import server as server_mod
 from . import share as share_mod
 from .formatting import drop_empty
 from .run_view import COMPARE_HR_BPM, COMPARE_PACE_S, delta_phrase  # noqa: F401 - the rules live with the lines they decide
+
+log = logging.getLogger(__name__)
 
 # Sessions drawn in the hard colour, and the race.
 HARD_TYPES = {"threshold", "sub", "intervals", "race"}
@@ -459,15 +462,17 @@ def race_question(name: str | None) -> str:
 # -- the run ----------------------------------------------------------------------------
 
 async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, Any]]] | None = None,
-                  today: date | None = None, coach: bool = True) -> dict[str, Any]:
+                  today: date | None = None, coach: bool = True, strength: bool = True) -> dict[str, Any]:
     """The run's analysis. A ride is handed to on_ride (the web app draws one in its own terms);
     without it a ride, or any other activity that is not a run, raises NotARun. Raises
     RunUnavailable when the laps cannot be read. today is the day the screen's "Next:" counts from
     (the phone's own date, when it sends one); the person's clock otherwise. coach: whether the answer
     carries the Coach's question for this run (the web app's own switch, the server's; the phone asks
-    with ?coach=1 and gets it only when the person has the Coach, so with it off nothing of the Coach's is sent)."""
+    with ?coach=1 and gets it only when the person has the Coach, so with it off nothing of the Coach's is sent).
+    strength: whether the caller can draw a strength session (strength_watch.payload); the phone app asks with
+    ?strength=1, and one from before Dec 28 is told it isn't a run, as it always was."""
     from . import app as app_mod
-    from . import clock
+    from . import clock, sport_detail, strength_watch
 
     # Four reads at once, each asked for once (Nov 3: the chat's whole
     # get_activity_details, then the same laps and recording again, then the
@@ -480,11 +485,18 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
         # pace. No route: thousands of points nothing here draws.
         server_mod._call(lambda c: c.get_activity_details(activity_id, 2000, 0)),
         server_mod._call(lambda c: c.get_activity(activity_id)), return_exceptions=True)
-    if isinstance(laps, Exception):
+    # A strength session needs none of its laps.
+    lifted = isinstance(activity, Mapping) and strength_watch.is_strength(server_mod._flat_activity(dict(activity)))
+    if isinstance(laps, Exception) and not lifted:
         raise RunUnavailable(f"The run's laps couldn't be read: {laps}", laps)
     plan = {} if isinstance(plan, Exception) or app_mod._error(plan) else plan
     recording = None if isinstance(recording, Exception) else recording
     activity = None if isinstance(activity, Exception) else activity
+    if lifted:
+        if not strength:
+            raise NotARun()
+        return await strength_watch.payload(activity_id, activity, next(
+            (s for s in app_mod._sessions(plan) if s.get("activity_id") == activity_id), None))
     # A treadmill run corrected in Garmin: its laps and recording still say what the watch first measured (Dec 26).
     corrected = calibrated.indoor_metres(activity)
     laps = calibrated.laps(laps, corrected)
@@ -508,6 +520,9 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
     flat = server_mod._flat_activity(dict(activity or {}))
     if on_ride is None and activity and not _is_run(flat):
         raise NotARun()
+    if activity and not _is_run(flat):
+        # A swim opened with a pace per km and "Planned and run" (Dec 28). It reads by its own figures.
+        return await sport_detail.payload(activity_id, flat, row)
     started = None
     start_text = str(flat.get("startTimeLocal") or "")
     if start_text:
@@ -585,7 +600,7 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
             line = compare(figures, await asyncio.wait_for(like, LIKE_WAIT_S))
         except Exception:  # noqa: BLE001 - the line is left out, the run still reads
             line = None
-    trend = None
+    trend, earlier = None, None
     if then is not None:
         try:
             earlier = await asyncio.wait_for(then, LIKE_WAIT_S)
@@ -631,7 +646,7 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
         done = {**done, "short": {**short, "text": share_mod.miles_text(short["text"]) if miles else short["text"]}}
     share = (details.get("share_image") or {}).get("url")
     verdict = result.get("verdict")
-    return drop_empty({
+    answer = drop_empty({
         "activity_id": activity_id, "date": (row or {}).get("date") or (partial or {}).get("date"),
         "kicker": kicker.strip(" ·"), "when": when,
         "name": name, "planned_line": planned_line, "outing": session_runs, **t, "view": view,
@@ -656,6 +671,35 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
                                  else f"How did my run{app_mod._on_day(run_day)} ({name}) go against the plan?",
                                  activity_id=activity_id, date=app_mod._day_of(run_day) and run_day) if coach else None),
     })
+    # The Coach's line on the run (Dec 28), written here for both apps: with the Coach off it isn't sent.
+    if answer.get("coach") and not part_of:
+        said = coach_take(answer, plan, sessions, kind, figures, earlier, run_day, ran_km, today or clock.today())
+        if said:
+            answer["take"] = share_mod.miles_text(said) if miles else said
+    return answer
+
+
+def coach_take(answer: Mapping[str, Any], plan: Mapping[str, Any], sessions: Sequence[Mapping[str, Any]], kind: str | None,
+               figures: Mapping[str, Any] | None, earlier: Mapping[str, Any] | None, run_day: str, ran_km: float,
+               today: date) -> str | None:
+    """run_take.take with what surrounds the run: the next one on the plan, and how long since one this far."""
+    from . import app as app_mod
+
+    try:
+        day = date.fromisoformat(run_day)
+        nxt = run_take.next_run(sessions, day, today)
+        if nxt:
+            nxt = {**nxt, "name": app_mod._display(nxt["name"])}
+        longest = run_take.longest_in(plan, day, ran_km, answer["activity_id"]) if answer.get("view") != "steps" else None
+        return run_take.take(answer, kind=kind, figures=figures, then=earlier, nxt=nxt, longest=longest, today=today,
+                             turn=sum(map(int, filter(str.isdigit, str(answer["activity_id"])))))
+    except Exception:  # noqa: BLE001 - the run reads without its take
+        log.exception("coach take")
+        return None
+
+
+def _type_key(flat: Mapping[str, Any]) -> str:
+    return str((flat.get("activityType") or {}).get("typeKey") or flat.get("type") or "").lower()
 
 
 def _is_run(flat: Mapping[str, Any]) -> bool:
@@ -663,5 +707,5 @@ def _is_run(flat: Mapping[str, Any]) -> bool:
     with no type is taken for one, as the web app always has."""
     from . import recovery
 
-    key = str((flat.get("activityType") or {}).get("typeKey") or flat.get("type") or "").lower()
+    key = _type_key(flat)
     return not key or any(word in key for word in recovery.RUNS)

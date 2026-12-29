@@ -216,12 +216,18 @@ def payload_of(name: str) -> dict[str, Any]:
     return opened(name).run()
 
 
+def takes_of() -> dict[str, Any]:
+    return {n: opened(n, coach=True).run().get("take") for n in NAMES + RACES}
+
+
 # -- the checked-in answers -----------------------------------------------------------------
 
 if WRITE:
     for n in NAMES + RACES:
         (FIXTURES / f"{n}.expected.json").write_text(json.dumps(payload_of(n), indent=1, ensure_ascii=False) + "\n")
-    print(f"wrote {len(NAMES + RACES)} expected files")
+    # The Coach's take on each, sent only with the Coach on (Dec 28): the web and phone apps' tests read these.
+    (FIXTURES / "takes.json").write_text(json.dumps(takes_of(), indent=1, ensure_ascii=False) + "\n")
+    print(f"wrote {len(NAMES + RACES)} expected files and takes.json")
     sys.exit(0)
 
 expected = {n: json.loads((FIXTURES / f"{n}.expected.json").read_text()) for n in NAMES}
@@ -1014,7 +1020,10 @@ on = opened("sharpener_4x1km", coach=True).run()
 check("with the Coach on there is a question to start it with, and nothing more of it",
       on.get("coach") == {"text": "How did my run on Tue 1 Dec (Sharpener 4 × 1 km) go against the plan?",
                           "context": {"activity_id": 5002, "date": "2026-12-01"}}, str(on.get("coach")))
-check("every number is the same with the Coach on or off", {k: v for k, v in on.items() if k != "coach"} == s1)
+check("and the coach's take on the run (run_take.py), never sent with the Coach off",
+      on["take"].startswith("The pace held but cost more by the end: heart rate was 165 on rep 4, up from 156 on rep 1.") and "take" not in s1, str(on.get("take")))
+check("the checked-in takes are this code's (tests/run_detail_test.py --write)", takes_of() == json.loads((FIXTURES / "takes.json").read_text()))
+check("every number is the same with the Coach on or off", {k: v for k, v in on.items() if k not in ("coach", "take")} == s1)
 os.environ["CHAT_API_KEY"] = "test-key"
 try:
     coached = opened("sharpener_4x1km", coach=True)
@@ -1025,7 +1034,7 @@ finally:
     os.environ.pop("CHAT_API_KEY", None)
 check("the phone gets the run's question only when it asks (?coach=1) and the person has the Coach; otherwise nothing of the Coach's",
       asked_for.get("coach") == on["coach"] and "coach" not in not_asked and "coach" not in wrong_one, str((asked_for.get("coach"), not_asked.get("coach"), wrong_one.get("coach"))))
-check("and the numbers are the same either way", {k: v for k, v in asked_for.items() if k != "coach"} == not_asked)
+check("and the numbers are the same either way", {k: v for k, v in asked_for.items() if k not in ("coach", "take")} == not_asked and asked_for["take"] == on["take"])
 
 print("The phone app's endpoint")
 nat = opened("sharpener_4x1km")

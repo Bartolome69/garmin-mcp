@@ -152,6 +152,19 @@ def utm_value(raw: str | None) -> str | None:
     return clean if _UTM.fullmatch(clean) else None
 
 
+# Which chat app something happened in: a fixed word, never the client's own name (Dec 28).
+AI_CLIENTS = ("claude", "chatgpt", "gemini", "grok", "other", "unknown")
+
+
+def ai_client(raw: str | None) -> str:
+    """The chat app as one of AI_CLIENTS: "Gemini CLI" is gemini, an app Daash has no word for is other."""
+    slug = re.sub(r"[^a-z0-9]+", "_", (raw or "").strip().lower()).strip("_")
+    if slug in ("", "unknown"):
+        return "unknown"
+    slug = "gemini" if slug == "gemini_cli" else slug
+    return slug if slug in AI_CLIENTS else "other"
+
+
 def _identify(who: str, visitor: str | None = None, email: str | None = None) -> dict[str, Any] | None:
     """$identify for a person who has just connected (Nov 14).
 

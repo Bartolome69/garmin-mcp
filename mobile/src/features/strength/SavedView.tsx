@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 
-import { dayDate } from '../../domain/format';
+import { dayDate, mmss } from '../../domain/format';
 import { layout } from '../../theme/calm';
 import { useTheme } from '../../theme/ThemeProvider';
 import { BODY_FONT } from '../../theme/typography';
@@ -13,39 +13,103 @@ import { Icon } from '../../ui/Icon';
 import { IconButton } from '../../ui/IconButton';
 import { useBottomBar, useScreenInsets } from '../../ui/safeArea';
 import { READABLE } from '../../ui/Screen';
+import { SectionLabel } from '../../ui/SectionLabel';
 import { Status } from '../../ui/Status';
 import { Text } from '../../ui/Text';
 import { FeelPicker } from './FinishView';
-import { amountText, FEEL_WORDS, movementKey, rename, setText, type StrengthExercise, type StrengthSet, type Workout } from './model';
+import { amountText, doneLines, FEEL_WORDS, inGroups, movementKey, rename, type StrengthExercise, type StrengthSet, type Workout } from './model';
 import { ExerciseName, Figures, RemoveButton } from './parts';
 import { readNumber, readTime } from './entry';
+import { watchFigures, workoutOf, type WatchActivity, type WatchFigures, type WatchRecording } from './watch';
 import { startClock, workoutFigures } from './words';
 import { fromKg, toKg, type WeightUnit } from './weight';
 
-function Sets({ e, unit, first, onOpen }: { e: StrengthExercise; unit: WeightUnit; first: boolean; onOpen: () => void }) {
-  const { colors } = useTheme();
+function Sets({ e, unit, onOpen }: { e: StrengthExercise; unit: WeightUnit; /** None: it opens nothing. */ onOpen?: () => void }) {
+  const lines = doneLines(e, unit);
   return (
-    <Pressable testID={`saved-${e.id}`} accessibilityRole="button" onPress={onOpen} accessibilityHint="Opens its history"
-      accessibilityLabel={`${e.name}${e.equipment ? `, ${e.equipment}` : ''}. ${e.sets.map((s, i) => `Set ${i + 1}, ${setText(e, s, unit)}`).join('. ')}`}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TOUCH, paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: colors.line, opacity: pressed ? 0.6 : 1 })}>
-      <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+    <Pressable testID={`saved-${e.id}`} accessible accessibilityRole={onOpen ? 'button' : undefined} disabled={!onOpen} onPress={onOpen} accessibilityHint={onOpen ? 'Opens its history' : undefined}
+      accessibilityLabel={`${e.name}${e.equipment ? `, ${e.equipment}` : ''}. ${lines.length > 1 ? lines.map((t, i) => `Set ${i + 1}, ${t}`).join('. ') : lines[0]}`}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TOUCH, paddingVertical: 10, opacity: pressed ? 0.6 : 1 })}>
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
         <ExerciseName of={e} />
         <View style={{ gap: 2 }}>
-          {e.sets.map((s, i) => (
-            <View key={s.id} style={{ flexDirection: 'row', gap: 10 }}>
-              <Text variant="t15" mono numeric tone="muted" style={{ minWidth: 16 }}>{String(i + 1)}</Text>
-              <Text variant="t15" own numeric tone="text2" style={{ flex: 1 }}>{setText(e, s, unit)}</Text>
+          {lines.map((t, i) => (
+            <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
+              {lines.length > 1 ? <Text variant="t15" mono numeric tone="muted" style={{ minWidth: 16 }}>{String(i + 1)}</Text> : null}
+              <Text variant="t15" own numeric tone="text2" style={{ flex: 1 }}>{t}</Text>
             </View>
           ))}
         </View>
         {e.note ? <Text variant="t12" own tone="muted">{e.note}</Text> : null}
       </View>
-      <Icon name="chevronRight" size={16} tone="muted" />
+      {onOpen ? <Icon name="chevronRight" size={16} tone="muted" /> : null}
     </Pressable>
   );
 }
 
-export function SavedView({ w, unit, onOpenExercise, onRepeat, repeatLabel = 'Repeat', onEdit, waiting = false }: {
+/** What was done, a superset's exercises under its name. */
+function Exercises({ list, unit, onOpen }: { list: StrengthExercise[]; unit: WeightUnit; onOpen?: (key: string) => void }) {
+  const { colors } = useTheme();
+  return (
+    <Card style={{ paddingVertical: 2, gap: 0 }}>
+      {inGroups(list).map((group, g) => (
+        <View key={group[0].id} style={{ borderTopWidth: g ? 1 : 0, borderTopColor: colors.line }}>
+          {group.length > 1 ? <Text variant="label" style={{ paddingTop: 12 }}>Superset</Text> : null}
+          {group.map((e) => <Sets key={e.id} e={e} unit={unit} onOpen={onOpen && (() => onOpen(movementKey(e)))} />)}
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+/** What the watch measured, with whose watch it was; nothing when it measured none of it. */
+function FromWatch({ of: a, credit }: { of: WatchFigures; credit?: string }) {
+  const items = watchFigures(a);
+  if (!items.length) return null;
+  return (
+    <Card testID="saved-watch">
+      <SectionLabel right={<Text variant="t12" tone="muted">{credit ?? 'Garmin'}</Text>}>From your watch</SectionLabel>
+      <Figures testID="watch-figures" items={items} />
+    </Card>
+  );
+}
+
+/** The finished page of a strength session that only the watch has: its sets, or its time and heart rate and a way to add them. */
+export function WatchWorkoutView({ of: a, today, unit, ready, busy, onAdd }: {
+  of: WatchActivity; today: string; unit: WeightUnit;
+  /** The planned session's sets are there to start from. */
+  ready: boolean;
+  /** A workout is in progress: that is gone back to first. */
+  busy: boolean; onAdd: () => void;
+}) {
+  const { colors } = useTheme();
+  const insets = useScreenInsets();
+  const bar = useBottomBar();
+  const w = workoutOf(a, today), sets = w.exercises.length > 0;
+  return (
+    <ScrollView testID="watch-workout" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
+      contentContainerStyle={{ ...READABLE, gap: layout.cardGap, paddingHorizontal: layout.screenMargin, paddingTop: 4, paddingBottom: 24 + insets.bottom + bar }}>
+      <View style={{ gap: 4 }}>
+        <Text variant="label" own>{['Strength', a.when].filter(Boolean).join(' · ')}</Text>
+        <Text variant="t34" own accessibilityRole="header" maxFontSizeMultiplier={1.5}>{w.title}</Text>
+        <View style={{ marginTop: 4 }}><Status tone="good" mark="check" size={15} word={w.sessionId ? 'Done · counts in your plan' : 'Done · recorded on your watch'} /></View>
+      </View>
+      <Card><Figures testID="saved-figures" items={sets ? workoutFigures(w, w.clock) : [{ label: 'Time', value: mmss(w.clock) }]} /></Card>
+      <FromWatch of={a.strength} credit={a.credit} />
+      {sets ? <Exercises list={w.exercises} unit={unit} /> : (
+        <Card testID="watch-no-sets">
+          <Text variant="t20" accessibilityRole="header">No sets recorded</Text>
+          <Text variant="t15" tone="text2">{ready ? 'Your planned sets are ready to check and save.' : 'Add what you did and it shows here, and as your last time next workout.'}</Text>
+        </Card>
+      )}
+      <Button label={busy ? 'Resume workout' : sets ? 'Correct the sets' : 'Add your sets'} kind={busy ? 'inverse' : sets ? undefined : 'primary'} onPress={onAdd} />
+    </ScrollView>
+  );
+}
+
+export function SavedView({ w, unit, onOpenExercise, onRepeat, repeatLabel = 'Repeat', onEdit, waiting = false, watch = null }: {
+  /** What a watch recorded beside it. */
+  watch?: WatchRecording | null;
   /** Not with the account yet, and no connection to send it over. */
   waiting?: boolean;
   w: Workout; unit: WeightUnit; onOpenExercise: (key: string) => void; onRepeat: () => void; repeatLabel?: string; onEdit: () => void;
@@ -67,12 +131,9 @@ export function SavedView({ w, unit, onOpenExercise, onRepeat, repeatLabel = 'Re
         ) : <View style={{ marginTop: 4 }}><Status tone="good" mark="check" size={15} word={w.sessionId ? 'Done · counts in your plan' : 'Done · saved'} /></View>}
       </View>
       <Card><Figures testID="saved-figures" items={workoutFigures(w, w.clock)} /></Card>
+      {watch ? <FromWatch of={watch} credit={watch.credit} /> : null}
       {w.feel ? <Text testID="saved-feel" variant="t15" tone="text2" style={{ paddingHorizontal: 4 }}>{`Felt ${FEEL_WORDS[w.feel].toLowerCase()}.`}</Text> : null}
-      {w.exercises.length ? (
-        <Card style={{ paddingVertical: 2, gap: 0 }}>
-          {w.exercises.map((e, i) => <Sets key={e.id} e={e} unit={unit} first={!i} onOpen={() => onOpenExercise(movementKey(e))} />)}
-        </Card>
-      ) : null}
+      {w.exercises.length ? <Exercises list={w.exercises} unit={unit} onOpen={onOpenExercise} /> : null}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button label="Edit" full onPress={onEdit} />
         <Button label={repeatLabel} full kind="inverse" onPress={onRepeat} />

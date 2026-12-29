@@ -115,6 +115,13 @@ function begin(p) {
   location.hash = "#/strength";
   ticking();
 }
+/** The workout to add a watch recording's sets to; the one in progress first, when there is one. */
+function beginAdding() {
+  if (S.active) { begin(null); return; }
+  putActive(C.addingTo(recorded, S.saved, { today: H.today(), defaultRest: S.settings.defaultRest }));
+  location.hash = "#/strength";
+  ticking();
+}
 const beginEmpty = () => begin({ title: C.NEW_TITLE, sessionId: null, exercises: [] });
 
 function save(feel) {
@@ -188,20 +195,23 @@ function setRow(e, s, i, last, current) {
   const at = `data-e="${e.id}" data-s="${s.id}"`;
   const weight = e.load === "body" ? `<button type="button" class="st-bw" data-st="kit" ${at} aria-label="${esc(`${name}, bodyweight. Change the equipment`)}">BW</button>`
     : `<button type="button" class="st-val" data-st="edit" data-f="weight" ${at} aria-label="${esc(`${name}, weight, ${C.loadText(e, s.kg, u) || "not set"}`)}">${s.kg == null ? "–" : esc(C.weightText(s.kg, u))}</button>`;
-  return `<div class="st-set ${done ? "done" : now ? "now" : ""}" data-k="${s.id}" id="set-${s.id}">
+  // An exercise's only set stays: Remove exercise takes the lot.
+  const more = e.sets.length > 1;
+  return `<div class="st-swipe" data-k="${s.id}" id="set-${s.id}" ${more ? at : ""} ${swiped === s.id ? `style="--x: ${SWIPE_OPEN}px;"` : ""}><div class="st-set ${done ? "done" : now ? "now" : ""}">
     <span class="st-n">${i + 1}</span><span class="st-prev">${prev === "—" ? `<span aria-hidden="true">—</span><span class="sr-only">No previous set</span>` : `<span class="sr-only">Previous, </span>${esc(prev)}`}</span>
     ${weight}<button type="button" class="st-val" data-st="edit" data-f="amount" ${at} aria-label="${esc(`${name}, ${e.measure === "time" ? "time" : "reps"}, ${count}`)}">${esc(count)}</button>
-    <button type="button" class="st-tick" role="checkbox" aria-checked="${done}" data-st="tick" ${at} aria-label="${esc(`${name}, ${C.setText(e, s, u)}`)}"><span>${I.tick()}</span></button></div>`;
+    <button type="button" class="st-tick" role="checkbox" aria-checked="${done}" data-st="tick" ${at} aria-label="${esc(`${name}, ${C.setText(e, s, u)}`)}"><span>${I.tick()}</span></button></div>
+    ${more ? `<button type="button" class="pill red st-del" data-st="del-set" ${at} aria-label="Delete ${esc(name)}"><span>Delete</span></button>` : ""}</div>`;
 }
 
 function exerciseCard(w, e, current) {
-  const u = unit(), last = C.lastOf(S.saved, e), heads = C.columnHeads(e, u);
+  const u = unit(), last = C.lastOf(S.saved, e), heads = C.columnHeads(e, u), pair = C.supersetWords(w, e);
   const fresh = e.added && !e.sets.some(C.isDone);
   return `<section class="card st-ex ${fresh ? "fresh" : ""}" data-k="${e.id}" id="ex-${e.id}" aria-labelledby="exn-${e.id}">
     <div class="st-ex-head"><h2 class="st-ex-name" id="exn-${e.id}">${exName(e)}</h2>
       <button type="button" class="st-icon" data-st="ex-menu" data-e="${e.id}" aria-label="${esc(e.name)} options">${I.more()}</button></div>
     <div class="st-meta">${C.metaParts(w, e, u).map((p) => `<span>${esc(p)}</span>`).join("")}</div>
-    <div class="st-notes">${e.note ? `<p class="st-note">${esc(e.note)}</p>` : ""}</div>
+    <div class="st-notes">${pair ? `<p class="st-pair">${esc(pair)}</p>` : ""}${e.note ? `<p class="st-note">${esc(e.note)}</p>` : ""}</div>
     <div class="st-set st-heads" aria-hidden="true"><span>Set</span><span>Previous</span><span>${esc(heads.weight)}</span><span class="${e.perSide ? "wide" : ""}">${esc(heads.amount)}</span><span></span></div>
     <div class="st-sets">${e.sets.map((s, i) => setRow(e, s, i, last, current)).join("")}</div>
     <button type="button" class="st-add" data-st="add-set" data-e="${e.id}" aria-label="Add a set of ${esc(e.name)}">${I.add()}Add set</button></section>`;
@@ -224,37 +234,90 @@ function restBar(w) {
 
 function activeHtml(w) {
   const at = C.currentSet(w), current = at && at.set.id;
-  const notes = [offline() ? banner(I.off(), `Offline. Sets save ${here()} and sync when you’re back online.`) : "",
+  const notes = [w.past && w.exercises.length ? banner("", C.ADDING_NOTE) : "", offline() ? banner(I.off(), `Offline. Sets save ${here()} and sync when you’re back online.`) : "",
     unsaved ? banner(I.warn(), "This browser isn’t saving your sets. Free up some space and keep this page open.") : "",
-    !S.saved.length && w.exercises.length ? banner("", w.sessionId ? "First workout. Sets and reps come from your plan. Add the weight you lift and it’s here next time." : "First workout. Add the weight you lift and it’s here next time.") : ""];
+    !w.past && !S.saved.length && w.exercises.length ? banner("", w.sessionId ? "First workout. Sets and reps come from your plan. Add the weight you lift and it’s here next time." : "First workout. Add the weight you lift and it’s here next time.") : ""];
   return `<header class="st-bar"><div class="st-in"><button type="button" class="st-icon" data-st="minimise" aria-label="Minimise workout">${I.down()}</button>
       <div class="grow" style="gap:0"><h1 class="st-title">${esc(w.title)}</h1><span class="st-clock" id="st-clock">${esc(clockLine(w))}</span></div>
       <button type="button" class="st-icon" data-st="menu" aria-label="Workout options">${I.more()}</button>
       <button type="button" class="pill" data-st="finish">Finish</button></div></header>
-    <div class="st-scroll" id="st-scroll"><div class="st-in st-list ${w.rest ? "resting" : ""}">
+    <div class="st-scroll" id="st-scroll"><div class="st-in st-list">
       <div class="stack" data-k="notes">${notes.join("")}</div>
-      <div class="st-none">${w.exercises.length ? "" : `<h2 class="section-title" style="font-size:20px">No exercises yet</h2><p class="meta" style="font-size:15px">Add the first one, then tick each set as you do it.</p>`}</div>
+      <div class="st-none">${w.exercises.length ? "" : `<h2 class="section-title" style="font-size:20px">No exercises yet</h2><p class="meta" style="font-size:15px">${w.past ? "Your watch has the time. Add the first one here." : "Add the first one, then tick each set as you do it."}</p>`}</div>
       <div class="st-exs">${w.exercises.map((e) => exerciseCard(w, e, current)).join("")}</div>
       <button type="button" class="pill" data-st="add">${I.add()}Add exercise</button></div></div>
     <div class="st-dock" id="st-dock"><div class="st-in">${restBar(w)}</div></div>`;
 }
 
-let shownSet = null, shownRest = false, known = null;
-/** The set to do next is kept clear of the header and the rest bar: the list moves only if it has to. */
+let placed = false, known = null, leftAt = null;
+/**
+ * Where the list is, is the runner's: ticking a set or a rest ending never moves it. Only opening it part way through does,
+ * to the set to do next, and adding an exercise, to that.
+ */
 function keepInView(w) {
-  const box = $("st-scroll"), at = C.currentSet(w), id = at && at.set.id, first = shownSet === null;
-  const ids = new Set(w.exercises.map((e) => e.id));
-  const added = known && w.exercises.find((e) => e.added && !known.has(e.id));
-  known = ids;
-  const smooth = first || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  const box = $("st-scroll"), at = C.currentSet(w), added = known && w.exercises.find((e) => e.added && !known.has(e.id));
   const top = (el) => el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
-  const moved = id !== shownSet || !!w.rest !== shownRest;
-  shownSet = id || ""; shownRest = !!w.rest;
-  if (added) { box.scrollTo({ top: Math.max(0, top($(`ex-${added.id}`)) - 12), behavior: smooth }); return; }
-  if (!id || !moved) return;
-  const row = $(`set-${id}`), y = top(row), seen = box.clientHeight - (w.rest ? $("st-dock").offsetHeight : 0);
-  if (y + row.offsetHeight + 12 > box.scrollTop + seen) box.scrollTo({ top: y + row.offsetHeight + 12 - seen, behavior: smooth });
-  else if (y - 12 < box.scrollTop) box.scrollTo({ top: Math.max(0, top($(`ex-${at.exercise.id}`)) - 12), behavior: smooth });
+  const first = !placed;
+  if (first && leftAt != null) { box.scrollTop = leftAt; leftAt = null; if (!added) { placed = true; known = new Set(w.exercises.map((e) => e.id)); return; } }
+  known = new Set(w.exercises.map((e) => e.id));
+  placed = true;
+  if (added) { box.scrollTo({ top: Math.max(0, top($(`ex-${added.id}`)) - 12), behavior: first || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return; }
+  if (!first || !at) return;
+  const row = $(`set-${at.set.id}`), under = top(row) + row.offsetHeight + 12 - box.clientHeight + (w.rest ? $("st-dock").offsetHeight : 0);
+  if (under > box.scrollTop) box.scrollTop = under;
+}
+
+// -- swipe a set away ------------------------------------------------------------------------------------------------------
+
+const SWIPE_OPEN = 88;          // how far a set opens to show Delete
+let swiped = null;             // the set that is open
+/** A set follows the finger to the left: a short swipe leaves Delete showing, one past half its width takes the set out. */
+document.addEventListener("pointerdown", (ev) => {
+  if (!ev.isPrimary || ev.button || !ev.target.closest) return;
+  const row = ev.target.closest(".st-swipe");
+  if (swiped && !ev.target.closest(".st-del")) {
+    const was = $(`set-${swiped}`), same = was === row;
+    swiped = null;
+    if (was) was.style.removeProperty("--x");
+    // A touch on the open set only closes it.
+    if (same) { noClick(); return; }
+  }
+  if (!row || !row.dataset.s || ev.target.closest(".st-del")) return;
+  const { e, s } = row.dataset;
+  let on = false, x = 0;
+  const move = (m) => {
+    if (m.pointerId !== ev.pointerId) return;
+    const dx = ev.clientX - m.clientX, dy = Math.abs(m.clientY - ev.clientY);
+    if (!on) {
+      if (dy > 10 && dy > Math.abs(dx)) { end(m); return; }
+      if (dx < 10 || dx < dy * 1.5) return;
+      on = true;
+      row.setPointerCapture(ev.pointerId);
+      row.classList.add("moving");
+    }
+    x = Math.max(0, Math.min(row.offsetWidth, dx));
+    row.style.setProperty("--x", `${x}px`);
+  };
+  const end = (m) => {
+    if (m.pointerId !== ev.pointerId) return;
+    ["pointermove", "pointerup", "pointercancel"].forEach((n) => row.removeEventListener(n, n === "pointermove" ? move : end));
+    if (!on) return;
+    noClick();
+    row.classList.remove("moving");
+    if (m.type === "pointerup" && x > row.offsetWidth / 2) { act["del-set"]({ e, s }); return; }
+    swiped = m.type === "pointerup" && x > SWIPE_OPEN / 2 ? s : null;
+    if (swiped) row.style.setProperty("--x", `${SWIPE_OPEN}px`); else row.style.removeProperty("--x");
+  };
+  row.addEventListener("pointermove", move);
+  row.addEventListener("pointerup", end);
+  row.addEventListener("pointercancel", end);
+});
+/** The click a finger's lifting makes is part of the swipe, not a press. */
+function noClick() {
+  const stop = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
+  document.addEventListener("click", stop, { capture: true, once: true });
+  document.addEventListener("pointerup", () => setTimeout(() => document.removeEventListener("click", stop, { capture: true }), 50), { once: true });
+  setTimeout(() => document.removeEventListener("click", stop, { capture: true }), 600);
 }
 
 // -- after it: finish -----------------------------------------------------------------------------------------------------
@@ -292,7 +355,7 @@ function pickList(verb) {
   const listed = own && C.isAmong(typed, [...done.map((x) => x.movement), ...C.STAPLES, ...more.found]);
   const group = (title, rows) => (rows.length ? `<section class="stack" data-k="${title}"><h2 class="kicker">${title}</h2><div class="card st-rows">${rows.join("")}</div></section>` : "");
   return [
-    group("Recent", recent.map((x) => pickRow(x.movement, C.lastLine(x.last), verb, { ...C.repeatOf(x.last.workout).exercises.find((e) => C.movementKey(e) === x.key), note: null }))),
+    group("Recent", recent.map((x) => pickRow(x.movement, C.lastLine(x.last), verb, { ...C.repeatOf(x.last.workout).exercises.find((e) => C.movementKey(e) === x.key), note: null, superset: undefined }))),
     group("Runner staples", staples.map((s) => pickRow(s, s.group, verb, C.plannedStaple(s)))),
     group("More exercises", more.found.map((m) => pickRow(m, m.group, verb, C.plannedListed(m)))),
     more.total > more.found.length ? `<p class="meta" data-k="more" style="font-size:15px">${more.found.length} of ${more.total}. Type another word to narrow it down.</p>` : "",
@@ -482,22 +545,62 @@ document.addEventListener("keydown", (ev) => {
 
 // -- a saved workout, and an exercise over time -------------------------------------------------------------------------
 
-const TABS = { today: ["#/today", "Today"], plan: ["#/plan", "Plan"] };
-const tabOf = (from) => (from === "plan" ? "plan" : "today");
+const TABS = { today: ["#/today", "Today"], plan: ["#/plan", "Plan"], progress: ["#/progress", "Progress"] };
+const tabOf = (from) => (from === "plan" || from === "progress" ? from : "today");
 const savedHref = (id, from) => `#/strength/workout/${encodeURIComponent(id)}?from=${tabOf(from)}`;
 const exHref = (key, from, w) => `#/strength/exercise?key=${encodeURIComponent(key)}&from=${tabOf(from)}${w ? `&w=${encodeURIComponent(w)}` : ""}`;
 
+/** Rows of exercises, a superset's under its name. */
+const grouped = (list, row) => C.inGroups(list).map((g) => (g.length > 1 ? `<div class="st-super-rows" role="group" aria-label="Superset"><span class="kicker">Superset</span>${g.map(row).join("")}</div>` : row(g[0]))).join("");
+
+/** An exercise's sets, one line where they are all the same. */
+const setLines = (e, u) => { const lines = C.doneLines(e, u); return `<span class="st-done-sets">${lines.map((t, i) => `<span>${lines.length > 1 ? `<i>${i + 1}</i>` : ""}${esc(t)}</span>`).join("")}</span>`; };
+const pageHead = (kicker, title, state) => `<header class="stack-tight"><span class="kicker">${esc(kicker)}</span><h1 class="title-xl">${esc(title)}</h1>${state}</header>`;
+const okState = (words) => `<span class="st-state ok"><span class="st-dot-ok small">${I.tick(10)}</span>${words}</span>`;
+
+// The day's strength recordings from the watch, by date: asked for each time a saved workout opens, as a watch can sync later.
+const recordings = new Map();
+async function askWatch(date) {
+  try {
+    const { activities } = await H.api(`strength/watch?date=${date}`);
+    const was = JSON.stringify(recordings.get(date));
+    recordings.set(date, activities || []);
+    if (was !== JSON.stringify(activities || []) && page && page.screen === "workout") drawPage();
+  } catch { /* the workout reads without them */ }
+}
+/** What the watch measured, with whose watch it was. */
+function watchCard(a, credit) {
+  const items = a ? C.watchFigures(a) : [];
+  return items.length ? `<section class="card st-card" id="st-watch" aria-label="From your watch"><div class="section-head"><span class="kicker">From your watch</span><span class="meta">${esc(credit || "Garmin")}</span></div>${figures(items)}</section>` : "";
+}
+
 function savedHtml(w, from) {
-  const u = unit(), waiting = offline() && C.isPending(S.sync, w.id);
-  return `${backTo(...TABS[tabOf(from)])}<header class="stack-tight"><span class="kicker">Strength · ${esc(C.dayDate(w.date))} · ${C.startClock(w.startedAt)}</span><h1 class="title-xl">${esc(w.title)}</h1>
-      ${waiting ? `<span class="st-state">${I.off(16)}<span>Saved ${here()}. It syncs when you’re back online.</span></span>`
-        : `<span class="st-state ok"><span class="st-dot-ok small">${I.tick(10)}</span>${w.sessionId ? "Done · counts in your plan" : "Done · saved"}</span>`}</header>
+  const u = unit(), waiting = offline() && C.isPending(S.sync, w.id), beside = C.recordingFor(w, recordings.get(w.date) || []);
+  return `${backTo(...TABS[tabOf(from)])}${pageHead(`Strength · ${C.dayDate(w.date)} · ${C.startClock(w.startedAt)}`, w.title,
+      waiting ? `<span class="st-state">${I.off(16)}<span>Saved ${here()}. It syncs when you’re back online.</span></span>` : okState(w.sessionId ? "Done · counts in your plan" : "Done · saved"))}
     <div class="card st-card">${figures(C.workoutFigures(w, w.clock))}</div>
+    ${watchCard(beside, beside && beside.credit)}
     ${w.feel ? `<p class="st-note" style="padding:0 4px">Felt ${esc(C.FEEL_WORDS[w.feel].toLowerCase())}.</p>` : ""}
-    ${w.exercises.length ? `<div class="card st-rows">${w.exercises.map((e) => `<a class="st-row" href="${esc(exHref(C.movementKey(e), from, w.id))}"><span class="grow" style="gap:6px"><span class="strong">${exName(e)}</span>
-        <span class="st-done-sets">${e.sets.map((s, i) => `<span><i>${i + 1}</i>${esc(C.setText(e, s, u))}</span>`).join("")}</span>${e.note ? `<span class="meta">${esc(e.note)}</span>` : ""}</span>${go()}</a>`).join("")}</div>` : ""}
+    ${w.exercises.length ? `<div class="card st-rows">${grouped(w.exercises, (e) => `<a class="st-row" href="${esc(exHref(C.movementKey(e), from, w.id))}"><span class="grow" style="gap:4px"><span class="strong">${exName(e)}</span>
+        ${setLines(e, u)}${e.note ? `<span class="meta">${esc(e.note)}</span>` : ""}</span>${go()}</a>`)}</div>` : ""}
     <div class="pills"><a class="pill tall" href="#/strength/edit/${encodeURIComponent(w.id)}?from=${tabOf(from)}">Edit</a>${S.active ? btn("Resume workout", "resume", "light tall") : btn("Repeat", "repeat", "light tall", `data-id="${esc(w.id)}"`)}</div>`;
 }
+
+let recorded = null;           // the watch recording on screen, for its Add your sets
+/** A strength session only the watch has: its sets on the same page, or its time and heart rate and a way to add them. */
+function activity(d, from, panel = false) {
+  recorded = d;
+  const u = unit(), w = C.workoutOf(d, H.today()), sets = w.exercises.length;
+  const head = okState(w.sessionId ? "Done · counts in your plan" : "Done · recorded on your watch");
+  return `<div class="st-page">${panel ? `<header class="stack-tight"><h2 class="title-xl" style="font-size:32px">${esc(d.name)}</h2>${head}</header>` : `${backTo(...TABS[tabOf(from)])}${pageHead(d.kicker, d.name, head)}`}
+    <div class="card st-card">${figures(sets ? C.workoutFigures(w, w.clock) : [{ label: "Time", value: C.mmss(w.clock) }])}</div>
+    ${watchCard(d.strength, d.credit)}
+    ${sets ? `<div class="card st-rows">${w.exercises.map((e) => `<div class="st-row"><span class="grow" style="gap:4px"><span class="strong">${exName(e)}</span>${setLines(e, u)}</span></div>`).join("")}</div>`
+      : `<div class="card st-card"><h2 class="strong">No sets recorded</h2><p class="st-note">${w.sessionId && C.fromPlan(d, S.saved) ? "Your planned sets are ready to check and save." : "Add what you did and it shows here, and as your last time next workout."}</p></div>`}
+    ${S.active ? btn("Resume workout", "resume", "light tall") : btn(sets ? "Correct the sets" : "Add your sets", "add-sets", sets ? "tall" : "red tall")}</div>`;
+}
+/** The page of the workout logged here during a watch's recording, when there is one. */
+const loggedHref = (d, from) => { const w = C.loggedDuring(d.strength, S.saved); return w ? savedHref(w.id, from) : null; };
 
 let draft = null;              // { w, title, minutes }: the saved workout being corrected
 function editHtml(from) {
@@ -535,7 +638,7 @@ function chart(h) {
     <text x="${L}" y="${T - 6}">${C.shortDate(h.points[0].date)}</text><text x="${W - 2}" y="${T - 6}" text-anchor="end">${C.shortDate(h.points[n - 1].date)}</text></svg>`;
 }
 function historyHtml(key, from, w) {
-  const u = unit(), h = C.historyOf(S.saved, key), back = w ? backTo(savedHref(w, from), "Workout") : backTo("#/strength/exercises", "Exercises");
+  const u = unit(), h = C.historyOf(S.saved, key), back = w ? backTo(savedHref(w, from), "Workout") : backTo(`#/strength/exercises${tabOf(from) === "progress" ? "?from=progress" : ""}`, "Exercises");
   if (!h) return `${back}<p class="meta" style="font-size:15px">Nothing logged for this exercise yet.</p>`;
   const each = h.movement.load === "each" ? " each" : "", n = h.points.length;
   const top = h.counts === "weight" ? `Heaviest set, ${u}${each}` : h.counts === "time" ? "Longest set" : "Most reps in a set";
@@ -544,10 +647,10 @@ function historyHtml(key, from, w) {
     ${n > 1 ? `<div class="card st-card"><div class="section-head"><span class="kicker">${esc(top)}</span><span class="meta">${n} sessions</span></div>${chart(h)}</div>` : ""}
     <div class="card st-rows"><h2 class="kicker st-rows-t">By date${h.counts === "weight" ? `, ${u}${each} × reps` : ""}</h2>${h.sessions.map(({ workout, exercise }) => `<a class="st-row st-date" href="${esc(savedHref(workout.id, from))}"><span class="strong">${esc(C.dayDate(workout.date))}</span><span class="st-row-v">${esc(exercise.sets.map((s) => C.previousText(exercise, s, u)).join(" · "))}</span></a>`).join("")}</div>`;
 }
-function exercisesHtml() {
+function exercisesHtml(from) {
   const u = unit(), list = C.exercisesDone(S.saved);
-  return `${backTo(...TABS.plan)}<header class="stack-tight"><span class="kicker">Strength</span><h1 class="title-xl">Exercises</h1></header>
-    ${list.length ? `<div class="card st-rows">${list.map((x) => { const h = C.historyOf(S.saved, x.key); return `<a class="st-row" href="${esc(exHref(x.key, "plan"))}"><span class="grow"><span class="strong">${exName(x.movement)}</span>${h ? `<span class="st-sub">${esc(C.bestLine(h, u))}</span>` : ""}</span>${go()}</a>`; }).join("")}</div>`
+  return `${backTo(...TABS[from])}<header class="stack-tight"><span class="kicker">Strength</span><h1 class="title-xl">Exercises</h1></header>
+    ${list.length ? `<div class="card st-rows">${list.map((x) => { const h = C.historyOf(S.saved, x.key); return `<a class="st-row" href="${esc(exHref(x.key, from))}"><span class="grow"><span class="strong">${exName(x.movement)}</span>${h ? `<span class="st-sub">${esc(C.bestLine(h, u))}</span>` : ""}</span>${go()}</a>`; }).join("")}</div>`
       : `<p class="meta" style="font-size:15px">Exercises show here once you save a strength workout.</p>`}`;
 }
 
@@ -560,7 +663,7 @@ const plannedOf = (x) => C.plannedFrom({ ...sessionOf(x), detail: { steps: x.str
 let offered = null;            // the planned session on screen, for its Start
 
 const logLink = () => `<button type="button" class="st-log" data-st="log">${I.bell()}Log a strength workout${go()}</button>`;
-const cardLine = (w) => (w.runningSince == null ? `Paused at ${C.mmss(C.elapsed(w, Date.now()))}` : C.mmss(C.elapsed(w, Date.now())));
+const cardLine = (w) => (w.past ? C.dayDate(w.date) : w.runningSince == null ? `Paused at ${C.mmss(C.elapsed(w, Date.now()))}` : C.mmss(C.elapsed(w, Date.now())));
 
 /** Today's parts. next: the session card's middle, when it is strength; replaces: that card isn't drawn. */
 function today(d) {
@@ -569,7 +672,7 @@ function today(d) {
   const out = { progress: "", done: "", next: null, replaces: !!log || !!(w && n && w.sessionId === planId(n.schedule_id)), log: "" };
   if (w) {
     const k = C.doneCount(w);
-    out.progress = `<section class="card pad stack st-prog" aria-label="Workout in progress"><div class="section-head"><span class="kicker">Workout in progress</span><span class="meta" id="st-card-clock">${esc(cardLine(w))}</span></div>
+    out.progress = `<section class="card pad stack st-prog" aria-label="${w.past ? "Adding your sets" : "Workout in progress"}"><div class="section-head"><span class="kicker">${w.past ? "Adding your sets" : "Workout in progress"}</span><span class="meta" id="st-card-clock">${esc(cardLine(w))}</span></div>
       <div class="stack-tight">${typeTag}<h2 class="next-title">${esc(w.title)}</h2></div><p class="st-note">${k ? `${k} of ${C.allSets(w).length} sets ticked. Everything you ticked is saved ${here()}.` : "No sets ticked yet."}</p>
       <div class="stack-tight">${btn("Resume workout", "resume", "red tall")}<button type="button" class="st-text left" data-st="ask-discard">Discard workout</button></div></section>`;
   }
@@ -578,7 +681,8 @@ function today(d) {
   }
   if (n && !out.replaces) {
     offered = plannedOf(n);
-    const rows = offered.exercises.map((e) => `<div><span>${esc(e.name)}</span><span>${esc(C.schemeText(e, e.sets, e.amount, true))}</span></div>`).join("");
+    const line = (e) => `<div><span>${esc(e.name)}</span><span>${esc(C.planScheme(e, true))}</span></div>`;
+    const rows = C.inGroups(offered.exercises).map((g) => (g.length > 1 ? `<div class="st-super" role="group" aria-label="Superset">${g.map(line).join("")}</div>` : line(g[0]))).join("");
     out.next = `<p class="st-note">${esc(C.aboutLine(offered, S.saved, S.settings.defaultRest))} · no watch needed</p>${rows ? `<div class="st-lines">${rows}</div>` : ""}
       ${n.date === now && !w ? btn("Start workout", "start", "red tall") : ""}`;
     out.starts = n.date === now && !w;
@@ -593,13 +697,14 @@ function session(d) {
   const p = plannedOf(d), u = unit();
   if (!p.exercises.length) return null;
   offered = p;
+  let n = 0;
   const last = C.sessionLastDone(S.saved, p.title);
   return { about: [C.aboutLine(p, S.saved, S.settings.defaultRest), last].filter(Boolean).join(" · "),
-    html: `<section class="stack" aria-label="Exercises"><div class="card st-rows">${p.exercises.map((e, i) => {
+    html: `<section class="stack" aria-label="Exercises"><div class="card st-rows">${grouped(p.exercises, (e) => {
       const before = C.lastOf(S.saved, e), kg = before && before.sets[0] && before.sets[0].kg != null ? before.sets[0].kg : e.kg;
-      const right = e.measure === "time" ? "Hold" : e.load === "body" ? "Bodyweight" : C.loadText(e, kg, u);
-      return `<div class="st-row st-plan"><span class="st-num">${i + 1}</span><span class="grow"><span class="strong">${exName(e)}</span><span class="st-sub">${esc(C.schemeText(e, e.sets, e.amount))}</span>${e.note ? `<span class="meta">${esc(e.note)}</span>` : ""}</span>${right ? `<span class="st-row-v">${esc(right)}</span>` : ""}</div>`;
-    }).join("")}</div><p class="meta" style="padding:0 2px;line-height:1.45">${esc(C.plannedNote(p, S.saved, S.settings.defaultRest))}</p></section>
+      const right = e.load === "body" ? null : C.loadText(e, kg, u);
+      return `<div class="st-row st-plan"><span class="st-num">${n += 1}</span><span class="grow"><span class="strong">${exName(e)}</span><span class="st-sub">${esc(C.planScheme(e))}</span>${e.note ? `<span class="meta">${esc(e.note)}</span>` : ""}</span>${right ? `<span class="st-row-v">${esc(right)}</span>` : ""}</div>`;
+    })}</div><p class="meta" style="padding:0 2px;line-height:1.45">${esc(C.plannedNote(p, S.saved, S.settings.defaultRest))}</p></section>
     ${btn(S.active ? "Resume workout" : "Start workout", "start", "red tall")}` };
 }
 
@@ -607,12 +712,17 @@ function session(d) {
 function card(d) {
   const w = d && d.week && d.week.current && d.week.days.length ? d.week : null;
   const weeks = w ? [{ start: w.days[0].date, days: w.days.map((day) => ({ date: day.date, sessions: day.sessions.filter((r) => r.colour === "strength" && r.schedule_id && r.state !== "skipped").map((r) => sessionOf({ ...r, date: day.date })) })) }] : [];
-  const vm = C.strengthCard(S.saved, { weeks }, H.today(), unit());
+  return cardHtml(C.strengthCard(S.saved, { weeks }, H.today(), unit()), "plan");
+}
+/** The same card on Progress, from the native app's plan, whose weeks are all there. */
+const progressCard = (plan) => cardHtml(C.strengthCard(S.saved, plan ? C.withLogged(plan, S.saved) : null, H.today(), unit()), "progress");
+
+function cardHtml(vm, from) {
   if (!vm) return "";
   return `<section class="card st-card st-strength" aria-label="Strength"><div class="section-head"><span class="kicker">Strength</span><span class="meta">Last 4 weeks</span></div><h2 class="st-q">${esc(vm.headline)}</h2>
     ${figures([{ label: "This week", value: vm.week }, { label: "Avg time", value: vm.avgMinutes ? `${vm.avgMinutes} min` : "–" }, { label: "Sets", value: String(vm.sets) }])}
-    <div class="st-recent"><h3 class="kicker">Recent workouts</h3>${vm.recent.map((x) => `<a class="st-row" href="${esc(savedHref(x.id, "plan"))}"><span class="grow"><span class="strong">${esc(x.title)}</span><span class="st-sub">${esc(C.savedLine(x))}</span></span>${go()}</a>`).join("")}
-      <a class="st-text left" href="#/strength/exercises">All exercises ${go(14)}</a></div></section>`;
+    <div class="st-recent"><h3 class="kicker">Recent workouts</h3>${vm.recent.map((x) => `<a class="st-row" href="${esc(savedHref(x.id, from))}"><span class="grow"><span class="strong">${esc(x.title)}</span><span class="st-sub">${esc(C.savedLine(x))}</span></span>${go()}</a>`).join("")}
+      <a class="st-text left" href="#/strength/exercises${from === "progress" ? "?from=progress" : ""}">All exercises ${go(14)}</a></div></section>`;
 }
 
 let opened = "";
@@ -705,7 +815,7 @@ const inPage = (html) => `<div class="st-page">${html}</div>`;
 function drawPage() {
   const { screen, id, params } = page, from = params.get("from"), w = id && S.saved.find((x) => x.id === id);
   if (screen === "edit" && w && draft && draft.w.id === id) { morph($("screen"), inPage(editHtml(from))); return; }
-  $("screen").innerHTML = inPage(screen === "exercises" ? exercisesHtml() : screen === "exercise" ? historyHtml(params.get("key") || "", from, params.get("w"))
+  $("screen").innerHTML = inPage(screen === "exercises" ? exercisesHtml(tabOf(params.get("from") || "plan")) : screen === "exercise" ? historyHtml(params.get("key") || "", from, params.get("w"))
     : w ? savedHtml(w, from) : `${backTo(...TABS[tabOf(from)])}<p class="meta" style="font-size:15px">This workout isn’t in your log any more.</p>`);
 }
 
@@ -739,7 +849,9 @@ export function route(screen, rest, params) {
     if (!S.active || (what === "finish" && !C.doneCount(S.active))) { leaveTo(S.active ? "#/strength" : lastTab); return true; }
     at = what || "workout";
     if (at === "workout" && !wasAt) { cameFrom = inApp; if (inApp) putActive(C.run(S.active, Date.now())); }
-    shownSet = null;
+    // Back from adding or swapping an exercise, the list is where it was left.
+    if (wasAt === "workout" && at !== "workout" && $("st-scroll")) leftAt = $("st-scroll").scrollTop;
+    placed = false; swiped = null;
     if (at !== "add") swapOf = null;
     if (at === "finish") { feel = S.active.feel; unsaved = false; }
     if (at === "add") { query = ""; swapOf = params.get("swap"); if (swapOf && !S.active.exercises.some((e) => e.id === swapOf)) swapOf = null; }
@@ -748,17 +860,19 @@ export function route(screen, rest, params) {
     full.innerHTML = "";
     showFull(true);
     if (at === "add") full.innerHTML = addHtml(S.active, S.active.exercises.find((e) => e.id === swapOf));
+    if (at === "workout" && !wasAt) leftAt = null;
     paint();
     if (at === "add") full.focus();
   } else {
     at = null; inApp = true;
     showFull(false);
-    H.tabs(tabOf(what === "exercises" ? "plan" : params.get("from")));
+    H.tabs(tabOf(params.get("from") || (what === "exercises" ? "plan" : "")));
     page = { screen: what, id: id && decodeURIComponent(id), params };
     const w = page.id && S.saved.find((x) => x.id === page.id);
     draft = what === "edit" && w ? { w, title: w.title, minutes: String(Math.max(1, Math.round(w.clock / 60))) } : null;
     if (what === "edit" && w) $("screen").innerHTML = "";
     drawPage();
+    if (what === "workout" && w) askWatch(w.date);
     returnBar();
   }
   awake();
@@ -777,6 +891,7 @@ const toWorkout = () => (inApp || cameFrom != null ? history.back() : leaveTo("#
 const act = {
   start: () => { if (offered) begin(offered); },
   log: () => { closeSheet(); beginEmpty(); },
+  "add-sets": beginAdding,
   resume: () => { closeSheet(); if (S.active) begin(null); },
   repeat: ({ id }) => { const w = S.saved.find((x) => x.id === id); closeSheet(); if (w) begin(C.repeatOf(w)); },
   run: () => { closeSheet(); if (runBuilder) runBuilder(); },
@@ -834,6 +949,7 @@ const act = {
   "ex-rest-set": ({ n }) => { closeSheet(); change((w) => C.setExerciseRest(w, menuOf, n === "" ? null : Number(n))); },
   "ex-note": () => { inSheet(`${sheetHead(exName(menuEx()), { kicker: "Note", back: "ex-menu-back" })}<textarea class="field st-area" id="st-words" aria-label="Note for ${esc(menuEx().name)}" maxlength="300" placeholder="Slow on the way down">${esc(menuEx().note || "")}</textarea>${btn("Save note", "ex-note-save", "light")}`); $("st-words").focus(); },
   "ex-note-save": () => { const t = $("st-words").value; closeSheet(); change((w) => C.setNote(w, menuOf, t)); },
+  "del-set": ({ e, s }) => { swiped = null; change((w) => C.removeSet(w, e, s)); say("Set deleted"); },
   "less-set": () => { const e = menuEx(); closeSheet(); change((w) => C.removeSet(w, e.id, e.sets[e.sets.length - 1].id)); },
   "ex-remove": () => { closeSheet(); change((w) => C.removeExercise(w, menuOf)); },
   "ask-discard": () => { closeSheet(); if (S.active) askDiscard(); },
@@ -870,7 +986,8 @@ function reset() {
   clearTimeout(timer);
   Object.values(KEY).forEach((k) => H.store.drop(k));
   load();
-  at = null; page = null; draft = null; unsaved = false; cutOff = false;
+  at = null; page = null; draft = null; recorded = null; unsaved = false; cutOff = false;
+  recordings.clear();
   showFull(false);
   ticking();
   returnBar();
@@ -911,4 +1028,4 @@ export function start(core, host) {
   returnBar();
 }
 
-export const views = { today, session, card, settings, logged, loggedLine: (w) => C.loggedLine(w), savedHref, logLink, newWorkout, onlyHere, reset, syncNow, signedOut };
+export const views = { today, session, card, progressCard, settings, logged, loggedLine: (w) => C.loggedLine(w), savedHref, loggedHref, activity, logLink, newWorkout, onlyHere, reset, syncNow, signedOut };

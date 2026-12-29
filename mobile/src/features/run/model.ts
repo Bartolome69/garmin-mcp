@@ -172,6 +172,8 @@ export type RunDetail = {
   share_url?: string;
   share_text?: string;
   credit?: string;                    // "Garmin Forerunner 265"
+  /** Only with the Coach on: the coach's take on the run (garmin_mcp/run_take.py), when there is something to say. */
+  take?: string;
   /** Only with the server's Coach on: the question the run's Ask the coach starts. */
   coach?: { text: string; context: { activity_id: number; date?: string } };
 };
@@ -196,7 +198,7 @@ export type RunResponse = {
 export function numbersOf(res: RunResponse): unknown[] {
   const { detail, ...rest } = res;
   if (!detail) return [rest];
-  const { coach: _coach, ...numbers } = detail;
+  const { coach: _coach, take: _take, ...numbers } = detail;
   return [rest, numbers];
 }
 

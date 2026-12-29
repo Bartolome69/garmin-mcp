@@ -24,7 +24,7 @@ os.environ["GARMIN_MCP_SECRET"] = Fernet.generate_key().decode()
 
 from starlette.testclient import TestClient  # noqa: E402
 
-from garmin_mcp import app, native, store, strength_log  # noqa: E402
+from garmin_mcp import app, native, store, strength_log, strength_watch  # noqa: E402
 from garmin_mcp.server import mcp  # noqa: E402
 
 failures: list[str] = []
@@ -58,6 +58,23 @@ def refused(body: object) -> bool:
 
 
 def main() -> int:
+    paired = workout()
+    paired["exercises"][0]["superset"] = "s1"
+    check("a superset is kept, and a workout without one has none",
+          strength_log.clean(paired, "w1")["exercises"][0]["superset"] == "s1" and "superset" not in strength_log.clean(workout(), "w1")["exercises"][0])
+    # What a watch has of a session (strength_watch.py): a free activity is one unknown "set" in Garmin, as long as it all.
+    def lap(name: str | None, reps: int | None, kg: float | None = None, seconds: float = 40) -> dict:
+        return {"setType": "ACTIVE", "repetitionCount": reps, "weight": kg and kg * 1000, "duration": seconds,
+                "exercises": [{"category": name or "UNKNOWN", "name": name, "probability": 90}]}
+    check("a free activity has no sets", strength_watch.lifted({"exerciseSets": [lap(None, 8, seconds=2673)]}) == []
+          and strength_watch.lifted({"exerciseSets": []}) == [] and strength_watch.lifted(None) == [])
+    check("sets the watch couldn't name are still sets", strength_watch.lifted({"exerciseSets": [lap(None, 8), lap(None, 6)]})
+          == [{"exercise": "Unnamed exercise", "sets": [{"reps": 8}, {"reps": 6}]}])
+    check("named ones come with their weights", strength_watch.lifted({"exerciseSets": [lap("GOBLET_SQUAT", 10, 20), lap("PLANK", None, seconds=45)]})
+          == [{"exercise": "Goblet squat", "sets": [{"reps": 10, "kg": 20}]}, {"exercise": "Plank", "sets": [{"seconds": 45}]}])
+    seen = strength_watch.figures({"startTimeGMT": "2026-12-28 17:25:22", "duration": 2673.4, "averageHR": 93.0, "maxHR": 0})
+    check("its figures, and nothing where the watch had none", seen == {"started_at": 1798478722000, "seconds": 2673, "hr": 93, "max_hr": None, "calories": None}, seen)
+
     a, b = "person-a", "person-b"
 
     # Two devices of one person.

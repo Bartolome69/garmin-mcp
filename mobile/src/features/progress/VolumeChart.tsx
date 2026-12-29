@@ -13,7 +13,7 @@ import { useUnits } from '../../ui/useUnits';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AxisText, Bar, ChartFrame, chartTop, Gridlines, gridSteps } from '../../ui/chart';
 import { Text } from '../../ui/Text';
-import { km1, volumeSpoken, volumeTicks, volumeWeekText, weekStartLabel, type VolumeVM } from './model';
+import { km1, volumeKey, volumeSpoken, volumeTicks, volumeWeekText, weekStartLabel, type VolumeVM } from './model';
 
 const H = 164;
 const LANE = 24;      // room above the tallest bar for this week's planned km
@@ -110,12 +110,12 @@ export function VolumeChart({ v }: { v: VolumeVM }) {
 /** The one key under the chart: what the green band is (decoration for a screen reader: the chart's label says it). */
 export function VolumeLegend({ v }: { v: VolumeVM }) {
   const { colors } = useTheme();
-  if (!v.base || !v.build) return null;
-  const avg = v.base.weeks === 1 ? 'last week' : `${v.base.weeks}-week avg`;
+  const words = volumeKey(v);
+  if (!words) return null;
   return (
     <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <View style={{ width: 14, height: 10, borderRadius: 2, backgroundColor: colors.good, opacity: 0.45 }} />
-      <Text variant="t12" tone="text2" numeric>{`${Math.round(v.base.km)} km to ${Math.round(v.build)} km: ${avg} to a 10% build`}</Text>
+      <Text variant="t12" tone="text2" numeric>{words}</Text>
     </View>
   );
 }

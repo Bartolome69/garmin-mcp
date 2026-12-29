@@ -2,7 +2,7 @@
 // session's exercises (Today and the session screen), Progress's card, and the way in on a rest day.
 import { Pressable, View } from 'react-native';
 
-import { mmss } from '../../domain/format';
+import { dayDate, mmss } from '../../domain/format';
 import { layout } from '../../theme/calm';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, MIN_TOUCH } from '../../ui/Button';
@@ -15,47 +15,58 @@ import { Text } from '../../ui/Text';
 import { TextLink } from '../../ui/TextLink';
 import { lastOf, type StrengthCard as CardVM } from './history';
 import { loggedLine } from './logged';
-import { allSets, doneCount, elapsed, loadText, savedLine, schemeText, type PlannedExercise, type PlannedWorkout, type Workout } from './model';
+import { allSets, doneCount, elapsed, inGroups, loadText, planScheme, savedLine, type PlannedExercise, type PlannedWorkout, type Workout } from './model';
 import { ExerciseName, Figures, OpenRow } from './parts';
 import type { WeightUnit } from './weight';
 
-/** The planned exercises in Today's card: a name and "3 × 8 each". */
+/** The planned exercises in Today's card: a name and "3 × 8 each", a superset's joined by a line down their side. */
 export function PlannedLines({ exercises }: { exercises: PlannedExercise[] }) {
   const { colors } = useTheme();
   if (!exercises.length) return null;
   return (
-    <View testID="planned-lines" style={{ gap: 8, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12 }}>
-      {exercises.map((e, i) => (
-        <View key={i} accessible accessibilityLabel={`${e.name}, ${schemeText(e, e.sets, e.amount)}`} style={{ flexDirection: 'row', gap: 12 }}>
-          <Text variant="t15" own style={{ flex: 1 }}>{e.name}</Text>
-          <Text variant="t15" own numeric tone="text2" style={{ minWidth: 76 }}>{schemeText(e, e.sets, e.amount, true)}</Text>
+    <View testID="planned-lines" style={{ gap: 12, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 12 }}>
+      {inGroups(exercises).map((group, g) => (
+        <View key={g} style={{ gap: 6, ...(group.length > 1 ? { borderLeftWidth: 2, borderLeftColor: colors.button, paddingLeft: 10 } : null) }}>
+          {group.map((e, i) => (
+            <View key={i} accessible accessibilityLabel={`${group.length > 1 ? 'Superset, ' : ''}${e.name}, ${planScheme(e)}`} style={{ flexDirection: 'row', gap: 12 }}>
+              <Text variant="t15" own style={{ flex: 1 }}>{e.name}</Text>
+              <Text variant="t15" own numeric tone="text2" style={{ minWidth: 76 }}>{planScheme(e, true)}</Text>
+            </View>
+          ))}
         </View>
       ))}
     </View>
   );
 }
 
-/** The session screen's list (design WF01). */
+/** The session screen's list (design WF01). A superset's exercises sit under its name, with no line between them. */
 export function PlannedCard({ p, saved, unit }: { p: PlannedWorkout; saved: Workout[]; unit: WeightUnit }) {
   const { colors } = useTheme();
+  let n = 0;
   return (
     <Card testID="planned-exercises" style={{ paddingVertical: 2, gap: 0 }}>
-      {p.exercises.map((e, i) => {
-        const kg = lastOf(saved, e)?.sets[0]?.kg ?? e.kg;
-        const right = e.measure === 'time' ? 'Hold' : e.load === 'body' ? 'Bodyweight' : loadText(e, kg, unit);
-        return (
-          <View key={i} accessible accessibilityLabel={[`${i + 1}, ${e.name}`, e.equipment, schemeText(e, e.sets, e.amount), right, e.note].filter(Boolean).join(', ')}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
-            <View style={{ minWidth: 24, minHeight: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.sunken }}><Text variant="t12" mono numeric tone="muted" maxFontSizeMultiplier={1.3}>{String(i + 1)}</Text></View>
-            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <ExerciseName of={e} />
-              <Text variant="t12" own numeric tone="text2">{schemeText(e, e.sets, e.amount)}</Text>
-              {e.note ? <Text variant="t12" own tone="muted">{e.note}</Text> : null}
-            </View>
-            {right ? <Text variant="t15" own numeric tone="text2" style={{ flexShrink: 0, maxWidth: '45%', textAlign: 'right' }}>{right}</Text> : null}
-          </View>
-        );
-      })}
+      {inGroups(p.exercises).map((group, g) => (
+        <View key={g} style={{ borderTopWidth: g ? 1 : 0, borderTopColor: colors.line }}>
+          {group.length > 1 ? <Text variant="label" style={{ paddingTop: 12 }}>Superset</Text> : null}
+          {group.map((e) => {
+            const kg = lastOf(saved, e)?.sets[0]?.kg ?? e.kg;
+            const right = e.load === 'body' ? null : loadText(e, kg, unit);
+            n += 1;
+            return (
+              <View key={n} accessible accessibilityLabel={[`${n}, ${e.name}`, e.equipment, planScheme(e), right, e.note].filter(Boolean).join(', ')}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 }}>
+                <View style={{ minWidth: 24, minHeight: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.sunken }}><Text variant="t12" mono numeric tone="muted" maxFontSizeMultiplier={1.3}>{String(n)}</Text></View>
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <ExerciseName of={e} />
+                  <Text variant="t12" own numeric tone="text2">{planScheme(e)}</Text>
+                  {e.note ? <Text variant="t12" own tone="muted">{e.note}</Text> : null}
+                </View>
+                {right ? <Text variant="t15" own numeric tone="text2" style={{ flexShrink: 0, maxWidth: '45%', textAlign: 'right' }}>{right}</Text> : null}
+              </View>
+            );
+          })}
+        </View>
+      ))}
     </Card>
   );
 }
@@ -66,8 +77,8 @@ export function InProgressCard({ w, now, brand, onResume, onDiscard }: { w: Work
   return (
     <Card testID="strength-in-progress">
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 12 }}>
-        <Text variant="label">Workout in progress</Text>
-        <Text variant="t12" numeric tone="muted">{paused ? `Paused at ${mmss(elapsed(w, now))}` : mmss(elapsed(w, now))}</Text>
+        <Text variant="label">{w.past ? 'Adding your sets' : 'Workout in progress'}</Text>
+        <Text variant="t12" numeric tone="muted">{w.past ? dayDate(w.date) : paused ? `Paused at ${mmss(elapsed(w, now))}` : mmss(elapsed(w, now))}</Text>
       </View>
       <View style={{ gap: 6 }}>
         <TypeTag type="strength" />

@@ -19,9 +19,10 @@ import { Mark } from '../../ui/Status';
 import { Text } from '../../ui/Text';
 import type { FeelProps } from '../run/RunView';
 import { CoachTake } from './CoachNoteCard';
-import type { DoneToday } from './model';
+import type { DoneOther, DoneToday } from './model';
 
 export function doneLabel(done: DoneToday): string {
+  if (done.strength) return `Done today, ${done.time}. ${done.title}, ${done.summary}`;
   const status = done.status === 'on_target' ? 'on target' : `slightly off${done.note ? `, ${done.note}` : ''}`;
   return `Done today, ${done.time}. ${done.title}, ${done.summary}. ${status}`;
 }
@@ -51,10 +52,11 @@ function DoneWords({ done }: { done: DoneToday }) {
 export function DoneTodayCard({ done, onOpen, take = null }: { done: DoneToday; onOpen: () => void; take?: DoneTake | null }) {
   const { derived } = useTheme();
   const off = done.status === 'slightly_off';
-  if (!take) {
+  const hint = done.strength ? 'Opens the workout' : 'Opens the run';
+  if (!take || done.strength) {
     // Coach off: the row card as it always was.
     return (
-      <Card variant="row" testID="done-today" onPress={onOpen} label={doneLabel(done)} hint="Opens the run" icon={doneMark(off)}>
+      <Card variant="row" testID="done-today" onPress={onOpen} label={doneLabel(done)} hint={hint} icon={doneMark(off)}>
         <DoneWords done={done} />
       </Card>
     );
@@ -63,7 +65,7 @@ export function DoneTodayCard({ done, onOpen, take = null }: { done: DoneToday; 
   // the card reads as one run with a word from the coach rather than two sections.
   return (
     <Card testID="done-unit">
-      <Pressable testID="done-today" onPress={onOpen} accessibilityRole="button" accessibilityLabel={doneLabel(done)} accessibilityHint="Opens the run"
+      <Pressable testID="done-today" onPress={onOpen} accessibilityRole="button" accessibilityLabel={doneLabel(done)} accessibilityHint={hint}
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: TEXT_GAP, minHeight: MIN_TOUCH, borderRadius: layout.cardRadius - 4,
           margin: -6, padding: 6, backgroundColor: pressed ? derived.pressed : 'transparent' })}>
         {doneMark(off)}
@@ -71,6 +73,27 @@ export function DoneTodayCard({ done, onOpen, take = null }: { done: DoneToday; 
         <Icon name="chevronRight" size={16} tone="muted" />
       </Pressable>
       <CoachTake text={take.text} onAsk={take.onAsk} feel={take.feel ?? null} style={{ marginLeft: MARK + TEXT_GAP }} />
+    </Card>
+  );
+}
+
+/** A ride, a swim or strength that wasn't planned: the same card with no coach's words. Only strength has a page to open. */
+export function DoneOtherCard({ done, onOpen }: { done: DoneOther; onOpen?: () => void }) {
+  const line = [done.title, done.summary].filter(Boolean).join(' · ');
+  const label = `Done today${done.time ? `, ${done.time}` : ''}. ${line.replace(/ · /g, ', ')}`;
+  const words = (
+    <>
+      <Text variant="label" numeric>{['Done today', done.time].filter(Boolean).join(' · ')}</Text>
+      <Text variant="t15" weight="semibold" numeric>{line}</Text>
+    </>
+  );
+  if (done.sport === 'strength' && onOpen) return <Card variant="row" testID="done-other" onPress={onOpen} label={label} hint="Opens the workout" icon={doneMark(false)}>{words}</Card>;
+  return (
+    <Card testID="done-other">
+      <View accessible accessibilityLabel={label} style={{ flexDirection: 'row', alignItems: 'center', gap: TEXT_GAP }}>
+        {doneMark(false)}
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>{words}</View>
+      </View>
     </Card>
   );
 }

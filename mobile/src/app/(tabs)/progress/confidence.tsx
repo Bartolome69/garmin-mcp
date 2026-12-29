@@ -1,16 +1,17 @@
 // Goal confidence: the same screen as the web app's #/confidence, from GET /app/api/v1/confidence.
 import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
-import { getJson } from '../../../api/client';
+import { getJson, postJson } from '../../../api/client';
 import { kv } from '../../../db/kv';
 import { useDb } from '../../../db/DbContext';
 import { sampleData } from '../../../data/sample';
 import { useResource, type Cached, type ResourceStore } from '../../../data/resource';
 import { useFlags } from '../../../flags/FlagsProvider';
-import { ConfidenceView } from '../../../features/progress/ConfidenceView';
-import { sampleConfidence, type ConfidenceAnswer } from '../../../features/progress/confidence';
 import { goalQuestion } from '../../../features/connections/model';
+import { ConfidenceView } from '../../../features/progress/ConfidenceView';
+import { ConfidenceViewV1 } from '../../../features/progress/ConfidenceViewV1';
+import { sampleConfidence, type ConfidenceAnswer, type ConfidenceFeel } from '../../../features/progress/confidence';
 import { TodayEmpty } from '../../../features/today/TodayView';
 import { FailureBanner } from '../../../ui/StateViews';
 
@@ -28,13 +29,30 @@ export default function ConfidenceScreen() {
     save: (value) => kv(db).set(key, value),
   } : undefined, [db]);
   const r = useResource(source, store, undefined, { key, foreground: true });
-  if (!r.data) return <TodayEmpty error={r.error} failure={r.failure} provider={r.provider} what="goal confidence" testID="confidence" onRetry={r.refresh} />;
+  // A goal changed here answers with the whole screen again: drawn until a later read replaces it.
+  const [changed, setChanged] = useState<Cached<ConfidenceAnswer> | null>(null);
+  const onTarget = async (target: string) => {
+    const value = { data: await postJson<ConfidenceAnswer>('/app/api/v1/confidence/target', { target }), fetchedAt: Date.now() };
+    setChanged(value);
+    await store?.save(value).catch(() => {});
+  };
+  const answer = changed && changed.fetchedAt > (r.fetchedAt ?? 0) ? changed.data : r.data;
+  // Kept on the phone too, so the answer is still there when the screen is opened again without a signal.
+  const onFeel = async (said: string, why: string) => {
+    const { feel } = await postJson<{ feel: ConfidenceFeel }>('/app/api/v1/confidence/feel', { answer: said, why });
+    if (answer) await store?.save({ data: { ...answer, feel }, fetchedAt: Date.now() }).catch(() => {});
+    return feel;
+  };
+  if (!answer) return <TodayEmpty error={r.error} failure={r.failure} provider={r.provider} what="goal confidence" testID="confidence" onRetry={r.refresh} />;
+  const race = answer.race;
   return (
     <>
       <FailureBanner failure={r.failure} provider={r.provider} onSignedIn={r.refresh} />
-      <ConfidenceView answer={r.data} onSetTarget={() => (flags.coach_enabled
-        ? router.push({ pathname: '/coach', params: { draft: goalQuestion(r.data?.race ? { name: r.data.race.name, date: r.data.race.date, target: r.data.race.target } : null) } })
-        : router.push('/onboarding/goal?from=plan'))} />
+      {answer.version ? <ConfidenceView answer={answer} onTarget={onTarget} onFeel={onFeel} /> : (
+        <ConfidenceViewV1 answer={answer} onSetTarget={() => (flags.coach_enabled
+          ? router.push({ pathname: '/coach', params: { draft: goalQuestion(race ? { name: race.name, date: race.date, target: race.target } : null) } })
+          : router.push('/onboarding/goal?from=plan'))} />
+      )}
     </>
   );
 }

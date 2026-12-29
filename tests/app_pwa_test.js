@@ -68,7 +68,7 @@ async function open(browser, hash, o = {}) {
       if (key.startsWith("GET session/")) return r.fulfill({ json: { date: TODAY, kicker: "TODAY", name: "Easy 12 km", type: "easy", colour: "easy",
         km: 12, minutes: 70, segments: [], steps: [], schedule_id: 7, today: true, watch: { head: "On your watch", sub: "Synced" } } });
       if (key === "GET push") return r.fulfill({ json: { key: "BEl62iUYgUivxIkv69yViEuiBIa", pwa: o.flag !== false || undefined,
-        on_somewhere: false } });
+        on_somewhere: false, installed: o.installed || undefined } });
       if (key === "POST push") {
         const b = JSON.parse(r.request().postData() || "{}");
         return r.fulfill({ json: b.kind ? { ok: true, kinds: { today: true, plan: true, weekly: false }, message: "Weekly summary off." }
@@ -247,6 +247,25 @@ async function planTwice(p) {
     check("one tap switches weekly off, from here", p.posts.some((x) => x.key === "POST push" && x.body.kind === "weekly" && x.body.on === false && x.body.where === "landing")
       && (await p.page.textContent(".push-landing")).includes("Weekly summary off."), JSON.stringify(p.posts));
     await p.ctx.close();
+
+    console.log("\na chat's link opened in Safari by someone who uses the home-screen app (Dec 28)");
+    p = await open(browser, "/plan?source=chat&tool=create_workout", { ua: IPHONE, opens: 3, scale: 2, installed: true });
+    await p.page.waitForTimeout(1800);
+    const hint = await p.page.textContent("#home-hint").catch(() => "");
+    check("a small hint says to open the icon, and where a pairing code is", hint.includes("Use Daash on your home screen? Open the Daash icon there. "
+      + "If it asks you to sign in, get a pairing code here under You → Account → Home screen app."), hint);
+    check("the screen they opened is there under it, and no install sheet", (await p.page.textContent("#screen")).includes("Easy 12 km") && !(await p.page.$("#sheet .sheet")));
+    await p.page.screenshot({ path: path.join(SHOTS, "pwa-home-hint.png") });
+    await p.page.click("#home-hint button");
+    check("Got it closes it", !(await p.page.$("#home-hint")) && await p.page.evaluate(() => localStorage.getItem("daash.home_hint")) === "1");
+    check("no page threw an error", p.errors.length === 0, p.errors.join("; "));
+    await p.ctx.close();
+    for (const [why, hash, o] of [["closed before", "/plan?source=chat", { stored: { "daash.home_hint": "1" } }], ["not installed", "/plan?source=chat", { installed: false }],
+      ["not from a link", "/plan", {}], ["in the home-screen app", "/plan?source=chat", { standalone: true }]]) {
+      p = await open(browser, hash, { ua: IPHONE, opens: 3, installed: true, ...o });
+      check(`${why}: no hint`, !(await p.page.$("#home-hint")));
+      await p.ctx.close();
+    }
 
     console.log("\nwithout the flag");
     p = await open(browser, "/today", { opens: 1, flag: false });

@@ -16,13 +16,17 @@ import { ExerciseCard, STACK_AT } from './ExerciseCard';
 import { lastOf } from './history';
 import { Keypad } from './Keypad';
 import {
-  addSet, allSets, currentSet, doneCount, editSet, elapsed, endRest, isDone, nudgeRest, restLeft, tickSet, untickSet,
+  addSet, allSets, currentSet, doneCount, editSet, elapsed, endRest, isDone, nudgeRest, removeSet, restLeft, tickSet, untickSet,
   type StrengthExercise, type StrengthSet, type Workout,
 } from './model';
 import { Banner, useEdges } from './parts';
 import { RestBar } from './RestBar';
 import { useSecond } from './StrengthProvider';
+import { ADDING_NOTE } from './watch';
 import type { WeightUnit } from './weight';
+
+/** The rest bar's height, kept free under the list all the time, so a rest starting or ending moves nothing. */
+const REST_ROOM = 84;
 
 export type ActiveActions = {
   change: (f: (w: Workout) => Workout) => void;
@@ -86,22 +90,25 @@ export function ActiveView({ w, saved, unit, step, offline, unsaved, brand = tru
   const last = useMemo(() => new Map(w.exercises.map((e) => [e.id, lastOf(saved, e)])), [w.exercises, saved]);
   const { change } = actions;
 
+  // One set at a time has its Delete showing, and any other press puts it away.
+  const [open, setOpen] = useState<string | null>(null);
   const onTick = useCallback((e: StrengthExercise, s: StrengthSet) => {
+    setOpen(null);
     if (isDone(s)) { change((x) => untickSet(x, e.id, s.id)); return; }
     // A weight that was never given: asked for once, before the set is logged without one.
     if (e.load !== 'body' && s.kg == null) { setPad({ exerciseId: e.id, setId: s.id, field: 'weight', log: true }); return; }
     change((x) => tickSet(x, e.id, s.id, Date.now()));
   }, [change]);
-  const onEdit = useCallback((e: StrengthExercise, s: StrengthSet, field: Field) => setPad({ exerciseId: e.id, setId: s.id, field, log: false }), []);
+  const onEdit = useCallback((e: StrengthExercise, s: StrengthSet, field: Field) => { setOpen(null); setPad({ exerciseId: e.id, setId: s.id, field, log: false }); }, []);
+  const onDelete = useCallback((e: StrengthExercise, s: StrengthSet) => { setOpen(null); change((x) => removeSet(x, e.id, s.id)); }, [change]);
   const onAdd = useCallback((e: StrengthExercise) => change((x) => addSet(x, e.id)), [change]);
 
-  // The set to do next is kept clear of the header and the rest bar: when it changes, the list moves only if it has to.
+  // Where the list is, is the runner's: ticking a set or a rest ending never moves it. Only opening it part way through
+  // does, to the set to do next, and adding an exercise, to that.
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const at = useRef({ y: 0, height: 0, cards: new Map<string, number>(), rows: new Map<string, number>(), sets: new Map<string, { y: number; height: number }>() }).current;
   const [bar, setBar] = useState(0);
-  const barOver = w.rest ? bar : 0;
   const currentExercise = current?.exercise.id ?? null;
-  const drawn = useRef(false);
   // An exercise just added goes to the end of the list: it is brought into view, and the set to do next isn't until that changes.
   const known = useRef<Set<string> | null>(null);
   const [added, setAdded] = useState<string | null>(null);
@@ -120,21 +127,16 @@ export function ActiveView({ w, saved, unit, step, offline, unsaved, brand = tru
     }, 250);
     return () => clearTimeout(t);
   }, [added, at]);
-  const editing = pad != null;
   useEffect(() => {
-    if (!currentId || !currentExercise || editing) return undefined;
+    if (!currentId || !currentExercise) return undefined;
     const t = setTimeout(() => {
       const card = at.cards.get(currentExercise), rows = at.rows.get(currentExercise), set = at.sets.get(currentId);
       if (card == null || rows == null || !set || !at.height) return;
-      const top = card + rows + set.y, bottom = top + set.height;
-      const seen = at.height - barOver;
-      // Opened part way through: the exercise's name with its set, where both fit.
-      if (bottom + 12 > at.y + seen) scroll.current?.scrollTo({ y: Math.max(0, bottom + 12 - seen), animated: drawn.current });
-      else if (top - 12 < at.y) scroll.current?.scrollTo({ y: Math.max(0, card - 12), animated: drawn.current });
-      drawn.current = true;
+      const under = card + rows + set.y + set.height + 12 - (at.height - (w.rest ? REST_ROOM : 0));
+      if (under > at.y) scroll.current?.scrollTo({ y: under, animated: false });
     }, 60);
     return () => clearTimeout(t);
-  }, [currentId, currentExercise, barOver, editing, at]);
+  }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
   const measure = (map: Map<string, number>, id: string) => (ev: LayoutChangeEvent) => { map.set(id, ev.nativeEvent.layout.y); };
 
   const padded = pad ? w.exercises.find((e) => e.id === pad.exerciseId) : undefined;
@@ -144,20 +146,21 @@ export function ActiveView({ w, saved, unit, step, offline, unsaved, brand = tru
       <View style={{ flex: 1 }} importantForAccessibility={pad ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={!!pad}>
         <Header w={w} actions={actions} />
         <View style={{ flex: 1 }}>
-          <ScrollView ref={scroll} testID="workout-list" scrollEventThrottle={64} onScroll={(ev) => { at.y = ev.nativeEvent.contentOffset.y; }} onLayout={(ev) => { at.height = ev.nativeEvent.layout.height; }}
-            contentContainerStyle={{ ...READABLE, gap: 12, paddingHorizontal: layout.screenMargin, paddingTop: 12, paddingBottom: Math.max(24, edges.bottom + 16) + barOver }}>
+          <ScrollView ref={scroll} testID="workout-list" scrollEventThrottle={64} onScrollBeginDrag={() => setOpen(null)} onScroll={(ev) => { at.y = ev.nativeEvent.contentOffset.y; }} onLayout={(ev) => { at.height = ev.nativeEvent.layout.height; }}
+            contentContainerStyle={{ ...READABLE, gap: 12, paddingHorizontal: layout.screenMargin, paddingTop: 12, paddingBottom: Math.max(REST_ROOM, bar) + edges.bottom + 16 }}>
+            {w.past && w.exercises.length ? <Banner testID="workout-adding">{ADDING_NOTE}</Banner> : null}
             {offline ? <Banner testID="workout-offline" icon="cloudOff">Offline. Sets save on this phone and sync when you’re back online.</Banner> : null}
             {unsaved ? <Banner testID="workout-unsaved" icon="warning">This phone isn’t saving your sets. Free up some space and keep the app open.</Banner> : null}
-            {!saved.length && w.exercises.length ? <Banner testID="workout-first">{w.sessionId ? 'First workout. Sets and reps come from your plan. Add the weight you lift and it’s here next time.' : 'First workout. Add the weight you lift and it’s here next time.'}</Banner> : null}
+            {!w.past && !saved.length && w.exercises.length ? <Banner testID="workout-first">{w.sessionId ? 'First workout. Sets and reps come from your plan. Add the weight you lift and it’s here next time.' : 'First workout. Add the weight you lift and it’s here next time.'}</Banner> : null}
             {w.exercises.length ? null : (
               <View testID="workout-empty" style={{ gap: 4, paddingVertical: 24 }}>
                 <Text variant="t20" accessibilityRole="header">No exercises yet</Text>
-                <Text variant="t15" tone="muted">Add the first one, then tick each set as you do it.</Text>
+                <Text variant="t15" tone="muted">{w.past ? 'Your watch has the time. Add the first one here.' : 'Add the first one, then tick each set as you do it.'}</Text>
               </View>
             )}
             {w.exercises.map((e) => (
               <ExerciseCard key={e.id} w={w} e={e} last={last.get(e.id) ?? null} unit={unit} currentSetId={currentId} stacked={stacked}
-                editing={pad?.exerciseId === e.id ? pad : null} onTick={onTick} onEdit={onEdit} onAdd={onAdd} onMenu={(x) => actions.exercise(x.id)} onKit={(x) => actions.equipment(x.id)}
+                editing={pad?.exerciseId === e.id ? pad : null} onTick={onTick} onEdit={onEdit} onAdd={onAdd} onDelete={onDelete} open={e.sets.some((s) => s.id === open) ? open : null} onOpen={setOpen} onMenu={(x) => actions.exercise(x.id)} onKit={(x) => actions.equipment(x.id)}
                 onLayout={measure(at.cards, e.id)} onRows={measure(at.rows, e.id)} onRow={(id, ev) => { const { y, height } = ev.nativeEvent.layout; at.sets.set(id, { y, height }); }} />
             ))}
             <Button label="Add exercise" icon="add" onPress={actions.add} />
