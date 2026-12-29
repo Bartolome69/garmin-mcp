@@ -3418,7 +3418,8 @@ async def api_confidence(request: Request) -> Response:
     answer = await goal_confidence.payload(_today(request))
     if request.headers.get("x-daash-ahead") != "1":
         await store.store_async(goal_confidence.note_view, answer)
-    return _json(_sourced(_checked(answer)))
+    # The native apps get the whole answer; the web app's lock can't be walked round by asking here instead.
+    return _json(_sourced(await app_mod.confidence_for(request, _checked(answer))))
 
 
 @mcp.custom_route(V1 + "confidence/target", methods=["POST"])
@@ -3433,7 +3434,8 @@ async def api_confidence_target(request: Request) -> Response:
         return _json({"error": "Write a finish time."}, 400)
     await server_mod.one_screen()
     try:
-        return _json(_sourced(_checked(await goal_confidence.set_target((target or "")[:40], _today(request)))))
+        answer = _checked(await goal_confidence.set_target((target or "")[:40], _today(request)))
+        return _json(_sourced(await app_mod.confidence_for(request, answer, opened=False)))
     except coach_memory.NoteError as exc:
         return _json({"error": str(exc)}, 400)
 
@@ -3445,6 +3447,8 @@ async def api_confidence_feel(request: Request) -> Response:
     """The web app's confidence/feel: whether the estimate feels right, and why."""
     from . import confidence_feel, goal_confidence
 
+    if (stop := await app_mod.pro_gate(request, "confidence")) is not None:
+        return stop
     body = await _body(request)
     try:
         return _json(await goal_confidence.save_feel(body.get("answer"), body.get("why"), _today(request)))
@@ -3498,7 +3502,12 @@ async def api_plan_remove(request: Request) -> Response:
 @app_mod._safe
 @_typed
 async def api_watch_ops(request: Request) -> Response:
-    answer, status = await watch_op(await _body(request), _today(request))
+    body = await _body(request)
+    # The web app's workout builder only adds new workouts, which is free; anything else from it changes the plan.
+    if body.get("kind") != "add" or not str(body.get("session_id") or "").startswith("web-"):
+        if stopped := await app_mod.pro_gate(request, "plan_edit"):
+            return stopped
+    answer, status = await watch_op(body, _today(request))
     return _json({k: v for k, v in answer.items() if not k.startswith("_")}, status)
 
 
