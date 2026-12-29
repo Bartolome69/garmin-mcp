@@ -281,7 +281,7 @@ the crew's page link, or its invite code when the link is off.
 
 ## Desktop, 1024px and wider
 
-- A top bar replaces the tabs: the wordmark, Today, Plan, Crew and You, Ask
+- A top bar replaces the tabs: the wordmark, Today, Plan, Progress and You, Ask
   Claude (or ChatGPT) about this week, and your initial.
 - **Today** is last week, this week and next as a calendar, from the same
   `get_plan` answer (`calendar` on `/app/api/today`), with the phone's cards
@@ -294,6 +294,8 @@ the crew's page link, or its invite code when the link is off.
   the cross or Esc, and never leaves the calendar. A run shows planned and
   run beside the splits, open. An edit made in the panel shows on the
   calendar at once.
+- **Progress** is two columns: goal confidence, the plan, the tiles and weekly
+  volume on the left; fitness, strength, load and records on the right.
 - **Crew** is two columns: the matches and the invite on the left, the
   view-only calendar on the right with each person's initial and an AM, PM,
   EVE key.
@@ -327,6 +329,16 @@ the crew's page link, or its invite code when the link is off.
   can't happen.
 - Crew's grid places a Daash member's run at their usual time of day for
   weekdays or weekends; a run with no usual time fills all three slots.
+
+## Progress
+
+- `GET /app/api/progress` (web) and `GET /app/api/v1/progress` (native) are one answer, from `progress_screen.payload()`: the native
+  plan payload with its `progress` extras, and the last 12 weeks of runs. Summaries and laps already kept only: nothing new is
+  fetched run by run. A section with too little behind it is left out, and one that fails doesn't take the rest with it.
+- Every calculation, headline and spoken chart is the native app's (`mobile/src/features/progress`), bundled into `progress-core.js`
+  by `npm run progress:web` in `mobile/`. Run it after changing those files; CI fails when it is behind. `progress.js` only draws.
+- `tests/fixtures/progress_answers.json` holds the server's answers for four made-up runners, made by `scripts/progress_fixture.py`.
+- Crew has no tab: `#/crew` is a page of You.
 
 ## The strength logger (Dec 28)
 

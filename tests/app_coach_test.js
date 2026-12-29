@@ -108,7 +108,7 @@ async function open(browser, { chat, hash, device = "iPhone 13", answers = {} })
       const { ctx, page, seen, errors } = await open(browser, { chat: true, hash: `/run/${RUN.activity_id}?from=today`,
         answers: { [`run/${RUN.activity_id}`]: RUN } });
       const tabs = await page.$$eval("#tabs a", (as) => as.map((a) => a.textContent.trim()));
-      check("the tab is called Coach", tabs.join(",") === "Today,Plan,Crew,Coach,You", tabs);
+      check("the tab is called Coach", tabs.join(",") === "Today,Plan,Progress,Coach,You", tabs);
       const screen = await page.textContent("#screen");
       check("the run's Ask is Ask the coach, with no Ask Claude", (await page.textContent("[data-coach]")).trim() === "Ask the coach"
         && !screen.includes("Ask Claude"), screen.slice(-200));
@@ -345,7 +345,7 @@ async function open(browser, { chat, hash, device = "iPhone 13", answers = {} })
       // The server sends no coach without the pilot; even if an answer had one, the app shows Ask Claude.
       const { ctx, page, seen, errors } = await open(browser, { chat: false, hash: `/run/${RUN.activity_id}`, answers: { [`run/${RUN.activity_id}`]: RUN } });
       const tabs = await page.$$eval("#tabs a", (as) => as.map((a) => a.textContent.trim()));
-      check("four tabs, nothing about Coach or Chat", tabs.join(",") === "Today,Plan,Crew,You", tabs);
+      check("four tabs, nothing about Coach or Chat", tabs.join(",") === "Today,Plan,Progress,You", tabs);
       const screen = await page.textContent("#screen");
       check("the run still says Ask Claude about it, as a link", screen.includes("Ask Claude about it") && !screen.includes("Coach")
         && !(await page.$("[data-coach]")) && !(await page.$(".ask-open")), screen.slice(-200));

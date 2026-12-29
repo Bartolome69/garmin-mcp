@@ -1,0 +1,316 @@
+// Progress in the web app: how training is going, over weeks. Every number, headline and chart scale is worked out by the
+// native app's own model, in progress-core.js, which is made from its files (mobile/scripts/progress-web.js), so both apps
+// say the same; this file only draws them, in the same order as mobile/src/features/progress/ProgressView.tsx.
+//
+// app.js loads both the first time Progress is opened and calls start() with what it shares. Goal confidence is its own
+// answer (the confidence screen's), read beside this one.
+
+let C, H;
+let esc;
+/** What the runner has opened here, kept across redraws and forgotten when they leave: see open(). */
+let at = {};
+
+export function start(core, helpers) {
+  C = core; H = helpers; esc = H.esc;
+  document.addEventListener("click", clicked);
+  let was = window.innerWidth;
+  window.addEventListener("resize", () => { if (window.innerWidth !== was) { was = window.innerWidth; fit(); } });
+}
+
+/** A visit to the screen: nothing open, or (#/progress?open=easy|quality|long) every section open on that Fitness tab. */
+export function open(tab) {
+  const known = ["easy", "quality", "long"].includes(tab) ? tab : null;
+  at = { tab: known, kind: null, more: new Set(known ? ["volume", "fitness"] : []), week: null, records: false, recap: false };
+}
+
+/** A sentence the model wrote in km, in the runner's own unit. */
+const t = (text) => esc(C.unitText(String(text ?? "")));
+const units = () => C.setUnits(H.miles() ? "mi" : "km");
+
+/** The screen's model from the server's answer; an answer short of a part is read as one without it. */
+export function model(d) {
+  units();
+  return C.buildProgress({ plan: d.plan || null, runs: Array.isArray(d.runs) ? d.runs : [], missing: Array.isArray(d.missing) ? d.missing : [], today: d.today || H.today() });
+}
+export const seen = (vm, also) => C.sectionsSeen(vm, also);
+
+// -- the screen ---------------------------------------------------------------------------------------------------------
+
+/** goal: { answer, settled } from the confidence endpoint. strength: its card, or "". ask: the Coach's button for a question, or null. */
+export function view(d, vm, { goal, strength, ask, source }) {
+  const top = [
+    vm.problem ? `<div class="card pad" id="pg-problem" role="status"><span class="meta pg-body">${esc(vm.problem)}</span></div>` : "",
+    vm.empty && !strength ? `<div class="card pad" id="pg-empty"><span class="meta pg-body">${esc(C.EMPTY_WORDS)}</span></div>` : "",
+    goal.answer ? confidence(goal.answer) : goal.settled ? garminEstimate(vm) : `<div class="skeleton pg-wait" aria-hidden="true"></div>`,
+    vm.plan ? planStrip(vm.plan) : "",
+    vm.tiles.length ? `<section class="pg-tiles" aria-label="The last weeks in numbers">${vm.tiles.map(tile).join("")}</section>` : "",
+    vm.recap ? recap(vm.recap) : "",
+    vm.volume ? volume(vm.volume, ask) : "",
+  ];
+  const rest = [
+    vm.fitness ? fitness(vm.fitness, vm.first) : "",
+    strength,
+    vm.load ? load(vm.load) : "",
+    vm.records.length ? records(vm.records) : "",
+  ];
+  const head = `<header class="stack-tight">${vm.label ? `<span class="kicker">${esc(vm.label)}</span>` : ""}<h1 class="headline">Progress</h1>
+    <span class="credit">${esc(source)}</span>${vm.sync ? `<span class="meta">${esc(vm.sync)}</span>` : ""}</header>`;
+  // Two columns on a computer, when there is something for the second.
+  if (H.desktop() && rest.some(Boolean)) return `${head}<div class="desk-plan"><div class="stack pg-col">${top.join("")}</div><div class="stack pg-col">${rest.join("")}</div></div>`;
+  return head + top.join("") + rest.join("");
+}
+
+const kicker = (text) => `<h2 class="kicker pg-kicker">${esc(text)}</h2>`;
+/** The longer words under a card, behind one button. */
+const more = (key, label, html) => `<div class="pg-more"><button type="button" class="pg-toggle" data-pg="more" data-key="${key}" aria-expanded="${at.more.has(key)}">${esc(label)}<span class="pg-turn" aria-hidden="true">${H.ICON.down()}</span></button>
+    ${at.more.has(key) ? `<div class="stack-8 pg-detail" id="pg-more-${key}">${html}</div>` : ""}</div>`;
+const mark = `<span class="pg-bang" aria-hidden="true">!</span>`;
+const key = (items) => `<div class="legend" aria-hidden="true">${items.map(([shape, word]) => `<span><i class="pg-k ${shape}"></i>${t(word)}</span>`).join("")}</div>`;
+
+/** The words both of the server's versions of the answer have; one with a part missing draws what is there. */
+function confidence(a) {
+  const race = a.race ? [a.race.name, a.race.distance, a.race.target ? `Target ${a.race.target}` : null].filter(Boolean).join(" · ") : "";
+  const scored = a.state === "ok" && a.score_said;
+  return `<a class="card pad stack pg-goal" id="pg-goal" href="#/confidence?from=progress">
+    <span class="section-head"><span class="kicker">Goal confidence</span>${H.ICON.right(16, "var(--muted)")}</span>
+    ${race ? `<span class="meta">${esc(race)}</span>` : ""}
+    ${scored ? `<span class="conf-score"><span class="conf-n">${esc(a.score_said)}</span><span class="conf-band ${esc(a.band || "")}">${esc(a.band_said || "")}</span></span>`
+      : a.band_said || a.headline ? `<span class="conf-band">${esc(a.band_said || a.headline)}</span>` : ""}
+    ${a.estimate && a.estimate.said ? `<span class="pg-body">Daash estimate ${esc(a.estimate.said)}${a.estimate.range_said ? ` (${esc(a.estimate.range_said)})` : ""}</span>` : ""}
+    ${a.honest ? `<span class="meta">${esc(a.honest)}</span>` : ""}</a>`;
+}
+
+/** Garmin's own prediction, only when goal confidence has no answer. */
+function garminEstimate(vm) {
+  const g = vm.estimate;
+  if (!g || g.kind !== "garmin") return "";
+  return `<section class="card pad stack" id="pg-garmin">${kicker(vm.raceLabel)}${g.distance ? `<span class="meta">${esc(g.distance)}</span>` : ""}
+    <div class="pg-figs two"><div><span class="conf-est">${esc(g.value)}</span><span class="meta">Garmin’s estimate</span></div>
+      ${g.target ? `<div><span class="conf-est">${esc(g.target)}</span><span class="meta">Your target</span></div>` : ""}</div>
+    ${g.note ? `<span class="meta">${esc(g.note.charAt(0).toUpperCase() + g.note.slice(1))}</span>` : ""}</section>`;
+}
+
+function planStrip(p) {
+  return `<section class="card pad stack" id="pg-plan">${kicker("Your plan")}
+    <div class="stack-tight"><span class="strong">${esc(p.title)}</span>${p.next ? `<span class="meta">${esc(p.next)}</span>` : ""}</div>
+    ${chart("plan", p.spoken)}</section>`;
+}
+
+function tile(x) {
+  const f = C.tileFigures(x), unit = [f.of, f.unit].filter(Boolean).join(" ");
+  return `<div class="card pg-tile" id="pg-tile-${esc(x.key)}"><span class="sr-only">${t(x.spoken)}${x.diff ? `. ${esc(C.diffWords(x.diff, H.miles()))}` : ""}</span>
+    <div aria-hidden="true"><span class="meta">${esc(x.label)}</span>
+    <span class="pg-value ${x.tone === "warn" ? "warn" : ""}">${esc(f.value)}${unit ? ` <small>${esc(unit)}</small>` : ""}</span>
+    ${x.sub ? `<span class="meta">${t(x.sub)}</span>` : ""}
+    ${x.diff ? `<span class="meta">${esc(C.diffWords(x.diff, H.miles()))}</span>` : ""}
+    ${x.viz ? picture(x.viz) : ""}
+    ${x.note ? `<span class="pg-note ${esc(x.note.tone)}">${t(x.note.text)}</span>` : ""}</div></div>`;
+}
+
+/** A tile's small picture: decoration, its words say what it shows. */
+function picture(v) {
+  if (v.kind === "split") return `<span class="pg-split"><i class="bg-easy" style="flex:${v.easy}"></i><i class="bg-rec" style="flex:${v.mid}"></i><i class="bg-hard" style="flex:${v.hard}"></i></span>`;
+  if (v.kind === "bars") return `<span class="pg-bars">${v.bars.map((b) => `<i class="${esc(b.is)}" style="height:${Math.max(3, Math.round(b.h * 30))}px"></i>`).join("")}</span>`;
+  const w = 140, h = 28, lo = Math.min(...v.points), span = Math.max(...v.points) - lo || 1;
+  const pts = v.points.map((p, i) => [2 + (i * (w - 4)) / Math.max(1, v.points.length - 1), h - 3 - ((p - lo) / span) * (h - 6)]);
+  const [x, y] = pts[pts.length - 1], tone = v.tone === "good" ? "var(--easy)" : v.tone === "warn" ? "var(--hard)" : "var(--muted)";
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline points="${pts.map((p) => p.map((n) => n.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="${tone}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="${tone}"/></svg>`;
+}
+
+const recap = (r) => `<section class="pg-recap" id="pg-recap"><button type="button" class="pg-toggle" data-pg="recap" aria-expanded="${at.recap}">Month recap · ${esc(r.month)}<span class="pg-turn" aria-hidden="true">${H.ICON.down()}</span></button>
+    ${at.recap ? `<p class="pg-body" id="pg-recap-text">${t(r.text)}</p>` : ""}</section>`;
+
+// -- weekly volume ------------------------------------------------------------------------------------------------------
+
+function volume(v, ask) {
+  const stats = C.volumeStats(v), band = C.volumeKey(v), hits = v.hits && C.hitWords(v.hits);
+  const picked = v.weeks.find((w) => w.start === at.week);
+  const asked = v.line && v.line.warn && ask ? ask("This week's plan is a big step up on what I ran lately. Should I trim it?") : "";
+  return `<section class="card pad stack pg-card" id="pg-volume">${kicker("Weekly volume")}
+    ${stats.length ? `<div class="pg-figs"><span class="sr-only">${t(v.headline)}</span>${stats.map((s) => `<div aria-hidden="true"><span class="meta">${esc(s.label)}</span><span class="st-fig ${s.warn ? "warn" : ""}">${t(s.value)}</span><span class="meta">${t(s.sub)}</span></div>`).join("")}</div>`
+      : `<span class="pg-say">${t(v.headline)}</span>`}
+    <span class="${picked ? "pg-body" : "meta"} pg-read" id="pg-volume-read" aria-hidden="true">${picked ? esc(C.volumeWeekText(picked)) : `${H.desktop() ? "Click" : "Tap"} a bar to see that week`}</span>
+    ${chart("volume", C.volumeSpoken(v))}
+    ${band ? key([["base", band]]) : ""}
+    ${v.line ? `<div class="pg-line" id="pg-volume-line">${v.line.warn ? mark : ""}<span class="grow"><span class="pg-body">${t(v.line.text)}</span>${asked}</span></div>` : ""}
+    ${v.warning ? `<div class="pg-line" id="pg-warning">${mark}<span class="grow pg-body">${t(v.warning)}</span></div>` : ""}
+    ${hits ? `<div class="pg-hits"><span class="sr-only">${esc(hits.spoken)}</span><span class="meta" aria-hidden="true">Plan reached</span><span class="pg-dots" aria-hidden="true">${v.hits.marks.map((ok) => `<i class="${ok ? "on" : ""}"></i>`).join("")}<span class="pg-body">${esc(hits.text)}</span></span></div>` : ""}
+    ${more("volume", "What this shows", `<span class="meta">${t(C.volumeNote(v))}</span>`)}</section>`;
+}
+
+// -- fitness ------------------------------------------------------------------------------------------------------------
+
+/** The Fitness tab on screen, and the reps on it. */
+function chosen(f) {
+  const tabs = C.fitnessTabs(f), tab = tabs.includes(at.tab) ? at.tab : tabs[0];
+  const kinds = f.quality ? f.quality.kinds : [];
+  return { tabs, tab, kinds, kind: kinds.find((k) => k.key === at.kind) || kinds[0] };
+}
+
+function fitness(f, first) {
+  const { tabs, tab, kinds, kind } = chosen(f);
+  const words = Object.fromEntries(C.FITNESS_TABS.map((x) => [x.key, x.label]));
+  const nav = tabs.length > 1 ? `<div class="segmented pg-seg" role="group" aria-label="Fitness" style="grid-template-columns:repeat(${tabs.length},1fr)">${tabs.map((k) => `<button type="button" class="${k === tab ? "on" : ""}" aria-pressed="${k === tab}" data-pg="tab" data-key="${k}">${esc(words[k])}</button>`).join("")}</div>` : "";
+  let body = "", detail = "";
+  if (tab === "easy") {
+    const share = f.easy.easyShare;
+    body = `<span class="pg-say">${t(C.easyHeadline(f.easy, first))}</span>${chart("easy", C.easySpoken(f.easy))}
+      ${share != null ? `<span class="pg-line pg-body"><span class="${share >= C.EASY_SHARE_TARGET ? "pg-tick" : "pg-bang"}" aria-hidden="true">${share >= C.EASY_SHARE_TARGET ? H.ICON.check(10) : "!"}</span><span>Easy days actually easy: ${Math.round(share)}% this week</span></span>${chart("share", C.easyShareSpoken(share))}` : ""}`;
+  } else if (tab === "quality") {
+    body = `<span class="pg-say">${t(C.qualityHeadline(kind))}</span>
+      ${kinds.length > 1 ? `<div class="pg-chips" role="group" aria-label="Kind of reps">${kinds.map((k) => `<button type="button" class="pg-chip ${k === kind ? "on" : ""}" aria-pressed="${k === kind}" data-pg="kind" data-key="${esc(k.key)}">${esc(k.label)}</button>`).join("")}</div>` : ""}
+      ${chart("quality", C.qualitySpoken(kind))}${key([["dot", "Rep pace"], ["ring", "Rep heart rate"]])}`;
+    detail = `<span class="meta">${esc(C.QUALITY_NOTE)}</span>`;
+  } else {
+    const l = f.long, rows = l.drift || [], drift = C.driftLine(rows);
+    body = `<span class="pg-say">${t(C.longHeadline(l))}</span>${chart("long", C.longSpoken(l))}
+      ${drift ? `<span class="pg-body" id="pg-drift">${esc(drift)}</span>` : ""}
+      ${key([["done", "Longest run"], ...(l.weeks.some((w) => w.plannedKm != null) ? [["plan", "Planned"]] : []), ...(l.peak ? [["band", `Peak ${C.peakKmWords(l.peak)}`]] : [])])}`;
+    if (rows.length) detail = `${rows.map((r) => `<span class="pg-row"><span class="meta">${esc(C.shortDate(r.date))}</span><span class="grow">${t(`${r.km} km`)}</span><span class="strong">${r.bpm >= 0 ? "+" : "−"}${Math.abs(r.bpm)} bpm</span></span>`).join("")}<span class="meta">${esc(C.DRIFT_NOTE)}</span>`;
+  }
+  return `<section class="card pad stack pg-card" id="pg-fitness">${kicker("Fitness")}${nav}${body}${detail ? more("fitness", tab === "long" ? "Heart rate drift, run by run" : "What this shows", detail) : ""}</section>`;
+}
+
+// -- training load and records ------------------------------------------------------------------------------------------
+
+function load(l) {
+  const has = (state) => l.weeks.some((w) => w.state === state && w.load > 0);
+  return `<section class="card pad stack pg-card" id="pg-load">${kicker("Training load")}<span class="pg-body">${esc(l.headline)}</span>
+    ${chart("load", l.spoken)}${key([["done", "Run"], ...(has("current") ? [["now", "This week"]] : []), ...(has("planned") ? [["plan", "Planned"]] : []), ["band", "Band"]])}
+    <span class="meta">${esc(C.LOAD_NOTE)}</span></section>`;
+}
+
+const SHOWN = 3;
+function records(rows) {
+  const extra = rows.length > SHOWN;
+  return `<section class="card pad stack" id="pg-records"><div class="section-head">${kicker(C.RECORDS_TITLE)}${extra ? `<button type="button" class="pg-toggle small" data-pg="records" aria-expanded="${at.records}">${at.records ? "Show fewer" : `See all ${rows.length}`}</button>` : ""}</div>
+    <div>${(at.records ? rows : rows.slice(0, SHOWN)).map((r) => `<div class="pg-record"><span class="grow"><span class="strong">${esc(r.title)}</span><span class="meta">${esc(C.recordWhen(r))}</span></span><span class="strong">${t(r.value)}</span></div>`).join("")}</div></section>`;
+}
+
+// -- charts -------------------------------------------------------------------------------------------------------------
+// Drawn at the width they have, so their words stay one size. Each is one image, named by a sentence with its numbers.
+
+const chart = (name, spoken) => `<div class="pg-chart" data-chart="${name}" role="img" aria-label="${t(spoken)}"></div>`;
+let now = null;     // the model last put on screen, for a change of width
+
+/** After view() is on the page: its charts. */
+export function draw(vm) { now = vm; fit(); }
+function fit() {
+  if (!now) return;
+  units();
+  document.querySelectorAll("#screen .pg-chart").forEach((el) => {
+    const w = Math.floor(el.clientWidth);
+    if (w > 0) el.innerHTML = CHARTS[el.dataset.chart](w, now);
+  });
+}
+
+const n1 = (n) => Math.round(n * 10) / 10;
+const frame = (w, h, body) => `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${body}</svg>`;
+const text = (x, y, words, anchor = "middle", cls = "") => `<text x="${n1(x)}" y="${n1(y)}" text-anchor="${anchor}" class="${cls}">${esc(words)}</text>`;
+const rect = (x, y, w, h, cls, r = 2) => `<rect x="${n1(x)}" y="${n1(y)}" width="${n1(Math.max(0, w))}" height="${n1(Math.max(0, h))}" rx="${r}" class="${cls}"/>`;
+const rule = (y, x0, x1) => `<line x1="${n1(x0)}" x2="${n1(x1)}" y1="${n1(y)}" y2="${n1(y)}" class="pg-rule"/>`;
+const dot = (x, y, cls, r = 4) => `<circle cx="${n1(x)}" cy="${n1(y)}" r="${r}" class="${cls}"/>`;
+const pace = (s) => C.mmss(C.paceSeconds(s));
+/** An outlined bar, its line inside its own width. */
+const hollow = (x, y, w, h, cls = "pg-plan") => rect(x + 0.75, y + 0.75, w - 1.5, h - 1.5, cls);
+
+const CHARTS = {
+  plan(w, { plan: p }) {
+    const slot = w / p.weeks, top = 10, h = 22;
+    const segments = p.segments.map((s) => {
+      const x = (s.from - 1) * slot, sw = (s.to - s.from + 1) * slot, label = C.stripLabel(s.label, sw);
+      return rect(x, top, sw - 1, h, s.index % 2 ? "pg-band" : "pg-line-fill", 0) + (label ? text(x + (sw - 1) / 2, top + 15, label, "middle", "pg-on") : "");
+    }).join("");
+    return frame(w, top + h, segments + (p.current > 0 ? rect(Math.max(0, Math.min(w - 2, (p.current - 0.5) * slot - 1)), 0, 2, 14, "pg-done", 0) : ""));
+  },
+  volume(w, { volume: v }) {
+    const H0 = 170, lane = 24, base = H0 - 22, left = 26, per = C.perUnit();
+    const max = Math.max(...v.weeks.map((x) => (x.current ? Math.max(x.done, x.planned || 0) : x.done)), v.build || 0, 1) / per, top = C.chartTop(max);
+    const yu = (n) => base - (n / top) * (base - lane - 4), y = (km) => yu(km / per);
+    const slot = (w - left) / v.weeks.length, bar = Math.min(26, slot * 0.68), cx = (i) => left + i * slot + slot / 2, last = v.weeks.length - 1;
+    const steps = C.gridSteps(max);
+    let out = steps.map((g) => rule(yu(g), left, w) + text(0, yu(g) + 4, String(g), "start")).join("");
+    if (v.base && v.build) out += `<rect x="${left}" y="${n1(y(v.build))}" width="${n1(w - left)}" height="${n1(y(v.base.km) - y(v.build))}" class="pg-base"/><line x1="${left}" x2="${w}" y1="${n1(y(v.base.km))}" y2="${n1(y(v.base.km))}" class="pg-base-line"/>`;
+    const any = v.weeks.some((x) => x.start === at.week);
+    out += v.weeks.map((x, i) => {
+      const on = x.start === at.week, bx = cx(i) - bar / 2;
+      const big = v.thisWeek && v.thisWeek.tone === "big";
+      const drawn = x.current && x.planned != null
+        ? hollow(bx, y(x.planned), bar, base - y(x.planned), `pg-dash ${big ? "warn" : ""}`) + text(cx(i), y(x.planned) - 6, C.km1(C.distance(x.planned)), "middle", big ? "warn" : "")
+        : x.done > 0 ? rect(bx, y(x.done), bar, base - y(x.done), x.current ? "pg-now" : "pg-done") : "";
+      return `<g ${any && !on ? 'opacity="0.35"' : ""}>${on ? rect(left + i * slot + 1, lane, slot - 2, base - lane, "pg-band", 0) : ""}${drawn}</g>`;
+    }).join("");
+    const ends = v.weeks[last].current;
+    out += C.volumeTicks(v.weeks).filter((i) => !(ends && i !== last && last - i < 4))
+      .map((i) => text(i === last && i > 0 ? w : i === 0 ? left : cx(i), H0 - 4, i === last && ends ? "This week" : C.weekStartLabel(v.weeks[i].start), i === last && i > 0 ? "end" : i === 0 ? "start" : "middle")).join("");
+    return frame(w, H0, out);
+  },
+  easy(w, { fitness: f }) {
+    const e = f.easy, paces = e.points.map((p) => p.paceSeconds), [lo, hi] = C.paceGrid(paces), along = C.alongDates(e.points);
+    const h = 116, x = (i) => 40 + along[i] * (w - 48), y = (s) => 14 + ((s - lo) / (hi - lo)) * 64, last = paces.length - 1;
+    return frame(w, h, [lo, hi].map((s) => rule(y(s), 40, w) + text(0, y(s) + 4, pace(s), "start")).join("")
+      + `<polyline points="${paces.map((p, i) => `${n1(x(i))},${n1(y(p))}`).join(" ")}" class="pg-path"/>${dot(x(last), y(paces[last]), "pg-now", 5)}`
+      + text(40, h - 4, C.shortDate(e.points[0].date), "start") + text(w, h - 4, C.lastWeekLabel(e.points[last].date, H.today()), "end"));
+  },
+  share(w, { fitness: f }) {
+    const n = Math.max(0, Math.min(100, f.easy.easyShare || 0)), x = (C.EASY_SHARE_TARGET / 100) * w;
+    return frame(w, 44, rect(0, 24, w, 10, "pg-line-fill", 5) + rect(0, 24, (n / 100) * w, 10, "pg-done", 5)
+      + `<line x1="${n1(x)}" x2="${n1(x)}" y1="18" y2="40" class="pg-target"/>` + text(x, 12, `${C.EASY_SHARE_TARGET}% target`));
+  },
+  quality(w, { fitness: f }) {
+    const { kind } = chosen(f), paces = kind.points.map((p) => p.paceSeconds), hrs = kind.points.map((p) => p.hr), along = C.alongDates(kind.points);
+    const [plo, phi] = C.paceGrid(paces), [hlo, hhi] = C.hrGrid(hrs), h = 172;
+    const x = (i) => 48 + along[i] * (w - 56), py = (s) => 24 + ((s - plo) / (phi - plo)) * 36, hy = (b) => 98 + ((hhi - b) / (hhi - hlo)) * 36;
+    return frame(w, h, text(40, 10, `Rep pace ${C.paceUnit()}`, "start") + [plo, phi].map((s) => rule(py(s), 40, w) + text(0, py(s) + 4, pace(s), "start")).join("") + paces.map((p, i) => dot(x(i), py(p), "pg-done")).join("")
+      + text(40, 84, "Rep heart rate, bpm", "start") + [hhi, hlo].map((b) => rule(hy(b), 40, w) + text(0, hy(b) + 4, String(b), "start")).join("") + hrs.map((b, i) => dot(x(i), hy(b), "pg-ring", 3.5)).join("")
+      + text(48, h - 4, C.shortDate(kind.points[0].date), "start") + text(w, h - 4, C.shortDate(kind.points[kind.points.length - 1].date), "end"));
+  },
+  long(w, { fitness: f }) {
+    const l = f.long, per = C.perUnit(), max = Math.max(...l.weeks.map((x) => Math.max(x.km || 0, x.plannedKm || 0)), l.peak ? l.peak.high : 0, 1) / per, top = C.chartTop(max);
+    const h = 136, base = h - 20, yu = (n) => base - (n / top) * (base - 18), y = (km) => yu(km / per);
+    const slot = (w - 24) / l.weeks.length, bar = Math.max(3, Math.min(18, slot * 0.6)), cx = (n) => 24 + (n - 1) * slot + slot / 2;
+    let out = l.peak ? rect(cx(l.peak.from) - slot / 2, y(l.peak.high), (l.peak.to - l.peak.from + 1) * slot, Math.max(3, y(l.peak.low) - y(l.peak.high)), "pg-band", 0) + text(w, 10, C.unitText(`peak ${C.peakKmWords(l.peak)}`), "end") : "";
+    out += C.gridSteps(max).map((g) => rule(yu(g), 24, w) + text(0, yu(g) + 4, String(g), "start")).join("");
+    out += l.weeks.map((x) => (x.km != null ? rect(cx(x.n) - bar / 2, y(x.km), bar, base - y(x.km), "pg-done")
+      : x.plannedKm != null ? hollow(cx(x.n) - bar / 2, y(x.plannedKm), bar, base - y(x.plannedKm)) : "")).join("");
+    out += C.longTicks(l).map((k) => (l.byDate && k.n === 1 ? text(24, h - 4, k.label, "start") : k.n === l.weeks.length ? text(w, h - 4, k.label, "end") : text(cx(k.n), h - 4, k.label))).join("");
+    return frame(w, h, out);
+  },
+  load(w, { load: l }) {
+    const h = 146, base = h - 22, left = 30, max = Math.max(...l.weeks.map((x) => Math.max(x.load, x.high || 0)), 1), top = C.chartTop(max), last = l.weeks.length - 1;
+    const y = (n) => base - (n / top) * (base - 8), slot = (w - left) / l.weeks.length, bar = Math.min(22, slot * 0.6), cx = (i) => left + i * slot + slot / 2;
+    let out = C.gridSteps(max).map((g) => rule(y(g), left, w) + text(0, y(g) + 4, String(g), "start")).join("");
+    out += l.weeks.map((x, i) => (x.low != null && x.high != null ? rect(cx(i) - slot * 0.45, y(x.high), slot * 0.9, Math.max(1, y(x.low) - y(x.high)), "pg-band", 0) : "")
+      + (x.load > 0 ? (x.state === "planned" ? hollow(cx(i) - bar / 2, y(x.load), bar, base - y(x.load)) : rect(cx(i) - bar / 2, y(x.load), bar, base - y(x.load), x.state === "current" ? "pg-now" : "pg-done")) : "")).join("");
+    out += [...new Set([0, Math.floor(last / 2), last])].map((i) => text(i === last && i > 0 ? w : i === 0 ? left : cx(i), h - 4, C.weekStartLabel(l.weeks[i].starts), i === last && i > 0 ? "end" : i === 0 ? "start" : "middle")).join("");
+    return frame(w, h, out);
+  },
+};
+
+// -- taps ---------------------------------------------------------------------------------------------------------------
+
+function clicked(e) {
+  const el = e.target.closest && e.target.closest("#screen [data-pg]");
+  if (el) {
+    const { pg, key: k } = el.dataset;
+    if (pg === "tab") { at.tab = k; H.track("progress_seen", { action: "fitness_tab", tab: k }); }
+    else if (pg === "kind") at.kind = k;
+    else if (pg === "more") { if (at.more.has(k)) at.more.delete(k); else at.more.add(k); }
+    else at[pg] = !at[pg];
+    return redraw(`[data-pg="${pg}"]${k ? `[data-key="${CSS.escape(k)}"]` : ""}`);
+  }
+  // A week of the volume chart: anywhere in its column, so a thin bar is as easy to hit as a wide one.
+  const bars = e.target.closest && e.target.closest('#screen .pg-chart[data-chart="volume"]');
+  if (!bars || !now || !now.volume) return undefined;
+  const box = bars.getBoundingClientRect(), weeks = now.volume.weeks;
+  const week = weeks[Math.floor((e.clientX - box.left - 26) / ((Math.floor(bars.clientWidth) - 26) / weeks.length))];
+  if (!week) return undefined;
+  at.week = at.week === week.start ? null : week.start;
+  return redraw();
+}
+/** Drawn again from the same answer, with the keyboard still on the button that was pressed. */
+function redraw(focus) {
+  H.repaint();
+  const el = focus && document.querySelector(`#screen ${focus}`);
+  if (el) el.focus({ preventScroll: true });
+}

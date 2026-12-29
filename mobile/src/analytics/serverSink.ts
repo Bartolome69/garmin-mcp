@@ -37,6 +37,10 @@ const BUILD_FROM = ['today', 'plan', 'change', 'coach', 'race', 'direct'] as con
 const DISTANCES = ['5k', '10k', 'half', 'marathon', 'ultra', 'other'] as const;
 // What an event may say besides: sent when it is a known word, left out when it isn't.
 const EXTRA: Partial<Record<EventName, Record<string, Rule>>> = {
+  progress_seen: {
+    tab: ['easy', 'quality', 'long'], has_confidence: 'boolean', has_estimate: 'boolean', has_plan: 'boolean', has_tiles: 'boolean', has_recap: 'boolean',
+    has_volume: 'boolean', has_fitness: 'boolean', has_strength: 'boolean', has_training: 'boolean', has_records: 'boolean',
+  },
   build_step: {
     days: 'small', races: 'small', style: ['steady', 'balanced', 'faster', 'pick'], amount: ['keep', 'build', 'more'], gentle: YES_NO, open: YES_NO, typed: YES_NO,
     level: ['new', 'regular', 'exp'], dist: DISTANCES, goal: ['time', 'no time', 'faster', 'base', 'fit'], verdict: ['realistic', 'stretch', 'ambitious'],
@@ -52,6 +56,7 @@ const ALLOWED: Partial<Record<EventName, Record<string, Rule>>> = {
   race_result_viewed: { beat_goal: 'boolean', has_goal: 'boolean' },
   you_row_tapped: { row: YOU_ROWS },
   run_purpose_seen: { kind: RUN_PURPOSES },
+  progress_seen: { action: ['shown', 'fitness_tab'] },
   native_first_open: { platform: ['ios', 'android'] },
   native_signin_started: {},
   native_signin_result: { result: ['ok', 'cancel', 'error'] },

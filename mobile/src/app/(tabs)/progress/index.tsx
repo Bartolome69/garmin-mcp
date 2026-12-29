@@ -1,9 +1,10 @@
-// Progress: the plan payload and the runs list, cached on the device (offline first), worked out into
+// Progress: the server's one Progress answer (features/progress/source.ts), cached on the device (offline first), worked out into
 // the screen by buildProgress (features/progress/model.ts). `?open=easy|quality|long` opens every section
 // with that Fitness tab chosen (a deep link; the design's "-open" boards).
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { track } from '../../../analytics/analytics';
 import { getJson } from '../../../api/client';
 import { sampleData } from '../../../data/sample';
 import { sampleConfidence, type ConfidenceAnswer } from '../../../features/progress/confidence';
@@ -15,9 +16,9 @@ import { localToday } from '../../../data/today';
 import { useResource, type Cached, type ResourceStore } from '../../../data/resource';
 import { useFlags } from '../../../flags/FlagsProvider';
 import { trimWeek } from '../../../features/plan/model';
-import { buildProgress } from '../../../features/progress/model';
+import { buildProgress, sectionsSeen } from '../../../features/progress/model';
 import { ProgressView, type ProgressOpen } from '../../../features/progress/ProgressView';
-import { progressSource, type ProgressData } from '../../../features/progress/source';
+import { progressData, progressSource, type ProgressData } from '../../../features/progress/source';
 import { TodayEmpty } from '../../../features/today/TodayView';
 import { StrengthProgressCard } from '../../../features/strength/cards';
 import { strengthCard } from '../../../features/strength/history';
@@ -38,24 +39,40 @@ export default function ProgressScreen() {
   const key = `progress:${coach ? 'coach' : 'plain'}`;
   const source = useMemo(() => progressSource(coach), [coach]);
   const store = useMemo<ResourceStore<ProgressData> | undefined>(() => db ? {
-    load: () => kv(db).get<Cached<ProgressData>>(key),
+    load: async () => {
+      const kept = await kv(db).get<Cached<ProgressData>>(key);
+      return kept ? { ...kept, data: progressData(kept.data) } : kept;
+    },
     save: (value) => kv(db).set(key, value),
   } : undefined, [db, key]);
   const r = useResource(source, store, undefined, { key, foreground: true });
-  const vm = useMemo(() => (r.data ? buildProgress({ plan: r.data.plan, runs: r.data.runs, today: localToday() }) : null), [r.data]);
+  const vm = useMemo(() => (r.data ? buildProgress({ plan: r.data.plan, runs: r.data.runs, missing: r.data.missing, today: localToday() }) : null), [r.data]);
   const [confidence, setConfidence] = useState<ConfidenceAnswer | null>(() => (sampleData() ? sampleConfidence() : null));
+  const [asked, setAsked] = useState(sampleData());
   useEffect(() => {
     let live = true;
     const load = sampleData()
       ? Promise.resolve(sampleConfidence())
-      : getJson<ConfidenceAnswer>('/app/api/v1/confidence');
-    load.then((answer) => { if (live) setConfidence(answer); }).catch(() => { if (live) setConfidence(null); });
+      // The header says this is for the summary here, not the confidence screen being opened.
+      : getJson<ConfidenceAnswer>('/app/api/v1/confidence', { headers: { 'x-daash-ahead': '1' } });
+    load.then((answer) => { if (live) setConfidence(answer); }).catch(() => { if (live) setConfidence(null); }).finally(() => { if (live) setAsked(true); });
     return () => { live = false; };
   }, [r.fetchedAt]);
 
   // Strength is from this phone's own workouts, with the plan's sessions they were for.
   const { saved, unit } = useStrength();
   const strength = useMemo(() => strengthCard(saved, r.data?.plan ? withLogged(r.data.plan, saved) : null, localToday(), unit), [saved, r.data, unit]);
+
+  // progress_seen: once each time the tab is opened, when what it draws is known (goal confidence answered, or didn't).
+  // Tabs are made before anyone opens them, so only a screen in front counts.
+  const focused = useIsFocused();
+  const counted = useRef(false);
+  useEffect(() => {
+    if (!focused) { counted.current = false; return; }
+    if (counted.current || !vm || !asked) return;
+    counted.current = true;
+    track('progress_seen', { action: 'shown', ...sectionsSeen(vm, { confidence: !!confidence, strength: !!strength }) });
+  }, [focused, vm, asked, confidence, strength]);
 
   if (!vm) return <TodayEmpty error={r.error} failure={r.failure} provider={r.provider} what="your progress" testID="progress" onRetry={r.refresh} />;
   const open = (OPEN.includes(params.open ?? '') ? params.open : null) as ProgressOpen;
@@ -65,6 +82,7 @@ export default function ProgressScreen() {
       <ProgressView vm={vm} open={open} confidence={confidence} strength={strength ? <StrengthProgressCard vm={strength} onExercises={() => router.push('/progress/exercises')}
         onOpen={(id) => router.push({ pathname: '/progress/strength/[id]', params: { id } })} /> : null} actions={{
         openConfidence: () => router.push('/progress/confidence'),
+        fitnessTab: (tab) => track('progress_seen', { action: 'fitness_tab', tab }),
         shareRecap: (message) => { Share.share({ message }).catch(() => {}); },
         askWeek: flags.coach_enabled ? () => router.push({ pathname: '/coach', params: { draft: 'This week\'s plan is a big step up on what I ran lately. Should I trim it? ', entry: 'plan' } }) : undefined,
         trim: async () => {

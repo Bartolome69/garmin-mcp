@@ -2,11 +2,13 @@
 // plan object, the runs list) plus the optional `progress` extras a server may send with the plan.
 // Every number shown is one of those numbers or computed from them here; the words around them are
 // the app's. A section whose data is absent is left out (or says "Not enough data yet"); nothing is
-// ever made up. The extras are typed and optional: today's server sends none of them, sample data
-// sends synthetic ones (progress.fixture.json).
+// ever made up. The extras are typed and optional: the server sends the ones the runner's data supports
+// (garmin_mcp/progress_screen.py), sample data sends synthetic ones (progress.fixture.json).
+// The web app runs this same file, bundled by scripts/progress-web.js (garmin_mcp/app/progress-core.js):
+// run that after a change here. No React and no Expo in it or in what it imports.
 import { addDays, dayDate, finishTime, mmss, parseDate, shortDate } from '../../domain/format';
-import { distance, unitWord } from '../../domain/units';
-import { mondayOf } from '../../data/today';
+import { distance, isMiles, paceSeconds, unitWord } from '../../domain/units';
+import { daysBetween, mondayOf } from '../../data/today';
 import { stripSegments, type StripSegment } from '../plan/blockModel';
 import { trimWeek, type LoadWeek, type PlanVM } from '../plan/model';
 import { phaseOfWeek, planModel, planSourceOf, weekLabel, type PlanModel } from '../plan/planModel';
@@ -48,11 +50,14 @@ export type PacePoint = { date: string; paceSeconds: number };
 export type RepPoint = { date: string; paceSeconds: number; hr: number };
 export type EasyFitness = { hr: number; points: PacePoint[]; /** Share of easy-day time in the easy zone this week, 0 to 100. */ easyShare?: number | null };
 export type QualityKind = { key: string; label: string; points: RepPoint[] };
-export type LongWeek = { n: number; km: number | null; plannedKm: number | null };
+/** start: the week's Monday, which a server's rows carry and the sample's don't. */
+export type LongWeek = { n: number; start?: string | null; km: number | null; plannedKm: number | null };
 export type DriftRow = { date: string; km: number; bpm: number };
-export type LongFitness = { weeks: LongWeek[]; peak?: { low: number; high: number; from: number; to: number } | null; drift?: DriftRow[] | null };
+/** byDate: these are the last weeks by date, not the plan's weeks (no plan running, or one that has only begun). */
+export type LongFitness = { weeks: LongWeek[]; byDate?: boolean; peak?: { low: number; high: number; from: number; to: number } | null; drift?: DriftRow[] | null };
 export type Fitness = { easy?: EasyFitness | null; quality?: { kinds: QualityKind[] } | null; long?: LongFitness | null };
-export type RecordRow = { title: string; date: string; value: string };
+/** when: what is said in place of the day ("Week of 7 Dec", "7 Dec, a race"). */
+export type RecordRow = { title: string; date: string; value: string; when?: string | null };
 export type Backfill = { weeks: number; source: string };
 
 export type ProgressExtras = {
@@ -157,6 +162,10 @@ export type LoadVM = { weeks: LoadWeek[]; headline: string; spoken: string };
 export type ProgressVM = {
   label: string | null;
   sync: string | null;
+  /** The plan hasn't begun and the history was imported: the headlines speak of the weeks imported. */
+  first: boolean;
+  /** What the server couldn't read this time, in a sentence; null when it read everything. */
+  problem: string | null;
   raceLabel: string;
   estimate: EstimateVM | GarminEstimateVM | null;
   tiles: Tile[];
@@ -172,6 +181,11 @@ export type ProgressVM = {
 };
 
 export const EMPTY_WORDS = 'Progress appears after your first synced runs.';
+/** One read failed on the server: said, so what is missing isn't taken for what the runner hasn't done. */
+export const PROBLEMS = {
+  runs: 'Your runs couldn’t be read just now, so some of this is missing. Try again in a moment.',
+  plan: 'Your plan couldn’t be read just now, so what depends on it is missing. Try again in a moment.',
+};
 export const NOT_ENOUGH = 'Not enough data yet';
 
 const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -188,7 +202,7 @@ function raceWords(m: PlanModel | null, name: string | null): string | null {
   return m?.raceDate ? `${name} ${shortDate(m.raceDate)}` : name;
 }
 
-export function buildProgress(i: { plan: PlanWithProgress | null; runs: readonly DatedRun[]; today: string }): ProgressVM {
+export function buildProgress(i: { plan: PlanWithProgress | null; runs: readonly DatedRun[]; today: string; missing?: readonly string[] | null }): ProgressVM {
   const { plan, today } = i;
   // A run with no ISO date from the server has its day read from its printed "when" (an older server), never guessed.
   const runs = withDates(i.runs, today);
@@ -206,7 +220,8 @@ export function buildProgress(i: { plan: PlanWithProgress | null; runs: readonly
   const raceLabel = ['Race estimate', summary?.name && m?.raceDate ? `${summary.name}, ${shortDate(m.raceDate)}` : summary?.name ?? null].filter(Boolean).join(' · ');
 
   const vm: ProgressVM = {
-    label, sync, raceLabel,
+    label, sync, first: before && !!extras?.backfill, raceLabel,
+    problem: i.missing?.includes('runs') ? PROBLEMS.runs : i.missing?.includes('plan') ? PROBLEMS.plan : null,
     estimate: estimateOf(plan, m, extras, before),
     tiles: tilesOf(m, runs, today, extras),
     recap: extras?.recap ?? null,
@@ -217,8 +232,17 @@ export function buildProgress(i: { plan: PlanWithProgress | null; runs: readonly
     records: extras?.records ?? [],
     empty: false,
   };
-  vm.empty = !vm.estimate && !vm.tiles.length && !vm.fitness && !vm.volume && !vm.load && !vm.records.length;
+  vm.empty = !vm.problem && !vm.estimate && !vm.tiles.length && !vm.fitness && !vm.volume && !vm.load && !vm.records.length;
   return vm;
+}
+
+/** progress_seen's yes or no for each section: which were on the screen, and nothing of what they said. */
+export function sectionsSeen(vm: ProgressVM, also: { confidence: boolean; strength: boolean }): Record<string, boolean> {
+  return {
+    has_confidence: also.confidence, has_estimate: !also.confidence && !!vm.estimate, has_plan: !!vm.plan, has_tiles: vm.tiles.length > 0,
+    has_recap: !!vm.recap, has_volume: !!vm.volume, has_fitness: !!vm.fitness, has_strength: also.strength, has_training: !!vm.load,
+    has_records: vm.records.length > 0,
+  };
 }
 
 // -- race estimate --------------------------------------------------------------------------------------------------
@@ -385,6 +409,13 @@ function macroTiles(runs: readonly EffortRun[], today: string): Tile[] {
   return out;
 }
 
+/** A tile's figures, in the runner's unit: km and pace per km underneath, miles and per mile for a runner who reads miles. */
+export function tileFigures(t: Tile): { value: string; of?: string; unit?: string } {
+  if (isMiles() && t.km != null) return { value: km1(distance(t.km)), of: t.ofKm != null ? `of ${km1(distance(t.ofKm))}` : t.of, unit: 'mi' };
+  if (isMiles() && t.paceKm != null) return { value: mmss(paceSeconds(t.paceKm)), of: t.of, unit: '/mi' };
+  return { value: t.value, of: t.of, unit: t.unit };
+}
+
 // -- fitness --------------------------------------------------------------------------------------------------------
 
 export type FitnessTab = 'easy' | 'quality' | 'long';
@@ -412,17 +443,22 @@ export const fitnessTabs = (f: Fitness): FitnessTab[] => FITNESS_TABS.map((t) =>
 
 const change = (s: number) => Math.abs(Math.round(s));
 
+/** What the latest point is compared with: "September", or "the week of 1 Dec" when both are in one month. */
+const since = (a: string, b: string, week: boolean): string =>
+  (a.slice(0, 7) !== b.slice(0, 7) ? monthOf(a) : week ? `the week of ${shortDate(a)}` : shortDate(a));
+
 /** "Easy pace at 142 bpm is 11 s/km quicker than in September." */
 export function easyHeadline(e: EasyFitness, first = false): string {
   const a = e.points[0], b = e.points[e.points.length - 1];
   const d = a.paceSeconds - b.paceSeconds;
   const way = d >= 0 ? 'quicker' : 'slower';
   if (first) return `In the ${plural(e.points.length, 'week')} imported, easy pace at ${e.hr} bpm got ${change(d)} s/km ${way}.`;
-  return d === 0 ? `Easy pace at ${e.hr} bpm is the same as in ${monthOf(a.date)}.` : `Easy pace at ${e.hr} bpm is ${change(d)} s/km ${way} than in ${monthOf(a.date)}.`;
+  const then = since(a.date, b.date, true);
+  return d === 0 ? `Easy pace at ${e.hr} bpm is the same as in ${then}.` : `Easy pace at ${e.hr} bpm is ${change(d)} s/km ${way} than in ${then}.`;
 }
 
 export function easySpoken(e: EasyFitness): string {
-  return `Easy pace at ${e.hr} beats per minute, week by week: ${e.points.map((p) => `${shortDate(p.date)} ${mmss(p.paceSeconds)}`).join(', ')}.`;
+  return `Easy pace at ${e.hr} beats per minute, week by week: ${e.points.map((p) => `${shortDate(p.date)} ${mmss(paceSeconds(p.paceSeconds))}`).join(', ')}.`;
 }
 
 /** The easy-days share's target (the owner's answer, 3 Dec): drawn as a dashed line, never a colour. */
@@ -439,11 +475,43 @@ export function qualityHeadline(k: QualityKind): string {
   const d = a.paceSeconds - b.paceSeconds, h = b.hr - a.hr;
   const pace = d === 0 ? 'held the same pace' : `got ${change(d)} s/km ${d > 0 ? 'quicker' : 'slower'}`;
   const hr = h === 0 ? 'heart rate held' : `heart rate ${h < 0 ? 'fell' : 'rose'} ${Math.abs(h)} bpm`;
-  return `${k.label} reps ${pace} since ${monthOf(a.date)} while ${hr}.`;
+  return `${k.label} reps ${pace} since ${since(a.date, b.date, false)} while ${hr}.`;
 }
 
 export function qualitySpoken(k: QualityKind): string {
-  return `${k.label} reps, pace and heart rate: ${k.points.map((p) => `${shortDate(p.date)} ${mmss(p.paceSeconds)} at ${p.hr}`).join(', ')}.`;
+  return `${k.label} reps, pace and heart rate: ${k.points.map((p) => `${shortDate(p.date)} ${mmss(paceSeconds(p.paceSeconds))} at ${p.hr}`).join(', ')}.`;
+}
+
+export const QUALITY_NOTE = 'Reps only, warm-up and recoveries left out. Only sessions whose laps Daash has read are here: ones you have opened, and today’s.';
+export const DRIFT_NOTE = 'Cardiac drift: how much heart rate rose in the second half of a long run at steady pace. Runs with big pace changes are left out, and so are runs whose laps Daash hasn’t read: open one to add it.';
+
+/** Two pace gridlines on 10-second steps that hold every point, the quicker first. */
+export function paceGrid(paces: number[]): [number, number] {
+  const lo = Math.floor(Math.min(...paces) / 10) * 10;
+  const hi = Math.ceil(Math.max(...paces) / 10) * 10;
+  return [lo, hi === lo ? lo + 10 : hi];
+}
+
+/** Two heart rate gridlines on 5-beat steps that hold every point, the lower first. */
+export function hrGrid(hrs: number[]): [number, number] {
+  const lo = Math.floor(Math.min(...hrs) / 5) * 5;
+  return [lo, Math.max(lo + 5, Math.ceil(Math.max(...hrs) / 5) * 5)];
+}
+
+/** Where each point sits along its chart, 0 to 1, by its date: a week off leaves its gap. */
+export function alongDates(points: readonly { date: string }[]): number[] {
+  const first = points[0]?.date ?? '', span = first ? daysBetween(first, points[points.length - 1].date) : 0;
+  return points.map((p) => (span > 0 ? daysBetween(first, p.date) / span : 0));
+}
+
+/** The last week's name under a weekly chart: "This week", or its Monday when the latest point is older. */
+export const lastWeekLabel = (monday: string, today: string): string => (monday === mondayOf(today) ? 'This week' : shortDate(monday));
+
+/** The weeks named under the long runs chart: the first, every fifth and the last of the plan, or every fourth by date. */
+export function longTicks(l: LongFitness): { n: number; label: string }[] {
+  const last = l.weeks.length;
+  if (l.byDate) return l.weeks.filter((w, i) => w.start && i % 4 === 0).map((w) => ({ n: w.n, label: shortDate(w.start!) }));
+  return l.weeks.filter((w) => w.n === 1 || w.n % 5 === 0 || (w.n === last && last % 5 > 1)).map((w) => ({ n: w.n, label: String(w.n) }));
 }
 
 const range = (a: number, b: number, unit = '') => (a === b ? `${a}${unit}` : `${a} to ${b}${unit}`);
@@ -455,6 +523,7 @@ export function longHeadline(l: LongFitness): string {
   const done = l.weeks.filter((w) => w.km != null);
   const last = done[done.length - 1];
   const longest = done.reduce((a, w) => Math.max(a, w.km ?? 0), 0);
+  if (l.byDate) return `Your longest run in the last ${plural(l.weeks.length, 'week')} is ${km1(longest)} km.`;
   const onPlan = last && last.plannedKm != null ? (last.km ?? 0) >= last.plannedKm * 0.9 : null;
   const head = onPlan ? 'Long runs are on plan: ' : 'Long runs: ';
   const peak = l.peak ? `, building to ${range(l.peak.low, l.peak.high, ' km')} in ${l.peak.from === l.peak.to ? 'week' : 'weeks'} ${range(l.peak.from, l.peak.to)}` : '';
@@ -463,8 +532,8 @@ export function longHeadline(l: LongFitness): string {
 
 export function longSpoken(l: LongFitness): string {
   const u = (n: number) => km1(distance(n));  // bare figures: in the runner's unit, with the unit said in words
-  const rows = l.weeks.map((w) => `week ${w.n} ${w.km != null ? `${u(w.km)} run` : ''}${w.plannedKm != null ? `${w.km != null ? ', ' : ''}${u(w.plannedKm)} planned` : ''}`.trim());
-  return `Longest run each week against the plan: ${rows.join('; ')}.` + (l.peak ? ` Peak ${range(Math.round(distance(l.peak.low)), Math.round(distance(l.peak.high)))} ${unitWord() === 'km' ? 'kilometres' : 'miles'} in ${l.peak.from === l.peak.to ? 'week' : 'weeks'} ${range(l.peak.from, l.peak.to)}.` : '');
+  const rows = l.weeks.filter((w) => w.km != null || w.plannedKm != null).map((w) => `${l.byDate && w.start ? `week of ${shortDate(w.start)}` : `week ${w.n}`} ${w.km != null ? `${u(w.km)} run` : ''}${w.plannedKm != null ? `${w.km != null ? ', ' : ''}${u(w.plannedKm)} planned` : ''}`.trim());
+  return `Longest run each week${l.weeks.some((w) => w.plannedKm != null) ? ' against the plan' : ''}: ${rows.join('; ')}.` + (l.peak ? ` Peak ${range(Math.round(distance(l.peak.low)), Math.round(distance(l.peak.high)))} ${unitWord() === 'km' ? 'kilometres' : 'miles'} in ${l.peak.from === l.peak.to ? 'week' : 'weeks'} ${range(l.peak.from, l.peak.to)}.` : '');
 }
 
 /** "Cardiac drift: +4 bpm on the last long run, falling from +7." (rows newest first) */
@@ -507,15 +576,8 @@ function volumeOf(plan: PlanWithProgress | null, m: PlanModel | null, runs: read
   const cur = weeks.find((w) => w.current) ?? null;
   const prev = cur ? weeks[weeks.indexOf(cur) - 1] : undefined;
   const span = finished.length;
-  const avgWords = span ? `${average} km a week over the last ${plural(span, 'week')}` : `${average} km this week`;
-  let headline: string;
-  {
-    const ups = finished.filter((w) => w.up);
-    const upWords = ups.length === 0 ? 'No week was more than 10% up on the week before.'
-      : ups.length === 1 ? `One week, ${shortDate(ups[0].start)}, was ${ups[0].change}% up on the week before.`
-        : `${ups.length} weeks were more than 10% up on the week before.`;
-    headline = `You averaged ${avgWords}. ${upWords}`;
-  }
+  // Before a week has finished there is only this week to speak of.
+  let headline = `${km1(weeks[weeks.length - 1].done)} km so far this week.`;
   const load = plan?.trends?.load;
   const over = load ? trimWeek(load.weeks) : null;
   const warning = load?.warning && (over || !load.weeks.some((w) => w.over)) ? load.warning : null;
@@ -636,6 +698,42 @@ export function volumeSpoken(v: VolumeVM): string {
   const rows = v.weeks.map((w) => `${shortDate(w.start)} ${u(w.done)} run${w.current ? ' so far' : ''}${w.planned != null ? ` of ${u(w.planned)} planned` : ''}`);
   return `Weekly ${unitWord() === 'km' ? 'kilometres' : 'miles'}, ${plural(v.weeks.length, 'week')}: ${rows.join('; ')}. Average ${v.average} km${v.span ? ` over ${plural(v.span, 'week')}` : ''}.${v.consistency ? ` ${v.consistency}` : ''}`;
 }
+
+/** What the volume card shows, saying only what is drawn: no band before a week has finished, no plan's rule without a plan. */
+export const volumeNote = (v: VolumeVM): string => ['Bars are the km you ran.',
+  v.base ? 'The green band runs from your average over the last 4 weeks to 10% above it, a steady build.' : '',
+  v.hits ? 'Plan reached means at least 80% of that week\'s planned km.' : '', v.base ? 'A guide, not a rule.' : ''].filter(Boolean).join(' ');
+export const LOAD_NOTE = 'Each week’s load against the band its plan allows. An observation to watch, not a rule.';
+
+/** The card's three figures: the 4-week average, a 10% build and this week's plan against it (or this week's km so far). Empty before a week has finished. */
+export function volumeStats(v: VolumeVM): { label: string; value: string; sub: string; warn: boolean }[] {
+  if (!v.base || v.build == null) return [];
+  const cur = v.weeks.find((w) => w.current);
+  const out = [
+    { label: v.base.weeks === 1 ? 'Last week' : `${v.base.weeks}-week avg`, value: `${Math.round(v.base.km)} km`, sub: 'a week', warn: false },
+    { label: '10% build', value: `${Math.round(v.build)} km`, sub: 'a steady step', warn: false },
+  ];
+  if (v.thisWeek) out.push({ label: 'This week', value: pct(v.thisWeek.pct), sub: `${km1(v.thisWeek.planned)} km planned`, warn: v.thisWeek.tone === 'big' });
+  else if (cur) out.push({ label: 'This week', value: `${km1(cur.done)} km`, sub: 'run so far', warn: false });
+  return out;
+}
+
+/** What the green band is, under the chart; null when there is none. */
+export const volumeKey = (v: VolumeVM): string | null => (!v.base || !v.build ? null
+  : `${Math.round(v.base.km)} km to ${Math.round(v.build)} km: ${v.base.weeks === 1 ? 'last week' : `${v.base.weeks}-week avg`} to a 10% build`);
+
+/** "3 of last 6 weeks", beside the dots, and the same said in full. */
+export function hitWords(hits: NonNullable<VolumeVM['hits']>): { text: string; spoken: string } {
+  const n = hits.marks.length;
+  return {
+    text: n === 1 ? (hits.hit ? 'Last planned week' : 'Not last planned week') : `${hits.hit} of last ${n} weeks`,
+    spoken: `Plan reached in ${hits.hit} of the last ${n} ${n === 1 ? 'week' : 'weeks'} that had a plan`,
+  };
+}
+
+/** The records' heading. Twelve weeks can't say "personal best", so it doesn't. */
+export const RECORDS_TITLE = 'Best of the last 12 weeks';
+export const recordWhen = (r: RecordRow): string => r.when ?? shortDate(r.date);
 
 /** The x-axis labels a volume chart writes: the first week, then every fourth, and this week ("14 Sep", "12 Oct", …). */
 export function volumeTicks(weeks: VolumeWeek[]): number[] {

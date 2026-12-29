@@ -84,6 +84,7 @@ const ICON = {
   today: () => svg('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>', 20),
   plan: () => svg('<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>', 20),
   crew: () => svg('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>', 20),
+  progress: () => svg('<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/>', 20),
   you: () => svg('<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>', 20),
   chat: () => svg('<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>', 20),
 };
@@ -492,7 +493,8 @@ function warm() {
   if (warmed) return;
   warmed = true;
   const go = () => {
-    ["today", "plan", "crew", "you"].forEach((p) => { if (!inflight.has(p) && !cache.get(p)) fresh(p, true).catch(() => {}); });
+    // Not Progress: its first answer reads 12 weeks of runs and the whole plan, too much for a screen that may not be opened.
+    ["today", "plan", "you"].forEach((p) => { if (!inflight.has(p) && !cache.get(p)) fresh(p, true).catch(() => {}); });
     // And the next few sessions on screen, the ones most likely tapped.
     [...new Set([...document.querySelectorAll('#screen a[href^="#/session/"]')].map((a) => apiPathFor(a.getAttribute("href"))))]
       .filter((p) => p && !cache.get(p)).slice(0, 3).forEach((p) => fresh(p, true).catch(() => {}));
@@ -770,9 +772,10 @@ function topbar(current) {
     <a class="avatar small" href="#/you" aria-label="You">${esc(me.initial || "Y")}</a>`;
 }
 
+// Crew was one until Dec 29: it is a page of You now, and #/crew still opens it.
 // The tabs: Coach (the Chat pilot, named Coach from Nov 29) sits before You for the pilot's people only.
 function tabList() {
-  const list = [["today", "Today"], ["plan", "Plan"], ["crew", "Crew"], ["you", "You"]];
+  const list = [["today", "Today"], ["plan", "Plan"], ["progress", "Progress"], ["you", "You"]];
   if (CHAT) list.splice(3, 0, ["chat", "Coach"]);
   return list;
 }
@@ -3022,8 +3025,7 @@ const NEW_WORKOUT = `<button type="button" class="pill" data-new-workout>New wor
 // Goal confidence (garmin_mcp/goal_confidence.py): the server's readiness score, estimate, factors and next step.
 // The words are the server's. The score is not a chance of hitting the time, and the screen says so.
 function confidenceView(d, from) {
-  const back = from === "you" ? "#/you" : "#/plan";
-  const backWord = from === "you" ? "You" : "Plan";
+  const [back, backWord] = { you: ["#/you", "You"], progress: ["#/progress", "Progress"] }[from] || ["#/plan", "Plan"];
   const race = d.race;
   const raceLine = race
     ? `${esc(race.name)} · ${esc(race.distance)} · ${esc(race.date_said)}${race.target ? ` · target ${esc(race.target)}` : ""}`
@@ -3054,11 +3056,60 @@ function confidenceView(d, from) {
 }
 
 async function showConfidence(params) {
-  const from = params.get("from") === "you" ? "you" : "plan";
+  const from = ["you", "progress"].includes(params.get("from")) ? params.get("from") : "plan";
   tabs(from);
   return show("confidence", (d) => {
     $("screen").innerHTML = confidenceView(d, from);
   }, (e) => failed(e.message, () => showConfidence(params)));
+}
+
+// -- Progress (Dec 29): progress.js, with the native app's own calculations in progress-core.js ---------------------
+// Fetched the first time the tab is opened, and kept by build like the strength files (sw.js).
+
+let PG = null, pgLoading = null;
+function loadProgress() {
+  pgLoading ||= Promise.all([import(`/app/progress.js?v=${BUILD}`), import(`/app/progress-core.js?v=${BUILD}`)]).then(([m, core]) => {
+    m.start(core, { esc, ICON, desktop, track, repaint, miles: () => MILES, today: () => phoneDay() });
+    PG = m;
+  });
+  pgLoading.catch(() => { pgLoading = null; });
+  return pgLoading;
+}
+
+async function showProgress(params) {
+  tabs("progress");
+  base = "progress";
+  if (!PG) {
+    showing += 1;
+    loading();
+    const mine = showing;
+    try { await loadProgress(); } catch { if (mine === showing) failed("Couldn't open Progress. Check your connection.", () => showProgress(params)); return; }
+    if (mine !== showing) return;
+  }
+  // progress_seen, once for each time the screen is opened: when what it draws is known.
+  let count = !calm, last = null;
+  if (!calm) PG.open(params.get("open"));
+  // Goal confidence is its own read, so a slow or failed one never holds the rest back. Read ahead: it isn't the confidence screen being opened.
+  const goal = { answer: cache.get("confidence"), settled: false };
+  const counted = () => {
+    if (!count || !last || !goal.settled) return;
+    count = false;
+    track("progress_seen", { action: "shown", ...PG.seen(last, { confidence: !!goal.answer, strength: !!(ST && ST.progressCard(null)) }) });
+  };
+  const draw = (d) => {
+    last = PG.model(d);
+    $("screen").innerHTML = PG.view(d, last, { goal, strength: ST ? ST.progressCard(d.plan) : "", source: d.sourceName || "Garmin",
+      ask: CHAT ? (text) => coachButton({ text }, "take-ask", "Ask the coach about this week") : null });
+    PG.draw(last);
+    counted();
+  };
+  const shown = show("progress", draw, (e) => failed(e.message, () => showProgress(params)));
+  const mine = showing;
+  fresh("confidence", true).then((a) => { goal.answer = a; }, () => {}).then(() => {
+    goal.settled = true;
+    if (mine === showing) repaint();
+  });
+  return shown;
 }
 
 async function showPlan(view, params, quiet = false) {
@@ -3532,16 +3583,17 @@ function crewEmpty(d) {
 }
 
 async function showCrew(params = new URLSearchParams()) {
-  tabs("crew");
+  tabs("you");
   base = "crew";
+  const back = `<a class="back" href="#/you">${ICON.left()}You</a>`;
   const next = params.get("week") === "next";
   return show(next ? "crew?week=next" : "crew", (d) => {
     remember(d);
     if (d.none) {
-      $("screen").innerHTML = crewEmpty(d);
+      $("screen").innerHTML = back + crewEmpty(d);
       return;
     }
-    $("screen").innerHTML = crewView(d);
+    $("screen").innerHTML = back + crewView(d);
     const copy = $("copy");
     if (copy) copy.onclick = async () => {
       try { await navigator.clipboard.writeText(copy.dataset.value); toast(copy.textContent.includes("link") ? "Link copied." : "Code copied."); }
@@ -3640,7 +3692,7 @@ function youSections(d) {
   const training = [
     ...(CHAT ? [{ l: "What the coach knows", sub: "Your plan and what you've told it", href: "#/you/coach", word: "coach" }] : []),
     ...(rowsOf("Training").length ? [{ l: "Training settings", sub: "Zones, threshold pace, units and usual run time", href: "#/you/training", word: "training" }] : []),
-    ...rowsOf("Crew").map((r) => ({ ...r, l: r.tone === "red" ? r.l : `Crew: ${r.l}` })),
+    ...rowsOf("Crew").map((r) => ({ ...r, l: r.v ? `Crew: ${r.l}` : r.l })),
   ];
   return [
     group("Connections"),
@@ -4925,11 +4977,11 @@ let cameLink = null;
 // Which chat app the link was given in (Dec 28), kept for the whole open.
 let openedAi = null;
 async function handOff() {
-  // The app's own links say which tab Back returns to with from=today or
-  // from=plan: those stay. Nov 9: stripping them too sent Back from a session
+  // The app's own links say which tab Back returns to with from=today, plan,
+  // progress or you: those stay. Nov 9: stripping them too sent Back from a session
   // opened in Plan to Today. Nov 15: links from outside say where they were
   // given as source= (card, ai_mention, weekly_email); from= still works.
-  const from = location.hash.match(/[?&](?:source|from)=(?!(?:today|plan|choice_today|choice_plan)(?:&|$))([a-z_]{1,24})/);
+  const from = location.hash.match(/[?&](?:source|from)=(?!(?:today|plan|progress|you|choice_today|choice_plan)(?:&|$))([a-z_]{1,24})/);
   const m = location.hash.match(/[?&]login=([\w-]+)/);
   const linked = location.hash.match(/[?&]link=([a-z_]{1,24})/);
   const ai = location.hash.match(/[?&]ai=([a-z]{1,16})(?=&|$)/);
@@ -4938,7 +4990,7 @@ async function handOff() {
   if (linked) cameLink = linked[1];
   if (ai) openedAi = ai[1];
   const clean = location.hash.replace(/[?&]login=[\w-]+/g, "").replace(/[?&]link=[a-z_]+/g, "").replace(/[?&]ai=[a-z]+(?=&|$)/g, "")
-    .replace(/[?&](?:source|from)=(?!(?:today|plan|choice_today|choice_plan)(?:&|$))[\w-]+/g, "").replace(/^([^?&]*)&/, "$1?").replace(/\?$/, "");
+    .replace(/[?&](?:source|from)=(?!(?:today|plan|progress|you|choice_today|choice_plan)(?:&|$))[\w-]+/g, "").replace(/^([^?&]*)&/, "$1?").replace(/\?$/, "");
   // The screen the link was opening stays in the address, so signing in by
   // hand after a spent or expired link still lands on it.
   history.replaceState(null, "", `/app/${clean || "#/today"}`);
@@ -5992,7 +6044,7 @@ async function askFeatures() {
   const screen = document.body.dataset.screen;
   if (!on && (screen === "chat" || screen === "coach")) { location.hash = "#/today"; return; }
   // Drawn again, so its Ask buttons match (Ask the coach, or Ask Claude as before).
-  if (["today", "plan", "crew", "you", "session", "run"].includes(screen)) route(true);
+  if (["today", "plan", "progress", "crew", "you", "session", "run"].includes(screen)) route(true);
 }
 
 // draft: what's in the box, kept across redraws. ask: where an Ask the coach question came
@@ -7035,6 +7087,7 @@ async function route(stay) {
   if (screen === "run" && /^\d+$/.test(arg || "")) return wide ? showPanel("run", arg, params) : showRun(arg, params);
   if (screen === "plan") return showPlan(arg === "block" ? "block" : "week", params);
   if (screen === "confidence") return showConfidence(params);
+  if (screen === "progress") return showProgress(params);
   if (screen === "crew") return showCrew(params);
   if (screen === "you") return showYou();
   // #/coach is the same screen, by its name in the pilot.
@@ -7063,7 +7116,7 @@ document.addEventListener("visibilitychange", () => {
   awayAt = 0;
   const screen = document.body.dataset.screen;
   if (!long || dragging || document.querySelector("dialog[open]") || $("sheet").innerHTML) return;
-  if (["today", "plan", "crew", "you"].includes(screen)) { giveUpWaiting(); route(true); }
+  if (["today", "plan", "progress", "crew", "you"].includes(screen)) { giveUpWaiting(); route(true); }
 });
 
 // -- pull to refresh (Nov 13) -----------------------------------------------
