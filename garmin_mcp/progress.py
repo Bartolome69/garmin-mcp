@@ -401,6 +401,7 @@ def from_collected(data: dict[str, Any]) -> tuple[list[Planned], list[Actual]]:
 #    session earlier in the week first, then one later in the week (done
 #    early), within 20% of its length (strength by existence). Never another
 #    week. A fixed-day session (run club, group run, race) never moves.
+#    A session still ahead needs more than that (Dec 29): see early() in match_v2.
 # 3. Where two of the day's own sessions fit about as well, it doesn't guess:
 #    the activity is left unmatched with a question, and the plan stays as it
 #    was. A session moved from another day is picked by a fixed tie-break.
@@ -414,6 +415,11 @@ MOVE_WITHIN = 0.20
 # to the start of the next (Dec 24). Long enough to stretch, talk or drive
 # home from the track; a second run of the day comes hours later.
 SPLIT_GAP = timedelta(hours=2)
+# How far ahead a run may tick a session off by its length alone (Dec 29).
+# An unplanned run early in the week was taken as the weekend's long run of
+# the same length, which then came off the watch. Started from the session's own
+# workout, or said by the person, a run still counts for any day that week.
+RUN_EARLY_DAYS = 1
 # Two candidates whose fit differs by less than this are a toss-up: ask.
 ASK_MARGIN = 0.10
 
@@ -565,24 +571,66 @@ def _over_metres(p: Planned, a: Actual) -> float:
     return sum(x.metres for x in a.parts if x is lead or x.metres >= PARTIAL_FROM * p.metres)
 
 
+def _overlap(a: Actual, b: Actual) -> bool:
+    """Two recordings of the same time: one outing from two devices."""
+    if not (a.start and a.end and b.start and b.end):
+        return False
+    return min(a.end, b.end) - max(a.start, b.start) > timedelta(minutes=1)
+
+
+def _held_pins(pinned: Mapping[str, str], choices: Mapping[str, str], sessions: list[Planned],
+               acts: list[Actual], today: date) -> dict[str, str]:
+    """The sessions off the watch that stay their run's (matching.context).
+
+    One still to come is let go when the run wouldn't be allowed to tick it
+    off now (Dec 29), so a session taken off by an older rule goes back on the
+    watch. Only by days and names, never by length: a read that is missing
+    a workout's distance must not put a session back. One whose day has
+    passed stays as it is.
+    """
+    by_name = {p.name: p for p in sessions}
+    by_id = {str(a.activity_id): a for a in acts}
+    said = {**pinned, **choices}
+    kept = {}
+    for aid, name in pinned.items():
+        if aid in choices:
+            continue
+        p, a = by_name.get(name), by_id.get(aid)
+        if p is not None and a is not None and p.day >= today and p.day > a.day:
+            # The day's own sessions, but for one another day's run was counted for.
+            own = [q for q in sessions if q.day == a.day and q.sport == a.sport
+                   and not any(n == q.name and i in by_id and by_id[i].day != a.day for i, n in said.items())]
+            named = _same_name(p, a) and not any(_same_name(q, a) for q in own)
+            if not named and (own or p.sport == "run" and (p.day - a.day).days > RUN_EARLY_DAYS):
+                continue
+        kept[aid] = name
+    return kept
+
+
 def match_v2(
     planned: Iterable[Planned],
     actual: Iterable[Actual],
     today: date,
     *,
     choices: Mapping[str, str] | None = None,
+    pinned: Mapping[str, str] | None = None,
 ) -> Result:
     """Pair activities with planned sessions, the activity's own day first.
 
     choices: what the person said about an activity, by its id: a session's
     name (its schedule id) to count it as, "extra" for an extra run, or
     "none" to leave it uncounted (an automatic match undone).
+    pinned: the same, for sessions the app took off the watch by itself: it
+    holds unless the match no longer would (_held_pins).
     """
     choices = {str(k): str(v) for k, v in (choices or {}).items()}
     result = Result()
     sessions = sorted(planned, key=lambda p: (p.day, p.name))
     by_name = {p.name: p for p in sessions}
-    acts = sorted(join_splits([a for a in actual if a.day <= today], sessions, choices),
+    actual = [a for a in actual if a.day <= today]
+    if pinned:
+        choices.update(_held_pins({str(k): str(v) for k, v in pinned.items()}, choices, sessions, actual, today))
+    acts = sorted(join_splits(actual, sessions, choices),
                   key=lambda a: (a.day, str(a.activity_id)))
     taken: dict[str, tuple[Actual, str]] = {}
     # How many sessions each run was chosen from (Nov 27): two or more is a
@@ -636,15 +684,39 @@ def match_v2(
         else:
             rest.append(a)
 
+    def early(p: Planned, a: Actual, named: bool) -> bool:
+        """Whether an activity may tick off a session still ahead of it (Dec 29).
+
+        A tick for a session nobody has done hides it, and takes it off the
+        watch, so it wants better grounds than a run of about its length:
+
+        - the day's own session was done that day, or is being asked about:
+          the second activity is an extra, not a later session done early;
+        - a run counts by length for the next day's session only.
+
+        One started from the later session's own workout counts any day of the
+        week, unless it was the day's own session's name too, or was cut off
+        before PARTIAL_FROM of it.
+        """
+        own = [q for q in sessions if q.day == a.day and compatible(q, a)
+               and (q.name in held or q.name in taken and taken[q.name][0].day == a.day)]
+        if named:
+            return completion_of(ratio_of(p, a)) != "extra" and not any(_same_name(q, a) for q in own)
+        return not own and (p.sport != "run" or (p.day - a.day).days <= RUN_EARLY_DAYS)
+
     while rest:
         a = rest.pop(0)
+        if any(_overlap(a, b) for b, _ in taken.values() if b.sport == a.sport):
+            # The same run from a second device: already counted, never another session (Dec 29).
+            fits_nothing(a, "no_session")
+            continue
         today_ones = [p for p in sessions if p.day == a.day and open_(p) and compatible(p, a)]
         # The workout it was started from, its own day's first (Nov 29): a
         # strength session planned Monday and Saturday under one name, done
         # on Saturday, is Saturday's, not a question about Monday's.
         named = next((p for p in today_ones if _same_name(p, a)), None) or next(
             (p for p in sessions if open_(p) and compatible(p, a) and _same_name(p, a)
-             and monday_of(p.day) == monday_of(a.day)), None)
+             and monday_of(p.day) == monday_of(a.day) and (p.day <= a.day or early(p, a, True))), None)
         if today_ones:
             if named is not None and named.day != a.day:
                 # Started from another day's workout on a day with its own:
@@ -698,7 +770,7 @@ def match_v2(
             # A missed session earlier in the week first (catching up), then
             # one later in the week (done early).
             ("missed_catchup", [p for p in sessions if p.day < a.day and movable(p)]),
-            ("forward_pull", [p for p in sessions if p.day > a.day and movable(p)]),
+            ("forward_pull", [p for p in sessions if p.day > a.day and movable(p) and early(p, a, False)]),
         )
         for reason, found in tiers:
             if not found:

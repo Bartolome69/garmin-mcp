@@ -1783,7 +1783,7 @@ def summarise(
         and (monday_of(first) if weekly_km else first - timedelta(days=1))
         <= _day(a.get("startTimeLocal")) <= max(last + timedelta(days=1), through or last)
     ]
-    verdict = (match_v2(planned, actual, today, choices=matching.get("choices"))
+    verdict = (match_v2(planned, actual, today, choices=matching.get("choices"), pinned=matching.get("pinned"))
                if matching else match(planned, actual, today))
     fixed_ids = {p.name for p in planned if p.fixed_day}
     followups = (matching or {}).get("followups") or {}
