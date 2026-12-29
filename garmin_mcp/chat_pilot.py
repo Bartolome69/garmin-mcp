@@ -163,6 +163,8 @@ def env() -> dict[str, Any]:
         # A quick reschedule goes straight through with an Undo (coach_direct.py); 0 puts every change back on a card.
         "direct_moves": os.environ.get("CHAT_DIRECT_MOVES", "1").strip().lower() not in OFF_WORDS,
         "tool_result_chars": _int("CHAT_TOOL_RESULT_CHARS", 6000),
+        # The plan's own (Dec 29): a 12-week block and the next one, a line a session.
+        "plan_result_chars": _int("CHAT_PLAN_RESULT_CHARS", 9000),
         "price_in": _float("CHAT_PRICE_INPUT_PER_M", price_in),
         "price_out": _float("CHAT_PRICE_OUTPUT_PER_M", price_out),
     }
@@ -715,26 +717,69 @@ def _due_today(result: Mapping[str, Any], today: date) -> dict[str, Any]:
             "still_to_do_today": names}
 
 
+def _session_line(s: Mapping[str, Any], near: bool) -> str:
+    """One planned session in a few words. Near: how it went, or the ids a change to it needs."""
+    day = _short_date(s.get("date")).rsplit(" ", 1)[0]
+    km = f", {s['planned_km']:g} km" if s.get("planned_km") else ""
+    out = f"{day}: {app_routes._display(s.get('name'))}{km} ({s.get('type') or s.get('kind') or 'run'}"
+    if not near:
+        return out + ")"
+    out += f", {s.get('status') or 'planned'}"
+    ran = [f"{s['actual_km']:g} km" if s.get("actual_km") else "", f"at {s['actual_pace']}" if s.get("actual_pace") else ""]
+    if any(ran):
+        out += ", ran " + " ".join(x for x in ran if x)
+    return out + "".join(f", {k}={s[k]}" for k in ("schedule_id", "workout_id", "activity_id") if s.get(k)) + ")"
+
+
+def _fit_weeks(plan: dict[str, Any], weeks: Sequence[Any], today: date, limit: int) -> dict[str, Any]:
+    """The plan with its weeks as lines, from last week to its last one, as many as fit (Dec 29).
+
+    They were whole objects for five weeks, and the size limit cut those off after two: Coach could name no session
+    later than it already saw, and said it couldn't see the taper or the next long runs. Whole weeks are left out
+    from the far end now, and the answer says from when and what to read instead."""
+    monday = today - timedelta(days=today.weekday())
+    near = (monday + timedelta(days=14)).isoformat()
+    lines = []
+    for w in weeks:
+        starts = str(w.get("starts") or "")
+        if starts < (monday - timedelta(days=7)).isoformat():
+            continue
+        head = {"week": w.get("week"), "starts": starts}
+        if w.get("planned_km"):
+            head["planned"] = f"{w['planned_km']:g} km" + (" at least" if w.get("distance_incomplete") else "")
+        lines.append({**head, "sessions": [_session_line(_no_average(s), starts <= near) for s in w.get("sessions") or []]})
+    # Room for the note itself, and for miles, which can run a character longer.
+    room = limit - len(json.dumps(_strip(plan), separators=(",", ":"), default=str)) - 300
+    kept = []
+    for line in lines:
+        room -= len(json.dumps(line, separators=(",", ":"), default=str)) + 1
+        if room < 0:
+            break
+        kept.append(line)
+    if len(kept) == len(lines):
+        note = "last week to the last one planned. A day not listed has nothing planned."
+    else:
+        note = f"last week up to the week before {lines[len(kept)]['starts']}. Later weeks are planned too, but not listed."
+    # Without this, a session with no ids read as "not on your calendar yet", and its paces as unknown.
+    note += " Every session here is on the calendar and can be changed. get_session with a date has any day's paces, steps and ids."
+    return {**plan, "weeks_shown": note, "weeks": kept}
+
+
 def _compact(name: str, result: Any, limit: int, today: date, sharing: bool = False) -> str:
-    """A tool's answer as the model sees it: no card-only fields, a plan cut to the weeks
-    around today, and never longer than `limit` characters. Never stored."""
+    """A tool's answer as the model sees it: no card-only fields, a plan from last week on
+    in short lines, and never longer than `limit` characters. Never stored."""
     if name == "get_activity_details" and isinstance(result, Mapping) and not sharing:
         result = {k: v for k, v in result.items() if k not in SHARE_KEYS}
     if name == "get_progress" and isinstance(result, Mapping) and not result.get("error"):
         result = _due_today(result, today)
     if name == "get_plan" and isinstance(result, dict) and isinstance(result.get("weeks"), list):
-        monday = today - timedelta(days=today.weekday())
-        keep_from, keep_to = (monday - timedelta(days=7)).isoformat(), (monday + timedelta(days=21)).isoformat()
         plan = {k: result[k] for k in PLAN_FIRST if k in result}
         # The card's "completion_percent" is done out of the sessions due so far, not of the whole plan.
         if result.get("completion_percent") is not None:
             plan["done_percent_of_sessions_due_so_far"] = result["completion_percent"]
         plan.update({k: v for k, v in result.items() if k not in plan and k not in PLAN_DROP
                      and k not in ("weeks", "completion_percent")})
-        plan["weeks"] = [{**w, "sessions": [_no_average(s) for s in w.get("sessions") or []]}
-                         for w in result["weeks"] if keep_from <= str(w.get("starts") or "") <= keep_to]
-        plan["weeks_shown"] = "last week to three weeks ahead; ask with a label for others"
-        result = plan
+        result = _fit_weeks(plan, result["weeks"], today, limit)
     if name == "get_crew" and isinstance(result, Mapping) and not result.get("error"):
         result = _crew_view(result)
     text = json.dumps(_strip(result), separators=(",", ":"), default=str)
@@ -3468,7 +3513,8 @@ class Turn:
         if ok:
             self.looked_up.append({"tool": name, "args": args})
         _track("chat_tool_called", {"tool": name, "ok": ok, **_strength_logged(name, result)})
-        said = _compact(name, result, self.cfg["tool_result_chars"], _today(), self.sharing)
+        size = self.cfg["plan_result_chars" if name == "get_plan" else "tool_result_chars"]
+        said = _compact(name, result, size, _today(), self.sharing)
         if ok and name == "get_activity_details":
             said += await self._run_read(result, args.get("activity_id"), plan)
         return t["id"], said, not ok
