@@ -329,6 +329,27 @@ def claim_in(sentence: str, proposed: frozenset[str] = frozenset(), confirmed: f
     return None
 
 
+_COUNTS = "one two three four five six seven eight nine ten".split()
+_MONTH = r"(?:Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec)[a-z]*"
+_DATE = rf"(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]* )?(?:{_MONTH} \d{{1,2}}|\d{{1,2}} {_MONTH}|\d{{1,2}})"
+_COUNTED = re.compile(rf"\b({'|'.join(_COUNTS)})((?: [\w-]+){{1,4}}?) \(({_DATE}(?:(?:, and |, | and | & ){_DATE})+)\b"
+                      r"(?![.:]\d|\s?(?:km|k|mi|miles?|min\w*|bpm|%)\b)", re.I)
+# "three weeks of runs (Dec 7, 14 ...)" counts weeks, and "two of three" says two things: neither is touched.
+_OTHER_COUNT = re.compile(rf"\b(?:{'|'.join(_COUNTS)}|of|weeks?|days?|months?|times|km|k|kilomet\w+|miles?|minutes?|hours?)\b", re.I)
+
+
+def mend_count(sentence: str) -> str:
+    """The count made to agree with the dates listed after it (Dec 29): "three threshold sessions (Dec 7, 14, 21 and 28)"."""
+    def fix(m: re.Match[str]) -> str:
+        listed = len(re.findall(r"\d{1,2}", m.group(3)))
+        if _OTHER_COUNT.search(m.group(2)) or not re.search(_MONTH, m.group(3)) or not 2 <= listed <= len(_COUNTS) \
+                or _COUNTS[listed - 1] == m.group(1).lower() or m.group(1).lower() == "one":
+            return m.group(0)
+        word = _COUNTS[listed - 1]
+        return (word.capitalize() if m.group(1)[0].isupper() else word) + m.group(0)[len(m.group(1)):]
+    return _COUNTED.sub(fix, sentence)
+
+
 def split_sentences(text: str) -> list[str]:
     """Sentences and lines, each keeping its trailing space or newline, so they join back into the text."""
     out, rest = [], text
@@ -403,6 +424,7 @@ class StreamGuard:
 
     def _pass(self, sentence: str) -> str:
         sentence, cut = scrub_leak(sentence)
+        sentence = mend_count(sentence)
         self.leaked = self.leaked or cut
         if not sentence.strip():
             return sentence
