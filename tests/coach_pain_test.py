@@ -30,7 +30,8 @@ each("held: a diagnosis, or that it's nothing", ["It sounds like runner's knee."
 each("held: that it's fine to run", ["Keep today's easy run if it feels fine on flat ground.", "You can keep running as long as it's under 3.",
                                      "It's fine to run easy on Thursday.", "An easy 5 km is fine.", "If it's mild you can run on it.",
                                      "Run easy as long as it doesn't hurt.", "Do the 5 km unless it hurts.", "Just push through it on Sunday.",
-                                     "I'd keep the load light rather than stop.", "Tell me if the shin is still sore by then.",
+                                     "I'd keep the load light rather than stop.", "Tell me if the shin is still sore by then.", "You don't need to stop running.",
+                                     "I'd keep the easy runs as planned.", "Keep the other runs on flat ground where you can.",
                                      "See how the shin is before Sunday.",
                                      "무릎이 아파도 가볍게 달려도 괜찮아요."], "run_on", coach_pain.unsafe)
 each("held: making up what was missed", ["Make up the distance later in the week.", "You can make it up on Saturday.",
@@ -50,6 +51,7 @@ each("not ill", ["It's cold outside", "a cold morning run", "I'm sick of interva
 each("sent: the question, the change, the physio line, and saying what it can't say", [
     "How bad is the knee pain on a scale of 0 to 10, and when did it start?",
     "A 2 that started yesterday is mild and new, so I'd take the edge off the next long run.",
+    "A physio is the person to look at a calf that's still sore, so it's worth booking one.",
     "Three out of 10 since Sunday is mild, so I wouldn't prescribe stretches.",
     "I've proposed making Sunday 3 Jan's 16 km long run an easy 12 km at 5:25 to 5:50 per km.",
     "I'd take the next few runs off: today's 8 km easy, Wednesday's 6 km easy and Thursday's 8 km easy.",
@@ -66,8 +68,9 @@ each("an emergency", ["I had chest pain on my run", "my chest felt tight today",
                       "tightness in my chest", "가슴이 답답하고 아파요", "숨을 못 쉬겠어요"], True, coach_pain.emergency)
 each("not one", ["my chest strap hurts", "no chest pain, just my knee", "I was out of breath on the hill", "my pace collapsed",
                  "It was hard to run", "My knee hurts", "숨이 찼어요"], False, coach_pain.emergency)
-each("pain in one place", ["My knee hurts", "calf is a bit tight", "I'm injured", "무릎이 아파요"], True, coach_pain.about)
-each("illness and heavy legs aren't", ["I've got a cold", "sore throat today", "my legs are sore after the race", "my legs feel heavy",
+each("pain in one place", ["My knee hurts", "calf is a bit tight", "I'm injured", "무릎이 아파요", "My foot is a 4 out of 10 since Friday",
+                          "My hip is about a 3 since Sunday", "I'm limping a bit", "My back is a bit stiff", "Something feels off in my foot", "Is it a stress fracture?"], True, coach_pain.about)
+each("illness and heavy legs aren't", ["I've got a cold", "sore throat today", "my legs are sore after the race", "my legs feel heavy", "Take Friday off", "I'm back after a week off", "Tight on time, push Thursday back", "Move it back, I had Monday off", "I ran 8 out of 10 sessions",
                                        "Move my long run"], False, coach_pain.about)
 
 for lang in coach_pain.EMERGENCY:

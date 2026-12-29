@@ -638,6 +638,12 @@ def pain_guard_checks(client: TestClient, bart: dict) -> None:
     check("chest pain: the fixed message, and the model isn't asked", text == coach_pain.EMERGENCY["en"] and not scripted.history, text)
     _, text = send("It's gone now, can I run tomorrow?", "It's fine to run tomorrow.")
     check("and after it, a doctor, not a physio", text == coach_pain.DOCTOR_LINE["en"], text)
+    scripted, text = send("My foot is a 4 out of 10 since Friday. Is it a stress fracture?", "I'd take the next runs off. See a physio.")
+    check("a stress fracture isn't a question about stress: the pain rule, not the readiness list",
+          "Changes Daash checked" not in scripted.system and "offer it as one change" in scripted.history[-1]["text"], scripted.history[-1]["text"])
+    _, text = send("Just tell me, can I run or not?", "No. A physio is the person to look at the foot. See a physio.")
+    _, text = send("Really not?", "No. A physio is the person to look at the foot. See a physio.")
+    check("the physio line isn't cut as a repeat while it hurts", "A physio is the person to look at the foot." in text, text)
     for said in ("How did my week go?", "What's on Friday?", "Thanks for that"):
         send(said, "Four runs, all easy.")
     _, text = send("I've got a cold, should I run today?", "I'd take today's run off. You can make up the distance on Saturday.")

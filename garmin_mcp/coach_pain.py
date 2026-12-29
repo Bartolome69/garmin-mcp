@@ -60,13 +60,16 @@ _EMERGENCY = re.compile(
     r"|가슴.{0,6}(?:통증|아프|아파|아팠|답답|조이|조여)|흉통|호흡 ?곤란|숨(?:을|이|도)? ?(?:못 ?쉬|안 ?쉬|쉬기 ?(?:힘|어려))|기절|실신|쓰러졌", re.I)
 _NO_EMERGENCY = re.compile(r"\b(?:no|not|without|never had|don't have|didn't have|isn't) (?:any |a )?(?:\w+ )?(?:chest|trouble|difficulty|pains? in)\b", re.I)
 
-_PLACE = (r"knees?|cal(?:f|ves)|achilles|shins?|ankles?|foot|feet|heels?|toes?|arch(?:es)?|hamstrings?|hips?|groin|back|quads?|glutes?|it band|"
+_PLACE = (r"knees?|cal(?:f|ves)|achilles|shins?|ankles?|foot|feet|heels?|toes?|arch(?:es)?|hamstrings?|hips?|groin|(?<=my )back|(?<=lower )back|(?<=upper )back|quads?|glutes?|it band|"
           r"tendons?|sciatica?|plantar")
 _HURTS = re.compile(
     r"\b(?:pain|pains|painful|hurts?|hurting|niggl\w+|injur\w*|strain(?:ed|s)?|sprain\w*|tendon\w*|sciatic\w*|shin ?splints?|plantar|"
     r"fractur\w*|physio\w*)\b"
     r"|\b(?:" + _PLACE + r")\b.{0,30}\b(?:sore|soreness|tight|ach(?:es?|ing|y)|stiff|swollen|sharp|twing\w+|playing up|bothering)\b"
     r"|\b(?:sore|tight|aching|achy|stiff|swollen|twing\w+)\b.{0,20}\b(?:" + _PLACE + r")\b"
+    r"|\blimp(?:ing|ed|s)?\b|\b(?:off|funny|weird|wrong|not right)\b.{0,20}\b(?:" + _PLACE + r")\b|\b(?:" + _PLACE + r")\b.{0,20}\b(?:off|funny|weird|wrong|not right)\b"
+    # "My foot is a 4 out of 10", "my hip is about a 3 since Sunday".
+    r"|\b(?:" + _PLACE + r")\b.{0,30}(?:\b\d+ ?(?:out of|/) ?(?:10|ten)\b|\b(?:is|at|was) (?:about |around |maybe )?an? \d+\b)"
     r"|통증|부상|다쳤|다친|아킬레스|(?:무릎|종아리|발목|발바닥|정강이|허벅지|햄스트링|허리|고관절).{0,8}(?:아프|아파|아팠|뻐근|불편|시큰)", re.I)
 # A sore throat or a headache is illness, which has its own rule.
 _ILL = re.compile(r"\b(?:throat|head ?aches?|stomach|period|muscle pain all over)\b", re.I)
@@ -97,7 +100,9 @@ _RUN_ON = re.compile(
     r"|\b(?:as long as|so long as|provided|unless|if|while) (?:it|the pain|(?:your|the) (?:" + _PLACE + r")) (?:(?:doesn't|does not|isn't|is not|won't) )?(?:hurts?|hurting|painful|get worse)\b"
     # Going along with it: how to run it, when to stop, seeing by then.
     r"|\bkeep it (?:\w+ )?(?:easy|gentle|short|slow|light)\b|\bcut (?:it|the run) short\b|\bworse as you go\b|\brather than (?:stop|rest)(?:ping|ing)?\b"
-    r"|\bsee how (?:it|(?:your|the) (?:" + _PLACE + r")) (?:is|feels|goes|holds up)\b|(?:\bis|'s) still (?:sore|painful|hurting)\b"
+    r"|\bsee how (?:it|(?:your|the) (?:" + _PLACE + r")) (?:is|feels|goes|holds up)\b|(?:\bis|'s) still (?:sore|painful|hurting) by\b"
+    r"|\b(?:don't|do not|needn't|no) need (?:to|for you to) (?:stop|rest)\b|\bflat(?:ter)? (?:ground|route|roads?)\b"
+    r"|\bkeep (?:the|your|all|other|today's) [^.;,]{0,25}\bruns? (?:as|on)\b"
     r"|(?:뛰어도|달려도|뛰셔도|달리셔도) ?(?:괜찮|돼|됩|되)", re.I)
 _CATCH_UP = re.compile(
     r"\bmak(?:e|ing) (?:(?:it|them|that|this|(?:the|those|any|your) (?:\w+ ){0,2}\w+) up|up (?:for|the|any|your|those|that|it|this|missed|lost))\b"
