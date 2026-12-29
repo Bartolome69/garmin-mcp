@@ -5,7 +5,7 @@
     python scripts/confidence_eval.py --markdown          the report and the benchmark table, for a pull request
     python scripts/confidence_eval.py --table             the benchmark table with its sources
     python scripts/confidence_eval.py --fixtures          write tests/fixtures/confidence.json, what the apps' tests draw
-    python scripts/confidence_eval.py --backtest FILE     score past races as of 2, 4, 8 and 12 weeks before them
+    python scripts/confidence_eval.py --backtest FILE [--max-hr BPM]     score past races as of 2, 4, 8 and 12 weeks before them
 
 FILE is a JSON list of activities as Garmin or Intervals.icu gives them (or {"activities": [...]}). It is read here
 and goes nowhere else. Without a file, or when it isn't there, the backtest prints nothing. Never commit one.
@@ -73,7 +73,7 @@ def fixtures() -> str:
     return json.dumps({name: screen_answer(found[name]) for name in DRAWN}, ensure_ascii=False, indent=1) + "\n"
 
 
-def backtest(path: str | None) -> list[str]:
+def backtest(path: str | None, max_hr: float | None = None) -> list[str]:
     """Each past race near a standard distance, estimated from only what came before it."""
     if not path or not Path(path).is_file():
         return []
@@ -87,7 +87,7 @@ def backtest(path: str | None) -> list[str]:
         for weeks in BACK:
             day = race["date"] - timedelta(weeks=weeks)
             got = assess(today=day, race={"name": "Race", "date": race["date"].isoformat(), "km": km, "target_seconds": int(race["seconds"])},
-                         activities=[r for r in runs if r["date"] <= day])
+                         activities=[r for r in runs if r["date"] <= day], max_hr=max_hr)
             e = got["estimate"]
             if not e:
                 out.append(f"{km:g} km, {weeks:>2} weeks before: ran {finish_time(race['seconds'])}, {got['band_said'].lower()}")
@@ -111,12 +111,13 @@ def main() -> int:
     ask.add_argument("--markdown", action="store_true")
     ask.add_argument("--backtest", metavar="FILE", nargs="?", const="")
     ask.add_argument("--fixtures", action="store_true")
+    ask.add_argument("--max-hr", type=float, help="the maximum heart rate the watch is set to, for --backtest")
     a = ask.parse_args()
     if a.fixtures:
         FIXTURES.write_text(fixtures())
         return 0
     if a.backtest is not None:
-        print("\n".join(backtest(a.backtest)), end="\n" if a.backtest and Path(a.backtest).is_file() else "")
+        print("\n".join(backtest(a.backtest, a.max_hr)), end="\n" if a.backtest and Path(a.backtest).is_file() else "")
         return 0
     if a.table:
         print(table())

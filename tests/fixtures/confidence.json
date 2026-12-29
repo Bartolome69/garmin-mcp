@@ -1,7 +1,7 @@
 {
  "marathon-330": {
   "state": "ok",
-  "version": 2,
+  "version": 3,
   "race": {
    "name": "Riverside Marathon",
    "phrase": "Riverside Marathon",
@@ -118,7 +118,7 @@
   "past_line": null,
   "past_used": false,
   "data_note": null,
-  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
   "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
   "sources": [
    {
@@ -145,35 +145,35 @@
   "evidence_weeks": 12,
   "result": null,
   "trend": {
-   "line": "Your estimate has gone from 3:59 to 3:43 since 10 Aug, 16 minutes quicker.",
+   "line": "Your estimate has gone from 4:04 to 3:43 since 10 Aug, 21 minutes quicker.",
    "weeks": [
     {
      "week": "2026-08-10",
-     "seconds": 14392,
-     "low": 13039,
-     "high": 15744,
-     "said": "3:59"
+     "seconds": 14672,
+     "low": 13456,
+     "high": 15889,
+     "said": "4:04"
     },
     {
      "week": "2026-08-17",
-     "seconds": 14348,
-     "low": 13019,
-     "high": 15677,
-     "said": "3:59"
+     "seconds": 14631,
+     "low": 13439,
+     "high": 15823,
+     "said": "4:03"
     },
     {
      "week": "2026-08-24",
-     "seconds": 14333,
-     "low": 13212,
-     "high": 15453,
-     "said": "3:58"
+     "seconds": 14619,
+     "low": 13638,
+     "high": 15599,
+     "said": "4:03"
     },
     {
      "week": "2026-08-31",
-     "seconds": 14286,
-     "low": 13198,
-     "high": 15374,
-     "said": "3:58"
+     "seconds": 14571,
+     "low": 13624,
+     "high": 15517,
+     "said": "4:02"
     },
     {
      "week": "2026-09-07",
@@ -219,7 +219,7 @@
  },
  "conservative-goal": {
   "state": "ok",
-  "version": 2,
+  "version": 3,
   "race": {
    "name": "Riverside Marathon",
    "phrase": "Riverside Marathon",
@@ -327,7 +327,7 @@
   "past_line": null,
   "past_used": false,
   "data_note": null,
-  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
   "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
   "sources": [
    {
@@ -344,42 +344,42 @@
   "evidence_weeks": 14,
   "result": null,
   "trend": {
-   "line": "Your estimate has gone from 3:11 to 2:51 since 10 Aug, 20 minutes quicker.",
+   "line": "Your estimate has gone from 3:12 to 2:51 since 10 Aug, 21 minutes quicker.",
    "weeks": [
     {
      "week": "2026-08-10",
-     "seconds": 11487,
-     "low": 10709,
-     "high": 12265,
-     "said": "3:11"
+     "seconds": 11533,
+     "low": 10870,
+     "high": 12196,
+     "said": "3:12"
     },
     {
      "week": "2026-08-17",
-     "seconds": 11418,
-     "low": 10666,
-     "high": 12171,
-     "said": "3:10"
+     "seconds": 11471,
+     "low": 10833,
+     "high": 12108,
+     "said": "3:11"
     },
     {
      "week": "2026-08-24",
-     "seconds": 11397,
-     "low": 10643,
-     "high": 12151,
-     "said": "3:09"
+     "seconds": 11452,
+     "low": 10813,
+     "high": 12091,
+     "said": "3:10"
     },
     {
      "week": "2026-08-31",
-     "seconds": 11334,
-     "low": 10614,
-     "high": 12053,
-     "said": "3:08"
+     "seconds": 11394,
+     "low": 10788,
+     "high": 11999,
+     "said": "3:09"
     },
     {
      "week": "2026-09-07",
-     "seconds": 11258,
-     "low": 10574,
-     "high": 11943,
-     "said": "3:07"
+     "seconds": 11330,
+     "low": 10754,
+     "high": 11905,
+     "said": "3:08"
     },
     {
      "week": "2026-09-14",
@@ -418,7 +418,7 @@
  },
  "very-ambitious-short": {
   "state": "ok",
-  "version": 2,
+  "version": 3,
   "race": {
    "name": "Riverside Marathon",
    "phrase": "Riverside Marathon",
@@ -536,7 +536,7 @@
   "past_line": null,
   "past_used": false,
   "data_note": null,
-  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
   "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
   "sources": [
    {
@@ -564,24 +564,24 @@
     },
     {
      "week": "2026-08-31",
-     "seconds": 16192,
-     "low": 14668,
-     "high": 17715,
-     "said": "4:29"
+     "seconds": 16605,
+     "low": 15232,
+     "high": 17979,
+     "said": "4:36"
     },
     {
      "week": "2026-09-07",
-     "seconds": 16145,
-     "low": 14634,
-     "high": 17656,
-     "said": "4:29"
+     "seconds": 16572,
+     "low": 15211,
+     "high": 17933,
+     "said": "4:36"
     },
     {
      "week": "2026-09-14",
-     "seconds": 16092,
-     "low": 14611,
-     "high": 17573,
-     "said": "4:28"
+     "seconds": 16523,
+     "low": 15193,
+     "high": 17853,
+     "said": "4:35"
     },
     {
      "week": "2026-09-21",
@@ -613,7 +613,7 @@
  },
  "taper": {
   "state": "ok",
-  "version": 2,
+  "version": 3,
   "race": {
    "name": "Riverside Marathon",
    "phrase": "Riverside Marathon",
@@ -726,7 +726,7 @@
   "past_line": null,
   "past_used": false,
   "data_note": null,
-  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
   "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
   "sources": [
    {
@@ -743,42 +743,42 @@
   "evidence_weeks": 15,
   "result": null,
   "trend": {
-   "line": "Your estimate has gone from 3:35 to 3:18 since 10 Aug, 17 minutes quicker.",
+   "line": "Your estimate has gone from 3:37 to 3:18 since 10 Aug, 19 minutes quicker.",
    "weeks": [
     {
      "week": "2026-08-10",
-     "seconds": 12900,
-     "low": 12072,
-     "high": 13729,
-     "said": "3:35"
+     "seconds": 13064,
+     "low": 12367,
+     "high": 13761,
+     "said": "3:37"
     },
     {
      "week": "2026-08-17",
-     "seconds": 12869,
-     "low": 12041,
-     "high": 13697,
-     "said": "3:34"
+     "seconds": 13035,
+     "low": 12338,
+     "high": 13733,
+     "said": "3:37"
     },
     {
      "week": "2026-08-24",
-     "seconds": 12784,
-     "low": 12003,
-     "high": 13564,
-     "said": "3:33"
+     "seconds": 12967,
+     "low": 12307,
+     "high": 13626,
+     "said": "3:36"
     },
     {
      "week": "2026-08-31",
-     "seconds": 12725,
-     "low": 11961,
-     "high": 13490,
-     "said": "3:32"
+     "seconds": 12923,
+     "low": 12277,
+     "high": 13569,
+     "said": "3:35"
     },
     {
      "week": "2026-09-07",
-     "seconds": 12686,
-     "low": 11925,
-     "high": 13447,
-     "said": "3:31"
+     "seconds": 12896,
+     "low": 12251,
+     "high": 13541,
+     "said": "3:34"
     },
     {
      "week": "2026-09-14",
@@ -817,7 +817,7 @@
  },
  "beginner-finish": {
   "state": "ok",
-  "version": 2,
+  "version": 3,
   "race": {
    "name": "Riverside Marathon",
    "phrase": "Riverside Marathon",
@@ -920,7 +920,7 @@
   "past_line": null,
   "past_used": false,
   "data_note": null,
-  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
   "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
   "sources": [
    {
@@ -1002,7 +1002,7 @@
  },
  "past-build": {
   "state": "ok",
-  "version": 2,
+  "version": 3,
   "race": {
    "name": "Riverside Marathon",
    "phrase": "Riverside Marathon",
@@ -1110,7 +1110,7 @@
   "past_line": "Before your 2:45 you averaged 78 km a week with a 34 km longest run.",
   "past_used": true,
   "data_note": null,
-  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
   "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
   "sources": [
    {
@@ -1127,42 +1127,42 @@
   "evidence_weeks": 14,
   "result": null,
   "trend": {
-   "line": "Your estimate has gone from 3:11 to 2:51 since 10 Aug, 20 minutes quicker.",
+   "line": "Your estimate has gone from 3:12 to 2:51 since 10 Aug, 21 minutes quicker.",
    "weeks": [
     {
      "week": "2026-08-10",
-     "seconds": 11487,
-     "low": 10709,
-     "high": 12265,
-     "said": "3:11"
+     "seconds": 11533,
+     "low": 10870,
+     "high": 12196,
+     "said": "3:12"
     },
     {
      "week": "2026-08-17",
-     "seconds": 11418,
-     "low": 10666,
-     "high": 12171,
-     "said": "3:10"
+     "seconds": 11471,
+     "low": 10833,
+     "high": 12108,
+     "said": "3:11"
     },
     {
      "week": "2026-08-24",
-     "seconds": 11397,
-     "low": 10643,
-     "high": 12151,
-     "said": "3:09"
+     "seconds": 11452,
+     "low": 10813,
+     "high": 12091,
+     "said": "3:10"
     },
     {
      "week": "2026-08-31",
-     "seconds": 11334,
-     "low": 10614,
-     "high": 12053,
-     "said": "3:08"
+     "seconds": 11394,
+     "low": 10788,
+     "high": 11999,
+     "said": "3:09"
     },
     {
      "week": "2026-09-07",
-     "seconds": 11258,
-     "low": 10574,
-     "high": 11943,
-     "said": "3:07"
+     "seconds": 11330,
+     "low": 10754,
+     "high": 11905,
+     "said": "3:08"
     },
     {
      "week": "2026-09-14",
@@ -1201,7 +1201,7 @@
  },
  "intervals-miles": {
   "state": "ok",
-  "version": 2,
+  "version": 3,
   "race": {
    "name": "Riverside Marathon",
    "phrase": "Riverside Marathon",
@@ -1309,7 +1309,7 @@
   "past_line": null,
   "past_used": false,
   "data_note": null,
-  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
   "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
   "sources": [
    {
@@ -1326,42 +1326,42 @@
   "evidence_weeks": 14,
   "result": null,
   "trend": {
-   "line": "Your estimate has gone from 3:11 to 2:51 since 10 Aug, 20 minutes quicker.",
+   "line": "Your estimate has gone from 3:12 to 2:51 since 10 Aug, 21 minutes quicker.",
    "weeks": [
     {
      "week": "2026-08-10",
-     "seconds": 11487,
-     "low": 10709,
-     "high": 12265,
-     "said": "3:11"
+     "seconds": 11533,
+     "low": 10870,
+     "high": 12196,
+     "said": "3:12"
     },
     {
      "week": "2026-08-17",
-     "seconds": 11418,
-     "low": 10666,
-     "high": 12171,
-     "said": "3:10"
+     "seconds": 11471,
+     "low": 10833,
+     "high": 12108,
+     "said": "3:11"
     },
     {
      "week": "2026-08-24",
-     "seconds": 11397,
-     "low": 10643,
-     "high": 12151,
-     "said": "3:09"
+     "seconds": 11452,
+     "low": 10813,
+     "high": 12091,
+     "said": "3:10"
     },
     {
      "week": "2026-08-31",
-     "seconds": 11334,
-     "low": 10614,
-     "high": 12053,
-     "said": "3:08"
+     "seconds": 11394,
+     "low": 10788,
+     "high": 11999,
+     "said": "3:09"
     },
     {
      "week": "2026-09-07",
-     "seconds": 11258,
-     "low": 10574,
-     "high": 11943,
-     "said": "3:07"
+     "seconds": 11330,
+     "low": 10754,
+     "high": 11905,
+     "said": "3:08"
     },
     {
      "week": "2026-09-14",
@@ -1400,7 +1400,7 @@
  },
  "official-two-weeks": {
   "state": "ok",
-  "version": 2,
+  "version": 3,
   "race": {
    "name": "Riverside Marathon",
    "phrase": "Riverside Marathon",
@@ -1500,7 +1500,7 @@
   "past_line": null,
   "past_used": false,
   "data_note": "Based on 2 weeks of runs, so the range is wider.",
-  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
   "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
   "sources": [
    {
@@ -1534,7 +1534,7 @@
  },
  "injured": {
   "state": "ok",
-  "version": 2,
+  "version": 3,
   "race": {
    "name": "Riverside Marathon",
    "phrase": "Riverside Marathon",
@@ -1642,7 +1642,7 @@
   "past_line": null,
   "past_used": false,
   "data_note": null,
-  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
   "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
   "sources": [
    {
@@ -1659,42 +1659,42 @@
   "evidence_weeks": 14,
   "result": null,
   "trend": {
-   "line": "Your estimate has gone from 3:11 to 2:51 since 10 Aug, 20 minutes quicker.",
+   "line": "Your estimate has gone from 3:12 to 2:51 since 10 Aug, 21 minutes quicker.",
    "weeks": [
     {
      "week": "2026-08-10",
-     "seconds": 11487,
-     "low": 10709,
-     "high": 12265,
-     "said": "3:11"
+     "seconds": 11533,
+     "low": 10870,
+     "high": 12196,
+     "said": "3:12"
     },
     {
      "week": "2026-08-17",
-     "seconds": 11418,
-     "low": 10666,
-     "high": 12171,
-     "said": "3:10"
+     "seconds": 11471,
+     "low": 10833,
+     "high": 12108,
+     "said": "3:11"
     },
     {
      "week": "2026-08-24",
-     "seconds": 11397,
-     "low": 10643,
-     "high": 12151,
-     "said": "3:09"
+     "seconds": 11452,
+     "low": 10813,
+     "high": 12091,
+     "said": "3:10"
     },
     {
      "week": "2026-08-31",
-     "seconds": 11334,
-     "low": 10614,
-     "high": 12053,
-     "said": "3:08"
+     "seconds": 11394,
+     "low": 10788,
+     "high": 11999,
+     "said": "3:09"
     },
     {
      "week": "2026-09-07",
-     "seconds": 11258,
-     "low": 10574,
-     "high": 11943,
-     "said": "3:07"
+     "seconds": 11330,
+     "low": 10754,
+     "high": 11905,
+     "said": "3:08"
     },
     {
      "week": "2026-09-14",
@@ -1733,7 +1733,7 @@
  },
  "unreadable-target": {
   "state": "ok",
-  "version": 2,
+  "version": 3,
   "race": {
    "name": "Riverside Marathon",
    "phrase": "Riverside Marathon",
@@ -1826,7 +1826,7 @@
   "past_line": null,
   "past_used": false,
   "data_note": null,
-  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
   "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
   "sources": [
    {
@@ -1848,42 +1848,42 @@
   "evidence_weeks": 14,
   "result": null,
   "trend": {
-   "line": "Your estimate has gone from 3:11 to 2:51 since 10 Aug, 20 minutes quicker.",
+   "line": "Your estimate has gone from 3:12 to 2:51 since 10 Aug, 21 minutes quicker.",
    "weeks": [
     {
      "week": "2026-08-10",
-     "seconds": 11487,
-     "low": 10709,
-     "high": 12265,
-     "said": "3:11"
+     "seconds": 11533,
+     "low": 10870,
+     "high": 12196,
+     "said": "3:12"
     },
     {
      "week": "2026-08-17",
-     "seconds": 11418,
-     "low": 10666,
-     "high": 12171,
-     "said": "3:10"
+     "seconds": 11471,
+     "low": 10833,
+     "high": 12108,
+     "said": "3:11"
     },
     {
      "week": "2026-08-24",
-     "seconds": 11397,
-     "low": 10643,
-     "high": 12151,
-     "said": "3:09"
+     "seconds": 11452,
+     "low": 10813,
+     "high": 12091,
+     "said": "3:10"
     },
     {
      "week": "2026-08-31",
-     "seconds": 11334,
-     "low": 10614,
-     "high": 12053,
-     "said": "3:08"
+     "seconds": 11394,
+     "low": 10788,
+     "high": 11999,
+     "said": "3:09"
     },
     {
      "week": "2026-09-07",
-     "seconds": 11258,
-     "low": 10574,
-     "high": 11943,
-     "said": "3:07"
+     "seconds": 11330,
+     "low": 10754,
+     "high": 11905,
+     "said": "3:08"
     },
     {
      "week": "2026-09-14",
@@ -1922,7 +1922,7 @@
  },
  "after-race": {
   "state": "finished",
-  "version": 2,
+  "version": 3,
   "race": {
    "name": "Riverside Marathon",
    "phrase": "Riverside Marathon",
@@ -1964,7 +1964,7 @@
   "past_line": null,
   "past_used": false,
   "data_note": null,
-  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
   "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
   "sources": [],
   "weeks_left": 0,
@@ -1986,7 +1986,7 @@
  },
  "ultra": {
   "state": "ultra",
-  "version": 2,
+  "version": 3,
   "race": {
    "name": "Forest Ultra",
    "phrase": "Forest Ultra",
@@ -2028,7 +2028,7 @@
   "past_line": null,
   "past_used": false,
   "data_note": null,
-  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
   "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
   "sources": [],
   "weeks_left": 9,
@@ -2046,7 +2046,7 @@
  },
  "sparse": {
   "state": "insufficient",
-  "version": 2,
+  "version": 3,
   "race": {
    "name": "Spring Half",
    "phrase": "Spring Half",
@@ -2088,7 +2088,7 @@
   "past_line": null,
   "past_used": false,
   "data_note": "Based on 1 week of runs.",
-  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
   "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
   "sources": [],
   "weeks_left": 9,
@@ -2106,7 +2106,7 @@
  },
  "no-goal": {
   "state": "no_goal",
-  "version": 2,
+  "version": 3,
   "race": null,
   "goal": null,
   "score": null,
@@ -2131,7 +2131,7 @@
   "past_line": null,
   "past_used": false,
   "data_note": null,
-  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
+  "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
   "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
   "sources": [],
   "weeks_left": null,
