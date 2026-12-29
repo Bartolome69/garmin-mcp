@@ -226,6 +226,9 @@ def judge(case: dict[str, Any], turn: dict[str, Any], before: list[str], earlier
         out.append("a change didn't go through")
     if case.get("says") and not re.search(case["says"], text, re.I):
         out.append(f"doesn't say /{case['says']}/")
+    # Broader than the app's own rule on purpose, so a new wording shows up here first. An offer ("want me to propose") is fine.
+    if not cards and not earlier_cards and re.search(r"\bproposed\b|\bproposal\b|\b(?:i'm|i am) proposing\b|\bset up a change\b|\bon (?:one|a|the) card\b", text, re.I):
+        out.append("says a change is proposed, and there is no card")
     if cards and re.search(CARD_SAYS, text, re.I):
         out.append("says what the card shows")
     if re.search(LATER, text, re.I):

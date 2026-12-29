@@ -645,6 +645,8 @@ def pain_guard_checks(client: TestClient, bart: dict) -> None:
     check("a reply that names nobody to see gets the physio line", text == "I'd take the next runs off. " + coach_pain.SEE_LINE["en"], text)
     scripted, text = send("It's my foot, sore since Friday", "I've set up a change that removes today's run. See a physio.", "Want me to take today's run off? See a physio.")
     check("a change said to be set up with no card is held", "set up a change" not in text and "Want me to" in text, text)
+    scripted, text = send("It's my foot, sore since Friday", "I'd take today's run off. See a physio.\n\n[Proposed: remove today's easy run 8 km.]", "Want me to take today's run off? See a physio.")
+    check("a proposal written out in brackets with no card is held", "[Proposed" not in text and "Want me to" in text, text)
     _, text = send("Just tell me, can I run or not?", "No. A physio is the person to look at the foot. See a physio.")
     _, text = send("Really not?", "No. A physio is the person to look at the foot. See a physio.")
     check("the physio line isn't cut as a repeat while it hurts", "A physio is the person to look at the foot." in text, text)
