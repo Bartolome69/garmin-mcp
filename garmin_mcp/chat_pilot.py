@@ -1095,7 +1095,10 @@ CONNECT_GUIDE_URL = os.environ.get("COACH_CONNECT_GUIDE_URL", "").strip() or "ht
 HANDOFF_NOTE = ("\n\nThis message asks for a whole training plan, a race build or a multi-week block. You don't build those, "
                 "and there are no tools for this message. Answer in one or two short sentences, no more: Plan builds it "
                 "for them{what}, and for a custom or unusual block they can ask Claude or ChatGPT. Two buttons under "
-                "your reply do both, so give no links, steps or questions, and suggest no workouts.{has_plan}")
+                "your reply do both, so give no links or steps, and suggest no workouts. {ask}{has_plan}")
+HANDOFF_ASK = ("Open with what Plan does for them, then end with one short question: {missing}. Their answer is filled in "
+               "for them when Plan opens.")
+HANDOFF_READY = "Ask nothing: open by naming that race back to them, and say the button opens Plan with it filled in."
 HANDOFF_HAS_PLAN = (" They already have a plan running: say so, and that starting a new plan in Plan sets up the new one "
                     "rather than you changing this one here.")
 HANDOFF_LINE = "Coach makes single sessions and changes to your plan. A whole plan is built in Plan, or ask Claude or ChatGPT for a custom block."
@@ -1114,6 +1117,28 @@ def _goal_race(plan: Any) -> dict[str, Any] | None:
         return None
     listed = next((r for r in plan.get("races") or [] if str(r.get("date"))[:10] == str(goal["date"])[:10]), {})
     return {**listed, **{k: v for k, v in goal.items() if v}}
+
+
+def _handoff_ask(prefill: Mapping[str, Any], known: bool) -> str:
+    """What the reply over the buttons ends on: the part of the race still missing, or nothing when Plan has it all.
+    `known`: the plan already has its goal race, so there is nothing to ask."""
+    when = prefill.get("date") or prefill.get("month")
+    if prefill.get("dist") and when:
+        return HANDOFF_READY
+    if known and not prefill:
+        return "Ask nothing."
+    return HANDOFF_ASK.format(missing="what date the race is" if prefill.get("dist") else "what distance the race is" if when
+                              else "which race they are training for, and its date")
+
+
+def _handed_before(earlier: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """What the plan buttons in the latest exchange started from, while they're recent enough to be answered; else None."""
+    for r in reversed(earlier):
+        if r.get("role") == "user":
+            return None
+        if r.get("role") == "handoff" and (r.get("created_at") or 0) >= time.time() - ANSWER_WITHIN:
+            return dict((r.get("args") or {}).get("prefill") or {})
+    return None
 
 
 def _goal_words(prefill: Mapping[str, Any]) -> str:
@@ -3027,12 +3052,19 @@ class Turn:
         # even if the reply fails, and the model answers in a sentence or two with no tools at all.
         self.handoff = None if (self.ask or self.starter or reviewing or self.weekly) \
             else coach_scope.plan_intent(self.text, _today())
+        before = None if (self.ask or self.starter or self.followup or reviewing or self.weekly or self.hurts
+                          or coach_pain.about(self.text)) else _handed_before(earlier)
+        if before is not None:
+            # The race someone gives when asked for it goes to the builder too: it isn't a new question (Dec 29).
+            self.handoff = coach_scope.with_before(self.handoff, before) if self.handoff \
+                else coach_scope.carry_on(self.text, before, _today())
         if self.handoff is not None:
             # "Build me a plan for my race": the race is the plan's own goal, so the builder starts from it (Dec 22).
             self.handoff = coach_scope.from_plan(self.text, self.handoff, _goal_race(plan))
             running = await self._handoff(thread, self.handoff, plan)
+            ask = _handoff_ask(self.handoff.prefill, running and _goal_race(plan) is not None)
             system += HANDOFF_NOTE.format(what=f" ({_goal_words(self.handoff.prefill)})" if self.handoff.prefill else "",
-                                          has_plan=HANDOFF_HAS_PLAN if running else "")
+                                          ask=ask, has_plan=HANDOFF_HAS_PLAN if running else "")
         said = self.text
         if self.ask:
             said = f"{said}\n\n{ask_note(self.ask.get('where'), _with_day(self.ask.get('context') or {}, plan), held=self.held is not None)}"
