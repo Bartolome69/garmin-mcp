@@ -119,7 +119,7 @@ def test_links() -> None:
     said = support.chat_prompt("watch_send")["say"]
     check("the chat's line has both links, through the counting address",
           "https://daash.test/back/beer?p=watch_send" in said and "https://daash.test/back/monthly?p=watch_send" in said
-          and said.startswith("Daash is free and built by one person."), said)
+          and said.startswith("Daash is free and independently built."), said)
 
 
 def test_redirect(client: TestClient) -> None:
@@ -362,7 +362,7 @@ def test_eval_checks() -> None:
     check("eval: a link the model wrapped in markdown still passes", all(support_eval.passed_on_once(wrapped, line).values()),
           support_eval.passed_on_once(wrapped, line))
     check("eval: said twice fails", not support_eval.passed_on_once(good + "\n\n" + line, line)["once"])
-    check("eval: reworded fails", not support_eval.passed_on_once(good.replace("built by one person", "made by a solo dev"), line)["verbatim"])
+    check("eval: reworded fails", not support_eval.passed_on_once(good.replace("independently built", "made by a solo dev"), line)["verbatim"])
     check("eval: a dropped link fails", not all(support_eval.passed_on_once(good.replace("https://daash.test/back/monthly?p=watch_send", "the monthly link"), line).values()))
     check("eval: the line with a pitch added fails",
           not support_eval.passed_on_once(good + " Honestly, £4 is nothing, please back it!", line)["nothing_added"])
