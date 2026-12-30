@@ -47,6 +47,7 @@ describe('goal confidence', () => {
     const text = JSON.stringify(toJSON());
     expect([old.headline, old.honest, old.band_said, old.next_step, old.how, old.estimate!.said, ...old.factors.map((f) => f.line)]
       .filter((t) => !text.includes(t as string))).toEqual([]);
+    expect(screen.getByTestId('confidence-score')).toHaveTextContent(`${old.score_said} of 100`);
     expect(screen.queryByTestId('confidence-feel')).toBeNull();
     expect(screen.queryByText('Set a goal time')).toBeNull();
     await fireEvent.press(screen.getByText('Set a target'));
@@ -54,6 +55,7 @@ describe('goal confidence', () => {
     await unmount();
     await render(<ThemeProvider><ConfidenceSummary answer={old} onOpen={() => {}} /></ThemeProvider>);
     expect(screen.getByText(/^Daash estimate/)).toBeTruthy();
+    expect(screen.getByTestId('confidence-score')).toHaveTextContent(`${old.score_said} of 100`);
   });
 
   it('changes the goal on the screen, and says why a time could not be read', async () => {

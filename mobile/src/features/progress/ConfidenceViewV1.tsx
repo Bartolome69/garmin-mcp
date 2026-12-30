@@ -17,6 +17,16 @@ function Dot({ tone }: { tone: 'good' | 'warn' | 'muted' }) {
   return <View style={{ width: 8, height: 8, borderRadius: 4, marginTop: 6, backgroundColor: color }} />;
 }
 
+/** The score out of 100, so it isn't read as a percentage, and its word. */
+function Score({ said, band }: { said: string; band: string }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10 }}>
+      <Text testID="confidence-score" variant="t28" numeric>{said}<Text variant="t15" tone="text2">{' of 100'}</Text></Text>
+      <Text variant="t15" weight="semibold">{band}</Text>
+    </View>
+  );
+}
+
 export function ConfidenceSummaryV1({ answer, onOpen }: { answer: ConfidenceAnswer; onOpen: () => void }) {
   return (
     <Card testID="goal-confidence">
@@ -27,10 +37,7 @@ export function ConfidenceSummaryV1({ answer, onOpen }: { answer: ConfidenceAnsw
         </Text>
       ) : null}
       {answer.state === 'ok' && answer.score_said ? (
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
-          <Text testID="confidence-score" variant="t28" numeric>{answer.score_said}</Text>
-          <Text variant="t15" weight="semibold">{answer.band_said}</Text>
-        </View>
+        <Score said={answer.score_said} band={answer.band_said} />
       ) : (
         <Text variant="t15" weight="semibold">{answer.band_said}</Text>
       )}
@@ -54,10 +61,7 @@ export function ConfidenceViewV1({ answer, onSetTarget }: { answer: ConfidenceAn
       ) : null}
       <Card testID="confidence-result">
         {answer.state === 'ok' && answer.score_said ? (
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
-            <Text testID="confidence-score" variant="t28" numeric>{answer.score_said}</Text>
-            <Text variant="t15" weight="semibold">{answer.band_said}</Text>
-          </View>
+          <Score said={answer.score_said} band={answer.band_said} />
         ) : (
           <Text variant="t20" weight="semibold">{answer.band_said}</Text>
         )}

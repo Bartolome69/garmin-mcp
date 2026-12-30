@@ -1441,10 +1441,12 @@ body.desk.st-has-bar .toast { bottom: 28px; }
 .conf-teaser:hover { background: var(--hover); }
 .conf-teaser .conf-n { font-size: 34px; letter-spacing: -0.03em; line-height: 1; }
 .conf-teaser .conf-band { font-size: 14px; letter-spacing: 0; }
+/* "of 100" after a big score, on the old screen and card and the teaser: small, so the number still leads. */
+.conf-of { margin-left: 3px; font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--ink-2); white-space: nowrap; }
 .conf-how summary { cursor: pointer; font-weight: 600; font-size: 15px; }
 .conf-how summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 /* The old Goal confidence screen (confidenceViewV1): the readiness score, the estimate and the factors, from the server's words. */
-.confv1-score { display: flex; align-items: baseline; gap: 12px; }
+.confv1-score { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
 .confv1-n { font-size: 44px; font-weight: 650; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
 .confv1-band { font-size: 16px; font-weight: 600; }
 .confv1-band.on_track { color: var(--easy); }

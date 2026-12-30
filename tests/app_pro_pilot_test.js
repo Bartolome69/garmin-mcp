@@ -112,7 +112,7 @@ const closeSheet = async (page) => { await page.click(".sheet [data-close]"); aw
     console.log("in the pilot, free: Today");
     {
       const o = await open(browser, "#/today", { pro: free() });
-      check("the teaser and the score are on Today", (await o.page.$("#pro-teaser")) !== null && (await o.page.textContent(".conf-teaser")).includes("74"));
+      check("the teaser and the score are on Today", (await o.page.$("#pro-teaser")) !== null && (await o.page.textContent(".conf-teaser")).includes("74 of 100"));
       check("the session and its link are still there", (await o.page.$(`a[href*="#/session/${DAY}"]`)) !== null);
       await o.page.click('[data-teaser="open"]');
       const said = await sheetText(o.page);

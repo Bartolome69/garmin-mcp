@@ -3199,7 +3199,7 @@ function confidenceViewV1(d, from) {
     ? `${esc(race.name)} · ${esc(race.distance)} · ${esc(race.date_said)}${race.target ? ` · target ${esc(race.target)}` : ""}`
     : "";
   const score = d.state === "ok"
-    ? `<div class="confv1-score"><span class="confv1-n">${esc(d.score_said)}</span><span class="confv1-band ${esc(d.band)}">${esc(d.band_said)}</span></div>`
+    ? `<div class="confv1-score"><span class="confv1-n">${esc(d.score_said)}<span class="conf-of"> of 100</span></span><span class="confv1-band ${esc(d.band)}">${esc(d.band_said)}</span></div>`
     : `<div class="confv1-score"><span class="confv1-band">${esc(d.band_said)}</span></div>`;
   const estimate = d.estimate
     ? `<div class="card pad stack-tight"><span class="kicker">Daash estimate</span>
@@ -3248,7 +3248,7 @@ async function confFill() {
   const draw = (d) => document.querySelectorAll("[data-conf-slot]").forEach((slot) => {
     if (d.state !== "ok") return;
     slot.innerHTML = `<a class="card pad conf-teaser" href="#/confidence?from=${slot.dataset.confSlot}">
-      <span class="conf-n">${esc(d.score_said)}</span><span class="grow"><span class="strong">Goal confidence</span>
+      <span class="conf-n">${esc(d.score_said)}<span class="conf-of"> of 100</span></span><span class="grow"><span class="strong">Goal confidence</span>
         <span class="conf-band ${esc(d.band)}">${esc(d.band_said)}</span><span class="meta">${esc(d.race ? `${d.race.name} · ${d.race.date_said}` : "")}</span></span>
       ${ICON.right(16, "var(--muted)")}</a>`;
     // On You the card says what the row under it did.
