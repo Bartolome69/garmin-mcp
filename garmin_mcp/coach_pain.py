@@ -110,7 +110,9 @@ _DIAGNOSIS = re.compile(
 _RUN_ON = re.compile(
     r"\b(?:fine|safe|ok|okay|alright|good) (?:for you )?to (?:keep |still |carry on )?" + _RUN + r"\b"
     r"|\byou can (?:still |probably |definitely |safely |just )*(?:keep |carry on |continue )?" + _RUN + r"\b(?! (?:it |this |that |the \w+ )?(?:on|to) (?!it\b))"
-    r"|\b(?:keep|carry on|continue) (?:running|training)\b"
+    r"|\b(?:keep|carry on|continue) (?:running|training)\b|\bkeep (?:the|your) (?:running|training) going\b"
+    # A readiness score says nothing about a knee.
+    r"|\b(?:\d+ ?(?:km|k|miles?)|run|distance|that|it) (?:is|are|should be) (?:\w+ )?within (?:your )?reach\b"
     r"|\b(?:runs?|km|miles?|session|running|jog)\b[^.;,]{0,20}\b(?:is|are|will be|should be|'ll be) (?:fine|safe|ok|okay)\b(?! as (?:it|they|planned))"
     r"|\bif (?:it|the pain|(?:your|the) (?:" + _PLACE + r")) (?:feels?|is|stays?) (?:fine|ok|okay|good|mild|manageable|comfortable)\b"
     r"|\bpush(?:ing)? through (?:it|the|this|that)\b"

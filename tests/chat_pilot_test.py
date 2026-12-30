@@ -1406,6 +1406,10 @@ def changed_card_checks(client: Any, bart: dict[str, str], day: str) -> None:
           new("I've proposed changing Thursday's run to 6 km at 5:15 to 5:40 per km, replacing the 8 km.", "Yes, 6k please")
           and new("I've proposed cutting it from 8 km to 6 km.", "make it 6") and new("I've proposed moving it to Friday.", "Friday then")
           and new("I've proposed a 6.5 km run.", "6.5km"))
+    check("nor when the run it was comes first, whatever stands before the new distance (Dec 30)",
+          new("I've proposed changing Thursday from the 16 km long run to an easy 10 km, and leaving every other run as it is.", "just make it 10k")
+          and new("I've proposed swapping Thursday's 16 km long run for an easy 10 km at 5:15 to 5:40 per km.", "10k")
+          and not new("I've proposed changing Thursday from the 16 km long run to an easy 5 km.", "why not 16?"))
     check("what the card has, or nobody asked for, is not",
           not new("I've proposed 5 km for Thursday.", "5k please") and not new("I've proposed 5 km rather than 6 km.", "why not 6?")
           and not new("I've proposed moving it to Thursday.", "Thursday") and not new("I've proposed 6 km.", "thanks")
@@ -1437,6 +1441,14 @@ def changed_card_checks(client: Any, bart: dict[str, str], day: str) -> None:
     scripted, cards, rows = say("6k please", [{"text": claim}, {"text": claim}])
     check("told, and still no new card: the reply says the card is the earlier one",
           len(scripted.notes) == 1 and not cards and rows[-1]["text"] == g.CHANGED_LINE, [cards, rows[-1]])
+    scripted, _, rows = say("is it on a card?", [{"text": "I've proposed 5 km for that day, on the card above."}])
+    changed = "I've changed the card so only that day is affected: the 8 km becomes a 6 km easy run."
+    scripted, cards, rows = say("Leave the other runs alone, just make that one 6k", [{"text": changed}, {"text": "", "tools": [run(6)]}, {"text": changed}])
+    check("a card said to be changed, and wasn't: told once, the new card is made, and then it may say so",
+          scripted.notes == [chat_pilot.CHANGED_NUDGE] and len(cards) == 1 and [m for m in rows if m["role"] == "assistant"][-1]["text"] == changed,
+          [scripted.notes, cards, rows[-2:]])
+    client.post("/app/api/chat/new", headers=bart)
+    say("make it shorter", [{"text": "", "tools": [run(5)]}, {"text": "I've proposed 5 km for that day."}])
     scripted, _, rows = say("is it on a card?", [{"text": "I've proposed 5 km for that day, on the card above."}])
     check("the card that does wait can be spoken about", not scripted.notes and "5 km" in rows[-1]["text"], rows[-1])
 

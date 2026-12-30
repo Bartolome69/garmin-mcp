@@ -1443,6 +1443,19 @@ body.desk.st-has-bar .toast { bottom: 28px; }
 .conf-error:empty { display: none; }
 .conf-sources { margin: 0; padding-left: 18px; }
 .conf-how p { margin: 0; line-height: 1.5; }
+/* On a computer: two columns that stop under the bar like Today's (holdColumns). With nothing to put beside it, one to read. */
+.desk-conf { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 28px; align-items: start; }
+.desk-conf.one { grid-template-columns: minmax(0, 640px); }
+.desk-conf .conf-col { gap: 28px; min-width: 0; position: sticky; top: min(var(--desk-top), var(--stick, 100vh)); }
+.desk-conf .section-title { margin: 0; }
+.desk-conf .conf-col .stack-8 { gap: 12px; }
+.desk-conf .card.pad { padding: 18px; }
+.desk-conf .conf-factor { padding: 16px 18px; }
+.desk-conf .conf-actions .conf-factor { padding-left: 44px; }
+.desk-conf .conf-actions .conf-factor:only-child { padding-left: 18px; }
+.desk-conf .conf-actions .conf-factor::before { left: 18px; }
+.desk-conf .conf-est { font-size: 40px; }
+.desk-conf #conf-target, .desk-conf #conf-build, .desk-conf #conf-why-form .pill { align-self: flex-start; }
 /* The pilot's lock (pro.py) and the score's card on Today, Plan and You. */
 .conf-lock-row { display: flex; flex-direction: column; gap: 9px; padding: 14px; border-top: 1px solid var(--hairline); }
 .conf-lock-row:first-child { border-top: 0; }
