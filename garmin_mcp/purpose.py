@@ -18,6 +18,8 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from .title_words import UNCLEAR, in_english
+
 # key: (headline, what it does). A headline fits one line on a phone.
 WORDS: dict[str, tuple[str, str]] = {
     "easy": ("Build your base while you recover.",
@@ -84,6 +86,12 @@ VO2_PACE_RE = re.compile(r"\b[35]k pace", _I)
 EASY_RE = re.compile(r"\beasy|\baerobic\b|\bendurance\b|\bbase\b|\bgentle\b|\bjog\b|\bzone ?[12]\b|\bz[12]\b", _I)
 THRESHOLD_RE = re.compile(r"threshold|tempo|\bcruise\b|lactate|\blt\b|over-?unders?", _I)
 
+_REPS_RE = re.compile(r"\d\s?[x\u00d7*]\s?\d")
+# A jog of a few hundred metres is the rest between reps, not a rep.
+_REST_RE = re.compile(r"\beasy \d+ ?m\b", _I)
+_HARD_RE = re.compile(r"progression|\bsteady\b", _I)
+_INTERVAL_RE = re.compile(r"\binterval", _I)
+
 # Bursts this short on an easy run are strides.
 STRIDE_S = 30
 # Faster running in a long run has to amount to something: a few strides at the end don't.
@@ -111,11 +119,38 @@ def _middle(values: Sequence[float]) -> float | None:
     return sorted(values)[len(values) // 2] if values else None
 
 
+def _read(name: str | None, session_type: str | None) -> tuple[str, str | None]:
+    """(title, type) to read a run by. A title in another language has its training words put into English, and
+    those words give the type: session_type reads English only, so 이지런 10k is typed a race. None: the words disagree."""
+    n = in_english(name) if session_type in RUN_TYPES else None
+    if n is None:
+        return name or "", session_type
+    if UNCLEAR in n:
+        return n, None
+    if re.search(r"\blong\b", n, _I):
+        return n, "long"
+    hills = HILL_RE.search(n)
+    reps = VO2_RE.search(n) or VO2_PACE_RE.search(n) or re.search("fartlek", n, _I) or hills
+    held = (THRESHOLD_RE.search(n) or SUB_T_RE.search(n) or MARATHON_RE.search(n) or _HARD_RE.search(n)
+            or (RACE_PACE_RE.search(n) and not VO2_PACE_RE.search(n)))
+    easy = EASY_RE.search(n) or RECOVERY_RE.search(n) or SHAKEOUT_RE.search(n) or WALK_RE.search(n) or STRIDES_RE.search(n)
+    if (reps and held) or (hills and easy):
+        return n, None
+    if held:
+        return n, "threshold"
+    if reps or _INTERVAL_RE.search(n):
+        return _REST_RE.sub("", n), "intervals"
+    # "6x800m, jog 400m": the easy word is the rest between the reps, so the steps say what it is.
+    if easy and not (_REPS_RE.search(n) and not STRIDES_RE.search(n) and not WALK_RE.search(n)):
+        return n, "easy"
+    return _REST_RE.sub("", n), session_type
+
+
 def kind_of(name: str | None, session_type: str | None, note: str | None = None,
             shape: Sequence[Mapping[str, Any]] | None = None) -> str | None:
     """Which of WORDS a run is, or None for a type with no purpose to state."""
     # Only what the name or the steps say. Where they don't, None: no purpose is better than a wrong one.
-    n = name or ""
+    n, session_type = _read(name, session_type)
     reps = _reps(shape)
     rep = _middle([secs for secs, _ in reps])
     if session_type == "race":
@@ -193,7 +228,9 @@ def label(name: str | None, session_type: str | None, *, sport: str | None = "ru
 
 def why_none(name: str | None, session_type: str | None, shape: Sequence[Mapping[str, Any]] | None = None) -> str:
     """Why a run has no purpose, in one of four words. Never the name itself."""
-    if session_type in ("easy", "recovery") and EASY_RE.search(name or ""):
+    n, read_as = _read(name, session_type)
+    session_type = read_as or session_type
+    if session_type in ("easy", "recovery") and EASY_RE.search(n):
         return "easy_title_fast_steps"
     if not any(float(s.get("secs") or 0) > 0 for s in shape or []):
         return "unclear_title_no_steps"

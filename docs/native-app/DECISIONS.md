@@ -3079,6 +3079,10 @@ Bart, looking at Today after a run: "Should the insights be attached to the run 
   200s to 400s in the name are speed too. On shorter rests the same reps are VO2 max work.
 - No guessing: a run whose name and steps don't say what it is shows no purpose. Easy and threshold have to be in the
   name, because the type is also what an unknown run, or any hard block, is given.
+- Dec 30: titles are read in Korean, Spanish, Portuguese, French, German, Dutch and Italian too
+  (`garmin_mcp/title_words.py`). Only words that mean one kind of run: a plain "carrera", "Dauerlauf" or "sortie" still
+  shows nothing, and so does a title whose words disagree. Those words also set the type the purpose is read by, but not
+  the session's own type, so its colour in the plan is unchanged. The purpose itself is still in English.
 - Rides, strength and swims have none.
 - Counted in PostHog as words from a fixed list, never a title. `run_purposes`: each person's runs in the next two weeks,
   once a week, a line for each kind and for each reason there was none. `run_purpose_seen`: a planned run opened, on the
