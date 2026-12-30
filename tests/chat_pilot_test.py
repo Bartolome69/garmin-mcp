@@ -829,6 +829,9 @@ def pain_rest_checks(client: TestClient, bart: dict) -> None:
     got = events(client.post("/app/api/chat/send", headers=bart, json={"text": "My hip is a 3 and I'm limping"}).text)
     text = "".join(d["text"] for k, d in got if k == "delta")
     check("a card below that isn't there is never sent", "card below" not in text and "Want me to" in text, text)
+    from garmin_mcp.reply_guard import PHANTOM
+    check("what a card shows or cuts is speaking of a card", all(PHANTOM.search(t) for t in ("The card also shows the rest of the week.", "The card cuts Sunday's long run.",
+          "The card turns Monday's session into 30 easy minutes.")) and not PHANTOM.search("I'd change less than the card I proposed."))
     _, cards, _ = turn(["My knee is a 6, take tomorrow's run off"], ("change_several", {"changes": [off(s) for s in ahead[:2]]}))
     check("a day they named: only that", len(cards) == 1 and cards[0]["text"].startswith("Make 2 changes:"), str(cards)[:300])
     client.post("/app/api/chat/new", headers=bart, json={})

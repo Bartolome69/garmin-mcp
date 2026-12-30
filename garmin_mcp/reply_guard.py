@@ -134,7 +134,7 @@ PHANTOM = re.compile(
     r"|^\W*(?:(?:i|change|changes|card)\s+)?(?:proposed|proposal|proposing)(?:\s+(?:change|changes|card))?\s*:"
     # Dec 29: "I've put that change on a card for you to confirm", "The card would remove today's run".
     r"|\b(?:i|we)(?:'ve| have) (?:just |now )?(?:put|added|got) (?:\w+ ){1,5}?(?:on|in|onto) (?:a|one|the) (?:\w+ )?card\b"
-    r"|\b(?:the|this|that|your) (?:change |confirm )?card (?:above |below )?(?:would |will |now )?(?:remove|take|cover|move|swap|clear|make|change|do(?:es)?)s?\b"
+    r"|\b(?:the|this|that|your) (?:change |confirm )?card (?:above |below )?(?:would |will |now |also )*(?:remove|take|cover|move|swap|clear|make|change|show|list|turn|cut|include|leave|do(?:es)?)s?\b"
     r"|(?:'s|\b(?:is|are|all)) on (?:the|a|one) card\b|^\W*confirm (?:it |them |that )?on the card\b"
     # Dec 22: the card said to be there, and the runner told to tap it.
     r"|\b(?:the|your|a) (?:confirm )?card(?:'s| is)\s+(?:now\s+)?(?:ready|up|there|waiting|below|above)\b"
