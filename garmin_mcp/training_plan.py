@@ -170,6 +170,11 @@ def block_from_description(text: str | None) -> dict[str, str]:
     return drop_empty({"name": name.strip() or None, "method": method.strip() or None})
 
 
+def has_plan_lines(text: str | None) -> bool:
+    """Whether a workout's note carries its block's own lines (its goal, name, method or phase)."""
+    return any(re.match(r"(?:Plan \w{2,8}|Block|Phases?|Milestones):", line.strip()) for line in (text or "").splitlines())
+
+
 def phase_from_description(text: str | None) -> str | None:
     found = _line(text, "Phase")
     return found[:MAX_PHASE] if found else None
