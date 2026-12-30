@@ -408,6 +408,14 @@ def backfill(runs: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
 
 # -- the answer --------------------------------------------------------------------------------------------------------
 
+def _as_planned(runs: Sequence[Mapping[str, Any]], plan: Any) -> list[Mapping[str, Any]]:
+    """The runs, each one that was a planned tempo or interval session typed as the plan has it, as on the run's own
+    screen: a session can say what it is in its steps and not in its name. A race or a long run stays one."""
+    planned = {str(s["activity_id"]): s["type"] for s in getattr(plan, "sessions", None) or []
+               if s.get("activity_id") and s.get("type") in ("tempo", "intervals")}
+    return [{**r, "type": planned[r["id"]]} if r["id"] in planned and r["type"] not in ("race", "long") else r for r in runs]
+
+
 def _section(name: str, make: Callable[[], Any]) -> Any:
     try:
         return make()
@@ -420,6 +428,7 @@ def sections(activities: Sequence[Mapping[str, Any]], plan: Any, today: date, ow
     """The ProgressExtras: each section from the runs, or left out. Reads the lap cache, so call it on a thread. For an
     owner, whose laps are kept, it also starts reading the laps that are missing."""
     every = [r for r in (_section("run", functools.partial(_run, a, today)) for a in activities) if r]
+    every = _section("planned types", lambda: _as_planned(every, plan)) or every
     recent = [r for r in every if r["day"] >= today - timedelta(weeks=WEEKS)]
     # Asked before the laps are looked at: one that arrives in between is shown now and again on the next look.
     wanted = _section("laps wanted", lambda: laps_wanted(recent, owner)) or [] if owner else []
