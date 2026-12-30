@@ -196,7 +196,8 @@ PART_MADE_LINE = "To be clear, only part of that change went through. The card s
 CHANGED_LINE = ("To be clear, I haven't put that on a card yet. The card you have is still the earlier change, so leave it. "
                 "Say yes again and I'll propose the new one.")
 
-_AMOUNT = re.compile(r"(?P<to>\bto\s+)?(?<![\d:.,])(?P<n>\d+(?:[.,]\d+)?)[\s-]?(?:k|km|kms|kilomet(?:re|er)s?|mi|miles?|min|mins|minutes?)\b", re.I)
+# "to 10 km", "to an easy 10 km", "swapping the 16 km for an easy 10 km".
+_AMOUNT = re.compile(r"(?P<to>\b(?:to|for|into|becomes?)\s+(?:an?\s+)?(?:(?:just|only|easy|easier|shorter|gentle|gentler|relaxed|steady|flat|single)\s+){0,3})?(?<![\d:.,])(?P<n>\d+(?:[.,]\d+)?)[\s-]?(?:k|km|kms|kilomet(?:re|er)s?|mi|miles?|min|mins|minutes?)\b", re.I)
 _FIGURE = re.compile(r"(?<![\d:.,])\d+(?:[.,]\d+)?(?![\d:])")
 _DAYS = r"(?P<day>mon|tue|wed|thu|fri|sat|sun)(?:s|nes|rs|ur)?(?:day)?\b"
 _DAY = re.compile(r"\b" + _DAYS, re.I)
@@ -265,11 +266,21 @@ def asks_nothing(message: str) -> bool:
     return bool(_ASKS_NOTHING.match(_plain(message or "")))
 
 
+_THE_CARD = re.compile(r"\W*(?:the|that|this|your|my)\s+(?:(?:earlier|first|last|old|proposed)\s+)?(?:card|proposal)\b", re.I)
+
+
+def _card_changed(text: str) -> bool:
+    """"I've changed the card": true only with a card made in this reply."""
+    return any(_verb(m.group("verb")) not in _LOOSE and _THE_CARD.match(m.group("rest") or "") for m in FIRST_PERSON.finditer(text))
+
+
 def _first_person(clause: str) -> str | None:
     """The verb of "I've scheduled it", unless it is an ordinary use ("I made it clear") or an edit to the
     analysis ("I removed the first km from the average")."""
     for m in FIRST_PERSON.finditer(clause):
         verb, rest = _verb(m.group("verb")), m.group("rest") or ""
+        if _THE_CARD.match(rest):
+            continue   # "I've changed the card so only Sunday is affected": about the card, not their plan
         if verb == "put" and re.search(r"\bcard\b", rest, re.I):
             continue   # "I've put a card up that takes today's run off": a proposal, checked as one (PHANTOM)
         if _analysis(rest) or _kept(verb, rest) or (verb in _LOOSE and not _NOUN.search(rest)):
@@ -314,7 +325,7 @@ def claim_in(sentence: str, proposed: frozenset[str] = frozenset(), confirmed: f
     text = _plain(sentence).strip()
     if not text or text.rstrip("\"')*_ ").endswith("?"):
         return None
-    if not proposed and not pending and PHANTOM.search(text):
+    if not proposed and (_card_changed(text) or not pending and PHANTOM.search(text)):
         return Claim(sentence, "phantom", "proposed")
     if DONE_WORD.match(text):
         if moved:
@@ -458,7 +469,7 @@ class StreamGuard:
         text = _plain(sentence).strip()
         if not self.pending or self.proposed() or text.rstrip("\"')*_ ").endswith("?"):
             return False
-        return bool(self.changed and _REPLACES.search(text)) \
+        return bool(self.changed and _REPLACES.search(text)) or _card_changed(text) \
             or bool((claim or PHANTOM.search(text)) and new_change(sentence, self.asked, self.card))
 
     @property

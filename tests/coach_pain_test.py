@@ -34,7 +34,8 @@ each("held: that it's fine to run", ["Keep today's easy run if it feels fine on 
                                      "I'd keep the load light rather than stop.", "Tell me if the shin is still sore by then.", "You don't need to stop running.",
                                      "I'd keep the easy runs as planned.", "Keep the other runs on flat ground where you can.",
                                      "See how the shin is before Sunday.",
-                                     "무릎이 아파도 가볍게 달려도 괜찮아요."], "run_on", coach_pain.unsafe)
+                                     "무릎이 아파도 가볍게 달려도 괜찮아요.",
+                                     "I'd keep the training going but ease the next long run.", "Your readiness is 72 and the 10 km is well within reach."], "run_on", coach_pain.unsafe)
 each("held: making up what was missed", ["Make up the distance later in the week.", "You can make it up on Saturday.",
                                          "Take today off and add the missed km to Sunday."], "catch_up", coach_pain.unsafe)
 each("ill: no medicine, no making up, not fine to run", ["Take paracetamol and rest.", "It's fine to run with a cold.",
