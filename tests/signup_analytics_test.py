@@ -8,8 +8,11 @@ What has to hold:
   started, approved) goes out under one sign-up id ("su-" + 32 hex), kept in a
   cookie and carried as signup_id, with no person profile;
 - connecting the account sends connector_connected under the account's own id
-  with the same signup_id, and one $identify joining the sign-up id to it, with
-  no email on it; the cookie then goes, so the next sign-up starts afresh;
+  with the same signup_id, and one $identify joining the sign-up id to it and
+  setting the account's email on the profile; the cookie then goes, so the next
+  sign-up starts afresh;
+- signing back in sets the email Daash already has, on the same id; a cancelled,
+  refused or expired sign-up puts no email on anyone;
 - a sign-up that fails on the way back records <provider>_sign_in_failed with a
   reason code: Intervals.icu refusing the code, a state the server no longer
   holds, Intervals.icu unreachable; a cancel records the provider's error word;
@@ -18,7 +21,7 @@ What has to hold:
 - every step says which watch it is for (watch), or "not_picked": the list's Connect
   buttons send watch_picked, the last pick wins, and Garmin's own sign-in carries
   the same signup_id and watch, so one funnel covers every device;
-- no email, athlete id or provider words in any of it.
+- no email (but for that $identify), athlete id or provider words in any of it.
 
     .venv/bin/python tests/signup_analytics_test.py
 """
@@ -47,6 +50,7 @@ base, check, failures = su.base, su.check, su.failures
 SENT = base.SENT
 SIGNUP_ID = re.compile(r"^su-[0-9a-f]{32}$")
 EMAIL = "funnel-runner@example.com"
+TAKEN = "has-an-account@example.com"
 
 
 def since(mark: int, event: str | None = None) -> list[dict]:
@@ -161,7 +165,59 @@ def garmin_steps(claude_id: str) -> None:
           props(mark, "watch_picker_shown").get("watch") == "suunto" and not since(mark, "watch_picked"))
 
 
+def emails(claude_id: str, who: str, account_id: str) -> None:
+    """Signing back in sets the email Daash has; a sign-up that doesn't finish sets none."""
+    def set_since(mark: int) -> list[tuple[str, dict]]:
+        return [(e["distinct_id"], e["properties"]["$set"]) for e in since(mark, "$identify") if e["properties"].get("$set")]
+
+    def allow_page(c) -> str:
+        c.get("/connect?intervals=cadence-77")
+        flow, _ = su.start(claude_id, su.CLAUDE)
+        _, state = su.to_intervals(c, flow)
+        return su.consent_of(su.back(c, state).text)
+
+    mark = len(SENT)
+    c = su.client()
+    consent = allow_page(c)
+    check("back from Intervals.icu but not allowed yet: no email", consent and not set_since(mark))
+    c.post("/intervals/consent", data={"consent": consent, "decision": "allow"})
+    check("signing back in: one $identify with the email Daash already had, on the same id",
+          set_since(mark) == [(account_id, {"email": EMAIL})], str(set_since(mark)))
+
+    app_redirect = su.oauth.app_callback()
+    check("the Daash app's own callback is set up here", bool(app_redirect))
+    mark = len(SENT)
+    c = su.client()
+    c.get("/connect?intervals=cadence-77")
+    flow, _ = su.start(su.oauth.APP_CLIENT_ID, app_redirect)
+    _, state = su.to_intervals(c, flow)
+    r = su.back(c, state)
+    check("signing in to the Daash app, with no Allow page: the email too",
+          r.status_code == 303 and set_since(mark) == [(account_id, {"email": EMAIL})], str(set_since(mark)))
+
+    # The same Intervals.icu account, with no email yet, so the Allow page asks for one.
+    with store._connect() as conn:
+        kept = conn.execute("SELECT email_hash, email_enc, email_masked FROM users WHERE user_token = ?", (who,)).fetchone()
+        conn.execute("UPDATE users SET email_hash = NULL, email_enc = NULL WHERE user_token = ?", (who,))
+    try:
+        mark = len(SENT)
+        c = su.client()
+        consent = allow_page(c)
+        c.post("/intervals/consent", data={"consent": consent, "decision": "allow", "email": "garmin-funnel-taken"})
+        check("an address that isn't one: none sent", not set_since(mark))
+        c.post("/intervals/consent", data={"consent": consent, "decision": "allow", "email": TAKEN})
+        check("an address another account has: none sent", not set_since(mark) and store.email_for(who) is None)
+        c.post("/intervals/consent", data={"consent": consent, "decision": "deny", "email": "gave-up@example.com"})
+        check("cancelled with an address typed: none sent", not set_since(mark))
+        r = c.post("/intervals/consent", data={"consent": consent, "decision": "allow", "email": "gave-up@example.com"})
+        check("allowed after it was answered: refused, none sent", r.status_code == 400 and not since(mark, "$identify"))
+    finally:
+        with store._connect() as conn:
+            conn.execute("UPDATE users SET email_hash = ?, email_enc = ?, email_masked = ? WHERE user_token = ?", (*kept, who))
+
+
 def main() -> int:
+    base.person(TAKEN)
     claude_id = su.register(su.CLAUDE)
     su.settings("invite", "cadence-77")
 
@@ -229,10 +285,12 @@ def main() -> int:
           and connected[-1]["properties"].get("watch") == "coros"
           and connected[-1]["properties"].get("account_provider") == "intervals", json.dumps(connected)[:400])
     identify = [e for e in since(mark, "$identify") if e["distinct_id"] == account_id]
-    check("one $identify joins the sign-up id to the account, with no email",
-          len(identify) == 1 and identify[0]["properties"].get("$anon_distinct_id") == signup
-          and "$set" not in identify[0]["properties"] and EMAIL not in json.dumps(identify),
-          json.dumps(identify)[:400])
+    check("one $identify joins the sign-up id to the account and sets the email on its profile",
+          len(since(mark, "$identify")) == 1 and len(identify) == 1
+          and identify[0]["properties"].get("$anon_distinct_id") == signup
+          and identify[0]["properties"].get("$set") == {"email": EMAIL}, json.dumps(identify)[:400])
+    check("connector_connected itself has no plain email",
+          EMAIL not in json.dumps(connected) and "$set" not in connected[-1]["properties"], json.dumps(connected)[:400])
     set_cookie = ";".join(r.headers.get_list("set-cookie"))
     check("the sign-up id cookie is cleared once connected",
           f'{provider_signup.FUNNEL_COOKIE}=""' in set_cookie or f"{provider_signup.FUNNEL_COOKIE}=;" in set_cookie,
@@ -300,6 +358,9 @@ def main() -> int:
     check("an odd error word is not passed on as it is",
           provider_signup._code("You said <b>no</b>", "other") == "other")
 
+    print("the email on the profile: only once connected")
+    emails(claude_id, who, account_id)
+
     print("which watch, step by step (Dec 22)")
     garmin_steps(claude_id)
 
@@ -334,9 +395,9 @@ def main() -> int:
           hosted.account_provider(store.User(user_token="t", email_masked="x", created_at=0)) == "garmin")
 
     print("nothing personal")
-    everything = json.dumps(SENT)
+    everything = json.dumps([e for e in SENT if e["event"] != "$identify"])
     check("no email address, athlete id or token in any event",
-          EMAIL not in everything and '"i42"' not in everything and "tok-1" not in everything)
+          "@example.com" not in re.sub(r"\w\*+@example\.com", "", everything) and '"i42"' not in everything and "tok-1" not in everything)
 
     base.HTTPD.shutdown()
     print()

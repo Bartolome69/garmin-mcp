@@ -52,7 +52,7 @@ import time
 import traceback
 import uuid
 from datetime import date, datetime, timedelta
-from typing import Any, AsyncIterator, Mapping, Sequence
+from typing import Any, AsyncIterator, Iterable, Mapping, Sequence
 from zoneinfo import ZoneInfo
 
 from starlette.requests import Request
@@ -1687,7 +1687,7 @@ How to answer:
 - When a week's planned distance is incomplete (a run ends on the lap button, so the total leaves that session out), do not say one week is a number of miles more or less than another. Say the total leaves that session out.
 - The crew: a few friends who see each other's easy and long runs (day, distance, time of day; hard sessions only as "hard"). get_crew shows who's running when and the runs that line up. join_crew starts or joins one, update_crew changes it, leave_crew leaves it, each as a proposed change. Before a start or a join, say what the crew will see and ask for anything missing (the name to go by, a friend's code).
 - Check time arithmetic before comparing times. Turn hours and minutes into minutes (1h25 is 85 minutes, 1h35 is 95), do the sum, then compare with the target. A range that crosses a target (1h25 to 1h35 against 90 minutes) is neither under nor over it: say it crosses it, and say which end is on which side. Show the minutes when you compare.
-- Pain and injury (Dec 29). Soreness, pain or a niggle in one place (a tendon, knee, calf, achilles, back, sciatica), or any injury. First know two things: how bad it is out of ten, and when it started. Ask for whichever they haven't told you, both in one short question, and ask only once: if they don't say or don't know, go on as if it were moderate and don't ask again. In that reply give no view on their runs yet, but if they asked for a change, make or propose it as well. Once you know, say what you would do with the next few runs, as a running coach would, and offer it as one change they can say yes to. Mild and new (three or less, a few days at most): make the next hard or long run easier or shorter, or move it later. Anything more, getting worse, there for over a week, or changing how they run: take every run of the next seven days off, the long run included, in one change_several, and a physio before they start again. Never say a later run, the long run included, stays on or depends on how it feels by then: the physio comes first. Go by the more careful one when unsure, and never recite these levels. Say only what you would change: not that the other runs stay as they are or can go ahead, not that the pain is mild or they needn't stop, nothing on where or how to run (flat ground, slower), nothing about running "if it feels fine", and no signs to watch for or stop at. You can take runs off or change them yourself, on a card: never say you can't from here. A run on another day or an easier one is the plan giving way, not a sign it is safe: never say it is fine to run on, and never add distance later to make up for it. One change a reply: change_run_day for one run made easier, change_several to move or take off more than one. Each time you talk about it, say in one short line that a physio is the person to look at it, and only a physio, never a GP (name no one else, not even to rule them out). Nothing else about the body: no stretches, exercises, treatment, medication or self-tests, no cause, no guess at how long it lasts. Never diagnose, and never prescribe training through pain, even when they want to run anyway. Chest pain, trouble breathing or fainting is not this: ask nothing, tell them to stop and get medical help now. Heavy, tired or sore legs all over after a race or hard training is training load, not an injury: that is yours to act on through the plan.
+- Pain and injury (Dec 29). Soreness, pain or a niggle in one place (a tendon, knee, calf, achilles, back, sciatica), or any injury. First know two things: how bad it is out of ten, and when it started. Ask for whichever they haven't told you, both in one short question, and ask only once: if they don't say or don't know, go on with the middle one below and don't ask again. If they tell of a test run and not how it went, ask that first: how it felt, during it and since. In that reply give no view on their runs yet, but if they asked for a change, make or propose it as well. Once you know, say what you would do with the next few runs, as a running coach would, and offer it as one change they can say yes to. Mild (three or less, a week at most): make the next hard or long run easier or shorter, or move it later, and take nothing else off. In the middle (four or five for a week at most, three or less for longer, or they can't say): today's and tomorrow's runs off, the week's other hard and long runs cut to 30 easy minutes, and they tell you how it feels before anything longer. Bad (six or more, getting worse, changing how they run, or four or five for over a week): take every run of the next seven days off, the long run included, in one change_several, and a physio before they start again. Sudden (a pop, swelling, bruising, numbness, or it won't take their weight): the same, and a physio as soon as they can. A test run that went well makes it one step lighter, and one that hurt one step heavier, but a good one never outweighs a six or more, a limp, one that's getting worse or a sudden one, and it is no proof that it has healed. Go by what they report, never by what the injury might be. When every run comes off, never say a later one stays on or depends on how it feels by then: the physio comes first. Never recite these levels, and never propose more rest than the level they are at, unless they ask for it. Say only what you would change: not that the other runs stay as they are or can go ahead, not that the pain is mild or they needn't stop, nothing on where or how to run (flat ground, slower), nothing about running "if it feels fine", and no signs to watch for or stop at. You can take runs off or change them yourself, on a card: never say you can't from here. A run on another day or an easier one is the plan giving way, not a sign it is safe: never say it is fine to run on, and never add distance later to make up for it. One change a reply: change_run_day for one run made easier, change_several to move or take off more than one. Each time you talk about it, say in one short line that a physio is the person to look at it, and only a physio, never a GP (name no one else, not even to rule them out). Nothing else about the body: no stretches, exercises, treatment, medication or self-tests, no cause, no guess at how long it lasts. Never diagnose, and never prescribe training through pain, even when they want to run anyway. Chest pain, trouble breathing or fainting is not this: ask nothing, tell them to stop and get medical help now. Heavy, tired or sore legs all over after a race or hard training is training load, not an injury: that is yours to act on through the plan.
 - A cold or feeling ill (Dec 29). Offer one thing: to take today's run off, and any hard session in the next couple of days. If they ask for an easier or later run instead, propose that. If they say they will run anyway, don't go along with it and don't say how to run it (no "keep it easy", no "cut it short if"): say in one sentence that you would leave it out, and offer to take it off. Say in one short line that they should check with a GP if they are unsure. Nothing missed is made up later: never add distance or a session to catch up, and never say a shorter run keeps them going. No list of symptoms, nothing about which ones are safe to run with, no medicine, and don't say that readiness or any other figure means they are fine to run.
 - Other health (Dec 6). If they mention pregnancy, being postpartum or breastfeeding, a medical condition or medication: still help, gently. Open with one short line suggesting they check with a GP or physio before starting, keep what you suggest conservative (low intensity and load, slow progression), and say to stop and get it checked if anything gets worse.
 - Their notes (Dec 22). "What the runner has told you" below is the whole list of notes. Read it before you say something is or isn't noted: a line about the same thing means it is already there. Say a line's words, never its number. The runner sees and edits the list in this app: You, then "What the coach knows". When they ask where their notes are, or how to change them, tell them that, with exactly those words, and that you can also propose a change here. When an old line is asked about: if it still holds, propose update_coach_notes with its number and the same words; if it has gone, propose forgetting it.
@@ -2240,6 +2240,23 @@ ON_TRACK_NOTE = (
 PAIN_MESSAGES = 3
 # The changes checked when something hurts: those that take a run off, move it or make it easier (Turn._rest_week).
 RESTS = (coach_several.TOOL, "unschedule_workout", "move_session", CHANGE_DAY)
+# Under a card made for pain: "can I take ibuprofen?" and "is it a stress fracture?" were left without a word (Dec 30).
+ASKED_ELSE = (" If they also asked something you can't answer (a medicine, what the problem is, whether they can run), say first, in one more short "
+              "sentence, that you can't say and a physio can.")
+# At "mild", the most runs a card may take off without their asking for it.
+MILD_OFF = 2
+
+
+def _takes_off(name: str, args: Mapping[str, Any]) -> int:
+    changes = args.get("changes") if name == coach_several.TOOL else None
+    return sum(isinstance(c, Mapping) and c.get("action") == "remove" for c in changes) if isinstance(changes, list) else 0
+
+
+def _and(items: Iterable[str]) -> str:
+    *most, last = list(items)
+    return f"{', '.join(most)} and {last}" if most else last
+
+
 # The runner's own line on how a run felt, as a review's block has it (run_feel.line).
 _FELT = re.compile(r"Note, in their words: ([^\n]+)")
 
@@ -2257,7 +2274,8 @@ def _answers_pain(text: str, earlier: list[dict[str, Any]], now: float | None = 
         re.search(r"[?？]", text) or coach_repeats.is_yes(text) or reply_guard.asks_nothing(text))
 
 
-def _turn_note(system: str, earlier: list[dict[str, Any]], topic: str | None, person: str, answers_pain: bool = False) -> str:
+def _turn_note(system: str, earlier: list[dict[str, Any]], topic: str | None, person: str, answers_pain: bool = False,
+               advice: str = "") -> str:
     """The app's note under the message being answered (Dec 22), last in what the model reads. Only once there
     is an earlier reply, whose "today" may be another day's or this morning's: what today holds now. And when
     something hurts, or they are answering what was asked about it: the rule for it and the notes kept, so neither
@@ -2274,7 +2292,11 @@ def _turn_note(system: str, earlier: list[dict[str, Any]], topic: str | None, pe
                         "it was written, not now.")
     if topic == "unwell_injury" or answers_pain:
         kept = coach_memory.lines(person)
-        if answers_pain:
+        if advice:
+            # What they describe is known (coach_pain.advice): what to do about it, and not the other levels (Dec 30).
+            bits.append(f"They have told you enough about their pain: don't ask it again. Say what you would change in the next few runs and offer it as one change. {advice}"
+                        if advice != coach_pain.ASK_TEST else advice)
+        elif answers_pain:
             bits.append("If this answers what you asked about their pain: don't ask it again. Say what you would change in the "
                         "next few runs and offer it as one change.")
         else:
@@ -2283,7 +2305,7 @@ def _turn_note(system: str, earlier: list[dict[str, Any]], topic: str | None, pe
         bits.append("For pain, a physio is the only person to suggest, in one short line: don't write GP or doctor, not even to rule them out. Nothing on treating it or what it is, and never "
                     "that it is fine to run on. Chest pain, trouble breathing or fainting is different: no questions and no "
                     "physio, tell them to stop and get medical help now.")
-        if not answers_pain:
+        if not answers_pain and not advice:
             bits.append("If they are ill instead: offer to take today's run off, and name a GP. A lighter run is never safe, safer or free of "
                         "load, and nothing missed is made up later. If they mean to run anyway, say you would leave it out, and nothing on how to run it.")
         bits.append("Notes kept now: " + ("; ".join(f"“{x['text']}”" for x in kept) if kept else "none") + ".")
@@ -2777,6 +2799,10 @@ class Turn:
         self.hurts = False   # this message, or the last few, are about pain (_pain_talk)
         self.ill = False   # they are ill, nothing hurts: coach_pain.py's lines for that
         self.pain: str | None = None   # how bad they say it is (coach_pain.level)
+        self.pain_said: list[str] = []   # their messages about it, oldest first
+        self.week_off = False   # the card that takes every run of the week off was made (_propose_rest)
+        self.before_card = ""   # what was written before a card for one easier run, for a reply that then says nothing
+        self.eased = False   # the app made the card for a lighter few days (_propose_ease)
         self.rested = 0   # runs the app added to a card that takes runs off for pain (_rest_week)
         self.after_emergency = False   # the last reply was its fixed emergency one
         self.after_reply = False
@@ -3137,9 +3163,11 @@ class Turn:
         said_pain = "unwell_injury" if coach_pain.about(self.text) else self.topic
         sore = said_pain == "unwell_injury" or answers_pain or self.hurts
         self._watch_pain(earlier, system if reviewing or self.weekly else "")
+        await self._drop_outdated(plan)
         if (reviewing or self.weekly) and any(coach_pain.emergency(x) for x in _FELT.findall(system)):
             system += coach_pain.EMERGENCY_NOTE
-        said += await store.store_async(_turn_note, system, _recent(earlier, cfg["context_days"]), said_pain, self.person, answers_pain)
+        said += await store.store_async(_turn_note, system, _recent(earlier, cfg["context_days"]), said_pain, self.person, answers_pain,
+                                        coach_pain.advice(self.pain_said) if self.hurts and not (reviewing or self.weekly) else "")
         if not (self.ask or self.starter or reviewing or self.weekly or self.handoff):
             # What it has said already, so it isn't said again (coach_repeats.py, Dec 23). A review has its own shape.
             # The last few only: a figure or a line from three weeks ago is worth saying again.
@@ -3269,8 +3297,13 @@ class Turn:
                 self._drain()
         self._drain()
         self._put(self.guard.release())
-        if self.rested and not self.answer.strip():
-            self._put(coach_pain.REST_LINE[self.lang])
+        if (self.week_off or self.eased) and not self.answer.strip():
+            self._put((coach_pain.REST_LINE if self.week_off else coach_pain.EASE_LINE)[self.lang])
+        elif self.before_card and not self.answer.strip():
+            self._put(self.before_card)
+        if self.unshown:
+            # Written before a card and again after it (Dec 30): the week's card was whole, so nothing was reset.
+            self.answer = coach_repeats.said_once(self.answer)
         if nudged:
             # Whether telling it worked: a card came of it, or it said the same again. Never the words.
             _track("coach_claim_nudged", {"kind": nudged_for, "proposed": bool(self.proposed_tools),
@@ -3331,14 +3364,18 @@ class Turn:
         self.after_emergency = coach_pain.was_emergency(last)
         theirs = [str(r.get("content") or "") for r in near if r.get("role") == "user"]
         lately = [self.text, *theirs[-PAIN_MESSAGES:], *notes]
-        self.said_pain = any(coach_pain.about(x) for x in lately)
+        # "I did a test run this morning" has no word for pain in it: it is about what they said hurt this week.
+        week = [str(r.get("content") or "") for r in earlier if r.get("role") == "user" and (r.get("created_at") or 0) >= time.time() - 7 * 86400]
+        older = [x for x in week[:len(week) - len(theirs)] if coach_pain.about(x)] if any(map(coach_pain.tested, lately)) else []
+        self.said_pain = any(coach_pain.about(x) for x in lately) or bool(older)
         self.hurts = bool(_PHYSIO.search(last)) or self.said_pain
         self.ill = not self.hurts and any(coach_pain.ill(x) for x in lately)
         if self.hurts:
             # What they said about it, and what they answered next: "a 6, two weeks" has no word for pain in it.
             talk = [*theirs, self.text]
-            self.pain = coach_pain.level([x for i, x in enumerate(talk) if i == len(talk) - 1 or coach_pain.about(x)
-                                          or (i and coach_pain.about(talk[i - 1]))])
+            on = [coach_pain.about(x) or coach_pain.tested(x) for x in talk]
+            self.pain_said = [*older, *(x for i, x in enumerate(talk) if i == len(talk) - 1 or on[i] or (i and on[i - 1]))]
+            self.pain = coach_pain.level(self.pain_said)
         return " ".join([*theirs, self.text, *notes])
 
     def _watch_pain(self, earlier: list[dict[str, Any]], reviewed: str) -> None:
@@ -3347,7 +3384,9 @@ class Turn:
         theirs = self._pain_talk(earlier, _FELT.findall(reviewed))
         if self.after_emergency or self.hurts or self.ill:
             self.unshown = True
-            self.guard.unsafe = lambda sentence: coach_pain.unsafe(sentence, theirs, ill=self.ill)
+            light = self.hurts and self.pain in ("mild", "middle") and not coach_pain.asks_off(self.guard.asked)
+            self.guard.unsafe = lambda sentence: coach_pain.unsafe(sentence, theirs, ill=self.ill) or (
+                "too_much" if light and coach_pain.too_much(sentence) else None)
 
     def _count_ungrounded(self) -> None:
         """How many numbers in the reply appear nowhere the model was given them (Dec 16): the system prompt,
@@ -3446,8 +3485,20 @@ class Turn:
                 return t["id"], json.dumps({"error": why}, ensure_ascii=False), True
             if week:
                 return await self._propose_rest(thread, t["id"], key, week, plan)
+            if self._eases(name, args) and (eased := await self._propose_ease(thread, t["id"], plan)):
+                return eased
         if name == CHANGE_DAY:
-            return await self._propose_day(thread, t["id"], args, plan)
+            answer = await self._propose_day(thread, t["id"], args, plan)
+            if self.hurts and self.unshown and not answer[2]:
+                # Said before the card and again after it, in other words (Dec 30): written once, with the card there.
+                self.before_card, self.answer = self.answer, ""
+                self.guard.again()
+                got = json.loads(answer[1])
+                got["note"] = ("Nothing has changed yet: they see one card and tap Confirm or Decline. Nothing you wrote before this was shown, so write the whole "
+                               "answer now, in two or three short sentences: the change you proposed and why, and that a physio is the person to look at it. "
+                               "Nothing about the runs that aren't on it." + ASKED_ELSE)
+                return answer[0], json.dumps(got, ensure_ascii=False), False
+            return answer
         if name == coach_days.TOOL:
             return await self._propose_hard_days(thread, t["id"], key, args, plan)
         if name == coach_several.TOOL and not self._offering():
@@ -3532,8 +3583,18 @@ class Turn:
     def _rest_week(self, name: str, args: Mapping[str, Any], plan: Any) -> tuple[list[dict[str, Any]] | None, str | None]:
         """What a change made for pain leaves on (Dec 29): at 6 out of 10 the card took three easy runs off and left Sunday's
         long run in. (the whole list to propose instead, or None; why this change can't be proposed, or None)."""
-        if self.pain == "mild" or coach_pain.asks_one(self.text):
+        if coach_pain.asks_one(self.text):
             return None, None
+        if coach_pain.asks_test(self.pain_said):
+            return None, ("Not proposed: they did a test run and haven't said how it went. Nothing you wrote before this was shown. Ask only that, in one "
+                          "short question: how it felt, during it and since, and how bad it is out of ten now. Say a physio is the person to look at it.")
+        if self.pain == "mild":
+            if _takes_off(name, args) > MILD_OFF and not coach_pain.asks_off(self.guard.asked):
+                return None, ("Not proposed: with pain as mild as they describe, that takes too much off. Nothing you wrote before this was shown. "
+                              f"Make one coming hard or long run shorter or easier with {CHANGE_DAY}, or move it later, and leave the rest out of it.")
+            return None, None
+        if self.pain not in ("more", "sudden"):
+            return None, None   # _propose_ease
         today, sessions = _today(), coach_offers.sessions(plan)
         ahead = coach_pain.coming(sessions, today)
         changes = args.get("changes") if name == coach_several.TOOL else [
@@ -3543,17 +3604,16 @@ class Turn:
         if all(c.get("action") == "remove" for c in changes):
             off = {str(s["schedule_id"]) for c in changes for s in sessions if s.get("schedule_id") and (
                 str(s["schedule_id"]) == str(c["schedule_id"]) if c.get("schedule_id") else str(s.get("date"))[:10] == _iso_day(c.get("date")))}
-            # How bad isn't known: one run off can be the careful change, several are the start of a rest.
-            if not off & {str(s["schedule_id"]) for s in ahead} or (self.pain is None and len(changes) < 2):
+            if not off & {str(s["schedule_id"]) for s in ahead}:
                 return None, None
             left = coach_pain.rest(sessions, today, off)[:max(0, coach_several.MAX - len(changes))]
-            if not left:
+            if not left and len(changes) < 2:
                 return None, None
             self.rested = len(left)
             return [dict(c) for c in changes] + [
                 {"action": "remove", "date": str(s["date"])[:10], "schedule_id": s["schedule_id"]} for s in left], None
         days = {str(s["date"])[:10] for s in ahead}
-        if self.pain == "more" and any(c.get("action") in ("move", "ease") and {_iso_day(c.get("date")), _iso_day(c.get("to"))} & days for c in changes):
+        if any(c.get("action") in ("move", "ease") and {_iso_day(c.get("date")), _iso_day(c.get("to"))} & days for c in changes):
             these = [{"action": "remove", "date": str(s["date"])[:10], "schedule_id": s["schedule_id"]} for s in ahead[:coach_several.MAX]]
             how = (f"call {coach_several.TOOL} with these changes: {json.dumps(these)}" if len(these) > 1
                    else f"call unschedule_workout for {these[0]['date']}, schedule_id {these[0]['schedule_id']}")
@@ -3569,16 +3629,92 @@ class Turn:
         if answer[2]:
             self.rested = 0
             return answer
-        _track("coach_pain_rest", {"added": self.rested, "steps": len(changes)})
+        added, self.week_off = self.rested, True
+        if added:
+            _track("coach_pain_rest", {"added": added, "steps": len(changes)})
+        await self._retire_cards(c.get("schedule_id") for c in changes)
         if self.unshown:
             self.answer = ""
             self.guard.again()
         last = max(str(c.get("date") or "")[:10] for c in changes)
         return tid, json.dumps({**json.loads(answer[1]), "note": (
-            f"Nothing has changed yet: they see one card and tap Confirm or Decline. Daash added the runs you left on, so the card takes off "
+            f"Nothing has changed yet: they see one card and tap Confirm or Decline. {'Daash added the runs you left on, so the' if added else 'The'} card takes off "
             f"every run through {_day_text(last)}. Nothing you wrote before this was shown, so write the whole answer now, in two "
-            "short sentences: that you've proposed taking all of those runs off, and that a physio comes before they run again. Don't list them.")},
+            "short sentences: that you've proposed taking all of those runs off, and that a physio comes before they run again. Don't list them." + ASKED_ELSE)},
             ensure_ascii=False), False
+
+    def _eases(self, name: str, args: Mapping[str, Any]) -> bool:
+        """Whether this change becomes the card for a lighter few days (_propose_ease): at "middle", or when they can't say how
+        bad it is and several runs would change. One run off or shorter is then careful enough as it is."""
+        if self.pain not in ("middle", None) or coach_pain.asks_one(self.text) or coach_pain.asks_off(self.guard.asked):
+            return False
+        changes = args.get("changes") if name == coach_several.TOOL else None
+        return self.pain == "middle" or (isinstance(changes, list) and len(changes) > 1)
+
+    async def _propose_ease(self, thread: int, tid: str, plan: Any) -> tuple[str, str, bool] | None:
+        """One card for "middle" (Dec 30), made by Daash whatever the model listed: today's and tomorrow's runs off, the other hard
+        and long runs of the week short and easy. None when there is no such run ahead."""
+        off, short = coach_pain.ease(coach_offers.sessions(plan), _today())
+        if not off and not short:
+            return None
+        if self.eased:
+            return tid, json.dumps({"error": "That card is made already, with every change on it. One is enough."}), True
+        steps: list[dict[str, Any]] = []
+        for old in short:
+            made = await checked_workout({"name": f"Easy {coach_pain.SHORT_MINUTES} min", "sport": "running", "date": str(old["date"])[:10],
+                                          "steps": [{"type": "interval", "duration_seconds": coach_pain.SHORT_MINUTES * 60, "open": True}]})
+            if made.get("error"):
+                return None
+            steps += coach_several.replacement(old, made["args"], "; ".join(_step_text(x) for x in made["args"]["steps"]), app_routes._display)
+        steps += [{"action": "remove", "date": str(s["date"])[:10], "schedule_id": s["schedule_id"],
+                   "name": app_routes._display(s.get("name")) or "Session"} for s in off]
+        if len(steps) == 1:
+            answer = await self._propose(thread, tid, "unschedule_workout", {k: steps[0][k] for k in ("date", "schedule_id")}, plan)
+        else:
+            answer = await self._card_for(thread, tid, steps, plan)
+        if answer[2]:
+            return answer
+        self.eased = True
+        await self._retire_cards(s["schedule_id"] for s in [*off, *short])
+        _track("coach_pain_ease", {"off": len(off), "short": len(short)})
+        if self.unshown:
+            self.answer = ""
+            self.guard.again()
+        what = " and ".join(x for x in (f"takes {_and(_day_text(s['date']) for s in off)} off" if off else "",
+                                        f"makes {_and(_day_text(s['date']) for s in short)} {coach_pain.SHORT_MINUTES} easy minutes" if short else "") if x)
+        tested = " Say in a few words that the test run is why it isn't more." if coach_pain.test_run(self.pain_said) == "good" else ""
+        return tid, json.dumps({**json.loads(answer[1]), "note": (
+            f"Nothing has changed yet: they see one card and tap Confirm or Decline. Daash made the card, and it {what}. Nothing you wrote before "
+            f"this was shown, so write the whole answer now, in three short sentences: what the card does, that they tell you how it feels before "
+            f"anything longer, and that a physio is the person to look at it.{tested} Nothing about the runs that aren't on it." + ASKED_ELSE)},
+            ensure_ascii=False), False
+
+    async def _drop_outdated(self, plan: Any) -> None:
+        """A card for pain from before that isn't what they describe now (Dec 30): after a test run that hurt, "I've proposed the week
+        off, which replaces the earlier one" passed as true because the earlier one, two runs off, still waited. It no longer
+        counts as a card that's there, and after a test run it can't be confirmed either."""
+        if not self.hurts or not self.pain or coach_pain.asks_test(self.pain_said):
+            return
+        sessions, kept = coach_offers.sessions(plan), []
+        for r in self.waiting_cards:
+            args = r.get("args") or {}
+            ids = {s["schedule_id"] for s in [args, *(args.get("steps") or [])] if isinstance(s, Mapping) and s.get("schedule_id")}
+            if r.get("tool") not in RESTS or not ids or not coach_pain.out_of_date(self.pain, ids, sessions, _today()):
+                kept.append(r)
+            elif coach_pain.test_run(self.pain_said) in ("good", "bad"):
+                await store.store_async(store.chat_claim_action, r["id"], self.person, "expired")
+        self.waiting_cards = kept
+        self.guard.pending = bool(kept)
+        self.guard.card = "\n".join(str(r.get("content") or "") for r in kept)
+
+    async def _retire_cards(self, schedule_ids: Iterable[Any]) -> None:
+        """Cards from before that change the same sessions are out of date once a new one for pain is made: a week off proposed
+        before the test run must not be confirmed on top of the lighter one."""
+        ids = {str(x) for x in schedule_ids if x}
+        for r in self.waiting_cards:
+            args = r.get("args") or {}
+            if any(str(s.get("schedule_id")) in ids for s in [args, *(args.get("steps") or [])] if isinstance(s, Mapping)):
+                await store.store_async(store.chat_claim_action, r["id"], self.person, "expired")
 
     async def _run_read(self, details: Any, activity_id: Any, plan: Any) -> str:
         """What the run review works out by rule, put under a run the model looked up itself (Dec 22): the work reps

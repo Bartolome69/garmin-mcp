@@ -127,6 +127,16 @@ def note(message: str, replies: Sequence[str], pending: bool = False, sore: bool
             "changed or they ask for it.")
 
 
+def said_once(text: str) -> str:
+    """A reply without a sentence it says again further down, nearly word for word: the later one stays, as it was written
+    knowing what the card holds."""
+    parts = reply_guard.split_sentences(text)
+    words = [_words(p) for p in parts]
+    keep = [p for i, p in enumerate(parts) if len(words[i]) < 4 or not any(
+        _numbers(p) == _numbers(parts[j]) and len(words[i] & words[j]) / len(words[i] | words[j]) >= 0.8 for j in range(i + 1, len(parts)))]
+    return re.sub(r"\n{3,}", "\n\n", "".join(keep)).strip() if len(keep) < len(parts) else text
+
+
 class Trimmer:
     """One reply's sentences, each kept, shortened or dropped. `carded`: whether a change card was made this turn.
     `cut` counts what went, by kind, for the event: never the words."""
