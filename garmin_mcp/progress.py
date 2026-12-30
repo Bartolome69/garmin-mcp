@@ -351,6 +351,8 @@ def from_collected(data: dict[str, Any]) -> tuple[list[Planned], list[Actual]]:
         if not day:
             continue
         workout_id = item.get("workoutId")
+        # A day gone by keeps the size it was planned at (plan_history).
+        kept_s, kept_m = item.get("plannedSeconds"), item.get("plannedMetres")
         planned.append(
             Planned(
                 day=day,
@@ -358,8 +360,8 @@ def from_collected(data: dict[str, Any]) -> tuple[list[Planned], list[Actual]]:
                 # The calendar labels a planned session with its own sport key,
                 # which is the same vocabulary the activity carries.
                 sport=category(item.get("sportTypeKey") or ""),
-                seconds=float((data.get("planned_duration") or {}).get(workout_id, 0.0)),
-                metres=float((data.get("planned_distance") or {}).get(workout_id, 0.0)),
+                seconds=float(kept_s if kept_s is not None else (data.get("planned_duration") or {}).get(workout_id, 0.0)),
+                metres=float(kept_m if kept_m is not None else (data.get("planned_distance") or {}).get(workout_id, 0.0)),
                 workout_id=workout_id,
                 title=item.get("title") or item.get("workoutName") or "",
             )

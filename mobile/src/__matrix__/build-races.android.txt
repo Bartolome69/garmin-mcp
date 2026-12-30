@@ -12,10 +12,12 @@ progressbar "Step 2 of 7" = 2 of 7
 header "Your races"
 text "From your Garmin calendar. Mark one A: that’s the goal."
 group "Riverside 10K, 21 MAR, 10 km"
+button "Remove Riverside 10K, 21 Mar"
 radio "Riverside 10K, A race"
 radio "Riverside 10K, B race" [selected]
 radio "Riverside 10K, C race"
 group "Harbour Half, 9 MAY, Half marathon · Garmin's main race"
+button "Remove Harbour Half, 9 May"
 radio "Harbour Half, A race" [selected]
 radio "Harbour Half, B race"
 radio "Harbour Half, C race"

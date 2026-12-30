@@ -150,8 +150,8 @@ def main() -> int:
     try:
         with TestClient(base.hosted.build_app(), base_url="http://localhost") as client:
             before = client.get("/app/api/plan", headers=auth).json().get("block") or {}
-            check("before: Plan shows the old plan, counting down to its race",
-                  str(before.get("name")).startswith("Your plan to") and "race" in str(before.get("dates")), str(before))
+            check("before: Plan shows the old plan, a half, counting down to its race",
+                  str(before.get("name")) == "Your 12-week half" and "race" in str(before.get("dates")), str(before))
             kept = copy.deepcopy(base.DEMO.scheduled)
             later_start_checks(client, auth, answers, monday)
             base.DEMO.scheduled[:] = kept

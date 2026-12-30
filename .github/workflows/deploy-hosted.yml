@@ -200,12 +200,17 @@ jobs:
           # Dec 7: from week 5 of a plan the Block chart drew the first weeks empty. Run here because
           # it needs the same clock library; its athlete is the marketing screenshots' one.
           python tests/plan_block_early_weeks_test.py
+          # Dec 30: the next block, under its own plan code, is week 1 of its own block and not "Week 7 · Bridge".
+          python tests/plan_blocks_test.py
           # Dec 16: a plan changed part way through a week shows as the new plan, and a send create_plan
           # only asked about is an error, not done.
           python tests/plan_replace_test.py
+          python tests/plan_history_test.py
           python tests/support_test.py
           # Dec 14: supporter payments from Stripe's webhook (signature, idempotency, cancellation).
           python tests/stripe_webhook_test.py
+          # Dec 30: what AI assistants are told about a new block, and about not re-uploading one.
+          python tests/plan_guidance_test.py
           # Dec 21: Daash Pro on the in-app Coach (switches, the taste, the gate, Pro's webhook, deletion).
           python tests/pro_test.py
           python tests/pro_pilot_test.py
@@ -316,6 +321,7 @@ jobs:
           # Dec 29: Progress on the web, drawn from the server's own answers, and Crew as a page of You.
           node tests/app_progress_test.js
           node tests/app_plan_start_test.js
+          node tests/app_plan_races_test.js
           node tests/app_run_extra_test.js
           node tests/app_run_strides_test.js
           node tests/app_run_detail_test.js

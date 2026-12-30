@@ -54,7 +54,7 @@ from .formatting import (
 from . import analytics, calibrated, conditions, crews, easy_check, strength, cycling, official, official_data, fitness_trends, gear, heart, hooks, metrics, wellness, zones, plan, plan_checks, preview, progress, recovery, share, store, stream, swimming, terrain, tracing, training_plan
 from . import garmin_cache
 from . import plan_builder
-from . import matching, purpose_count
+from . import matching, plan_history, purpose_count
 from . import clock, coach_memory, day_ranges, support, tools_v2, units
 from . import gate as gate_mod
 from . import session as session_mod
@@ -788,8 +788,10 @@ OFFICIAL_DESCRIPTIONS = {
     "update_workout": (
         "Change an existing workout in place: its name, steps, description or pool length. It "
         "keeps its id, so dates it is already scheduled on stay scheduled and the watch gets the "
-        "new version at its next sync. New steps replace the whole old list, and the result "
-        "carries the steps that were replaced.\n\n"
+        "new version at its next sync. Use it to change or rename future sessions, rather than "
+        "deleting and re-uploading them, which loses history and can leave duplicates. A name "
+        "ending in another plan code, \"Long run 18k · MAR\", moves the session to that block. New "
+        "steps replace the whole old list, and the result carries the steps that were replaced.\n\n"
         "Args:\n"
         "  workout_id: The workout's id.\n"
         "  name: New name. Omit to keep the current one.\n"
@@ -841,7 +843,8 @@ OFFICIAL_DESCRIPTIONS = {
         "  schedule_id: One specific calendar entry to remove. Takes precedence over date."
     ),
     "delete_workout": (
-        "Delete a workout from the user's Garmin workout library, permanently. Recorded "
+        "Delete a workout from the user's Garmin workout library, permanently. Changing or renaming "
+        "one in place keeps its dates and history; deleting it loses them. Recorded "
         "activities can't be deleted here. The first call deletes nothing: it returns the "
         "workout's name, and only a second call passing that exact name as confirm deletes it.\n\n"
         "Args:\n"
@@ -861,7 +864,9 @@ OFFICIAL_DESCRIPTIONS = {
         "scheduled on its date in the user's Garmin calendar. Every session is checked before "
         "anything is created, so a mistake leaves no half plan. Each workout's name ends with "
         "the plan code after a middle dot, \"Threshold 5x1k · HM\"; nothing is stored outside "
-        "Garmin. The result is the new block drawn as an interactive plan card.\n\n"
+        "Garmin. A new block needs its own code; later weeks of the same block reuse its code. "
+        "Change sessions in place rather than deleting and re-creating them. The "
+        "result is the new block drawn as an interactive plan card.\n\n"
         "Args:\n"
         "  goal: What the block is for, e.g. \"Half marathon, 1:40, 15 November\".\n"
         "  sessions: One per session, any order, at most 170: \"date\" (YYYY-MM-DD, today to 30 "
@@ -900,6 +905,7 @@ OFFICIAL_DESCRIPTIONS = {
     ),
     "remove_plan": (
         "Take the rest of a plan off the user's Garmin calendar and out of the workout library. "
+        "For abandoning a block, not for changing sessions or adding the next one. "
         "Only sessions from today onward are removed; past ones stay. The first call removes "
         "nothing and reports what would go; a second call with confirm set to the plan code "
         "removes it.\n\n"
@@ -3983,7 +3989,8 @@ async def create_workout(
     not a run. Named exercises go to create_strength_workout.
 
     Args:
-        name: Shown in Garmin Connect and on the watch.
+        name: Shown in Garmin Connect and on the watch. For a session in a
+            plan, end it with the plan's code: "Long 18k · HM".
         steps: Ordered steps, each with "type" (warmup, interval, recovery,
             rest, cooldown or repeat) and exactly one of "duration_seconds",
             "distance_meters" or "until_lap": true (ends on the lap button: a
@@ -4080,9 +4087,9 @@ async def update_workout(
 
     The workout keeps its id, so any dates it is already scheduled on stay
     scheduled and the watch picks up the new version at the next sync. This is
-    how a plan adapts: retune the paces on next week's sessions rather than
-    deleting and recreating them. Give `steps` in the same shape create_workout
-    takes; leave it out to change only the name or description.
+    how a plan adapts: change future sessions here, never delete and re-upload
+    them, which loses history and can leave duplicates. A name ending in
+    another plan code, "Long 18k · MAR", moves it to that block.
 
     New steps replace the old list entirely, so to change part of a workout
     (one pace, the recoveries, the cool-down) read it with get_workout first
@@ -4092,7 +4099,7 @@ async def update_workout(
     Args:
         workout_id: The workoutId from get_plan, list_workouts or create_workout.
         name: New name. Omit to keep the current one.
-        steps: New step list, replacing the old one entirely. Omit to keep it.
+        steps: New step list, as for create_workout. Omit to keep the old one.
         sport: Only needed with steps, and only to change the sport, including
             strength, pilates, yoga, mobility, cardio or hiit.
         description: New note. Omit to keep the current one.
@@ -4146,6 +4153,11 @@ async def update_workout(
         new_name = payload["workoutName"]
         estimated = existing.get("estimatedDurationInSecs")
 
+    # Moved to another block by its name: the old block's own lines in the note would go with it.
+    moved = training_plan.label_of(new_name)
+    left = (moved and code and moved != code and description is None
+            and training_plan.has_plan_lines(existing.get("description")))
+
     await _call(lambda c: c.update_workout(workout_id, payload))
     async with _steps_in_miles():
         _remember_change(workout_id, current_name, existing)
@@ -4166,6 +4178,8 @@ async def update_workout(
             "note": (
                 "Same workout id, so it stays on every date it was scheduled for; "
                 "the watch gets the new version at its next sync."
+                + (f" It is now in plan {moved}, but its description still carries plan {code}'s goal or phase: "
+                   "send a new description without those lines, or with the new block's \"Phase:\"." if left else "")
             ),
         }
     )
@@ -4643,6 +4657,8 @@ async def move_workouts(changes: list[dict[str, Any]]) -> dict[str, Any]:
                     row["schedule_id"] = first_present(placed, "workoutScheduleId", "id")
                 if old:
                     await take_off(old["schedule_id"])
+                    if new:
+                        await plan_history.let_go(old["schedule_id"], old["date"], clock.today())
             except Exception as exc:  # noqa: BLE001 - reported once every change has finished
                 errors.append(exc)
                 row["problem"] = f"{type(exc).__name__}: {exc}"
@@ -4703,13 +4719,12 @@ def _nothing_moved(problems: list[dict[str, Any]]) -> dict[str, Any]:
 async def delete_workout(workout_id: int | str, confirm: str = "") -> dict[str, Any]:
     """Delete a workout from the Garmin account. Permanent.
 
-    This asks before it acts, and the check is real rather than advisory: the
-    first call never deletes. It reads the workout back and returns its name,
-    and only a second call passing that name as `confirm` goes through. Show
-    the person what is about to go and let them answer before confirming.
+    Not for changing, renaming or re-uploading a session: update_workout does
+    that in place and keeps its history. The first call never deletes. It
+    returns the workout's name, and only a second call passing that name as
+    `confirm` goes through. Let the person answer before confirming.
 
-    Recorded activities are untouchable here. This removes a workout from the
-    workout library — a plan for a session, not a session you ran.
+    Recorded activities can't be deleted here.
 
     Args:
         workout_id: Id from list_workouts or create_workout.
@@ -4737,12 +4752,28 @@ async def delete_workout(workout_id: int | str, confirm: str = "") -> dict[str, 
             "note": (
                 f"Nothing has been deleted. Check with the person first, then "
                 f"call delete_workout again with confirm={name!r} to remove it. "
-                f"This cannot be undone."
+                f"This cannot be undone. To change or rename it, or move it to a "
+                f"new block, use update_workout instead: deleting loses its history."
             ),
         }
 
+    await _keep_history(workout_id, detail)
     await _call(lambda c: c.delete_workout(workout_id))
     return {"deleted": workout_id, "name": name, "note": "Permanently removed."}
+
+
+async def _keep_history(workout_id: int, detail: Mapping[str, Any]) -> None:
+    """Before a workout is deleted, its days gone by are kept as planned, for someone whose plan
+    hasn't been read since. One read of the last two weeks, at most once a day; never stops the delete."""
+    try:
+        today = clock.today()
+        if await plan_history.up_to_date(today):
+            return
+        items = plan_history.merge(await _plan_calendar(today - timedelta(weeks=2), today), await plan_history.rows(), today)
+        await plan_history.take(items, today, metres={workout_id: training_plan.planned_metres(detail)},
+                                seconds={workout_id: float(detail.get("estimatedDurationInSecs") or 0)})
+    except Exception:  # noqa: BLE001 - the person asked for the delete
+        log.warning("couldn't keep plan history before a delete", exc_info=True)
 
 
 @_app_tool(PLAN_VIEW)
@@ -4767,6 +4798,10 @@ async def get_progress(weeks: int = 6) -> dict[str, Any]:
     weeks = max(1, min(int(weeks or 6), 12))
 
     data = await anyio.to_thread.run_sync(plan.collect, _run)
+    # Days gone by as they were planned, like get_plan's.
+    first = data["start"].isoformat()
+    kept = [r for r in await plan_history.rows() if r["date"] >= first]
+    data["planned"] = plan_history.merge(data["planned"], kept, data["today"])
     planned, actual = progress.from_collected(data)
     result = progress.match(planned, actual, data["today"])
 
@@ -5190,13 +5225,14 @@ async def create_plan(
 
     You design the plan from the user's goal, fitness (get_fitness),
     readiness, history and a methodology; this builds and schedules every
-    session, so the block is on the watch in one go. Get the user's
-    agreement first: it writes to their calendar. It answers with the block
+    session. Get the user's agreement first: it writes to their calendar. It answers with the block
     as a card, as get_plan does, so no other call is needed.
 
-    Each workout ends in a plan code after a middle dot, "Threshold 5x1k ·
-    HM", which is how get_plan finds the block. Every session is checked
-    first, so a mistake in session 40 leaves no half plan.
+    Each workout name ends in a plan code, "Threshold 5x1k · HM", which is
+    how get_plan finds the block. A new block needs its own code; later
+    weeks of the same block reuse its code. Don't delete and re-create
+    sessions to change them (update_workout). Every session is checked
+    first, so a mistake leaves no half plan.
 
     Args:
         goal: What the block is for, e.g. "Half marathon, 1:40, 15 November".
@@ -5251,8 +5287,10 @@ async def create_plan(
     existing = training_plan.plans_in(calendar)
     if code in existing and not plan_resume.get():
         ask = (f"Plan code {code} is already on the calendar between "
-               f"{first.isoformat()} and {last.isoformat()}. Ask the user whether to replace it "
-               "(remove_plan, then this) or start this plan after it ends.")
+               f"{first.isoformat()} and {last.isoformat()}. Same block: change its sessions with "
+               "update_workout, and add later weeks by sending only the new dates with this code. New "
+               "block: give it its own code. Don't delete and re-upload sessions. To swap the whole plan, "
+               "ask the user whether to replace it (remove_plan, then this) or start this plan after it ends.")
         return _plan_question(ask, code) if v2 else {"error": ask}
     # Two running plans over the same weeks put two runs on a day, both on the
     # watch, and the cards add them together (Nov 11: with the app's plan
@@ -5585,6 +5623,8 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
     items, *runs_read = await _together(reads)
     if isinstance(items, Exception):
         raise items
+    # Days gone by as they were planned, whatever has been deleted from Garmin since (Dec 30).
+    items = plan_history.merge(items, await plan_history.rows(), today)
     # Matching version 2 (Nov 26), for those who have it: their choices, and
     # the sessions a run already counted for, off the watch but still on the plan.
     try:
@@ -5683,7 +5723,7 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
     # Every workout is read at once, then taken in the same nearest-first
     # order as before, so the goal and block notes still come from the first.
     memory = garmin_cache.SAVED_S if saved else PLAN_WORKOUT_MEMORY
-    wanted = _plan_lookups(lookup_ids, memory) or [sessions[0].get("workoutId")]
+    wanted = _plan_lookups(lookup_ids, memory)
     # Today's workouts and the next day's that has any are what the screens open on: read as current.
     ahead = sorted({i["date"][:10] for i in sessions if i["date"][:10] > today.isoformat()})
     opens_on = {today.isoformat(), *ahead[:1]}
@@ -5766,6 +5806,8 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
         if found:
             phases[wid] = found
 
+    await plan_history.take(items, today, metres=metres, seconds=seconds, efforts=efforts, phases=phases)
+
     # Dec 16: a block cut short by the one after it (the app's "Change plan" replaces a plan from
     # next Monday and leaves this week as it was) still carried its own race, phases and name in
     # the workouts it has left, so Plan went on showing the old plan to its old race, and a runner
@@ -5792,14 +5834,14 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
             result[key] = drop_empty({**context, "goal": goal, **meta,
                                       "planned_end": planned_end.isoformat() if planned_end else None})
             if following:
-                result["upcoming_plan"] = drop_empty({**following, **following_meta})
+                following_map = _phase_line(phase_maps, following["label"])
+                result["upcoming_plan"] = drop_empty({**following, **following_meta, "phase_map": following_map})
         # The plan's own phase line, already read from its workouts above (no new read): its phases
-        # by week counted from the plan's own start. The plan frame lays it on the season's weeks.
-        order = (goal_code, (following or {}).get("label"))
-        shown = next((c for c in (order[::-1] if cut_short else order) if c in phase_maps), None)
+        # by week counted from the plan's own start. The plan frame lays it on the block's weeks. The
+        # next block's is with that block above, never lent to this one.
+        shown = _phase_line(phase_maps, following["label"] if cut_short else goal_code)
         if shown:
-            found_map, found_start = phase_maps[shown]
-            result["phase_map"] = {"starts": found_start.isoformat(), "phases": found_map}
+            result["phase_map"] = shown
         if week_mode:
             result["history"] = training_plan.weekly_run_km(
                 activities, training_plan.monday_of(today), HISTORY_WEEKS
@@ -5821,6 +5863,14 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
     if others:
         result["other_plans"] = others
     return training_plan.card_extras(result, meta.get("milestones"), events)
+
+
+def _phase_line(phase_maps: Mapping[str, tuple[list[dict[str, Any]], date_cls]], code: str | None) -> dict[str, Any] | None:
+    """One block's phases by week, counted from the block's own start."""
+    if code not in phase_maps:
+        return None
+    phases, starts = phase_maps[code]
+    return {"starts": starts.isoformat(), "phases": phases}
 
 
 def _after_start(milestone: Mapping[str, Any], following: Mapping[str, Any] | None) -> bool:
@@ -6110,7 +6160,8 @@ async def plan_sessions_ahead(label: str) -> tuple[str, list[dict[str, Any]], li
 async def remove_plan(label: str, confirm: str = "") -> dict[str, Any]:
     """Take the rest of a plan off the calendar and out of the workout library.
 
-    For starting again or abandoning a block. Only sessions from today onward
+    For abandoning a block, not for changing sessions (update_workout) or
+    adding the next block (create_plan, new code). Only sessions from today onward
     are removed; past ones stay, so the record of what was planned against
     what was run is kept. The first call only reports what would go. Removing
     it needs a second call with confirm set to the plan code, after the user
@@ -6132,7 +6183,8 @@ async def remove_plan(label: str, confirm: str = "") -> dict[str, Any]:
             "from": min(i["date"][:10] for i in ahead),
             "to": max(i["date"][:10] for i in ahead),
             "kept": len(sessions) - len(ahead),
-            "note": f"Nothing has changed yet. Call again with confirm='{code}' to remove them.",
+            "note": (f"Nothing has changed yet. Call again with confirm='{code}' to remove them. To change "
+                     "sessions, use update_workout instead; for the next block, create_plan with its own code."),
         }
 
     # A workout also scheduled on a kept date is only unscheduled, never deleted.

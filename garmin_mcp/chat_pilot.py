@@ -1156,7 +1156,7 @@ def _goal_race(plan: Any) -> dict[str, Any] | None:
     isn't a race."""
     if not isinstance(plan, Mapping) or plan.get("error"):
         return None
-    goal = (plan_frame.season_of(plan) or {}).get("goal") \
+    goal = plan_frame.season_goal(plan_frame.season_of(plan)) \
         or next((r for r in plan.get("races") or [] if isinstance(r, Mapping) and r.get("tier") == "goal"), None)
     if not goal or str(goal.get("date") or "")[:10] <= _today().isoformat():
         return None

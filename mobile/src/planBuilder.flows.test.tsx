@@ -1,7 +1,7 @@
 // The plan builder over the real routes: from Plan to a plan on the calendar, with the start the runner picked.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, cleanup, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
-import { Slot } from 'expo-router';
+import { router, Slot } from 'expo-router';
 import type { ComponentType } from 'react';
 
 import { ApiError } from './api/errors';
@@ -151,6 +151,49 @@ describe('building a plan', () => {
     await waitFor(() => expect(JSON.stringify(asked[asked.length - 1])).toContain('2027-04-04'));
   });
 
+  it('the same race isn’t added twice, and a race can be taken out and put back', async () => {
+    await open('/build/2');
+    const add = async (name: string) => {
+      await next('Add a race');
+      await fireEvent.changeText(await screen.findByTestId('build-race-name'), name);
+      await fireEvent.changeText(screen.getByTestId('build-race-date'), '4 Apr 2027');
+      await next('Add it');
+    };
+    await add('City 10K');
+    expect(await screen.findByText('City 10K')).toBeTruthy();
+    await add('city 10k');
+    expect(await screen.findByText('city 10k is already in your races on that day.')).toBeTruthy();
+    await act(async () => { router.back(); });
+    await fireEvent.press(await screen.findByLabelText('Remove City 10K, 4 Apr'));
+    expect(await screen.findByText('City 10K is out of this plan.')).toBeTruthy();
+    expect(screen.queryByLabelText('Remove City 10K, 4 Apr')).toBeNull();
+    await press('build-race-restore');
+    expect(await screen.findByLabelText('Remove City 10K, 4 Apr')).toBeTruthy();
+  });
+
+  it('Start again throws the draft away', async () => {
+    await openOwn('/build?from=plan');
+    await screen.findByTestId('build-1');
+    expect(screen.queryByTestId('build-start-again')).toBeNull();   // nothing to throw away yet
+    await next('Looks right');
+    await screen.findByTestId('build-2');
+    await next('Looks right');
+    await press('build-days-5');
+    for (let k = 0; k < 10; k += 1) await act(async () => {});
+    await cleanup();
+    await openOwn('/build?from=plan');
+    await press('build-start-again');
+    await waitFor(() => expect(screen.queryByTestId('build-resume')).toBeNull());
+    expect(screen.queryByTestId('build-start-again')).toBeNull();
+    for (let k = 0; k < 10; k += 1) await act(async () => {});
+    expect(await kv(db).get(DRAFT_KEY)).toBeNull();
+    await next('Looks right');
+    await screen.findByTestId('build-2');
+    await next('Looks right');
+    await screen.findByTestId('build-3');
+    expect(screen.getByTestId('build-days-5').props.accessibilityState).toMatchObject({ selected: false });
+  });
+
   it('something hurting stops at a physio, not a plan', async () => {
     await open('/build/5');
     await press('build-injury-hurts');
@@ -227,10 +270,20 @@ describe('in place of the plan running now', () => {
     await through();
     expect(screen.getByTestId('build-replaces')).toBeTruthy();
     await press('build-adult');
+    expect(lastNow('build-does').props.children).toMatch(/^This replaces your upcoming plan workouts from .+ with an? \d+-week plan\.$/);
     await press('button-Replace my plan');
     await waitFor(() => expect(sends).toHaveLength(1));
     expect(sends[0]).toMatchObject({ replace: true, from: 'change' });
     expect(asked.every((b) => b.replace)).toBe(true);
+  });
+
+  it('the last step says what its button does, and both ends say who can skip this', async () => {
+    await open('/build');
+    await screen.findByTestId('build-1');
+    expect(lastNow('build-assistant').props.children).toContain('You don’t need to finish this setup.');
+    await through();
+    expect(lastNow('build-does').props.children).toMatch(onGarmin() ? /^This adds an? \d+-week plan to your Garmin from \w{3} \d+ \w{3}\.$/ : /^This adds an? \d+-week plan to your .+ from /);
+    expect(lastNow('build-assistant').props.children).toContain('You don’t need to finish this setup.');
   });
 
   it('Change this plan leads there', async () => {

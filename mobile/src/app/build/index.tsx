@@ -7,8 +7,9 @@ import { Pressable, View } from 'react-native';
 
 import { useBuild, useLeaveBuild, type OpenWith } from '../../features/planBuilder/BuildProvider';
 import { StepFrame } from '../../features/planBuilder/parts';
-import { RunningStep } from '../../features/planBuilder/steps';
+import { calendarName, RunningStep } from '../../features/planBuilder/steps';
 import { DISTS, stepNumber } from '../../features/planBuilder/model';
+import { assistantNote } from '../../features/planBuilder/sendWords';
 import { sourceName } from '../../features/source';
 import { Button, MIN_TOUCH } from '../../ui/Button';
 import { LoadState } from '../../ui/StateViews';
@@ -63,7 +64,9 @@ export default function BuildStart() {
         {b.resumed && a.reached > 2 ? (
           <TextLink testID="build-resume" label={a.reached >= 7 ? 'Back to your plan' : `Carry on from step ${a.reached}`} onPress={() => { b.did('jump', { to: String(a.reached) }); router.push(`/build/${a.reached}`); }} />
         ) : null}
+        {a.reached >= 2 ? <TextLink testID="build-start-again" label="Start again" chevron={false} hint="Clears your answers so far" onPress={b.startAgain} /> : null}
         <RunningStep a={a} i={i} onEdit={edit} />
+        <Text testID="build-assistant" variant="t12" tone="muted">{assistantNote(calendarName())}</Text>
       </StepFrame>
     </>
   );
