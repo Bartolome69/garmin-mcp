@@ -19,8 +19,8 @@ function check(name, ok, detail) {
   if (!ok) failed += 1;
 }
 
-async function open(browser, answer, { theme = "dark", target, feel } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", colorScheme: theme, deviceScaleFactor: 2 });
+async function open(browser, answer, { theme = "dark", target, feel, size = { width: 390, height: 844 } } = {}) {
+  const ctx = await browser.newContext({ viewport: size, serviceWorkers: "block", colorScheme: theme, deviceScaleFactor: 2 });
   await ctx.addInitScript(() => { localStorage.setItem("daash.access", "x"); localStorage.setItem("daash.refresh", "y"); });
   const sent = [], serve = { answer };
   await ctx.route("**/*", (r) => {
@@ -115,6 +115,35 @@ const contrast = () => {
       check(`${name}: no page errors`, !q.errors.length, q.errors.join("; "));
       await q.ctx.close();
     }
+
+    console.log("on a computer");
+    for (const [name, d] of Object.entries(SAID)) for (const width of [1024, 1440]) {
+      const p = await open(browser, d, { size: { width, height: 900 } });
+      const got = await p.page.evaluate(() => {
+        const cols = [...document.querySelectorAll(".desk-conf > *")], box = (s) => { const el = document.querySelector(s); return el && el.getBoundingClientRect(); };
+        return { text: document.getElementById("screen").textContent.replace(/\s+/g, " "), wide: document.documentElement.scrollWidth <= innerWidth,
+          tops: cols.map((c) => Math.round(c.getBoundingClientRect().top)), over: cols.length > 1 && cols[0].getBoundingClientRect().right > cols[1].getBoundingClientRect().left,
+          card: box(".desk-conf .card").width, button: (box("#conf-target") || { width: 0 }).width };
+      });
+      const want = [d.headline, d.band_said, ...d.actions.map((a) => a.text), ...d.factors.map((f) => f.line), d.how, d.trend && d.trend.line, d.change && d.change.line, d.feel && d.feel.question].filter(Boolean);
+      const lost = want.filter((x) => !got.text.includes(String(x).replace(/\s+/g, " ")));
+      check(`${name}, ${width}: everything is there, side by side, with no stretched card or button`, !lost.length && got.wide && !got.over
+        && new Set(got.tops).size === 1 && got.card <= 640 && got.button < 240 && !p.errors.length, lost[0] || p.errors[0] || JSON.stringify({ ...got, text: "" }));
+      await p.ctx.close();
+    }
+    const big = await open(browser, SAID["marathon-330"], { size: { width: 1440, height: 1000 }, feel: (body, r) => r.fulfill({ json: { feel: { ...SAID["marathon-330"].feel, said: body.answer, why: null } } }) });
+    await big.page.evaluate(() => window.scrollTo(0, 400));
+    await big.page.waitForTimeout(150);
+    const held = await big.page.evaluate(() => { const r = document.querySelector(".desk-conf .conf-band").getBoundingClientRect(); return r.top > 60 && r.bottom < innerHeight; });
+    check("where they are stays in view while the reasons scroll", held);
+    await big.page.click('[data-conf-feel="too_slow"]');
+    await big.page.waitForSelector("#conf-why");
+    check("and an answer there is kept without moving the page", await big.page.evaluate(() => window.scrollY > 200));
+    if (SHOTS) await big.page.screenshot({ path: path.join(SHOTS, "desktop-scrolled.png") });
+    await big.page.setViewportSize({ width: 390, height: 844 });
+    await big.page.waitForSelector("#screen:not(:has(.desk-conf))", { timeout: 4000 }).catch(() => {});
+    check("a window made narrow goes back to one column", !(await big.page.$(".desk-conf")) && !big.errors.length, big.errors[0]);
+    await big.ctx.close();
 
     console.log("changing the goal");
     const p = await open(browser, SAID["marathon-330"], { target: (body, r) => body.target === "soon"
