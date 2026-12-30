@@ -63,6 +63,7 @@ export default function BuildStart() {
         {b.resumed && a.reached > 2 ? (
           <TextLink testID="build-resume" label={a.reached >= 7 ? 'Back to your plan' : `Carry on from step ${a.reached}`} onPress={() => { b.did('jump', { to: String(a.reached) }); router.push(`/build/${a.reached}`); }} />
         ) : null}
+        {a.reached >= 2 ? <TextLink testID="build-start-again" label="Start again" chevron={false} hint="Clears your answers so far" onPress={b.startAgain} /> : null}
         <RunningStep a={a} i={i} onEdit={edit} />
       </StepFrame>
     </>

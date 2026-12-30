@@ -11,7 +11,7 @@ import { Segmented } from '../../ui/Segmented';
 import { Text } from '../../ui/Text';
 import { parseRaceDate } from '../onboarding/model';
 import { sourceName } from '../source';
-import { DISTS, LEVELS, monthWords, raceProblem, stepKm, type Answers, type CoachRace, type Inputs, type Level, type RaceDist, type Start } from './model';
+import { DISTS, LEVELS, monthWords, raceProblem, stepKm, type Answers, type CoachRace, type Inputs, type Level, type Race, type RaceDist, type Start } from './model';
 import { Caution, Choice, GroupHead, SheetFrame, Stepper } from './parts';
 
 export function StartSheet({ start, goal, onPick }: { start: Start; goal: string | null; onPick: (date: string, weeksLater: number) => void }) {
@@ -69,7 +69,7 @@ function Field({ label, value, onChange, placeholder, hint, number = false, test
 const RACE_DISTS: readonly { key: RaceDist; label: string }[] = [{ key: '5k', label: '5K' }, { key: '10k', label: '10K' }, { key: 'half', label: 'Half' },
   { key: 'marathon', label: 'Marathon' }, { key: 'ultra', label: 'Ultra' }];
 
-export function RaceSheet({ i, known, onAdd }: { i: Inputs; known: CoachRace | null; onAdd: (r: { name: string; date: string; dist: RaceDist; km: number }) => void }) {
+export function RaceSheet({ i, races, known, onAdd }: { i: Inputs; races: readonly Race[]; known: CoachRace | null; onAdd: (r: { name: string; date: string; dist: RaceDist; km: number }) => void }) {
   const [name, setName] = useState(known?.name ?? '');
   const [when, setWhen] = useState('');
   const [dist, setDist] = useState<RaceDist>(known?.dist ?? '10k');
@@ -78,7 +78,7 @@ export function RaceSheet({ i, known, onAdd }: { i: Inputs; known: CoachRace | n
   const date = parseRaceDate(when);
   const add = () => {
     const km = dist === 'ultra' ? Math.round(Number(far) * (isMiles() ? KM_PER_MI : 1)) : DISTS.find((d) => d.key === dist)!.km;
-    const wrong = raceProblem(name, date, dist, km, i);
+    const wrong = raceProblem(name, date, dist, km, i, races);
     setProblem(wrong);
     if (!wrong) onAdd({ name: name.trim(), date: date!, dist, km });
   };

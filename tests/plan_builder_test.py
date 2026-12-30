@@ -321,7 +321,20 @@ def start_checks() -> None:
     check("after a long plan there's still one start", after == [date(2027, 9, 6)], str(after))
 
 
+def race_list_checks() -> None:
+    """The races step's list: the same race twice on the calendar is one race (Dec 30)."""
+    from garmin_mcp.app import _once_each
+
+    events = [{"name": "Spring Half", "date": "2027-03-21"}, {"name": " spring  half", "date": "2027-03-21", "primary": True},
+              {"name": "Spring Half", "date": "2027-03-28"}, {"name": "Town 10K", "date": "2027-03-21"}]
+    kept = _once_each(events)
+    check("the same race twice on the calendar is listed once, as the main race if either copy is",
+          len(kept) == 3 and kept[0].get("primary") is True, str(kept))
+    check("the same name on another day, or another race that day, is its own", [e["date"] for e in kept[1:]] == ["2027-03-28", "2027-03-21"])
+
+
 def main() -> int:
+    race_list_checks()
     shape_checks()
     start_checks()
     length_checks()

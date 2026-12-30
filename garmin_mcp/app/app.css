@@ -687,8 +687,17 @@ body[data-screen="build"] main { padding-bottom: calc(150px + env(safe-area-inse
 .b-amber-col { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .b-amber-col .b-amber { padding: 0; }
 .pill.amber-line { align-self: flex-start; border-color: var(--amber-soft-line); }
-.b-race { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px 10px 14px; min-height: 64px; border-top: 1px solid var(--hairline); }
+.b-race { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 44px; gap: 4px 12px; align-items: center; padding: 10px 12px 10px 14px; min-height: 64px; border-top: 1px solid var(--hairline); }
 .b-race.first { border-top: 0; }
+.b-race-x { width: 44px; height: 44px; margin-right: -6px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer;
+  display: flex; align-items: center; justify-content: center; }
+.b-race-x:hover { color: var(--ink); background: var(--hover-soft); }
+@media (max-width: 560px) {
+  /* On a phone the priorities go under the name: beside it, the cross would leave no room for one. */
+  .b-race { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+  .b-race .b-tiers { grid-row: 2; grid-column: 2 / -1; justify-self: start; }
+}
+.b-removed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px; }
 .b-date { display: flex; flex-direction: column; align-items: center; gap: 1px; }
 .b-date span { font-family: var(--mono); font-size: 11px; color: var(--muted); }
 .b-date b { font-size: 16px; font-weight: 600; }
@@ -866,7 +875,8 @@ body.desk .b-grip { display: none; }
 .b-start-go { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; color: var(--ink-2); }
 .b-starts { flex: 0 1 auto; padding: 2px; }
 .b-starts .b-opt { flex-shrink: 0; }
-.b-race.out { opacity: 0.55; grid-template-columns: 44px minmax(0, 1fr); }
+.b-race.out { grid-template-columns: 44px minmax(0, 1fr) 44px; }
+.b-race.out > :not(.b-race-x) { opacity: 0.55; }
 .b-resume { display: flex; flex-direction: column; gap: 2px; }
 .b-resume-go { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; border-radius: var(--radius);
   border: 1px solid var(--hairline); background: var(--panel); color: var(--ink); text-decoration: none; }

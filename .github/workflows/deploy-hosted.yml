@@ -316,6 +316,7 @@ jobs:
           # Dec 29: Progress on the web, drawn from the server's own answers, and Crew as a page of You.
           node tests/app_progress_test.js
           node tests/app_plan_start_test.js
+          node tests/app_plan_races_test.js
           node tests/app_run_extra_test.js
           node tests/app_run_strides_test.js
           node tests/app_run_detail_test.js

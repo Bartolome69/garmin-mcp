@@ -4811,6 +4811,17 @@ def _race_meta(e: Mapping[str, Any], primary: bool) -> str:
     return f"{words} · {plan_builder.SOURCE.get()}'s main race" if primary else words
 
 
+def _once_each(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each race once: the calendar can hold the same one (same name, same day) twice. The one marked as the
+    main race stays, wherever it is in the list; the apps refuse a second one typed in (app.js sameRace)."""
+    kept: dict[tuple[str, str], dict[str, Any]] = {}
+    for e in events:
+        key = (" ".join(str(e.get("name") or "").split()).lower(), str(e.get("date"))[:10])
+        if key not in kept or (e.get("primary") and not kept[key].get("primary")):
+            kept[key] = e
+    return list(kept.values())
+
+
 async def _build_inputs(today: date) -> tuple[dict[str, Any], plan_builder.Fitness]:
     """Step 1's numbers and step 2's races, from Garmin, kept for a few minutes."""
     from . import official
@@ -4875,7 +4886,7 @@ async def _build_inputs(today: date) -> tuple[dict[str, Any], plan_builder.Fitne
         recent_race={"name": "parkrun" if "parkrun" in raced["name"].lower() else raced["name"][:40] or "Race",
                      "date": raced["day"].isoformat(), "km": round(raced["km"], 2), "secs": raced["secs"]} if raced else None)
 
-    events = training_plan.calendar_events(months, today, today + timedelta(weeks=training_plan.RACE_WEEKS_AHEAD))
+    events = _once_each(training_plan.calendar_events(months, today, today + timedelta(weeks=training_plan.RACE_WEEKS_AHEAD)))
     primary = next((e for e in events if e.get("primary")), None)
     if primary is None:
         big = [e for e in events if (e.get("distance_km") or 0) >= 10]
