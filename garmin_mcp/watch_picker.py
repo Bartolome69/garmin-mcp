@@ -158,7 +158,7 @@ def not_open(b: Brand, flow: str) -> Response:
     name = html.escape(b.label if b.key != "other" else "Your device")
     return hosted.page(f"{b.label} isn't open yet", f"""
         <h1>{name} isn&rsquo;t open yet</h1>
-        <p>Thanks for telling me. It&rsquo;s counted, and it helps me decide what to open next.</p>
+        <p>Thanks for telling us. It&rsquo;s counted, and it helps us decide what to open next.</p>
         <a class=button href="/connect?flow={quote(flow, safe='')}&amp;pick=1">Choose another device</a>""")
 
 

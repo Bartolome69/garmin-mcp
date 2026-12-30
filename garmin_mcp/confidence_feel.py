@@ -22,7 +22,7 @@ from . import store
 ANSWERS = {"too_fast": "Too fast", "about_right": "About right", "too_slow": "Too slow"}
 QUESTION = "Does this estimate feel right?"
 WHY = "What makes you say that? (optional)"
-NOTE = "Saved with this estimate, so I can improve how it's worked out. I may read it. It won't change your estimate."
+NOTE = "This helps us improve the estimates. We may read your answer. It won't change your estimate."
 WHY_MAX = 280
 ASK_AGAIN_DAYS = 28     # an answer stands this long for a race, then it's asked again
 KEEP = 12
