@@ -54,7 +54,7 @@ from starlette.responses import JSONResponse, Response
 
 from . import app as app_mod
 from . import gate as gate_mod
-from . import calibrated, clock, coach_memory, language, metrics, plan_builder, race_result, recovery, store, stream, swimming, training_plan, units
+from . import calibrated, clock, coach_memory, language, metrics, plan_builder, plan_history, race_result, recovery, store, stream, swimming, training_plan, units
 from . import run_detail as run_detail_mod
 from . import server as server_mod
 from . import share as share_mod
@@ -2444,10 +2444,13 @@ async def _schedule(op_id: str, workout_id: Any, day: str, person: str) -> Any:
     return scheduled.get("schedule_id")
 
 
-async def _unschedule(schedule_id: Any) -> None:
+async def _unschedule(schedule_id: Any, on: date | None = None) -> None:
+    """Off its day. `on`: the day of a session of the plan, so a past one isn't put back from the plan's history."""
     gone = await server_mod.unschedule_workout(schedule_id=schedule_id)
     if isinstance(gone, dict) and gone.get("error") and "not found" not in str(gone["error"]).lower():
         raise _write_failed(gone)
+    if on:
+        await plan_history.let_go(schedule_id, on.isoformat(), clock.today())
 
 
 def _easy_steps(after: Mapping[str, Any], pace: tuple[int, int] | None) -> list[dict[str, Any]]:
@@ -2565,7 +2568,7 @@ async def _carry_out(person: str, op_id: str, kind: str, sid: str, day: str, wor
             _drop_stored(person, stored, sid)
             return {"synced": False}, None, None
         if s.get("schedule_id"):
-            await _unschedule(s["schedule_id"])
+            await _unschedule(s["schedule_id"], s["date"])
         return {"synced": False}, s.get("workout_id"), s.get("schedule_id")
 
     label = (s or {}).get("label")
@@ -2635,7 +2638,7 @@ async def _carry_out(person: str, op_id: str, kind: str, sid: str, day: str, wor
         if after.get("distanceKm") is not None and not after.get("distanceKm"):
             # Nothing left of it that day: taken off, nothing made in its place.
             if s["source"] == "garmin" and s.get("schedule_id"):
-                await _unschedule(s["schedule_id"])
+                await _unschedule(s["schedule_id"], s["date"])
             elif s["source"] == "stored":
                 _drop_stored(person, stored, sid)
             return {"synced": False}, s.get("workout_id"), s.get("schedule_id")
@@ -2655,7 +2658,7 @@ async def _old_off(person: str, stored: Mapping[str, Any] | None, s: Mapping[str
         _drop_stored(person, stored, s["id"])
     elif s.get("schedule_id"):
         try:
-            await _unschedule(s["schedule_id"])
+            await _unschedule(s["schedule_id"], s["date"])
         except Refused as exc:
             # Garmin won't take the old one off: take the new one back off too, so the
             # calendar is as it was rather than holding both.
