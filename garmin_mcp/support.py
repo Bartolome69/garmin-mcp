@@ -33,7 +33,7 @@ LINKS = {
     "monthly": "https://buy.stripe.com/00wdR21E74KC63o0wx24002",
 }
 LABELS = {
-    "beer": "🍺 Buy me a beer · £6",
+    "beer": "🍺 Buy Daash a beer · £6",
     "monthly": "Back Daash · £4/month, cancel any time",
 }
 TYPES = tuple(LINKS)
@@ -45,7 +45,7 @@ PLACEMENTS = ("watch_send", "race_result", "about", "you")
 MIN_ACCOUNT_AGE = 7 * 86400
 EVERY = 30 * 86400
 
-APP_LINE = "Daash is free and I build it on my own."
+APP_LINE = "Daash is free and independently built."
 CHAT_LINE = ("Daash is free and built by one person. If it's helping your training, you can back it "
              "with a beer or £4 a month: {beer} (one-off, £6) or {monthly} (£4 a month, cancel any time).")
 # What the assistant is asked to do with it. The line is the whole ask.
@@ -142,7 +142,7 @@ def chat_prompt(placement: str, ref: str | None = None) -> dict[str, str]:
 def about(ref: str | None = None) -> dict[str, str]:
     """For the answer about Daash itself, so "how do I support Daash?" always has the links."""
     return {"what": "Daash is free and built by one person. Backing it is optional.",
-            "beer": counted_link("beer", "about", ref), "beer_label": "Buy me a beer, £6 one-off",
+            "beer": counted_link("beer", "about", ref), "beer_label": "Buy Daash a beer, £6 one-off",
             "monthly": counted_link("monthly", "about", ref), "monthly_label": "Back Daash, £4 a month, cancel any time",
             "note": ABOUT_NOTE}
 

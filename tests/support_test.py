@@ -113,8 +113,8 @@ def test_links() -> None:
           and support.app_options("you", None)["options"][0]["url"] == support.link("beer", "app", "you"))
     options = support.app_options("you")
     check("the app's options are both, labelled as asked, with the app's line",
-          [o["label"] for o in options["options"]] == ["🍺 Buy me a beer · £6", "Back Daash · £4/month, cancel any time"]
-          and options["line"] == "Daash is free and I build it on my own."
+          [o["label"] for o in options["options"]] == ["🍺 Buy Daash a beer · £6", "Back Daash · £4/month, cancel any time"]
+          and options["line"] == "Daash is free and independently built."
           and all(utms(o["url"]) == {"utm_source": "app", "utm_medium": "you"} for o in options["options"]), options)
     said = support.chat_prompt("watch_send")["say"]
     check("the chat's line has both links, through the counting address",
