@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import itertools
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from typing import Any, Mapping, Sequence
 
@@ -65,6 +65,7 @@ RACE_WEEK = "Race week"
 MAX_EARLIER = 52          # weeks the plan's own start may lie before the first week read
 BEFORE = "Before your plan"
 AFTER = "After your plan"
+BETWEEN = "Before your next block"
 
 
 @dataclass(frozen=True)
@@ -98,6 +99,15 @@ class PlanFrame:
     race_week: int | None
     peak_week: int | None
     peak_km: int | None
+    # The block after this one, with weeks and phases of its own (its workouts carry another plan code).
+    # Everything above is this block alone; a week asked for by its Monday may be the next one's.
+    following: "PlanFrame | None" = None
+
+    def holding(self, monday: date) -> "PlanFrame | None":
+        """The block a week belongs to: this one, or one that follows it."""
+        if self.number(monday):
+            return self
+        return self.following.holding(monday) if self.following else None
 
     @property
     def total(self) -> int:
@@ -140,8 +150,12 @@ class PlanFrame:
 
     def title_of(self, monday: date) -> str:
         """A week's title as the Plan tab prints it, inside the plan or not."""
-        n = self.number(monday)
-        return self.week_label(n) if n else self.outside_label(monday)
+        block = self.holding(monday)
+        if block:
+            return block.week_label(block.number(monday))
+        if self.following and self.start <= monday_of(monday) < self.following.start:
+            return BETWEEN
+        return self.outside_label(monday)
 
 
 # -- words ----------------------------------------------------------------------------------------
@@ -283,11 +297,11 @@ GOAL_WEEKS_AFTER = 1
 
 
 def season_of(plan: Mapping[str, Any]) -> dict[str, Any] | None:
-    """The whole plan to race day: the block running now and the one after it, counted as one.
+    """The block running now (or the next one, when none is), from its first week to its last or its race.
 
-    A long build is often two blocks (a base block, then the build to the
-    race), and the person thinks of it as one plan. Week numbers, the block
-    chart and its phases run from the first block's start to the goal race.
+    A block is the workouts that carry one plan code. The block after it is a block of its own
+    (Dec 30: joined onto the one before, a marathon block read "Week 7 · Bridge"): it is under
+    "next", a season like this one, counted from its own week 1 with its own phases, races and goal.
     """
     current = plan.get("current_plan") or plan.get("upcoming_plan")
     following = plan.get("upcoming_plan") if plan.get("current_plan") else None
@@ -295,6 +309,33 @@ def season_of(plan: Mapping[str, Any]) -> dict[str, Any] | None:
         # Replaced part way (Dec 16): what is left of it is this week only. The plan is the
         # new block, counted from its own first week, not week 5 of the one it replaced.
         current, following = following, None
+    starts = race_day((following or {}).get("starts"))
+    if not starts:
+        return _season(plan, current)
+
+    def dated(rows: Any, later: bool) -> list[Any]:
+        """The races on one side of the day the next block starts."""
+        return [r for r in rows or [] if isinstance(r, Mapping) and (d := race_day(r.get("date"))) and (d >= starts) == later]
+
+    season = _season({**plan, "races": dated(plan.get("races"), False)},
+                     {**current, "milestones": dated(current.get("milestones"), False)})
+    if not season:
+        return None
+    after = _season({"races": dated(plan.get("races"), True), "phase_map": following.get("phase_map") or {}}, following)
+    season["next"] = after
+    # What the next block is for, said as weeks past the end of this one, when this one has no goal of its own.
+    target = (after["goal"] or after["event"]) if after else None
+    day = race_day((target or {}).get("date"))
+    if day and not (season["goal"] or season["event"] or season["after"]):
+        season["after"] = {"name": target.get("name"), "date": day.isoformat(),
+                           "weeks": (monday_of(day) - monday_of(season["last"])).days // 7,
+                           "kind": "event" if target is after["event"] else "race"}
+    return {**season, "blocks": [current, following]}
+
+
+def _season(plan: Mapping[str, Any], current: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """One block, with the races and the phase line of `plan`."""
+    plan = {"races": plan.get("races"), "phase_map": plan.get("phase_map"), "current_plan": current}
     first = race_day((current or {}).get("starts"))
     if not first:
         return None
@@ -306,12 +347,12 @@ def season_of(plan: Mapping[str, Any]) -> dict[str, Any] | None:
     elif goal and event:
         goal = None     # a wedding after the plan's last race: the race is on the way, the date is the point
     target = goal or event
-    sessions_end = max(d for d in (race_day(current.get("ends")), race_day((following or {}).get("ends")), first) if d)
+    sessions_end = max(d for d in (race_day(current.get("ends")), first) if d)
     last, after = sessions_end, None
     target_day = race_day((target or {}).get("date"))
     # The last day the plan was written to run to (its workouts' "Plan X: ..., start to end" line), when
     # known: only then is a goal weeks after it known to be past the plan, not past what the calendar read.
-    written_end = race_day((following or current).get("planned_end"))
+    written_end = race_day(current.get("planned_end"))
     if target_day:
         gap = (monday_of(target_day) - monday_of(max(sessions_end, written_end or sessions_end))).days // 7
         if gap <= GOAL_WEEKS_AFTER or not written_end:
@@ -333,16 +374,27 @@ def season_of(plan: Mapping[str, Any]) -> dict[str, Any] | None:
         first_monday = monday_of(own)
     return {"first": first, "first_monday": first_monday, "last": last, "total": total, "goal": goal,
             # The date a plan with no goal race is for (a wedding), and a goal the plan stops short of.
-            "event": event, "after": after,
-            "blocks": [b for b in (current, following) if b]}
+            "event": event, "after": after, "phase_map": plan.get("phase_map"),
+            "blocks": [current], "next": None}
+
+
+def season_goal(season: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """The race being trained for: this block's, or the next one's when this one has none."""
+    goal = (season or {}).get("goal")
+    return goal or (season_goal(season["next"]) if (season or {}).get("next") and not season.get("event") else None)
+
+
+def season_end(season: Mapping[str, Any]) -> date:
+    """The last day of what is planned: the next block's, when there is one."""
+    return max(season["last"], season_end(season["next"])) if season.get("next") else season["last"]
 
 
 def season_week(season: Mapping[str, Any] | None, monday: date) -> int | None:
-    """A week's number in the whole plan, counted from its first Monday."""
+    """A week's number in its own block, counted from the block's first Monday."""
     if not season:
         return None
     n = (monday - season["first_monday"]).days // 7 + 1
-    return n if 1 <= n <= season["total"] else None
+    return n if 1 <= n <= season["total"] else season_week(season.get("next"), monday)
 
 
 def _labels_from_map(phase_map: Mapping[str, Any] | None, first_monday: date, m: int) -> list[str | None]:
@@ -422,15 +474,17 @@ def from_garmin(raw_plan: Mapping[str, Any], season: Mapping[str, Any] | None = 
     if not season:
         return None
     m, first = int(season["total"]), season["first_monday"]
+    # A block's own phase line only: another block's weeks and phases are never laid on this one's.
+    phase_map = raw_plan.get("phase_map") if season.get("phase_map") is None else season["phase_map"]
     # The calendar is read back 26 weeks (server.PLAN_SCAN_BACK), so a plan Daash made always has its first week
     # read; one made elsewhere that is longer is counted from the first week read unless its phase line names an
     # earlier start, and then the frame begins there, so "week 20 of 25" is not "week 12 of 17".
-    own = race_day((raw_plan.get("phase_map") or {}).get("starts"))
+    own = race_day((phase_map or {}).get("starts"))
     if own and monday_of(own) < first and (first - monday_of(own)).days // 7 <= MAX_EARLIER:
         m += (first - monday_of(own)).days // 7
         first = monday_of(own)
     raw_weeks = [w for w in raw_plan.get("weeks") or [] if isinstance(w, Mapping)]
-    mapped = _labels_from_map(raw_plan.get("phase_map"), first, m)
+    mapped = _labels_from_map(phase_map, first, m)
     banded = _labels_from_bands(raw_plan, first, m)
     seen_on = _labels_from_sessions(raw_weeks, first, m)
     labels: list[str | None] = [a or b or c for a, b, c in zip(mapped, banded, seen_on)]
@@ -456,4 +510,5 @@ def from_garmin(raw_plan: Mapping[str, Any], season: Mapping[str, Any] | None = 
         k = (monday_of(d) - first).days // 7 + 1 if d else 0
         if 1 <= k <= m and not w.get("unread"):
             km[k - 1] = float(w.get("planned_km") or 0)
-    return build_frame(start=first, phases=labels, km=km, race_date=race)
+    following = from_garmin(raw_plan, season["next"]) if season.get("next") else None
+    return replace(build_frame(start=first, phases=labels, km=km, race_date=race), following=following)

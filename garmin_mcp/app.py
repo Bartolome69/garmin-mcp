@@ -1194,7 +1194,8 @@ async def _season_weeks(plan: Mapping[str, Any], season: Mapping[str, Any] | Non
     weeks = {w["starts"]: w for w in plan.get("weeks") or [] if w.get("starts")}
     if not season:
         return weeks
-    last_monday = season["last"] - timedelta(days=season["last"].weekday())
+    ends = plan_frame.season_end(season)
+    last_monday = ends - timedelta(days=ends.weekday())
     # Dec 7: the calendar answer also reaches only three weeks back, so from week 5 of a block its
     # first weeks were missing and the Block chart drew them empty (no bar, nothing planned, nothing
     # run). The plan is read whole when either end is past what the calendar holds.
@@ -1510,7 +1511,8 @@ def _week_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]], 
     # The week's phase is the plan frame's (the same the native app and the Coach say), what its
     # sessions carry only where the frame has none.
     framed = plan_frame.from_garmin(plan, season) if season else None
-    phase = (framed.phase_of(monday) if framed else None) or _week_phase(week)
+    block = framed.holding(monday) if framed else None
+    phase = (block.phase_of(monday) if block else None) or _week_phase(week)
     days = []
     # Nov 27 (matching version 2): a session counted by a run on another day of
     # this week shows on the day it was run, saying where it moved from; one
@@ -1720,12 +1722,11 @@ def _block_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]],
     else:
         ends = f"ends {_short_date(season['last'])}"
         if after:
-            ends += f" · {after.get('name') or 'goal'} {after['weeks']} weeks later"
+            ends += f" · {after.get('name') or 'goal'} {after['weeks']} week{'s' if after['weeks'] != 1 else ''} later"
     phase_lines = _phase_lines(phases, bars, weeks)
     stats = _block_stats(bars, weeks, season, today)
     name = blocks[0].get("name") or blocks[0].get("goal") or "plan"
-    title_name = (f"Your plan to {goal['name']}" if goal and goal.get("name") and len(blocks) > 1
-                  else f"Your {name[:1].lower() + name[1:]}" if not name[:2].isupper() else f"Your {name}")
+    title_name = f"Your {name[:1].lower() + name[1:]}" if not name[:2].isupper() else f"Your {name}"
     to_day = ("to race day" if goal else f"to {_lower_first(event['name'])}" if event_day and event.get("name")
               else "to the end")
     return drop_empty({
@@ -1857,9 +1858,10 @@ def _clock_time(secs: float) -> str:
 async def _prediction_stat(season: Mapping[str, Any] | None, today: date) -> dict[str, Any] | None:
     """Garmin's prediction for the goal race's distance, then and now (Nov 13): when
     the plan started and today. Nothing is worked out here: no prediction, no line."""
-    if not season or not season.get("goal"):
+    goal = plan_frame.season_goal(season)
+    if not season or not goal:
         return None
-    which = _race_distance(season["goal"])
+    which = _race_distance(goal)
     first = season["first"]
     if not which or first >= today or (today - first).days > 360:
         return None
@@ -2004,8 +2006,8 @@ async def plan_payload(week_of: str | None = None) -> dict[str, Any]:
     next_block = None
     if building and not running:
         next_block = {"none": True}
-    elif building and season and today <= season["last"] <= today + timedelta(weeks=3):
-        next_block = {"ends": _short_date(season["last"]),
+    elif building and season and today <= plan_frame.season_end(season) <= today + timedelta(weeks=3):
+        next_block = {"ends": _short_date(plan_frame.season_end(season)),
                       "ask": _ask_links("Use Daash to plan my next training block, starting the Monday after this one ends."),
                       "coach": _coach("Can you plan my next training block, starting the Monday after this one ends?")}
     block = _block_view(plan, weeks, season, today)
@@ -4895,8 +4897,8 @@ async def _build_inputs(today: date) -> tuple[dict[str, Any], plan_builder.Fitne
     after = None
     if running:
         after = date.fromisoformat(running["ends"])
-        if season and season["last"] > after:
-            after = season["last"]
+        if season and plan_frame.season_end(season) > after:
+            after = plan_frame.season_end(season)
         starts = after + timedelta(days=7 - after.weekday())
     inputs = drop_empty({
         "avg_km": avg, "longest_km": round(longest["km"]) if longest else 0,

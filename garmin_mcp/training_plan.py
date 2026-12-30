@@ -17,10 +17,11 @@ and readable rather than an id.
 
 from __future__ import annotations
 
+import itertools
 import re
 from collections import defaultdict
 from datetime import date, timedelta
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, Callable, Iterable, Mapping, Sequence
 
 from . import units
 from .cycling import is_ride
@@ -1020,6 +1021,33 @@ def weekly_run_km(activities: Iterable[Mapping[str, Any]], monday: date, weeks: 
     ]
 
 
+def _block_reader() -> Callable[[Mapping[str, Any]], str | None]:
+    """Each week's plan code in turn; a week with none (a rest week) stays in the block before it."""
+    last: list[str | None] = [None]
+
+    def read(week: Mapping[str, Any]) -> str | None:
+        last[0] = week.get("block") or last[0]
+        return last[0]
+    return read
+
+
+def _name_blocks(weeks: Mapping[int, dict[str, Any]], items: Iterable[Mapping[str, Any]]) -> None:
+    """Which block each week is in, when the calendar holds more than one: the plan code most of its
+    sessions carry, the earlier block's in the week one hands over to the next."""
+    blocks = plans_in(items)
+    if len(blocks) < 2:
+        return
+    order = sorted(blocks, key=lambda c: min(str(i.get("date")) for i in blocks[c]))
+    held: dict[str, list[str]] = defaultdict(list)
+    for code in order:
+        for item in blocks[code]:
+            held[monday_of(_day(item["date"])).isoformat()].append(code)
+    for week in weeks.values():
+        codes = held.get(week["starts"])
+        if codes:
+            week["block"] = max(dict.fromkeys(codes), key=codes.count)
+
+
 def phase_spans(weeks: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]] | None:
     """Phases as the chart bands them: each phase with the first and last week it covers.
 
@@ -1029,6 +1057,11 @@ def phase_spans(weeks: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]] | No
     it is left out rather than carried on: Build ran to race day over a
     Peak and Taper still to read (Oct 30).
     """
+    # Two blocks on one calendar (summarise's "block"): each is banded on its own, so the next one never
+    # opens in the phase the last one ended on, and may start again from Base (Dec 30).
+    blocks = [list(g) for _, g in itertools.groupby(weeks, key=_block_reader())]
+    if len(blocks) > 1:
+        return [span for part in blocks for span in phase_spans([{**w, "block": None} for w in part]) or []] or None
     labels: list[str | None] = []
     unknown: list[bool] = []
     for week in weeks:
@@ -1881,6 +1914,7 @@ def summarise(
         weeks.setdefault(number, {"week": number, "starts": monday.isoformat(), "sessions": []})
         monday += timedelta(weeks=1)
     weeks = dict(sorted(weeks.items()))
+    _name_blocks(weeks, sessions)
 
     if matching:
         for week in weeks.values():

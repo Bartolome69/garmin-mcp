@@ -203,6 +203,8 @@ jobs:
           # Dec 16: a plan changed part way through a week shows as the new plan, and a send create_plan
           # only asked about is an error, not done.
           python tests/plan_replace_test.py
+          # Dec 30: the next block, under its own plan code, is week 1 of its own block and not "Week 7 · Bridge".
+          python tests/plan_blocks_test.py
           python tests/support_test.py
           # Dec 14: supporter payments from Stripe's webhook (signature, idempotency, cancellation).
           python tests/stripe_webhook_test.py
