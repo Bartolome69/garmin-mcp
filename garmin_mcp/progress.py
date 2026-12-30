@@ -601,7 +601,7 @@ def _held_pins(pinned: Mapping[str, str], choices: Mapping[str, str], sessions: 
             own = [q for q in sessions if q.day == a.day and q.sport == a.sport
                    and not any(n == q.name and i in by_id and by_id[i].day != a.day for i, n in said.items())]
             named = _same_name(p, a) and not any(_same_name(q, a) for q in own)
-            if not named and (own or p.sport == "run" and (p.day - a.day).days > RUN_EARLY_DAYS):
+            if not named and (own or p.race or p.sport == "run" and (p.day - a.day).days > RUN_EARLY_DAYS):
                 continue
         kept[aid] = name
     return kept
@@ -692,7 +692,9 @@ def match_v2(
 
         - the day's own session was done that day, or is being asked about:
           the second activity is an extra, not a later session done early;
-        - a run counts by length for the next day's session only.
+        - a run counts by length for the next day's session only;
+        - a race isn't done early by a run of its length (Dec 30): one whose
+          name doesn't say "race" ("City Marathon") isn't a fixed day.
 
         One started from the later session's own workout counts any day of the
         week, unless it was the day's own session's name too, or was cut off
@@ -702,7 +704,7 @@ def match_v2(
                and (q.name in held or q.name in taken and taken[q.name][0].day == a.day)]
         if named:
             return completion_of(ratio_of(p, a)) != "extra" and not any(_same_name(q, a) for q in own)
-        return not own and (p.sport != "run" or (p.day - a.day).days <= RUN_EARLY_DAYS)
+        return not own and not p.race and (p.sport != "run" or (p.day - a.day).days <= RUN_EARLY_DAYS)
 
     while rest:
         a = rest.pop(0)

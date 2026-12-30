@@ -381,6 +381,11 @@ check("a second run still catches up a session missed earlier", got == ({951: 14
 got = shape([at(1, THU, "07:00:00", 6.0, 36), at(2, THU, "07:00:20", 6.0, 36)],
             [item(957, WED, "Easy 6 km", 55), item(958, THU, "Easy 6 km", 55)], {55: 6000})
 check("one run from two devices is one session, not yesterday's too", got == ({958: 6.0}, [6.0]), str(got))
+for title in ("City Marathon", "City 10K", "City 10K race"):
+    got = shape([at(1, THU, "07:00:00", 10.0, 55)], [item(959, FRI, title, 56)], {56: 10000})
+    check(f"tomorrow's {title} isn't ticked off by today's run", got == ({}, [10.0]), str(got))
+got = shape([at(1, THU, "07:00:00", 10.0, 55, "City 10K")], [item(959, FRI, "City 10K", 56)], {56: 10000})
+check("started from its workout, a session named 10K still counts early", got == ({959: 10.0}, []), str(got))
 
 
 print("\nundo puts the plan and the watch back")
@@ -510,6 +515,9 @@ check("one the runner chose stays done", row(result, 953)["status"] == "done, mo
 result = pinned_read(TUE, WEEK[:1], [intervals, evening], off(952, 2, TUE, "Easy 6 km", 52), WEEK_M)
 check("today's run, ticked off by yesterday's second run, is today's again", row(result, 952)["status"] == "today"
       and calls == [("schedule", 52, TUE.isoformat())], str((row(result, 952)["status"], calls)))
+result = pinned_read(THU, [], [at(1, THU, "07:00:00", 10.0, 55)], off(959, 1, FRI, "City 10K", 56), {56: 10000})
+check("a race taken off the watch the day before goes back", row(result, 959)["status"] == "ahead"
+      and calls == [("schedule", 56, FRI.isoformat())], str(calls))
 friday_off = off(402, 5, FRI, "Easy 9 km", 42)
 result = pinned_read(THU, [], [run(5, THU, 9.0)], friday_off, {})
 check("tomorrow's run done today stays done, its distance unread or not", row(result, 402)["status"] == "done, moved"
