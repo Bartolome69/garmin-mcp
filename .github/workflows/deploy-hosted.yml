@@ -203,11 +203,11 @@ jobs:
           # Dec 16: a plan changed part way through a week shows as the new plan, and a send create_plan
           # only asked about is an error, not done.
           python tests/plan_replace_test.py
-          # Dec 30: what AI assistants are told about a new block, and about not re-uploading one.
-          python tests/plan_guidance_test.py
           python tests/support_test.py
           # Dec 14: supporter payments from Stripe's webhook (signature, idempotency, cancellation).
           python tests/stripe_webhook_test.py
+          # Dec 30: what AI assistants are told about a new block, and about not re-uploading one.
+          python tests/plan_guidance_test.py
           # Dec 21: Daash Pro on the in-app Coach (switches, the taste, the gate, Pro's webhook, deletion).
           python tests/pro_test.py
           python tests/pro_pilot_test.py
