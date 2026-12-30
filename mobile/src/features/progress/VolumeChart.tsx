@@ -2,13 +2,13 @@
 // (the last 4 finished weeks' average km run) up to a 10% build, and this week's plan as a dashed outline with its km
 // above it (amber when it is a big step up). No "so far" for a planned week: Plan shows that. Gridlines at nice
 // steps, the x-axis by week start. Tapping a week (its whole column, so thin bars are easy to hit) shows its km
-// above the chart: that week stays bright with a quiet band behind it, the rest dim; tap it again to clear. A screen
-// reader already hears every week's figures in the chart's label.
+// above the chart and on top of its bar: that week stays bright with a quiet band behind it, the rest dim; tap it again
+// to clear. This week's planned bar keeps its planned km on top. A screen reader already hears every week's figures in the chart's label.
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { G, Line, Rect } from 'react-native-svg';
 
-import { perUnit } from '../../domain/units';
+import { distance, perUnit } from '../../domain/units';
 import { useUnits } from '../../ui/useUnits';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AxisText, Bar, ChartFrame, chartTop, Gridlines, gridSteps } from '../../ui/chart';
@@ -16,7 +16,8 @@ import { Text } from '../../ui/Text';
 import { km1, volumeKey, volumeSpoken, volumeTicks, volumeWeekText, weekStartLabel, type VolumeVM } from './model';
 
 const H = 164;
-const LANE = 24;      // room above the tallest bar for this week's planned km
+const LANE = 24;      // room above the tallest bar for the km on top of it
+const BAND = 6;       // the picked week's band starts here, above its km
 const BASE = H - 22;  // the bars' foot; the x labels under it
 const LEFT = 26;      // the y labels
 const DIM = 0.35;     // the other weeks while one is picked
@@ -85,14 +86,16 @@ export function VolumeChart({ v }: { v: VolumeVM }) {
                 const plannedNow = wk.current && wk.planned != null;
                 return (
                   <G key={wk.start} opacity={sel && !on ? DIM : 1}>
-                    {on ? <Bar x={LEFT + i * slot + 1} y={LANE} width={slot - 2} height={BASE - LANE} kind="band" radius={0} /> : null}
+                    {on ? <Bar x={LEFT + i * slot + 1} y={BAND} width={slot - 2} height={BASE - BAND} kind="band" radius={0} /> : null}
                     {plannedNow ? (
                       <>
                         <Rect x={x} y={y(wk.planned as number)} width={bar} height={BASE - y(wk.planned as number)} rx={3} fill="none"
                           stroke={big ? colors.warn : colors.muted} strokeWidth={1.5} strokeDasharray="4 3" />
-                        <AxisText x={cx(i)} y={y(wk.planned as number) - 6} tone={big ? 'warn' : 'muted'}>{km1(wk.planned as number)}</AxisText>
+                        <AxisText x={cx(i)} y={y(wk.planned as number) - 6} tone={big ? 'warn' : 'muted'}>{km1(distance(wk.planned as number))}</AxisText>
                       </>
                     ) : wk.done > 0 ? <Bar x={x} y={y(wk.done)} width={bar} height={BASE - y(wk.done)} kind={wk.current ? 'now' : 'done'} /> : null}
+                    {/* The picked week's km run, on top of its bar, kept inside the chart's edge on a narrow phone. */}
+                    {on && !plannedNow ? <AxisText x={Math.min(cx(i), w - 14)} y={y(wk.done) - 6} tone="text">{km1(distance(wk.done))}</AxisText> : null}
                   </G>
                 );
               })}

@@ -1534,7 +1534,7 @@ body.desk.st-has-bar .toast { bottom: 28px; }
 .pg-chart[data-chart="volume"] { cursor: pointer; }
 .pg-chart svg { display: block; }
 .pg-chart text { font-family: var(--sans); font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
-.pg-chart text.warn { fill: var(--hard); } .pg-chart text.pg-on { fill: var(--ink-2); }
+.pg-chart text.warn { fill: var(--hard); } .pg-chart text.pg-on { fill: var(--ink-2); } .pg-chart text.pg-picked { fill: var(--ink); }
 .pg-rule { stroke: var(--hairline); stroke-width: 1; }
 .pg-done { fill: var(--ink); } .pg-now { fill: var(--red-text); } .pg-band { fill: var(--swatch-1); } .pg-line-fill { fill: var(--hairline); }
 .pg-plan { fill: none; stroke: var(--muted); stroke-width: 1.5; }
