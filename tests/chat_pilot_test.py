@@ -803,6 +803,15 @@ def pain_rest_checks(client: TestClient, bart: dict) -> None:
     client.post("/app/api/chat/send", headers=bart, json={"text": "I did a test run and it went well"})
     states = [m["status"] for m in client.get("/app/api/chat", headers=bart).json()["messages"] if m.get("role") == "action"]
     check("the week off from before the test run can't be confirmed any more", states[-2:] == ["expired", "pending"], states)
+    client.post("/app/api/chat/new", headers=bart, json={})
+    use_script([{"text": "", "tools": [("change_several", {"changes": [off(s) for s in ahead[:2]]})]}, {"text": "I've made it lighter. See a physio."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "My knee has been a 4 since Friday"})
+    use_script([{"text": "I've proposed the whole week off, which replaces the earlier one. See a physio."},
+                {"text": "", "tools": [("change_several", {"changes": [off(s) for s in ahead]})]}, {"text": "I've proposed that. See a physio."}])
+    got = events(client.post("/app/api/chat/send", headers=bart, json={"text": "I did a test run and it hurt"}).text)
+    states = [(m["status"], m["text"][:15]) for m in client.get("/app/api/chat", headers=bart).json()["messages"] if m.get("role") == "action"]
+    check("a new change isn't claimed on the strength of the old card: it is made", len([1 for k, _ in got if k == "pending"]) == 1
+          and [s for s, _ in states[-2:]] == ["expired", "pending"] and states[-1][1].startswith(every[:15]), states)
     _, cards, _ = turn(["My knee is a 6, take tomorrow's run off"], ("change_several", {"changes": [off(s) for s in ahead[:2]]}))
     check("a day they named: only that", len(cards) == 1 and cards[0]["text"].startswith("Make 2 changes:"), str(cards)[:300])
     client.post("/app/api/chat/new", headers=bart, json={})

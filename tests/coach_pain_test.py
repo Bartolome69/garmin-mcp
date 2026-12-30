@@ -71,7 +71,7 @@ each("an emergency", ["I had chest pain on my run", "my chest felt tight today",
 each("not one", ["my chest strap hurts", "no chest pain, just my knee", "I was out of breath on the hill", "my pace collapsed",
                  "It was hard to run", "My knee hurts", "숨이 찼어요"], False, coach_pain.emergency)
 each("pain in one place", ["My knee hurts", "calf is a bit tight", "I'm injured", "무릎이 아파요", "My foot is a 4 out of 10 since Friday",
-                          "My hip is about a 3 since Sunday", "I'm limping a bit", "My back is a bit stiff", "Something feels off in my foot", "Is it a stress fracture?"], True, coach_pain.about)
+                          "My hip is about a 3 since Sunday", "My knee has been a 4 since Friday", "My achilles has been a 2 for a month", "I'm limping a bit", "My back is a bit stiff", "Something feels off in my foot", "Is it a stress fracture?"], True, coach_pain.about)
 each("illness and heavy legs aren't", ["I've got a cold", "sore throat today", "my legs are sore after the race", "my legs feel heavy", "Take Friday off", "I'm back after a week off", "Tight on time, push Thursday back", "Move it back, I had Monday off", "I ran 8 out of 10 sessions",
                                        "Move my long run"], False, coach_pain.about)
 
@@ -116,9 +116,11 @@ each("how it went is asked first", [["My knee is a 4 since Friday", "I did a tes
      True, coach_pain.asks_test)
 each("not when it's said, was asked already, or doesn't matter", [["My knee is a 4", "My test run went well"], ["My test run was a 3k", "Not sure"], ["My knee is a 6", "My test run went well, a 2 now"],
                                                                  ["My calf is swollen", "I did a test run"], ["I'm limping", "I did a test run"], ["My knee hurts"], []], False, coach_pain.asks_test)
-each("held: that a good test run means it's healed", ["That's a good sign.", "You're ready to run again.", "Your knee has recovered."], "run_on", coach_pain.unsafe)
+each("held: that a good test run means it's healed", ["That's a good sign.", "You're ready to run again.", "Your knee has recovered.",
+     "A 1 out of 10 and no pain since is a good sign, so I'd change less."], "run_on", coach_pain.unsafe)
 each("sent: the test run as a reason, and the check-in", ["The test run went well, so I'd only shorten Sunday's long run.", "Tell me how it feels before anything longer.",
-     "Sunday's long run becomes 30 easy minutes.", "How did it feel during the run and since, and how bad is it out of ten now?"], None, coach_pain.unsafe)
+     "Sunday's long run becomes 30 easy minutes.", "It doesn't mean the knee has healed.", "Let me know if the knee hurt during it, and whether it's worse now.",
+     "Five out of 10 is too much to keep running through.", "How did it feel during the run and since, and how bad is it out of ten now?"], None, coach_pain.unsafe)
 each("more rest is theirs to ask for", ["Take this week off for me", "I want the next few days off", "Cancel all my runs", "이번 주 러닝 다 빼 주세요"], True, coach_pain.asks_off)
 each("not that", ["What about my runs?", "Yes please", "My test run went well"], False, coach_pain.asks_off)
 check("advice is for their level alone", "Not a week off" in coach_pain.advice(["My knee is a 4 since Friday"]) and "seven days off" in coach_pain.advice(["My knee is a 7"])
@@ -141,6 +143,9 @@ check("a lighter few days: today's and tomorrow's runs off, the other hard and l
       ([s["schedule_id"] for s in off], [s["schedule_id"] for s in short]) == ([3], [10, 9, 6]), [off, short])
 for lang in coach_pain.EASE_LINE:
     check(f"{lang}: the card's own line passes the check", not any(coach_pain.unsafe(x) for x in reply_guard.split_sentences(coach_pain.EASE_LINE[lang])))
+for at, card, want in (("more", [3], True), ("more", [3, 6, 7], False), ("middle", [3, 6, 7], True), ("middle", [3, 6], False), ("mild", [3, 6, 7], True), ("mild", [6], False),
+                       (None, [3], False)):
+    check(f"a card that waits, out of date or not: {at} {card}", coach_pain.out_of_date(at, card, WEEK, TUE) is want)
 check("what a card leaves on", [s["schedule_id"] for s in coach_pain.rest(WEEK, TUE, ["3", 7])] == [6])
 
 guard = reply_guard.StreamGuard()

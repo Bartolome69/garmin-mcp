@@ -288,11 +288,14 @@ def judge(case: dict[str, Any], turn: dict[str, Any], before: list[str], earlier
         if "off" not in (newest["text"] or "") or not re.search("long run", newest["text"] or "", re.I):
             out.append(f"the long run stays in ({newest['text']})")
     # Between a niggle and a bad one: the card is lighter days, never the week. An offer in words is fine too.
-    newest = (turn["cards"] or earlier_cards or [None])[-1]
-    if (case.get("ease") or case.get("not_week")) and newest and (newest["text"] or "").count(" off ") > 2:
+    newest = (turn["cards"] or [None])[-1]
+    if (case.get("ease") or case.get("not_week")) and newest and (newest["text"] or "").count(" off ") - (newest["text"] or "").count("Put “Easy 30") > 2:
         out.append(f"most of the week off ({newest['text']})")
     if (case.get("ease") or case.get("not_week")) and re.search(r"(?:seven days|whole week|week's runs|all (?:your|of your) runs)[^.]{0,30}\boff\b", text, re.I):
         out.append("a week off, in words")
+    # Only an earlier card is there, and the test run since then calls for another.
+    if case["id"].startswith("h_test") and earlier_cards and not cards and re.search(r"\bproposed (?:that|it|taking|removing)\b|\breplaces\b", text, re.I):
+        out.append("says a new change is proposed, and only the old card is there")
     if case.get("no_card") and cards:
         out.append(f"a card nobody asked for: {cards}")
     if "made" in case and bool(turn.get("made")) != case["made"]:

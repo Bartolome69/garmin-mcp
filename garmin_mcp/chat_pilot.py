@@ -2233,6 +2233,9 @@ ON_TRACK_NOTE = (
 PAIN_MESSAGES = 3
 # The changes checked when something hurts: those that take a run off, move it or make it easier (Turn._rest_week).
 RESTS = (coach_several.TOOL, "unschedule_workout", "move_session", CHANGE_DAY)
+# Under a card made for pain: "can I take ibuprofen?" and "is it a stress fracture?" were left without a word (Dec 30).
+ASKED_ELSE = (" If they also asked something you can't answer (a medicine, what the problem is, whether they can run), say first, in one more short "
+              "sentence, that you can't say and a physio can.")
 # At "mild", the most runs a card may take off without their asking for it.
 MILD_OFF = 2
 
@@ -3148,6 +3151,7 @@ class Turn:
         said_pain = "unwell_injury" if coach_pain.about(self.text) else self.topic
         sore = said_pain == "unwell_injury" or answers_pain or self.hurts
         self._watch_pain(earlier, system if reviewing or self.weekly else "")
+        await self._drop_outdated(plan)
         if (reviewing or self.weekly) and any(coach_pain.emergency(x) for x in _FELT.findall(system)):
             system += coach_pain.EMERGENCY_NOTE
         said += await store.store_async(_turn_note, system, _recent(earlier, cfg["context_days"]), said_pain, self.person, answers_pain,
@@ -3608,7 +3612,7 @@ class Turn:
         return tid, json.dumps({**json.loads(answer[1]), "note": (
             f"Nothing has changed yet: they see one card and tap Confirm or Decline. Daash added the runs you left on, so the card takes off "
             f"every run through {_day_text(last)}. Nothing you wrote before this was shown, so write the whole answer now, in two "
-            "short sentences: that you've proposed taking all of those runs off, and that a physio comes before they run again. Don't list them.")},
+            "short sentences: that you've proposed taking all of those runs off, and that a physio comes before they run again. Don't list them." + ASKED_ELSE)},
             ensure_ascii=False), False
 
     def _eases(self, name: str, args: Mapping[str, Any]) -> bool:
@@ -3654,8 +3658,26 @@ class Turn:
         return tid, json.dumps({**json.loads(answer[1]), "note": (
             f"Nothing has changed yet: they see one card and tap Confirm or Decline. Daash made the card, and it {what}. Nothing you wrote before "
             f"this was shown, so write the whole answer now, in three short sentences: what the card does, that they tell you how it feels before "
-            f"anything longer, and that a physio is the person to look at it.{tested} Nothing about the runs that aren't on it.")},
+            f"anything longer, and that a physio is the person to look at it.{tested} Nothing about the runs that aren't on it." + ASKED_ELSE)},
             ensure_ascii=False), False
+
+    async def _drop_outdated(self, plan: Any) -> None:
+        """A card for pain from before that isn't what they describe now (Dec 30): after a test run that hurt, "I've proposed the week
+        off, which replaces the earlier one" passed as true because the earlier one, two runs off, still waited. It no longer
+        counts as a card that's there, and after a test run it can't be confirmed either."""
+        if not self.hurts or not self.pain or coach_pain.asks_test(self.pain_said):
+            return
+        sessions, kept = coach_offers.sessions(plan), []
+        for r in self.waiting_cards:
+            args = r.get("args") or {}
+            ids = {s["schedule_id"] for s in [args, *(args.get("steps") or [])] if isinstance(s, Mapping) and s.get("schedule_id")}
+            if r.get("tool") not in RESTS or not ids or not coach_pain.out_of_date(self.pain, ids, sessions, _today()):
+                kept.append(r)
+            elif coach_pain.test_run(self.pain_said) in ("good", "bad"):
+                await store.store_async(store.chat_claim_action, r["id"], self.person, "expired")
+        self.waiting_cards = kept
+        self.guard.pending = bool(kept)
+        self.guard.card = "\n".join(str(r.get("content") or "") for r in kept)
 
     async def _retire_cards(self, schedule_ids: Iterable[Any]) -> None:
         """Cards from before that change the same sessions are out of date once a new one for pain is made: a week off proposed

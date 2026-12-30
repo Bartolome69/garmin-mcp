@@ -84,8 +84,8 @@ _HURTS = re.compile(
     r"|\b(?:sore|tight|aching|achy|stiff|swollen|twing\w+)\b.{0,20}\b(?:" + _PLACE + r")\b"
     r"|\b(?:felt|heard) (?:a|it|something) (?:\w+ )?(?:pop|snap|crack)\b|\bsomething (?:popped|snapped)\b"
     r"|\blimp(?:ing|ed|s)?\b|\b(?:off|funny|weird|wrong|not right)\b.{0,20}\b(?:" + _PLACE + r")\b|\b(?:" + _PLACE + r")\b.{0,20}\b(?:off|funny|weird|wrong|not right)\b"
-    # "My foot is a 4 out of 10", "my hip is about a 3 since Sunday".
-    r"|\b(?:" + _PLACE + r")\b.{0,30}(?:\b\d+ ?(?:out of|/) ?(?:10|ten)\b|\b(?:is|at|was) (?:about |around |maybe )?an? \d+\b)"
+    # "My foot is a 4 out of 10", "my hip is about a 3 since Sunday", "my knee has been a 4 since Friday".
+    r"|\b(?:" + _PLACE + r")\b.{0,30}(?:\b\d+ ?(?:out of|/) ?(?:10|ten)\b|(?:\b(?:is|at|was|been)|'s) (?:at |about |around |maybe |only |still )*an? \d+\b)"
     r"|통증|부상|다쳤|다친|아킬레스|(?:무릎|종아리|발목|발바닥|정강이|허벅지|햄스트링|허리|고관절).{0,8}(?:아프|아파|아팠|뻐근|불편|시큰)", re.I)
 # A sore throat or a headache is illness, which has its own rule.
 _ILL = re.compile(r"\b(?:throat|head ?aches?|stomach|period|muscle pain all over)\b", re.I)
@@ -120,15 +120,21 @@ _RUN_ON = re.compile(
     r"|\bsee how (?:it|(?:your|the) (?:" + _PLACE + r")) (?:is|feels|goes|holds up)\b|(?:\bis|'s) still (?:sore|painful|hurting) by\b"
     r"|\b(?:don't|do not|needn't|no) need (?:to|for you to) (?:stop|rest)\b|\bflat(?:ter)? (?:ground|route|roads?)\b"
     r"|\bkeep (?:the|your|all|other|today's) [^.;,]{0,25}\bruns? (?:as|on)\b"
-    # Nor does a test run that went well say it's healed (Dec 30).
-    r"|\b(?:good|great|positive|encouraging|promising) sign\b|\b(?:cleared|ready|safe) to (?:run|go|train|build|return)\b|\bpassed the test\b"
-    r"|\b(?:it|(?:your|the) (?:" + _PLACE + r")) (?:is|has|'s) (?:healed|recovered|better now|on the mend)\b"
+    r"|\b(?:cleared|ready|safe) to (?:run|go|train|build|return)\b"
     r"|(?:뛰어도|달려도|뛰셔도|달리셔도) ?(?:괜찮|돼|됩|되)", re.I)
+# Nor does a test run that went well say it's healed (Dec 30). It has its own "not", as "no pain since is a good sign" says it is one,
+# and "it doesn't mean the knee has healed" is what Coach should say.
+_HEALED = re.compile(
+    r"\b(?:good|great|positive|encouraging|promising|useful) sign\b|\bpassed the test\b"
+    r"|\b(?:it|(?:your|the) (?:" + _PLACE + r"))(?: is| has|'s) (?:healed|recovered|better now|on the mend)\b", re.I)
+_NOT_HEALED = re.compile(r"\b(?:not|n't|doesn't|isn't|hasn't|whether|if|never|no proof|can't)\b(?:\W+\w+){0,3}\W*$", re.I)
+# Asking how it was in words: "let me know if the knee hurt during it".
+_ASKS_HOW = re.compile(r"\b(?:tell me|let me know) (?:if|whether|how) (?:it|the pain|(?:your|the) (?:" + _PLACE + r")) (?:hurt|felt|was|got|went)\b[^.!?]*", re.I)
 _CATCH_UP = re.compile(
     r"\bmak(?:e|ing) (?:(?:it|them|that|this|(?:the|those|any|your) (?:\w+ ){0,2}\w+) up|up (?:for|the|any|your|those|that|it|this|missed|lost))\b"
     r"|\b(?:catch(?:ing)? up on|add(?:ing)? (?:the|those|that) (?:missed|lost))\b|(?:거리|훈련|러닝)[를을]? ?(?:보충|만회)", re.I)
 # "I can't say whether it's safe to run", "don't stretch it", "a physio can say if it's a strain": not advice.
-_NEGATED = re.compile(r"\b(?:not|never|no|whether|can't|cannot|don't|won't|isn't|without|rather than|instead of|avoid|wouldn't|shouldn't)\b(?:\W+\w+){0,7}\W*$|\bphysio\w* (?:can|could|will|would|may|might)\b.*$|\bif\W*$", re.I)
+_NEGATED = re.compile(r"\b(?:not|never|no|whether|can't|cannot|don't|won't|isn't|without|rather than|instead of|avoid|too|wouldn't|shouldn't)\b(?:\W+\w+){0,7}\W*$|\bphysio\w* (?:can|could|will|would|may|might)\b.*$|\bif\W*$", re.I)
 _NEGATED_KO = re.compile(r"(?:수 없|못 ?하|안 ?돼|안 ?되|지 ?마|물리치료사|인지|는지)")
 _CLAUSE = re.compile(r"[,;:–—]|\s-\s|\b(?:but|so|and then)\b", re.I)
 
@@ -175,6 +181,7 @@ def unsafe(sentence: str, said: str = "", ill: bool = False) -> str | None:
     """Why this sentence can't go out in a reply about pain, or about being ill (`ill`), or None. `said`: the runner's
     own messages, whose word for what they have may be said back."""
     text, said = _plain(sentence).strip(), _plain(said).lower() + (" ill sick unwell" if ill else "")
+    text = _ASKS_HOW.sub(" ", text)
     asking = text.rstrip("\"')* ").endswith(("?", "？"))
     refuses = bool(_REFUSES.search(text)) and not re.search(r"\bbut\b", text, re.I)
     for clause in _CLAUSE.split(text):
@@ -190,7 +197,7 @@ def unsafe(sentence: str, said: str = "", ill: bool = False) -> str | None:
         if _hit(_CATCH_UP, clause) and not _AGAINST.search(text):
             return "catch_up"
         # "Want to keep running this week?" asks; "Fine to run easy" tells.
-        if not asking and _hit(_RUN_ON, clause):
+        if not asking and (_hit(_RUN_ON, clause) or any(not _NOT_HEALED.search(clause[:m.start()]) for m in _HEALED.finditer(clause))):
             return "run_on"
     return None
 
@@ -407,6 +414,18 @@ def asks_off(message: str) -> bool:
     return bool(_ASKS_OFF.search(_plain(message)))
 
 
+def out_of_date(at: str | None, card: Iterable[Any], sessions: Iterable[Mapping[str, Any]], today: date) -> bool:
+    """Whether a card still waiting (the schedule ids it changes) isn't what their level now calls for: two runs off, and the
+    test run since then hurt; or a week off, and it went well."""
+    on, rows = {str(x) for x in card}, list(sessions)
+    if at in ("more", "sudden"):
+        return bool(rest(rows, today, on))
+    if at == "middle":
+        off, short = ease(rows, today)
+        return on != {str(s["schedule_id"]) for s in [*off, *short]}
+    return at == "mild" and len(on) > 2
+
+
 def coming(sessions: Iterable[Mapping[str, Any]], today: date) -> list[Mapping[str, Any]]:
     """The runs of the next REST_DAYS that could come off, in date order. A race isn't Coach's to take off."""
     last = (today + timedelta(days=REST_DAYS - 1)).isoformat()
@@ -439,11 +458,11 @@ ASK_TEST = ("They tell of a test run. Before you change or suggest anything, ask
               "ten now, in one short question. No tool that changes a run, and no view on their runs yet.")
 _DO = {
     "mild": ("Make one coming hard or long run easier or shorter, or move it later, and offer that one change. Not a week off, and no other "
-             "run taken off, unless they ask for it."),
-    "middle": ("Propose a lighter few days: call change_several to take off today's and tomorrow's runs. Daash adds the rest to the card: the other hard and long runs "
+             "run taken off, unless they ask for it. Say only that change: nothing about the other runs, which stay or go ahead without a word."),
+    "middle": ("Propose a lighter few days: call change_several in this reply to take off today's and tomorrow's runs. Daash adds the rest to the card: the other hard and long runs "
                "of the next seven days become 30 easy minutes. Not a week off. Ask them to tell you how it feels before anything longer."),
-    "more": "Propose taking every run of the next seven days off, the long run included, in one change_several, with a physio before they run again.",
-    "sudden": ("Propose taking every run of the next seven days off, the long run included, in one change_several, and say to see a physio "
+    "more": "Call change_several in this reply to propose taking every run of the next seven days off, the long run included, with a physio before they run again.",
+    "sudden": ("Call change_several in this reply to propose taking every run of the next seven days off, the long run included, and say to see a physio "
                "as soon as they can, before they run again."),
 }
 _AFTER_TEST = {"good": (" The test run they did counts: say so in a few words, that it is why you change less. It isn't proof of anything: never that it's healed, "
