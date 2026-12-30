@@ -997,8 +997,9 @@ function todayDesk(d) {
 // The calendar and the cards beside it each stop under the top bar while the other scrolls (Dec 22).
 // One taller than the window scrolls until its last row shows and stops there, so nothing is out of reach.
 const DESK_FOOT = 24;
+const HELD = ".desk-today > *, .desk-conf > *";
 function holdColumns() {
-  for (const col of document.querySelectorAll(".desk-today > *")) {
+  for (const col of document.querySelectorAll(HELD)) {
     col.style.setProperty("--stick", `${window.innerHeight - DESK_FOOT - col.offsetHeight}px`);
   }
 }
@@ -1006,7 +1007,7 @@ const columnSizes = new ResizeObserver(holdColumns);
 window.addEventListener("resize", holdColumns);
 function watchColumns() {
   columnSizes.disconnect();
-  document.querySelectorAll(".desk-today > *").forEach((col) => columnSizes.observe(col));
+  document.querySelectorAll(HELD).forEach((col) => columnSizes.observe(col));
   holdColumns();
 }
 
@@ -3133,7 +3134,9 @@ function confidenceView(d, from) {
       ${d.garmin ? `<span class="meta">${esc(d.garmin.line)}</span>` : ""}
       ${change}
       ${d.score_said ? `<span class="meta">${esc(d.honest)}</span>` : ""}</section>`;
-  if (d.locked) return `${head}${top}${confLocked(d)}`;
+  // On a computer (Dec 30): where they are on the left, and it stays there while the reasons and next steps scroll.
+  const two = (side, main) => `${head}<div class="desk-conf${main ? "" : " one"}"><div class="stack conf-col">${side}</div>${main ? `<div class="stack conf-col">${main}</div>` : ""}</div>`;
+  if (d.locked) return desktop() ? two(top, confLocked(d)) : `${head}${top}${confLocked(d)}`;
   const c = d.change;
   const changed = c ? `<section class="stack-8" id="conf-change"><h2 class="section-title">What changed this week</h2>
       <div class="card conf-factors"><div class="conf-factor"><span class="strong">${esc(c.line)}</span>
@@ -3155,6 +3158,10 @@ function confidenceView(d, from) {
       <div class="stack-8" style="margin-top:10px"><p class="meta">${esc(d.how)}</p>
       ${d.typical ? `<p class="meta">${esc(d.typical.line)}</p>` : ""}${d.targets_from ? `<p class="meta">${esc(d.targets_from)}</p>` : ""}
       ${(d.sources || []).length ? `<ul class="conf-sources">${d.sources.map((x) => `<li class="meta"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></li>`).join("")}</ul>` : ""}</div></details>`;
+  if (desktop()) {
+    const reasons = actions + changed + factors;
+    return two(top + trend + confFeel(d.feel) + history + (reasons ? "" : how), reasons && reasons + how);
+  }
   return `${head}${top}${confFeel(d.feel)}${changed}${actions}${factors}${trend}${history}${how}`;
 }
 
@@ -3283,6 +3290,7 @@ async function showConfidence(params) {
     const change = $("conf-target");
     if (change) change.onclick = () => confTargetSheet(d, draw);
     wireConfFeel(d);
+    watchColumns();
   };
   return show("confidence", draw, (e) => failed(e.message, () => showConfidence(params)));
 }
