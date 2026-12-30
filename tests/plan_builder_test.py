@@ -11,6 +11,7 @@ the watch.
 
 from __future__ import annotations
 
+import asyncio
 import itertools
 import sys
 from datetime import date, timedelta
@@ -321,7 +322,32 @@ def start_checks() -> None:
     check("after a long plan there's still one start", after == [date(2027, 9, 6)], str(after))
 
 
+def replacing_checks() -> None:
+    """Dec 30: "Replaces the N sessions" counts what the send takes off: sessions with a plan's code, from its start."""
+    from garmin_mcp import app as app_mod
+
+    calendar = [{"date": "2026-12-28", "title": "Easy · HM"}, {"date": "2027-01-05", "title": "Tempo · HM"},
+                {"date": "2027-01-07", "title": "Long · HM"}, {"date": "2027-01-06", "title": "Lunch run"}]
+
+    async def stub(*_a, **_k):
+        return calendar
+
+    real, app_mod.server_mod._plan_calendar = app_mod.server_mod._plan_calendar, stub
+    try:
+        running = asyncio.run(app_mod._running_plan({}, None, date(2026, 12, 30)))
+        check("what a new plan replaces is the plan's own sessions from its start, not a run from elsewhere",
+              app_mod._replacing({"plan": running}, date(2027, 1, 4)) == {"count": 2, "from": "Mon 4 Jan"},
+              str(app_mod._replacing({"plan": running}, date(2027, 1, 4))))
+        check("nothing left of it by then: nothing is replaced", app_mod._replacing({"plan": running}, date(2027, 1, 11)) is None)
+        calendar[:] = [calendar[-1]]
+        running = asyncio.run(app_mod._running_plan({}, None, date(2026, 12, 30)))
+        check("only runs from elsewhere ahead: nothing is replaced", app_mod._replacing({"plan": running}, date(2027, 1, 4)) is None)
+    finally:
+        app_mod.server_mod._plan_calendar = real
+
+
 def main() -> int:
+    replacing_checks()
     shape_checks()
     start_checks()
     length_checks()

@@ -151,6 +151,15 @@ describe('building a plan', () => {
     await waitFor(() => expect(JSON.stringify(asked[asked.length - 1])).toContain('2027-04-04'));
   });
 
+  it('the last step says what its button does, and both ends say who can skip this', async () => {
+    await open('/build');
+    await screen.findByTestId('build-1');
+    expect(lastNow('build-assistant').props.children).toContain('You don’t need to finish this setup.');
+    await through();
+    expect(lastNow('build-does').props.children).toMatch(onGarmin() ? /^This adds an? \d+-week plan to your Garmin from \w{3} \d+ \w{3}\.$/ : /^This adds an? \d+-week plan to your .+ from /);
+    expect(lastNow('build-assistant').props.children).toContain('You don’t need to finish this setup.');
+  });
+
   it('something hurting stops at a physio, not a plan', async () => {
     await open('/build/5');
     await press('build-injury-hurts');
@@ -227,6 +236,7 @@ describe('in place of the plan running now', () => {
     await through();
     expect(screen.getByTestId('build-replaces')).toBeTruthy();
     await press('build-adult');
+    expect(lastNow('build-does').props.children).toMatch(/^This replaces your upcoming plan workouts from .+ with an? \d+-week plan\.$/);
     await press('button-Replace my plan');
     await waitFor(() => expect(sends).toHaveLength(1));
     expect(sends[0]).toMatchObject({ replace: true, from: 'change' });

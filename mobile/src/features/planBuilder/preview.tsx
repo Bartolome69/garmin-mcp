@@ -16,7 +16,7 @@ import { ListGroup } from '../../ui/List';
 import { Text } from '../../ui/Text';
 import { useUnits } from '../../ui/useUnits';
 import {
-  chartSpoken, elsewhereWords, phaseLine, replaceLine, STEPS, weekChange, type Answers, type PlanAnswer, type Preview, type SessionKind, type Start, type StepId,
+  assistantNote, chartSpoken, elsewhereWords, phaseLine, replaceLine, STEPS, weekChange, type Answers, type PlanAnswer, type Preview, type SessionKind, type Start, type StepId,
 } from './model';
 import { Caution, GroupHead, Pill } from './parts';
 import { calendarName, StartCard } from './steps';
@@ -165,6 +165,7 @@ export function PreviewStep({ a, p, start, replacing, existing, adult, onStart, 
           {pv.checks.map((c) => <Caution key={c}>{c}</Caution>)}
         </View>
       ) : null}
+      <Text testID="build-assistant" variant="t12" tone="muted">{assistantNote(calendarName())}</Text>
       <Text variant="t12" tone="muted">General guidance for healthy adults, not medical advice. If you’re unwell or pregnant, check with a doctor first.</Text>
       <Pressable testID="build-adult" accessibilityRole="checkbox" accessibilityLabel="I’m 18 or over" accessibilityState={{ checked: adult }} onPress={() => onAdult(!adult)}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: MIN_TOUCH }}>

@@ -5,7 +5,7 @@ import { serverPayload } from '../../analytics/serverSink';
 import { setUnits } from '../../domain/units';
 import FIXTURE from './builder.fixture.json';
 import {
-  addRace, chartSpoken, coachPrefill, elsewhereWords, pickRace, freshAnswers, goalRace, landing, raceProblem, replaceLine, sendable, setDays, setInjury, setTier, stepKm,
+  addRace, chartSpoken, coachPrefill, elsewhereWords, pickRace, freshAnswers, goalRace, landing, raceProblem, replaceLine, sendLine, assistantNote, sendable, setDays, setInjury, setTier, stepKm,
   timeLeft, toggleOut, twoGoals, usableDraft, type Inputs, type Preview,
 } from './model';
 
@@ -84,6 +84,21 @@ describe('the words', () => {
   it('say what a replaced plan loses, and that the weeks before a later start stay', () => {
     expect(replaceLine({ count: 24, from: 'Mon 30 Nov' }, fresh())).toBe('Replaces the 24 sessions of your current plan from Mon 30 Nov. Weeks you’ve already run stay.');
     expect(replaceLine({ count: 1, from: 'Mon 4 Jan' }, { ...fresh(), start: '2027-01-04' })).toBe('Replaces the 1 session of your current plan from Mon 4 Jan. Everything before then stays.');
+  });
+  it('say what the last button does: adds or replaces, how long and from when', () => {
+    const p = (weeks: number, over = {}) => ({ preview: { ...P, weeks: P.weeks.slice(0, weeks) }, start: { date: '2027-01-25', said: 'Mon 25 Jan', note: '', picked: false, options: [] }, ...over });
+    const add = { replacing: false, existing: null, where: 'your Garmin' };
+    expect(sendLine(p(12), add)).toBe('This adds a 12-week plan to your Garmin from Mon 25 Jan.');
+    expect(sendLine(p(8, { start: null }), { ...add, where: 'your Intervals.icu calendar' })).toBe('This adds an 8-week plan to your Intervals.icu calendar.');
+    const replacing = { replacing: { count: 24, from: 'Mon 4 Jan' } };
+    expect(sendLine(p(12, replacing), { ...add, replacing: true })).toBe('This replaces your upcoming plan workouts from Mon 4 Jan with a 12-week plan.');
+    // Nothing of the old plan left from that day: nothing is replaced.
+    expect(sendLine(p(12, { replacing: null }), { ...add, replacing: true })).toMatch(/^This adds /);
+    const elsewhere = { elsewhere: { count: 1, first: 'Tue 26 Jan' } };
+    expect(sendLine(p(12, elsewhere), { ...add, existing: 'replace' })).toBe('This adds a 12-week plan to your Garmin from Mon 25 Jan. It also takes off the run already on those days.');
+    expect(sendLine(p(12, elsewhere), { ...add, existing: 'keep' })).toBe('This adds a 12-week plan to your Garmin from Mon 25 Jan.');
+    expect(sendLine({}, add)).toBeNull();
+    expect(assistantNote('your Garmin calendar')).toContain('You don’t need to finish this setup.');
   });
   it('the chart is said in one line', () => {
     expect(chartSpoken(P)).toMatch(/^Weekly distance over 15 weeks: 32 km in week 1, up to 51 km in week 13\. You run 32 km a week now\. Race weeks? /);
