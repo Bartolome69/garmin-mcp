@@ -317,8 +317,12 @@ def season_of(plan: Mapping[str, Any]) -> dict[str, Any] | None:
         """The races on one side of the day the next block starts."""
         return [r for r in rows or [] if isinstance(r, Mapping) and (d := race_day(r.get("date"))) and (d >= starts) == later]
 
-    season = _season({**plan, "races": dated(plan.get("races"), False)},
-                     {**current, "milestones": dated(current.get("milestones"), False)})
+    # What a block builds to is its marked goal or the race it ends on, not a tune-up on the way to the next
+    # block's race (that one is still a race of its own on the chart).
+    ends = race_day(current.get("ends"))
+    built_to = [m for m in dated(current.get("milestones"), False)
+                if m.get("tier") == "goal" or is_event(m) or not ends or race_day(m["date"]) > ends - timedelta(days=7)]
+    season = _season({**plan, "races": dated(plan.get("races"), False)}, {**current, "milestones": built_to})
     if not season:
         return None
     after = _season({"races": dated(plan.get("races"), True), "phase_map": following.get("phase_map") or {}}, following)

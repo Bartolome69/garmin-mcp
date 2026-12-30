@@ -103,6 +103,11 @@ def frame_checks() -> None:
           frame.total == 18 and frame.following is None and frame.title_of(NEXT).startswith("Week 7 of 18")
           and not any("block" in w for w in one["weeks"]), frame.title_of(NEXT))
 
+    bars = app_mod._block_view(one, {w["starts"]: w for w in one["weeks"]}, plan_frame.season_of(one), TODAY)["bars"]
+    shown = [b["n"] for b in bars if b.get("show_n")]
+    check("on a long block's chart no two-figure week numbers sit side by side",
+          not any(b - a == 1 and b >= 10 for a, b in zip(shown, shown[1:])) and len(bars) in shown and len(shown) < 18, str(shown))
+
     # Two weeks off between them.
     gap = NEXT + timedelta(weeks=2)
     items = calendar(starts=gap)
@@ -117,6 +122,19 @@ def frame_checks() -> None:
     season = plan_frame.season_of(two)
     check("each block keeps its own race", season["goal"]["name"] == "Winter 10K" and season["next"]["goal"]["name"] == "Spring Marathon"
           and season["after"] is None and plan_frame.season_goal(season)["name"] == "Winter 10K")
+
+
+def tune_up_checks() -> None:
+    plan = answer(calendar())
+    plan["current_plan"]["milestones"] = [{"label": "Tune-up 10K", "date": (START + timedelta(days=20)).isoformat(), "tier": "tune"}]
+    season = plan_frame.season_of(plan)
+    check("a tune-up part way through isn't what the block builds to", season["goal"] is None and season["after"]["name"] == "Spring Marathon",
+          str(season["goal"]))
+    bars = app_mod._block_view(plan, {w["starts"]: w for w in plan["weeks"]}, season, TODAY)["bars"]
+    check("but it is still on the block's chart", (bars[2].get("race") or {}).get("name") == "Tune-up 10K", str(bars[2]))
+    plan["current_plan"]["milestones"] = [{"label": "Winter 10K", "date": (NEXT - timedelta(days=1)).isoformat(), "tier": "key"}]
+    season = plan_frame.season_of(plan)
+    check("the race a block ends on is", season["goal"]["name"] == "Winter 10K", str(season["goal"]))
 
 
 def screen_checks() -> None:
@@ -171,6 +189,7 @@ def demo_checks() -> None:
 
 def main() -> int:
     frame_checks()
+    tune_up_checks()
     screen_checks()
     demo_checks()
     print()
