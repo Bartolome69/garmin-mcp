@@ -45,11 +45,12 @@ export default function ConfidenceScreen() {
   };
   if (!answer) return <TodayEmpty error={r.error} failure={r.failure} provider={r.provider} what="goal confidence" testID="confidence" onRetry={r.refresh} />;
   const race = answer.race;
+  const onBuild = () => router.push({ pathname: '/build', params: { from: 'confidence' } });
   return (
     <>
       <FailureBanner failure={r.failure} provider={r.provider} onSignedIn={r.refresh} />
-      {answer.version ? <ConfidenceView answer={answer} onTarget={onTarget} onFeel={onFeel} /> : (
-        <ConfidenceViewV1 answer={answer} onSetTarget={() => (flags.coach_enabled
+      {answer.version ? <ConfidenceView answer={answer} onTarget={onTarget} onFeel={onFeel} onBuild={onBuild} /> : (
+        <ConfidenceViewV1 answer={answer} onBuild={onBuild} onSetTarget={() => (flags.coach_enabled
           ? router.push({ pathname: '/coach', params: { draft: goalQuestion(race ? { name: race.name, date: race.date, target: race.target } : null) } })
           : router.push('/onboarding/goal?from=plan'))} />
       )}

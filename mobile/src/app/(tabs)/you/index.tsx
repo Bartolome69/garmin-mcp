@@ -48,8 +48,9 @@ export default function YouScreen() {
         priority: tapped('priority', () => router.push('/you/priority')),
         reconnect: (p) => tapped('connections', () => { void reconnect(p, c.refresh); })(),
         refresh: tapped('refresh', refresh),
-        // The question goes in the Coach's box, not sent; with the Coach off, the plan builder's goal step.
-        goal: tapped('goal_race', () => (coach
+        // With no goal race, the plan builder: a goal race is part of a plan (Dec 30). Otherwise the question goes in the
+        // Coach's box, not sent; with the Coach off, onboarding's goal step.
+        goal: tapped('goal_race', () => (c.vm?.canBuild && !c.vm.goalRace ? router.push({ pathname: '/build', params: { from: 'you' } }) : coach
           ? router.push({ pathname: '/coach', params: { draft: goalQuestion(c.vm?.goalRace ?? null) } })
           : router.push('/onboarding/goal?from=plan'))),
         confidence: tapped('goal_confidence', () => router.push('/progress/confidence')),

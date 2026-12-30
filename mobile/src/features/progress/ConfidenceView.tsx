@@ -214,7 +214,9 @@ function GoalForm({ answer, onTarget, onDone }: { answer: ConfidenceAnswer; onTa
   );
 }
 
-export function ConfidenceView({ answer, onTarget, onFeel }: { answer: ConfidenceAnswer; onTarget?: (target: string) => Promise<void>; onFeel?: SaveFeel }) {
+export function ConfidenceView({ answer, onTarget, onFeel, onBuild }: {
+  answer: ConfidenceAnswer; onTarget?: (target: string) => Promise<void>; onFeel?: SaveFeel; onBuild?: () => void;
+}) {
   const [editing, setEditing] = useState(false);
   const race = answer.race;
   const goal = answer.goal;
@@ -261,6 +263,7 @@ export function ConfidenceView({ answer, onTarget, onFeel }: { answer: Confidenc
               </View>
             </View>
           ))}
+          {answer.build && onBuild ? <Button label="Build a plan" kind="primary" onPress={onBuild} /> : null}
         </Card>
       ) : null}
       {answer.factors.length ? (

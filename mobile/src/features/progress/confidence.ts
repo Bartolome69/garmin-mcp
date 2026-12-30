@@ -72,6 +72,8 @@ export type ConfidenceAnswer = {
   can_target?: boolean;
   finish_only: boolean;
   set_target: string | null;
+  /** No race ahead, and the plan builder is on for this account: the screen offers it. */
+  build?: boolean;
 };
 
 /** Sample words for the sample account. Synthetic, like the rest of Progress's sample. The race date follows the device's day. */

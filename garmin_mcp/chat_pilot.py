@@ -3104,7 +3104,10 @@ class Turn:
             self.looked_up.append({"tool": "get_activity_details", "args": {"date": day} if day else {}})
         # A whole plan, a race build or a block (coach_scope.py): the buttons go out first, so they're there
         # even if the reply fails, and the model answers in a sentence or two with no tools at all.
-        self.handoff = None if (self.ask or self.starter or reviewing or self.weekly) \
+        # The app's own Ask the coach questions too ("Help me set a goal race and build a plan to it.", Dec 30), unless
+        # one is about a run, a session or a week.
+        words_only = self.ask and (self.ask.get("context") or not app_routes.builds_here())
+        self.handoff = None if (words_only or self.starter or reviewing or self.weekly) \
             else coach_scope.plan_intent(self.text, _today())
         before = None if (self.ask or self.starter or self.followup or reviewing or self.weekly or self.hurts
                           or coach_pain.about(self.text)) else _handed_before(earlier)

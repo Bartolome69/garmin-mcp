@@ -134,6 +134,8 @@ main { flex: 1; padding: calc(28px + env(safe-area-inset-top)) 16px 120px; displ
 .pill.topbar-ask { height: 40px; }
 .you-coach { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
 .you-coach .mini-btn { background: transparent; font-family: inherit; cursor: pointer; }
+.you-coach .you-build { margin-bottom: 8px; text-decoration: none; }
+.stack-tight > #conf-build { margin-top: 10px; }
 .you-coach .ask-open { align-self: flex-end; min-height: 28px; }
 button.n100-ask { width: 100%; background: transparent; font: inherit; text-align: left; cursor: pointer; }
 .n100-ask-open { align-self: flex-start; min-height: 28px; }

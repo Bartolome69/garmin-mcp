@@ -262,7 +262,7 @@ async function open(browser, { chat, hash, device = "iPhone 13", answers = {} })
     console.log("pilot on: the goal on You");
     {
       const YOU = { initial: "R", name: "Runner", watch: { name: "Forerunner", line: "Workouts go to your watch." },
-        groups: [{ title: "Training", rows: [{ l: "Goal race", v: "Change", sub: "Half · 14 Mar", ask: "change" }] }],
+        groups: [{ title: "Goal race", rows: [{ l: "Spring Half", v: "Change", sub: "Half · 14 Mar", ask: "change" }] }],
         assistant: "Claude", ask: ASK, coach: { text: "I'd like to change my goal race." }, privacy: "https://example.com/privacy" };
       const { ctx, page, errors } = await open(browser, { chat: true, hash: "/you", answers: { you: YOU } });
       const row = await page.textContent(".you-coach");
@@ -270,6 +270,24 @@ async function open(browser, { chat, hash, device = "iPhone 13", answers = {} })
       await page.click(".you-coach [data-coach]");
       await page.waitForTimeout(900);
       check("and opens Coach with its question", (await page.inputValue("#chat-input")) === YOU.coach.text);
+      check("no page threw an error", !errors.length, errors);
+      await ctx.close();
+    }
+
+    console.log("no goal race: the builder is on the row");
+    for (const chat of [true, false]) {
+      const YOU = { initial: "R", name: "Runner", watch: { name: "Forerunner", line: "Workouts go to your watch." },
+        groups: [{ title: "Goal race", rows: [{ l: "No goal race", v: "Set one", ask: "set", tone: "red", build: "#/build?from=you" }] }],
+        assistant: "Claude", ask: ASK, coach: { text: "Help me set a goal race and build a plan to it." }, privacy: "https://example.com/privacy" };
+      const { ctx, page, errors } = await open(browser, { chat, hash: "/you", answers: { you: YOU } });
+      const link = page.locator('#screen a[href="#/build?from=you"]');
+      const words = await page.textContent('[data-row="goal_race"]');
+      check(chat ? "Build a plan comes first, with Ask the coach and Open in Claude under it" : "without the Coach, Set one opens the builder",
+        (await link.count()) === 1 && (chat ? /Build a plan\s*Ask the coach\s*Open in Claude/.test(words) : words.includes("Set one")), words);
+      if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `you-no-race-${chat ? "coach" : "no-coach"}.png`) });
+      await link.click();
+      await page.waitForTimeout(400);
+      check("it goes to the builder", page.url().includes("#/build"), page.url());
       check("no page threw an error", !errors.length, errors);
       await ctx.close();
     }

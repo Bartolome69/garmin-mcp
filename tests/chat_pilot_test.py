@@ -1827,6 +1827,31 @@ def scope_checks(client: TestClient, bart: dict, bart_token: str) -> None:
         check(f"a tap on nothing real is refused ({bad})",
               client.post("/app/api/chat/handoff", headers=bart, json=bad).status_code == 404)
 
+    # The app's own Ask the coach questions get the buttons too (Dec 30): they gave words alone.
+    from garmin_mcp import app as app_mod
+    ask = lambda text, where, **more: [d for k, d in events(client.post("/app/api/chat/send", headers=bart, json={  # noqa: E731
+        "text": text, "source": "ask", "where": where, **more}).text) if k == "handoff"]
+    real_here = app_mod.builds_here
+    app_mod.builds_here = lambda: True
+    try:
+        for text, where in (("Help me set a goal race and build a plan to it.", "you"), (app_mod.BUILD_COACH, "plan")):
+            scripted = use_script([{"text": "Plan builds it with you."}])
+            check(f"a plan asked for from {where}'s own button gets the buttons, and no tools",
+                  len(ask(text, where)) == 1 and scripted.tools == [])
+        use_script([{"text": "Plan builds it from that race."}])
+        r = client.post("/app/api/chat/send", headers=bart, json={"text": "A half marathon on 26 April"})
+        check("and the race typed straight after goes to the builder", [d["prefill"].get("dist") for k, d in events(r.text) if k == "handoff"] == ["half"])
+        use_script([{"text": "Which race?"}])
+        check("changing the goal race is still Coach's", ask("I'd like to change my goal race.", "you") == [])
+        use_script([{"text": "It fits."}])
+        check("a question about one session stays Coach's", ask("Build me a plan for my race around this", "session",
+                                                                 context={"date": date.today().isoformat()}) == [])
+        app_mod.builds_here = lambda: False
+        use_script([{"text": "Tell me about the race."}])
+        check("where the builder isn't offered, Coach answers as before", ask(app_mod.BUILD_COACH, "plan") == [])
+    finally:
+        app_mod.builds_here = real_here
+
     # A model that says nothing: one plain line above the buttons, never an empty bubble.
     use_script([{"text": ""}])
     r = client.post("/app/api/chat/send", headers=bart, json={"text": "Build me a 12 week block"})

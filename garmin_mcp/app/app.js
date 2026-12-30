@@ -3103,6 +3103,9 @@ function wireConfFeel(d) {
 // The way back from it: the screen it was opened from.
 const confidenceBack = (from) => ({ you: ["#/you", "You"], today: ["#/today", "Today"], progress: ["#/progress", "Progress"] }[from] || ["#/plan", "Plan"]);
 
+// With no race ahead, the way to set one (Dec 30): a goal race is part of a plan. The server says when.
+const confBuild = (d) => d.build ? `<a class="pill tall light" id="conf-build" href="#/build?from=confidence">Build a plan</a>` : "";
+
 function confidenceView(d, from) {
   const [back, backWord] = confidenceBack(from);
   const race = d.race, e = d.estimate, goal = d.goal || {};
@@ -3135,7 +3138,7 @@ function confidenceView(d, from) {
         ${(c.reasons || []).map((r) => `<div class="conf-factor"><div class="conf-row"><span class="strong">${esc(r.title)}</span>${r.label ? `<span class="conf-label conf-way-${esc(r.way)}">${esc(r.label)}</span>` : ""}</div>
         <span class="meta">${esc(r.text)}</span></div>`).join("")}</div></section>` : "";
   const actions = (d.actions || []).length ? `<section class="stack-8"><h2 class="section-title">${d.state === "ok" && d.actions.length > 1 ? "What would help most" : "What to do next"}</h2>
-      <ol class="card conf-factors conf-actions">${d.actions.map((a) => `<li class="conf-factor"><span class="strong">${esc(a.text)}</span>${a.why ? `<span class="meta">${esc(a.why)}</span>` : ""}</li>`).join("")}</ol></section>` : "";
+      <ol class="card conf-factors conf-actions">${d.actions.map((a) => `<li class="conf-factor"><span class="strong">${esc(a.text)}</span>${a.why ? `<span class="meta">${esc(a.why)}</span>` : ""}</li>`).join("")}</ol>${confBuild(d)}</section>` : "";
   const factors = (d.factors || []).length ? `<section class="stack-8"><h2 class="section-title">What it's based on</h2>
       <div class="card conf-factors">${d.factors.map((f) => `<div class="conf-factor"><div class="conf-row"><span class="strong">${esc(f.title)}</span><span class="conf-label ${esc(f.level)}">${esc(f.label)}</span></div>
         <span class="conf-bar" aria-hidden="true"><span class="${esc(f.level)}" style="width:${Math.max(4, Math.min(100, Number(f.score) || 0))}%"></span></span>
@@ -3223,7 +3226,7 @@ function confidenceViewV1(d, from) {
 
 function confNext(d) {
   return `<div class="card pad stack-tight"><span class="kicker">Next step</span><span class="strong">${esc(d.next_step)}</span>
-      ${d.set_target ? `<span class="meta">${esc(d.set_target)}</span><a class="take-ask" href="#/you">Set a target on You</a>` : ""}</div>
+      ${d.set_target ? `<span class="meta">${esc(d.set_target)}</span><a class="take-ask" href="#/you">Set a target on You</a>` : ""}${confBuild(d)}</div>
     <details class="card pad confv1-how"><summary>How this is calculated</summary><p class="meta" style="margin:8px 0 0">${esc(d.how)}</p></details>`;
 }
 
@@ -3852,9 +3855,9 @@ function youRow(r, d, i) {
     const ask = askLink(d);
     return `<div class="you-row ${i ? "" : "first"}" data-row="${youWord(r)}"><span class="grow"><span style="font-size:15px;font-weight:500">${esc(r.l)}</span>
       ${r.sub ? `<span class="meta" style="font-size:12.5px;line-height:1.4">${esc(r.sub)}</span>` : ""}</span>
-      <span class="you-coach">${coachButton(d.coach, "mini-btn", "Ask the coach")}${ask.open || ""}</span></div>`;
+      <span class="you-coach">${r.build ? `<a class="mini-btn you-build" href="${esc(r.build)}">Build a plan</a>` : ""}${coachButton(d.coach, "mini-btn", "Ask the coach")}${ask.open || ""}</span></div>`;
   }
-  const href = r.href || (r.ask ? askLink(d).href : null);
+  const href = r.href || r.build || (r.ask ? askLink(d).href : null);
   const inner = `<span class="grow"><span style="font-size:15px;font-weight:500">${esc(r.l)}</span>
       ${r.sub ? `<span class="meta" style="font-size:12.5px;line-height:1.4">${esc(r.sub)}</span>` : ""}</span>
     ${r.v ? (todo ? `<span class="mini-btn">${esc(r.v)}</span>` : `<span class="you-v" style="color:${tone}">${esc(r.v)}</span>`) : ""}

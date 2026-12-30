@@ -2285,7 +2285,9 @@ async def you_payload() -> dict[str, Any]:
         ("Goal race", [
             row(_capital(race.get("name") or "Goal race"), _short_date(_day_of(race["date"])),
                 sub=f"Target {race['target']}" if race.get("target") else None,
-                ask="change") if race else row("No goal race", "Set one", ask="set", tone="red"),
+                ask="change") if race else row("No goal race", "Set one", ask="set", tone="red",
+                                          # Dec 30: a goal race is part of a plan, so the way to set one is the builder.
+                                          build="#/build?from=you" if builds_here() else None),
             row("Goal confidence", "How training supports the race", href="#/confidence",
                 word="goal_confidence") if race else None,
         ]),
@@ -3482,6 +3484,8 @@ async def confidence_for(request: Request, answer: dict[str, Any], opened: bool 
         if opened and request.headers.get("x-daash-ahead") != "1":
             pro.paywall_hit(who[1], "pwa", stopped, "confidence")
         answer = pro.confidence_locked(answer)
+    if answer.get("state") in ("no_goal", "finished") and builds_here():
+        answer = {**answer, "build": True}   # Dec 30: "Set a goal race on your plan" comes with the way to do it
     return await _with_pro(request, answer)
 
 
@@ -4723,6 +4727,11 @@ def builder_on() -> bool:
     return preview.enabled() or os.environ.get(BUILDER_ENV, "").strip().lower() in ("1", "on", "true", "yes")
 
 
+def builds_here() -> bool:
+    """Whether this account is sent to the builder: it makes plans for a Garmin watch."""
+    return builder_on() and not (server_mod._on_suunto() or server_mod._on_intervals() or server_mod._on_polar())
+
+
 # What Garmin knows is read once and kept a few minutes, so each step's answer
 # doesn't wait on Garmin again. Sends are kept while they run, by person.
 _BUILD_KEPT_SECONDS = 15 * 60
@@ -5280,7 +5289,9 @@ async def build_send(body: Any) -> dict[str, Any]:
 # Where the builder was opened from, as the page says it: anything else is "other".
 BUILD_FROM = {"today", "plan", "next_block", "nothing_ahead", "change", "resume", "race", "direct",
               # Nov 23: from the Get your plan screen.
-              "choice_today", "choice_plan"}
+              "choice_today", "choice_plan",
+              # Dec 30: from You's Goal race row, and Goal confidence with no race.
+              "you", "confidence"}
 
 
 def _from(said: Any) -> str | None:

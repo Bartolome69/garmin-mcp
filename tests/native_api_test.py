@@ -1508,6 +1508,15 @@ def connections_checks(client: TestClient, auth: dict) -> None:
     check("You: the goal race is the one Plan counts down to", "goalRace" in view
           and ((goal or {}).get("name"), (goal or {}).get("date")) == (plan.get("name") if plan.get("raceDate") else None, plan.get("raceDate")),
           f"{goal} {plan.get('name')} {plan.get('raceDate')}")
+    from garmin_mcp import app as app_mod
+    was = app_mod.builder_on
+    try:
+        for on in (True, False):
+            app_mod.builder_on = lambda on=on: on
+            got = client.get("/app/api/v1/connections", headers=auth).json()
+            check(f"You: whether the plan builder is on ({on})", got.get("canBuild", False) is on, str(got.get("canBuild")))
+    finally:
+        app_mod.builder_on = was
     real = native._you_training, native._you_goal
 
     async def broken(*_a: Any) -> Any:

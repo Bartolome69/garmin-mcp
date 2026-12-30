@@ -5,6 +5,7 @@
 import { View } from 'react-native';
 
 import { useTheme } from '../../theme/ThemeProvider';
+import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { Screen } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
@@ -41,7 +42,7 @@ export function ConfidenceSummaryV1({ answer, onOpen }: { answer: ConfidenceAnsw
   );
 }
 
-export function ConfidenceViewV1({ answer, onSetTarget }: { answer: ConfidenceAnswer; onSetTarget?: () => void }) {
+export function ConfidenceViewV1({ answer, onSetTarget, onBuild }: { answer: ConfidenceAnswer; onSetTarget?: () => void; onBuild?: () => void }) {
   const race = answer.race;
   return (
     <Screen testID="confidence-screen">
@@ -92,6 +93,7 @@ export function ConfidenceViewV1({ answer, onSetTarget }: { answer: ConfidenceAn
         <Text variant="t15" weight="semibold">{answer.next_step}</Text>
         {answer.set_target ? <Text variant="t12" tone="text2">{answer.set_target}</Text> : null}
         {answer.set_target && onSetTarget ? <TextLink label="Set a target" onPress={onSetTarget} /> : null}
+        {answer.build && onBuild ? <Button label="Build a plan" kind="primary" onPress={onBuild} /> : null}
       </Card>
       <Card testID="confidence-how">
         <Text variant="label">How this is calculated</Text>

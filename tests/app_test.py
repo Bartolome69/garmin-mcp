@@ -1604,6 +1604,33 @@ def api_checks() -> None:
     check("the usual time reads plainly", rows.get("Usual run time", {}).get("v") == "Mornings", str(rows.get("Usual run time")))
     check("the goal race comes from the plan", rows.get("London Marathon", {}).get("sub") == "Target sub 3:00",
           str([r for r in rows if "arathon" in r]))
+    # Dec 30: with no race, the row opens the builder where it's on, and is Coach's or the assistant's alone where it isn't.
+    from garmin_mcp import app as app_mod, goal_confidence
+    was = server.get_plan, app_mod.builder_on, goal_confidence.payload, server._on_intervals
+
+    async def no_plan(*_a, **_k) -> dict:
+        return {"error": "There's no plan yet.", "source": "none"}
+
+    async def no_goal(_today) -> dict:
+        return goal_confidence._shell("no_goal", None, None)
+
+    def no_race() -> tuple:
+        got = client.get("/app/api/you", headers=auth).json()
+        row = next((r for g in got.get("groups") or [] for r in g["rows"] if r["l"] == "No goal race"), {})
+        return row.get("ask"), row.get("build"), client.get("/app/api/confidence", headers=auth).json().get("build")
+
+    server.get_plan, goal_confidence.payload = no_plan, no_goal
+    try:
+        app_mod.builder_on = lambda: True
+        check("no goal race: You and Goal confidence open the builder", no_race() == ("set", "#/build?from=you", True), str(no_race()))
+        server._on_intervals = lambda: "x"
+        check("not on an Intervals.icu account, which it can't write to", app_mod.builds_here() is False)
+        server._on_intervals = was[3]
+        app_mod.builder_on = lambda: False
+        check("nor with the builder off", no_race() == ("set", None, None), str(no_race()))
+    finally:
+        server.get_plan, app_mod.builder_on, goal_confidence.payload, server._on_intervals = was
+    check("a builder opened from either is counted as that", [app_mod._from(w) for w in ("you", "confidence", "x")] == ["you", "confidence", "other"])
     check("the crew row has its size", rows.get("HCRC", {}).get("v") == "6 people")
     check("You's copy is plain", plain(__import__("json").dumps(you)))
     r = client.post("/app/api/you/times", headers=auth, json={"times": ["weekday_evening", "weekend_morning"]})
