@@ -854,6 +854,7 @@ body.desk .b-wrap.with-side ~ .b-foot .b-foot-in { padding-right: 388px; }
   cursor: pointer; text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; }
 .link-plain:hover { color: var(--ink); }
 .link-plain.red { color: var(--red-text); }
+.b-does { font-size: 14px; line-height: 1.4; text-align: center; text-wrap: balance; }
 .b-replace { font-size: 14px; line-height: 1.5; color: var(--hard); margin-top: -10px; }
 .b-existing { margin-top: -8px; }
 

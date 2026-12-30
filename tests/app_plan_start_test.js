@@ -25,17 +25,17 @@ const INPUTS = { avg_km: 30, longest_km: 14, bars: [{ l: "30 NOV", v: 30 }], day
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ ...devices["iPhone 13"], serviceWorkers: "block" });
   await ctx.addInitScript(() => { localStorage.setItem("daash.access", "x"); localStorage.setItem("daash.refresh", "y"); localStorage.setItem("daash.adult", "yes"); });
-  const seen = { asks: [], sends: [], events: [], drop: false };
-  const preview = (o) => ({ title: "Your half plan", sub: `${o.note.replace(", to", " ·")}`, weeks: [{ n: 1, starts: o.date, phase: "Base", km: 30, dates: "", month: "JAN", race: null, sessions: [] }],
+  const seen = { asks: [], sends: [], events: [], drop: false, over: {}, inputs: {} };
+  const preview = (o) => ({ title: "Your half plan", sub: `${o.note.replace(", to", " ·")}`, weeks: Array.from({ length: parseInt(o.note, 10) }, (_, k) => ({ n: k + 1, starts: o.date, phase: "Base", km: 30, dates: "", month: "JAN", race: null, sessions: [] })),
     peak_week: 1, peak_km: 30, start_km: 30, now_km: 30, phases: [{ label: "BASE", weeks: 1 }], whys: [], checks: [], count: 4 });
   await ctx.route("**/*", (r) => {
     const u = new URL(r.request().url()), body = r.request().postData(), units = { "X-Daash-Units": "km" };
-    if (u.pathname === "/app/api/build") return r.fulfill({ json: INPUTS, headers: units });
+    if (u.pathname === "/app/api/build") return r.fulfill({ json: { ...INPUTS, ...seen.inputs }, headers: units });
     if (u.pathname === "/app/api/build/plan") {
       const b = JSON.parse(body); seen.asks.push(b);
       const o = (!seen.drop && OPTIONS.find((x) => x.date === b.answers.start)) || OPTIONS[0];
       return r.fulfill({ json: { faster_ok: true, start: { ...o, options: OPTIONS }, replacing: null, amounts: [{ id: "build", t: "Build steadily", d: "", peak: 45 }],
-        ...(b.preview ? { preview: preview(o) } : {}) }, headers: units });
+        ...(b.preview ? { preview: preview(o) } : {}), ...(b.preview ? seen.over : {}) }, headers: units });
     }
     if (u.pathname === "/app/api/build/send") {
       if (body) seen.sends.push(JSON.parse(body));
@@ -73,6 +73,10 @@ const INPUTS = { avg_km: 30, longest_km: 14, bars: [{ l: "30 NOV", v: 30 }], day
   await pick("Mon 11 Jan");
   await page.locator(".b-chart").waitFor();
   check("and can change it", /Mon 11 Jan/.test(await card.innerText()) && seen.asks.some((x) => x.preview && x.answers.start === "2027-01-11"));
+  const does = page.locator("#b-does");
+  check("the last button says what it does: how long, where and from when", await does.innerText() === "This adds a 10-week plan to your Garmin from Mon 11 Jan.", await does.innerText());
+  check("and a screen reader hears it with the button", await page.locator('[data-b="send"]').getAttribute("aria-describedby") === "b-does");
+  check("someone who plans with an AI assistant is told they can stop here", /AI assistant.*don't need to finish this setup/s.test(await page.locator(".b-assist").innerText()));
   await page.locator('[data-b="send"]').click();
   await page.waitForTimeout(300);
   check("the plan is sent with the picked start", seen.sends[0]?.answers.start === "2027-01-11", JSON.stringify(seen.sends[0]));
@@ -84,6 +88,35 @@ const INPUTS = { avg_km: 30, longest_km: 14, bars: [{ l: "30 NOV", v: 30 }], day
   await page.waitForFunction(() => /Mon 28 Dec/.test(document.querySelector('[data-b="start"]')?.innerText || ""));
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("daash.build")).answers.start);
   check("a pick the plan can't have any more goes back to the soonest", kept === null, kept);
+  await page.evaluate(() => { location.hash = "#/build/1"; });
+  await page.locator('[data-b="next1"]').waitFor();
+  check("the first step tells them too", await page.locator(".b-assist").count() === 1);
+
+  // Dec 30: from "Change this plan", and with runs from another app on the same days.
+  seen.drop = false;
+  seen.over = { replacing: { count: 24, from: "Mon 4 Jan" } };
+  await page.goto("http://daash.test/app/?replace#/build?replace=1");
+  await page.locator('[data-b="next1"]').waitFor();
+  await page.evaluate(() => { location.hash = "#/build/7"; });
+  await does.waitFor();
+  check("in place of a plan, it says so and from when", await does.innerText() === "This replaces your upcoming plan workouts from Mon 4 Jan with a 12-week plan.", await does.innerText());
+  check("and the button says the same", /Replace my plan/.test(await page.locator('[data-b="send"]').innerText()));
+  seen.over = { replacing: null, elsewhere: { count: 3, first: "Tue 5 Jan, Easy" } };
+  await page.goto("http://daash.test/app/?other#/build/7");
+  await does.waitFor();
+  check("with none of its workouts left to take off, it adds", (await does.innerText()).startsWith("This adds a 12-week plan to your Garmin from "), await does.innerText());
+  await page.locator('[data-b="existing"][data-v="replace"]').click();
+  check("runs from elsewhere it will take off are in it", (await does.innerText()).endsWith("It also takes off the 3 runs already on those days."), await does.innerText());
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/send-line.png` });
+  check("nothing runs off the side", await fits());
+  await page.evaluate(() => localStorage.setItem("daash.src", "Intervals.icu"));
+  seen.over = {};
+  seen.inputs = { source_name: "Intervals.icu" };
+  await page.goto("http://daash.test/app/?icu#/build/7");
+  await does.waitFor();
+  check("without a Garmin, it names the calendar it goes on", (await does.innerText()).includes("to your Intervals.icu calendar from "), await does.innerText());
+
   check("no page errors", !errors.length, errors.join(" | "));
   await browser.close();
   console.log(failed ? `\n${failed} failed` : "\nall checks passed");

@@ -8,6 +8,7 @@ import { useBuild, useLeaveBuild } from '../../features/planBuilder/BuildProvide
 import { goalRace, removeRace, restoreRace, setDays, setInjury, setTier, stepNumber, STEPS, toggleOut, twoGoals, type PlanAnswer, type Preview, type StepId } from '../../features/planBuilder/model';
 import { Caution, StepFrame } from '../../features/planBuilder/parts';
 import { PreviewStep } from '../../features/planBuilder/preview';
+import { sendLine } from '../../features/planBuilder/sendWords';
 import { AmountStep, calendarName, DaysStep, GoalStep, InjuryStep, RacesStep, StyleStep } from '../../features/planBuilder/steps';
 import { onGarmin } from '../../features/source';
 import { Button } from '../../ui/Button';
@@ -114,6 +115,7 @@ export default function BuildStep() {
         setSaid(why);
         if (!why) router.push('/build/send');
       };
+      const does = sendLine(p, { replacing: b.replace, existing: b.existing, where: onGarmin() ? 'your Garmin' : calendarName() });
       return frame(pv.title, pv.sub,
         <PreviewStep a={a} p={p as PlanAnswer & { preview: Preview }} start={start} replacing={b.replace} existing={b.existing} adult={b.adult}
           onStart={pickStart} onExisting={b.setExisting} onAdult={b.setAdult} onWeek={() => b.did('chart', {}, true)}
@@ -121,7 +123,8 @@ export default function BuildStep() {
           onJump={(s) => { b.did('why', { to: s }); router.dismissTo(s === '1' ? '/build' : `/build/${s}`); }} />,
         <>
           {said ? <Text testID="build-said" variant="t12" tone="warn" accessibilityLiveRegion="polite">{said}</Text> : null}
-          <Button label={b.sending ? 'Starting…' : b.replace && p.replacing ? 'Replace my plan' : onGarmin() ? 'Put it on my Garmin' : 'Put it on my calendar'} kind="primary" brand={brand}
+          {does ? <Text testID="build-does" variant="t15" style={{ textAlign: 'center' }}>{does}</Text> : null}
+          <Button accessibilityHint={does ?? undefined} label={b.sending ? 'Starting…' : b.replace && p.replacing ? 'Replace my plan' : onGarmin() ? 'Put it on my Garmin' : 'Put it on my calendar'} kind="primary" brand={brand}
             disabled={!b.adult || waits || b.sending || b.asking || !!b.problem} onPress={() => { void send(); }} />
           <Text variant="t12" tone="muted" style={{ textAlign: 'center' }}>
             {!b.adult ? 'Tick “I’m 18 or over” above to send it.' : waits ? 'Say above what to do with the runs already there.' : 'Nothing goes to your watch until you tap this.'}

@@ -5739,7 +5739,7 @@ function step1() {
       ["Running regularly for", "Sets how gently it builds", set ? LEVELS.find((l) => l[0] === a.level)[1] : "Not set"]];
     return heading("Your running lately", `${SRC()} hasn't sent any running from you yet. Tell us your usual week and the plan starts from there.`)
       + `<div class="card b-list">${typed.map(([l, sub, v]) => `<button type="button" class="b-row b-rowbtn" data-b="edit"><span class="stack-tight" style="gap:2px;min-width:0"><span class="strong">${esc(l)}</span><span class="meta">${esc(sub)}</span></span><span class="b-val" style="${set ? "" : "color:var(--muted)"}">${esc(v)}</span></button>`).join("")}</div>`
-      + (i.predictions ? `<div class="stack-8"><span class="strong">Garmin's race predictions</span><div class="card b-pred">${i.predictions.map((p) => `<div><span class="meta" style="font-size:12px">${esc(p.l)}</span><span>${esc(p.v)}</span></div>`).join("")}</div></div>` : "");
+      + (i.predictions ? `<div class="stack-8"><span class="strong">Garmin's race predictions</span><div class="card b-pred">${i.predictions.map((p) => `<div><span class="meta" style="font-size:12px">${esc(p.l)}</span><span>${esc(p.v)}</span></div>`).join("")}</div></div>` : "") + assistantNote();
   }
   return heading("Your running lately", `From ${SRC()}, last 4 weeks. Change anything that looks off.`)
     + (i.thin ? amber(`${SRC()} has only a few weeks of your running so far. Check these numbers before you go on.`) : "")
@@ -5750,7 +5750,7 @@ function step1() {
     <div class="card b-list">${rows.map(([l, sub, v], k) => k === 1
       ? `<div class="b-row"><span class="stack-tight" style="gap:2px;min-width:0"><span class="strong">${esc(l)}</span><span class="meta">${esc(sub)}</span></span><span class="b-val">${esc(v)}</span></div>`
       : `<button type="button" class="b-row b-rowbtn" data-b="edit"><span class="stack-tight" style="gap:2px;min-width:0"><span class="strong">${esc(l)}</span><span class="meta">${esc(sub)}</span></span><span class="b-val">${esc(v)}</span></button>`).join("")}</div>
-    ${i.predictions ? `<div class="stack-8"><span class="strong">Garmin's race predictions</span><div class="card b-pred">${i.predictions.map((p) => `<div><span class="meta" style="font-size:12px">${esc(p.l)}</span><span>${esc(p.v)}</span></div>`).join("")}</div></div>` : ""}`;
+    ${i.predictions ? `<div class="stack-8"><span class="strong">Garmin's race predictions</span><div class="card b-pred">${i.predictions.map((p) => `<div><span class="meta" style="font-size:12px">${esc(p.l)}</span><span>${esc(p.v)}</span></div>`).join("")}</div></div>` : ""}` + assistantNote();
 }
 
 function raceRow(r, n) {
@@ -5968,6 +5968,18 @@ function whyList(pv) {
     + (pv.checks.length ? `<div class="card amber b-checks"><span class="strong">Worth a look</span>${pv.checks.map((c) => `<span class="b-check">${WARN.replace('width="18" height="18"', 'width="16" height="16"')}${esc(c)}</span>`).join("")}</div>` : "");
 }
 
+// Dec 30: what the last button does, in one line beside it: what goes on (or comes off), how long, and from when.
+function sendLine() {
+  const p = B.plan || {}, n = p.preview?.weeks?.length;
+  if (!n) return "";
+  const from = p.start ? ` from ${p.start.said}` : "", plan = `${[8, 11, 18].includes(n) ? "an" : "a"} ${n}-week plan`;
+  const off = p.elsewhere && B.existing === "replace" ? ` It also takes off the ${p.elsewhere.count === 1 ? "run" : `${p.elsewhere.count} runs`} already on those days.` : "";
+  return (B.replace && p.replacing ? `This replaces your upcoming plan workouts from ${p.replacing.from} with ${plan}.`
+    : `This adds ${plan} to ${onGarmin() ? "your Garmin" : CAL()}${from}.`) + off;
+}
+// Someone whose plan comes from a chat app can stop here: Daash reads it off the calendar.
+const assistantNote = () => `<span class="meta b-assist" style="line-height:1.5">Do you build your plan with an AI assistant, like Claude, ChatGPT or Gemini? You don't need to finish this setup. Daash follows the workouts it puts on ${esc(CAL())}.</span>`;
+
 function step7() {
   const a = B.answers, p = B.plan || {}, pv = p.preview;
   if (!pv) return p.failure ? heading("Your plan", "") + amber(esc(p.failure)) : `<div class="skeleton" style="min-height:60px;max-width:70%"></div><div class="skeleton" style="min-height:260px"></div><div class="skeleton"></div>`;
@@ -5976,6 +5988,7 @@ function step7() {
     + (rp ? `<span class="b-replace">Replaces the ${rp.count} sessions of your current plan from ${esc(rp.from)}. ${a.start ? "Everything before then stays." : "Weeks you've already run stay."}</span>` : "")
     + elsewhereBlock(p) + chart(pv) + weekCard(pv)
     + (desktop() ? "" : whyList(pv))
+    + assistantNote()
     + `<span class="b-disclaim">General guidance for healthy adults, not medical advice. If you're unwell or pregnant, check with a doctor first.</span>`
     + `<label class="b-adult"><input type="checkbox" data-adult ${adult() ? "checked" : ""}> I'm 18 or over</label>`;
 }
@@ -6036,9 +6049,10 @@ function footer() {
     : out("That's not right", "edit") + light("Looks right", "next1", 1.2),
     2: light(as > 1 && !a.open ? "Continue anyway" : "Looks right", "next2").replace("<button", blocked ? "<button disabled" : "<button"),
     "2c": light("Continue", "next2c"), 3: light("Looks right", "next3"), 4: light("Continue", "next4"), 5: light("Continue", "next5"),
-    6: light("Continue", "next6"), 7: `<button type="button" class="pill tall red" style="flex:1" data-b="send" ${B.plan?.preview && adult() && (!B.plan.elsewhere || B.existing) ? "" : "disabled"}>${B.replace && B.plan?.replacing ? "Replace my plan" : onGarmin() ? "Put it on my Garmin" : "Put it on my calendar"}</button>` }[s];
+    6: light("Continue", "next6"), 7: `<button type="button" class="pill tall red" style="flex:1" data-b="send" aria-describedby="b-does" ${B.plan?.preview && adult() && (!B.plan.elsewhere || B.existing) ? "" : "disabled"}>${B.replace && B.plan?.replacing ? "Replace my plan" : onGarmin() ? "Put it on my Garmin" : "Put it on my calendar"}</button>` }[s];
   if (!buttons) return "";
-  return `<div class="b-foot"><div class="b-foot-in"><div class="pills">${buttons}</div>${s === "7" ? `<span class="meta" style="font-size:12.5px;text-align:center">Nothing goes to your watch until you tap this.</span>` : ""}</div></div>`;
+  const does = s === "7" ? sendLine() : "";
+  return `<div class="b-foot"><div class="b-foot-in">${does ? `<span class="b-does" id="b-does">${esc(does)}</span>` : ""}<div class="pills">${buttons}</div>${s === "7" ? `<span class="meta" style="font-size:12.5px;text-align:center">Nothing goes to your watch until you tap this.</span>` : ""}</div></div>`;
 }
 
 function drawBuild() {

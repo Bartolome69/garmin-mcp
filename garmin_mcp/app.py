@@ -4980,7 +4980,9 @@ async def _running_plan(plan: Mapping[str, Any], season: Mapping[str, Any] | Non
     coded = training_plan.plans_in(items)
     labels = sorted(code for code, sessions in coded.items()
                     if any(str(x.get("date") or "")[:10] >= today.isoformat() for x in sessions))
-    return {"labels": labels, "dates": sorted(str(i["date"])[:10] for i in ahead),
+    tagged = sorted(str(x["date"])[:10] for code in labels for x in coded[code]
+                    if str(x.get("date") or "")[:10] >= today.isoformat())
+    return {"labels": labels, "tagged": tagged, "dates": sorted(str(i["date"])[:10] for i in ahead),
             "ends": max(str(i["date"])[:10] for i in ahead)}
 
 
@@ -4995,7 +4997,8 @@ def _replacing(inputs: Mapping[str, Any], starts: date) -> dict[str, Any] | None
     running = inputs.get("plan")
     if not running:
         return None
-    count = sum(1 for d in running["dates"] if d >= starts.isoformat())
+    # Dec 30: only the sessions with a plan's code, as those are what the send takes off (`_send`).
+    count = sum(1 for d in running["tagged"] if d >= starts.isoformat())
     return {"count": count, "from": _short_date(starts)} if count else None
 
 
