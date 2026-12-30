@@ -4179,7 +4179,7 @@ const FEEDBACK_TYPES = [["app", "App"], ["coach", "Coach"], ["bug", "Bug"], ["id
 function feedbackSheet() {
   const screen = screenName();
   sheet(`<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Send feedback</span>
-      <span class="meta" style="line-height:1.5">I read every message. I attach the app version and the screen you're on, and nothing from ${esc(SRC())}.</span></div>
+      <span class="meta" style="line-height:1.5">We read every message. It goes with the app version and the screen you're on, and nothing from ${esc(SRC())}.</span></div>
     <div class="pills" role="group" aria-label="What is it about?">${FEEDBACK_TYPES.map(([v, l]) =>
       `<button type="button" class="pill ${v === "app" ? "red" : ""}" data-fb-type="${v}" aria-pressed="${v === "app"}">${l}</button>`).join("")}</div>
     <label class="field-label" for="fb-text">What's on your mind?</label>
@@ -4203,7 +4203,7 @@ function feedbackSheet() {
         await api("feedback", { method: "POST", body: JSON.stringify({ type, text: text.value.trim(), contact_ok: $("fb-contact").checked,
           screen, app_version: (BUILD || "web").slice(0, 20) }) });
         holder.querySelector(".sheet").innerHTML = `<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Thank you</span>
-          <span class="meta" style="line-height:1.5">I've got it, and I'll read it.</span></div><div class="pills"><button type="button" class="pill red" data-close>Close</button></div>`;
+          <span class="meta" style="line-height:1.5">We've got it, and we'll read it.</span></div><div class="pills"><button type="button" class="pill red" data-close>Close</button></div>`;
         holder.querySelectorAll("[data-close]").forEach((b) => { b.onclick = close; });
         const done = holder.querySelector("button"); if (done) done.focus();
       } catch (err) {
@@ -6358,7 +6358,7 @@ async function askFeatures() {
 // from and what it's about, sent with it; dropped once the box is emptied. focus: put the
 // cursor in the box at the next draw (after Ask the coach).
 const CS = { loaded: false, messages: [], starters: [], busy: false, error: null, last: null, drawn: 0,
-  draft: "", ask: null, focus: false, pro: null, paywall: false, proWait: null };
+  draft: "", ask: null, asked: false, focus: false, pro: null, paywall: false, proWait: null };
 
 // -- Daash Pro (Dec 21) -------------------------------------------------------------------------
 // Only when the server sends a pro object (DAASH_PRO on, this account eligible, the web app): Coach's free
@@ -6523,6 +6523,8 @@ function proWaitCard() {
 
 function proWire(root) {
   root.querySelectorAll("[data-pro-plan]").forEach((a) => {
+    if (a.proWired) return;   // the conversation keeps what didn't change (patchLog)
+    a.proWired = true;
     a.addEventListener("click", () => track("pro_checkout_started", { plan: a.dataset.proPlan, feature: a.dataset.proFeature }));
   });
 }
@@ -6804,6 +6806,15 @@ function drawChat() {
   scrollChat(true);
 }
 
+// Only the messages that changed are drawn again (Dec 30): the whole conversation was, at every piece of a reply, and it flickered.
+function patchLog(log, html) {
+  const t = document.createElement("template");
+  t.innerHTML = html;
+  const next = [...t.content.childNodes], old = [...log.childNodes];
+  next.forEach((n, i) => { if (!old[i]) log.append(n); else if (!old[i].isEqualNode(n)) old[i].replaceWith(n); });
+  old.slice(next.length).forEach((n) => n.remove());
+}
+
 let chatFrame = 0;
 function drawLog() {
   if (document.body.dataset.screen !== "chat" || !$("chat-log")) return;
@@ -6812,12 +6823,12 @@ function drawLog() {
     const log = $("chat-log");
     if (!log) return;
     const near = chatNear();
-    log.innerHTML = chatLog();
+    patchLog(log, chatLog());
     const send = $("chat-send");
     if (send) { send.disabled = CS.busy; send.textContent = CS.busy ? "…" : "Send"; }
     proLeftDraw();
     if (CS.paywall) proWire(log);
-    if (near) scrollChat();
+    if (near) scrollChat(CS.busy);   // at once while a reply streams: a glide restarted at every piece of it
   });
 }
 
@@ -6830,8 +6841,16 @@ function chatNear() {
   const s = chatScroller();
   return s.scrollHeight - s.scrollTop - s.clientHeight < 160;
 }
+// To the end, but never past the runner's last message: a long reply with a card under it is read from its start (Dec 30).
+function chatEnd(s) {
+  const mine = [...document.querySelectorAll("#chat-log > .msg.me")].pop();
+  const end = s.scrollHeight - s.clientHeight;
+  if (!mine || !CS.asked) return end;
+  const view = s === document.scrollingElement ? 0 : s.getBoundingClientRect().top;
+  return Math.max(s.scrollTop, Math.min(end, s.scrollTop + mine.getBoundingClientRect().top - view - 12));
+}
 function scrollChat(now) {
-  const go = () => { const s = chatScroller(); s.scrollTo({ top: s.scrollHeight, behavior: now ? "auto" : "smooth" }); };
+  const go = () => { const s = chatScroller(); s.scrollTo({ top: chatEnd(s), behavior: now ? "auto" : "smooth" }); };
   now ? go() : requestAnimationFrame(go);
 }
 
@@ -6977,6 +6996,7 @@ async function chatSend(text, starter, ask, followup) {
   const mine = { id: "u" + Date.now(), role: "user", text, local: true, at: nowS() };
   const live = { id: "a" + Date.now(), role: "assistant", text: "", status: "streaming", label: "Thinking", local: true, at: nowS() };
   CS.messages.push(mine, live);
+  CS.asked = true;   // from here the end is read from the question (chatEnd)
   drawLog(); scrollChat();
   try {
     // From Ask the coach: where it was asked and what it's about, so the server counts it
@@ -7011,6 +7031,7 @@ async function chatSend(text, starter, ask, followup) {
         else if (event === "delta") { live.text += data.text || ""; live.label = null; }
         else if (event === "tool") live.label = data.label;
         else if (event === "pending") CS.messages.push({ id: data.id, role: "action", at: nowS(), text: data.text, status: "pending", tool: data.tool, diff: data.diff, workout: data.workout, date: data.date });
+        else if (event === "retired") CS.messages.forEach((m) => { if (m.role === "action" && m.id === data.id) m.status = "expired"; });
         else if (event === "made") chatMadeEvent(data);
         else if (event === "handoff") CS.messages.push({ id: data.id, role: "handoff", at: nowS(), text: "", status: "shown", handoff: data });
         else if (event === "done") {
@@ -7106,6 +7127,7 @@ async function chatAction(id, decision) {
   const m = CS.messages.find((x) => x.id === id && x.role === "action");
   if (!m || m.status !== "pending") return;
   m.status = "running";
+  CS.asked = false;   // how it ended is said at the end
   drawLog();
   try {
     // Confirm changes the plan, so the app forgets what it showed (a POST does that); Decline changes nothing.
