@@ -16,9 +16,10 @@ import { ListGroup } from '../../ui/List';
 import { Text } from '../../ui/Text';
 import { useUnits } from '../../ui/useUnits';
 import {
-  assistantNote, chartSpoken, elsewhereWords, phaseLine, replaceLine, STEPS, weekChange, type Answers, type PlanAnswer, type Preview, type SessionKind, type Start, type StepId,
+  chartSpoken, elsewhereWords, phaseLine, replaceLine, STEPS, weekChange, type Answers, type PlanAnswer, type Preview, type SessionKind, type Start, type StepId,
 } from './model';
 import { Caution, GroupHead, Pill } from './parts';
+import { assistantNote } from './sendWords';
 import { calendarName, StartCard } from './steps';
 
 const H = 170;

@@ -5,9 +5,10 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Linking } from 'react-native';
 
 import { useBuild, useLeaveBuild } from '../../features/planBuilder/BuildProvider';
-import { goalRace, sendLine, setDays, setInjury, setTier, stepNumber, STEPS, toggleOut, twoGoals, type PlanAnswer, type Preview, type StepId } from '../../features/planBuilder/model';
+import { goalRace, setDays, setInjury, setTier, stepNumber, STEPS, toggleOut, twoGoals, type PlanAnswer, type Preview, type StepId } from '../../features/planBuilder/model';
 import { Caution, StepFrame } from '../../features/planBuilder/parts';
 import { PreviewStep } from '../../features/planBuilder/preview';
+import { sendLine } from '../../features/planBuilder/sendWords';
 import { AmountStep, calendarName, DaysStep, GoalStep, InjuryStep, RacesStep, StyleStep } from '../../features/planBuilder/steps';
 import { onGarmin } from '../../features/source';
 import { Button } from '../../ui/Button';
