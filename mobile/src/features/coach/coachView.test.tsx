@@ -334,6 +334,30 @@ describe(`The Coach's states on ${os}`, () => {
       expect(await grows(5200)).toBe(true);
     } finally { end.mockRestore(); }
   });
+  it('a long reply is read from the question: the end is not followed past it, and never back up to it', async () => {
+    const end = jest.spyOn(FlatList.prototype, 'scrollToEnd').mockImplementation(() => {});
+    const to = jest.spyOn(FlatList.prototype, 'scrollToOffset').mockImplementation(() => {});
+    try {
+      await draw();
+      const list = screen.getByTestId('coach-thread');
+      const at = (y: number, height: number) => fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 390, height }, layoutMeasurement: { width: 390, height: 600 } } });
+      const grows = async (height: number) => { end.mockClear(); to.mockClear(); await fireEvent(list, 'contentSizeChange', 390, height); return [end.mock.calls.length, to.mock.calls.map((c) => c[0].offset)]; };
+      await fireEvent(list, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 600 } } });
+      await grows(1016);
+      await at(416, 1016);
+      await fireEvent.changeText(screen.getByTestId('composer'), 'Make Sunday 10k');
+      await fireEvent.press(screen.getByTestId('coach-send'));
+      expect(await grows(1200)).toEqual([1, []]);        // a short reply: the end
+      await at(600, 1200);
+      expect(await grows(1900)).toEqual([0, [1000]]);    // the reply and its card are taller than the screen: the question on top
+      await at(1000, 1900);
+      expect(await grows(2000)).toEqual([0, []]);        // and it stays there
+      await at(1100, 2000);                              // on to the card
+      expect(await grows(2050)).toEqual([0, []]);
+      await at(1450, 2050);                              // to the end: followed again
+      expect(await grows(2100)).toEqual([1, []]);
+    } finally { end.mockRestore(); to.mockRestore(); }
+  });
   it('send: disabled while empty, enabled with words, sends them and empties the field', async () => {
     const { actions } = await draw();
     expect(screen.getByTestId('coach-send').props.accessibilityState).toEqual({ disabled: true });

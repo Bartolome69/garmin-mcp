@@ -473,14 +473,30 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
   // because the end moved, and taking that for the runner's would leave the Coach open part way up.
   const pinned = useRef(true);
   const lastY = useRef(0);
-  const toEnd = useCallback(() => { if (pinned.current && !searching && !filter) list.current?.scrollToEnd?.({ animated: false }); }, [searching, filter]);
+  // After sending, the end is never past the question just sent: a long reply with a card under it is read from its start
+  // (Dec 30). The question starts where the thread ended.
+  const asked = useRef<number | null>(null);
+  const contentEnd = useRef(0);
+  const viewH = useRef(0);
+  const toEnd = useCallback(() => {
+    if (!pinned.current || searching || filter) return;
+    if (asked.current != null && viewH.current > 0 && contentEnd.current - viewH.current > asked.current) {
+      // Only ever down to it: they may be further on, reading the card.
+      if (lastY.current < asked.current) list.current?.scrollToOffset?.({ offset: asked.current, animated: false });
+    } else list.current?.scrollToEnd?.({ animated: false });
+  }, [searching, filter]);
+  const footerH = useRef(0);   // the chips under the last reply, which go when a message is sent
+  const fromHere = () => {
+    pinned.current = true;
+    asked.current = contentEnd.current > 0 ? Math.max(0, contentEnd.current - 16 - (latest && !streaming && footerH.current ? footerH.current + 16 : 0)) : null;
+  };
 
   // Opened with a question about a run or a session, or a draft: back to the end, where it will be asked.
   useEffect(() => { if (context || draft) { pinned.current = true; toEnd(); } }, [context, draft, toEnd]);
 
   const submit = (words: string, starter = false) => {
     if (!words.trim() || streaming || blocked) return;
-    pinned.current = true;
+    fromHere();
     actions.send(words, starter);
     if (!starter) setText('');
   };
@@ -518,14 +534,14 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
   // searching or filtered (the latest reply may not be the one shown last), and nothing tappable while one streams.
   const under = latest && !searching && !filter && !streaming ? latest : null;
   const footer = under ? (
-    <View testID="coach-followups-under" style={{ gap: 12 }}>
+    <View testID="coach-followups-under" style={{ gap: 12 }} onLayout={(e: LayoutChangeEvent) => { footerH.current = e.nativeEvent.layout.height; }}>
       {under.feelFor && actions.saveFeel ? (
         <FeelInput testID="coach-feel" feel={under.feelFor} onSave={(level, note) => actions.saveFeel!(under.id, level, note)} />
       ) : null}
       {under.followups.length && actions.followup ? (
         <View testID="coach-followups" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: CHIP_GAP }}>
           {under.followups.slice(0, 3).map((f) => (
-            <Chip key={f.kind} label={f.text} testID={`followup-${f.kind}`} disabled={blocked} onPress={() => { pinned.current = true; actions.followup?.(f); }} />
+            <Chip key={f.kind} label={f.text} testID={`followup-${f.kind}`} disabled={blocked} onPress={() => { fromHere(); actions.followup?.(f); }} />
           ))}
         </View>
       ) : null}
@@ -572,11 +588,15 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
         keyboardDismissMode="interactive" keyboardShouldPersistTaps="handled"
         // Every row at once (the server sends at most 100): the end is then known, so the Coach opens on the latest message.
         initialNumToRender={Math.max(20, rows.length)} windowSize={11} removeClippedSubviews={false}
-        onContentSizeChange={toEnd} onLayout={toEnd}
+        onContentSizeChange={(_w: number, h: number) => { contentEnd.current = h; toEnd(); }}
+        onLayout={(e: LayoutChangeEvent) => { viewH.current = e.nativeEvent.layout.height; toEnd(); }}
         onScroll={(e) => {
           const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
           const atEnd = contentOffset.y + layoutMeasurement.height >= contentSize.height - 48;
-          if (atEnd) pinned.current = true;
+          if (atEnd) {
+            pinned.current = true;
+            if (asked.current != null && contentOffset.y > asked.current + 1) asked.current = null;   // they went on to the end: follow it again
+          }
           else if (contentOffset.y < lastY.current) pinned.current = false;
           lastY.current = contentOffset.y;
         }}

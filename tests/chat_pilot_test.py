@@ -850,6 +850,9 @@ def pain_rest_checks(client: TestClient, bart: dict) -> None:
         check("and the model isn't told to propose the lighter days again", "exactly" in scripted.history[-1]["text"]
               and "Propose a lighter few days" not in scripted.history[-1]["text"], scripted.history[-1]["text"][-900:])
         states = [m["status"] for m in client.get("/app/api/chat", headers=bart).json()["messages"] if m.get("role") == "action"]
+        order = [k for k, _ in got]
+        check("the card comes after the last of the words, and the old one goes from the screen", order.index("pending") > max(i for i, k in enumerate(order) if k == "delta")
+              and order.index("pending") < order.index("done") and order.count("retired") == 1, order)
         check("the card it corrects can't be confirmed any more", states == ["expired", "pending"], states)
         use_script([{"text": "It's on the card. See a physio."}])
         client.post("/app/api/chat/send", headers=bart, json={"text": "Thanks, that's better"})

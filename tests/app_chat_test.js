@@ -90,6 +90,51 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
     await ctx.close();
   }
 
+  console.log("a reply with a card (Dec 30): nothing jumps, and it is read from the question");
+  {
+    const { ctx, page, errors } = await open(browser, { pilot: true, chat: true, history: Array.from({ length: 12 }, (_, i) => ({ id: i + 1, role: i % 2 ? "assistant" : "user", text: "An older message with a few words in it.", status: i % 2 ? "done" : "sent" }))
+      .concat([{ id: 13, role: "action", tool: "change_several", text: "Make 2 changes", status: "pending" }]) });
+    // The stream in pieces, held until the test lets the next one go.
+    await page.addInitScript(() => {
+      const real = window.fetch;
+      window.fetch = (u, o) => {
+        if (!String(u.url || u).includes("chat/send")) return real(u, o);
+        const body = new ReadableStream({ start(c) { window.piece = (e, d) => c.enqueue(new TextEncoder().encode(`event: ${e}\ndata: ${JSON.stringify(d)}\n\n`)); window.over = () => c.close(); } });
+        return Promise.resolve(new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } }));
+      };
+    });
+    await page.goto("http://localhost/app/#/chat");
+    await page.waitForSelector("#chat-log .msg");
+    await page.fill("#chat-input", "No, Sunday's long run becomes 10k");
+    await page.press("#chat-input", "Enter");
+    await page.waitForFunction(() => window.piece);
+    const piece = async (e, d) => { await page.evaluate(([x, y]) => window.piece(x, y), [e, d]); await page.waitForTimeout(120); };
+    const place = () => page.evaluate(() => {
+      const log = document.getElementById("chat-log"), mine = [...log.querySelectorAll(".msg.me")].pop();
+      return { top: Math.round(mine.getBoundingClientRect().top - log.getBoundingClientRect().top), y: Math.round(log.scrollTop), kept: log.firstElementChild === window.first };
+    });
+    await piece("start", { user_id: 101, id: 102 });
+    await page.evaluate(() => { window.first = document.getElementById("chat-log").firstElementChild; });
+    await piece("retired", { id: 13 });
+    check("the card it replaces loses its Confirm at once", (await page.$('[data-act=confirm]')) === null);
+    for (let i = 0; i < 6; i++) await piece("delta", { text: "Sunday's long run goes down to 10 km, and the rest of the week stays as it was planned. ".repeat(3) + "\n\n" });
+    const read = await place();
+    check("a long reply stops with the question at the top", read.top >= 0 && read.top < 40, JSON.stringify(read));
+    check("and the messages before it aren't drawn again", read.kept, JSON.stringify(read));
+    await piece("pending", { id: 103, tool: "change_several", text: "Make 2 changes", status: "pending", diff: [{ label: "Sunday 3 Jan", before: ["Long 16 km"], after: ["Easy 10 km"] }] });
+    await piece("done", { id: 102, status: "done" });
+    await page.evaluate(() => window.over());
+    await page.waitForTimeout(700);
+    const after = await place();
+    check("the card lands under it and moves nothing", Math.abs(after.top - read.top) <= 1 && after.y === read.y && (await page.$("[data-act=confirm]")) !== null, JSON.stringify([read, after]));
+    await page.evaluate(() => { const l = document.getElementById("chat-log"); l.scrollTop = l.scrollHeight; });
+    await page.click("[data-act=confirm]");
+    await page.waitForTimeout(700);
+    check("confirming doesn't take them back up", (await place()).y >= after.y, JSON.stringify(await place()));
+    check("no page threw an error", !errors.length, errors);
+    await ctx.close();
+  }
+
   console.log("allowlisted");
   {
     const { ctx, page, seen, errors } = await open(browser, { chat: true });

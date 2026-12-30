@@ -160,6 +160,7 @@ exports[`Follow-up chips and the run's feel under the latest reply (Dec 18) on a
   <RCTScrollView
     ListFooterComponent={
       <View
+        onLayout={[Function]}
         style={
           {
             "gap": 12,
@@ -792,6 +793,7 @@ exports[`Follow-up chips and the run's feel under the latest reply (Dec 18) on a
         onLayout={[Function]}
       >
         <View
+          onLayout={[Function]}
           style={
             {
               "gap": 12,
