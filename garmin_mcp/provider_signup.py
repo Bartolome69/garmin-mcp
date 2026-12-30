@@ -36,7 +36,9 @@ approved, failed) goes out under a sign-up id of its own, "su-" and 32 random he
 characters kept in a cookie (FUNNEL_COOKIE), and carries it as signup_id. When the
 account is connected, connector_connected carries the same signup_id and one
 $identify joins the sign-up id to the account's id, so the steps before belong to
-the person. The cookie then goes, so a second sign-up in that browser starts afresh.
+the person. The same $identify puts the account's email on the person's profile, as
+Garmin's sign-ins do (Dec 30), and never on an event. The cookie then goes, so a
+second sign-up in that browser starts afresh.
 
 Per device (Dec 22): every step also says which watch it is for, as watch: a brand
 key from watch_picker.BRANDS, or "not_picked" while the person hasn't said. The pick
@@ -540,7 +542,8 @@ class ProviderSignup:
                if oauth.recognised_redirect(destination) else None)
         # Dec 20: the sign-up's steps so far are this person's. The account's id is the one its
         # later events use (the email fingerprint, else the token), and the one $identify joins
-        # the sign-up id to it. No email goes with it: the profile gets none from this path.
+        # the sign-up id to it. The same $identify sets the account's email on the profile (Dec 30:
+        # until then these profiles had none), as Garmin's sign-ins do; the event never carries it.
         signup = held_funnel_id(request)
         analytics.capture("connector_connected", (user.email_hash if user else None) or user_token,
                           hosted._with_source(request, {
@@ -548,7 +551,7 @@ class ProviderSignup:
                               "reconnect": returning, "account_provider": self.name, "watch": watch_of(request),
                               **({"signup_id": signup} if signup else {}),
                               **({"app": app, "ai_client": app} if app else {})}),
-                          visitor=signup)
+                          visitor=signup, email=store.email_for(user_token))
 
     def register(self) -> "ProviderSignup":
         """Add its two routes to the server, and list it for the Connect page and the callback."""

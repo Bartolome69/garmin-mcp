@@ -209,6 +209,11 @@ def main() -> int:
     check("Claude's token is the new Polar account's", access and subject_of(access) == who)
     connected = [e for e in base.SENT if e["event"] == "connector_connected"
                  and e["properties"].get("login_route") == "polar"]
+    named = [e for e in base.SENT if e["event"] == "$identify" and e["properties"].get("$set")]
+    check("one $identify sets the email on the profile the event belongs to; the event has no plain email",
+          len(named) == 1 and named[0]["properties"]["$set"] == {"email": "polar-friend@example.com"}
+          and named[0]["distinct_id"] == connected[-1]["distinct_id"]
+          and "polar-friend@example.com" not in json.dumps(connected), str(named))
     check("connector_connected says polar, and carries no Polar id",
           connected and "48215077" not in json.dumps(connected[-1]), str(connected[-1:]))
 
