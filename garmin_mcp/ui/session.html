@@ -506,12 +506,44 @@
   }
   early("opened");
   setTimeout(function () { if (!gotResult) early("waiting"); }, 8000);
+  // ---------------------------------------------------------------- catching up
+  // Dec 30: the model looked the session up, so this card was drawn, then changed
+  // it, and the card kept the run as it was. As the plan card does (Nov 19), one
+  // drawn from a fresh answer looks again, twice at most, and redraws if its day
+  // changed. One from an old chat stays as it was. The look is marked as the card's own.
+  var CATCH_UP_MS = window.__DAASH_CATCH_UP_MS__ || [12000, 45000], caughtUp = false;
+  function sessionKey(c) {
+    var s = (c && c.session) || {};
+    return JSON.stringify([!!(c && c.rest), s.name, s.workout_id, s.schedule_id, c && c.totals, c && c.steps]);
+  }
+  function catchUp(data) {
+    if (caughtUp || !host || !data || data.error || !data.date || !data.as_of || Date.now() / 1000 - data.as_of > 120) return;
+    caughtUp = true;
+    var before = sessionKey(data), done = false;
+    // The session it was drawn with; a change it already shows needs no second look.
+    if (data.change) return;
+    CATCH_UP_MS.forEach(function (ms) {
+      setTimeout(function () {
+        if (done) return;
+        request("tools/call", { name: "get_session", arguments: { date: data.date }, _meta: { "daash/refresh": "auto" } })
+          .then(function (r) {
+            var fresh = dataOf(r);
+            if (done || !fresh || fresh.error || fresh.card !== "session" || sessionKey(fresh) === before) return;
+            done = true;
+            onResult(r);
+          })
+          .catch(function () {});
+      }, ms);
+    });
+  }
+
   function onResult(result) {
     gotResult = true;
     var data = dataOf(result);
     if (data && typeof data._card === "string") seenLink = data._card;
     try { render(data); } catch (e) { fail("drawing: " + (e && e.message)); tell(data && data._card, "drawing: " + (e && e.message)); return; }
     tell(data && data._card, "");
+    catchUp(data);
   }
   function fail(msg) {
     var box = document.getElementById("diag");
