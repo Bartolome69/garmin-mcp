@@ -101,6 +101,7 @@ window.addEventListener("message", (e) => {
     return reply({ structuredContent: { url: "https://daash.test/app/#/" + a.route + "?login=fresh" + (a.week ? "&week=" + a.week : "") + (a.focus ? "&focus=" + a.focus : "") + "&source=card" } });
   }
   if (m.method === "tools/call") reply({ structuredContent: m.params.name === "get_activity_details" ? ${JSON.stringify(DETAILS)}
+    : m.params.name === "get_session" && ${JSON.stringify(refreshed)} ? ${JSON.stringify(refreshed)}
     : m.params.name === "get_plan" ? (${JSON.stringify(refreshed)} || { ...${JSON.stringify(PLAN)}, _card: "https://daash.test/card/seen?u=f&v=view2&s=sig" }) : { error: "not in this test" } });
   if (m.method === "ui/open-link") { window.opened = m.params.url; reply({}); }
   if (m.method === "ui/message") { window.asked.push((m.params.content[0] || m.params.content).text); reply({}); }
@@ -142,12 +143,12 @@ function decode(url) {
   // (15 s in a chat, 0.3 s here) and redraws if a session changed, so a move
   // made after it was drawn shows; an old chat's card doesn't ask at all.
   let caseNo = 0;
-  async function catchingUp(result, refreshed) {
+  async function catchingUp(result, refreshed, source = CARD, wait = "300") {
     // Each case its own file: the browser keeps a page it has loaded.
     const name = `catch-${++caseNo}`;
     fs.writeFileSync(path.join(dir, name + ".html"), host(result, name + "-card.html", refreshed));
-    fs.writeFileSync(path.join(dir, name + "-card.html"), CARD.replace("<script>",
-      OPENED + "<script>window.__DAASH_CATCH_UP_MS__ = 300;</script>\n<script>"));
+    fs.writeFileSync(path.join(dir, name + "-card.html"), source.replace("<script>",
+      OPENED + `<script>window.__DAASH_CATCH_UP_MS__ = ${wait};</script>\n<script>`));
     const page = await browser.newPage({ viewport: { width: 420, height: 1100 } });
     page.on("pageerror", (e) => errors.push(e.message));
     await listen(page);
@@ -181,6 +182,23 @@ function decode(url) {
       JSON.stringify(up.calls));
     up = await catchingUp({ ...PLAN }, { ...moved, as_of: now });
     check("nor does one whose answer carries no time", up.calls.length === 0, JSON.stringify(up.calls));
+
+    // Dec 30: a chat looked a run up, which drew it, then changed it: the card has to follow.
+    console.log("the session card catching up with a change made after it was drawn");
+    const twice = "[300, 900]";
+    const asWas = { ...SESSION, change: undefined, session: { ...SESSION.session, name: "12 km easy", type: "easy" }, as_of: now };
+    const asIs = { ...asWas, session: { ...asWas.session, name: "5 km easy", workout_id: 8 }, change: { was: "12 km easy" } };
+    up = await catchingUp(asWas, asIs, SESSION_CARD, twice);
+    check("it looks again, marked as its own look, and shows the new run and what it was",
+      up.calls.length === 1 && up.calls[0].name === "get_session" && up.calls[0].arguments.date === asWas.date
+      && /5 km easy/.test(up.text) && /Was 12 km easy/.test(up.text), JSON.stringify(up).slice(0, 400));
+    up = await catchingUp(asWas, asWas, SESSION_CARD, twice);
+    check("with nothing changed it looks twice at most and stays as it was",
+      up.calls.length === 2 && /12 km easy/.test(up.text) && !/Was /.test(up.text), JSON.stringify(up.calls));
+    up = await catchingUp({ ...asWas, as_of: now - 3600 }, asIs, SESSION_CARD, twice);
+    check("one from an old chat doesn't look", up.calls.length === 0 && !/5 km easy/.test(up.text), JSON.stringify(up.calls));
+    up = await catchingUp({ ...asIs, as_of: now }, asIs, SESSION_CARD, twice);
+    check("nor does one already showing the change", up.calls.length === 0 && /Was 12 km easy/.test(up.text), JSON.stringify(up.calls));
     pings.length = 0;
 
     console.log("a progress answer");

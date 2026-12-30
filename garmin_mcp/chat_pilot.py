@@ -434,6 +434,11 @@ def tool_specs(user_token: str | None, direct: bool = False) -> list[dict[str, A
             params["properties"] = {k: v for k, v in (params.get("properties") or {}).items() if k != "confirm"}
             params["required"] = [r for r in params.get("required") or [] if r != "confirm"]
         description = NOTE_DESCRIPTIONS.get(tool.name) or (tool.description or "").strip()
+        if tool.name == "update_workout":
+            # The Coach changes one day with change_day, on a card; here it names the workout, as the card does.
+            params["properties"] = {k: v for k, v in (params.get("properties") or {}).items() if k != "date"}
+            params["required"] = ["workout_id"]
+            description = re.sub(r"\n\s*date: Instead of workout_id.*?Only that day changes\.", "", description, flags=re.S)
         description += WORKOUT_NOTE if tool.name == "create_workout" else ""
         description += WRITE_NOTE if tool.name in WRITES else ""
         description += CONFIRM_NOTE if tool.name in CARD_CONFIRMS else ""
@@ -461,6 +466,8 @@ def _check_args(name: str, args: Mapping[str, Any]) -> str | None:
     fn = _fn(name)
     if fn is None:
         return f"No tool called {name}."
+    if name == "update_workout" and (args.get("date") or not args.get("workout_id")):
+        return f"update_workout needs workout_id here, and no date. To change one day's run, use {CHANGE_DAY}."
     try:
         inspect.signature(fn).bind(**args)
     except TypeError as exc:
