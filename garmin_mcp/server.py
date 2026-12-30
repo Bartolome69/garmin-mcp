@@ -5817,14 +5817,14 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
             result[key] = drop_empty({**context, "goal": goal, **meta,
                                       "planned_end": planned_end.isoformat() if planned_end else None})
             if following:
-                result["upcoming_plan"] = drop_empty({**following, **following_meta})
+                following_map = _phase_line(phase_maps, following["label"])
+                result["upcoming_plan"] = drop_empty({**following, **following_meta, "phase_map": following_map})
         # The plan's own phase line, already read from its workouts above (no new read): its phases
-        # by week counted from the plan's own start. The plan frame lays it on the season's weeks.
-        order = (goal_code, (following or {}).get("label"))
-        shown = next((c for c in (order[::-1] if cut_short else order) if c in phase_maps), None)
+        # by week counted from the plan's own start. The plan frame lays it on the block's weeks. The
+        # next block's is with that block above, never lent to this one.
+        shown = _phase_line(phase_maps, following["label"] if cut_short else goal_code)
         if shown:
-            found_map, found_start = phase_maps[shown]
-            result["phase_map"] = {"starts": found_start.isoformat(), "phases": found_map}
+            result["phase_map"] = shown
         if week_mode:
             result["history"] = training_plan.weekly_run_km(
                 activities, training_plan.monday_of(today), HISTORY_WEEKS
@@ -5846,6 +5846,14 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
     if others:
         result["other_plans"] = others
     return training_plan.card_extras(result, meta.get("milestones"), events)
+
+
+def _phase_line(phase_maps: Mapping[str, tuple[list[dict[str, Any]], date_cls]], code: str | None) -> dict[str, Any] | None:
+    """One block's phases by week, counted from the block's own start."""
+    if code not in phase_maps:
+        return None
+    phases, starts = phase_maps[code]
+    return {"starts": starts.isoformat(), "phases": phases}
 
 
 def _after_start(milestone: Mapping[str, Any], following: Mapping[str, Any] | None) -> bool:
