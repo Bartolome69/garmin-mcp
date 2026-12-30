@@ -65,11 +65,13 @@ def description_checks() -> None:
     for where, text in (("chat apps", listed), ("Garmin's official sign-in", {k: plain(v) for k, v in server.OFFICIAL_DESCRIPTIONS.items()})):
         create, update, delete, remove = (text[n] for n in ("create_plan", "update_workout", "delete_workout", "remove_plan"))
         check(f"{where}: a new block needs its own code, later weeks reuse the block's", "A new block needs its own code; later weeks of the same block reuse its code" in create, create)
-        check(f"{where}: create_plan sends changes to update_workout", "update_workout" in create)
+        # The app directory's texts can't name another tool (signup_test).
+        named = where == "chat apps"
+        check(f"{where}: create_plan says to change sessions in place", ("update_workout" if named else "in place") in create, create)
         check(f"{where}: update_workout is the way, not deleting and re-uploading", "future sessions" in update and "re-upload" in update
               and "loses history" in update and "duplicates" in update, update)
         check(f"{where}: and moves a session to another block by its name", "· MAR" in update and "to that block" in update, update)
-        check(f"{where}: delete_workout points there too", "update_workout" in delete and "history" in delete, delete)
+        check(f"{where}: delete_workout points there too", ("update_workout" if named else "in place") in delete and "history" in delete, delete)
         check(f"{where}: remove_plan is for abandoning a block", "abandoning a block, not for changing sessions" in remove, remove)
     check("a session added to a plan is told to carry its code", "end it with the plan's code" in listed["create_workout"])
 

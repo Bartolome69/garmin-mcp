@@ -843,8 +843,8 @@ OFFICIAL_DESCRIPTIONS = {
         "  schedule_id: One specific calendar entry to remove. Takes precedence over date."
     ),
     "delete_workout": (
-        "Delete a workout from the user's Garmin workout library, permanently. To change or rename "
-        "one, update_workout keeps its dates and history. Recorded "
+        "Delete a workout from the user's Garmin workout library, permanently. Changing or renaming "
+        "one in place keeps its dates and history, so don't delete to do that. Recorded "
         "activities can't be deleted here. The first call deletes nothing: it returns the "
         "workout's name, and only a second call passing that exact name as confirm deletes it.\n\n"
         "Args:\n"
@@ -865,7 +865,7 @@ OFFICIAL_DESCRIPTIONS = {
         "anything is created, so a mistake leaves no half plan. Each workout's name ends with "
         "the plan code after a middle dot, \"Threshold 5x1k · HM\"; nothing is stored outside "
         "Garmin. A new block needs its own code; later weeks of the same block reuse its code. "
-        "To change sessions, update_workout, rather than deleting and re-creating them. The result is the new block drawn as an interactive plan card.\n\n"
+        "Change sessions in place rather than deleting and re-creating them. The result is the new block drawn as an interactive plan card.\n\n"
         "Args:\n"
         "  goal: What the block is for, e.g. \"Half marathon, 1:40, 15 November\".\n"
         "  sessions: One per session, any order, at most 170: \"date\" (YYYY-MM-DD, today to 30 "
