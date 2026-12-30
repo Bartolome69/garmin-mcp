@@ -4483,6 +4483,7 @@ async def api_chat(request: Request) -> Response:
     gate = _gate()
     if gate is None:
         return _not_found()
+    app_routes.about_request(request)
     _, person = gate
     thread = await store.store_async(store.chat_thread, person)
     rows = await store.store_async(store.chat_messages, thread, limit=100)
@@ -4534,6 +4535,7 @@ async def api_chat_send(request: Request) -> Response:
     gate = _gate()
     if gate is None:
         return _not_found()
+    app_routes.about_request(request)
     token, person = gate
     body = await _body(request)
     text = str(body.get("text") or "").strip()[:2000]

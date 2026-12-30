@@ -37,8 +37,8 @@ def main() -> int:
     launched = store.welcome_since()
     since = args.since if args.since is not None else launched or now - welcome.GIVE_UP
     tally: Counter[str] = Counter()
-    for person, _token, connected, why in hosted.welcome_new(now, since, limit=100_000):
-        what = f"skipped: {why}" if why else hosted.welcome_group(person, now, since)
+    for person, token, connected, why in hosted.welcome_new(now, since, limit=100_000):
+        what = f"skipped: {why}" if why else hosted.welcome_split(person, token, now, since)[0]
         tally[what] += 1
         print(f"{person[:8]}  connected {(now - connected) / 3600:5.1f} h ago  {what}")
     print("\n" + (", ".join(f"{n} {what}" for what, n in tally.most_common()) or "nobody new")
