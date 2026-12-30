@@ -1175,6 +1175,8 @@ async function raceAction(r, action, e) {
 // Back from a session or run: the tab it was opened from, and in Plan the
 // week that was showing.
 function backHref(from) {
+  // Dec 30: a run opened from Progress's Longest run tile goes back to Progress.
+  if (from === "progress") return "#/progress";
   if (from !== "plan") return "#/today";
   const week = new URLSearchParams(location.hash.split("?")[1] || "").get("week");
   return week ? `#/plan?week=${encodeURIComponent(week)}` : "#/plan";
@@ -1801,7 +1803,7 @@ function takeWire(root, run) {
 // -- the session: analysis after the run --------------------------------------
 
 function analysisView(d, from, panel = false) {
-  const back = from === "plan" ? "Plan" : "Today";
+  const back = from === "plan" ? "Plan" : from === "progress" ? "Progress" : "Today";
   const ask = d.race ? askLink(d, "Ask about the race", d.race.ask?.label)
     : askLink(d, `Ask ${d.assistant === "ChatGPT" ? "ChatGPT" : "Claude"} about it`);
   if (panel) return analysisPanel(d, ask);
@@ -2104,7 +2106,8 @@ function analysisPanel(d, ask) {
 // Desktop: a session or run opens in a panel over the calendar, and closing
 // it leaves you where you were.
 async function showPanel(kind, id, params) {
-  if (base !== "today" && base !== "plan") await showToday();
+  // A run opened from Progress (its Longest run tile) opens over Progress, as one from Plan opens over Plan.
+  if (!(base === "progress" && params.get("from") === "progress") && base !== "today" && base !== "plan") await showToday();
   const holder = $("panel");
   holder.innerHTML = `<div class="panel" role="dialog" aria-modal="false" aria-labelledby="panel-kicker">
     <div class="panel-head"><span class="kicker" id="panel-kicker"></span>
@@ -2162,7 +2165,7 @@ function refreshUnderPanel() {
 function closePanel() {
   $("panel").hidden = true;
   $("panel").innerHTML = "";
-  location.hash = base === "plan" ? backHref("plan") : "#/today";
+  location.hash = base === "plan" ? backHref("plan") : base === "progress" ? "#/progress" : "#/today";
 }
 
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("panel").hidden) closePanel(); });
@@ -2171,7 +2174,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("pane
 const strengthDone = (d, from, panel = false) => (ST ? ST.activity(d, from, panel) : `<h1 class="title-xl">${esc(d.name)}</h1><div class="skeleton" style="min-height:260px"></div>`);
 
 async function showRun(id, params) {
-  tabs(params.get("from") === "plan" ? "plan" : "today");
+  tabs(params.get("from") === "plan" ? "plan" : params.get("from") === "progress" ? "progress" : "today");
   const seen = { done: false };
   return show(`run/${encodeURIComponent(id)}`, (d) => {
     if (d.strength) {

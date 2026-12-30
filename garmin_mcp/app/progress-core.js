@@ -1007,7 +1007,7 @@ function buildProgress(i) {
         label, sync, first: before && !!extras?.backfill, raceLabel,
         problem: i.missing?.includes('runs') ? exports.PROBLEMS.runs : i.missing?.includes('plan') ? exports.PROBLEMS.plan : null,
         estimate: estimateOf(plan, m, extras, before),
-        tiles: tilesOf(m, runs, today, extras),
+        tiles: tilesOf(m, runs, today, extras, plan?.longRun ?? null),
         recap: extras?.recap ?? null,
         fitness: fitnessOf(extras?.fitness, ranThisWeek(runs, today)),
         volume: volumeOf(plan, m, runs, today, before),
@@ -1182,20 +1182,34 @@ function goalBarSpoken(e) {
         + (b.goal != null ? `, goal ${(0, format_1.finishTime)(b.goal)}.` : '.');
 }
 // -- snapshot -------------------------------------------------------------------------------------------------------
-function tilesOf(m, runs, today, extras) {
+function tilesOf(m, runs, today, extras, longRun) {
     const tiles = [];
     // Dec 22: the macro tiles replace This week and Sessions (Plan shows the week). Each is left out without the data it needs.
     tiles.push(...macroTiles(runs, today));
     const dated = runs.filter(volume_1.hasDate);
-    // Longest run: inside the block when the runs carry dates and the block has begun, else the list's 12 weeks.
-    const inBlock = m?.state === 'during' && m.start && dated.length === runs.length ? dated.filter((r) => r.date >= m.start) : null;
-    const pool = inBlock && inBlock.length ? inBlock : runs;
+    // Longest run: inside the block when the runs carry dates and the block has begun, else the list's 12 weeks. A race is
+    // never the longest run (Dec 22: a half marathon stood in for a marathon block's long runs). Tapping it opens the run;
+    // with a plan, a bar to the plan's longest long run (the plan payload's longRun, additive).
+    const runsOnly = runs.filter((r) => r.type !== 'race');
+    const inBlock = m?.state === 'during' && m.start && dated.length === runs.length ? runsOnly.filter((r) => (0, volume_1.hasDate)(r) && r.date >= m.start) : null;
+    const pool = inBlock && inBlock.length ? inBlock : runsOnly;
     if (pool.length) {
         const longest = pool.reduce((a, r) => (r.totalKm > a.totalKm ? r : a));
         const when = (0, volume_1.hasDate)(longest) ? (0, format_1.shortDate)(longest.date) : null;
         const label = inBlock && inBlock.length ? 'Longest run this block' : 'Longest run';
-        const sub = inBlock && inBlock.length ? when : ['last 12 weeks', when].filter(Boolean).join(' · ');
-        tiles.push({ key: 'longest', label, value: (0, exports.km1)(longest.totalKm), unit: 'km', km: longest.totalKm, sub, spoken: `${label}, ${(0, exports.km1)(longest.totalKm)} kilometres${when ? `, ${when}` : ''}` });
+        // The run's time and pace beside its day (pace in km: Text shows it per mile for a runner in miles).
+        const secs = longest.seconds && longest.seconds > 0 ? longest.seconds : null;
+        const time = secs ? (0, format_1.mmss)(secs) : longest.duration || null;
+        const pace = secs && longest.totalKm > 0 ? `${(0, format_1.mmss)(secs / longest.totalKm)}\u00a0/km` : null;
+        const sub = [inBlock && inBlock.length ? null : 'last 12 weeks', when, time, pace].filter(Boolean).join(' · ') || null;
+        const goal = longRun && longRun.km > 0 ? longRun : null;
+        const note = !goal ? null : longest.totalKm >= goal.km ? 'As long as your plan’s longest run'
+            : `Plan builds to ${(0, exports.km1)(goal.km)} km in week ${goal.week}`;
+        tiles.push({ key: 'longest', label, value: (0, exports.km1)(longest.totalKm), unit: 'km', km: longest.totalKm, sub,
+            runId: longest.id,
+            note: note ? { text: note, tone: 'text' } : null,
+            viz: goal ? { kind: 'goal', done: Math.min(1, longest.totalKm / goal.km) } : null,
+            spoken: `${label}, ${(0, exports.km1)(longest.totalKm)} kilometres${when ? `, ${when}` : ''}${time ? `, ${time}` : ''}${note ? `. ${note}` : ''}` });
     }
     const best = extras?.bestSession;
     if (best) {

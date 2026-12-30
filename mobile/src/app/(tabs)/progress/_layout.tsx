@@ -1,5 +1,6 @@
 // Progress's stack: the tab draws its own title, so no native header there. Goal confidence, and Strength's list,
-// histories and saved workouts, open from their cards as screens of their own.
+// histories and saved workouts, open from their cards as screens of their own,
+// and a run opens from the Longest run tile.
 import { Stack } from 'expo-router';
 
 import { useTheme } from '../../../theme/ThemeProvider';
@@ -21,6 +22,7 @@ export default function ProgressLayout() {
       <Stack.Screen name="exercises" options={{ title: '', headerBackTitle: 'Progress' }} />
       <Stack.Screen name="exercise" options={{ title: '', headerBackTitle: 'Back' }} />
       <Stack.Screen name="strength/[id]" options={{ title: '', headerBackTitle: 'Progress' }} />
+      <Stack.Screen name="run/[id]" options={{ title: '', headerBackTitle: 'Progress' }} />
     </Stack>
   );
 }

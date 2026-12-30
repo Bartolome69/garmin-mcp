@@ -95,6 +95,7 @@ export default function ProgressScreen() {
         openConfidence: () => router.push('/progress/confidence'),
         fitnessTab: (tab) => track('progress_seen', { action: 'fitness_tab', tab }),
         shareRecap: (message) => { Share.share({ message }).catch(() => {}); },
+        openRun: (id) => router.push({ pathname: '/progress/run/[id]', params: { id } }),
         askWeek: flags.coach_enabled ? () => router.push({ pathname: '/coach', params: { draft: 'This week\'s plan is a big step up on what I ran lately. Should I trim it? ', entry: 'plan' } }) : undefined,
         trim: async () => {
           const week = r.data?.plan ? trimWeek(r.data.plan.trends.load.weeks) : null;

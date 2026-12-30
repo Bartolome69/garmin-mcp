@@ -118,6 +118,18 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
       && JSON.stringify(seen.slice(1)) === '[{"action":"fitness_tab","tab":"quality"},{"action":"fitness_tab","tab":"long"}]', seen);
     check("nothing is wider than the phone", !(await wide(page)));
 
+    // The Longest run tile (Dec 30): the run's time and pace, a bar to the plan's longest long run, and a link to the run.
+    const longest = await text(page, "#pg-tile-longest");
+    const href = await page.getAttribute("#pg-tile-longest", "href");
+    check("the longest run says its time and pace, and how far the plan builds", /\d+:\d\d(:\d\d)? · \d:\d\d\s\/km/.test(longest)
+      && longest.includes(`Plan builds to ${FULL.plan.longRun.km} km in week ${FULL.plan.longRun.week}`) && await page.locator("#pg-tile-longest .pg-goal").count() === 1, longest);
+    check("and opens its run, which goes back to Progress", /^#\/run\/\d+\?from=progress$/.test(href || ""), href);
+    await page.click("#pg-tile-longest");
+    await page.waitForFunction(() => location.hash.startsWith("#/run/"));
+    check("with Progress still on", (await text(page, '#tabs a[aria-current="page"]')) === "Progress");
+    await page.goto("http://localhost/app/#/progress");
+    await page.waitForSelector("#pg-records");
+
     await page.click("#pg-goal");
     await page.waitForSelector(".confv1-how");
     check("its summary opens goal confidence, still under Progress", page.url().endsWith("#/confidence?from=progress") && (await text(page, '#tabs a[aria-current="page"]')) === "Progress");
