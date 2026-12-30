@@ -21,7 +21,8 @@ The credentials are checked by the provider's Connector before anything is
 stored. No adapter registered yet means Connect answers plainly that it isn't
 ready: nothing is stored, nothing is guessed about the provider's API.
 
-Events: provider_connected, provider_disconnected and provider_error, each with
+Events (the account's email goes on the person's PostHog profile when they connect, never on
+these): provider_connected, provider_disconnected and provider_error, each with
 the provider and, for errors, the kind; never the credentials.
 """
 
@@ -103,8 +104,8 @@ def you_rows(user_token: str | None) -> list[dict[str, Any]]:
     return rows
 
 
-def _track(event: str, user_token: str, properties: dict[str, Any]) -> None:
-    app_routes._track(event, {k: v for k, v in properties.items() if v is not None}, user_token)
+def _track(event: str, user_token: str, properties: dict[str, Any], email: str | None = None) -> None:
+    app_routes._track(event, {k: v for k, v in properties.items() if v is not None}, user_token, email=email)
 
 
 def provider_failed(user_token: str, provider: str, kind: str, words: str | None = None) -> None:
@@ -175,7 +176,8 @@ async def api_connect(request: Request) -> Response:
         return app_routes._json({"error": f"{l.label} didn't answer. Try again in a moment."}, 502)
     again = await store.store_async(store.provider_connection, user_token, l.name) is not None
     await store.store_async(store.save_provider_connection, user_token, l.name, auth, credentials, external_id)
-    _track("provider_connected", user_token, {"provider": l.name, "auth": auth, "reconnect": again or None})
+    _track("provider_connected", user_token, {"provider": l.name, "auth": auth, "reconnect": again or None},
+           email=await store.store_async(store.email_for, user_token))
     return app_routes._json({"provider": card(user_token, l), "message": f"Connected to {l.label}."})
 
 
@@ -286,7 +288,8 @@ async def oauth_callback(request: Request) -> Response:
     again = await store.store_async(store.provider_connection, who, l.name) is not None
     await store.store_async(store.save_provider_connection, who, l.name, "oauth", credentials, external_id)
     _forget(who, l.name)
-    _track("provider_connected", who, {"provider": l.name, "auth": "oauth", "reconnect": again or None})
+    _track("provider_connected", who, {"provider": l.name, "auth": "oauth", "reconnect": again or None},
+           email=await store.store_async(store.email_for, who))
     response = _back_to_you(f"Connected to {l.label}.")
     after = getattr(connector, "after_connect", None)
     if after is not None:

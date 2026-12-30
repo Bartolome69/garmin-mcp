@@ -3082,7 +3082,7 @@ APP_SCREENS = {"today", "session", "run", "plan", "progress", "crew", "you", "bu
 
 
 def _track(event: str, properties: Mapping[str, Any] | None = None, user_token: str | None = None,
-           visitor: str | None = None) -> None:
+           visitor: str | None = None, email: str | None = None) -> None:
     from . import analytics, official
 
     token = user_token or official.current()
@@ -3091,7 +3091,7 @@ def _track(event: str, properties: Mapping[str, Any] | None = None, user_token: 
         analytics.capture(event, None, dict(properties or {}))
         return
     analytics.capture(event, user.email_hash or token, {
-        "account": user.email_masked, **dict(properties or {})}, visitor=visitor)
+        "account": user.email_masked, **dict(properties or {})}, visitor=visitor, email=email)
 
 
 def _said_utm(request: Request, said: Mapping[str, Any], cookies: bool = True) -> dict[str, str]:

@@ -340,6 +340,11 @@ def flow_checks() -> None:
     connected = [e for e in posted("provider_connected") if SENT.index(e) >= before]
     check("provider_connected says oauth, carries no token",
           connected and connected[-1]["properties"].get("auth") == "oauth" and "tok-1" not in str(connected[-1]))
+    named = [e for e in SENT[before:] if e["event"] == "$identify"]
+    check("connecting from You sets the account's email on the profile, and not on the event",
+          [(e["distinct_id"], e["properties"].get("$set")) for e in named]
+          == [(connected[-1]["distinct_id"], {"email": store.email_for(bart_token)})]
+          and store.email_for(bart_token) not in str(connected), str(named))
     r = client.get(f"/app/connect/intervals/callback?code=good-code&state={state}")
     check("the same callback replayed is refused", "didn't start here" in said(r))
     check("the card reads Live", client.get("/app/api/providers", headers=bart).json()["providers"][0]["state"] == "live")

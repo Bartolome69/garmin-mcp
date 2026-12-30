@@ -216,6 +216,11 @@ def main() -> int:
     check("Claude's token is the new Suunto account's", access and subject_of(access) == who)
     check("the email is kept on the account", store.email_for(who) == "suunto-friend@example.com")
     connected = [e for e in base.posted("connector_connected") if e["properties"].get("login_route") == "suunto"]
+    named = [e for e in base.posted("$identify") if e["event"] == "$identify" and e["properties"].get("$set")]
+    check("one $identify sets the email on the profile the event belongs to; the event has no plain email",
+          len(named) == 1 and named[0]["properties"]["$set"] == {"email": "suunto-friend@example.com"}
+          and named[0]["distinct_id"] == connected[-1]["distinct_id"]
+          and "suunto-friend@example.com" not in json.dumps(connected), str(named))
     check("connector_connected says suunto, Claude, and carries no username",
           connected and connected[-1]["properties"].get("app") == "Claude"
           and base.USERNAME not in json.dumps(connected[-1]), str(connected[-1:]))
