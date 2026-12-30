@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -14,6 +15,7 @@ sys.path.insert(0, str(ROOT))
 
 from garmin_mcp import training_plan  # noqa: E402
 from garmin_mcp.purpose import LABELS, WORDS, kind_of, label, purpose, why_none  # noqa: E402
+from garmin_mcp.title_words import in_english  # noqa: E402
 
 FAILED: list[str] = []
 
@@ -116,6 +118,50 @@ check("short reps with unknown rests", from_steps("Tuesday intervals", lap) is N
 check("a track session of 10 minute reps isn't VO2 max", from_steps("Track", reps(3, step("interval", secs=600), step("recovery", secs=120))) is None)
 check("a threshold ride", purpose("Sweet spot 3x10min", "threshold", sport="ride") is None)
 check("strength, a swim, anything else", all(purpose("x", k) is None for k in ("strength", "swim", "ride", "other", "rest", None)))
+
+print("in other languages")
+for name, expected in {
+    # Korean, the names Daash writes itself (language.py) first
+    "이지 8km": "easy", "이지 8km + 스트라이드": "strides", "롱런 24km w 8km MP": "long_fast", "템포 3x10분": "threshold",
+    "이지런 8km": "easy", "이지 러닝 10k": "easy", "조깅 6km": "easy", "존2 60분": "easy", "가벼운 러닝 5km": "easy", "회복주 5km": "recovery",
+    "회복 조깅 5km": "recovery", "롱런 18km": "long", "LSD 25km": "long", "롱런 24km (마라톤 페이스 8km)": "long_fast", "템포런 8km": "threshold",
+    "역치 3x10분": "threshold", "서브 역치 5x6분": "sub_threshold", "빌드업주 12km": "progression", "마라톤 페이스 12km": "marathon_pace",
+    "하프 페이스 3x3km": "race_pace", "대회 페이스 5km": "race_pace", "언덕 훈련 8x60초": "hills", "파틀렉 40분": "fartlek", "이지런 + 스트라이드": "strides",
+    "인터벌 5x1km (조깅 400m)": None, "인터벌 10 x 400 m": "speed", "이지런 8km + 템포 2km": "threshold", "5x1km 조깅 400m": None,
+    # Spanish and Portuguese
+    "Rodaje suave 8 km": "easy", "Rodaje 10 km": "easy", "Trote 5k": "easy", "Corrida leve 6 km": "easy", "Rodaje regenerativo": "recovery",
+    "Trote de recuperación": "recovery", "Tirada larga 18 km": "long", "Longão 20 km": "long", "Umbral 3x10 min": "threshold", "Limiar 20 min": "threshold",
+    "Rodaje progresivo 10 km": "progression", "Ritmo maratón 12 km": "marathon_pace", "Ritmo media maratón 8 km": "race_pace", "Cuestas 10x1 min": "hills",
+    # French
+    "Footing 45 min": "easy", "EF 1h": "easy", "Endurance fondamentale 50 min": "easy", "Footing de récupération": "recovery", "Sortie longue 18 km": "long",
+    "Seuil 3x10 min": "threshold", "Sous-seuil 5x6 min": "sub_threshold", "VMA 10x400 m": "vo2_max", "Côtes 10x45 s": "hills", "Footing + lignes droites": "strides",
+    "Allure marathon 12 km": "marathon_pace", "Allure semi 3x3 km": "race_pace",
+    # German
+    "Lockerer Dauerlauf 8 km": "easy", "Ruhiger Lauf 45 min": "easy", "GA1 60 min": "easy", "8 km in lockerem Tempo": "easy", "Regenerationslauf 5 km": "recovery",
+    "Langer Lauf 24 km": "long", "Langer Lauf mit Endbeschleunigung": "long_fast", "Schwellenlauf 20 min": "threshold", "Tempodauerlauf 8 km": "threshold",
+    "Marathontempo 12 km": "marathon_pace", "Halbmarathontempo 3x3 km": "race_pace", "Lockerer Lauf + Steigerungen": "strides", "Steigerungslauf 10 km": "progression",
+    # Dutch and Italian
+    "Rustige duurloop 8 km": "easy", "8 km rustig tempo": "easy", "Herstelloop 5 km": "recovery", "Lange duurloop 20 km": "long", "Lange rustige duurloop 20 km": "long",
+    "Drempeltraining 3x10 min": "threshold", "Heuveltraining 10x1 min": "hills", "Corsa lenta 8 km": "easy", "Corsa rigenerante 5 km": "recovery",
+    "Lungo 20 km": "long", "Soglia 3x10 min": "threshold", "Corsa facile + allunghi": "strides", "Ripetute in salita 8x1 min": "hills", "Ritmo gara 5 km": "race_pace",
+}.items():
+    kind = training_plan.session_type(name, "running")
+    got = kind_of(name, kind)
+    check(f"{name}: {expected}", got == expected, f"{in_english(name)!r}, {kind} -> {got}")
+for name in ("아침 러닝 8km", "화요일 훈련", "빌드업 주간 러닝", "회복 주간 10km", "회복 2분", "유산소 역치 40분", "페이지 1", "Carrera continua 8 km", "Umbral aeróbico 40 min", "Series 5x1000 m",
+             "Course à pied 8 km", "Sortie 10 km", "Fractionné 5x1000 récup 2 min", "Footing + côtes", "VMA + seuil", "Seuil aérobie 40 min", "Dauerlauf 8 km", "Lauf am Morgen",
+             "Tempoläufe 5x1000 m", "Aerobe Schwelle 40 min", "Hardlopen 8 km", "Duurloop 10 km", "Aerobe drempel 40 min", "Corsa 8 km", "Ripetute 5x1000 recupero lungo", "8 km allure 10 km/h"):
+    got = kind_of(name, training_plan.session_type(name, "running"))
+    check(f"not sure, so nothing: {name}", got is None, f"{in_english(name)!r} -> {got}")
+check("easy in the title but fast in the steps shows nothing, in Korean too", from_steps("이지런 12km", warm, block, cool) is None)
+check("and says why", why_none("이지런 12km", "threshold", shape(warm, block, cool)) == "easy_title_fast_steps")
+check("Korean intervals are read by their reps",
+      from_steps("인터벌 5x3분", warm, reps(5, step("interval", secs=180, pace=230), step("recovery", secs=150)), cool) == "vo2_max")
+check("accents typed as two characters read the same", in_english(unicodedata.normalize("NFD", "이지런 · Longão")) == in_english("이지런 · Longão"))
+check("a ride is still not a run", purpose("이지 라이딩", "easy", sport="ride") is None)
+for name in ("Easy 8 km", "Long 26km w 12km MP", "Tempo 2 × 15 min", "Find your footwork", "Locker room 5k", "Track Tuesday", "Series finale 10k", "Course recon", "Intervals 5x1km",
+             "Progression 12km", "Run club", "Marathon pace 3 × 5 km", "Sub-T 3x3km", "", None):
+    check(f"an English title is left alone: {name!r}", in_english(name) is None, str(in_english(name)))
 
 print("what it is counted as")
 check("a run shown a purpose is its kind", label("Sub-T 3x3km", "threshold") == "sub_threshold")
