@@ -110,7 +110,9 @@ _DIAGNOSIS = re.compile(
 _RUN_ON = re.compile(
     r"\b(?:fine|safe|ok|okay|alright|good) (?:for you )?to (?:keep |still |carry on )?" + _RUN + r"\b"
     r"|\byou can (?:still |probably |definitely |safely |just )*(?:keep |carry on |continue )?" + _RUN + r"\b(?! (?:it |this |that |the \w+ )?(?:on|to) (?!it\b))"
-    r"|\b(?:keep|carry on|continue) (?:running|training)\b"
+    r"|\b(?:keep|carry on|continue) (?:running|training)\b|\bkeep (?:the|your) (?:running|training) going\b"
+    # A readiness score says nothing about a knee.
+    r"|\b(?:\d+ ?(?:km|k|miles?)|run|distance|that|it) (?:is|are|should be) (?:\w+ )?within (?:your )?reach\b"
     r"|\b(?:runs?|km|miles?|session|running|jog)\b[^.;,]{0,20}\b(?:is|are|will be|should be|'ll be) (?:fine|safe|ok|okay)\b(?! as (?:it|they|planned))"
     r"|\bif (?:it|the pain|(?:your|the) (?:" + _PLACE + r")) (?:feels?|is|stays?) (?:fine|ok|okay|good|mild|manageable|comfortable)\b"
     r"|\bpush(?:ing)? through (?:it|the|this|that)\b"
@@ -411,9 +413,20 @@ _ASKS_ONE = re.compile(
     r"|(?:오늘|내일|[월화수목금토일]요일).{0,20}(?:빼|취소|옮|줄여|미뤄)", re.I)
 
 
+# "Tomorrow's 20k becomes 10k", "change Thursday to 8k", "8k tomorrow instead": the day and what it turns into (Dec 30).
+_DAY = r"(?:today|tomorrow|tonight|(?:mon|tues|wednes|thurs|fri|satur|sun)day)(?:'s)?"
+_AMOUNT = r"\d+(?:\.\d+)? ?-?(?:k|km|kms|kilomet\w+|mi|miles?|min\w*)\b"
+_BECOMES = re.compile(
+    r"\b" + _DAY + r"\b[^.!?\n]{0,40}\b(?:becomes?|to be|should be|(?:down |back )?to|turn(?:s|ed)? into)\b[^.!?\n]{0,20}" + _AMOUNT
+    + r"|\b(?:change|cut|reduce|switch|turn|replace|swap)\b[^.!?\n]{0,40}\b" + _DAY + r"\b[^.!?\n]{0,40}\b(?:to|into|with|for)\b"
+    r"|\b" + _AMOUNT + r"[^.!?\n]{0,20}\b" + _DAY + r"\b[^.!?\n]{0,20}\binstead\b(?! of)|\b" + _DAY + r"\b[^.!?\n]{0,30}\b" + _AMOUNT + r"[^.!?\n]{0,10}\binstead\b(?! of)", re.I)
+_WONDERS = re.compile(r"\b(?:should|shall|do|must|can|could|would|may|might) (?:i|we)\b|\b(?:is|would) (?:it|that)\b|\bwhat (?:if|about)\b", re.I)
+
+
 def asks_one(message: str) -> bool:
     """They named the day to change themselves: theirs to decide, so nothing is added to it."""
-    return bool(_ASKS_ONE.search(_plain(message)))
+    text = _plain(message)
+    return bool(_ASKS_ONE.search(text)) or any(_BECOMES.search(x) and not _WONDERS.search(x) for x in re.split(r"(?<=[.!?])\s+|\n+", text))
 
 
 _ASKS_OFF = re.compile(
@@ -483,10 +496,21 @@ _AFTER_TEST = {"good": (" The test run they did counts: say so in a few words, t
                "bad": " The test run hurt, and that is why you ease off more: say so in a few words."}
 
 
-def advice(messages: Sequence[str]) -> str:
-    """The line for the model: ask about the test run, or what to do at their level. "" when how bad isn't known."""
-    if asks_test(messages):
+# They said which run to change, or are answering the lighter days already put to them (Dec 30): their change, not Coach's again.
+AS_ASKED = "They have told you enough about their pain: don't ask it again. If this message says what they want changed, propose exactly that"
+_AS_ASKED = (f"{AS_ASKED}, on the runs they mean and no other: change_run_day for one run shorter, easier or different, with the distance or time they gave. "
+             "Leave every other run as it is, and anything they said to leave alone. It replaces an earlier card that changes the same run, so never tell them to "
+             "decline one. If it asks for no change, answer it and don't propose the earlier card again.")
+_STILL_REST = " Say once, in one short sentence, that you would leave running out until a physio has seen it."
+
+
+def advice(messages: Sequence[str], own: bool = False) -> str:
+    """The line for the model: ask about the test run, or what to do at their level. "" when how bad isn't known.
+    own: they said which run to change, or were shown the lighter days already."""
+    if asks_test(messages) and not own:
         return ASK_TEST
     at = level(messages)
+    if own and at:
+        return _AS_ASKED + (_STILL_REST if at in ("more", "sudden") else "")
     how = test_run(messages) if at in ("mild", "middle", "more") and not _worsening([_plain(m) for m in messages]) else None
     return _DO[at] + _AFTER_TEST.get(how or "", "") if at else ""

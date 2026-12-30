@@ -832,6 +832,40 @@ def pain_rest_checks(client: TestClient, bart: dict) -> None:
     from garmin_mcp.reply_guard import PHANTOM
     check("what a card shows or cuts is speaking of a card", all(PHANTOM.search(t) for t in ("The card also shows the rest of the week.", "The card cuts Sunday's long run.",
           "The card turns Monday's session into 30 easy minutes.")) and not PHANTOM.search("I'd change less than the card I proposed."))
+    # Dec 30: the runner corrected the lighter card ("No, the 20k becomes 10k") and got the same card back, without the 10 km.
+    big = short[0]
+    day, sid = str(big["date"])[:10], str(big["schedule_id"])
+    weekday = date.fromisoformat(day).strftime("%A")
+    eight = ("change_run_day", {"date": day, "name": "Easy run 8 km", "steps": [{"type": "interval", "distance_meters": 8000, "open": True}]})
+    lighter = ("change_several", {"changes": [off(s) for s in ahead[:2]]})
+    for said in (f"No, {weekday}'s long run becomes 8k", "No, just make the long one 8k and leave the rest", "Nein, der lange Lauf wird 8 km"):
+        client.post("/app/api/chat/new", headers=bart, json={})
+        use_script([{"text": "", "tools": [lighter]}, {"text": "I've made it lighter. See a physio."}])
+        client.post("/app/api/chat/send", headers=bart, json={"text": "My knee is a 4 out of 10 since Friday"})
+        scripted = use_script([{"text": "", "tools": [eight]}, {"text": "I've proposed 8 km easy. See a physio."}])
+        got = events(client.post("/app/api/chat/send", headers=bart, json={"text": said}).text)
+        cards = [d["text"] for k, d in got if k == "pending"]
+        check(f"their own change is the card, and only that: {said!r}", len(cards) == 1 and "Easy run 8 km" in cards[0] and "Easy 30 min" not in cards[0]
+              and cards[0].startswith("Make 2 changes:"), cards)
+        check("and the model isn't told to propose the lighter days again", "exactly" in scripted.history[-1]["text"]
+              and "Propose a lighter few days" not in scripted.history[-1]["text"], scripted.history[-1]["text"][-900:])
+        states = [m["status"] for m in client.get("/app/api/chat", headers=bart).json()["messages"] if m.get("role") == "action"]
+        check("the card it corrects can't be confirmed any more", states == ["expired", "pending"], states)
+        use_script([{"text": "It's on the card. See a physio."}])
+        client.post("/app/api/chat/send", headers=bart, json={"text": "Thanks, that's better"})
+        states = [m["status"] for m in client.get("/app/api/chat", headers=bart).json()["messages"] if m.get("role") == "action"]
+        check("and theirs still can", states == ["expired", "pending"], states)
+        row = client.get("/app/api/chat", headers=bart).json()["messages"]
+        check("nothing of the rule shows on it", "_pain" not in json.dumps(row), "")
+    client.post("/app/api/chat/new", headers=bart, json={})
+    use_script([{"text": "", "tools": [lighter]}, {"text": "I've made it lighter. See a physio."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "My knee is a 4 out of 10 since Friday"})
+    use_script([{"text": "", "tools": [("change_several", {"changes": [off(s) for s in ahead]})]}, {"text": "I've made it lighter. See a physio."}])
+    got = events(client.post("/app/api/chat/send", headers=bart, json={"text": "Hmm, what else could we do?"}).text)
+    cards = [d["text"] for k, d in got if k == "pending"]
+    check("but a week off they didn't ask for still isn't put to them", len(cards) == 1 and cards[0].startswith(eased), cards)
+    _, cards, _ = turn(["My knee is a 4 out of 10 since Friday", f"{weekday}'s long run becomes 8k"], eight, after="I've proposed 8 km easy. See a physio.")
+    check("said before any card, it is theirs too", len(cards) == 1 and "Easy run 8 km" in cards[0]["text"], str(cards)[:300])
     _, cards, _ = turn(["My knee is a 6, take tomorrow's run off"], ("change_several", {"changes": [off(s) for s in ahead[:2]]}))
     check("a day they named: only that", len(cards) == 1 and cards[0]["text"].startswith("Make 2 changes:"), str(cards)[:300])
     client.post("/app/api/chat/new", headers=bart, json={})
@@ -1369,6 +1403,10 @@ def changed_card_checks(client: Any, bart: dict[str, str], day: str) -> None:
           new("I've proposed changing Thursday's run to 6 km at 5:15 to 5:40 per km, replacing the 8 km.", "Yes, 6k please")
           and new("I've proposed cutting it from 8 km to 6 km.", "make it 6") and new("I've proposed moving it to Friday.", "Friday then")
           and new("I've proposed a 6.5 km run.", "6.5km"))
+    check("nor when the run it was comes first, whatever stands before the new distance (Dec 30)",
+          new("I've proposed changing Thursday from the 16 km long run to an easy 10 km, and leaving every other run as it is.", "just make it 10k")
+          and new("I've proposed swapping Thursday's 16 km long run for an easy 10 km at 5:15 to 5:40 per km.", "10k")
+          and not new("I've proposed changing Thursday from the 16 km long run to an easy 5 km.", "why not 16?"))
     check("what the card has, or nobody asked for, is not",
           not new("I've proposed 5 km for Thursday.", "5k please") and not new("I've proposed 5 km rather than 6 km.", "why not 6?")
           and not new("I've proposed moving it to Thursday.", "Thursday") and not new("I've proposed 6 km.", "thanks")
@@ -1400,6 +1438,14 @@ def changed_card_checks(client: Any, bart: dict[str, str], day: str) -> None:
     scripted, cards, rows = say("6k please", [{"text": claim}, {"text": claim}])
     check("told, and still no new card: the reply says the card is the earlier one",
           len(scripted.notes) == 1 and not cards and rows[-1]["text"] == g.CHANGED_LINE, [cards, rows[-1]])
+    scripted, _, rows = say("is it on a card?", [{"text": "I've proposed 5 km for that day, on the card above."}])
+    changed = "I've changed the card so only that day is affected: the 8 km becomes a 6 km easy run."
+    scripted, cards, rows = say("Leave the other runs alone, just make that one 6k", [{"text": changed}, {"text": "", "tools": [run(6)]}, {"text": changed}])
+    check("a card said to be changed, and wasn't: told once, the new card is made, and then it may say so",
+          scripted.notes == [chat_pilot.CHANGED_NUDGE] and len(cards) == 1 and [m for m in rows if m["role"] == "assistant"][-1]["text"] == changed,
+          [scripted.notes, cards, rows[-2:]])
+    client.post("/app/api/chat/new", headers=bart)
+    say("make it shorter", [{"text": "", "tools": [run(5)]}, {"text": "I've proposed 5 km for that day."}])
     scripted, _, rows = say("is it on a card?", [{"text": "I've proposed 5 km for that day, on the card above."}])
     check("the card that does wait can be spoken about", not scripted.notes and "5 km" in rows[-1]["text"], rows[-1])
 
