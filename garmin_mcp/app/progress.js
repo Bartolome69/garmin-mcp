@@ -80,7 +80,7 @@ function confidence(a) {
     ? `<span class="conf-score"><span class="conf-band ${esc(a.band || "")}">${esc(a.band_said || a.headline || "")}</span>${a.score_said ? `<span class="meta">Readiness <span class="conf-n">${esc(a.score_said)}</span> of 100</span>` : ""}</span>
       ${e || goal ? `<div class="pg-figs two">${e ? cell("Estimate now", e.said) : ""}${goal ? cell("Your goal", goal) : ""}</div>` : ""}
       ${a.gap ? `<span class="pg-body">${esc(a.gap.line)}</span>` : ""}`
-    : `${a.state === "ok" && a.score_said ? `<span class="confv1-score"><span class="confv1-n">${esc(a.score_said)}</span><span class="confv1-band ${esc(a.band || "")}">${esc(a.band_said || "")}</span></span>`
+    : `${a.state === "ok" && a.score_said ? `<span class="confv1-score"><span class="confv1-n">${esc(a.score_said)}<span class="conf-of"> of 100</span></span><span class="confv1-band ${esc(a.band || "")}">${esc(a.band_said || "")}</span></span>`
       : a.band_said || a.headline ? `<span class="confv1-band">${esc(a.band_said || a.headline)}</span>` : ""}
       ${e && e.said ? `<span class="pg-body">Daash estimate ${esc(e.said)}${e.range_said ? ` (${esc(e.range_said)})` : ""}</span>` : ""}
       ${a.honest ? `<span class="meta">${esc(a.honest)}</span>` : ""}`;

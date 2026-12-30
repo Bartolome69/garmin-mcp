@@ -152,7 +152,7 @@ const contrast = () => {
       const got = await v.page.evaluate(() => ({ text: document.getElementById("screen").textContent.replace(/\s+/g, " "), h1: document.querySelector("h1").textContent,
         wide: document.documentElement.scrollWidth <= innerWidth, fresh: !!document.querySelector("#conf-target, #conf-feel, #conf-change, .conf-trend, .conf-bar"),
         score: getComputedStyle(document.querySelector(".confv1-n")).fontSize, dots: document.querySelectorAll(".confv1-dot").length }));
-      const lost = [SAID_V1.headline, SAID_V1.honest, SAID_V1.estimate.range_said, SAID_V1.next_step, SAID_V1.set_target, SAID_V1.how, ...SAID_V1.factors.map((x) => x.line)].filter((x) => !got.text.includes(x));
+      const lost = [`${SAID_V1.score_said} of 100`, SAID_V1.headline, SAID_V1.honest, SAID_V1.estimate.range_said, SAID_V1.next_step, SAID_V1.set_target, SAID_V1.how, ...SAID_V1.factors.map((x) => x.line)].filter((x) => !got.text.includes(x));
       check(`${theme}: the screen is the one they had`, !lost.length && got.h1 === SAID_V1.headline && got.score === "44px" && got.dots === SAID_V1.factors.length, lost[0] || JSON.stringify(got));
       check(`${theme}: with nothing of the new one, and no errors`, !got.fresh && got.wide && !/undefined|null|NaN/.test(got.text) && !v.errors.length, v.errors[0]);
       if (SHOTS) await v.page.screenshot({ path: path.join(SHOTS, `v1-${theme}.png`), fullPage: true });
