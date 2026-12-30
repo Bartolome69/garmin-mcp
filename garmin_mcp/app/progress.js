@@ -243,7 +243,7 @@ const CHARTS = {
     return frame(w, top + h, segments + (p.current > 0 ? rect(Math.max(0, Math.min(w - 2, (p.current - 0.5) * slot - 1)), 0, 2, 14, "pg-done", 0) : ""));
   },
   volume(w, { volume: v }) {
-    const H0 = 170, lane = 24, base = H0 - 22, left = 26, per = C.perUnit();
+    const H0 = 170, lane = 24, shade = 6, base = H0 - 22, left = 26, per = C.perUnit();
     const max = Math.max(...v.weeks.map((x) => (x.current ? Math.max(x.done, x.planned || 0) : x.done)), v.build || 0, 1) / per, top = C.chartTop(max);
     const yu = (n) => base - (n / top) * (base - lane - 4), y = (km) => yu(km / per);
     const slot = (w - left) / v.weeks.length, bar = Math.min(26, slot * 0.68), cx = (i) => left + i * slot + slot / 2, last = v.weeks.length - 1;
@@ -257,7 +257,9 @@ const CHARTS = {
       const drawn = x.current && x.planned != null
         ? hollow(bx, y(x.planned), bar, base - y(x.planned), `pg-dash ${big ? "warn" : ""}`) + text(cx(i), y(x.planned) - 6, C.km1(C.distance(x.planned)), "middle", big ? "warn" : "")
         : x.done > 0 ? rect(bx, y(x.done), bar, base - y(x.done), x.current ? "pg-now" : "pg-done") : "";
-      return `<g ${any && !on ? 'opacity="0.35"' : ""}>${on ? rect(left + i * slot + 1, lane, slot - 2, base - lane, "pg-band", 0) : ""}${drawn}</g>`;
+      // The picked week's km run, on top of its bar (this week's planned bar keeps its planned km), inside the chart's edge.
+      const km = on && !(x.current && x.planned != null) ? text(Math.min(cx(i), w - 14), y(x.done) - 6, C.km1(C.distance(x.done)), "middle", "pg-picked") : "";
+      return `<g ${any && !on ? 'opacity="0.35"' : ""}>${on ? rect(left + i * slot + 1, shade, slot - 2, base - shade, "pg-band", 0) : ""}${drawn}${km}</g>`;
     }).join("");
     const ends = v.weeks[last].current;
     out += C.volumeTicks(v.weeks).filter((i) => !(ends && i !== last && last - i < 4))

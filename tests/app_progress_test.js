@@ -104,6 +104,11 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     const bars = page.locator('.pg-chart[data-chart="volume"]');
     await bars.click({ position: { x: (await bars.boundingBox()).width / 2, y: 60 } });
     check("a tapped week says its km", /^Week of \d+ \w+ · [\d.]+ km run/.test(await text(page, "#pg-volume-read")), await text(page, "#pg-volume-read"));
+    check("and shows it on top of its bar", (await text(page, "#pg-volume-read")).includes(` ${await page.textContent("#pg-volume .pg-picked")} km run`), await text(page, "#pg-volume-read"));
+    if (SHOTS) await page.locator("#pg-volume").screenshot({ path: path.join(SHOTS, "bar-km-phone.png") });
+    const wide1 = (await bars.boundingBox()).width;
+    await bars.click({ position: { x: wide1 - 5, y: 60 } });
+    check("this week keeps its planned km on top, not a second number", await page.locator("#pg-volume .pg-picked").count() === 0 && (await text(page, "#pg-volume-read")).startsWith("This week"), await text(page, "#pg-volume-read"));
     await page.click('[data-pg="recap"]');
     check("the month's recap opens", (await text(page, "#pg-recap-text")) === "202 km in 20 runs, longest 17 km. 49 km more than October.", await text(page, "#pg-recap-text"));
 
@@ -147,6 +152,9 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     const said = await text(page, "#screen");
     check("miles: tiles, volume, records and headlines turn, and no km is left", said.includes("10.6 mi") && /s\/mi quicker/.test(said) && !/\d ?km\b|\/km\b/.test(said), said.match(/.{0,30}(\d ?km\b|\/km\b).{0,20}/));
     check("miles: the chart says so too", /^Weekly miles, /.test(await page.getAttribute('[data-chart="volume"]', "aria-label")));
+    const bars = page.locator('.pg-chart[data-chart="volume"]');
+    await bars.click({ position: { x: (await bars.boundingBox()).width / 2, y: 60 } });
+    check("miles: so does the number on a tapped bar", (await text(page, "#pg-volume-read")).includes(` ${await page.textContent("#pg-volume .pg-picked")} mi run`), await text(page, "#pg-volume-read"));
     await ctx.close();
   }
 
