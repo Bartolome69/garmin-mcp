@@ -4,6 +4,13 @@ import { act, cleanup, fireEvent, renderRouter, screen, waitFor } from 'expo-rou
 import { router, Slot } from 'expo-router';
 import type { ComponentType } from 'react';
 
+// You with no goal race, as the server sends it to an account the builder is on for.
+let mockNoRace: { canBuild?: boolean } | null = null;
+jest.mock('./features/connections/source', () => {
+  const real = jest.requireActual('./features/connections/source') as typeof import('./features/connections/source');
+  return { ...real, fetchConnections: async () => { const vm = await real.fetchConnections(); return mockNoRace ? { ...vm, goalRace: null, ...mockNoRace } : vm; } };
+});
+
 import { ApiError } from './api/errors';
 import { DbContext } from './db/DbContext';
 import { kv } from './db/kv';
@@ -357,5 +364,22 @@ describe('when it goes wrong', () => {
     const again = await screen.findByText(/try again/i);
     await fireEvent.press(again);
     expect(await screen.findByTestId('build-1')).toBeTruthy();
+  });
+});
+
+describe('from You, with no goal race', () => {
+  afterEach(() => { mockNoRace = null; });
+  it('Set one opens the builder where it is on, and the Coach’s box where it isn’t', async () => {
+    mockNoRace = { canBuild: true };
+    serve();
+    await open('/you');
+    await fireEvent.press(await screen.findByLabelText('No goal race, Set one'));
+    await screen.findByTestId('build-1');
+    expect(screen).toHavePathname('/build');
+    await cleanup();
+    mockNoRace = {};
+    await open('/you');
+    await fireEvent.press(await screen.findByLabelText('No goal race, Set one'));
+    expect(await screen.findByDisplayValue('Help me set a goal race and build a plan to it.')).toBeTruthy();
   });
 });

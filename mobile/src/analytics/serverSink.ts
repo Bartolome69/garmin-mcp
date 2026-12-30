@@ -33,7 +33,7 @@ export const RUN_PURPOSES = [
 const YES_NO = ['yes', 'no'] as const;
 const BUILD_STEPS = ['1', '2', '2c', '3', '4', '5', '6', '7', 'hurt'] as const;
 /** Where the builder is opened from: a part of the server's BUILD_FROM (garmin_mcp/app.py). */
-const BUILD_FROM = ['today', 'plan', 'change', 'coach', 'race', 'direct'] as const;
+const BUILD_FROM = ['today', 'plan', 'change', 'coach', 'race', 'you', 'confidence', 'direct'] as const;
 const DISTANCES = ['5k', '10k', 'half', 'marathon', 'ultra', 'other'] as const;
 // What an event may say besides: sent when it is a known word, left out when it isn't.
 const EXTRA: Partial<Record<EventName, Record<string, Rule>>> = {

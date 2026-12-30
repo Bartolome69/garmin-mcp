@@ -3151,6 +3151,8 @@ async def connections_payload(today: date) -> dict[str, Any]:
             log.info("You's %s not read (%s)", key, type(value).__name__)
         elif value is not None or key == "goalRace":   # null: no goal race, so You offers to set one
             view[key] = value
+    if app_mod.builds_here():
+        view["canBuild"] = True   # Dec 30: Set one opens the plan builder
     return view
 
 

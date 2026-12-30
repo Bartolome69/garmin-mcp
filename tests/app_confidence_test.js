@@ -101,6 +101,21 @@ const contrast = () => {
       await p.ctx.close();
     }
 
+    console.log("no goal race");
+    for (const [name, d] of [["new", Object.values(SAID).find((x) => x.state === "no_goal")],
+      ["old", { ...SAID_V1, state: "no_goal", race: null, estimate: null, garmin: null, factors: [], set_target: null, band: "no_goal", band_said: "No goal race",
+        headline: "Add a goal race to your plan to see how training supports it.", next_step: "Set a goal race on your plan. A target time is optional." }]]) {
+      let q = await open(browser, d);
+      check(`${name}: no way to the builder unless the server says so`, !(await q.page.$("#conf-build")));
+      await q.ctx.close();
+      q = await open(browser, { ...d, build: true });
+      check(`${name}: Build a plan is under what to do next`, (await q.page.getAttribute("#conf-build", "href")) === "#/build?from=confidence"
+        && await q.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      if (SHOTS) await q.page.screenshot({ path: path.join(SHOTS, `no-goal-${name}.png`) });
+      check(`${name}: no page errors`, !q.errors.length, q.errors.join("; "));
+      await q.ctx.close();
+    }
+
     console.log("changing the goal");
     const p = await open(browser, SAID["marathon-330"], { target: (body, r) => body.target === "soon"
       ? r.fulfill({ status: 400, json: { error: "Write the target as a finish time like 1:21." } })

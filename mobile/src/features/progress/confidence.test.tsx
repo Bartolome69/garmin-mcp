@@ -26,6 +26,19 @@ describe('goal confidence', () => {
     expect(text).not.toMatch(/undefined|% chance|NaN/);
   });
 
+  it('no goal race: Build a plan, only when the server says the builder is on', async () => {
+    const none = Object.values(SAID).find((d) => d.state === 'no_goal')!;
+    for (const View of [ConfidenceView, ConfidenceViewV1]) {
+      const onBuild = jest.fn();
+      const { rerender, unmount } = await render(<ThemeProvider><View answer={none} onBuild={onBuild} /></ThemeProvider>);
+      expect(screen.queryByText('Build a plan')).toBeNull();
+      await rerender(<ThemeProvider><View answer={{ ...none, build: true }} onBuild={onBuild} /></ThemeProvider>);
+      await fireEvent.press(screen.getByText('Build a plan'));
+      expect(onBuild).toHaveBeenCalledTimes(1);
+      await unmount();
+    }
+  });
+
   it('thin data shows no score and says missing days are not poor training', async () => {
     await draw(SAID.sparse);
     expect(screen.queryByTestId('confidence-score')).toBeNull();

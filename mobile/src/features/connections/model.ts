@@ -58,6 +58,8 @@ export type ConnectionsVM = {
   training?: TrainingSettings | null;
   /** null: no goal race. Absent (an older server, or the plan couldn't be read): You has no Goal race row. */
   goalRace?: GoalRace | null;
+  /** The plan builder is on for this account: with no goal race, Set one opens it. */
+  canBuild?: boolean;
 };
 
 /** The phone's health store has the phone's name for it. */

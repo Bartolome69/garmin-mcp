@@ -154,6 +154,7 @@ describe('what is counted', () => {
       .toEqual({ name: 'build_action', properties: { action: 'start', step: '3', weeks: 5 } });
     expect(serverPayload('build_step', { step: '7', from: 'plan', replace: 'no', days: 4, style: 'balanced', amount: 'build', dist: 'half', goal: '1:48', avg_km: 32 }))
       .toEqual({ name: 'build_step', properties: { step: '7', from: 'plan', replace: 'no', days: 4, style: 'balanced', amount: 'build', dist: 'half' } });
+    for (const from of ['you', 'confidence']) expect(serverPayload('build_opened', { from, step: '1', resumed: 'no', replace: 'no', typed: 'no' })?.properties?.from).toBe(from);
     expect(serverPayload('build_opened', { from: 'somewhere', step: '1', resumed: 'no', replace: 'no', typed: 'no' })).toBeNull();
     expect(serverPayload('build_action', { action: 'start', step: '3', weeks: 400 })).toEqual({ name: 'build_action', properties: { action: 'start', step: '3' } });
   });
