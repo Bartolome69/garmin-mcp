@@ -2842,6 +2842,7 @@ class Turn:
         self.guard = reply_guard.StreamGuard(lambda: frozenset(self.proposed_tools))
         # The change cards from before that still wait for Confirm.
         self.waiting_cards: list[Mapping[str, Any]] = []
+        self.cards: list[Mapping[str, Any]] = []   # this reply's own, until its words are out (_card_later)
         self.trimmer: coach_repeats.Trimmer | None = None
         # The language the reply is held to while its first words are read (on_text), those words, and whether they were in another.
         self.tongue = tongue_of(text)
@@ -2866,7 +2867,19 @@ class Turn:
         self.cache_read += call.cache_read
         self.cache_write += call.cache_write
 
+    def _card_later(self, data: Mapping[str, Any]) -> None:
+        """A change card, sent once the reply's words are out (Dec 30). It went out as it was made, before them: the words
+        then landed above it and pushed it down the screen while it was being read."""
+        self.cards.append(data)
+
+    def _send_cards(self) -> None:
+        for data in self.cards:
+            self.queue.put_nowait(_sse("pending", data))
+        self.cards = []
+
     async def emit(self, event: str, data: Mapping[str, Any]) -> None:
+        if event in ("done", "error"):
+            self._send_cards()
         await self.queue.put(_sse(event, data))
 
     def _put(self, text: str) -> None:
@@ -3062,6 +3075,7 @@ class Turn:
             self.close(self._cut())
             await self.emit("error", {"code": "internal", "message": ERRORS["internal"], "usage": self.usage})
         finally:
+            self._send_cards()
             self.queue.put_nowait(None)
 
     async def _run(self) -> None:
@@ -3719,7 +3733,8 @@ class Turn:
             if r.get("tool") not in RESTS or not ids or not coach_pain.out_of_date(self.pain, ids, sessions, _today()):
                 kept.append(r)
             elif coach_pain.test_run(self.pain_said) in ("good", "bad"):
-                await store.store_async(store.chat_claim_action, r["id"], self.person, "expired")
+                if await store.store_async(store.chat_claim_action, r["id"], self.person, "expired"):
+                    await self.emit("retired", {"id": r["id"]})
         self.waiting_cards = kept
         self.guard.pending = bool(kept)
         self.guard.card = "\n".join(str(r.get("content") or "") for r in kept)
@@ -3731,7 +3746,8 @@ class Turn:
         for r in self.waiting_cards:
             args = r.get("args") or {}
             if any(str(s.get("schedule_id")) in ids for s in [args, *(args.get("steps") or [])] if isinstance(s, Mapping)):
-                await store.store_async(store.chat_claim_action, r["id"], self.person, "expired")
+                if await store.store_async(store.chat_claim_action, r["id"], self.person, "expired"):
+                    await self.emit("retired", {"id": r["id"]})   # its Confirm goes from the screen at once
 
     async def _run_read(self, details: Any, activity_id: Any, plan: Any) -> str:
         """What the run review works out by rule, put under a run the model looked up itself (Dec 22): the work reps
@@ -3773,7 +3789,7 @@ class Turn:
             action_id = await store.store_async(store.chat_add, thread, self.person, "action", "pending", summary, tool=name, args=args)
             _track("chat_tool_called", {"tool": name, "ok": True, "proposed": True})
             self.proposed_tools.add(name)
-            await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending"})
+            self._card_later({"id": action_id, "tool": name, "text": summary, "status": "pending"})
             return tid, json.dumps({"status": "proposed", "summary": summary,
                                     "note": "Nothing is saved yet. The runner sees this on a card and taps Save or "
                                             "Not now. Say in one short sentence what you proposed. No reason unless they asked for one, and nothing you said before calling this. The card says the rest."}), False
@@ -3831,7 +3847,7 @@ class Turn:
         action_id = await store.store_async(store.chat_add, thread, self.person, "action", "pending", summary, tool=name, args=args)
         _track("chat_tool_called", {"tool": name, "ok": True, "proposed": True})
         self.proposed_tools.add(name)
-        await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending", **card})
+        self._card_later({"id": action_id, "tool": name, "text": summary, "status": "pending", **card})
         return tid, json.dumps({"status": "proposed", "summary": summary,
                                 "note": "Nothing has changed yet. The runner sees this on a card and taps Confirm or "
                                         "Decline. Say in one short sentence what you proposed. No reason unless they asked for one, and nothing you said before calling this. The card says the rest."}), False
@@ -3991,7 +4007,7 @@ class Turn:
                                                   **({PAIN_KEY: self.card_by} if self.hurts else {})})
         _track("chat_tool_called", {"tool": name, "ok": True, "proposed": True, "steps": len(steps)})
         self.proposed_tools.add(name)
-        await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending",
+        self._card_later({"id": action_id, "tool": name, "text": summary, "status": "pending",
                                     **({"diff": days} if days else {}), **({REVIEW_KEY: view} if view else {})})
         return tid, json.dumps({"status": "proposed", "summary": summary,
                                 "note": "Nothing has changed yet. The runner sees the whole list on one card and taps Confirm "
