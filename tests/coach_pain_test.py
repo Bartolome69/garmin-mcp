@@ -131,8 +131,15 @@ each("more rest is theirs to ask for", ["Take this week off for me", "I want the
 each("not that", ["What about my runs?", "Yes please", "My test run went well"], False, coach_pain.asks_off)
 check("advice is for their level alone", "Not a week off" in coach_pain.advice(["My knee is a 4 since Friday"]) and "seven days off" in coach_pain.advice(["My knee is a 7"])
       and coach_pain.advice(["My knee hurts"]) == "" and "test run" in coach_pain.advice(["My knee is a 4", "The test run went well"]))
-each("they named the day themselves", ["My knee hurts, move Thursday's run to Friday", "Take today's run off", "Skip Sunday please", "목요일 러닝 빼줘"], True, coach_pain.asks_one)
-each("no day of theirs", ["What about my runs?", "I'm doing Sunday's long run anyway", "Yes please", "Should I skip Sunday's run?"], False, coach_pain.asks_one)
+each("they named the day themselves", ["My knee hurts, move Thursday's run to Friday", "Take today's run off", "Skip Sunday please", "목요일 러닝 빼줘",
+     "No, tomorrow's 20k becomes 10k", "Change Thursday's run to 8 km", "Cut Sunday down to 10k", "I want Thursday's long run to be 8k", "Tomorrow should be 8k",
+     "8k tomorrow instead", "Thursday 8k instead please"], True, coach_pain.asks_one)
+each("no day of theirs", ["What about my runs?", "I'm doing Sunday's long run anyway", "Yes please", "Should I skip Sunday's run?",
+     "Should I change Sunday's run to 8k?", "What if tomorrow's 20k becomes 10k?", "Would it help to cut Sunday to 8k?", "I've got 20k tomorrow", "I ran 8k instead of 12k", "My race is on Sunday, 10k",
+     "It's a 4 and I have 20k on Thursday"], False, coach_pain.asks_one)
+own = coach_pain.advice(["My knee is a 4 since Friday", "No, tomorrow's 20k becomes 10k"], own=True)
+check("their own change: that alone, and a bad one still hears to rest first", own.startswith(coach_pain.AS_ASKED) and "lighter few days" not in own and "physio" not in own
+      and "until a physio has seen it" in coach_pain.advice(["My knee is a 7", "Make tomorrow 8k"], own=True))
 TUE = date(2026, 12, 29)
 
 
