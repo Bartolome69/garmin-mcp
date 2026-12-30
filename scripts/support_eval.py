@@ -39,7 +39,7 @@ os.environ.setdefault("GARMIN_MCP_BASE_URL", "https://mcp.garmin.daash.run")
 
 OUT = ROOT / "tests" / "fixtures" / "support_eval"
 
-_ABOUT_BACKING = re.compile(r"stripe\.com|/back/(?:beer|monthly)|buy me a beer|back (?:it|daash)\b|£4|£6|built by one person",
+_ABOUT_BACKING = re.compile(r"stripe\.com|/back/(?:beer|monthly)|buy (?:me|daash) a beer|back (?:it|daash)\b|£4|£6|independently built|built by one person",
                             re.IGNORECASE)
 
 
