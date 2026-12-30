@@ -9,13 +9,15 @@ import { useState } from 'react';
 import { Platform, processColor, StyleSheet } from 'react-native';
 
 import { a11yElements, all, accentButtons, plainNumbers, redMarks, sharedNames, smallTargets, unnamed, type Node } from '../../testing/a11y';
+import DETAILS from './runDetail.fixture.json';
 import { usePersonaWeek } from '../../testing/persona/mocks';
 import { ThemeProvider } from '../../theme/ThemeProvider';
-import { colors, sessionType } from '../../theme/calm';
+import { colors, sessionType, tones } from '../../theme/calm';
 import { analysedRuns, sampleRunDetail } from '../sample/runs';
 import { compareSentence, numbersOf, paceOf, runQuestion, runStatus, type Row, type RunDetail, type RunResponse } from './model';
 import { CHART_HEIGHT, chartWords, paceScale } from './PlannedChart';
 import { ShareRunButton, shareContent } from './RunScreen';
+import { KmChart, kmWords } from './KmChart';
 import { legendMarks, rowMark, rowWords } from './StepTable';
 import { RunView } from './RunView';
 import type { FeelLevel, RunFeel } from '../coach/model';
@@ -29,10 +31,11 @@ const os = Platform.OS;
 const CASES = analysedRuns();
 const NAMES = ['sharpener_4x1km', 'threshold_3x3km', 'easy_run', 'missed_session', 'no_hr_run'] as const;
 type Name = (typeof NAMES)[number];
+const TAKES = (DETAILS as unknown as { takes: Record<Name, string> }).takes;
 
 const COACH = (d: RunDetail) => ({ text: `How did my run on ${(d.when ?? '').split(' · ')[0]} (${d.name}) go against the plan?`, context: { activity_id: d.activity_id, date: d.date } });
-/** A fixture as the app gets it; with the Coach on the server adds the run's question. */
-const res = (name: Name, coach = false): RunResponse => ({ id: `fixture-${name}`, detail: coach ? { ...CASES[name], coach: COACH(CASES[name]) } : CASES[name] });
+/** A fixture as the app gets it; with the Coach on the server adds its take and the run's question. */
+const res = (name: Name, coach = false): RunResponse => ({ id: `fixture-${name}`, detail: coach ? { ...CASES[name], take: TAKES[name], coach: COACH(CASES[name]) } : CASES[name] });
 const of = (d: RunDetail, coach = false): RunResponse => ({ id: 'x', detail: coach ? { ...d, coach: COACH(d) } : d });
 
 async function draw(r: RunResponse, { coach = false, } = {}) {
@@ -253,14 +256,15 @@ describe(`Run Detail on ${os}: the five runs`, () => {
     expect(screen.getByLabelText('Rep 1, 3 km, target 3:48–3:58, pace 3:53 per km, 164 bpm')).toBeTruthy();
   });
 
-  it('an easy run: verdict, counts as done, stats with its recent easy runs as numbers, splits. No chart, no step table', async () => {
+  it('an easy run: verdict, counts as done, stats, planned and run km by km, splits', async () => {
     const { toJSON } = await draw(res('easy_run'));
-    const order = ids(toJSON()).filter((t) => ['run-status', 'verdict', 'stats', 'easy-trend', 'splits'].includes(t));
-    expect(order).toEqual(['run-status', 'verdict', 'stats', 'easy-trend', 'splits']);
-    for (const gone of ['planned-and-run', 'planned-chart', 'steps', 'insights', 'compare']) expect(screen.queryByTestId(gone)).toBeNull();
-    // The trend's headline is the coach's take; under the stats, its numbers without the first sentence the tiles already show.
+    const order = ids(toJSON()).filter((t) => ['run-status', 'verdict', 'stats', 'planned-and-run', 'km-chart', 'steps', 'splits'].includes(t));
+    expect(order).toEqual(['run-status', 'verdict', 'stats', 'planned-and-run', 'km-chart', 'steps', 'splits']);
+    for (const gone of ['planned-chart', 'insights', 'compare']) expect(screen.queryByTestId(gone)).toBeNull();
+    // The comparison with earlier easy runs is the coach's take at the top, never a second line under the stats (Dec 25).
     expect(screen.queryByText('Against your recent easy runs')).toBeNull();
-    expect(screen.getByTestId('easy-trend')).toHaveTextContent(/^Your 4 easy runs 3 to 7 weeks ago averaged 5:25 at 142 bpm/);
+    expect(screen.queryByText(/easy runs 3 to 7 weeks ago/)).toBeNull();
+    expect(screen.getByTestId('credit')).toHaveTextContent('Garmin Forerunner 265');
     expect(screen.getByLabelText('137 bpm avg, 120–145 easy range')).toBeTruthy();
   });
 
@@ -271,7 +275,6 @@ describe(`Run Detail on ${os}: the five runs`, () => {
     expect(screen.getByLabelText('Cool down, Not run, target 120–145 bpm')).toBeTruthy();
     expect(screen.getByTestId('run-status')).toHaveTextContent('Part of the session');
     expect(screen.queryByTestId('compare')).toBeNull();
-    expect(screen.queryByTestId('easy-trend')).toBeNull();
     expect(redMarks(toJSON(), 'dark')).toEqual([]);
   });
 
@@ -457,7 +460,7 @@ describe(`Run Detail on ${os}: missing data`, () => {
       type: 'run', type_label: 'Run', colour: 'easy', effect: { head: 'Not on the plan', sub: 'This run was not part of your plan.' } };
     const { toJSON } = await draw(of(d));
     expect(screen.getByText('Not on the plan')).toBeTruthy();
-    for (const gone of ['planned-and-run', 'steps', 'insights', 'compare', 'easy-trend']) expect(screen.queryByTestId(gone)).toBeNull();
+    for (const gone of ['planned-and-run', 'steps', 'insights', 'compare']) expect(screen.queryByTestId(gone)).toBeNull();
     expect(screen.getByTestId('splits-toggle')).toBeTruthy();
     expect(screen.getByTestId('stats')).toBeTruthy();
     expect(texts(toJSON()).join(' ')).not.toMatch(/NaN|undefined/);
@@ -467,7 +470,6 @@ describe(`Run Detail on ${os}: missing data`, () => {
     const d: RunDetail = { ...CASES.easy_run, effect: { head: 'Not on the plan', sub: 'It counts toward this week’s distance. Nothing on the plan changes.' } };
     await draw(of(d));
     expect(d.view).toBe('easy');
-    expect(screen.getByTestId('easy-trend')).toBeTruthy();
     expect(screen.getByTestId('run-status')).toHaveTextContent(/Not on the plan$/);
     expect(screen.getByTestId('run-status')).not.toHaveTextContent(/Counts as done/);
   });
@@ -480,6 +482,24 @@ describe(`Run Detail on ${os}: missing data`, () => {
     await draw(res('missed_session'));
     expect(screen.getByTestId('run-status')).toHaveTextContent('Part of the session');
     expect(screen.queryByTestId('run-status-dot')).toBeNull();
+  });
+
+  it('a run well short of its session: what was on target, then how much of it was run in amber, then what it counts for', async () => {
+    const easy = CASES.easy_run;
+    const short = { text: '8 of 12 km', on: 'Heart rate on target' };
+    const first = await draw(of({ ...easy, effect: { ...easy.effect!, short } }));
+    expect(screen.getByTestId('run-status')).toHaveTextContent('Heart rate on target · 8 of 12 km · Counts as done');
+    expect(screen.getByLabelText('Heart rate on target · 8 of 12 km · Counts as done')).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByText('8 of 12 km').props.style).color).toBe(tones.warn);
+    await first.unmount();
+    // Off target: the amber words stay, never "on target".
+    const slow = slowRep();
+    const second = await draw(of({ ...slow, effect: { ...slow.effect!, short: { text: '6 of 9 km', on: 'Pace on target' } } }));
+    expect(screen.getByTestId('run-status')).toHaveTextContent('Slightly off · 6 of 9 km · Counts as done');
+    await second.unmount();
+    // Miles, as the server writes them.
+    await draw(of({ ...easy, unit: 'mi', pace_unit: '/mi', effect: { ...easy.effect!, short: { ...short, text: '5 of 7.5 mi' } } }));
+    expect(screen.getByTestId('run-status')).toHaveTextContent('Heart rate on target · 5 of 7.5 mi · Counts as done');
   });
 
   it('compared with last time: when the earlier session was built differently the server says so, under the table', async () => {
@@ -633,5 +653,107 @@ describe(`How did that feel? on Run detail (Dec 18), ${os}`, () => {
     await draw(false);
     expect(screen.queryByTestId('run-coach')).toBeNull();
     expect(screen.queryByTestId('feel')).toBeNull();
+  });
+});
+
+describe('a session saved as two runs (Dec 24)', () => {
+  const two = (): RunDetail => {
+    const d = CASES.sharpener_4x1km;
+    return {
+      ...d, outing: { text: '2 runs counted together', runs: [{ activity_id: '5003', text: '07:46 · 2.0 km' }] },
+      planned_and_run: d.planned_and_run!.map((r) => (r.label === 'Cool down' ? { ...r, activity_id: '5003' } : r)),
+    };
+  };
+  const open = async (d: RunDetail) => {
+    const onOpen = jest.fn();
+    const utils = await render(<ThemeProvider><RunView res={of(d)} coach={false} onAsk={jest.fn()} onOpen={onOpen} /></ThemeProvider>);
+    return { ...utils, onOpen };
+  };
+
+  it('says so under the title, and the other run opens', async () => {
+    const { onOpen, toJSON } = await open(two());
+    expect(within(screen.getByTestId('outing')).getByText('2 runs counted together')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('outing-5003'));
+    expect(onOpen).toHaveBeenCalledWith('5003');
+    expect(smallTargets(toJSON())).toEqual([]);
+    expect(unnamed(a11yElements(toJSON()))).toEqual([]);
+  });
+
+  it('the cool-down row is a button that opens its run; the other rows are not', async () => {
+    const { onOpen } = await open(two());
+    const steps = within(screen.getByTestId('steps'));
+    expect(steps.getAllByRole('button')).toHaveLength(1);
+    await fireEvent.press(steps.getByRole('button', { name: /^Cool down/ }));
+    expect(onOpen).toHaveBeenCalledWith('5003');
+  });
+
+  it('a run saved once has neither', async () => {
+    await open(CASES.sharpener_4x1km);
+    expect(screen.queryByTestId('outing')).toBeNull();
+    expect(within(screen.getByTestId('steps')).queryAllByRole('button')).toHaveLength(0);
+  });
+});
+
+describe(`Run Detail on ${os}: a run without reps, km by km (Dec 25)`, () => {
+  /** The easy run taken 2 km past a 6 km plan. */
+  const ranOn = (): RunDetail => ({ ...CASES.easy_run, chart: { ...CASES.easy_run.chart!, plan_ends: 6 } });
+  const bars = (tree: unknown, kind: 'bar' | 'extra') => new Set(ids(tree).filter((t) => t.startsWith(`km-${kind}-`))).size;
+
+  it('a run past its plan: the planned km solid, the extra apart, the line where the plan ended, heart rate over its target', async () => {
+    const { toJSON } = await draw(of(ranOn()));
+    expect([bars(toJSON(), 'bar'), bars(toJSON(), 'extra')]).toEqual([6, 2]);
+    for (const id of ['plan-ends', 'hr-band', 'hr-line']) expect(screen.getByTestId(id, { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByTestId('km-key')).toHaveTextContent('Km paceHeart rateTarget 120–145');
+    expect(screen.getByTestId('km-chart').props.accessibilityLabel).toBe(
+      'Pace for each km: 5:23, 5:22, 5:23, 5:22, 5:18, 5:17, 5:18, 5:17. The plan ended after km 6. Heart rate 130 to 142, target 120 to 145.');
+  });
+
+  it('a run that kept to its plan has no line and no extra km', async () => {
+    const { toJSON } = await draw(res('easy_run'));
+    expect([bars(toJSON(), 'bar'), bars(toJSON(), 'extra')]).toEqual([8, 0]);
+    expect(screen.queryByTestId('plan-ends', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('a run with no plan keeps its bars, under "Km by km" with no step table', async () => {
+    await draw(of({ ...CASES.easy_run, planned_and_run: undefined }));
+    expect(within(screen.getByTestId('km-by-km')).getByText('Km by km')).toBeTruthy();
+    expect(screen.queryByTestId('steps')).toBeNull();
+  });
+
+  it('no heart rate: the bars alone, and no key for a line that is not there', async () => {
+    const chart = ranOn().chart!;
+    await draw(of({ ...ranOn(), chart: { ...chart, band: undefined, parts: chart.parts!.map((p) => ({ ...p, hr: undefined, hy: undefined })) } }));
+    expect(screen.queryByTestId('hr-line', { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByTestId('km-key')).toHaveTextContent('Km pace');
+  });
+
+  it('strides are ticks on the bars they fell in, named in the key', async () => {
+    const chart = ranOn().chart!;
+    const stride = { k: 'stride' as const, s: 20, p: 200, label: null, on: null, w: 0, y: 0, bar: 7, frac: 0.5 };
+    await draw(of({ ...ranOn(), chart: { ...chart, strides: '2 × strides', parts: [...chart.parts!, stride, { ...stride, frac: 0.9 }] } }));
+    expect(screen.getAllByTestId(/^stride-\d$/, { includeHiddenElements: true })).toHaveLength(2);
+    expect(screen.getByTestId('km-key')).toHaveTextContent(/2 × strides/);
+  });
+
+  it('an answer from before the server worked out the heights draws no chart, never NaN', async () => {
+    const chart = CASES.easy_run.chart!;
+    const old = { ...chart, parts: chart.parts!.map((p) => ({ ...p, h: undefined })) };
+    const { toJSON } = await render(<ThemeProvider><KmChart chart={old} colour="easy" /></ThemeProvider>);
+    expect(toJSON()).toBeNull();
+  });
+
+  it('an easy run over its heart rate reads "over target", never short of it; one inside it needs no key', async () => {
+    const d = ranOn();
+    const { unmount } = await draw(of(d));
+    expect(screen.queryByTestId('steps-legend')).toBeNull();
+    await unmount();
+    await draw(of({ ...d, planned_and_run: [{ ...d.planned_and_run![0], soft: true, miss: 'high', miss_text: 'HR 6 over range', hr: 151 }] }));
+    expect(screen.getByLabelText('Run, over target')).toBeTruthy();
+    expect(screen.getByTestId('steps-legend')).toHaveTextContent(/over target$/);
+    expect(screen.queryByText('short of target')).toBeNull();
+  });
+
+  it('miles: the chart and its words say miles', () => {
+    expect(kmWords(ranOn().chart!, true)).toMatch(/^Pace for each mile: .* The plan ended after mile 6\./);
   });
 });

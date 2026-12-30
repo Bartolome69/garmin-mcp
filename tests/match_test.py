@@ -279,6 +279,115 @@ view = app._match_view(row(result, 402), THU)
 check("a moved one says where from, and nothing else", view.get("match_line") == "Moved from Fri 27"
       and view.get("line_reason") == "moved", str(view))
 
+print("\none session saved as several recordings (Dec 24)")
+
+
+def at(aid: int, day: date, clock: str, km: float, minutes: float, name: str = "Morning Running", **more) -> dict:
+    return {**run(aid, day, km, name=name, minutes=minutes), "startTimeLocal": f"{day.isoformat()} {clock}", **more}
+
+
+# Saved after the last rep, the cool-down on its own 2m 36s later.
+split_items = [item(901, THU, "Sub-T 3x3km · MAR", 91), item(902, SUN, "Long 23km easy · MAR", 92)]
+split_metres = {91: 15400, 92: 23000}
+main_run = at(9002, THU, "06:33:58", 12.51, 54 + 56 / 60, "Park - Sub-T 3x3km · MAR")
+cool_down = at(9003, THU, "07:31:30", 1.73, 8 + 39 / 60)
+result = plan(split_items, [cool_down, main_run], THU, metres=split_metres)
+got = row(result, 901)
+check("12.5 km and a 1.7 km cool-down are 14.2 of 15.4 km, done, and nothing is extra",
+      got["completion"] == "done" and got["actual_km"] == 14.24 and not extras(result), str((got, extras(result))))
+check("no 'add 2 km to Sunday' any more", not got.get("followup_offer"))
+check("it opens the main run, at the main run's pace", got["activity_id"] == 9002 and got["actual_pace"].startswith("4:23"),
+      str(got.get("actual_pace")))
+check("the week's km are the same as ever", next(w for w in result["weeks"] if w["sessions"])["run_km"] == 14.2)
+card_ = app._row(got, THU, None)
+check("the row: as planned, 14.2 of 15.4 km, '2 runs counted together'", card_["outcome"] == "on"
+      and card_["of_line"] == "14.2 of 15.4 km" and card_["match_line"] == "2 runs counted together", str(card_))
+check("Change can take the cool-down out", card_["parts"] == [{"activity_id": "9003", "label": "Take out the 1.7 km run at 07:31"}],
+      str(card_.get("parts")))
+result = plan(split_items, [cool_down, main_run], THU, metres=split_metres, matching_ctx={"choices": {"9003": "extra"}})
+check("and then it's as it was: Short, and an extra run", row(result, 901)["completion"] == "partial"
+      and [x["matched"] for x in extras(result)] == ["user_extra"], str(extras(result)))
+result = plan(split_items, [cool_down, main_run], THU, metres=split_metres, matching_ctx={"choices": {"9002": "902"}})
+check("counted as Sunday's by hand, the cool-down goes with it", row(result, 902)["actual_km"] == 14.24
+      and row(result, 901)["status"] == "today" and not extras(result), str(extras(result)))
+
+EASY10, EASY5 = [item(911, THU, "Easy 10 km", 93), item(912, FRI, "Easy 5 km", 94)], {93: 10000, 94: 5000}
+
+
+def shape(acts, items_=EASY10, metres_=EASY5, today=THU, **kw):
+    r = plan(items_, acts, today, metres=metres_, **kw)
+    return ({s["schedule_id"]: s.get("actual_km") for w in r["weeks"] for s in w["sessions"] if s["status"].startswith("done")},
+            sorted(x["actual_km"] for x in extras(r)))
+
+
+def pair(gap: float, a: float = 5.0, b: float = 5.0) -> list[dict]:
+    start = 7 * 60 + a * 6 + gap
+    return [at(1, THU, "07:00:00", a, a * 6), at(2, THU, f"{int(start // 60):02d}:{int(start % 60):02d}:00", b, b * 6)]
+
+
+check("10 km saved as 5 + 5 is today's 10, and tomorrow's 5 stays ahead", shape(pair(3)) == ({911: 10.0}, []), str(shape(pair(3))))
+check("two hours apart still counts", shape(pair(120)) == ({911: 10.0}, []), str(shape(pair(120))))
+got = shape(pair(121, b=2.0))
+check("a minute more doesn't: two runs", got == ({911: 5.0}, [2.0]), str(got))
+thirds = [at(1, THU, "07:00:00", 3.3, 20), at(2, THU, "07:25:00", 3.3, 20), at(3, THU, "07:50:00", 3.4, 20)]
+check("saved in three thirds, it's done", shape(thirds) == ({911: 10.0}, []), str(shape(thirds)))
+paused = [at(1, THU, "07:00:00", 5.0, 30, elapsedDuration=30 * 60 + 100 * 60), at(2, THU, "10:00:00", 5.0, 30)]
+check("the break is from when the watch stopped, pauses included", shape(paused) == ({911: 10.0}, []), str(shape(paused)))
+two_devices = [at(1, THU, "07:00:00", 6.0, 36), at(2, THU, "07:00:20", 6.0, 36)]
+check("the same run from two devices is never added up", shape(two_devices)[0].get(911) == 6.0, str(shape(two_devices)))
+got = shape([at(1, THU, "07:00:00", 10.0, 60), at(2, THU, "08:10:00", 5.0, 30)])
+check("a whole session, then a run of its own size: not a cool-down, so they stay two", got[0].get(911) == 10.0, str(got))
+r = plan(EASY10, [at(1, THU, "07:00:00", 10.0, 60), at(2, THU, "08:10:00", 2.0, 12)], THU, metres=EASY5)
+c = app._row(row(r, 911), THU, None)
+check("a cool-down past the plan's distance never makes it Over", c["outcome"] == "on" and c["out_tone"] == "neutral"
+      and c["of_line"] == "12 of 10 km", str(c))
+r = plan(EASY10, [at(1, THU, "07:00:00", 13.0, 78), at(2, THU, "08:20:00", 1.0, 6)], THU, metres=EASY5)
+check("a main run that was itself over still is", app._row(row(r, 911), THU, None)["outcome"] == "over")
+double = [item(921, THU, "Easy 8 km", 95), item(922, THU, "Easy 4 km", 96)]
+got = shape(pair(60, 8.0, 4.0), double, {95: 8000, 96: 4000})
+check("two runs planned that day: each is its own", got == ({921: 8.0, 922: 4.0}, []), str(got))
+got = shape([at(1, THU, "09:00:00", 2.0, 12), at(2, THU, "09:30:00", 21.3, 82)], [item(931, THU, "Battersea Half Marathon race", 97)], {97: 21100})
+check("a race keeps its own distance", got == ({931: 21.3}, [2.0]), str(got))
+got = shape([at(1, THU, "07:00:00", 6.0, 36), at(2, THU, "07:40:00", 5.0, 30, "Easy 5 km")])
+check("started from tomorrow's workout: not added to today's", got[0].get(911) != 11.0, str(got))
+got = shape(pair(3), [item(941, WED, "Easy 10 km", 93)], {93: 10000})
+check("on a free day it catches up yesterday's 10", got == ({941: 10.0}, []), str(got))
+got = shape(pair(3, 5.0, 1.0), [item(942, FRI, "Easy 5 km", 94)], {94: 5000})
+check("added up it fits, or each is looked at by itself", got[0].get(942) in (5.0, 6.0), str(got))
+got = shape(pair(3, 5.0, 3.0), [item(942, FRI, "Easy 5 km", 94)], {94: 5000})
+check("added up it fits nothing: each is looked at by itself", got == ({942: 5.0}, [3.0]), str(got))
+
+print("\na session still ahead isn't ticked off by a run that only looks like it (Dec 29)")
+WEEK = [item(951, MON, "Sub-T 5x1km", 51), item(952, TUE, "Easy 6 km", 52), item(953, SAT, "Long 16 km", 53)]
+WEEK_M = {51: 14000, 52: 6000, 53: 16000}
+got = shape([at(1, MON, "07:00:00", 16.1, 96)], WEEK[2:], WEEK_M, today=MON)
+check("an unplanned 16 km on Monday doesn't tick off Saturday's 16 km", got == ({}, [16.1]), str(got))
+got = shape([at(1, MON, "07:00:00", 16.1, 96, "Park - Long 16 km")], WEEK[2:], WEEK_M, today=MON)
+check("started from Saturday's own workout, it does", got == ({953: 16.1}, []), str(got))
+got = shape([at(1, MON, "07:00:00", 2.0, 12, "Park - Long 16 km")], WEEK[2:], WEEK_M, today=MON)
+check("but not when it was cut off after 2 km", got == ({}, [2.0]), str(got))
+intervals, evening = at(1, MON, "07:00:00", 13.5, 70), at(2, MON, "18:00:00", 6.5, 39)
+got = shape([intervals, evening], WEEK, WEEK_M, today=MON)
+check("a second run on a day whose session is done doesn't tick off tomorrow's", got == ({951: 13.5}, [6.5]), str(got))
+got = shape([intervals, evening], WEEK, WEEK_M, today=MON, matching_ctx={"choices": {"2": "952"}})
+check("unless they say it was", got == ({951: 13.5, 952: 6.5}, []), str(got))
+got = shape([evening], [item(954, WED, "Easy 6 km", 52)], {52: 6000}, today=MON)
+check("two days ahead is too far to guess", got == ({}, [6.5]), str(got))
+same = [item(955, MON, "Easy 8 km", 54), item(956, THU, "Easy 8 km", 54)]
+got = shape([at(1, MON, "07:00:00", 8.0, 48, "Easy 8 km"), at(2, MON, "18:00:00", 7.0, 42, "Easy 8 km")], same, {54: 8000}, today=MON)
+check("one workout on two days, started twice on the first: Thursday's stays", got == ({955: 8.0}, [7.0]), str(got))
+got = shape([at(1, TUE, "07:00:00", 6.0, 36), at(2, TUE, "18:00:00", 14.0, 80)], WEEK[:2], WEEK_M, today=TUE)
+check("a second run still catches up a session missed earlier", got == ({951: 14.0, 952: 6.0}, []), str(got))
+got = shape([at(1, THU, "07:00:00", 6.0, 36), at(2, THU, "07:00:20", 6.0, 36)],
+            [item(957, WED, "Easy 6 km", 55), item(958, THU, "Easy 6 km", 55)], {55: 6000})
+check("one run from two devices is one session, not yesterday's too", got == ({958: 6.0}, [6.0]), str(got))
+for title in ("City Marathon", "City 10K", "City 10K race"):
+    got = shape([at(1, THU, "07:00:00", 10.0, 55)], [item(959, FRI, title, 56)], {56: 10000})
+    check(f"tomorrow's {title} isn't ticked off by today's run", got == ({}, [10.0]), str(got))
+got = shape([at(1, THU, "07:00:00", 10.0, 55, "City 10K")], [item(959, FRI, "City 10K", 56)], {56: 10000})
+check("started from its workout, a session named 10K still counts early", got == ({959: 10.0}, []), str(got))
+
+
 print("\nundo puts the plan and the watch back")
 user_token = "tok-bart-0123456789"
 store.save_user("b***@example.com", "blob", user_token, email_hash="fp-bart")
@@ -374,6 +483,50 @@ matching.undo(user_token, 5)
 result = read(THU, calendar)
 check("Undo again: back to matching it automatically", row(result, 403)["status"] == "done, moved"
       and calls[-1] == ("unschedule", 403), str(calls))
+
+print("\na session taken off the watch by the old rule goes back (Dec 29)")
+
+
+def pinned_read(today, cal, acts, pulled, metres_, **said):
+    state = matching.load(user_token)
+    state.update({"choices": {k: {"choice": v} for k, v in said.items()}, "history": {}, "pulled": pulled})
+    matching.save(user_token, state)
+    calls.clear()
+    ctx = matching.context(user_token)
+    all_items = list(cal) + matching.off_watch_items(ctx)
+    res = plan(all_items, acts, today, metres=metres_, matching_ctx=ctx)
+    asyncio.run(matching.sync_watch(ctx, res, all_items, today, call))
+    return res
+
+
+def off(sid, aid, day, title, wid):
+    return {str(sid): {"activity_id": aid, "item": {k: v for k, v in item(sid, day, title, wid).items() if k != "id"}}}
+
+
+monday_run = [at(1, MON, "07:00:00", 16.1, 96)]
+saturday_off = off(953, 1, SAT, "Long 16 km", 53)
+result = pinned_read(WED, [], monday_run, saturday_off, WEEK_M)
+check("Saturday's run, ticked off by Monday's, is ahead again and back on the watch", row(result, 953)["status"] == "ahead"
+      and calls == [("schedule", 53, SAT.isoformat())] and not matching.load(user_token)["pulled"], str(calls))
+result = pinned_read(SAT, [], [*monday_run, at(9, SAT, "09:00:00", 16.0, 96)], saturday_off, WEEK_M)
+check("on Saturday itself, Saturday's run is the one that counts", row(result, 953)["activity_id"] == 9, str(row(result, 953)))
+result = pinned_read(WED, [], monday_run, saturday_off, WEEK_M, **{"1": "953"})
+check("one the runner chose stays done", row(result, 953)["status"] == "done, moved" and calls == [], str(calls))
+result = pinned_read(TUE, WEEK[:1], [intervals, evening], off(952, 2, TUE, "Easy 6 km", 52), WEEK_M)
+check("today's run, ticked off by yesterday's second run, is today's again", row(result, 952)["status"] == "today"
+      and calls == [("schedule", 52, TUE.isoformat())], str((row(result, 952)["status"], calls)))
+result = pinned_read(THU, [], [at(1, THU, "07:00:00", 10.0, 55)], off(959, 1, FRI, "City 10K", 56), {56: 10000})
+check("a race taken off the watch the day before goes back", row(result, 959)["status"] == "ahead"
+      and calls == [("schedule", 56, FRI.isoformat())], str(calls))
+friday_off = off(402, 5, FRI, "Easy 9 km", 42)
+result = pinned_read(THU, [], [run(5, THU, 9.0)], friday_off, {})
+check("tomorrow's run done today stays done, its distance unread or not", row(result, 402)["status"] == "done, moved"
+      and calls == [], str(calls))
+result = pinned_read(SUN, [], [at(1, MON, "07:00:00", 8.0, 48)], off(961, 1, WED, "Easy 8 km", 54), {54: 8000})
+check("a day that has passed is left as it was", row(result, 961)["status"] == "done, moved" and calls == [], str(calls))
+state = matching.load(user_token)
+state.update({"choices": {}, "history": {}, "pulled": {}})
+matching.save(user_token, state)
 
 print("\nevery decision recorded once, with its reason")
 sent.clear()

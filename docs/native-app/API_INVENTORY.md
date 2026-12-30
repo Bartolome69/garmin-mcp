@@ -88,10 +88,14 @@ A day holding a run or ride that isn't on the plan carries `extras: [{id, date, 
 km, minutes, sub ("Not on the plan · 28:40"), runId}]` beside its sessions (a rest day stays a rest day). A week with extras
 sends `doneKm` with the extra runs in it (rides aside), and its `summary` counts them too; such a run is never the `runId` a
 planned session falls back to.
+
+The same two routes, additive (Dec 26, the web week's progress line): `doneKm` is the web's whole figure whenever Garmin's
+week has a total; `headingKm` is the web's "on course for" (`app._week_heading`), this week only and only when it differs
+from the plan; `hard: {done, planned}` counts the web's hard sessions (no long run, nothing optional), `null` when there are none.
 | POST | `/app/api/match` | `{action: session\|extra\|undo, activity_id, schedule_id?}` | `{message, watch_said?}`; `404` when match-v2 is off for the person | Run counted as… |
 | POST | `/app/api/partial` | `{choice: leave\|add\|skip\|reopen, schedule_id}` | `{message, watch_said?, undo?}` | After a partial run |
 | GET | `/app/api/race-prompt` | — | `{}` or a card: `key`, `case` (no_plan\|close\|after), `weeks_out`, `name`, `when`, `title`, `sub`, `facts[]`, `cta`, `row_sub`, `mode` (card\|row) | Today's race card |
-| POST | `/app/api/race-prompt` | `{key, action: cta\|snooze\|not_goal, case}` | `{message}` or `{ok}` | Race card buttons |
+| POST | `/app/api/race-prompt` | `{key, action: cta\|snooze\|not_goal, case}` | `{message}` or `{ok}` | Race card buttons (the native Today too, Dec 26: its button opens `/build?from=race&race=<key>`) |
 
 ## Plan and plan builder
 
@@ -103,9 +107,11 @@ planned session falls back to.
 | GET | `/app/api/plan-choice/form` | — | `{km, days[], long_day}` (prefill from Garmin) | Plan with Claude/ChatGPT form |
 | POST | `/app/api/plan-choice/link` | the form's answers | `{prompt, claude, chatgpt, claude_app}` (links only; no model call) | same |
 | GET | `/app/api/build` | `?replace=1` | `avg_km`, `longest_km`, `longest_on`, `bars[]`, `days`, `level`, `level_line`, `predictions[]`, `races[]`, `usual_days[]`, `long_day`, `faster_ok`, `starts`, `after`, `after_said`, `thin`, `plan_goal`, `window` {from, to, said}, `replacing`, `today`, `assistant`, `ask`; `404` when the builder is off | Builder, step 1 |
-| POST | `/app/api/build/plan` | `{answers…}` (the seven steps) | goal times, amounts and a week-by-week preview; writes nothing | Builder preview |
-| POST | `/app/api/build/send` | `{answers, retry, replace}` | `{state: running\|done\|failed, sent, total, said…}`; starts a background job that puts the plan on Garmin | "Put it on my Garmin" |
+| POST | `/app/api/build/plan` | `{answers, preview, replace}` (the seven steps; `answers.start` is a Monday, or absent for the soonest) | goal times, amounts, `start` {date, said, note, picked, options[]} and a week-by-week preview; writes nothing | Builder preview |
+| POST | `/app/api/build/send` | `{answers, retry, replace, from, existing}` | `{state: sending\|done\|error, sent, total, weeks, first_date, said…}`; starts a background job that puts the plan on Garmin | "Put it on my Garmin" |
 | GET | `/app/api/build/send` | — | the job's state (`none` when there's none) — polled every couple of seconds | Sending progress |
+
+The native app uses all four (`mobile/src/features/planBuilder/source.ts`, routes `mobile/src/app/build/`). On a `404` it falls back to the shorter first-run steps, and with no `start` in the answer it shows no start.
 
 The builder is on for preview accounts, or everyone with `GARMIN_MCP_BUILDER=1`.
 
@@ -281,6 +287,16 @@ pinned by `mobile/src/api/contract.test.ts` and `mobile/src/live.flows.test.tsx`
   (`sessions`, `planned`, `partial`, `failed`).
 - Additive: an older server answers both 404 (the catch-all), which the app reads as "this server can't remove plans" and keeps
   *"Change this plan"* with no Remove.
+
+## Native v1: Plan rows and recent activities (Dec 26)
+
+Additive, Dec 26 (what the web week's row says): a done session also carries `donePace` ("5:15/km"), `doneTime` ("44m 42s") and
+`plannedMinutes`; any session may carry `optional: true` and `alsoOn` ("Wed 16", a hard session whose workout is on another day of
+the week too, `app._twins`). With no plan and nothing ahead, `v1/plan` and `v1/today` carry `recent: {runs: [{runId?, title, when,
+line, type}], note?, source?}` beside `askPlan`: the last five activities of any sport (`app._recent_runs`), `runId` on runs only.
+
+`GET /app/api/v1/runs` lists the last 12 weeks of runs. `?sport=all` (Dec 26, Activities) adds every other sport, each with
+`sport`, `opens: false`, `totalKm` (null where distance says nothing) and, for a swim, `distance` ("1,500 m").
 
 ## Native v1: Run Detail (`?detail=1`, Dec 1)
 

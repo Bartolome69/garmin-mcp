@@ -3,12 +3,13 @@
 // typed totals when the server sends them, else the done sessions' own distances and the plan model's
 // planned km. Nothing is parsed out of a sentence and nothing is invented: a number the app does not
 // have is left out (null).
+import { distance } from '../../domain/units';
 import type { SessionType } from '../today/model';
 import type { ExtraRun, PlanSession, PlanWeek } from './model';
 import { weekAt, weekNumberOf, type PlanModel } from './planModel';
 
-/** The sessions that count as hard in "N of M hard": quality (tempo, intervals), the long run and a race. */
-export const HARD_TYPES: readonly SessionType[] = ['tempo', 'intervals', 'long', 'race'];
+/** The sessions that count as hard in "N of M hard", as on the web: quality (tempo, intervals) and a race, not the long run. */
+export const HARD_TYPES: readonly SessionType[] = ['tempo', 'intervals', 'race'];
 export const isHard = (t: SessionType): boolean => HARD_TYPES.includes(t);
 
 const round1 = (n: number): number => Math.round(n * 10) / 10;
@@ -27,17 +28,20 @@ export type WeekProgress = {
   plannedKm: number | null;
   /** Hard sessions done and planned; null when the week's sessions are not held or it has none. */
   hard: { done: number; planned: number } | null;
+  /** Where the week is heading, when the server says and it isn't where the plan is. */
+  headingKm: number | null;
 };
 
 export function weekProgress(week: PlanWeek | null, model: PlanModel | null, monday: string): WeekProgress {
   const plannedKm = week?.plannedKm ?? plannedKmOf(model, monday);
-  if (!week || !week.days.length) return { doneKm: null, plannedKm, hard: null };
+  if (!week || !week.days.length) return { doneKm: null, plannedKm, hard: null, headingKm: null };
   const sessions = week.days.flatMap((d) => d.sessions);
   const done = sessions.filter((s) => s.done && s.type !== 'rest');
   const doneKm = week.doneKm ?? round1(done.reduce((a, s) => a + (s.doneKm ?? s.distanceKm ?? 0), 0));
   const hardAll = sessions.filter((s) => isHard(s.type));
-  const hard = hardAll.length ? { done: hardAll.filter((s) => s.done).length, planned: hardAll.length } : null;
-  return { doneKm, plannedKm, hard };
+  const counted = hardAll.length ? { done: hardAll.filter((s) => s.done).length, planned: hardAll.length } : null;
+  const hard = week.hard !== undefined ? week.hard : counted;
+  return { doneKm, plannedKm, hard, headingKm: week.headingKm ?? null };
 }
 
 /** The bar's share, 0..1; null when either number is missing. */
@@ -52,6 +56,17 @@ export function progressKmWords(p: WeekProgress): string | null {
   if (p.plannedKm != null) return `${fmtKm(p.plannedKm)} km planned`;
   if (p.doneKm != null) return `${fmtKm(p.doneKm)} km done`;
   return null;
+}
+
+/**
+ * "on course for 76", after "53 of 79 km"; null with nothing to add. The figure carries no unit of its own, so
+ * it is turned into the runner's here (unitText reads a number by the "km" after it).
+ */
+export function headingWords(p: WeekProgress): string | null {
+  if (p.headingKm == null || p.doneKm == null || !p.plannedKm) return null;
+  const words = fmtKm(distance(p.headingKm));
+  // The same figure as the target beside it says nothing more.
+  return words === fmtKm(distance(p.plannedKm)) ? null : `on course for ${words}`;
 }
 
 export const hardWords = (p: WeekProgress): string | null => (p.hard ? `${p.hard.done} of ${p.hard.planned} hard` : null);
@@ -82,6 +97,19 @@ export function targetsLine(s: PlanSession): string {
   return [km, s.minutes != null ? `~${s.minutes} min` : null, s.hrText ?? null, s.paceText ?? null].filter(Boolean).join(' · ');
 }
 
+/**
+ * A done session's line, as the web week has it: "10.1 of 10 km · 5:15/km", and with no distance "~27 min · 44m 42s done".
+ * Null when the server sent neither pace nor time (an older one): the row then keeps its targets line.
+ */
+export function doneLine(s: PlanSession): string | null {
+  if (!s.done || (!s.donePace && !s.doneTime)) return null;
+  if (s.distanceKm == null) {
+    return [s.plannedMinutes != null ? `~${s.plannedMinutes} min` : null, s.doneTime ? `${s.doneTime} done` : null].filter(Boolean).join(' · ') || null;
+  }
+  const km = s.plannedKm != null ? `${fmtKm(s.distanceKm)} of ${fmtKm(s.plannedKm)} km` : `${fmtKm(s.distanceKm)} km`;
+  return [km, s.donePace].filter(Boolean).join(' · ');
+}
+
 /** The right-hand figure of a Next week row: "10 km", or "~27 min" for a session with no distance. */
 export function nextWeekFigure(s: PlanSession): string | null {
   if (s.distanceKm != null) return `${fmtKm(s.distanceKm)} km`;
@@ -106,7 +134,7 @@ export function outcomeLine(s: PlanSession): OutcomeLine | null {
   const planned = s.plannedKm ?? null;
   if (o === 'missed') return { word: 'Missed', detail: planned != null ? `${fmtKm(planned)} km planned` : null, off: true };
   const ran = s.distanceKm;
-  const detail = ran != null && planned != null ? `${fmtKm(ran)} of ${fmtKm(planned)} km` : null;
+  const detail = doneLine(s) ?? (ran != null && planned != null ? `${fmtKm(ran)} of ${fmtKm(planned)} km` : null);
   const off = ran != null && planned ? Math.abs(ran / planned - 1) > TONE_WITHIN : true;
   return { word: o === 'over' ? 'Over' : 'Short', detail, off };
 }

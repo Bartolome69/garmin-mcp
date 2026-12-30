@@ -29,7 +29,7 @@ export type CoachMessage = {
   status: MessageStatus;
   /**
    * When it was written (ms). null: not known. The pilot sends no time, so a message
-   * this phone didn't write or see written has none; it collapses into "Earlier" and
+   * this phone didn't write or see written has none; it sits under "Earlier" and
    * never counts toward today's limit (never "now", which would put a whole web thread
    * under Today and use up the free messages on first open).
    */
@@ -60,6 +60,13 @@ export type CoachMessage = {
   diff?: DiffDays | null;
   /** Some of a list of changes were made and some weren't (Dec 22): the card's words say which. */
   partial?: boolean;
+  /**
+   * A quick reschedule the Coach made straight away (Dec 22): never a proposal, so no Review. undo: the server still
+   * offers the way back; undone: it was taken (the status then reads declined, as an older app knows it).
+   */
+  direct?: boolean;
+  undo?: boolean;
+  undone?: boolean;
   /** A plan Coach doesn't build (Dec 8, role handoff): its two buttons. */
   handoff?: Handoff | null;
   /**
@@ -131,13 +138,10 @@ export type Handoff = {
 export type HandoffTarget = 'plan_builder' | 'llm';
 
 /** Where Build it in Plan goes: the plan builder's goal step, with the race filled in as far as the message said. */
-export function handoffRoute(h: Handoff): { pathname: '/onboarding/goal'; params: Record<string, string> } {
-  const p = h.prefill ?? {};
-  const params: Record<string, string> = { from: 'plan', coach: '1' };
-  if (p.name) params.race_name = p.name;
-  if (p.km) params.race_km = String(p.dist === 'marathon' ? 42.195 : p.dist === 'half' ? 21.0975 : p.km);
-  if (p.date) params.race_date = p.date;
-  return { pathname: '/onboarding/goal', params };
+export function handoffRoute(h: Handoff): { pathname: '/build'; params: Record<string, string> } {
+  const { dist, date, month, name } = h.prefill ?? {};
+  const said = Object.fromEntries(Object.entries({ dist, date, month, name }).filter((e): e is [string, string] => !!e[1]));
+  return { pathname: '/build', params: { from: 'coach', coach: '1', ...(h.primary.replace ? { replace: '1' } : {}), ...said } };
 }
 
 /** A message as the server's GET /app/api/chat sends it (chat_pilot._view), plus what the v1 adds. */
@@ -160,6 +164,9 @@ export type ServerMessage = {
   date?: string | null;
   diff?: DiffDays | null;
   partial?: boolean;
+  direct?: boolean;
+  undo?: boolean;
+  undone?: boolean;
   handoff?: Handoff | null;
   /** Dec 18: only on the latest reply, while nothing was written after it. */
   followups?: Followup[];
@@ -192,6 +199,7 @@ export function mergeThread(local: CoachMessage[], server: ServerMessage[]): Coa
       date: s.date ?? mine?.date ?? null,
       diff: s.diff ?? (s.status === 'pending' ? mine?.diff : null) ?? null,
       partial: s.partial === true,
+      ...(s.direct ? { direct: true, undo: s.undo === true, undone: s.undone === true } : {}),
       handoff: s.handoff ?? mine?.handoff ?? null,
       // The server sends chips and the feel only for its latest reply: what it says now stands.
       followups: Array.isArray(s.followups) ? s.followups : [],
@@ -215,21 +223,7 @@ export function mergeThread(local: CoachMessage[], server: ServerMessage[]): Coa
   return out;
 }
 
-// -- retention, days, the collapsed past ------------------------------------------------
-
-export const RETAIN_DAYS = 14;
-const DAY_MS = 86_400_000;
-
-/**
- * The phone keeps the last 14 days of the thread (build prompt, section 16's default); memory carries the rest.
- * A message with no time can't be judged here: it stays while the server still sends it (TODO(server): `at`).
- */
-export function retain(messages: CoachMessage[], now: number, days = RETAIN_DAYS): CoachMessage[] {
-  return messages.filter((m) => m.at == null || m.at >= now - days * DAY_MS);
-}
-
-/** Written before today, or at a time the phone doesn't know. */
-const isEarlier = (m: CoachMessage, today: string) => m.at == null || dayOf(m.at) < today;
+// -- days -----------------------------------------------------------------------------------
 
 /** Local calendar day, as YYYY-MM-DD. */
 export function dayOf(ms: number): string {
@@ -245,27 +239,18 @@ export const hhmm = (ms: number) => {
 const dayWords = (ms: number) => { const iso = dayOf(ms); return `${DAYS[weekday(iso)]} ${parseDate(iso).d}`; };
 
 export type ThreadRow =
-  | { kind: 'earlier'; count: number; label: string }
   | { kind: 'day'; label: string }
   | { kind: 'message'; m: CoachMessage };
 
 /**
- * The thread as drawn: days before today collapse into "Earlier · 14 messages since
- * Mon · Show"; today's (or every day's, once shown) open with a separator.
+ * The thread as drawn: all of it, each day opening with a separator. One running conversation (Dec 26):
+ * days before today used to fold into "Earlier · 14 messages since Mon", which opened on an empty screen.
  */
-export function threadRows(messages: CoachMessage[], now: number, showEarlier: boolean): ThreadRow[] {
+export function threadRows(messages: CoachMessage[], now: number): ThreadRow[] {
   const today = dayOf(now);
-  const earlier = messages.filter((m) => isEarlier(m, today));
   const rows: ThreadRow[] = [];
-  if (earlier.length && !showEarlier) {
-    const first = earlier.find((m) => m.at != null);
-    // "since Mon" only when every earlier message has a time: an undated one may be older.
-    const since = first?.at != null && earlier.every((m) => m.at != null) ? ` since ${DAYS[weekday(dayOf(first.at))]}` : '';
-    rows.push({ kind: 'earlier', count: earlier.length, label: `Earlier · ${earlier.length} message${earlier.length === 1 ? '' : 's'}${since}` });
-  }
   let day: string | null = null;
   for (const m of messages) {
-    if (!showEarlier && isEarlier(m, today)) continue;
     const d = m.at == null ? '' : dayOf(m.at);
     if (d !== day) {
       day = d;

@@ -38,10 +38,12 @@ export default function YouLayout() {
         <Stack.Screen name="activities" options={{ title: 'Activities', headerBackTitle: 'You' }} />
         <Stack.Screen name="run/[id]" options={{ title: 'Run', headerBackTitle: 'Activities' }} />
         <Stack.Screen name="notifications" options={{ title: 'Notifications', headerBackTitle: 'You' }} />
-        <Stack.Screen name="privacy" options={{ title: 'Privacy', headerBackTitle: 'You' }} />
-        <Stack.Screen name="help" options={{ title: 'Help', headerBackTitle: 'You' }} />
+        <Stack.Screen name="training" options={{ title: 'Training settings', headerBackTitle: 'You' }} />
+        <Stack.Screen name="account" options={{ title: 'Settings and account', headerBackTitle: 'You' }} />
+        <Stack.Screen name="privacy" options={{ title: 'Privacy', headerBackTitle: 'Account' }} />
+        <Stack.Screen name="help" options={{ title: 'Help', headerBackTitle: 'Account' }} />
         <Stack.Screen name="sign-out" options={{ ...sheet, sheetAllowedDetents: 'fitToContents' }} />
-        <Stack.Screen name="debug" options={{ title: 'Debug', headerBackTitle: 'You' }} />
+        <Stack.Screen name="debug" options={{ title: 'Debug', headerBackTitle: 'Account' }} />
         <Stack.Screen name="components" options={{ title: 'Components', headerBackTitle: 'Debug' }} />
       </Stack>
     </ConnectionsProvider>

@@ -19,10 +19,11 @@ import { watchWords } from '../../ui/session/WatchStatus';
 import { structureSegments, WorkoutBar } from '../../ui/session/WorkoutBar';
 import { Mark, Status } from '../../ui/Status';
 import { Text } from '../../ui/Text';
+import { exercisesOf } from '../strength/planned';
 import type { ExtraRun, PlanDay, PlanSession } from './model';
 import { matchPrompt } from './matchLine';
 import { opens as rowOpens } from './open';
-import { extraLine, outcomeLine, targetsLine } from './weekProgress';
+import { doneLine, extraLine, outcomeLine, targetsLine } from './weekProgress';
 import { unitText } from '../../domain/units';
 import { onWhat } from '../source';
 
@@ -46,6 +47,9 @@ export function statusWords(s: PlanSession): string | null {
   if (!s.watch || s.watch.state === 'not_sent') return null;
   return s.watch.state === 'on_watch' ? `On ${onWhat()}` : watchWords(s.watch.state, s.watch.at);
 }
+
+/** The same hard workout on two days of a week, as the web row says it. */
+const alsoWords = (day: string): string => `Also on ${day}. Open one to skip it.`;
 
 /** The watch line under a planned session: "On your watch" with the watch, or the send state in words. Done sessions say it with the disc. */
 function WatchLine({ s }: { s: PlanSession }) {
@@ -110,6 +114,16 @@ function Lead({ s, next }: { s: PlanSession; next: boolean }) {
   return null;
 }
 
+/** A strength row's line: what was logged on this phone, else how long and how many exercises. Null: the row's usual line. */
+export function strengthLine(s: PlanSession): string | null {
+  if (s.type !== 'strength') return null;
+  if (s.loggedLine) return `Done · ${s.loggedLine}`;
+  const n = s.done ? 0 : exercisesOf(s.detail?.steps ?? []).length;
+  if (!n) return null;
+  const count = `${n} ${n === 1 ? 'exercise' : 'exercises'}`;
+  return s.minutes ? `About ${s.minutes} min · ${count}` : count;
+}
+
 export type DragHandlers = {
   onStart: (id: string) => void;
   onMove: (dy: number) => void;
@@ -148,11 +162,15 @@ export function DayRow({ day, session, first, showDay = true, next = false, onOp
   const s = session;
   const rest = s?.type === 'rest';
   const status = s ? statusWords(s) : null;
+  const ran = s ? strengthLine(s) ?? doneLine(s) : null;
+  // Over and Short say the same figures after their word, on one line.
+  const inOutcome = !!ran && !!s && outcomeLine(s) != null;
   const label = s
-    ? [`${day.dow.charAt(0)}${day.dow.slice(1).toLowerCase()} ${day.day}${today ? ', today' : ''}`, s.title, unitText(s.sub.replace(/\/km/g, 'per km')),
+    ? [`${day.dow.charAt(0)}${day.dow.slice(1).toLowerCase()} ${day.day}${today ? ', today' : ''}`, s.title, s.optional ? 'optional' : null, inOutcome ? null : unitText((ran ?? s.sub).replace(/ ?\/km/g, ' per km')),
       next ? 'next session' : null, status ?? (s.watch ? `Not on ${onWhat()}` : null),
-      (() => { const o = outcomeLine(s); return o ? [o.word, o.detail].filter(Boolean).join(', ') : null; })(),
+      (() => { const o = outcomeLine(s); return o ? [o.word, o.detail ? unitText(o.detail.replace(/ ?\/km/g, ' per km')) : null].filter(Boolean).join(', ') : null; })(),
       s.matchLine ?? s.followup?.text ?? null, s.fromNote ?? null,
+      s.alsoOn ? alsoWords(s.alsoOn) : null,
       note ? `Coach: ${note}` : null].filter(Boolean).join(', ')
     : `${day.dow} ${day.day}, nothing planned`;
 
@@ -206,6 +224,7 @@ export function DayRow({ day, session, first, showDay = true, next = false, onOp
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Lead s={s} next={next} />
               <TypeTag type={s.type} testID={`type-${s.id}`} />
+              {s.optional ? <Text testID={`optional-${s.id}`} variant="t12" tone="muted">Optional</Text> : null}
               {onShare && !lifted ? (
                 // The same share icon as Today's Next card: 20 pt, muted, in a 44 pt square that hangs outside the line, so the row is no taller.
                 // It is a button inside the row's own button: a tap on it shares, a tap anywhere else opens the session.
@@ -217,9 +236,11 @@ export function DayRow({ day, session, first, showDay = true, next = false, onOp
               ) : null}
             </View>
             <Text variant="t15" weight="semibold">{s.title}</Text>
-            <Text variant="t12" tone="text2" numeric>{dropping ? `${s.typeLabel} · ${dropping}` : targetsLine(s)}</Text>
+            {inOutcome && !dropping ? null
+              : <Text variant="t12" tone="text2" numeric>{dropping ? `${s.typeLabel} · ${dropping}` : ran ?? targetsLine(s)}</Text>}
             <OutcomeRow s={s} />
             <MatchLine id={s.id} {...matchPrompt(s)} note={s.fromNote} onChange={lifted ? undefined : onChange} />
+            {s.alsoOn ? <Text testID={`also-${s.id}`} variant="t12" tone="warn" style={{ flexShrink: 1 }}>{alsoWords(s.alsoOn)}</Text> : null}
             <WatchLine s={s} />
             {note ? <Text testID={`note-${s.id}`} variant="t12" tone="muted" style={{ flexShrink: 1 }}>{note}</Text> : null}
             {segments.length ? (
@@ -230,6 +251,7 @@ export function DayRow({ day, session, first, showDay = true, next = false, onOp
           </>
         )}
       </View>
+      {s?.type === 'strength' && rowOpens(s) && !lifted ? <View style={{ alignSelf: 'center' }}><Icon name="chevronRight" size={16} tone="muted" /></View> : null}
       {movable ? <View style={{ alignSelf: 'center', paddingLeft: 4 }}><Icon name="grip" size={18} tone="muted" /></View> : null}
     </Animated.View>
   );

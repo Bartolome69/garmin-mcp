@@ -32,6 +32,7 @@ NAMES = ("sharpener_4x1km", "threshold_3x3km", "easy_run", "missed_session", "no
 ANCHOR = "2026-11-30"
 
 
+# "takes" is the Coach's take on each run (run_take.py), which the server sends only with the Coach on.
 # The server's answer also carries links to open the run in a chat assistant. The app never reads them
 # (its one action is "Ask the coach"), so the sample leaves them out.
 NOT_IN_THE_APP = ("assistant", "ask")
@@ -41,7 +42,7 @@ def build() -> str:
     cases = {n: {k: v for k, v in json.loads((SOURCE / f"{n}.expected.json").read_text()).items() if k not in NOT_IN_THE_APP}
              for n in NAMES}
     out = {"_generated": "scripts/run_detail_fixtures.py from tests/fixtures/run_detail/*.expected.json: do not edit by hand",
-           "_anchor": ANCHOR, "cases": cases}
+           "_anchor": ANCHOR, "cases": cases, "takes": json.loads((SOURCE / "takes.json").read_text())}
     return json.dumps(out, indent=1, ensure_ascii=False) + "\n"
 
 

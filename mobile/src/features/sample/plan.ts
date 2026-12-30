@@ -58,6 +58,8 @@ const FRAME_CASES = (FRAMES as unknown as { cases: { cases: FrameCase[] } }).cas
 export type SampleRow = {
   dow: number; type: 'easy' | 'tempo' | 'intervals' | 'long' | 'race'; typeLabel: string; title: string; km: number; minutes: number;
   pace: [number, number] | null; sub: string; structure: StructurePart[]; legend: string[]; workout: WorkoutV1; received: WorkoutV1;
+  /** What the run is for, as the server words it. */
+  purpose?: { kind: string; head: string; text: string } | null;
 };
 export type SampleWeek = {
   n: number; phase: string; km: number; target: number; recovery: boolean; load: number; low: number; high: number;

@@ -48,7 +48,8 @@ async function open(browser, hash, answers, look = {}) {
     if (u.pathname === "/app/api/event") { events.push(JSON.parse(r.request().postData() || "{}")); return r.fulfill({ json: { ok: true } }); }
     if (u.pathname.startsWith("/app/api/")) {
       const key = `${r.request().method()} ${u.pathname.replace("/app/api/", "")}`;
-      if (r.request().method() === "POST") posts.push({ key, body: JSON.parse(r.request().postData() || "{}") });
+      // The strength log is asked for on every opening (Dec 28): not what these count.
+      if (r.request().method() === "POST" && key !== "POST strength/sync") posts.push({ key, body: JSON.parse(r.request().postData() || "{}") });
       const found = answers(key, posts);
       if (found) return r.fulfill({ status: found.status || 200, json: found.json });
       return r.fulfill({ json: { error: "not in this test" } });

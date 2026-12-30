@@ -486,7 +486,8 @@ def settings_for(client: "IntervalsClient", scope: str, key: str, now: Callable[
 CONNECTED_BY = {label: keys for label, keys, _ in WATCH_APPS}
 CONNECTED_BY["Polar"] = ("polar_sync_activities",)
 # Watches Daash reaches directly: an Intervals.icu account fed only by these is steered there.
-DIRECT = ("Garmin", "Suunto")
+# Suunto left this list on Dec 23: its owners come through Intervals.icu until its own API is open.
+DIRECT = ("Garmin",)
 
 
 def connected_watches(athlete: Mapping[str, Any]) -> list[str]:
@@ -495,7 +496,7 @@ def connected_watches(athlete: Mapping[str, Any]) -> list[str]:
 
 def testers() -> set[str]:
     """INTERVALS_SIGNUP_TESTERS (a Fly secret, never in the repository): comma-separated emails or athlete
-    ids whose Intervals.icu may be fed by Garmin or Suunto alone and still sign up, so Daash's own people
+    ids whose Intervals.icu may be fed by Garmin alone and still sign up, so Daash's own people
     can try the Intervals.icu route with the watch they have. Lower-cased; empty by default."""
     return {t.strip().lower() for t in (os.environ.get("INTERVALS_SIGNUP_TESTERS") or "").split(",") if t.strip()}
 
@@ -511,7 +512,7 @@ def is_tester(athlete: Mapping[str, Any]) -> bool:
 
 
 def direct_only(credentials: Mapping[str, Any], user_token: str = "") -> str | None:
-    """"Garmin" or "Suunto" when the person's Intervals.icu gets its activities only from that watch.
+    """The watch in DIRECT (Garmin) when the person's Intervals.icu gets its activities only from it.
 
     None when it has another watch too, none at all, the settings can't be read (no
     SETTINGS:READ grant, or Intervals.icu didn't answer), or the athlete is on the tester list."""

@@ -23,7 +23,7 @@ import { COACH_MESSAGES } from '../../testing/screens';
 import { PERSONA_PLAN_COACH } from '../../testing/persona/plan';
 import { PERSONA_TODAY_COACH } from '../../testing/persona/today';
 import { coachGoal } from '../onboarding/model';
-import { contextFrom, dayOf, filterByTag, handoffRoute, linkFor, mergeThread, retain, searchThread, tagKey, tagsOf, threadRows, withLinks,
+import { contextFrom, dayOf, filterByTag, handoffRoute, linkFor, mergeThread, searchThread, tagKey, tagsOf, threadRows, withLinks,
   type CoachMessage, type ServerMessage } from './model';
 import { applyEvent, createSseParser, toEvent, type CoachEvent, type Turn } from './sse';
 import { groupLines, kindLabel, kindsFor, memoryItemsStore, moveToServer, personaKnown, savedWords, shownCount, type MemoryItem, type MemoryKind } from './memory';
@@ -50,19 +50,11 @@ describe('the thread', () => {
     msg('6', 'assistant', 'HRV is below your range.', NOW - 2 * H + 1000),
   ];
 
-  it('older days collapse into "Earlier · N messages since <day>"; today opens with its separator', () => {
-    const rows = threadRows(thread, NOW, false);
-    expect(rows[0]).toEqual({ kind: 'earlier', count: 4, label: 'Earlier · 4 messages since Wed' });
-    expect(rows[1]).toEqual({ kind: 'day', label: 'Today · 07:00' });
-    expect(rows.filter((r) => r.kind === 'message').map((r) => r.kind === 'message' && r.m.id)).toEqual(['5', '6']);
-  });
-  it('shown, every day has its own separator', () => {
-    const days = threadRows(thread, NOW, true).filter((r) => r.kind === 'day').map((r) => r.kind === 'day' && r.label);
+  it('every message is there, older days included, and every day has its own separator', () => {
+    const rows = threadRows(thread, NOW);
+    expect(rows.filter((r) => r.kind === 'message').map((r) => r.kind === 'message' && r.m.id)).toEqual(['1', '2', '3', '4', '5', '6']);
+    const days = rows.filter((r) => r.kind === 'day').map((r) => r.kind === 'day' && r.label);
     expect(days).toEqual(['Wed 25 · 09:00', 'Thu 26 · 09:00', 'Today · 07:00']);
-  });
-  it('keeps the last 14 days (section 16’s default); memory carries the rest', () => {
-    const old = msg('0', 'user', 'old', NOW - 15 * 24 * H);
-    expect(retain([old, ...thread], NOW).map((m) => m.id)).toEqual(thread.map((m) => m.id));
   });
   it('search finds words in any case; filter keeps the exchanges about one run', () => {
     expect(searchThread(thread, 'TEMPO').map((m) => m.id)).toEqual(['5']);
@@ -89,20 +81,20 @@ describe('the thread by day', () => {
     { id: 2 * i + 1, role: 'user', text: `q${i}`, status: 'sent' },
     { id: 2 * i + 2, role: 'assistant', text: `a${i}`, status: 'done' },
   ]).flat();
-  it('a pilot thread with no times: nothing counts toward today, it all collapses into Earlier, and retention keeps it', () => {
+  it('a pilot thread with no times: nothing counts toward today, it all sits under Earlier', () => {
     const merged = mergeThread([], pilot);
     expect(merged.every((m) => m.at == null)).toBe(true);
     expect(merged.map((m) => m.id)).toEqual(pilot.map((m) => String(m.id)));
-    expect(threadRows(merged, NOW, false)).toEqual([{ kind: 'earlier', count: 24, label: 'Earlier · 24 messages' }]);
-    expect(threadRows(merged, NOW, true)[0]).toEqual({ kind: 'day', label: 'Earlier' });
-    expect(retain(merged, NOW)).toHaveLength(24);
+    const rows = threadRows(merged, NOW);
+    expect(rows[0]).toEqual({ kind: 'day', label: 'Earlier' });
+    expect(rows).toHaveLength(25);
   });
   it('messages this phone sent keep their time through a merge; undated ones come first', () => {
     const local = [msg('25', 'user', 'today’s', NOW - H)];
     const merged = mergeThread(local, [...pilot, { id: 25, role: 'user', text: 'today’s', status: 'sent' }]);
     expect(merged[merged.length - 1]).toMatchObject({ id: '25', at: NOW - H });
-    const rows = threadRows(merged, NOW, false);
-    expect(rows.map((r) => r.kind)).toEqual(['earlier', 'day', 'message']);
+    const rows = threadRows(merged, NOW);
+    expect(rows.filter((r) => r.kind === 'day').map((r) => r.kind === 'day' && r.label)).toEqual(['Earlier', 'Today · 08:00']);
   });
 });
 
@@ -185,12 +177,13 @@ describe('the stream', () => {
       { id: 60, role: 'action', text: 'Create…', status: 'pending', tool: 'create_workout', diff } as ServerMessage]);
     expect(merged.map((m) => [m.role, !!m.handoff, m.diff ?? null])).toEqual([['handoff', true, null], ['action', false, diff]]);
   });
-  it('Build it in Plan opens the goal step with the race as far as the message said; the goal step reads it (Dec 8)', () => {
+  it('Build it in Plan opens the plan builder with the race as far as the message said, in place of the plan only when that was chosen (Dec 26)', () => {
     const base = { reason: 'race' as const, has_plan: false, primary: { target: 'plan_builder' as const, label: 'Build it in Plan', replace: false },
       secondary: { target: 'llm' as const, label: 'Ask Claude or ChatGPT', connected: false, assistant: null, url: 'https://daash.run/', note: null } };
     expect(handoffRoute({ ...base, prefill: { dist: 'half', km: 21.1, name: 'Half marathon', date: '2027-04-26' } })).toEqual({
-      pathname: '/onboarding/goal', params: { from: 'plan', coach: '1', race_name: 'Half marathon', race_km: '21.0975', race_date: '2027-04-26' } });
-    expect(handoffRoute({ ...base, reason: 'block', prefill: {} }).params).toEqual({ from: 'plan', coach: '1' });
+      pathname: '/build', params: { from: 'coach', coach: '1', dist: 'half', name: 'Half marathon', date: '2027-04-26' } });
+    expect(handoffRoute({ ...base, reason: 'block', prefill: {} }).params).toEqual({ from: 'coach', coach: '1' });
+    expect(handoffRoute({ ...base, primary: { ...base.primary, replace: true }, prefill: {} }).params).toMatchObject({ replace: '1' });
     expect(coachGoal('Half marathon', '21.0975', '2027-04-26')).toEqual({ kind: 'race', name: 'Half marathon', km: 21.0975, date: '2027-04-26', target: null });
     expect(coachGoal('Marathon', '42.195', 'April')).toMatchObject({ date: '' });
     expect(coachGoal(undefined, undefined, undefined)).toBeNull();
@@ -223,14 +216,14 @@ describe('serverCoachApi against the pilot’s shapes', () => {
     return res;
   } });
 
-  it('sends {text, starter, context} once, signed in, and streams the events as they arrive', async () => {
+  it('sends {text, starter, context, direct} once, signed in, and streams the events as they arrive', async () => {
     const events: CoachEvent[] = [];
     await api(streamOf(['event: start\ndata: {"user_id":1,"id":2}\n\nevent: del', 'ta\ndata: {"text":"Hi"}\n\n', 'event: done\ndata: {"id":2,"status":"done"}\n\n']))
       .send({ text: 'Hello', starter: false, context: null }, (e) => events.push(e));
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toBe('https://d/app/api/chat/send');
     expect(calls[0].init.headers.Authorization).toBe('Bearer tok');
-    expect(JSON.parse(calls[0].init.body)).toEqual({ text: 'Hello', starter: false, context: null });
+    expect(JSON.parse(calls[0].init.body)).toEqual({ text: 'Hello', starter: false, context: null, direct: true });
     expect(events.map((e) => e.type)).toEqual(['start', 'delta', 'done']);
   });
   it('no retry on send: offline once is one call and an Offline error', async () => {
@@ -282,6 +275,29 @@ describe('serverCoachApi against the pilot’s shapes', () => {
     const events: CoachEvent[] = [];
     await readStream({ ...streamOf(['event: delta\ndata: {"text":"a"}\n\n']), body: null }, (e) => events.push(e));
     expect(events).toEqual([{ type: 'delta', text: 'a' }]);
+  });
+});
+
+describe('a quick reschedule made straight away (Dec 22)', () => {
+  const turn: Turn = { userId: 'u', replyId: 'r' };
+  const event = (more: object) => toEvent({ event: 'made', data: JSON.stringify({ id: 9, tool: 'move_session', text: 'Moved “Tempo” from Tuesday to Thursday', direct: true, ...more }) })!;
+  it('starting and ended are one card, and Undo comes with the end', () => {
+    const started = applyEvent([], turn, event({ status: 'running' }), 1000).thread;
+    expect(started).toHaveLength(1);
+    expect(started[0]).toMatchObject({ id: '9', role: 'action', status: 'running', direct: true, undo: false });
+    const ended = applyEvent(started, turn, event({ status: 'done', undo: true }), 2000).thread;
+    expect(ended).toHaveLength(1);
+    expect(ended[0]).toMatchObject({ status: 'done', direct: true, undo: true, at: 1000 });
+  });
+  it('the thread from the server says it was made, undone, or can still be undone', () => {
+    const [made, undone, plain] = mergeThread([], [
+      { id: 1, role: 'action', text: 'Moved', status: 'done', tool: 'move_session', direct: true, undo: true },
+      { id: 2, role: 'action', text: 'Moved', status: 'declined', tool: 'move_session', direct: true, undone: true },
+      { id: 3, role: 'action', text: 'Move', status: 'pending', tool: 'move_session' },
+    ]);
+    expect(made).toMatchObject({ direct: true, undo: true, undone: false });
+    expect(undone).toMatchObject({ direct: true, undo: false, undone: true });
+    expect(plain.direct).toBeUndefined();
   });
 });
 

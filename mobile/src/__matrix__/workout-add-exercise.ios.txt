@@ -1,0 +1,26 @@
+# Workout · add exercise · ios
+# /strength/add
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Add exercise"
+textfield "Search exercises"
+header "Recent"
+button "Add Reverse lunge, dumbbells. Last: 3 × 8 each side · 18 Jan"
+button "Add Step-up, dumbbells. Last: 3 × 8 each side · 18 Jan"
+button "Add Single-leg glute bridge, bodyweight. Last: 3 × 12 each side · 18 Jan"
+button "Add Dead bug, bodyweight. Last: 3 × 10 each side · 18 Jan"
+button "Add Side plank, bodyweight. Last: 2 × 30 s each side · 18 Jan"
+header "Runner staples"
+button "Add Back squat, barbell. Legs"
+button "Add Deadlift, barbell. Back of legs"
+button "Add Glute bridge, bodyweight. Hips"
+button "Add Bulgarian split squat, dumbbells. Legs, single leg"
+button "Add Hip thrust, barbell. Hips"
+button "Add Seated calf raise, dumbbell. Lower leg"
+button "Add Single-leg calf raise, bodyweight. Lower leg, single leg"
+button "Add Kettlebell swing, kettlebell. Back of legs"

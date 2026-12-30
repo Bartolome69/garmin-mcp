@@ -319,6 +319,14 @@ def _visit_utm(request: Request | None) -> dict[str, str]:
     return found
 
 
+def _app_visit(request: Request | None, flow: str) -> dict[str, str]:
+    """The website campaign on a sign-in to the Daash app itself (Dec 28), and never on a chat's: the
+    cookies belong to whoever opened the app from the site, not to a connector set up in the same browser."""
+    if not (OAUTH_ENABLED and flow and oauth.app_once_for(flow) == "Daash app"):
+        return {}
+    return _visit_utm(request)
+
+
 def _with_source(request: Request, properties: dict[str, Any]) -> dict[str, Any]:
     source = _source(request)
     return {**properties, **({"source": source} if source else {}), **_where(request), **_split_arm(request),
@@ -365,6 +373,7 @@ def _where(request: Request) -> dict[str, str]:
 # folds the ones that need the same answer from the person together.
 FAILURE_CATEGORY = {
     "bad_credentials": "wrong_credentials",
+    "not_accepted": "likely_wrong_credentials",
     "account_locked": "account_locked",
     "account_paused": "account_locked",
     "password_change_required": "password_change_required",
@@ -436,7 +445,7 @@ def _sign_in_started(request: Request, email: str, flow: str) -> None:
         # Whether this browser came from daash.run, so how often the visit
         # survives the hop through Claude or ChatGPT can be counted.
         "website_visitor": bool(visitor),
-        **_signup_step(request),
+        **_app_visit(request, flow), **_signup_step(request),
     }))  # joined to the visit only once Garmin accepts the address: see _sign_in_succeeded
 
 
@@ -479,7 +488,7 @@ def _failed(reason: str, email: str = "", *, request: Request | None = None, flo
         "sign_in_failed",
         fingerprint,
         {"reason": reason, "category": FAILURE_CATEGORY.get(reason, "other"),
-         **_signin_context(request, flow), **_signup_step(request, extra.get("step") != "form"), **who, **extra},
+         **_signin_context(request, flow), **_app_visit(request, flow), **_signup_step(request, extra.get("step") != "form"), **who, **extra},
     )
 
 
@@ -588,6 +597,42 @@ class _AccountAnswer(Exception):
     def __init__(self, answer: str) -> None:
         self.answer = answer
         super().__init__(f"Garmin answered {answer} for this account")
+
+
+# Dec 25: Garmin's older sign-in page (the library's "widget" method) is what lets nearly everyone
+# in, from the first address. It gives a wrong password no answer of its own: it just shows the form
+# again, and the library asks the web sign-in's API for the real answer. When that API wants a CAPTCHA
+# there is no answer, and Daash used to say "it is not your password" and try three more addresses.
+# Those tries almost never got anyone in. So the form coming back and then a refusal
+# is its own result: most likely the email or password, though Garmin hasn't said so.
+class _NotAccepted(Exception):
+    """Garmin showed its sign-in form again, then refused to say why."""
+
+    def __init__(self) -> None:
+        super().__init__("Garmin showed its sign-in form again and gave no reason")
+
+
+_WIDGET_TITLE = re.compile(r"unexpected title '(.*)'", re.S)
+
+
+def _widget_answer(exc: BaseException) -> str:
+    """What the widget page showed, as one fixed word, or "" when it never got that far.
+
+    "form_again" is Garmin's own sign-in page, titled "GARMIN Authentication Application",
+    returned where "Success" should be. Any other page is "other_page": the title itself is
+    never kept."""
+    found = _WIDGET_TITLE.search(str(exc))
+    if not found:
+        return ""
+    return "form_again" if "authentication application" in found.group(1).lower() else "other_page"
+
+
+def _attempt_reason(exc: BaseException, trace: dict[str, Any]) -> str:
+    """_failure_reason, knowing what the attempt saw on the way."""
+    reason = _failure_reason(exc)
+    if trace.get("form_again") and reason in ("blocked_by_garmin", "rate_limited"):
+        return "not_accepted"
+    return reason
 
 
 # Once Garmin's sign-in server answers a proxied attempt with 403 or 429, that
@@ -804,6 +849,11 @@ def _trace_methods(cls: Any) -> None:
                 return result
             except BaseException as exc:
                 outcome = _outcome(exc)
+                shown = _widget_answer(exc) if _short == "widget" else ""
+                if shown:
+                    outcome = f"{outcome}/{shown}"
+                    if trace is not None and shown == "form_again":
+                        trace["form_again"] = True
                 raise
             finally:
                 if trace is not None:
@@ -1509,7 +1559,8 @@ def app_links_in(result: Any) -> list[str]:
 
 def _app_link_event(name: str, result: Any, person: str, user: store.User) -> None:
     for screen in dict.fromkeys(app_links_in(result)):
-        analytics.capture("app_link_shown", person, {"tool": name, "screen": screen, "account": user.email_masked})
+        analytics.capture("app_link_shown", person, {"tool": name, "screen": screen, "account": user.email_masked,
+                                                     "ai_client": server_mod.ai_client()})
 
 
 # Tools whose success puts something on the watch, and how many sessions it was.
@@ -1795,7 +1846,7 @@ def sent_to_watch(user_token: str, user: store.User | None, source: str, session
     person = user.email_hash or user_token
     first = store.mark_sent_to_watch(person)
     if source == "chat_plan":
-        # For the welcome series' day-7 email: a plan has been made for this person.
+        # That a plan has been made for this person.
         with contextlib.suppress(Exception):
             store.mark_plan_made(person)
     common = {"source": source, "login_route": login_route(alone), "hours_since_connect": hours_since_connect(user),
@@ -1859,7 +1910,7 @@ def _with_app_card(name: str, result: dict, user_token: str, user: store.User, p
     if not link:
         return result
     _CHAT_LINKED[(person, time.strftime("%Y-%m-%d"))] = True
-    analytics.capture("app_link_offered", person, {"reason": reason, "tool": name})
+    analytics.capture("app_link_offered", person, {"reason": reason, "tool": name, "ai_client": server_mod.ai_client()})
     return {**result,
             "app_card": {"text": APP_CARD_TEXT, "url": link, "button": "Open the Daash app"},
             "app": {**(result.get("app") or {}), "url": link, "note": server_mod.app_card_note()}}
@@ -1969,6 +2020,8 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
     def after(name: str, result: Any) -> Any:
         called: dict[str, Any] = {}
         answer: Any = None
+        # The links this adds say which chat app they were given in.
+        ai_token = server_mod.use_ai_client(client)
         try:
             answer = _after(name, result, called)
             # Last, once the answer is final: the app's line, never beside the ask to back Daash.
@@ -1978,6 +2031,7 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
                     _app_link_event(name, {"app_line": answer["app_line"]}, person, user)
             return answer
         finally:
+            server_mod.reset_ai_client(ai_token)
             called.pop("_app_line_due", None)
             if called:
                 # Whether the answer carried the app's line: a flag, never the link or its words.
@@ -2145,12 +2199,14 @@ def _with_app_link(name: str, result: dict, user_token: str, user: store.User) -
     if not link:
         return result
     if daily:
-        analytics.capture("app_link_offered", person, {"tool": name, "account": user.email_masked, "reason": "daily_chat"})
+        analytics.capture("app_link_offered", person, {"tool": name, "account": user.email_masked, "reason": "daily_chat",
+                                                       "ai_client": server_mod.ai_client()})
     if offer:
         analytics.capture(
             "app_link_offered",
             user.email_hash or user_token,
-            {"tool": name, "account": user.email_masked, "reason": "weekly_chat"},
+            {"tool": name, "account": user.email_masked, "reason": "weekly_chat",
+             "ai_client": server_mod.ai_client()},
         )
     # The card's own button gets its own code, marked as the card's, opening on
     # the week the card shows: the card adds which week (and which run) it's on.
@@ -2200,13 +2256,15 @@ def _with_chat_link(name: str, result: dict, user: store.User, user_token: str) 
         link = server_mod.app_link(f"run/{run}", "chat", tool=name)
         if not link:
             return result
-        analytics.capture("app_link_offered", person, {"tool": name, "account": user.email_masked, "reason": "daily_chat"})
+        analytics.capture("app_link_offered", person, {"tool": name, "account": user.email_masked, "reason": "daily_chat",
+                                                       "ai_client": server_mod.ai_client()})
         return {**result, "app": {"url": link, "note": server_mod.RUN_LINK_NOTE}}
     day = _sent_day(name, result) if name != "get_progress" else None
     link = server_mod.app_link("plan", "chat", week=server_mod.monday_of(day) if day else None, focus=day, tool=name)
     if not link:
         return result
-    analytics.capture("app_link_offered", person, {"tool": name, "account": user.email_masked, "reason": "daily_chat"})
+    analytics.capture("app_link_offered", person, {"tool": name, "account": user.email_masked, "reason": "daily_chat",
+                                                       "ai_client": server_mod.ai_client()})
     return {**result, "app": {"url": link, "note": server_mod.CHAT_LINK_NOTE}}
 
 
@@ -2235,7 +2293,7 @@ APP_LINE_NOTE = (
     "after any closing sentence another note asks for (such as the one saying it's on their watch). "
     "Show it as a labelled link, as written, never as a bare address; keep the link exactly as it is, "
     "and put the words in the language of the chat if it isn't English. No sales talk, and don't bring "
-    "the app up again in this answer. The link opens the app signed in (once, within 15 minutes)."
+    "the app up again in this answer. The link opens the app signed in (once, within 2 hours)."
 )
 # The plan's own app note, when the line already brings the app up in the same answer.
 APP_NOTE_WITH_LINE = (
@@ -2287,6 +2345,7 @@ def _with_app_line(name: str, result: dict, user: store.User, person: str) -> di
         base = os.environ.get("GARMIN_MCP_BASE_URL", "").strip().rstrip("/")
         link = f"{base}/app" if base else APP_LINE_FALLBACK
     analytics.capture("app_link_offered", person, {"tool": name, "account": user.email_masked, "reason": "app_line",
+                                                   "ai_client": server_mod.ai_client(),
                                                    "signed_in": "login=" in link,
                                                    "app_line_variant": app_line_variant(name)})
     out = {"app_line": app_line_text(name, link, at_week), "app_line_note": APP_LINE_NOTE,
@@ -2352,6 +2411,7 @@ def session_for(user_token: str) -> GarminSession:
         reconnect_hint=RECONNECT_HINT,
         on_lapsed=lambda: _lapsed_in_use(user_token),
         owner=user_token,
+        save_wait=0.5,  # usually a few ms; a busy database doesn't hold up a screen (Dec 26)
     )
     _SESSIONS[user_token] = created
     _cap_sessions()
@@ -2514,13 +2574,13 @@ def _plan_checks_forever() -> None:
 
 # How long someone has had Daash before the weekly email starts.
 WEEKLY_FIRST_WEEK_SECONDS = 7 * 86400
-# BAR-69: the welcome series' two weeks, when it is on.
+# BAR-69: with the welcome email on, the weekly one (if it is on too) leaves someone's first two weeks alone.
 WEEKLY_QUIET_SECONDS = welcome.QUIET_DAYS * 86400
 
 
 def weekly_has_active_plan(said: dict[str, Any] | None) -> bool:
     """Whether a week's summary is about a plan on the go: sessions planned, not only runs logged.
-    With the welcome series on, only these people get the Monday email after their first 14 days
+    With the welcome email on, only these people get the Monday email after their first 14 days
     (no "nothing planned" note, no runs-only recap)."""
     return bool(said) and not said.get("no_plan") and bool(said.get("this_week") or said.get("next_week") or said.get("block"))
 
@@ -2546,15 +2606,20 @@ _WEEKLY_SKIPPED: dict[str, set[str]] = {}
 
 
 def weekly_room(now: float | None = None) -> int:
-    """How many weekly emails can go now: today's weekly allowance, what the day's
-    cap leaves after the reserve, and what the month's cap leaves after a
+    """How many weekly emails can go now."""
+    return email_room("weekly", WEEKLY_CAP, now)
+
+
+def email_room(kind: str, cap: int, now: float | None = None) -> int:
+    """How many emails of a kind can go now: that kind's own allowance today, what the
+    day's cap leaves after the reserve, and what the month's cap leaves after a
     reserve for every day still to come."""
     now = now if now is not None else time.time()
     today = datetime.fromtimestamp(now, timezone.utc).date()
     day = today.isoformat()
     days_left = ((today.replace(day=28) + timedelta(days=4)).replace(day=1) - today).days
     return max(0, min(
-        WEEKLY_CAP - store.emails_sent(day, "weekly"),
+        cap - store.emails_sent(day, kind),
         EMAIL_DAILY_CAP - EMAIL_RESERVE - store.emails_sent(day),
         EMAIL_MONTHLY_CAP - store.emails_sent(day[:7]) - EMAIL_RESERVE * days_left,
     ))
@@ -2591,7 +2656,7 @@ def weekly_email_once(today: date | None = None, send: Callable[..., None] | Non
     send = send or support_mail.send_weekly
     base = os.environ.get("GARMIN_MCP_BASE_URL", "").strip().rstrip("/")
     counts = {"sent": 0, "nothing_to_say": 0, "failed": 0, "held": 0}
-    # BAR-69: with the welcome series on, it has someone's first 14 days (not just the first 7),
+    # BAR-69: with the welcome email on, it has someone's first 14 days (not just the first 7),
     # and after that the Monday email goes only to people with a plan on the go. Not in a dry run
     # (Dec 21): that sends no welcome email, so new people would otherwise get no email at all.
     series = welcome_enabled() and not welcome_dry_run()
@@ -2688,13 +2753,14 @@ def weekly_message(base: str, user_token: str, fingerprint: str, said: dict[str,
 
     The app links carry one single-use sign-in code, made now, good for seven days
     (Nov 17: at 15 minutes, 2 of the first 3 clicks came too late); after that the
-    app asks to sign in first, then goes where the link was going.
+    app offers to email a fresh one, or to sign in and go where the link was going.
     """
     unsubscribe = unsubscribe_url(base, fingerprint)
     if base:
         into_app, ask = weekly.email_links(base, fingerprint, store.unsubscribe_signature(fingerprint),
                                            monday, store.new_handoff(user_token, weekly_link_lifetime()),
                                            weekly.EMPTY_VARIANT if said is None else weekly.VARIANT)
+        server_mod.link_issued("weekly_email", "plan", fingerprint)
     else:
         into_app, ask = None, weekly.ask_link
     try:
@@ -2739,19 +2805,25 @@ def _weekly_email_forever() -> None:
         time.sleep(WEEKLY_EVERY)
 
 
-# ------------------------------------------------- welcome series (BAR-69, Dec 13)
-# Four short emails from Bart in someone's first two weeks (garmin_mcp/welcome.py), in place of
-# the Monday plan email: day 0 an Open Daash button that signs them in, day 1 a first workout on
-# the watch, day 3 three prompts, day 7 a plan or Coach. Off until WELCOME_EMAILS_ENABLED=on.
-# WELCOME_EMAILS_DRY_RUN=on logs which step would go and sends nothing. Everything the skip rules
-# read is Daash's own database. Runs in its own thread (or the worker), never on the event loop.
-# Every 5 minutes, so "on sign-up" is within 5 minutes; a pass with nothing due is a few queries.
+# ------------------------------------------------- the welcome email (Dec 29; BAR-69's series before it)
+# One email from Bart, about an hour after someone first connects, that brings them into the Daash app
+# (garmin_mcp/welcome.py). Not to anyone who has opened the app already. Off until
+# WELCOME_EMAILS_ENABLED=on; WELCOME_EMAILS_DRY_RUN=on logs who would get it, and sends and records
+# nothing. Everything read is Daash's own database. Runs in the worker (or its own thread), never on
+# the event loop, every 5 minutes; a pass with nothing to do is a few indexed queries.
 WELCOME_EVERY = 5 * 60
-# At most this many people per email per pass, so a pass never holds everyone in memory.
-WELCOME_BATCH = 100
-# The sign-in link in a welcome email: random, single use, kept only as a hash, bound to the
-# person, good for 24 hours (store.new_handoff / redeem_handoff).
-WELCOME_LINK_SECONDS = 24 * 3600
+# At most this many new people decided on per pass, so a pass never holds everyone in memory.
+WELCOME_BATCH = 200
+# Its own allowance a day, inside what Resend's day and month leave after the reserve (email_room).
+WELCOME_CAP = int(os.environ.get("WELCOME_EMAIL_CAP") or 80)
+# The sign-in link: random, single use, kept only as a hash, bound to the person (store.new_handoff /
+# redeem_handoff). The email's works for 3 days (Dec 29); a fresh one asked for in its place, 24 hours.
+WELCOME_LINK_SECONDS = 72 * 3600
+FRESH_LINK_SECONDS = 24 * 3600
+# After a refusal from Resend, how long before that person is tried again: the first, second... time.
+WELCOME_RETRY = (15 * 60, 3600, 4 * 3600, 12 * 3600)
+# A claim this old with nothing recorded after it: the process stopped mid-send. Never sent again.
+WELCOME_CLAIM_STALE = 3600
 
 
 def _flag(name: str) -> bool:
@@ -2776,89 +2848,178 @@ def welcome_app_url() -> str:
     return url.rstrip("/")
 
 
-def welcome_link(user_token: str, route: str, name: str) -> str | None:
-    """A single-use sign-in link into the app at `route`, for this person, good for 24 hours.
+def _setting(name: str, default: float) -> float:
+    try:
+        return max(0.0, float(os.environ.get(name) or default))
+    except ValueError:
+        log.warning("%s isn't a number; using %s", name, default)
+        return default
+
+
+def welcome_group(person: str, now: float, launched: float) -> str:
+    """The holdout test's group for someone eligible now: "holdout" for WELCOME_HOLDOUT_SHARE of people in
+    the first WELCOME_HOLDOUT_DAYS after launch, else "email". The same person always hashes the same."""
+    if now >= launched + _setting("WELCOME_HOLDOUT_DAYS", 14) * 86400:
+        return "email"
+    point = int(hashlib.sha256(f"welcome-holdout:{person}".encode()).hexdigest()[:13], 16) / 16 ** 13
+    return "holdout" if point < _setting("WELCOME_HOLDOUT_SHARE", 0.2) else "email"
+
+
+def welcome_link(user_token: str, route: str, name: str, source: str = "welcome_email",
+                 lifetime: int = WELCOME_LINK_SECONDS) -> str | None:
+    """A single-use sign-in link into the app at `route`, for this person, good for `lifetime` seconds.
     The code rides in the address's #fragment, which browsers never send to a server, so it is
     in no access log; the app spends it with a POST. Nothing here logs it."""
     target = welcome_app_url()
     if not target:
         return None
-    code = store.new_handoff(user_token, WELCOME_LINK_SECONDS)
-    return f"{target}/#/{route}?login={code}&source=welcome_email&link={name}"
+    code = store.new_handoff(user_token, lifetime)
+    user = store.get_user(user_token)
+    server_mod.link_issued(source, route, (user.email_hash or user_token) if user else None)
+    # The campaign, in the address like the weekly email's; the app reads it for app_opened and drops it.
+    utm = f"?{welcome.UTM}" if source == "welcome_email" and target.startswith("http") else ""
+    return f"{target}/{utm}#/{route}?login={code}&source={source}&link={name}"
 
 
-def welcome_due(now: float | None = None, limit: int = WELCOME_BATCH) -> list[tuple[str, str, str, int]]:
-    """(email_key, person, user_token, connected_at) for every email that is due now: inside its
-    window, its skip rule passed, not sent before, not opted out, and no other step of the series
-    sent to them in the last 12 hours. At most one email a person a pass. Reads in batches."""
-    now = now if now is not None else time.time()
-    out: list[tuple[str, str, str, int]] = []
-    seen: set[str] = set()
-    for email in welcome.SERIES:
-        for person, token, connected_at, _last_used in store.welcome_candidates(
-                email.key, now - email.before, now - email.after, limit):
-            if person in seen:
-                continue
-            last = store.welcome_last_sent(person)
-            if last is not None and now - last < welcome.MIN_GAP:
-                continue
-            mine = welcome.Person(connected_at, store.has_sent_to_watch(person), store.has_plan(person))
-            if welcome.due(email.key, mine, now):
-                out.append((email.key, person, token, connected_at))
-                seen.add(person)
+def _welcome_skipped(person: str, reason: str, assigned: bool) -> None:
+    analytics.capture("welcome_email_skipped", person, {
+        "reason": reason, "assigned": assigned, "$process_person_profile": False})
+
+
+def _opened_app(token: str) -> bool:
+    """Whether they have ever signed in to the Daash app. That covers people who joined through the app
+    itself: their only sign-in is the app's."""
+    user = store.get_user(token)
+    return user is not None and _app_opened_since(token, user)(0)
+
+
+def welcome_new(now: float, since: float, limit: int = WELCOME_BATCH) -> list[tuple[str, str, int, str | None]]:
+    """(person, user_token, connected at, why they're skipped or None) for everyone who connected an hour
+    or more ago, after `since`, and hasn't been decided on. Reads only."""
+    out = []
+    for person, token, connected_at, address, opted_out in store.welcome_candidates(
+            max(since, now - welcome.GIVE_UP), now - welcome.AFTER, limit):
+        why = ("opted_out" if opted_out else "opened_app" if _opened_app(token)
+               else "no_address" if not address else None)
+        out.append((person, token, connected_at, why))
     return out
+
+
+def welcome_assign(now: float, since: float) -> int:
+    """Decide, once each, on everyone new: skipped, or in a group. Apart from sending, so a day whose cap
+    is used up still gives both groups the same kind of people. Returns how many were given a group."""
+    assigned = 0
+    for person, token, connected_at, why in welcome_new(now, since):
+        if why:
+            if store.settle_welcome(person, connected_at, None, why, now):
+                _welcome_skipped(person, why, assigned=False)
+            continue
+        group = welcome_group(person, now, since)
+        if store.settle_welcome(person, connected_at, group, "holdout" if group == "holdout" else None, now):
+            assigned += 1
+            analytics.capture("welcome_assigned", person, {
+                "group": group, "lang": store.language_of(token),
+                "assistant": analytics.ai_client(oauth.assistant_for_user(token)), "$process_person_profile": False})
+    return assigned
+
+
+def _welcome_blocked(person: str, token: str | None) -> str | None:
+    """Why this person shouldn't get it after all, asked again just before sending; None to send."""
+    if token is None:
+        return "no_address"  # disconnected since: there is no account to write to
+    if _opened_app(token):
+        return "opened_app"
+    if store.email_recipient(token) is None:
+        return "opted_out" if store.opted_out_of_email(person) else "no_address"
+    return None
+
+
+def welcome_message(token: str, fingerprint: str) -> tuple[str, str, str]:
+    """(subject, text, html) of one person's welcome email, with a sign-in link made now."""
+    from . import chat_pilot
+
+    base = os.environ.get("GARMIN_MCP_BASE_URL", "").strip().rstrip("/")
+    return welcome.compose(
+        oauth.assistant_for_user(token), unsubscribe_url(base, fingerprint),
+        welcome_link(token, welcome.ROUTE, welcome.LINK_NAME), lang=store.language_of(token),
+        coach=chat_pilot.enabled_for(token), garmin=account_provider(store.get_user(token)) == "garmin")
 
 
 def welcome_email_once(now: float | None = None, send: Callable[..., None] | None = None,
                        dry_run: bool | None = None, spacing: float = 0.6) -> dict[str, int]:
-    """Send whatever of the welcome series is due. Idempotent: each email is claimed in welcome_emails
-    before it goes, so a re-run, a restart, a deploy or two passes at once send it once. Returns counts.
-    Never logs an address or a link: only the step, and an 8-character prefix of the fingerprint."""
+    """One pass: decide on whoever is new, then send to the email group, oldest first, within the room.
+
+    Idempotent: each person is decided on once (welcome_people), and the email is claimed in
+    welcome_emails before it goes, so a re-run, a restart, a deploy or two passes at once send it once.
+    Whoever doesn't fit in today's room waits for a later day's, until 48 hours after they connected.
+    Never logs an address or a link: only an 8-character prefix of the fingerprint. Returns counts."""
     now = now if now is not None else time.time()
-    dry = welcome_dry_run() if dry_run is None else dry_run
-    send = send or functools.partial(support_mail.send_weekly, kind="lifecycle", sender=support_mail.WELCOME_FROM)
+    counts = {"sent": 0, "would_send": 0, "would_hold_back": 0, "skipped": 0, "failed": 0, "held": 0}
+    if welcome_dry_run() if dry_run is None else dry_run:
+        # Before launch: whoever a launch two days ago would have reached.
+        since = store.welcome_since() or now - welcome.GIVE_UP
+        for person, _token, _connected, why in welcome_new(now, since):
+            group = None if why else welcome_group(person, now, since)
+            log.info("welcome email (dry run): %s %s", person[:8], f"skipped, {why}" if why else
+                     "would be held back" if group == "holdout" else "would get it")
+            counts["skipped" if why else "would_hold_back" if group == "holdout" else "would_send"] += 1
+        return counts
+    send = send or functools.partial(support_mail.send_weekly, kind="welcome", sender=support_mail.WELCOME_FROM)
+    welcome_assign(now, store.start_welcome(now))
+    room = email_room("welcome", WELCOME_CAP, now)
     base = os.environ.get("GARMIN_MCP_BASE_URL", "").strip().rstrip("/")
-    counts = {"sent": 0, "would_send": 0, "failed": 0, "held": 0}
-    day = datetime.fromtimestamp(now, timezone.utc).date().isoformat()
-    # Resend's daily cap is shared with sign-in codes: keep the reserve for them.
-    room = max(0, EMAIL_DAILY_CAP - EMAIL_RESERVE - store.emails_sent(day))
     failures = 0
-    for key, person, token, _connected in welcome_due(now):
-        step = welcome.BY_KEY[key].step
-        recipient = store.email_recipient(token)
-        if recipient is None:  # no address kept, or they have since stopped the emails
+
+    def skip(person: str, reason: str) -> None:
+        if store.welcome_done(person, reason, now):
+            counts["skipped"] += 1
+            _welcome_skipped(person, reason, assigned=True)
+
+    for person, connected_at, tries, next_try in store.welcome_waiting():
+        claimed_at = store.welcome_claimed_at(person, welcome.KEY)
+        if claimed_at is not None:  # another pass has it, or had it when the process stopped
+            if now - claimed_at > WELCOME_CLAIM_STALE:
+                skip(person, "failed")
             continue
-        email, fingerprint = recipient
-        if dry:
-            log.info("welcome series (dry run): %s would get step %d", fingerprint[:8], step)
-            counts["would_send"] += 1
+        expired = now - connected_at > welcome.GIVE_UP
+        if not expired and next_try > now:
             continue
-        if counts["sent"] >= room:
+        if not expired and (counts["sent"] >= room or failures >= 3):
             counts["held"] += 1
             continue
-        if failures >= 3 or not store.claim_welcome(person, key, int(now)):
+        token = store.token_for_owner(person)
+        blocked = _welcome_blocked(person, token)
+        if blocked or expired:
+            skip(person, blocked or ("failed" if tries else "cap_expired"))
             continue
-        app = oauth.assistant_for_user(token)  # whichever AI app they connected, Gemini and Grok too
-        link = welcome_link(token, welcome.ROUTES[key], welcome.LINK_NAMES[key]) if welcome.needs_link(key, app) else None
-        subject, text, page_html = welcome.compose(key, app, unsubscribe_url(base, fingerprint), link,
-                                                   lang=store.language_of(token))
+        email, fingerprint = store.email_recipient(token)  # type: ignore[misc,arg-type]
+        if not store.claim_welcome(person, welcome.KEY, int(now)):
+            continue
+        subject, text, page_html = welcome_message(token, fingerprint)  # type: ignore[arg-type]
         try:
-            send(email, subject, text, page_html, unsubscribe_url(base, fingerprint), email_key=key)
+            send(email, subject, text, page_html, unsubscribe_url(base, fingerprint), email_key=welcome.KEY)
+        except support_mail.Unanswered:  # it may have reached them: the claim stays, so it's never sent twice
+            store.welcome_done(person, "failed", now)
+            _welcome_skipped(person, "failed", assigned=True)
+            counts["failed"] += 1
+            failures += 1
+            continue
         except OSError:
-            store.release_welcome(person, key)  # Resend refused it: the next pass tries again
+            store.release_welcome(person, welcome.KEY)
+            store.welcome_retry_at(person, now + WELCOME_RETRY[min(tries, len(WELCOME_RETRY) - 1)])
             counts["failed"] += 1
             failures += 1
             continue
         failures = 0
         counts["sent"] += 1
-        # The event name and the step, nothing else (BAR-69).
-        analytics.capture("lifecycle_email_sent", fingerprint, {"step": step, "$process_person_profile": False})
+        store.welcome_done(person, "sent", now)
+        analytics.capture("welcome_email_sent", person, {"$process_person_profile": False})
         time.sleep(spacing)
     return counts
 
 
 def welcome_email_pass() -> None:
-    """One pass of the series, every WELCOME_EVERY seconds, when the flag is on."""
+    """One pass, every WELCOME_EVERY seconds, when the flag is on."""
     if not welcome_enabled():
         return
     dry = welcome_dry_run()
@@ -2867,14 +3028,13 @@ def welcome_email_pass() -> None:
     try:
         counts = welcome_email_once(dry_run=dry)
         if any(counts.values()):
-            log.info("Welcome series: %(sent)d sent, %(would_send)d would send, %(failed)d failed, "
-                     "%(held)d held for the day's cap", counts)
+            log.info("Welcome email: %s", ", ".join(f"{n} {what.replace('_', ' ')}" for what, n in counts.items() if n))
     except Exception:  # noqa: BLE001
-        log.exception("Welcome series pass failed")
+        log.exception("Welcome email pass failed")
 
 
 def send_fresh_link(code: str) -> str:
-    """Email a fresh sign-in link to whoever a spent or expired welcome link belonged to.
+    """Email a fresh sign-in link to whoever a spent or expired link (an email's or a chat's) belonged to.
 
     Blocking (store and Resend): called with asyncio.to_thread. Returns "sent", "unknown" (no
     such link, or one still unused), "limited" (one fresh link per old link, a few a day per
@@ -2889,7 +3049,8 @@ def send_fresh_link(code: str) -> str:
         return "unknown"
     if not store.claim_fresh_link(code, subject):
         return "limited"
-    link = welcome_link(subject, "today", "fresh")
+    # Its own source (Dec 28), so a fresh link asked for from a chat card isn't counted as a welcome email.
+    link = welcome_link(subject, "today", "fresh", source="fresh_email", lifetime=FRESH_LINK_SECONDS)
     if not link:
         store.release_fresh_link(code)
         return "unknown"
@@ -2984,6 +3145,13 @@ def _activities_arrived(garmin_user_id: str, activities: list[dict]) -> None:
     threading.Thread(target=first_run_email, args=(garmin_user_id, activities),
                      name="first-run-email", daemon=True).start()
     threading.Thread(target=run_arrived, args=(garmin_user_id,), name="run-notification", daemon=True).start()
+
+
+def watch_activities(handler: Callable[[str, list[dict]], None]) -> None:
+    """Have `handler` told of each activity Garmin pushes: the first-run email and the phone notice.
+    Dec 29: its own switch, not the weekly email's, so turning that off leaves both as they were."""
+    if support_mail.can_send():
+        official.on_activities = handler
 
 
 # Garmin's starter access to its official API allows this many users. Past it
@@ -3281,8 +3449,11 @@ def heads_up_v2(card: dict[str, Any] | None, day: str, evening: bool, week: str 
 def plan_change_message(plan: dict[str, Any] | None, activity_id: Any, today: date) -> dict[str, Any] | None:
     """How a run counted against the plan: "Counted your 7.8 km as today's Easy 12 km"."""
     rows = [s for w in (plan or {}).get("weeks") or [] for s in w.get("sessions") or []]
-    row = next((s for s in rows if str(s.get("activity_id") or (s.get("match") or {}).get("activity_id"))
-                == str(activity_id) and str(s.get("status") or "").startswith("done")), None)
+    def ran(s: dict[str, Any]) -> set[str]:
+        # Every recording it was saved as (Dec 24): a cool-down that lands second says what the session now comes to.
+        m = s.get("match") or {}
+        return {str(s.get("activity_id") or m.get("activity_id")), *(str(r.get("activity_id")) for r in m.get("runs") or [])}
+    row = next((s for s in rows if str(activity_id) in ran(s) and str(s.get("status") or "").startswith("done")), None)
     if not row:
         return None
     d = datetime.fromisoformat(row["date"]).date()
@@ -3523,7 +3694,10 @@ def _notify_forever() -> None:
 # sign-in was fine. It signs in as an account that doesn't exist, through the
 # proxy like anyone connecting, and passes when Garmin answers that the email
 # and password are wrong: the last step of a sign-in, so everything before it
-# works. Reported as sign_in_check, which the connection alert reads. Only
+# works. Dec 25: or when Garmin takes the details and shows its form again, the
+# page that lets real people in, even if the last step then wants a CAPTCHA:
+# that alone had the alert saying sign-in was down while everyone got in.
+# Reported as sign_in_check, which the connection alert reads. Only
 # where reports go somewhere: a copy run for one person has no one to tell.
 SIGNIN_CHECK_EVERY = 3600
 # After a restart, long enough for a deploy's own checks to finish first.
@@ -3554,13 +3728,13 @@ def signin_check_once(email: str | None = None) -> dict[str, Any]:
                 client.login()
                 reason = "signed in"
             except Exception as exc:  # noqa: BLE001 - every failure is a result here
-                reason = _failure_reason(exc)
+                reason = _attempt_reason(exc, trace)
         reasons.append(reason)
         # Only an answer about the address is worth another address.
         if reason not in _ADDRESS_REASONS:
             break
     result = {
-        "ok": "bad_credentials" in reasons,
+        "ok": "bad_credentials" in reasons or "not_accepted" in reasons,
         "kind": "unknown_account",
         "reasons": reasons,
         "tries": len(reasons),
@@ -3905,6 +4079,8 @@ _EMAIL_HINT_SCRIPT = """<script>
   }
   input.addEventListener("blur", check);
   input.addEventListener("input", function () { if (!hint.hidden) check(); });
+  // Back after a failed try, the email is filled in and the cursor is in the password.
+  if (input.value) check();
 })();
 </script>"""
 
@@ -4167,7 +4343,7 @@ SOCIAL_NOTE_AFTER_WRONG = os.environ.get("GARMIN_SOCIAL_NOTE_AFTER_WRONG", "1") 
 
 
 # Where a reset link sits, as password_reset_link_clicked records it (Nov 16).
-RESET_PLACEMENTS = ("under_field", "after_failure", "locked", "turned_away", "password_change")
+RESET_PLACEMENTS = ("under_field", "after_failure", "locked", "turned_away", "password_change", "not_accepted")
 
 
 def _reset_link(text: str | None = None, placement: str = "under_field",
@@ -4294,9 +4470,9 @@ async def connect_form(request: Request) -> Response:
             return jump
     if watch_picker.wanted(request, flow, watch):
         # Dec 17: with another sign-up on, the watch comes first, so Garmin owners sign in with
-        # Garmin, Suunto owners with Suunto, and the rest go through Intervals.icu with a guide.
+        # Garmin and the rest go through Intervals.icu with a guide (or a brand's own sign-up).
         # Asked (again), so nothing is picked until they do; except a watch named on daash.run whose
-        # way in isn't on here (Suunto): the list's events say which it was.
+        # way in isn't on here: the list's events say which it was.
         provider_signup.note_watch(request, watch)
         for name, _ in offered:
             provider_signup.funnel_event(f"{name}_offer_shown", request)
@@ -4504,6 +4680,8 @@ def _failure_reason(exc: BaseException) -> str:
     """
     if isinstance(exc, _AccountAnswer):
         return "password_change_required" if exc.answer == "PASSWORD_CHANGE_REQUIRED" else "account_locked"
+    if isinstance(exc, _NotAccepted):
+        return "not_accepted"
     name = type(exc).__name__
     text = str(exc).lower()
     status = _http_status(exc)
@@ -4645,6 +4823,20 @@ def _signin_error(
             + _garmin_instead(flow)
             + _try_again(flow)
         )
+    if reason == "not_accepted":
+        # Dec 25: probably the email or password, but Garmin hasn't said so, and once in a while it
+        # is Garmin being difficult. So nothing here claims either: every line is true both ways.
+        return (
+            f"<div class=err><strong>{T('Garmin didn&rsquo;t accept that sign-in.')}</strong> "
+            + T("It didn&rsquo;t say why, but it&rsquo;s most often a typo in the email or a different password. Check both below. It&rsquo;s your Garmin Connect password (the one for the Garmin app), not your email password.")
+            + " " + T("If you&rsquo;re sure both are right, wait a few minutes and try again.")
+            + f'<span class=reset-cta>{_reset_link(T("Reset your Garmin password"), "not_accepted", failures, button=True)}</span>'
+            + (f'<p class="note social" id=social-note>{T("Signed in to Garmin with Apple or Google? Set a Garmin password in Garmin Connect first, then come back.")}</p>' if SOCIAL_NOTE_AFTER_WRONG else "")
+            + "</div>"
+            + ("" if inline else typed)
+            + _garmin_instead(flow, "password")
+            + ("" if inline else _try_again(flow))
+        )
     if reason == "bad_credentials":
         # Nov 14: 47 people in a week, 36 of whom got in a few minutes later.
         # The form comes back underneath (`inline`), email filled in. Garmin's
@@ -4739,7 +4931,7 @@ def _heard_fields(chosen: str = "", example: str = "") -> str:
           <div class=chips>{"".join(f'<label class=chip><input type=radio name=heard value="{v}"{" checked" if v == chosen else ""}><span>{T(label)}</span></label>' for v, label in HEARD_FROM)}</div>
           <div class=where><input name=heard_where maxlength={HEARD_WHERE_LONGEST} autocomplete=off placeholder="{T('Where? Optional')}" aria-label="{T('Where did you hear about Daash?')}"></div>
           <div class=ask id=ask>
-            <label for=ai_prompt>{T('What did you ask it? Paste it if you can, even roughly.')} <span style="opacity:.7">{T('Optional')}</span></label>
+            <label for=ai_prompt>{T('What did you ask when you found Daash? Roughly is fine.')} <span style="opacity:.7">{T('Optional')}</span></label>
             <textarea id=ai_prompt name=ai_prompt rows=3 maxlength={heard_mod.PROMPT_LONGEST} autocomplete=off placeholder="{html.escape(example or T('e.g. how do I get my Garmin data into ChatGPT'), quote=True)}"></textarea>
             <button type=button class=skip id=ask-skip>{T('Skip')}</button>
           </div>
@@ -5021,7 +5213,8 @@ def _watch_pickup(user_token: str, app: str | None, device: str | None) -> None:
 def stuck_connection_email(user_token: str, approved_at: float, app: str | None, device: str | None,
                            send: Callable[..., None] | None = None) -> bool:
     """Email someone whose app never collected the sign-in they approved. True if it went."""
-    if oauth.COLLECTED.get(user_token, 0) >= approved_at or not (WEEKLY_EMAIL or send):
+    # Dec 29: goes whether or not the weekly email is on, as long as there is a way to send it.
+    if oauth.COLLECTED.get(user_token, 0) >= approved_at or not (send or support_mail.can_send()):
         return False
     recipient = store.email_recipient(user_token)
     if recipient is None:
@@ -5354,7 +5547,7 @@ async def email_open(request: Request) -> Response:
 
     The week (or the day's session) in the app, with the email's single-use
     sign-in code if it carried one: for seven days after it was sent it signs the
-    app in; after that the app asks to sign in and then opens the same place.
+    app in; after that the app offers a fresh link by email, or signs in and opens the same place.
     A link that isn't genuine opens the app's front screen, uncounted.
     """
     query = request.query_params
@@ -5989,6 +6182,9 @@ async def _connect_attempt(request: Request, form: Any, email: str, password: st
                     # help, and more tries only keep the pause going.
                     retry_suppressed = True
                     raise
+                if traces and _attempt_reason(exc, traces[-1]) == "not_accepted":
+                    # Another address gets the same form back.
+                    raise _NotAccepted() from exc
                 unreachable += reason == "proxy_failed"
                 time_left = tries < SIGNIN_TRIES and time.monotonic() - started < SIGNIN_BUDGET
                 if reason == "proxy_failed" and (unreachable >= 2 or not time_left):
@@ -6024,7 +6220,7 @@ async def _connect_attempt(request: Request, form: Any, email: str, password: st
         paused = not egress and not account_paused and not wrong_before
         if paused:
             _pause_sign_ins(reason)
-        offered = reason in ("rate_limited", "blocked_by_garmin") and _fallback_ok(flow)
+        offered = reason in ("rate_limited", "blocked_by_garmin", "not_accepted") and _fallback_ok(flow)
         _failed(reason, email, request=request, flow=flow, **took(), **_error_detail(exc),
                 **({"fallback": True} if offered else {}),
                 **({"wrong_before": True} if wrong_before else {}),
@@ -6033,8 +6229,8 @@ async def _connect_attempt(request: Request, form: Any, email: str, password: st
                 # Dec 11: the page's language and the kind of address, to see where wrong
                 # passwords cluster. A group's name only, never the address.
                 **({"lang": i18n.current(), "email_domain_group": _email_domain_group(email)}
-                   if reason == "bad_credentials" else {}))
-        if reason == "bad_credentials":
+                   if reason in ("bad_credentials", "not_accepted") else {}))
+        if reason in ("bad_credentials", "not_accepted"):
             # The form again, under what went wrong, with the email kept.
             return _password_form(flow, email=email, status=400, failures=failures, reveal=True, notice=_signin_error(
                 exc, flow, paused=paused, tries=tries, email=email, inline=True,
@@ -7093,6 +7289,8 @@ class SessionBinding:
         listed_token = server_mod.use_listed(named == oauth.LISTED_PATH)
         # Gemini, the Gemini CLI and Grok draw no cards: their answers ask for words instead.
         cards_token = server_mod.use_cards(app not in NO_CARDS)
+        # Which chat app this is, for the links into the app it's given; the app's own screens aren't one.
+        ai_token = server_mod.use_ai_client(None if for_app or not OAUTH_ENABLED else app)
         # The app's screens read "today" on the person's clock too (clock.py);
         # a tool call works its own out, in the server's call_tool.
         zone_token = clock.use(await server_mod._user_zone()) if for_app else None
@@ -7123,6 +7321,7 @@ class SessionBinding:
                 clock.reset_sent(sent_token)
             if zone_token is not None:
                 clock.reset(zone_token)
+            server_mod.reset_ai_client(ai_token)
             server_mod.reset_cards(cards_token)
             server_mod.reset_listed(listed_token)
             server_mod.reset_alone(alone_token)
@@ -7518,6 +7717,7 @@ def heartbeat_once(figures: Mapping[str, Any] | None = None) -> dict[str, Any]:
         "cache_misses_1m": minute.get("cache_misses", 0),
         "garmin_calls_1m": minute.get("garmin_calls", 0),
         "garmin_timeouts_1m": minute.get("garmin_timeouts", 0),
+        "garmin_retries_1m": minute.get("garmin_retries", 0),
         "garmin_429s_1m": minute.get("garmin_429s", 0),
         "signin_waits_1m": minute.get("signin_waits", 0),
         "tool_calls_1m": minute.get("tool_calls", 0),
@@ -7735,8 +7935,6 @@ def main() -> None:
     startup_step("tables", lambda: store.init_db(web=separate_worker()))
     note_start()
     log.info("start-up: ready to serve after %.1f s", time.monotonic() - began)
-    with contextlib.suppress(Exception):
-        store.welcome_since()  # the welcome series writes to nobody who connected before this deploy
     # Memory and the heartbeat, every minute, analytics or not (the memory
     # email and the guard don't depend on PostHog).
     threading.Thread(target=_vitals_forever, name="vitals", daemon=True).start()
@@ -7746,8 +7944,7 @@ def main() -> None:
         # Background jobs run in their own process (worker.py, started by
         # supervise.py beside this one): this process only answers requests.
         signup_guard.on_pause = _signups_paused
-        if WEEKLY_EMAIL and support_mail.can_send():
-            official.on_activities = _enqueue_activities_arrived
+        watch_activities(_enqueue_activities_arrived)
         threading.Thread(target=_load_note_forever, name="load-note", daemon=True).start()
     else:
         _start_background_threads()
@@ -7862,7 +8059,7 @@ def _start_background_threads() -> None:
     threading.Thread(target=_plan_checks_forever, name="plan-checks", daemon=True).start()
     if WEEKLY_EMAIL and support_mail.can_send():
         threading.Thread(target=_weekly_email_forever, name="weekly-email", daemon=True).start()
-        official.on_activities = _activities_arrived
+    watch_activities(_activities_arrived)
     if welcome_enabled():
         threading.Thread(target=_welcome_email_forever, name="welcome-email", daemon=True).start()
     if analytics.enabled():

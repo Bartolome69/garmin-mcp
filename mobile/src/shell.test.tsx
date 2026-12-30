@@ -76,10 +76,10 @@ describe(`shell on ${Platform.OS}`, () => {
     expect(await screen.findByTestId('coach')).toBeTruthy();
   });
 
-  it('opens Progress, with the sample’s race estimate and weekly volume', async () => {
+  it('opens Progress, with the sample’s goal confidence and weekly volume', async () => {
     await renderRouter(routes(false), { initialUrl: '/progress' });
     expect(await screen.findByTestId('progress-screen')).toBeTruthy();
-    expect(await screen.findByTestId('garmin-estimate')).toBeTruthy();
+    expect(await screen.findByTestId('goal-confidence')).toBeTruthy();
     expect(screen.getByTestId('volume')).toBeTruthy();
   });
 

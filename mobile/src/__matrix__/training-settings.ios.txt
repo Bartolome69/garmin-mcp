@@ -1,0 +1,21 @@
+# Training settings · ios
+# /you/training
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Training settings"
+group "Units, km, From Garmin"
+group "Week starts, Monday"
+group "Heart rate zones, From Garmin, Z1 98, Z2 128, Z3 145, Z4 160, Z5 172 bpm"
+group "Threshold pace, 4:12 /km, From Garmin, updated Sun 10 Jan"
+text "Change your zones and threshold pace in Garmin Connect."
+header "Strength workouts"
+button "Default rest, 90 s. Used when an exercise has none"
+button "Weight steps, 2.5 kg. For the − and + keys"
+switch "Rest timer alert. Vibrates when the rest is over" = on
+switch "Keep screen on. During a workout" = on
+text "Settings only. Your workouts and exercise history are in Plan and Progress."

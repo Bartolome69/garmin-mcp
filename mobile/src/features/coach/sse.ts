@@ -7,6 +7,8 @@
 //   delta   {text}                    more of the reply
 //   tool    {name, label}             the Coach is reading something (a source chip)
 //   pending {id, tool, text, status}  a proposed change, stored, waiting for the runner
+//   made    {id, tool, text, status, undo?, partial?}  a quick reschedule made straight away: sent as it starts
+//                                 (running) and as it ended (done with undo, or failed), the same id
 //   handoff {id, ...Handoff}          a plan Coach doesn't build: two buttons (model.ts Handoff)
 //   memory  {id, kind, text}          TODO(server): saved to memory from this message
 //   done    {id, status, followups?, feel_for?}  finished (status "partial": cut off); chips and a run's feel (Dec 18)
@@ -83,6 +85,7 @@ export type CoachEvent =
   | { type: 'delta'; text: string }
   | { type: 'tool'; name: string; label: string }
   | { type: 'pending'; id: string; tool: string; text: string; status: string; proposal: Proposal | null; request: ProposalRequest | null; workout: WorkoutV1 | null; date: string | null; diff?: DiffDays | null }
+  | { type: 'made'; id: string; tool: string; text: string; status: 'running' | 'done' | 'failed'; undo: boolean; partial: boolean }
   | { type: 'handoff'; id: string; handoff: Handoff }
   | { type: 'memory'; id: string; kind: string; text: string }
   | { type: 'done'; id: string; status: 'done' | 'partial'; followups?: Followup[]; feelFor?: RunFeel | null }
@@ -102,6 +105,8 @@ export function toEvent(f: SseFrame): CoachEvent | null {
       proposal: (d.proposal as Proposal | undefined) ?? null, request: (d.request as ProposalRequest | undefined) ?? null,
       workout: d.workout && typeof d.workout === 'object' ? d.workout as WorkoutV1 : null, date: typeof d.date === 'string' ? d.date : null,
       diff: Array.isArray(d.diff) ? d.diff as DiffDays : null };
+    case 'made': return { type: 'made', id: s(d.id), tool: s(d.tool), text: s(d.text),
+      status: d.status === 'running' || d.status === 'failed' ? d.status : 'done', undo: d.undo === true, partial: d.partial === true };
     case 'handoff': {
       if (!d.primary || !d.secondary) return null;
       const { id, ...handoff } = d;
@@ -146,6 +151,10 @@ export function applyEvent(thread: CoachMessage[], turn: Turn, e: CoachEvent, no
       const card: CoachMessage = { id: e.id, role: 'action', text: e.text, status: e.status as CoachMessage['status'], at: now,
         tool: e.tool, proposal: e.proposal, request: e.request, workout: e.workout, date: e.date, diff: e.diff ?? null };
       return { turn, thread: [...thread.filter((m) => m.id !== e.id), card] };
+    }
+    case 'made': {
+      const card: CoachMessage = { id: e.id, role: 'action', text: e.text, status: e.status, at: now, tool: e.tool, direct: true, undo: e.undo, partial: e.partial };
+      return { turn, thread: thread.some((m) => m.id === e.id) ? patch(e.id, (m) => ({ ...m, ...card, at: m.at })) : [...thread, card] };
     }
     case 'handoff': {
       // Drawn after the reply it belongs to: the server sends it before the words.

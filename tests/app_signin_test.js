@@ -99,6 +99,202 @@ async function layout(page) {
   });
 }
 
+// The app with its API answered by `answer(name, body, headers)`, which returns a fulfil() or nothing for {}.
+async function served(browser, hash, { signedIn, answer, search = "", pathname = "/app/", pkce, noStorage } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: "dark", serviceWorkers: "block" });
+  await ctx.addInitScript(({ signedIn, pkce, noStorage }) => {
+    if (!localStorage.getItem("seeded")) {
+      localStorage.setItem("seeded", "1");
+      if (signedIn) { localStorage.setItem("daash.access", "mine"); localStorage.setItem("daash.refresh", "r"); }
+    }
+    if (pkce && !sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); sessionStorage.setItem("daash.pkce", pkce); }
+    if (noStorage) Object.defineProperty(window, "sessionStorage", { get() { throw new Error("denied"); } });
+  }, { signedIn, pkce, noStorage });
+  const calls = [], errors = [];
+  await ctx.route("**/*", async (r) => {
+    const u = new URL(r.request().url());
+    if (u.hostname !== "localhost") return r.fulfill({ status: 200, body: "" });
+    const api = u.pathname.startsWith("/app/api/");
+    if (api || ["/token", "/revoke"].includes(u.pathname)) {
+      const name = api ? u.pathname.slice(9) : u.pathname;
+      const raw = r.request().postData() || "{}";
+      const body = raw[0] === "{" ? JSON.parse(raw) : Object.fromEntries(new URLSearchParams(raw));
+      const bearer = (r.request().headers().authorization || "").replace("Bearer ", "");
+      calls.push({ name, body, bearer });
+      const said = answer && answer(name, body, bearer);
+      if (said === "drop") return r.abort();
+      if (said) return r.fulfill(said);
+      return r.fulfill({ json: name === "today" ? { today: "2026-12-07", kicker: "MON 7 DEC", headline: "TODAY SCREEN", empty: true } : { ok: true } });
+    }
+    const fp = path.join(DIR, u.pathname.replace(/^\/app\/?/, "").replace(/^callback$/, "") || "index.html");
+    if (fs.existsSync(fp) && fs.statSync(fp).isFile()) return r.fulfill({ body: fs.readFileSync(fp), contentType: TYPES[path.extname(fp)] || "application/octet-stream" });
+    return r.fulfill({ status: 404, body: "" });
+  });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`http://localhost${pathname}${search}${hash}`, { waitUntil: "load" });
+  await page.waitForTimeout(700);
+  const opened = () => calls.filter((c) => c.name === "event" && c.body.name === "app_opened").map((c) => c.body.properties);
+  return { ctx, page, calls, errors, opened, text: () => page.locator("#screen").innerText(),
+    of: (name) => calls.filter((c) => c.name === name) };
+}
+const CODE = "c".repeat(32);
+const LINK = `#/today?login=${CODE}&ai=claude&source=chat&tool=get_plan`;
+
+async function links(browser) {
+  console.log("a link opened where someone is signed in already (Dec 28)");
+  let p = await served(browser, LINK, { signedIn: true });
+  let asked = p.of("sign-in/handoff");
+  check("the server is asked once, with this browser's own sign-in, not just told",
+    asked.length === 1 && asked[0].bearer === "mine" && asked[0].body.ai === "claude" && asked[0].body.standalone === false
+    && !("signed_in" in asked[0].body), JSON.stringify(asked));
+  check("the same account: straight to the screen, still signed in as they were", (await p.text()).includes("TODAY SCREEN")
+    && await p.page.evaluate(() => localStorage.getItem("daash.access")) === "mine", await p.text());
+  check("app_opened says the chat app and the tool", p.opened()[0] && p.opened()[0].ai_client === "claude" && p.opened()[0].source === "chat"
+    && p.opened()[0].tool === "get_plan", JSON.stringify(p.opened()));
+  check("nothing of the link is left in the address", (await p.page.evaluate(() => location.hash)) === "#/today", p.page.url());
+  await p.ctx.close();
+
+  const other = (state) => (name, body) => {
+    if (name === "sign-in/handoff") {
+      return body.switch ? { json: { access_token: "theirs", refresh_token: "r2" } }
+        : { status: 409, json: { error: "x", result: "different", state, signed_in_as: "b***@example.com", said: state === "used" ? "That link has already been used." : undefined,
+          link_for: state === "unused" ? "k***@example.com" : undefined } };
+    }
+    return name === "sign-in/fresh" ? { json: { ok: true, said: "Done. A fresh link is on its way to your email." } } : null;
+  };
+  p = await served(browser, LINK, { signedIn: true, answer: other("unused") });
+  check("another account's link asks before anything else, naming both", /Switch Daash account/.test(await p.text())
+    && /b\*\*\*@example/.test(await p.text()) && /k\*\*\*@example/.test(await p.text()) && !p.of("today").length, await p.text());
+  if (SHOT) await p.page.screenshot({ path: path.join(SHOT, "switch-account.png") });
+  await p.page.click("#stay");
+  await p.page.waitForTimeout(400);
+  check("Stay signed in: the screen, as they were, and the code never sent to be spent", (await p.text()).includes("TODAY SCREEN")
+    && p.of("sign-in/handoff").length === 1 && await p.page.evaluate(() => localStorage.getItem("daash.access")) === "mine");
+  await p.ctx.close();
+
+  p = await served(browser, LINK, { signedIn: true, answer: other("unused") });
+  await p.page.evaluate(() => { localStorage.setItem("daash.c.today", "{}"); localStorage.setItem("daash.build", "{}"); });
+  await p.page.click("#switch");
+  await p.page.waitForTimeout(1500);
+  asked = p.of("sign-in/handoff");
+  check("Switch: sent again with switch, and signed in as the other account", asked.length === 2 && asked[1].body.switch === true && asked[1].bearer === "mine"
+    && await p.page.evaluate(() => localStorage.getItem("daash.access")) === "theirs" && (await p.text()).includes("TODAY SCREEN"),
+    JSON.stringify(asked) + await p.text());
+  check("nothing of the first account is read or kept after it, and its token is revoked",
+    p.of("today").every((c) => c.bearer === "theirs") && p.of("/revoke").some((c) => c.body.token === "mine")
+    && await p.page.evaluate(() => localStorage.getItem("daash.build")) === null);
+  check("the open still says where it came from", p.opened().length === 1 && p.opened()[0].source === "chat" && p.opened()[0].ai_client === "claude", JSON.stringify(p.opened()));
+  check("no page threw", !p.errors.length, p.errors.join("; "));
+  await p.ctx.close();
+
+  p = await served(browser, `#/today?login=${CODE}&source=weekly_email&link=day_row`, { signedIn: true, answer: other("used") });
+  check("another account's used link: no switch, a fresh link instead", /already been used/.test(await p.text()) && /Email a fresh link/.test(await p.text()), await p.text());
+  await p.page.click("#switch");
+  await p.page.waitForTimeout(300);
+  check("asked for with where the old one was from", p.of("sign-in/fresh")[0] && p.of("sign-in/fresh")[0].body.source === "weekly_email"
+    && /on its way/.test(await p.text()));
+  await p.ctx.close();
+
+  // A sign-in that lapsed while the app was closed: renewed, then asked again.
+  p = await served(browser, LINK, { signedIn: true, answer: (name, body, bearer) => (name === "sign-in/handoff" && bearer === "mine"
+    ? { status: 401, json: { error: "Signed out.", result: "session" } } : name === "/token" ? { json: { access_token: "renewed", refresh_token: "r3" } } : null) });
+  check("a lapsed sign-in is renewed first", p.of("sign-in/handoff").map((c) => c.bearer).join() === "mine,renewed" && (await p.text()).includes("TODAY SCREEN"));
+  await p.ctx.close();
+  p = await served(browser, LINK, { signedIn: true, answer: (name, body, bearer) => {
+    if (name === "sign-in/handoff") return bearer ? { status: 401, json: { error: "Signed out.", result: "session" } } : { json: { access_token: "linked", refresh_token: "r4" } };
+    return name === "/token" ? { status: 400, json: { error: "invalid_grant" } } : null;
+  } });
+  check("one refused for good: the link signs them in", await p.page.evaluate(() => localStorage.getItem("daash.access")) === "linked" && (await p.text()).includes("TODAY SCREEN"), await p.text());
+  await p.ctx.close();
+  p = await served(browser, LINK, { signedIn: true, answer: (name) => (name === "sign-in/handoff" ? "drop" : null) });
+  check("no answer: the screen opens as they are", (await p.text()).includes("TODAY SCREEN"));
+  await p.ctx.close();
+
+  for (const [source, said] of [["weekly_email", "email"], ["welcome_email", "email"], ["fresh_email", "email"], ["app_line", "chat"]]) {
+    p = await served(browser, `#/today?login=${CODE}&source=${source}`, { signedIn: true });
+    check(`${source} opens count as ${said}`, p.opened()[0] && p.opened()[0].source === said, JSON.stringify(p.opened()));
+    await p.ctx.close();
+  }
+  p = await served(browser, `#/today?login=${CODE}&source=weekly_email`, { answer: (name) => (name === "sign-in/handoff"
+    ? { status: 401, json: { error: "That link has expired: links in the weekly email work for 7 days.", result: "expired", fresh: true } }
+    : name === "sign-in/fresh" ? { json: { ok: true, said: "On its way." } } : null) });
+  await p.page.click("#fresh");
+  await p.page.waitForTimeout(300);
+  check("an expired weekly link offers a fresh one, and says it was the weekly email's", p.of("sign-in/fresh")[0]
+    && p.of("sign-in/fresh")[0].body.source === "weekly_email", JSON.stringify(p.calls));
+  await p.ctx.close();
+}
+
+async function callbacks(browser) {
+  console.log("coming back from Garmin's sign-in");
+  const pkce = JSON.stringify({ verifier: "v", state: "good", back: "#/plan", at: Date.now() - 42000 });
+  const run = (search, o = {}) => served(browser, "", { pathname: "/app/callback", search, pkce, ...o });
+  const cases = [
+    ["access_denied", "?error=access_denied&state=good", {}],
+    ["token_failed", "?error=server_error&state=good", {}],
+    ["missing_state", "?code=c-secret&state=good", { pkce: null }],
+    ["missing_state", "?state=good", {}],
+    ["state_mismatch", "?code=c-secret&state=bad", {}],
+    ["storage_unavailable", "?code=c-secret&state=good", { noStorage: true }],
+    ["token_failed", "?code=c-secret&state=good", { answer: (n) => (n === "/token" ? { status: 400, json: { error: "invalid_grant" } } : null) }],
+    ["token_failed", "?code=c-secret&state=good", { answer: (n) => (n === "/token" ? { status: 200, body: "<html>" } : null) }],
+    ["network_error", "?code=c-secret&state=good", { answer: (n) => (n === "/token" ? "drop" : null) }],
+  ];
+  for (const [reason, search, o] of cases) {
+    const p = await run(search, o);
+    const said = p.of("sign-in/event").map((c) => c.body).filter((b) => b.name === "app_signin_callback_failed");
+    const shown = await p.page.locator("#garmin").count();
+    check(`${reason} (${search.split("&")[0]}): counted once, back on the sign-in screen, no code or state sent`,
+      said.length === 1 && said[0].reason === reason && shown === 1 && !JSON.stringify(said).includes("secret") && !p.errors.length
+      && !p.page.url().includes("secret"), JSON.stringify(said) + p.errors.join());
+    await p.ctx.close();
+  }
+  const p = await run("?code=c-secret&state=good", { answer: (n) => (n === "/token" ? { json: { access_token: "new", refresh_token: "r" } } : null) });
+  const signed = p.of("event").map((c) => c.body).find((b) => b.name === "signed_in");
+  check("one that works says how long it took, and opens where it was going", signed && signed.properties.took >= 42 && signed.properties.took < 60
+    && (await p.page.evaluate(() => location.hash)) === "#/plan", JSON.stringify(signed));
+  await p.ctx.close();
+}
+
+async function visits(browser) {
+  console.log("which visit came from the website");
+  const site = "?utm_source=daash.run&utm_medium=home_app&device=garmin";
+  let p = await served(browser, "#/today", { signedIn: true, search: site });
+  check("signed in already, arriving from the website: app_opened says so", p.opened()[0] && p.opened()[0].utm_source === "daash.run"
+    && p.opened()[0].utm_medium === "home_app", JSON.stringify(p.opened()));
+  check("the campaign leaves the address, the rest stays", p.page.url().includes("device=garmin") && !p.page.url().includes("utm_"), p.page.url());
+  check("and is forgotten once counted", !/daash_utm/.test(await p.page.evaluate(() => document.cookie))
+    && await p.page.evaluate(() => sessionStorage.getItem("daash.utm")) === null);
+  await p.page.reload();
+  await p.page.waitForTimeout(600);
+  check("so the next open isn't the website's", p.opened().length === 2 && !("utm_source" in p.opened()[1]), JSON.stringify(p.opened()));
+  await p.ctx.close();
+
+  p = await served(browser, "", { search: site, answer: (n) => (n === "sign-in/verify" ? { json: { access_token: "a", refresh_token: "r" } } : null) });
+  await p.page.fill("#email", "runner@example.com");
+  await p.page.click("#email-form button");
+  await p.page.waitForSelector("#code");
+  await p.page.fill("#code", "123456");
+  await p.page.click("#code-form button");
+  await p.page.waitForTimeout(600);
+  check("email code: the campaign goes with it, and on to app_opened", p.of("sign-in/verify")[0].body.utm_source === "daash.run"
+    && p.opened()[0] && p.opened()[0].utm_medium === "home_app", JSON.stringify(p.opened()));
+  await p.ctx.close();
+
+  p = await served(browser, "", { search: site });
+  await p.page.goto("http://localhost/app/");
+  await p.page.waitForTimeout(600);
+  const seen = p.of("sign-in/event").map((c) => c.body).filter((b) => b.name === "app_signin_viewed");
+  check("the same tab, before signing in, is still that visit (Garmin's page and back)", seen[1] && seen[1].utm_source === "daash.run", JSON.stringify(seen));
+  await p.page.evaluate(() => sessionStorage.clear());
+  await p.page.reload();
+  await p.page.waitForTimeout(600);
+  const later = p.of("sign-in/event").map((c) => c.body).filter((b) => b.name === "app_signin_viewed")[2];
+  check("a later visit with only the old cookies says it has none", later && later.utm_source === "" && later.utm_medium === "", JSON.stringify(later));
+  await p.ctx.close();
+}
+
 (async () => {
   const browser = await chromium.launch();
   try {
@@ -282,7 +478,7 @@ async function layout(page) {
       const ferrors = [];
       fpage.on("pageerror", (e) => ferrors.push(e.message));
       const code = "a".repeat(32);
-      await fpage.goto(`http://localhost/app/#/today?login=${code}&source=welcome_email&link=open`, { waitUntil: "load" });
+      await fpage.goto(`http://localhost/app/?utm_source=welcome_email&utm_medium=email#/today?login=${code}&source=welcome_email&link=open`, { waitUntil: "load" });
       await fpage.waitForSelector("#fresh", { timeout: 5000 });
       const shown = await fpage.locator(".signin").innerText();
       check("it says the link was used and offers to email a fresh one, with another way to sign in",
@@ -301,6 +497,10 @@ async function layout(page) {
       check("the page threw nothing", ferrors.length === 0, ferrors.join("; "));
       await fctx.close();
     }
+
+    await links(browser);
+    await callbacks(browser);
+    await visits(browser);
   } finally {
     await browser.close();
   }

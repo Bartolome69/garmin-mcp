@@ -1,5 +1,5 @@
-// The Coach's sheets (board P3-Coach-menu): the ⋯ menu, filter by run
-// or session, and the confirm before clearing the conversation. No
+// The Coach's sheets (board P3-Coach-menu): the ⋯ menu and filter by run
+// or session. No
 // chevrons: none of these rows opens a screen of its own. Also (Dec 4) the small sheet a
 // thumbs-down opens: what was wrong, as chips (any number), and an optional note.
 import { useState } from 'react';
@@ -37,7 +37,7 @@ function List({ children }: { children: React.ReactNode }) {
 
 export function MenuSheet({ memoryCount, actions }: {
   memoryCount: number;
-  actions: { search: () => void; filter: () => void; memory: () => void; clear: () => void; close: () => void };
+  actions: { search: () => void; filter: () => void; memory: () => void; close: () => void };
 }) {
   return (
     <View testID="coach-menu" style={{ padding: 20, gap: 12 }}>
@@ -47,7 +47,6 @@ export function MenuSheet({ memoryCount, actions }: {
         <Row first testID="menu-search" icon="search" title="Search the conversation" sub="Find anything you asked" onPress={actions.search} />
         <Row first={false} testID="menu-filter" icon="link" title="Filter by run or session" sub="Questions tagged to a run or session" onPress={actions.filter} />
         <Row first={false} testID="menu-memory" icon="info" title="What the coach knows" sub={`${memoryCount} thing${memoryCount === 1 ? '' : 's'} the coach keeps in mind`} onPress={actions.memory} />
-        <Row first={false} testID="menu-clear" icon="close" title="Clear conversation" sub="Memory and your plan stay" onPress={actions.clear} />
       </List>
       <Button label="Close" onPress={actions.close} />
     </View>
@@ -69,45 +68,28 @@ export function FilterSheet({ tags, onPick, onClose }: { tags: ContextTag[]; onP
   );
 }
 
-export function ClearSheet({ onClear, onKeep, error = null, busy = false, offline = false }: {
-  onClear: () => void; onKeep: () => void;
-  /** The server couldn't clear it: the thread is kept, and this says so. */
-  error?: string | null;
-  busy?: boolean;
-  /** Clearing needs the server (else the thread comes back on the next load). */
-  offline?: boolean;
-}) {
-  return (
-    <View testID="coach-clear-sheet" style={{ padding: 20, gap: 12 }}>
-      <Text variant="t20" accessibilityRole="header">Clear the conversation?</Text>
-      <Text variant="t15" tone="muted">Every message in the thread goes. Memory and your plan stay, and nothing changes on your watch.</Text>
-      {error || offline ? (
-        <View testID="coach-clear-error" accessible accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
-          <Icon name="error" tone="warn" />
-          <Text variant="t12" tone="warn" style={{ flex: 1 }}>{error ?? 'Clearing needs a connection. The conversation is still here.'}</Text>
-        </View>
-      ) : null}
-      <Button label={busy ? 'Clearing…' : 'Clear conversation'} kind="danger" onPress={onClear} disabled={busy || offline} />
-      <Button label="Keep it" onPress={onKeep} />
-    </View>
-  );
-}
-
 export const WHY_NOTE_MAX = 1000;
 
 /**
  * After a thumbs-down: one chip for what was wrong (a single choice, the same word set the server keeps: REPLY_REASONS) and an
  * optional note. Send needs one or the other; Skip sends nothing more.
  */
-export function WhySheet({ onSend, onSkip }: { onSend: (reason: ReplyReason | null, note: string) => void; onSkip: () => void }) {
+export function WhySheet({ onSend, onAsk, canAsk = true, onSkip }: {
+  onSend: (reason: ReplyReason | null, note: string) => void;
+  /** What was typed was meant for the coach (Dec 23): it goes as a message, not as feedback. */
+  onAsk: (text: string) => void;
+  /** Off while a reply is still coming or the phone is offline: the words would be lost. */
+  canAsk?: boolean;
+  onSkip: () => void;
+}) {
   const { colors } = useTheme();
   const [chosen, setChosen] = useState<ReplyReason | null>(null);
   const [note, setNote] = useState('');
   const ready = chosen !== null || !!note.trim();
   return (
     <View testID="why-sheet" style={{ padding: 20, gap: 12 }}>
-      <Text variant="t20" accessibilityRole="header">What was wrong?</Text>
-      <Text variant="t12" tone="muted">Pick the one that fits best. It goes with this reply, to help the coach get better.</Text>
+      <Text variant="t20" accessibilityRole="header">What was wrong with this reply?</Text>
+      <Text variant="t12" tone="muted">Pick the one that fits best. This goes to Daash with the reply. The coach doesn’t see it.</Text>
       <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 }}>
         {REPLY_REASONS.map((t) => {
           const on = chosen === t.code;
@@ -126,7 +108,8 @@ export function WhySheet({ onSend, onSkip }: { onSend: (reason: ReplyReason | nu
         multiline maxLength={WHY_NOTE_MAX} placeholder="Anything else? Optional" placeholderTextColor={colors.muted}
         style={{ color: colors.text, fontSize: 15, fontFamily: BODY_FONT, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, minHeight: MIN_TOUCH + 4, maxHeight: 120,
           borderRadius: 16, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line }} />
-      <Button label="Send" kind="primary" testID="why-send" disabled={!ready} onPress={() => onSend(chosen, note.trim())} />
+      <Button label="Send feedback" kind="primary" testID="why-send" disabled={!ready} onPress={() => onSend(chosen, note.trim())} />
+      {note.trim() ? <Button label="Ask the coach this instead" testID="why-ask" disabled={!canAsk} onPress={() => onAsk(note.trim())} /> : null}
       <Button label="Skip" testID="why-skip" onPress={onSkip} />
     </View>
   );

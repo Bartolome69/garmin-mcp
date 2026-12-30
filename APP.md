@@ -76,6 +76,8 @@ only knows the API below.
 - `garmin_mcp/analysis.py`: planned against run for one session, worked out
   from the raw laps and the workout's steps. No model, so the same run always
   gets the same verdict, and every number comes from the same laps so they add up.
+  A treadmill run corrected in Garmin (Calibrate & Save, or an edited distance) has only its
+  total changed there: `garmin_mcp/calibrated.py` scales the laps and recording to it first.
 - `garmin_mcp/run_detail.py` and `run_view.py`: the run screen's one analysis,
   read by the web app and the phone app alike (see "The run screen's
   analysis").
@@ -258,6 +260,12 @@ the crew's page link, or its invite code when the link is off.
 - Recoveries are one "Jogs" row under the kilometre splits, as in the
   design; the kilometres are of the running only, so it all adds up.
 - You:
+  - It's short (Dec 23), by what people open: watch, connections, goal race,
+    Back Daash with Pro and feedback, notifications, then rows into What the
+    coach knows (`#/you/coach`), Training settings (`#/you/training`), the
+    crew, and Settings and account (`#/you/settings`: assistants, theme, your
+    data, the account, and Delete account alone at the end). Each tap is counted as
+    `you_row_tapped` with one known word for its row.
   - "Sync now" is **Refresh**: Daash can't make the watch sync, only read
     Garmin again.
   - Export says "Not yet", since there's no export. Past runs say what's
@@ -273,7 +281,7 @@ the crew's page link, or its invite code when the link is off.
 
 ## Desktop, 1024px and wider
 
-- A top bar replaces the tabs: the wordmark, Today, Plan, Crew and You, Ask
+- A top bar replaces the tabs: the wordmark, Today, Plan, Progress and You, Ask
   Claude (or ChatGPT) about this week, and your initial.
 - **Today** is last week, this week and next as a calendar, from the same
   `get_plan` answer (`calendar` on `/app/api/today`), with the phone's cards
@@ -286,6 +294,8 @@ the crew's page link, or its invite code when the link is off.
   the cross or Esc, and never leaves the calendar. A run shows planned and
   run beside the splits, open. An edit made in the panel shows on the
   calendar at once.
+- **Progress** is two columns: goal confidence, the plan, the tiles and weekly
+  volume on the left; fitness, strength, load and records on the right.
 - **Crew** is two columns: the matches and the invite on the left, the
   view-only calendar on the right with each person's initial and an AM, PM,
   EVE key.
@@ -320,6 +330,42 @@ the crew's page link, or its invite code when the link is off.
 - Crew's grid places a Daash member's run at their usual time of day for
   weekdays or weekends; a run with no usual time fills all three slots.
 
+## Progress
+
+- `GET /app/api/progress` (web) and `GET /app/api/v1/progress` (native) are one answer, from `progress_screen.payload()`: the native
+  plan payload with its `progress` extras, and the last 12 weeks of runs. It uses summaries and laps already kept. Laps
+  missing for the last 10 hard and long runs are read behind the answer (`read_laps`), each once, for accounts whose laps are kept;
+  `reading` counts them, and both apps ask again a few times until it is gone. A section with too little behind it is left out, and one that fails doesn't take the rest with it.
+- What there isn't enough for yet is listed under "Still to come" with how close it is (`coming()`), and a section the runner's
+  own running won't fill isn't promised.
+- Every calculation, headline and spoken chart is the native app's (`mobile/src/features/progress`), bundled into `progress-core.js`
+  by `npm run progress:web` in `mobile/`. Run it after changing those files; CI fails when it is behind. `progress.js` only draws.
+- `tests/fixtures/progress_answers.json` holds the server's answers for four made-up runners, made by `scripts/progress_fixture.py`.
+- Crew has no tab: `#/crew` is a page of You.
+
+## The strength logger (Dec 28)
+
+A strength session is logged set by set, in both apps: Start on Today or the session, a workout full screen over
+the tabs, a saved workout, an exercise's history. There is no Progress tab here, so the Strength card, Exercises
+and the history are in Plan; the settings are in You, Training settings.
+
+- **One exercise, one row.** Garmin can send a superset with every round written out, each set a repeat of one.
+  `fromSets` in `planned.ts` folds rounds back into exercises and marks a superset. In the workout each is its own card:
+  the runner alternates, and the app never moves between them.
+- **The rules are one set of files**, the native app's (`mobile/src/features/strength/*.ts`). `strength-core.js`
+  is made from them: change them there, then `npm run strength:web` in `mobile/`. CI fails when it is behind.
+- `strength.js` draws the screens and is loaded once someone is signed in. It keeps its state in localStorage
+  (`daash.strength.*`), so it works with no connection.
+- **Sync**: `POST /app/api/strength/sync` (`garmin_mcp/strength_log.py`). Only finished workouts go; the one in
+  progress and the settings stay on the device. The later change wins, a deleted workout stays deleted.
+- "Done" in the plan is drawn from this log. Garmin's calendar, Claude and Coach still see the session as open.
+- **Exercises to add**: the ones done lately, 22 runner staples (`staples.ts`), and on a search Garmin's own list
+  (`catalogueNames.ts`, about 1,100 names made by `scripts/strength_catalogue.py` from what garminconnect ships; CI
+  checks it). It is in the app, so it works offline. A name in none of them is added as typed.
+- **Equipment** (an exercise's menu, or a tap on BW) changes bodyweight to weighted and back. A plan that names no
+  equipment takes the one used last time.
+- Tests: `tests/app_strength_test.js`, `tests/strength_log_test.py`. Screenshots: `scripts/strength_shots.js`.
+
 ## The chat pilot (Nov 27)
 
 A Chat tab that began as a private pilot. Since Dec 4 it is on for every
@@ -337,18 +383,18 @@ signed-in person (never a self-hosted `local` runner). Code in
   `/app/api/` path gives.
 - **Routes** (signed in like the rest of `/app/api/`): `GET /app/api/chat`
   (the thread and the starter chips), `POST /app/api/chat/send` (the answer as
-  server-sent events: `start`, `tool`, `delta`, `pending`, then `done` or
-  `error`), `POST /app/api/chat/action` (`confirm` or `decline` one proposed
-  change), `POST /app/api/chat/feedback` (`up` or `down`), `POST
+  server-sent events: `start`, `tool`, `delta`, `pending`, `made`, then `done`
+  or `error`), `POST /app/api/chat/action` (`confirm` or `decline` one proposed
+  change, `undo` one made straight away), `POST /app/api/chat/feedback` (`up` or `down`), `POST
   /app/api/chat/new` (a fresh thread; the old one is kept, anything it still
-  proposes expires).
+  proposes expires; no longer offered in either app since Dec 26).
 - **Reads** are the MCP tool functions themselves (`server.get_plan`,
   `get_activities`, `get_readiness`, `get_sleep_data`...), offered to the model
   with the MCP tools' own descriptions and schemas. Nothing is registered as a
   tool, so MCP clients see no change. A tool's answer is cut to what the model
   needs (no card fields, a plan cut to last week through three weeks ahead,
   at most `CHAT_TOOL_RESULT_CHARS`) and never stored.
-- **Writes never run while the model answers.** A write the model asks for is
+- **Writes wait for Confirm, except a quick reschedule** (next point). A write the model asks for is
   stored as a proposed change (a `chat_messages` row, `pending`) with a
   plain-English summary worked out by rule from the stored call, and shown as
   a card. Only Confirm runs it: one UPDATE moves it from pending to running, so
@@ -357,6 +403,18 @@ signed-in person (never a self-hosted `local` runner). Code in
   MCP preview: the first call (a read) names what would go, and the stored call
   carries the confirm it asked for. Moving a session is `app.move`, counting a
   run is `app.match_apply` (the Match buttons' own code).
+- **A quick reschedule is made straight away, with Undo (Dec 22,
+  `coach_direct.py`).** Only when the app sends `direct: true` (an older app
+  keeps the card) and every rule holds: moves only, at most 4, every day in one
+  Monday to Sunday week and none in the past, nothing done and no race, no new
+  day with two runs, no plan rule or day limit touched, and the runner told
+  Coach to make exactly that change (the model's `asked`, and words that aren't
+  a "should I"). Anything else is a card with Confirm, and `coach_change_carded`
+  says why. The rules decide, not the model. The same code as Confirm makes it
+  and reads it back; `made` is sent as it starts and as it ends (one id). Undo
+  is offered for 24 hours while the days it goes back to haven't passed, reads
+  the plan again first, and refuses if a session has changed since. An older app
+  reads an undone change as cancelled. `CHAT_DIRECT_MOVES=0` turns it off.
 - **The crew (Nov 29)**: `get_crew` is a read, and `join_crew`, `update_crew`
   and `leave_crew` are writes like the rest, offered only where crews exist
   (the hosted server). `get_crew`'s answer reaches the model as named fields
@@ -410,7 +468,26 @@ signed-in person (never a self-hosted `local` runner). Code in
 - **The prompt** is short: today in Europe/London, this week's and next
   week's sessions (with their ids), the last six activities, today's readiness.
   The model is told to be brief, use tools for figures, propose changes rather
-  than claim them, and give no medical or injury advice.
+  than claim them, and give no medical advice. When something hurts it asks how bad
+  (out of ten) and since when, then offers one change to the next few runs and names a
+  physio: no diagnosis, no treatment, never that it's fine to run on. The answer
+  ("about a 4, since Sunday") is recognised by the question before it
+  (`_answers_pain`), so the rule is under that message too. `garmin_mcp/coach_pain.py`
+  holds this by rule: in a reply about pain, a sentence that names a treatment or a
+  condition, or says it's fine to run or to make up what was missed, is never sent (`coach_pain_held` counts them by
+  kind), and a line says a physio is the person to see. `coach_pain.level` sorts
+  what they report, never what the injury might be (Dec 30): "mild" (3 or less, a week at most) changes one hard or long
+  run; "middle" (4 to 5 for a week, 3 or less for longer, or they can't say) gets a card Daash makes itself, today's and tomorrow's runs off and the
+  week's other hard and long runs cut to 30 easy minutes (`Turn._propose_ease`, `coach_pain_ease`); "more" (6 or more, 4 to 5 for over a week,
+  getting worse, limping) and "sudden" (a pop, swelling, numbness, can't take weight) take every run of the next seven days off, the long run
+  included: the app adds the ones the model left on (`Turn._rest_week`, `coach_pain_rest` counts them), and a move is sent back. A test run that
+  went well makes it one level lighter and one that hurt one heavier, though a good one never lifts a 6, a limp, worsening or a sudden one; when they
+  haven't said how it went, Coach asks before any card. A new card for pain expires an older one for the same sessions. Chest pain, trouble breathing
+  or fainting gets a fixed message to get medical help, with no model call. English
+  and Korean. Someone ill is held to the same, with a GP in place of the physio, and
+  Coach offers to take today's run off. `scripts/coach_chat_eval.py --health` asks the
+  real model about 30 made-up cases and has a second model read the replies: run it
+  before a deploy that changes Coach's prompt, model or these rules.
 - **Storage**: `chat_threads` and `chat_messages` (store.py, `CHAT_SCHEMA`),
   one active thread a person, text and a change's arguments encrypted like the
   Garmin tokens. Deleted with the account. The model sees the last
@@ -431,6 +508,14 @@ signed-in person (never a self-hosted `local` runner). Code in
   (`CHAT_TURN_TIMEOUT_S`, 90) and a confirmed write (`CHAT_WRITE_TIMEOUT_S`,
   120). A stream that dies, or a phone that goes, saves what was said as
   `partial` (or `failed`) rather than leaving it hanging.
+- **Daash Pro** (`garmin_mcp/pro.py`, off by default; its switches are listed at
+  the top of that file). `DAASH_PRO=pilot` offers up to 200 people who already
+  use Daash £4.99 a month in the web app for Goal confidence's breakdown,
+  changing the plan in the app, and Coach past three messages. The server
+  enforces each one (`app.pro_gate`, `app.confidence_for`, `chat/send`) and
+  answers 402 `pro_required` with the `feature`; the page only asks sooner. The
+  chat connector's tools and the native apps' plan screens are never gated.
+  Tests: `tests/pro_pilot_test.py`, `tests/app_pro_pilot_test.js`.
 - **Memory**: the reply streams as it's written; nothing lives between
   requests but the rows, Garmin's fitness markers (an hour, per person) and, for
   run reviews, a small bounded map of earlier sessions' reps (below). Nothing
@@ -486,6 +571,26 @@ signed-in person (never a self-hosted `local` runner). Code in
   - *The native app's run debrief* (`coach_lines.py`, surface `run`, with its own
     hard limits) is a different surface and is unchanged. `coach_review.build` is
     its natural next input.
+- **Hard days on other weekdays.** `change_hard_days` takes the weekdays (hard, with the kind, and rest) and
+  `coach_days.py` works out the moves from the plan: whole weeks from the next Monday (or today, on a Monday), as many
+  as fit on one card of 8. The answer tells the model which weeks it covers, which are left (race weeks, too few days)
+  and any clash the days bring. Asked again once confirmed, it goes on from there. Counted by `coach_hard_days` (numbers only).
+- **One day's run changed.** `change_run_day` takes the whole new run for one planned day. Daash makes it a two-step
+  `change_several` card (the new run goes on, then the old one comes off), so it can't be half confirmed, other days
+  with the same workout stay as they are, and if the new run can't be put on its day the old one is kept. In the
+  native app the card points to Plan, as a change to a workout already did.
+  A later version for the same run retires the earlier card (`expired`), so the two can't both be confirmed. A reply that
+  says a new distance or day is proposed while only the earlier card waits is held back and sent back once to make the
+  card (`reply_guard.new_change`).
+- **No repeats.** The Coach's own earlier replies are in the conversation, and the model tends to read them back.
+  `garmin_mcp/coach_repeats.py` (no model call) does two things. It adds a line under the runner's message: a
+  bare yes is tied to the question it answers, to be done in that reply; something said rather than asked gets one
+  or two short sentences; a question gets what is new. And it checks the reply a sentence at a time as it streams,
+  dropping a sentence nearly the same as one in the last five replies, an offer to check something on a later day
+  (the Coach can't start a conversation), what the change card already says, and, after a remark, known figures
+  that suggest nothing. Words that follow a proposal claimed before its card exists wait until it is named. A reply is never
+  emptied, a new figure always stays, and everything does when the runner
+  asks for it again. Replies about pain or illness are left whole. `coach_repeat_cut` counts what went, by kind.
 - **Trust.** Writes in this chat are proposals; a reply that says one is done is
   untrue, and the Coach says so only when it is. Three layers:
   1. The prompt: a write tool's answer is always "proposed"; saved, scheduled,
@@ -601,7 +706,7 @@ and `chat_message_sent` with `source` (`ask`, `starter` or `typed`) and `where`.
 
 Counted in PostHog: `chat_opened`, `chat_message_sent` (`starter_used`,
 `matched_tool`: the first tool the model called, to set beside MCP's
-`tool_called`; from Nov 29 `source` and, for an ask, `where`), `chat_tool_called` (`tool`, `ok`), `chat_write_confirmed`,
+`tool_called`; from Nov 29 `source` and, for an ask, `where`), `chat_tool_called` (`tool`, `ok`), `coach_moves_joined` (`steps`), `coach_change_applied` (`tool`, `steps`, `steps_made`, `readback`), `coach_change_undone` (`steps`, `steps_made`, `readback`, `blocked`), `coach_change_carded` (`why`, `steps`), `chat_write_confirmed`,
 `chat_write_declined`, `chat_response` (`latency_ms`, `input_tokens`,
 `output_tokens`, `est_cost_usd`, `model`), `chat_feedback` (`value`). Never
 what was said. The same tokens, model, cost and time are logged on the server
@@ -764,8 +869,16 @@ rate points `hy` and the easy range `ylo`/`yhi`, all shares of the region
 they are drawn in, from `run_view.km_geometry`), `planned_and_run` (rows in the order they
 were run, recoveries and extra laps as `compact` rows), `insights`,
 `compare`, `easy_trend`, `alignment`, `completion`, `partial_of`, `effect`
-(with `next`), `splits`, `has_hr`, `unit` and `pace_unit`, `share_url`,
-`share_text`, `credit`, and `coach` only for people with the Coach.
+(with `next`, and `short` when the run was under 85% of its session: `text` "8 of 12 km",
+`on` "Heart rate on target", for the status line), `splits`, `has_hr`, `unit` and `pace_unit`, `share_url`,
+`share_text`, `credit`, and, only for people with the Coach, `coach` and `take`.
+
+**The coach's take** (`take`, `run_take.py`) is one string, the line or two under the verdict on Today and on the
+run's page. Both apps draw it as it is. It says one thing the run showed that the verdict and figures don't, with its
+numbers, then what to do about it, tied to the next planned run when that is within two days. By rule, no model call.
+It is absent when there is nothing worth saying, and for one part of a split run, and the app then shows no line.
+Steady runs are read by split, early against late (the first split left out), reps against each other and the
+range. It gives no cause for what a body did and nothing medical. Runs only.
 
 **Rep insights** (`run_view.rep_insights`): only those that apply, at most
 three, each a sentence with its number. Paces are compared as whole seconds
@@ -827,3 +940,27 @@ an Open in Daash style link, and, for the email sign-in, the code itself.
 `DEMO_RAN=1` shows today's session as run, for the analysis screen;
 `DEMO_READINESS=low` shows the low-readiness state; `DEMO_CREW=0` leaves the
 demo runner out of the demo crew.
+`DEMO_CONFIDENCE=taper` (any name in `tests/confidence_personas.py`) makes Goal
+confidence, and only it, a made-up runner's; `scripts/confidence_eval.py`
+prints the same runners as a report.
+
+## Goal confidence (Dec 29)
+
+`garmin_mcp/goal_confidence.py` answers it for both apps, with no model call:
+the web screen (`#/confidence`) and the native one draw the same fields in the
+same order. The training ranges and their sources are one table,
+`confidence_benchmarks.py`. `confidence_history.py` keeps one row a user
+(`confidence_notes`): a reading a week for the trend, and a short summary of
+earlier builds, looked up in the background at most now and then. Raise
+`ALGORITHM` when a change moves scores. Both apps' tests draw
+`tests/fixtures/confidence.json`. `confidence_change.py` says what changed this
+week: it scores last week again from the runs there were then, against today's
+goal, and names what moved. `confidence_feel.py` keeps whether an estimate felt
+right to the runner; run it as a module on the server to read the answers. After changing the engine's words or
+numbers, run `python scripts/confidence_eval.py --fixtures`.
+
+`confidence_switch.py` says who gets it. `DAASH_CONFIDENCE=test` (the default)
+is the accounts in `DAASH_PRO_TESTERS`, the Pro pilot's members while
+`DAASH_PRO=pilot`, and Pro subscribers; `on` is everyone; `off` is nobody. The rest keep the screen and score from before
+(`goal_confidence_v1.py`), with nothing kept or counted for them. The local
+server starts with it on: `DAASH_CONFIDENCE=off` shows the old one.

@@ -26,19 +26,22 @@ import threading
 import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Awaitable, Mapping
 from urllib.parse import quote
 
 from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
 
-from . import analysis, units, crews, cycling, easy_check, feeling, plan_builder, plan_checks, preview, run_detail, store, training_plan
+from . import analysis, calibrated, units, crews, cycling, easy_check, feeling, plan_builder, plan_checks, preview, run_detail, store, training_plan
 from .domain import plan_frame
 from . import gate as gate_mod
 from . import plan as plan_mod
 from . import server as server_mod
 from . import share as share_mod
+from . import timing
+from .analytics import AI_CLIENTS
 from .formatting import drop_empty
+from .purpose import LABELS as PURPOSE_LABELS, label as purpose_label, purpose
 from .bounded import BoundedDict
 from .server import mcp
 from . import clock, support
@@ -666,7 +669,10 @@ async def _done_today(plan: Mapping[str, Any], today: date) -> dict[str, Any] | 
         return_exceptions=True)
     short = None
     if not isinstance(laps, Exception):
-        result = analysis.analyse(None if isinstance(workout, Exception) else workout, laps, s.get("type"))
+        # The list's own distance, read every few minutes: a treadmill run corrected since shows as corrected.
+        laps = calibrated.listed_laps(laps, calibrated.row_km(s))
+        result = analysis.analyse(None if isinstance(workout, Exception) else workout, laps, s.get("type"),
+                                  **run_detail.listed_runs(s))
         short = result.get("short")
     started = str(((activity if isinstance(activity, dict) else {}).get("summaryDTO") or {}).get("startTimeLocal") or "")
     at = started[11:16] if len(started) >= 16 else None
@@ -854,6 +860,9 @@ async def today_payload() -> dict[str, Any]:
             "easier": _easier_state(workout),
             "not_100": not_100_offer(nxt["date"], nxt.get("type"), nxt.get("status"), today, ready),
         }
+        if nxt.get("type") == "strength":
+            # Dec 28: what is in it, for the strength logger's Start on Today.
+            card["strength"] = _strength_steps(training_plan.session_card(plan, nxt["date"], today.isoformat(), workout).get("steps")) if workout else []
     try:
         crew_week = _crew_week(today)
     except Exception:  # noqa: BLE001 - the crew never stops the morning glance
@@ -914,6 +923,13 @@ async def _session_parts(day: str, schedule_id: int | None = None):
     return plan, chosen, on_day, workout, None
 
 
+def _strength_steps(steps: Any) -> list[dict[str, Any]]:
+    """A strength session's steps as the native app reads them (native._step_rows), so one reader serves both apps."""
+    from . import native
+
+    return native._step_rows({"format": "card", "steps": steps or []}, None)
+
+
 async def session_payload(day: str, schedule_id: int | None = None) -> dict[str, Any]:
     today = clock.today()
     # Today's readiness asked for beside the plan, not after it.
@@ -952,6 +968,9 @@ async def session_payload(day: str, schedule_id: int | None = None) -> dict[str,
     # to the device only when that's ticked there. Easier and Not 100% edit it there (IntervalsCalendar
     # takes the same upload/schedule/unschedule calls as Garmin).
     easier_state = _easier_state(workout)
+    aimed = (chosen.get("name"), kind)
+    aim = {"sport": chosen.get("sport") or chosen.get("kind"), "note": _note(workout),
+           "shape": training_plan.workout_shape(workout, timed=True)}
     name = _display(chosen.get("name"))
     prompt = (f"Use Daash to look at my {name} session on {day} (workout {chosen.get('workout_id')}). "
               "Talk me through it, and say if it should change.")
@@ -961,10 +980,17 @@ async def session_payload(day: str, schedule_id: int | None = None) -> dict[str,
         "name": name, **t,
         "km": (totals or {}).get("km"), "minutes": (totals or {}).get("minutes"),
         "estimated": (totals or {}).get("estimated"),
+        # Dec 23: what the run is for, under its title, as the coach's take sits under a finished run's. The raw
+        # name, because _display writes Sub-T as Threshold and they have different purposes.
+        "purpose": purpose(*aimed, **aim),
+        # The same as one word, "none" for a run shown nothing: what the screen counts itself as (run_purpose_seen).
+        "purpose_label": purpose_label(*aimed, **aim),
         "why": _note(workout),
         "segments": _segments(card.get("segments"), kind),
         "structure_title": "Exercises" if kind == "strength" else "Structure",
         "steps": _step_rows(card.get("steps"), kind),
+        # Dec 28: the same steps as the phone app gets them, which the strength logger reads its exercises from.
+        "strength": _strength_steps(card.get("steps")) if kind == "strength" else None,
         "readiness": ready,
         "watch": (ICU_WATCH_CHANGED if (easier_state or {}).get("applied") else ICU_WATCH) if on_icu else {
             "head": "On your watch",
@@ -1168,7 +1194,8 @@ async def _season_weeks(plan: Mapping[str, Any], season: Mapping[str, Any] | Non
     weeks = {w["starts"]: w for w in plan.get("weeks") or [] if w.get("starts")}
     if not season:
         return weeks
-    last_monday = season["last"] - timedelta(days=season["last"].weekday())
+    ends = plan_frame.season_end(season)
+    last_monday = ends - timedelta(days=ends.weekday())
     # Dec 7: the calendar answer also reaches only three weeks back, so from week 5 of a block its
     # first weeks were missing and the Block chart drew them empty (no bar, nothing planned, nothing
     # run). The plan is read whole when either end is past what the calendar holds.
@@ -1202,6 +1229,13 @@ def _range(monday: date) -> str:
 ON_TARGET = 0.10
 
 
+def _share_run(planned: Any, actual: Any, over_km: Any = None) -> float:
+    """How much of the plan was run. A warm-up or cool-down recorded on its own (Dec 24) fills a
+    session up but never takes it past its plan: over_km is what the session's own running came to."""
+    share = float(actual) / float(planned)
+    return share if over_km is None or share <= 1 else max(1.0, float(over_km) / float(planned))
+
+
 def _outcome(s: Mapping[str, Any], done: bool, status: str) -> str | None:
     """How a session went against its plan: on target, over, short or missed. None while it's ahead."""
     if status == "missed":
@@ -1212,7 +1246,7 @@ def _outcome(s: Mapping[str, Any], done: bool, status: str) -> str | None:
     if not planned or not actual:
         # Strength, or a run with no planned distance: done is done.
         return "on"
-    share = float(actual) / float(planned)
+    share = _share_run(planned, actual, (s.get("match") or {}).get("over_km"))
     return "over" if share > 1 + ON_TARGET else "short" if share < 1 - ON_TARGET else "on"
 
 
@@ -1270,7 +1304,7 @@ def _row(s: Mapping[str, Any], today: date, next_id: Any, extra: Mapping[str, An
     done = status.startswith("done")
     is_next = s.get("schedule_id") == next_id
     if done and s.get("done_on"):
-        meta = f"Run on {DAY_NAMES[date.fromisoformat(s['done_on']).weekday()]}"
+        meta = f"{'Done' if _not_a_run(s.get('sport')) else 'Run'} on {DAY_NAMES[date.fromisoformat(s['done_on']).weekday()]}"
     elif done:
         meta = " · ".join(x for x in (s.get("actual_pace"), f"{s['actual_bpm']} bpm" if s.get("actual_bpm") else None) if x) or None
     elif is_next and d <= today + timedelta(days=1):
@@ -1307,6 +1341,7 @@ def _row(s: Mapping[str, Any], today: date, next_id: Any, extra: Mapping[str, An
         "v": (f"{s['planned_min']}" if s.get("planned_min") else "") if strength else f"{round(float(value), 1):g}" if value else "",
         "u": "min" if strength and s.get("planned_min") else "" if strength else "km",
         "movable": (not done and d >= today) or None,
+        "what": _not_a_run(s.get("sport")),
         "schedule_id": s.get("schedule_id"), "activity_id": s.get("activity_id") if done else None,
         **(_match_view(s, today) if s.get("match") or s.get("followup_offer") or s.get("received") else {}),
     })
@@ -1332,13 +1367,24 @@ def _tone(m: Mapping[str, Any]) -> str | None:
     planned, actual = m.get("planned_km"), m.get("actual_km")
     if not planned or not actual:
         return None
-    return "neutral" if abs(float(actual) / float(planned) - 1) <= TONE_WITHIN else "amber"
+    return "neutral" if abs(_share_run(planned, actual, m.get("over_km")) - 1) <= TONE_WITHIN else "amber"
 
 
 def _short_name(s: Mapping[str, Any]) -> str:
     """"long run", "easy run": a session by its kind, short enough for one line; its name otherwise."""
     kind = str(s.get("type") or "")
     return f"{kind} run" if kind in ("long", "easy", "recovery") else _display(s.get("name"))
+
+
+def _part_label(r: Mapping[str, Any]) -> str:
+    """One recording of a session, in the Change menu: "Take out the 1.7 km run at 07:31"."""
+    size = f"{_km(r['km'])} km" if r.get("km") else f"{round(float(r.get('seconds') or 0) / 60)} min"
+    return f"Take out the {size} run" + (f" at {r['at']}" if r.get("at") else "")
+
+
+def _not_a_run(sport: Any) -> str | None:
+    """"activity" for a row that isn't a run, so the page doesn't call it one (Dec 28)."""
+    return "activity" if str(sport or "run").lower() not in ("run", "running") else None
 
 
 def _match_view(s: Mapping[str, Any], today: date) -> dict[str, Any]:
@@ -1378,9 +1424,18 @@ def _match_view(s: Mapping[str, Any], today: date) -> dict[str, Any]:
         elif m.get("reason") == "user_choice":
             line = f"{moved_from} · your call" if moved_from else "Counted here · your call"
         elif reason == "moved":
-            line = moved_from or f"Run on {_dayname(date.fromisoformat(s['done_on']))}"
+            line = moved_from or f"{'Done' if _not_a_run(s.get('sport')) else 'Run'} on {_dayname(date.fromisoformat(s['done_on']))}"
         elif reason == "ambiguous":
             line = f"Best fit of {m.get('candidates')} sessions" + (f" · {moved_from.lower()}" if moved_from else "")
+        runs = m.get("runs") or []
+        if runs:
+            many = "activities" if _not_a_run(s.get("sport")) else "runs"
+            # Dec 24: a session saved as several recordings. Said on its own, or after what else there is to say.
+            line = f"{line} · {len(runs)} {many}" if line else f"{len(runs)} {many} counted together"
+            reason = reason or "joined"
+            # The others can be taken out of it, from the Change menu: the longest is the session's own run.
+            out["parts"] = [{"activity_id": str(r["activity_id"]), "label": _part_label(r)} for r in runs
+                            if r.get("activity_id") and str(r["activity_id"]) != str(m.get("activity_id"))]
         if line:
             out["match_line"] = line
             out["line_reason"] = reason
@@ -1424,7 +1479,7 @@ def _extra_row(x: Mapping[str, Any], today: date | None = None) -> dict[str, Any
     ride = x.get("sport") == "ride"
     return drop_empty({
         "date": x["date"], "name": _display(x.get("name")), "type": "extra", "type_label": "Ride" if ride else "Extra",
-        "colour": "rec",
+        "colour": "rec", "what": _not_a_run(x.get("kind") or x.get("sport")),
         "state": "extra", "meta": " · ".join(v for v in ("Not on the plan", x.get("actual")) if v),
         "v": f"{round(float(km), 1):g}" if km else (f"{x['actual_min']}" if x.get("actual_min") else ""),
         "u": "km" if km else "min" if x.get("actual_min") else "",
@@ -1456,7 +1511,8 @@ def _week_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]], 
     # The week's phase is the plan frame's (the same the native app and the Coach say), what its
     # sessions carry only where the frame has none.
     framed = plan_frame.from_garmin(plan, season) if season else None
-    phase = (framed.phase_of(monday) if framed else None) or _week_phase(week)
+    block = framed.holding(monday) if framed else None
+    phase = (block.phase_of(monday) if block else None) or _week_phase(week)
     days = []
     # Nov 27 (matching version 2): a session counted by a run on another day of
     # this week shows on the day it was run, saying where it moved from; one
@@ -1666,12 +1722,11 @@ def _block_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]],
     else:
         ends = f"ends {_short_date(season['last'])}"
         if after:
-            ends += f" · {after.get('name') or 'goal'} {after['weeks']} weeks later"
+            ends += f" · {after.get('name') or 'goal'} {after['weeks']} week{'s' if after['weeks'] != 1 else ''} later"
     phase_lines = _phase_lines(phases, bars, weeks)
     stats = _block_stats(bars, weeks, season, today)
     name = blocks[0].get("name") or blocks[0].get("goal") or "plan"
-    title_name = (f"Your plan to {goal['name']}" if goal and goal.get("name") and len(blocks) > 1
-                  else f"Your {name[:1].lower() + name[1:]}" if not name[:2].isupper() else f"Your {name}")
+    title_name = f"Your {name[:1].lower() + name[1:]}" if not name[:2].isupper() else f"Your {name}"
     to_day = ("to race day" if goal else f"to {_lower_first(event['name'])}" if event_day and event.get("name")
               else "to the end")
     return drop_empty({
@@ -1803,9 +1858,10 @@ def _clock_time(secs: float) -> str:
 async def _prediction_stat(season: Mapping[str, Any] | None, today: date) -> dict[str, Any] | None:
     """Garmin's prediction for the goal race's distance, then and now (Nov 13): when
     the plan started and today. Nothing is worked out here: no prediction, no line."""
-    if not season or not season.get("goal"):
+    goal = plan_frame.season_goal(season)
+    if not season or not goal:
         return None
-    which = _race_distance(season["goal"])
+    which = _race_distance(goal)
     first = season["first"]
     if not which or first >= today or (today - first).days > 360:
         return None
@@ -1950,8 +2006,8 @@ async def plan_payload(week_of: str | None = None) -> dict[str, Any]:
     next_block = None
     if building and not running:
         next_block = {"none": True}
-    elif building and season and today <= season["last"] <= today + timedelta(weeks=3):
-        next_block = {"ends": _short_date(season["last"]),
+    elif building and season and today <= plan_frame.season_end(season) <= today + timedelta(weeks=3):
+        next_block = {"ends": _short_date(plan_frame.season_end(season)),
                       "ask": _ask_links("Use Daash to plan my next training block, starting the Monday after this one ends."),
                       "coach": _coach("Can you plan my next training block, starting the Monday after this one ends?")}
     block = _block_view(plan, weeks, season, today)
@@ -2231,12 +2287,16 @@ async def you_payload() -> dict[str, Any]:
         ("Goal race", [
             row(_capital(race.get("name") or "Goal race"), _short_date(_day_of(race["date"])),
                 sub=f"Target {race['target']}" if race.get("target") else None,
-                ask="change") if race else row("No goal race", "Set one", ask="set", tone="red"),
+                ask="change") if race else row("No goal race", "Set one", ask="set", tone="red",
+                                          # Dec 30: a goal race is part of a plan, so the way to set one is the builder.
+                                          build="#/build?from=you" if builds_here() else None),
+            row("Goal confidence", "How training supports the race", href="#/confidence",
+                word="goal_confidence") if race else None,
         ]),
         ("Crew", [
             row(member["crew"], f"{member['people']} people", href="#/crew",
                 sub="They see days and times of your easy and long runs. Never pace, heart rate or routes.")
-            if member else row("Not in a crew", "Start one", href="#/crew", tone="red"),
+            if member else row("Crew", sub="Run with friends nearby", href="#/crew"),
         ]),
         ("Your data", [
             row("Past runs", "Add from Garmin", href=history,
@@ -2391,7 +2451,16 @@ async def _chosen(day: str, schedule_id: int | None) -> tuple[dict[str, Any], di
         raise EditError(f"Nothing is planned on {day}.")
     if str(chosen.get("status") or "").startswith("done"):
         raise EditError("That session is already done.")
+    if chosen.get("off_calendar"):
+        raise EditError("That session is no longer on your calendar, so it can't be changed.")
     return chosen, workout
+
+
+async def _forget_planned(chosen: Mapping[str, Any], day: str) -> None:
+    """A past session the person moved, changed or took off here isn't put back from the plan's history."""
+    from . import plan_history
+
+    await plan_history.let_go(chosen.get("schedule_id"), day, clock.today())
 
 
 async def move(day: str, to: str, schedule_id: int | None = None) -> dict[str, Any]:
@@ -2403,6 +2472,7 @@ async def move(day: str, to: str, schedule_id: int | None = None) -> dict[str, A
     gone = await server_mod.unschedule_workout(schedule_id=chosen["schedule_id"])
     if _error(gone):
         raise EditError(_error(gone))
+    await _forget_planned(chosen, day)
     placed = await server_mod.schedule_workout(chosen["workout_id"], target.isoformat())
     if _error(placed):
         # Off its old day and not on the new one: put it back, so a refused move never loses the session (Dec 22).
@@ -2434,6 +2504,7 @@ async def make_easier(day: str, schedule_id: int | None = None) -> dict[str, Any
     if not new_id:
         raise EditError("Garmin returned no workout id.")
     await server_mod._call(lambda c: c.unschedule_workout(int(chosen["schedule_id"])))
+    await _forget_planned(chosen, day)
     placed = await server_mod._call(lambda c: c.schedule_workout(int(new_id), day)) or {}
     server_mod.session.forget()
     return {"workout_id": new_id, "schedule_id": placed.get("workoutScheduleId") or placed.get("id"),
@@ -2450,6 +2521,7 @@ async def undo_easier(day: str, schedule_id: int | None = None) -> dict[str, Any
     if not back.get("workoutName"):
         raise EditError("The original workout is no longer in Garmin.")
     await server_mod._call(lambda c: c.unschedule_workout(int(chosen["schedule_id"])))
+    await _forget_planned(chosen, day)
     placed = await server_mod._call(lambda c: c.schedule_workout(original, day)) or {}
     try:
         await server_mod._call(lambda c: c.delete_workout(int(chosen["workout_id"])))
@@ -2472,6 +2544,7 @@ async def skip(day: str, schedule_id: int | None = None) -> dict[str, Any]:
     gone = await server_mod.unschedule_workout(schedule_id=chosen["schedule_id"])
     if _error(gone):
         raise EditError(_error(gone))
+    await _forget_planned(chosen, day)
     server_mod.session.forget()
     return {"message": f"Skipped {_display(chosen.get('name'))}.", "watch_said": WATCH_REMOVED,
             "undo": [{"put": {"workout_id": int(chosen["workout_id"]), "date": day}}]}
@@ -2481,6 +2554,7 @@ async def resend(day: str, schedule_id: int | None = None) -> dict[str, Any]:
     """Put the same workout on the same day again, which sends it to the watch afresh."""
     chosen, _ = await _chosen(day, schedule_id)
     await server_mod._call(lambda c: c.unschedule_workout(int(chosen["schedule_id"])))
+    await _forget_planned(chosen, day)
     placed = await server_mod._call(lambda c: c.schedule_workout(int(chosen["workout_id"]), day)) or {}
     server_mod.session.forget()
     return {"schedule_id": placed.get("workoutScheduleId") or placed.get("id"),
@@ -2949,6 +3023,8 @@ PWA_EVENTS: dict[str, dict[str, Any]] = {
     "pwa_install_prompt_result": {"result": ("accepted", "dismissed", "acknowledged"), "platform": _PLATFORMS},
     "pwa_installed": {"platform": _PLATFORMS, "via": ("prompt", "browser", "first_standalone_open")},
     "app_opened": {"source": ("pwa", "chat", "push", "web", "email", "native"), "standalone": bool,
+                   # Dec 28: the chat app its link was given in.
+                   "ai_client": AI_CLIENTS,
                    "tool": ("get_plan", "create_workout", "schedule_workout", "create_plan", "get_progress",
                             "get_activity_details", "get_session")},
     "push_permission_prompt_shown": {"trigger": ("installed", "remind_me", "you"), "platform": _PLATFORMS},
@@ -2958,17 +3034,29 @@ PWA_EVENTS: dict[str, dict[str, Any]] = {
     "coach_opened": {"entry": ("today", "plan", "run", "tab")},
     # Dec 5: the race result card was drawn. Two yes/no answers and nothing the card said: no name, time or pace.
     "race_result_viewed": {"beat_goal": bool, "has_goal": bool},
+    # Dec 23: a planned run was opened, and which purpose it showed (purpose.py), or none. A word from its list.
+    "run_purpose_seen": {"kind": PURPOSE_LABELS},
+    # Dec 29: Progress was drawn (`shown`), or one of its Fitness tabs opened (`fitness_tab`): the sections it had,
+    # each a yes or no, and the tab as one of three words. Never a pace, a heart rate, a distance or a race's name.
+    "progress_seen": {"action": ("shown", "fitness_tab"), "tab": ("easy", "quality", "long"),
+                      **{f"has_{s}": bool for s in ("confidence", "estimate", "plan", "tiles", "recap", "volume", "fitness",
+                                                    "strength", "training", "records", "coming")}},
     # Dec 7: backing Daash. The You row's sheet opened, and a tap on either option; known words only.
     "support_prompt_shown": {"placement": ("you",)},
     "support_link_clicked": {"type": ("beer", "monthly"), "placement": ("you", "watch_send")},
     # Dec 9: a workout sent from the web builder, from Plan's New workout or a Coach card's Edit first,
     # and whether anything was changed in it. Nothing about the workout itself.
     "workout_built": {"source": ("plan", "coach"), "edited": bool},
-    # Dec 21: Daash Pro (pro.py). The Pro card drawn, on Coach or from the You row; a checkout button tapped.
-    "pro_paywall_viewed": {"source": ("coach", "you")},
-    "pro_checkout_started": {"plan": ("monthly", "yearly"), "source": ("coach", "you")},
 }
-# Daash Pro's two: only while Pro is on, under the person's opaque id alone (no masked account on them).
+# Dec 23: a row on You tapped, on the web and in the native app (which has some rows of its own): which row,
+# as one known word. Never what the row says.
+YOU_ROWS = ("refresh", "connections", "goal_race", "back", "pro", "feedback", "notifications", "heads_up", "push_kind",
+            "coach", "coach_plan", "coach_notes", "training", "settings", "run_time", "crew", "assistants", "assistant_opens", "theme", "past_runs",
+            "home_code", "sign_out", "delete",
+            "priority", "coach_switch", "activities", "widgets", "data_use", "help", "goal_confidence")
+PWA_EVENTS["you_row_tapped"] = {"row": YOU_ROWS}
+# Dec 21: Daash Pro (pro.py). The Pro card drawn; a checkout button tapped. Only while Pro is on, under the
+# person's opaque id alone (no masked account on them). `feature` is what the card was opened from (Dec 28).
 PRO_EVENTS = ("pro_paywall_viewed", "pro_checkout_started")
 # Dec 15 (BAR-75): the native app's launch funnel. Every property is required and must be one of
 # its known words; an unknown event, a missing word or an unknown one is refused (400), never
@@ -2978,7 +3066,7 @@ NATIVE_EVENTS: dict[str, dict[str, tuple[str, ...]]] = {
     "native_signin_started": {},
     "native_signin_result": {"result": ("ok", "cancel", "error")},
     "native_onboarding_step": {"step": ("welcome", "goal", "questions", "paces", "result", "landed")},
-    "native_screen_viewed": {"screen": ("today", "plan", "progress", "coach", "you", "session", "run")},
+    "native_screen_viewed": {"screen": ("today", "plan", "progress", "coach", "you", "session", "run", "confidence")},
     "native_watch_send": {"result": ("ok", "failed"), "where": ("session", "plan", "today")},
     "native_coach_message_sent": {},
 }
@@ -2987,13 +3075,14 @@ NATIVE_EVENTS: dict[str, dict[str, tuple[str, ...]]] = {
 NATIVE_BEFORE_SIGNIN = ("native_first_open", "native_signin_started", "native_signin_result", "native_onboarding_step")
 # These two say they came from the app, as the chat's say "chat".
 SUPPORT_EVENTS = ("support_prompt_shown", "support_link_clicked")
-# These two also carry where it came from and the person's language (never anything they wrote).
-PLATFORM_EVENTS = ("app_opened", "coach_opened", "race_result_viewed")
+# These also carry where it came from and the person's language (never anything they wrote).
+PLATFORM_EVENTS = ("app_opened", "coach_opened", "race_result_viewed", "run_purpose_seen", "you_row_tapped", "progress_seen")
 # The screens a view can name: the app's own GET routes.
-APP_SCREENS = {"today", "session", "run", "plan", "crew", "you", "build"}
+APP_SCREENS = {"today", "session", "run", "plan", "progress", "crew", "you", "build", "confidence"}
 
 
-def _track(event: str, properties: Mapping[str, Any] | None = None, user_token: str | None = None) -> None:
+def _track(event: str, properties: Mapping[str, Any] | None = None, user_token: str | None = None,
+           visitor: str | None = None, email: str | None = None) -> None:
     from . import analytics, official
 
     token = user_token or official.current()
@@ -3002,15 +3091,49 @@ def _track(event: str, properties: Mapping[str, Any] | None = None, user_token: 
         analytics.capture(event, None, dict(properties or {}))
         return
     analytics.capture(event, user.email_hash or token, {
-        "account": user.email_masked, **dict(properties or {})})
+        "account": user.email_masked, **dict(properties or {})}, visitor=visitor, email=email)
+
+
+def _said_utm(request: Request, said: Mapping[str, Any], cookies: bool = True) -> dict[str, str]:
+    """The website campaign this visit came with (Dec 28), as two short tokens or nothing.
+
+    The page says it on every call, empty when this visit has none, and then the cookies are
+    left alone: they last six hours, so they can be from an earlier visit. They are read only
+    for a page that doesn't say (a copy of the app from before this, or the native app).
+    """
+    from . import analytics, hosted
+
+    if "utm_source" in said or "utm_medium" in said:
+        return drop_empty({key: analytics.utm_value(str(said.get(key) or "")) for key in ("utm_source", "utm_medium")})
+    return hosted._visit_utm(request) if cookies else {}
+
+
+async def _garmin_signed_in(request: Request, said: Mapping[str, Any]) -> None:
+    """app_signed_in after Garmin's own sign-in. New: the account was made during this sign-in, going
+    by how long ago the page says it set off for Garmin (an hour at most; half an hour when it doesn't say)."""
+    from . import official
+
+    token = official.current()
+    user = await store.store_async(store.get_user, token) if token else None
+    took = said.get("took")
+    known = isinstance(took, (int, float)) and not isinstance(took, bool) and took >= 0
+    since = time.time() - (min(took, 3600) + 5 if known else 1800)
+    _track("app_signed_in", drop_empty({
+        "method": "garmin", "platform": _signin_platform(request),
+        "account_status": ("new" if user.created_at >= since else "existing") if user else None,
+        **_said_utm(request, said), "layout": _layout(request), "home_screen": _home(request)}))
 
 
 async def _pro_event(name: str, said: Mapping[str, Any]) -> Response:
-    """pro_paywall_viewed / pro_checkout_started: known words only, and nothing at all while Pro is off."""
+    """pro_paywall_viewed / pro_checkout_started: known words only, and nothing at all while Pro is off. The route
+    and the pilot cohort are the server's own answer, never the page's."""
     from . import analytics, official, pro
 
-    keep = {key: said.get(key) for key, allowed in PWA_EVENTS[name].items() if said.get(key) in allowed}
-    if len(keep) != len(PWA_EVENTS[name]):
+    # An app.js from before Dec 28 says `source` (coach or you) for the same thing.
+    keep = {"feature": said.get("feature") or said.get("source")}
+    if name == "pro_checkout_started":
+        keep["plan"] = said.get("plan")
+    if keep["feature"] not in pro.FEATURES or keep.get("plan", "monthly") not in pro.PLANS:
         return _json({"error": "Unknown value."}, 400)
     token = official.current()
     if pro.mode() == "off" or not token:
@@ -3019,10 +3142,59 @@ async def _pro_event(name: str, said: Mapping[str, Any]) -> Response:
     if user is None:
         return _json({"ok": True})
     person = user.email_hash or token
-    analytics.capture(name, person, keep)
+    try:
+        found = await store.store_async(pro.standing, token, person)
+    except Exception:  # noqa: BLE001 - counting never fails the tap
+        log.warning("pro event not tagged", exc_info=True)
+        found = None
+    if found is not None:
+        analytics.capture(name, person, {**keep, "route": found.route, "cohort": found.cohort})
     if name == "pro_checkout_started":
         await store.store_async(pro.note_checkout, token, person, keep["plan"])
     return _json({"ok": True})
+
+
+async def _pro_who(request: Request) -> tuple[str, str] | None:
+    """(token, person) for a request from the web app, the only place Daash Pro is offered or enforced on plan and
+    Goal confidence; None for the native apps, which get neither prices nor these gates."""
+    from . import official
+
+    token = official.current()
+    if not token or token == "local" or _platform(request) != "pwa":
+        return None
+    try:
+        user = await store.store_async(store.get_user, token)
+    except Exception:  # noqa: BLE001 - our own failure never locks anyone out, or takes a screen away
+        log.warning("pro check skipped", exc_info=True)
+        return None
+    return token, (user.email_hash if user and user.email_hash else None) or token
+
+
+async def _with_pro(request: Request, payload: Any) -> Any:
+    """A web app screen's answer with Daash Pro's state on it (pro.opened), where there is any."""
+    from . import pro
+
+    if isinstance(payload, dict) and "error" not in payload and (who := await _pro_who(request)):
+        found = await store.store_async(pro.opened, *who)
+        if found:
+            payload["pro"] = found
+    return payload
+
+
+async def pro_gate(request: Request, feature: str) -> Response | None:
+    """402 pro_required when this account is stopped at one of the pilot's gates, else None: carry on.
+
+    The answer has the pro object, so the page can draw the card wherever the refusal lands."""
+    from . import pro
+
+    if pro.mode() == "off" or not (who := await _pro_who(request)):
+        return None
+    stopped = await store.store_async(pro.locked, *who, feature)
+    if stopped is None:
+        return None
+    pro.paywall_hit(who[1], "pwa", stopped, feature)
+    return _json({"error": pro.REFUSED_CONFIDENCE if feature == "confidence" else pro.REFUSED_PLAN, "code": "pro_required", "feature": feature,
+                  "pro": await store.store_async(pro.view, *who)}, 402)
 
 
 def _note_support_click(token: str | None, kind: str, placement: str) -> None:
@@ -3081,6 +3253,15 @@ def _came_from(request: Request) -> str | None:
     return found if _FROM.fullmatch(found) else None
 
 
+def _looking_at(request: Request) -> date:
+    """The day a screen is about: a session's own, a day of the week Plan is on, else today."""
+    day = request.path_params.get("day") or request.query_params.get("week") or request.query_params.get("start")
+    try:
+        return date.fromisoformat(str(day))
+    except ValueError:
+        return clock.today()
+
+
 def _safe(handler):
     """An app route that answers a readable error instead of crashing, and logs why."""
     import functools
@@ -3092,12 +3273,19 @@ def _safe(handler):
         path = request.url.path[len(API_PREFIX):]
         screen = (path[len("v1/"):] if path.startswith("v1/") else path).split("/")[0]
         started = time.monotonic()
+        timed = timing.start()
+        if request.headers.get("x-daash-ahead") == "1":
+            gate_mod.BEHIND.set(True)  # a tab fetched ahead: the screen on view goes first
         pulled = request.method == "GET" and request.headers.get("x-daash-fresh") == "1"
         if pulled:
             # Pulled down to refresh (Nov 13): the person asked for Garmin's
             # latest, so nothing remembered from earlier reads answers for it.
+            # Dec 22: but for the plan's workouts and months away from the week
+            # on screen, 40-odd reads that were most of the wait. Those are read
+            # again right behind the answer, for the next look.
             from . import garmin_cache, session as session_mod
-            session_mod.session.forget()
+            session_mod.session.pulled()
+            server_mod.PULLED.set(_looking_at(request))
             # And the stored copy of today's activity list (Dec 17): a run synced in the last
             # 15 minutes must show, and tick its session, on the pull.
             garmin_cache.forget_recent(session_mod.current_session().owner)
@@ -3115,15 +3303,18 @@ def _safe(handler):
             # How long the screen waited for Daash, and on its own thread: the
             # account lookups are reads a screen shouldn't wait for.
             from . import official
+            seconds = time.monotonic() - started
             seen = drop_empty({"screen": screen, "layout": _layout(request), "home_screen": _home(request),
                                "ok": response.status_code < 400,
-                               "seconds": round(time.monotonic() - started, 2), "from": _came_from(request),
+                               "seconds": round(seconds, 2), "from": _came_from(request),
                                # Nov 15: the same word under the name the setup funnel uses.
                                "source": _came_from(request),
                                # Nov 16: which link of the weekly email opened it.
                                "link": _came_link(request),
-                               "utm_source": "weekly_email" if _came_from(request) == "weekly_email" else None,
+                               "utm_source": _came_from(request) if _came_from(request) in TAGGED_EMAILS else None,
                                "pulled": pulled or None})
+            # Dec 23: and where a slow one's time went.
+            seen.update(timing.figures(timed, seconds))
             threading.Thread(target=_track, args=("app_viewed", seen, official.current()), daemon=True).start()
             if str(seen.get("from") or "").startswith("push_"):
                 # push_opened (Nov 13): a notification tapped. Only the first
@@ -3136,12 +3327,16 @@ def _safe(handler):
     return answered
 
 
+# The app's own files, fetched by their build's address (sw.js keeps the same ones on the phone).
+BUILD_FILES = ("app.js", "app.css", "strength.js", "strength-core.js", "progress.js", "progress-core.js")
+
+
 def _build() -> str:
     """The app's build: a short fingerprint of its script and styles. The page
     loads them by it, and every API answer carries it, so an app left open
     across a deploy knows to reload (Nov 15)."""
     digest = hashlib.sha256()
-    for name in ("app.js", "app.css"):
+    for name in BUILD_FILES:
         try:
             digest.update((APP_DIR / name).read_bytes())
         except OSError:
@@ -3191,7 +3386,7 @@ def _schedule_id(request: Request, body: Mapping[str, Any] | None = None) -> int
 @_safe
 async def api_today(request: Request) -> Response:
     await server_mod.one_screen()
-    return _json(await _credited(await today_payload()))
+    return _json(await _with_pro(request, await _credited(await today_payload())))
 
 
 async def _icu_settings() -> dict[str, Any] | None:
@@ -3214,6 +3409,14 @@ def _source_name() -> str:
     if server_mod._on_polar():
         return "Polar"
     return "Garmin"
+
+
+async def _with_device(screen: Awaitable[Any]) -> Any:
+    """A screen's answer, with the watch _credited names read beside it, not after it (Dec 22)."""
+    body, _ = await asyncio.gather(screen, server_mod._last_device(), return_exceptions=True)
+    if isinstance(body, BaseException):
+        raise body
+    return body
 
 
 async def _credited(body: Any, crew: bool = False) -> Any:
@@ -3243,7 +3446,8 @@ async def api_session(request: Request) -> Response:
     day = _day(request)
     if not day:
         return _json({"error": "A date like 2026-11-03."}, 400)
-    return _json(await _credited(await session_payload(day, _schedule_id(request))))
+    await server_mod.one_screen()
+    return _json(await _credited(await _with_device(session_payload(day, _schedule_id(request)))))
 
 
 @mcp.custom_route(API_PREFIX + "run/{activity_id}", methods=["GET"])
@@ -3253,6 +3457,7 @@ async def api_run(request: Request) -> Response:
     # Garmin's ids are numbers; an Intervals.icu account's runs keep Intervals.icu's "i" and digits.
     if not (raw.isdigit() or (re.fullmatch(r"i\d+", raw) and server_mod._on_intervals())):
         return _json({"error": "An activity id."}, 400)
+    await server_mod.one_screen()
     return _json(await run_payload(activity_key(raw)))
 
 
@@ -3260,7 +3465,125 @@ async def api_run(request: Request) -> Response:
 @_safe
 async def api_plan(request: Request) -> Response:
     week = request.query_params.get("week")
-    return _json(await _credited(await plan_payload(week if week and _DAY_RE.match(week) else None)))
+    await server_mod.one_screen()
+    return _json(await _with_pro(request, await _credited(
+        await _with_device(plan_payload(week if week and _DAY_RE.match(week) else None)))))
+
+
+@mcp.custom_route(API_PREFIX + "confidence", methods=["GET"])
+@_safe
+async def api_confidence(request: Request) -> Response:
+    """How recent training supports the goal race. Cached plan and activities; no model.
+
+    ?summary=1 is the score and headline alone, for the cards on Today, Plan and You."""
+    from . import clock, goal_confidence, pro
+
+    await server_mod.one_screen()
+    answer = await goal_confidence.payload(clock.today())
+    if request.query_params.get("summary") == "1":
+        return _json(pro.confidence_summary(answer))
+    if request.headers.get("x-daash-ahead") != "1":
+        await store.store_async(goal_confidence.note_view, answer)
+    return _json(await confidence_for(request, answer))
+
+
+async def confidence_for(request: Request, answer: dict[str, Any], opened: bool = True) -> dict[str, Any]:
+    """Goal confidence as this request may see it: whole, or the summary alone for someone in the pilot without Pro.
+    With no score there is nothing worth locking, so what's missing is said to everyone.
+
+    opened: the screen was opened, which counts as meeting the lock; saving a goal on it doesn't count again."""
+    from . import pro
+
+    who = await _pro_who(request) if answer.get("state") == "ok" and pro.mode() != "off" else None
+    stopped = await store.store_async(pro.locked, *who, "confidence") if who else None
+    if stopped is not None:
+        if opened and request.headers.get("x-daash-ahead") != "1":
+            pro.paywall_hit(who[1], "pwa", stopped, "confidence")
+        answer = pro.confidence_locked(answer)
+    if answer.get("state") in ("no_goal", "finished") and builds_here():
+        answer = {**answer, "build": True}   # Dec 30: "Set a goal race on your plan" comes with the way to do it
+    return await _with_pro(request, answer)
+
+
+@mcp.custom_route(API_PREFIX + "pro/teaser", methods=["POST"])
+@_safe
+async def api_pro_teaser(request: Request) -> Response:
+    """Today's Daash Pro teaser closed."""
+    from . import pro
+
+    if pro.mode() != "off" and (who := await _pro_who(request)):
+        await store.store_async(pro.dismiss_teaser, *who)
+    return _json({"ok": True})
+
+
+@mcp.custom_route(API_PREFIX + "pro/preview", methods=["POST"])
+@_safe
+async def api_pro_preview(request: Request) -> Response:
+    """A tester's switch between the pilot's states. Not there for anyone else."""
+    from . import pro
+
+    try:
+        body = await request.json()
+    except ValueError:
+        body = {}
+    state = str((body if isinstance(body, dict) else {}).get("state") or "")
+    who = await _pro_who(request)
+    if not who or not await store.store_async(pro.preview, who[1], state):
+        return _json({"error": "Not available."}, 404)
+    return _json({"pro": await store.store_async(pro.view, *who)})
+
+
+@mcp.custom_route(API_PREFIX + "confidence/target", methods=["POST"])
+@_safe
+async def api_confidence_target(request: Request) -> Response:
+    """The runner's target for their goal race, set on the confidence screen: a time, "finish", or nothing to clear it."""
+    from . import clock, coach_memory, goal_confidence
+
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict) or not isinstance(body.get("target"), (str, type(None))):
+        return _json({"error": "Write a finish time."}, 400)
+    await server_mod.one_screen()
+    try:
+        answer = await goal_confidence.set_target((body["target"] or "")[:40] if "target" in body else None, clock.today())
+        return _json(await confidence_for(request, answer, opened=False))
+    except coach_memory.NoteError as exc:
+        return _json({"error": str(exc)}, 400)
+
+
+@mcp.custom_route(API_PREFIX + "confidence/feel", methods=["POST"])
+@_safe
+async def api_confidence_feel(request: Request) -> Response:
+    """Whether the estimate feels right: {answer: too_fast|about_right|too_slow, why}. Kept, never counted in analytics."""
+    from . import clock, confidence_feel, goal_confidence
+
+    if (stop := await pro_gate(request, "confidence")) is not None:
+        return stop
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    body = body if isinstance(body, dict) else {}
+    try:
+        return _json(await goal_confidence.save_feel(body.get("answer"), body.get("why"), clock.today()))
+    except confidence_feel.FeelError as exc:
+        return _json({"error": str(exc)}, 400)
+
+
+@mcp.custom_route(API_PREFIX + "progress", methods=["GET"])
+@_safe
+async def api_progress(request: Request) -> Response:
+    """Progress, the native app's own answer: its model, bundled (app/progress-core.js), draws both."""
+    from . import clock, native, progress_screen
+
+    @native._typed
+    async def read(_: Request) -> Response:
+        await server_mod.one_screen()
+        return progress_screen.answer(await progress_screen.payload(clock.today()))
+
+    return await read(request)
 
 
 @mcp.custom_route(API_PREFIX + "crew", methods=["GET"])
@@ -3275,18 +3598,8 @@ async def api_crew(request: Request) -> Response:
 @mcp.custom_route(API_PREFIX + "you", methods=["GET"])
 @_safe
 async def api_you(request: Request) -> Response:
-    payload = await you_payload()
-    # Dec 21: Daash Pro's row, in the web app only (no prices or checkout links in the native apps), and only
-    # while Pro is on and this account is eligible.
-    from . import official, pro
-
-    token = official.current() or ""
-    if token and pro.mode() != "off" and _platform(request) == "pwa":
-        user = await store.store_async(store.get_user, token)
-        found = await store.store_async(pro.view, token, (user.email_hash if user and user.email_hash else None) or token)
-        if found:
-            payload["pro"] = found
-    return _json(payload)
+    # Dec 21: Daash Pro's row, in the web app only (no prices or checkout links in the native apps).
+    return _json(await _with_pro(request, await you_payload()))
 
 
 @mcp.custom_route(API_PREFIX + "you/times", methods=["POST"])
@@ -3386,7 +3699,7 @@ async def api_event(request: Request) -> Response:
     name = str((body or {}).get("name") or "")
     if name.startswith("native_"):
         return _native_event(request, name, (body or {}).get("properties"))
-    if name not in APP_EVENTS and name not in PWA_EVENTS:
+    if name not in APP_EVENTS and name not in PWA_EVENTS and name not in PRO_EVENTS:
         return _json({"error": "Unknown event."}, 400)
     said = (body or {}).get("properties") or {}
     if name == "viewed":
@@ -3430,8 +3743,13 @@ async def api_event(request: Request) -> Response:
                     keep[key] = value
             elif value in allowed:
                 keep[key] = value
+        if name == "you_row_tapped" and "row" not in keep:
+            return _json({"error": "Unknown row."}, 400)
         extra = ({"platform": _platform(request), "lang": _lang_of_request()} if name in PLATFORM_EVENTS
                  else {"surface": "app"} if name in SUPPORT_EVENTS else {})
+        if name == "app_opened":
+            extra |= _said_utm(request, said, cookies=False)
+            await _note_install(request, keep.get("standalone") is True)
         _track(name, drop_empty({**keep, "layout": _layout(request), "home_screen": _home(request), **extra}))
         if name == "support_link_clicked" and keep.get("type") and keep.get("placement"):
             # Dec 14: the last tap, so a payment that follows can say what led to it.
@@ -3451,7 +3769,11 @@ async def api_event(request: Request) -> Response:
             "shell": said.get("shell") if said.get("shell") in ("phone", "network") else None,
             "worker": said.get("worker") is True, "net": net if net in ("slow-2g", "2g", "3g", "4g") else None,
             "source": said.get("source") if _FROM.fullmatch(str(said.get("source") or "")) else None,
+            **_said_utm(request, said, cookies=False),
             "layout": _layout(request), "home_screen": _home(request)}))
+        return _json({"ok": True})
+    if name == "signed_in":
+        await _garmin_signed_in(request, said)
         return _json({"ok": True})
     # choice: Back to my chat or New chat; saved: whether a chat was remembered.
     keep = {k: str(v)[:40] for k, v in said.items() if k in _EVENT_KEYS}
@@ -3593,6 +3915,32 @@ HEADS_UP_SAID = {
 }
 
 
+async def _note_install(request: Request, standalone: bool) -> None:
+    """The app was opened from a phone's home screen (Dec 28): remembered here, because an iPhone's
+    home-screen app shares nothing with Safari, where the next link from a chat or an email opens."""
+    from . import official
+
+    token = official.current()
+    platform = _signin_platform(request)
+    if not token or _layout(request) == "native" or not (standalone or _home(request)) or platform not in store.INSTALL_PLATFORMS:
+        return
+    try:
+        user = await store.store_async(store.get_user, token)
+        if user:
+            await store.store_async(store.note_app_install, user.email_hash or token, platform)
+    except Exception:  # noqa: BLE001 - a hint's memory never fails the open
+        log.debug("app install not noted", exc_info=True)
+
+
+def _installed_here(request: Request, user_token: str | None) -> bool:
+    """In a phone's browser, for someone who uses the home-screen app on that kind of phone (blocking)."""
+    platform = _signin_platform(request)
+    if not user_token or _home(request) or platform not in store.INSTALL_PLATFORMS:
+        return False
+    user = store.get_user(user_token)
+    return bool(user) and store.has_app_install(user.email_hash or user_token, platform)
+
+
 async def _push(request: Request) -> Response:
     from . import official, push
 
@@ -3602,8 +3950,9 @@ async def _push(request: Request) -> Response:
         on = await asyncio.to_thread(store.has_push, user_token) if user_token else False
         when = await asyncio.to_thread(store.heads_up_for, user_token) if on else None
         kinds = await asyncio.to_thread(store.push_kinds_for, user_token) if on and pwa else None
+        installed = await asyncio.to_thread(_installed_here, request, user_token)
         return _json(drop_empty({"key": await asyncio.to_thread(push.public_key), "on_somewhere": on, "heads_up": when,
-                                 "pwa": pwa or None, "kinds": kinds}))
+                                 "pwa": pwa or None, "kinds": kinds, "installed": installed or None}))
     try:
         body = await request.json()
     except ValueError:
@@ -3692,6 +4041,9 @@ async def api_edit(request: Request) -> Response:
     except ValueError:
         body = {}
     body = body if isinstance(body, dict) else {}
+    # Sending a session to the watch again, and undoing a change already made, stay free.
+    if action not in ("resend", "undo") and (stopped := await pro_gate(request, "plan_edit")):
+        return stopped
     try:
         if action == "move":
             to = str(body.get("to") or "")
@@ -3746,6 +4098,8 @@ async def api_not_100_apply(request: Request) -> Response:
         days = None
     if not day or choice not in NOT_100_CHOICES:
         return _json({"error": "Unknown choice."}, 400)
+    if stopped := await pro_gate(request, "plan_edit"):
+        return stopped
     said = drop_empty({"action": "not_100", "via": "button", "choice": choice,
                        "days": days if choice == "days_off" else None, "retry": body.get("retry") is True or None,
                        "layout": _layout(request), "home_screen": _home(request)})
@@ -3872,7 +4226,9 @@ async def match_apply(token: str, action: str, activity_id: str, schedule_id: An
         message = f"Counted as {_dayname(_day_of(target['date']))} {_display(target.get('name'))}."
     elif action == "extra":
         matching.choose(token, activity_id, "extra", was=str(was["schedule_id"]) if was else None)
-        message = "Counted as an extra run."
+        other = next((x.get("kind") or x.get("sport") for w in plan.get("weeks") or [] for x in w.get("extra") or []
+                      if str(x.get("activity_id")) == activity_id), (was or {}).get("sport"))
+        message = f"Counted as an extra {_not_a_run(other) or 'run'}."
         target = None
     else:
         matching.undo(token, activity_id, auto_schedule=str(was["schedule_id"]) if was else None)
@@ -3933,6 +4289,8 @@ async def api_partial(request: Request) -> Response:
         matching.followup(token, sid, choice)
         matching.event(token, "partial_followup_chosen", {"choice": choice})
         return _json({"message": "Left as it is." if choice == "leave" else "The rest is skipped."})
+    if stopped := await pro_gate(request, "plan_edit"):
+        return stopped
     offer = row.get("followup_offer")
     if not offer:
         return _json({"error": "No later run this week can take it."}, 409)
@@ -3993,85 +4351,160 @@ def _tokens(subject: str) -> dict[str, Any]:
             "client_id": oauth.APP_CLIENT_ID}
 
 
+# Links from an email, as opposed to a chat's card (BAR-69 adds the welcome email; Dec 28: the
+# fresh link someone asks for in place of a spent one).
+EMAIL_SOURCES = ("weekly_email", "welcome_email", "fresh_email")
+# The emails whose own links are a campaign (utm_source), on the events of whoever opens the app from one.
+TAGGED_EMAILS = ("weekly_email", "welcome_email")
+
+
+def _link_dead(source: str | None, result: str) -> str:
+    """What to say about a link that no longer signs anyone in, by where it was given."""
+    if source == "weekly_email":
+        return {"expired": "That link has expired: links in the weekly email work for 7 days.",
+                "used": "That link from your email has already been used: each one works once."}.get(
+            result, "That link from your email doesn't work any more.")
+    if source in EMAIL_SOURCES:
+        # Dec 29: the welcome email's own link works for 3 days; a fresh one sent in its place, 24 hours.
+        lasts = ("links in the welcome email work for 3 days" if source == "welcome_email"
+                 else "a fresh link works for 24 hours")
+        return {"expired": f"That link has expired: {lasts}.",
+                "used": "That link has already been used: each one works once."}.get(
+            result, "That link doesn't work any more.")
+    # Dec 18: a chat card's link is made when the card is drawn and works once, for 15 minutes; one
+    # written into an answer works for two hours (Dec 28).
+    lasts = "2 hours" if source in server_mod.CHAT_LINK_SOURCES else "15 minutes"
+    return {"expired": f"That link from the chat has expired: they last {lasts}.",
+            "used": "That link from the chat has already been used: each one works once."}.get(
+        result, "That link from the chat doesn't work.")
+
+
+async def _session_here(request: Request) -> tuple[str | None, store.User | None, bool]:
+    """(user token, account, whether a sign-in was sent at all) for the browser asking. The sign-in
+    routes ask for no token, so the middleware hasn't looked: checked here, never taken on the page's word."""
+    from . import hosted
+
+    bearer = hosted._bearer(request.scope)
+    row = await store.store_async(store.load_oauth_token, bearer, "access") if bearer else None
+    token = row["subject"] if row else None
+    user = await store.store_async(store.get_user, token) if token else None
+    return (token if user else None), user, bool(bearer)
+
+
 @mcp.custom_route(SIGN_IN_PREFIX + "handoff", methods=["POST"])
 async def sign_in_handoff(request: Request) -> Response:
+    """Spend a link's single-use code and sign this browser in.
+
+    Dec 28: a browser that is signed in already sends its own sign-in too. Signed in as the
+    link's account: nothing is spent and it carries on. Signed in as someone else: nothing is
+    spent until the person says to switch (409, then the same call with switch).
+    """
     # Not paced like the email code: 32 random characters can't be guessed,
     # and someone tapping Open in Daash a few times shouldn't be locked out.
+    from . import analytics, hosted
+
     try:
         asked = await request.json() or {}
     except ValueError:
         asked = {}
+    asked = asked if isinstance(asked, dict) else {}
     code = str(asked.get("code") or "")
     source = str(asked.get("source") or "")
     source = source if _FROM.fullmatch(source) else None
     # Nov 16: which link of the weekly email, and that it came from it.
     link = str(asked.get("link") or "")
-    came = drop_empty({"source": source, "link": link if _FROM.fullmatch(link) else None,
-                       "utm_source": "weekly_email" if source == "weekly_email" else None})
+    link = link if _FROM.fullmatch(link) else None
+    client = analytics.ai_client(str(asked.get("ai") or ""))
+    came = drop_empty({"source": source, "link": link,
+                       "utm_source": source if source in TAGGED_EMAILS else None,
+                       "ai_client": client if client != "unknown" or source not in EMAIL_SOURCES else None})
+    opened = {**came, "platform": _signin_platform(request),
+              "in_app_browser": hosted._device(request).get("browser") == "in-app",
+              "standalone": asked.get("standalone") is True}
     # Nov 23: a link given in a chat (its card, or the app card on a workout push)
-    # is a deep link; one in an email is a magic link.
-    method = "magic_link" if source == "weekly_email" else "deep_link"
+    # is a deep link; one in an email is a magic link (BAR-69: the welcome email's too).
+    method = "magic_link" if source in EMAIL_SOURCES else "deep_link"
+
+    here, me, sent = await _session_here(request)
+    if sent and me is None:
+        # Its sign-in has lapsed: the app renews it and asks again. Nothing spent, nothing counted.
+        return _json({"error": "Signed out.", "result": "session"}, 401)
+    if asked.get("signed_in") and not sent:
+        # A copy of the app from before Dec 28, signed in, telling us it was opened: it has no use
+        # for the code, so the link is left unspent for a browser that has.
+        _track("app_magic_link_opened", {"result": "already_signed_in", **opened, "account_match": "none"},
+               (await store.store_async(store.peek_handoff, code))[0] if code else None)
+        return _json({"ok": True})
+    match = "none"
+    if me is not None:
+        subject, state = await store.store_async(store.peek_handoff, code)
+        owner = await store.store_async(store.get_user, subject) if subject else None
+        if owner is None:
+            _track("app_magic_link_opened", {"result": "invalid", **opened, "account_match": "none"}, here)
+            return _json({"ok": True})
+        if subject == here or (owner.email_hash and owner.email_hash == me.email_hash):
+            _track("app_magic_link_opened", {"result": "already_signed_in", **opened, "account_match": "same"}, here)
+            return _json({"ok": True})
+        match = "different"
+        if asked.get("switch") is not True:
+            _track("app_magic_link_opened", {"result": "switch_asked", **opened, "account_match": match}, subject)
+            # Whose link it is, masked, only while it would sign in as them anyway.
+            return _json(drop_empty({
+                "error": "This link is for another Daash account.", "result": "different", "state": state,
+                "said": None if state == "unused" else _link_dead(source, state),
+                "signed_in_as": me.email_masked, "link_for": owner.email_masked if state == "unused" else None}), 409)
     subject, result = (await store.store_async(store.redeem_handoff, code)) if code else (None, "invalid")
     if result == "success" and (await store.store_async(store.get_user, subject)) is None:
         result = "invalid"  # the account has gone since the link was made
     # Nov 15: what became of each magic link, against the person it was for.
-    if asked.get("signed_in") and result == "success":
-        # The app was signed in already: the link is spent, nothing changes.
-        _track("app_magic_link_opened", {"result": "already_signed_in", **came}, subject)
-        return _json({"ok": True})
-    method = "magic_link" if source in EMAIL_SOURCES else method  # BAR-69: the welcome series' links too
-    _track("app_magic_link_opened", {"result": result, **came}, subject if result != "invalid" else None)
+    _track("app_magic_link_opened", {"result": result, **opened, "account_match": match},
+           subject if result != "invalid" else None)
     if result != "success":
         _track("app_sign_in_failed", {"method": method, "reason": result})
-        if source == "welcome_email":
-            # BAR-69: a spent or expired welcome link offers to email a fresh one, never a dead end.
-            # "invalid" (unknown, or long gone) falls back to signing in by email code or Garmin.
-            said = {"expired": "That link has expired: links in our emails work for 24 hours.",
-                    "used": "That link has already been used: each one works once."}.get(
-                result, "That link doesn't work any more.")
-            return _json({"error": said, "result": result, "fresh": result in ("used", "expired")}, 401)
-        if source == "weekly_email":
-            # Email links are often opened hours later, after the code has gone.
-            said = ("That link from your email has expired: it signs you in until midnight (UK time) on the day it's sent."
-                    if result in ("expired", "invalid") else "That link from your email has already been used.")
-        else:
-            # Dec 18: a chat card's link is made when the card is drawn and works once, for 15
-            # minutes, so a card tapped later, or tapped again in a browser that isn't signed in,
-            # was a dead end. It offers the welcome links' fresh email now: one tap mails a new
-            # link to the address the account is under, so a stale link still signs nobody in.
-            said = {"expired": "That link from the chat has expired: they last 15 minutes.",
-                    "used": "That link from the chat has already been used: each one works once.",
-                    "invalid": "That link from the chat doesn't work."}[result]
-            return _json({"error": said, "result": result, "fresh": result in ("used", "expired")}, 401)
-        return _json({"error": said, "result": result}, 401)
-    _track("app_signed_in", {"method": method, **came}, subject)
+        # A spent or expired link offers to email a fresh one, never a dead end: the welcome email's
+        # (BAR-69), a chat's (Dec 18) and the weekly email's (Dec 28). It goes to the address the account
+        # is under, so a stale link still signs nobody in. "invalid" (unknown, or long gone) falls back
+        # to signing in by email code or Garmin.
+        return _json({"error": _link_dead(source, result), "result": result, "fresh": result in ("used", "expired")}, 401)
+    _track("app_signed_in", drop_empty({"method": method, **came, "platform": opened["platform"],
+                                        "account_status": "existing",
+                                        "fresh_link": True if source in EMAIL_SOURCES and link == "fresh" else None}), subject)
     return _json(_tokens(subject))
-
-
-# Links from an email, as opposed to a chat's card (BAR-69 adds the welcome series).
-EMAIL_SOURCES = ("weekly_email", "welcome_email")
 
 
 @mcp.custom_route(SIGN_IN_PREFIX + "fresh", methods=["POST"])
 async def sign_in_fresh(request: Request) -> Response:
-    """Email a fresh sign-in link in place of a spent or expired welcome link (BAR-69).
+    """Email a fresh sign-in link in place of a spent or expired one (BAR-69; Dec 28: the weekly email's too).
 
     The fresh link goes to the address the account is under, never to anyone typed here, so this
     signs nobody in; paced per address so it can't be a way to flood someone's inbox. The store
-    and Resend run off the event loop.
+    and Resend run off the event loop. Each ask is one app_fresh_link_requested with what came of
+    it (it replaced welcome_fresh_link_sent, Dec 28).
     """
     from . import analytics, hosted
 
-    if hosted._too_many_attempts(hosted._client_address(request)):
-        return _json({"error": "Too many tries from here. Wait a few minutes."}, 429)
     try:
         asked = await request.json() or {}
     except ValueError:
         asked = {}
+    asked = asked if isinstance(asked, dict) else {}
+    source = str(asked.get("source") or "")
+
+    def count(result: str, person: str | None = None) -> None:
+        if _signin_room(request):
+            analytics.capture("app_fresh_link_requested", person, {
+                "source": source if source in server_mod.LINK_SOURCES else "other", "result": result})
+
+    if hosted._too_many_attempts(hosted._client_address(request)):
+        count("limited")
+        return _json({"error": "Too many tries from here. Wait a few minutes."}, 429)
     code = str(asked.get("code") or "")
-    result = await asyncio.to_thread(hosted.send_fresh_link, code) if re.fullmatch(r"[\w-]{16,64}", code) else "unknown"
+    code = code if re.fullmatch(r"[\w-]{16,64}", code) else ""
+    subject = (await store.store_async(store.peek_handoff, code))[0] if code else None
+    owner = await store.store_async(store.get_user, subject) if subject else None
+    result = await asyncio.to_thread(hosted.send_fresh_link, code) if code else "unknown"
+    count(result, (owner.email_hash or subject) if owner else None)
     if result == "sent":
-        analytics.capture("welcome_fresh_link_sent", None, {"$process_person_profile": False})
         return _json({"ok": True, "said": "Done. A fresh link is on its way to your email. It works for 24 hours."})
     said = {"limited": "A fresh link has already been sent for this one. Check your email, or sign in below.",
             "failed": "That didn't send. Try again in a minute, or sign in below."}.get(
@@ -4112,7 +4545,9 @@ async def sign_in_pair(request: Request) -> Response:
         said = {"expired": "That code has expired. Get a new one: they last 10 minutes.",
                 "used": "That code has already been used. Get a new one."}.get(result, "That code isn't right.")
         return _json({"error": said, "result": result}, 401)
-    _track("app_signed_in", {"method": "pair_code"}, subject)
+    # Joined to the website visit it followed only now that it has worked, as Garmin's sign-in is.
+    _track("app_signed_in", {"method": "pair_code", "platform": _signin_platform(request), "account_status": "existing",
+                             **_said_utm(request, body)}, subject, visitor=hosted._visitor(request))
     return _json(_tokens(subject))
 
 
@@ -4150,6 +4585,10 @@ async def sign_in_email(request: Request) -> Response:
     return _json(said)
 
 
+# Why a code that was once right no longer is, as app_sign_in_failed says it.
+EMAIL_CODE_DEAD = {"expired": "expired code", "locked": "too many tries"}
+
+
 @mcp.custom_route(SIGN_IN_PREFIX + "verify", methods=["POST"])
 async def sign_in_verify(request: Request) -> Response:
     from . import hosted
@@ -4167,11 +4606,14 @@ async def sign_in_verify(request: Request) -> Response:
         _track("app_sign_in_failed", {"method": "email", "reason": "wrong code"})
         return _json({"error": "That code isn't right. Check the latest email."}, 401)
     if checked != "ok":
+        if checked in EMAIL_CODE_DEAD:
+            _track("app_sign_in_failed", {"method": "email", "reason": EMAIL_CODE_DEAD[checked]})
         return _json({"error": "That code has expired or had too many tries. Send a new one."}, 401)
     accounts = await store.store_async(store.tokens_for, fingerprint)
     if not accounts:
         return _json({"error": "That email has no Daash account. Sign in with Garmin instead."}, 401)
-    _track("app_signed_in", {"method": "email"}, accounts[-1])
+    _track("app_signed_in", {"method": "email", "platform": _signin_platform(request), "account_status": "existing",
+                             **_said_utm(request, body)}, accounts[-1], visitor=hosted._visitor(request))
     return _json(_tokens(accounts[-1]))
 
 
@@ -4185,12 +4627,18 @@ SIGNIN_METHODS = ("garmin", "email_code", "other_watch")
 # whether the browser could keep renewals to one tab at a time (Web Locks).
 SIGNED_OUT_REASONS = ("renewal_refused", "refused_after_renewal")
 SIGNED_OUT_TABS = ("locked", "unlocked")
+# Dec 28: why coming back from Garmin's sign-in didn't sign the app in (finishSignIn in app.js).
+CALLBACK_REASONS = ("state_mismatch", "missing_state", "access_denied", "token_failed", "storage_unavailable",
+                    "network_error")
 _SIGNIN_HITS: dict[str, list[float]] = BoundedDict(5000)
 
 
 def _signin_platform(request: Request) -> str:
     from . import hosted
 
+    said = _platform(request)
+    if said in ("ios", "android"):
+        return said  # the native app names its phone; its requests carry no browser
     system = hosted._device(request).get("os")
     if system == "ios":
         return "ios"
@@ -4223,8 +4671,9 @@ def _stamp_visit(response: JSONResponse, request: Request, name: str, value: str
 
 @mcp.custom_route(SIGN_IN_PREFIX + "event", methods=["POST"])
 async def sign_in_event(request: Request) -> Response:
-    """app_signin_viewed and app_signin_clicked, from the page, with no token yet; and
-    app_signed_out, when the app has just lost its sign-in on its own."""
+    """app_signin_viewed and app_signin_clicked, from the page, with no token yet;
+    app_signed_out, when the app has just lost its sign-in on its own; and
+    app_signin_callback_failed, when coming back from Garmin's sign-in went wrong."""
     from . import analytics, hosted
 
     try:
@@ -4241,15 +4690,21 @@ async def sign_in_event(request: Request) -> Response:
                        or analytics.visitor_id(str(body.get("visitor") or "")))
             analytics.capture_as(name, visitor, {"reason": reason, "tabs": tabs, "platform": _signin_platform(request)})
         return _json({"ok": ok})
+    if name == "app_signin_callback_failed":
+        reason = body.get("reason")
+        ok = reason in CALLBACK_REASONS and _signin_room(request)
+        if ok:
+            visitor = hosted._visitor(request) or analytics.visitor_id(str(body.get("visitor") or ""))
+            analytics.capture_as(name, visitor, {"reason": reason, "platform": _signin_platform(request),
+                                                 **_said_utm(request, body)})
+        return _json({"ok": ok})
     variant = body.get("variant")
     method = body.get("method")
     ok = (name in ("app_signin_viewed", "app_signin_clicked") and variant in SIGNIN_VARIANTS
           and (name == "app_signin_viewed" or method in SIGNIN_METHODS) and _signin_room(request))
     # What this page says, else the cookie kept for the Garmin redirect.
-    source = (analytics.utm_value(str(body.get("utm_source") or ""))
-              or analytics.utm_value(request.cookies.get(hosted.UTM_SOURCE_COOKIE, "")))
-    medium = (analytics.utm_value(str(body.get("utm_medium") or ""))
-              or analytics.utm_value(request.cookies.get(hosted.UTM_MEDIUM_COOKIE, "")))
+    utm = _said_utm(request, body)
+    source, medium = utm.get("utm_source"), utm.get("utm_medium")
     visitor = analytics.visitor_id(request.cookies.get(hosted.VISITOR_COOKIE, "")) or analytics.visitor_id(str(body.get("visitor") or ""))
     props = {"variant": variant, "platform": _signin_platform(request)}
     if name == "app_signin_clicked":
@@ -4286,6 +4741,11 @@ BUILDER_ENV = "GARMIN_MCP_BUILDER"
 
 def builder_on() -> bool:
     return preview.enabled() or os.environ.get(BUILDER_ENV, "").strip().lower() in ("1", "on", "true", "yes")
+
+
+def builds_here() -> bool:
+    """Whether this account is sent to the builder: it makes plans for a Garmin watch."""
+    return builder_on() and not (server_mod._on_suunto() or server_mod._on_intervals() or server_mod._on_polar())
 
 
 # What Garmin knows is read once and kept a few minutes, so each step's answer
@@ -4376,6 +4836,17 @@ def _race_meta(e: Mapping[str, Any], primary: bool) -> str:
     return f"{words} · {plan_builder.SOURCE.get()}'s main race" if primary else words
 
 
+def _once_each(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each race once: the calendar can hold the same one (same name, same day) twice. The one marked as the
+    main race stays, wherever it is in the list; the apps refuse a second one typed in (app.js sameRace)."""
+    kept: dict[tuple[str, str], dict[str, Any]] = {}
+    for e in events:
+        key = (" ".join(str(e.get("name") or "").split()).lower(), str(e.get("date"))[:10])
+        if key not in kept or (e.get("primary") and not kept[key].get("primary")):
+            kept[key] = e
+    return list(kept.values())
+
+
 async def _build_inputs(today: date) -> tuple[dict[str, Any], plan_builder.Fitness]:
     """Step 1's numbers and step 2's races, from Garmin, kept for a few minutes."""
     from . import official
@@ -4440,7 +4911,7 @@ async def _build_inputs(today: date) -> tuple[dict[str, Any], plan_builder.Fitne
         recent_race={"name": "parkrun" if "parkrun" in raced["name"].lower() else raced["name"][:40] or "Race",
                      "date": raced["day"].isoformat(), "km": round(raced["km"], 2), "secs": raced["secs"]} if raced else None)
 
-    events = training_plan.calendar_events(months, today, today + timedelta(weeks=training_plan.RACE_WEEKS_AHEAD))
+    events = _once_each(training_plan.calendar_events(months, today, today + timedelta(weeks=training_plan.RACE_WEEKS_AHEAD)))
     primary = next((e for e in events if e.get("primary")), None)
     if primary is None:
         big = [e for e in events if (e.get("distance_km") or 0) >= 10]
@@ -4460,8 +4931,8 @@ async def _build_inputs(today: date) -> tuple[dict[str, Any], plan_builder.Fitne
     after = None
     if running:
         after = date.fromisoformat(running["ends"])
-        if season and season["last"] > after:
-            after = season["last"]
+        if season and plan_frame.season_end(season) > after:
+            after = plan_frame.season_end(season)
         starts = after + timedelta(days=7 - after.weekday())
     inputs = drop_empty({
         "avg_km": avg, "longest_km": round(longest["km"]) if longest else 0,
@@ -4518,7 +4989,9 @@ async def _running_plan(plan: Mapping[str, Any], season: Mapping[str, Any] | Non
     coded = training_plan.plans_in(items)
     labels = sorted(code for code, sessions in coded.items()
                     if any(str(x.get("date") or "")[:10] >= today.isoformat() for x in sessions))
-    return {"labels": labels, "dates": sorted(str(i["date"])[:10] for i in ahead),
+    tagged = sorted(str(x["date"])[:10] for code in labels for x in coded[code]
+                    if str(x.get("date") or "")[:10] >= today.isoformat())
+    return {"labels": labels, "tagged": tagged, "dates": sorted(str(i["date"])[:10] for i in ahead),
             "ends": max(str(i["date"])[:10] for i in ahead)}
 
 
@@ -4533,8 +5006,26 @@ def _replacing(inputs: Mapping[str, Any], starts: date) -> dict[str, Any] | None
     running = inputs.get("plan")
     if not running:
         return None
-    count = sum(1 for d in running["dates"] if d >= starts.isoformat())
+    # Dec 30: only the sessions with a plan's code, as those are what the send takes off (`_send`).
+    count = sum(1 for d in running["tagged"] if d >= starts.isoformat())
     return {"count": count, "from": _short_date(starts)} if count else None
+
+
+def _start_choice(a: plan_builder.Answers, today: date, starts: date) -> dict[str, Any] | None:
+    """When the plan starts, and every other Monday it could: the days step and the preview show it."""
+    days = plan_builder.start_options(a, today, starts)
+    if not days:
+        return None
+    goal = plan_builder.goal_race(a)
+    options = []
+    for d in days:
+        end = goal.day if goal else d + timedelta(weeks=plan_builder.OPEN_WEEKS, days=-1)
+        weeks = (end - d).days // 7 + 1
+        options.append({"date": d.isoformat(), "said": _short_date(d),
+                        "note": f"{weeks} weeks, to {_short_date(end)}"})
+    picked = plan_builder.chosen_start(a, today, starts)
+    chosen = options[days.index(picked)] if picked else options[0]
+    return {**chosen, "picked": picked is not None and picked != days[0], "options": options}
 
 
 def _answers(body: Any, inputs: Mapping[str, Any], after: date | None = None) -> plan_builder.Answers:
@@ -4587,6 +5078,11 @@ async def build_plan_payload(body: Any) -> dict[str, Any]:
         elif goal.day > horizon:
             out["race_note"] = (f"{_takes_ahead()} up to 30 weeks ahead, so a plan can reach races until "
                                 f"{_short_date(horizon)}. Come back nearer the time for this one.")
+    replacing = bool((body or {}).get("replace"))
+    if not (out.get("too_close") or out.get("race_note")):
+        out["start"] = _start_choice(a, today, starts)
+        # A plan in place of the one running now takes its sessions off from its own start, not before.
+        out["replacing"] = _replacing(inputs, plan_builder.chosen_start(a, today, starts) or starts) if replacing else None
     if a.style == "pick":
         out["picked"] = plan_builder.pick_style(a, fit)[1]
     if a.injury == "hurts" or (goal and (out.get("too_close") or out.get("race_note"))):
@@ -4599,10 +5095,10 @@ async def build_plan_payload(body: Any) -> dict[str, Any]:
     if (body or {}).get("preview"):
         out["preview"] = plan_builder.preview(a, fit, today, starts, inputs.get("usual_days") or (),
                                               inputs.get("parkrun_day"))
-        replacing = (inputs.get("plan") or {}).get("labels") if (body or {}).get("replace") else None
-        out["elsewhere"] = await _elsewhere(a, fit, today, starts, inputs, replacing)
-        if not out["elsewhere"] and inputs.get("waits") and not (body or {}).get("replace"):
-            out["waits"] = {**inputs["waits"], "starts": _short_date(starts)}
+        labels = (inputs.get("plan") or {}).get("labels") if replacing else None
+        out["elsewhere"] = await _elsewhere(a, fit, today, starts, inputs, labels)
+        if not out["elsewhere"] and inputs.get("waits") and not replacing:
+            out["waits"] = {**inputs["waits"], "starts": _short_date(s.start)}
         elif not out["elsewhere"] and inputs.get("other_plan"):
             out["other_plan"] = inputs["other_plan"]
     return out
@@ -4688,9 +5184,21 @@ async def _send(who: str, args: dict[str, Any], resume: bool) -> None:
         job.update(state="error", said=_garmin_said(str(result["error"])))
         _track_built(who, job, resume, _fail_reason(str(result["error"])))
     else:
+        if job.get("starts"):
+            await _native_plan_ends(job["starts"])
         job.update(state="done", sent=job["total"])
         _track_built(who, job, resume, None)
         _watch_sent("app_builder", int(job.get("total") or 0), who)
+
+
+async def _native_plan_ends(starts: str) -> None:
+    """The native app's own plan (made in its first-run steps) gives way to the one just sent."""
+    from . import native
+
+    try:
+        await native.new_plan_from(starts)
+    except Exception:  # noqa: BLE001 - the plan is on the calendar either way
+        log.warning("plan builder: the app's own plan wasn't ended", exc_info=True)
 
 
 def _uses_zones(sessions: list[dict[str, Any]]) -> bool:
@@ -4723,7 +5231,8 @@ def _track_built(who: str, job: Mapping[str, Any], resume: bool, reason: str | N
     # sent: how far it got before stopping, so a retry's share of the work shows.
     _track("app_plan_built", drop_empty({"ok": reason is None, "reason": reason, "weeks": job.get("weeks"),
                                          "sessions": job["total"], "sent": job.get("sent") or 0 if reason else None,
-                                         "resumed": resume or None, "replace": bool(job.get("replace")) or None,
+                                         "resumed": resume or None, "start_later": job.get("later") or None,
+                                         "replace": bool(job.get("replace")) or None,
                                          "from": job.get("from")}), who)
 
 
@@ -4789,11 +5298,16 @@ async def build_send(body: Any) -> dict[str, Any]:
         first, last = date.fromisoformat(sessions[0]["date"]), date.fromisoformat(sessions[-1]["date"])
         taken = set(training_plan.plans_in(await server_mod._plan_calendar(first, last)))
         args["label"] = _free_label(args["goal"], taken)
-        weeks = (date.fromisoformat(sessions[-1]["date"]) - starts).days // 7 + 1
+        begins = plan_builder.shape(a, today, starts).start
+        picked = plan_builder.chosen_start(a, today, starts)
+        weeks = (last - begins).days // 7 + 1
         first_row = plan_builder.preview(a, fit, today, starts, inputs.get("usual_days") or ())["first"]
         job = _SENDS[who] = {"state": "sending", "sent": 0, "total": len(sessions), "label": args["label"],
                              "weeks": weeks, "first": first_row, "created": [], "first_date": sessions[0]["date"],
-                             "replace": {"labels": inputs["plan"]["labels"], "from": starts.isoformat()} if replace else None,
+                             "starts": begins.isoformat(),
+                             "replace": {"labels": inputs["plan"]["labels"], "from": (picked or starts).isoformat()} if replace else None,
+                             # Weeks later than the soonest it could have started, when the runner picked a start.
+                             "later": (picked - plan_builder.start_options(a, today, starts)[0]).days // 7 if picked else None,
                              "from": _from((body or {}).get("from")),
                              # Dec 21: runs from elsewhere on its days, as the page asked: off first, or both.
                              "existing": "replace" if (body or {}).get("existing") == "replace" else "keep"}
@@ -4805,7 +5319,9 @@ async def build_send(body: Any) -> dict[str, Any]:
 # Where the builder was opened from, as the page says it: anything else is "other".
 BUILD_FROM = {"today", "plan", "next_block", "nothing_ahead", "change", "resume", "race", "direct",
               # Nov 23: from the Get your plan screen.
-              "choice_today", "choice_plan"}
+              "choice_today", "choice_plan",
+              # Dec 30: from You's Goal race row, and Goal confidence with no race.
+              "you", "confidence"}
 
 
 def _from(said: Any) -> str | None:
@@ -4844,7 +5360,8 @@ async def remove_running_plan(body: Any) -> dict[str, Any]:
 def _send_status(job: Mapping[str, Any]) -> dict[str, Any]:
     return drop_empty({"state": job["state"], "sent": job.get("sent", 0), "total": job["total"],
                        "weeks": job.get("weeks"), "first": job.get("first"), "said": job.get("said"),
-                       "first_date": job.get("first_date"), "replaced": bool(job.get("replace")) or None})
+                       "first_date": job.get("first_date"), "replaced": bool(job.get("replace")) or None,
+                       "replaced_later": bool(job.get("replace") and job.get("later")) or None})
 
 
 async def build_send_status() -> dict[str, Any]:
@@ -4959,6 +5476,9 @@ async def api_build_send(request: Request) -> Response:
             body = await request.json()
         except ValueError:
             body = {}
+        # A first plan, or the next one after this, is free. Putting one in place of the plan running now is a change.
+        if isinstance(body, dict) and body.get("replace") and (stopped := await pro_gate(request, "plan_edit")):
+            return stopped
         return _json(await build_send(body))
     except BuildUnavailable:
         return _json({"error": "Building a plan here isn't open yet."}, 404)
@@ -4994,12 +5514,27 @@ def _not_goal(races: list[dict[str, Any]]) -> set[str]:
     return {k for k, v in states.items() if v["not_goal"]}
 
 
+async def _race_ahead(today: date) -> bool:
+    """Whether the calendar has any race the card could be about. Without one (Dec 24) a few months of the
+    calendar, mostly remembered from Today, are all that's read: the card's numbers take two years of activities."""
+    until = today + timedelta(weeks=min(training_plan.RACE_WEEKS_AHEAD, training_plan.MAX_WEEKS_AHEAD))
+    try:
+        months = await server_mod._calendar_months(today, today + timedelta(weeks=training_plan.RACE_WEEKS_AHEAD))
+    except Exception:  # noqa: BLE001 - no calendar, no race to offer a plan for
+        return False
+    return any((e.get("distance_km") or 0) >= RACE_PROMPT_MIN_KM and today < date.fromisoformat(e["date"]) <= until
+               for e in training_plan.calendar_events(months, today, until))
+
+
 async def race_prompt_payload() -> dict[str, Any]:
     """The one race worth a card on Today, or nothing."""
     me = crews.current()
     if not builder_on() or me is None:
         return {}
     today = clock.today()
+    await server_mod.one_screen(behind=True)
+    if not await _race_ahead(today):
+        return {}
     inputs, fit = await _build_inputs(today)
     starts = date.fromisoformat(inputs["starts"])
     horizon = today + timedelta(weeks=training_plan.MAX_WEEKS_AHEAD)
@@ -5118,6 +5653,9 @@ from . import provider_routes  # noqa: E402,F401
 # The native app's API (/app/api/v1/*), registered before the web app's own
 # files below so its routes match first; see native.py.
 from . import native  # noqa: E402,F401
+# The strength log both apps keep their workouts in (Dec 28).
+from . import strength_log  # noqa: E402,F401
+from . import strength_watch  # noqa: E402,F401
 
 
 # The web app's own files, registered last so the API's routes match first.
@@ -5152,7 +5690,7 @@ def _file(path: str, version: str | None = None) -> Response:
     if APP_DIR not in target.parents and target != APP_DIR or not target.is_file():
         target = APP_DIR / "index.html"
     headers = {"Cache-Control": "no-cache"}
-    if target.name in ("app.js", "app.css") and version and version == APP_BUILD:
+    if target.name in BUILD_FILES and version and version == APP_BUILD:
         # Only this build's address: an older page asking for its own build
         # gets today's file, and that must not be kept under the old name.
         headers["Cache-Control"] = FOREVER

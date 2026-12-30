@@ -1,0 +1,26 @@
+# Exercise history (Today) · android
+# /today/exercise?key=goblet%20squat%7Cdumbbell
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Exercise history"
+header "Goblet squat (dumbbell)"
+text "Best set"
+text "22.5 kg × 10"
+text "Fri 22 Jan"
+text "Heaviest set, kg"
+text "8 sessions"
+image "8 sessions, from 16 kg on 4 Dec to 22.5 kg on 22 Jan"
+header "By date, kg × reps"
+button "Fri 22 Jan, 20 × 10, 20 × 10, 22.5 × 10"
+button "Fri 15 Jan, 20 × 10, 20 × 10, 20 × 10"
+button "Fri 8 Jan, 20 × 10, 20 × 10, 20 × 10"
+button "Fri 1 Jan, 20 × 10, 20 × 10, 20 × 10"
+button "Fri 25 Dec, 18 × 10, 18 × 10, 18 × 10"
+button "Fri 18 Dec, 18 × 10, 18 × 10, 18 × 10"
+button "Fri 11 Dec, 16 × 10, 16 × 10, 16 × 10"
+button "Fri 4 Dec, 16 × 10, 16 × 10, 16 × 10"

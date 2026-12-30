@@ -4,6 +4,8 @@
     DEMO_RAN=1 .venv/bin/python scripts/app_dev.py  # today's session already run
     DEMO_READINESS=low ...                          # a poor night
     DEMO_CREW=0 ...                                 # not in a crew
+    DEMO_CONFIDENCE=taper ...                       # Goal confidence as a made-up runner sees it (#/confidence);
+                                                    # the names are in tests/confidence_personas.py
     DEMO_CHAT=1 CHAT_API_KEY=... ...                # the chat pilot's tab, for the demo runner
 
 It is the real hosted server, with OAuth on, and only the Garmin client
@@ -38,6 +40,7 @@ os.environ["GARMIN_MCP_BASE_URL"] = f"http://localhost:{PORT}"
 os.environ["PORT"] = str(PORT)
 os.environ.setdefault("GARMIN_MCP_HOST", "127.0.0.1")
 os.environ.pop("GARMIN_MCP_POSTHOG_KEY", None)
+os.environ.setdefault("DAASH_CONFIDENCE", "on")   # off draws the old Goal confidence
 
 from garmin_mcp import session as session_mod  # noqa: E402
 from tests import fake_garmin  # noqa: E402
@@ -72,6 +75,16 @@ def main() -> None:
         # The chat pilot (Nov 27) for the demo runner: still needs CHAT_API_KEY (or the
         # provider's own key) set, as on the server.
         os.environ["CHAT_PILOT_USER_IDS"] = store.email_fingerprint(email)
+    if os.environ.get("DEMO_CONFIDENCE"):
+        from datetime import date
+
+        from tests.confidence_personas import install
+
+        p = install(os.environ["DEMO_CONFIDENCE"], store.email_fingerprint(email), date.today())
+        if p.miles:
+            from garmin_mcp import units
+            units.unit = lambda: "mi"
+        print(f"\n  Goal confidence is {p.name}: {p.about}")
     token = secrets.token_urlsafe(32)
     store.save_oauth_token(token, kind="access", client_id="daash-app-dev", subject=user_token,
                            scopes="", resource=None, expires_at=int(time.time()) + 30 * 86400)

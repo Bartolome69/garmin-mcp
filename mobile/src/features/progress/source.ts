@@ -1,13 +1,14 @@
-// Progress's data: the plan payload (GET /app/api/v1/plan, the same Plan reads, with the optional
-// `progress` extras a server may add) and the runs list (GET /app/api/v1/runs, the last 12 weeks;
-// each run's ISO `date` is additive and absent from today's server, which hides the weekly volume).
+// Progress's data: GET /app/api/v1/progress (the web app reads the same answer), which is the plan payload with the
+// `progress` extras the runner's data supports, and the last 12 weeks of runs. A server from before Dec 29 has no such
+// route (404): then the plan and the runs list are read as they were, and Progress shows the sections it did.
 // With sample data: the sample plan, the sample's synthetic extras (progress.fixture.json) and a
 // synthetic 12-week run history, all dated from the device's day. Nothing here reaches a real
 // server's numbers: with a token, what the server sends is what is shown.
 import { getJson } from '../../api/client';
+import { ApiError } from '../../api/errors';
 import { sampleData } from '../../data/sample';
 import { localToday, mondayOf } from '../../data/today';
-import { addDays } from '../../domain/format';
+import { addDays, shortDate } from '../../domain/format';
 import type { RunListItem } from '../run/source';
 import { samplePlanVM } from '../sample/planVM';
 import { sampleRuns } from '../sample/runs';
@@ -18,18 +19,30 @@ import { monthOf } from './model';
 import type { EffortRun } from './tiles';
 import type { DatedRun } from './volume';
 
-export type ProgressData = { plan: PlanWithProgress | null; runs: DatedRun[] };
+/** missing: "plan" or "runs" when the server couldn't read that one this time. Absent from an answer kept by an older app. */
+export type ProgressData = { plan: PlanWithProgress | null; runs: DatedRun[]; missing?: string[] };
+
+/** The answer as the model reads it, whatever sent or kept it: an older app's `{ plan, runs }` on the phone, or a reply short of a part. */
+export function progressData(raw: Partial<ProgressData> | null | undefined): ProgressData {
+  const missing = Array.isArray(raw?.missing) ? raw.missing.filter((m) => typeof m === 'string') : [];
+  return { plan: raw?.plan ?? null, runs: Array.isArray(raw?.runs) ? raw.runs : [], ...(missing.length ? { missing } : {}) };
+}
 
 export function progressSource(coach: boolean): () => Promise<ProgressData> {
   return async () => {
     if (sampleData()) return sampleProgress(localToday(), coach);
+    try {
+      return progressData(await getJson<ProgressData>(`/app/api/v1/progress${coach ? '?coach=1' : ''}`));
+    } catch (err) {
+      if (!(err instanceof ApiError && err.status === 404)) throw err;
+    }
     const [plan, runs] = await Promise.allSettled([
       getJson<PlanWithProgress>(`/app/api/v1/plan${coach ? '?coach=1' : ''}`),
       getJson<(RunListItem & { date?: string | null })[]>('/app/api/v1/runs'),
     ]);
     if (plan.status === 'rejected') throw plan.reason;
     // The runs list is extra: without it the plan's sections still show (the volume and longest run are left out).
-    return { plan: plan.value, runs: runs.status === 'fulfilled' && Array.isArray(runs.value) ? runs.value : [] };
+    return progressData({ plan: plan.value, runs: runs.status === 'fulfilled' ? runs.value : [] });
   };
 }
 
@@ -46,7 +59,7 @@ type RawSet = {
     quality?: { kinds: { key: string; label: string; reps: [number, number][] }[] };
     long?: { drift: number[] };
   };
-  records: ({ title: string; value: string } & Offset)[];
+  records: ({ title: string; value: string; week?: boolean } & Offset)[];
 };
 const RAW = FIXTURE as unknown as { historyKm: number[]; during: RawSet; first: RawSet };
 
@@ -130,7 +143,7 @@ export function sampleProgress(today: string, coach: boolean, { withModel = fals
         points: k.reps.map(([pace, hr], i) => ({ date: addDays(weeksBack(k.reps.length, i), 2), paceSeconds: pace, hr })) })) } : null,
       long,
     },
-    records: raw.records.map((r) => ({ title: r.title, value: r.value, date: at(r) })),
+    records: raw.records.map((r) => ({ title: r.title, value: r.value, date: at(r), when: r.week ? `Week of ${shortDate(at(r))}` : null })),
   };
   // The plan's longest long run (the server's longRun): made up for the sample, at the sample plan's peak week.
   const longRun = plan.plan ? { km: 32, week: plan.plan.peakWeek ?? plan.plan.weeks, date: today } : null;

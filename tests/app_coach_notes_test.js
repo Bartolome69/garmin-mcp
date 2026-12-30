@@ -77,11 +77,12 @@ const YOU = { name: "Alex", initial: "A", assistant: "Claude", watch: { name: "F
     await shot("coach");
     await page.click('[data-act="confirm"]');
     await page.waitForSelector('.chat-action[data-status="done"]');
-    check("saved, its card links to the list", (await page.getAttribute(".chat-action .chat-link", "href")) === "#/you?at=knows");
+    check("saved, its card links to the list", (await page.getAttribute(".chat-action .chat-link", "href")) === "#/you/coach");
     await page.click(".msg.ai .chat-link");
     await page.waitForSelector("#you-knows [data-edit]");
     await page.waitForTimeout(200);
-    check("the reply's link opens You with the list in view", await page.evaluate(() => { const b = document.getElementById("you-knows").getBoundingClientRect(); return b.top >= -1 && b.top < innerHeight && location.hash === "#/you"; }));
+    check("the reply's link opens the list's own page, with the way back to You", await page.evaluate(() => { const b = document.getElementById("you-knows").getBoundingClientRect(); return b.top >= -1 && b.top < innerHeight && location.hash === "#/you/coach"; })
+      && (await page.getAttribute("#screen .back", "href")) === "#/you");
     await shot("you-knows");
 
     console.log(`the list on You (${scheme})`);
@@ -130,6 +131,7 @@ const YOU = { name: "Alex", initial: "A", assistant: "Claude", watch: { name: "F
       plan = answer;
       await page.evaluate(() => { location.hash = "#/plan"; }); await page.waitForTimeout(100);
       await page.evaluate(() => { location.hash = "#/you?at=knows"; });
+      if (words.source.startsWith("No plan")) check("an older link to the list lands on its page", await page.waitForFunction(() => location.hash === "#/you/coach", null, { timeout: 5000 }).then(() => true, () => false));
       const said = await page.waitForFunction((w) => new RegExp(w).test(document.getElementById("you-knows-plan")?.textContent || ""), words.source, { timeout: 5000 }).then(() => true, () => false);
       check(`the plan section says so: ${words.source}`, said);
     }

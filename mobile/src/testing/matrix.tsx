@@ -11,7 +11,7 @@
 // Every cell must hold:
 //   - exactly one filled primary on a screen with a primary action, none otherwise, none behind a sheet: the accent button
 //     (every primary action; Plan · Week's "New workout" is the FAB on Android) or, for a destructive confirm only, the red
-//     "brand fill" (Clear conversation, Clear memory); never both;
+//     "brand fill" (Clear memory); never both;
 //   - the "Sample data" strip above the screen while sample data is on, and not otherwise;
 //   - no red anywhere else: no red words, icons or rings (milestone 14; a11y.ts redMarks);
 //   - no scalable text in a box of fixed height (it clips at 200%);
@@ -96,7 +96,7 @@ function cases(group: string) {
     for (const cell of cells) {
       await openScreen(c, cell.scheme, cell.coach, { fontScale: cell.text });
       const tree = screen.toJSON();
-      const { front, behind } = locate(tree, c.id);
+      const { front, behind } = locate(tree, c.up ?? c.id);
       const where = cellName(cell);
       const fills = brandFills(front, cell.scheme);
       const accents = accentButtons(front, cell.scheme);

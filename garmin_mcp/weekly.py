@@ -171,7 +171,9 @@ def _insight(answer: dict[str, Any], monday: date, ride: bool) -> str | None:
     def outings(w: dict[str, Any]) -> list[dict[str, Any]]:
         return [x for x in (w.get("sessions") or []) + (w.get("extra") or []) if isinstance(x, dict)
                 and x.get("kind") == kind and x.get("actual_km") and x.get("status") in ("done", "logged", None)]
-    longest = max(outings(last), key=lambda x: float(x["actual_km"]), default=None)
+    # A session saved as several recordings is no one run of that length (Dec 24).
+    single = [x for x in outings(last) if not (x.get("match") or {}).get("runs")]
+    longest = max(single, key=lambda x: float(x["actual_km"]), default=None)
     before_long = [float(x["actual_km"]) for w in earlier for x in outings(w)]
     if longest and len(earlier) >= 2 and before_long and float(longest["actual_km"]) >= max(before_long) + 0.5:
         return (f"{day_of(longest)}'s {_km(longest['actual_km'])} km was your longest {kind} "

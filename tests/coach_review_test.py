@@ -160,13 +160,18 @@ def budget_checks() -> None:
     full = coach_review.build(raw, ev.today_of(fx))
     old = coach_review.MAX_CHARS
     try:
-        coach_review.MAX_CHARS = 1300
+        coach_review.MAX_CHARS = 1000
         tight = coach_review.build(raw, ev.today_of(fx))
     finally:
         coach_review.MAX_CHARS = old
-    check("over its budget a block gives up the earlier sessions' rep lists and keeps the run, the goal and what it found",
-          tight.chars < full.chars and "; rep paces" in full.text and "; rep paces" not in tight.text
+    check("over its budget a block gives up the sessions furthest ahead and keeps the run, the goal and what it found",
+          tight.chars < full.chars and "Wednesday next week" in full.text and "Wednesday next week" not in tight.text
           and "Run:" in tight.text and "Goal:" in tight.text and "Against those" in tight.text, f"{full.chars} {tight.chars}\n{tight.text}")
+    ahead = next(line for line in full.text.splitlines() if line.startswith("Next:"))
+    check("few figures to copy: what's next has none, and no list of rep paces, rep heart rates or earlier sessions",
+          not re.search(r"\d", ahead) and "Rep paces" not in full.text and "Rep heart rates" not in full.text
+          and "; rep paces" not in full.text and "whole-run average" not in full.text, full.text)
+    check("a run the model reads on its own keeps its figures", "Rep paces" in coach_review.run_part(raw, ev.today_of(fx)))
     bare = coach_review.build({**raw, "details": {"error": "Timeout"}}, ev.today_of(fx))
     check("a run that could not be read is no review (the usual flow, where the model can read it itself)",
           not bare.applies and bare.details is None)
@@ -313,6 +318,25 @@ def paced_checks() -> None:
           and "the first 11 km 15 s/km quicker than the range; the last 3 km inside" in keen.text, keen.text)
     plain = review("easy", [_lap(8, "5:04", 139)], [{"kind": "interval", "amount": "8 km", "target": "5:05\u20135:30/km"}], "5:05\u20135:30/km", "5:04", 8)
     check("an average a second off its range is inside it", plain.lean == "inside", plain.text)
+
+    # A session saved after its last rep, the cool-down recorded on its own (Dec 24).
+    around = [{"activity_id": 5, "km": 7.0, "seconds": 1900, "at": "07:00"}, {"activity_id": 6, "km": 3.0, "seconds": 1080, "at": "07:40"}]
+
+    def apart(aid: int, runs: list | None) -> str:
+        row = {"date": "2026-12-02", "type": "threshold", "status": "done", "activity_id": 5, "name": "Session", "planned_km": 10,
+               "match": {"actual_km": 10.0, "runs": runs} if runs else {}}
+        return coach_review.build({"plan": {"weeks": [{"sessions": [row]}]}, "today": today, "readiness": None,
+                                   "workout": {"steps": steps, "main_target": "3:59\u20134:09/km"},
+                                   "details": {"activity_id": aid, "splits": unmarked, "summary": {
+                                       "type": "running", "start_local": "2026-12-02 07:00:00", "distance_km": 7.0 if aid == 5 else 3.0,
+                                       "pace_per_km": "4:31 /km"}}}).text
+    both = apart(5, around)
+    check("the coach is told of the cool-down saved on its own, and doesn't call the session cut short",
+          "Main run: 7 km" in both and "saved separately: 3 km at 07:40, average 6:00 /km" in both
+          and "whole session was 10 km" in both and "Cut short" not in both, both)
+    check("the same main run with nothing beside it is still cut short", "Cut short: 7 km of 10 km" in apart(5, None), apart(5, None))
+    check("asked about the cool-down itself, it is part of the session and not an extra run",
+          'counted with that day\'s planned session "Session"' in apart(6, around) and "(an extra run)" not in apart(6, around), apart(6, around))
 
     two = {"current_plan": {"starts": "2026-11-02", "ends": "2027-01-24", "weeks_total": 12, "goal": "A half"},
            "upcoming_plan": {"starts": "2027-01-25", "ends": "2027-05-16", "name": "Marathon build",
@@ -471,8 +495,8 @@ def validator_checks() -> None:
     check("validator: the limit is the owner's 'about 180', not the old 200", ev.MAX_WORDS == 180)
     between = GOOD + "\n" + " ".join(["filler"] * (181 - len(GOOD.split())))
     check("validator: 181 words is over", any("over 180" in p for p in v(between)), str(v(between)))
-    check("validator: five figures or fewer is fine, six is a list", ev.MAX_FIGURES == 5 and any(
-        "numbers back" in p for p in v(GOOD + " Splits were 4:03 4:04 4:05 4:06 4:07 4:08.")))
+    check("validator: eight figures or fewer is fine, nine is a list", ev.MAX_FIGURES == 8 and any(
+        "numbers back" in p for p in v(GOOD + " Splits were 4:03 4:04 4:05 4:06 4:07 4:08 4:09 4:10 4:11.")))
     check("validator: a reassurance about the body is named",
           any("reassures" in p for p in v(GOOD.replace("which suggests", "which is a normal rise and"))), "")
     check("validator: a cause read into the body is named",
@@ -568,6 +592,17 @@ def fixture_validator_checks() -> None:
                "- 5:48 5:49 at 143 144 across 8 km.\nOne thing to work on: keep it easy next time.\nWhat's next: easy Wednesday, long run Saturday.")
     got = v(numbers, fx["easy_hit"])
     check("fixture check: a list of the numbers with a verdict word fails", any("numbers back" in p or "interprets" in p for p in got), str(got))
+    early = "One thing to work on: hold the first rep back next time so the Spring Half feels controlled."
+    said = re.sub(r"One thing to work on:.*", early, GOOD)
+    flagged = {f["id"] for f in FIXTURES if any("didn't open quickly" in p for p in ev.validate(said, f))}
+    check("fixture check: advice to start easier fails for every run but one with a quick opening rep",
+          flagged == {f["id"] for f in FIXTURES if "firstrep" not in ev.review_of(f).flags} and flagged, str(flagged))
+    focus = {f["id"]: next((l for l in ev.review_of(f).text.splitlines() if l.startswith("What to work on")), "") for f in FIXTURES}
+    check("every review names what to work on, by rule, and they aren't all the same", all(focus.values()) and len(set(focus.values())) >= 4,
+          json.dumps(focus, indent=1))
+    check("the opening rep is the thing to work on only when it was quick, in a session that was finished",
+          {i for i, l in focus.items() if "opening rep" in l}
+          == {f["id"] for f in FIXTURES if "firstrep" in ev.review_of(f).flags and "cut" not in ev.review_of(f).flags}, json.dumps(focus))
     check("fixture check: the race's own '10k' is not counted as a figure",
           not any("numbers back" in p for p in v(GOOD.replace("Spring Half", "City 10k") + " The 10k is near and the 10k plan is set.", fx["race_week_shakeout"])), "")
 
@@ -643,6 +678,8 @@ def guard_checks() -> None:
                  # No Coach tool syncs a watch; a report of Garmin's own sync is not a write claim.
                  "Your watch has been synced.", "Your Garmin data was just synced.",
                  "Nothing has been moved, saved or scheduled.", "You're all set for Sunday's race.", "Saved or scheduled? Neither yet.",
+                 # Dec 23: left as it was is not a change.
+                 "I've left today's run as it is.", "I've left your plan alone.", "Your long run has been left where it was.",
                  "I haven't saved it, so it isn't on your watch.", "Tempo is scheduled for Thursday, easy Friday."):
         check(f"guard: not a claim: {text}", not claims(text, proposed=frozenset({"create_workout"})), str(claims(text)))
     # Left flagged on purpose: it cannot be told from a made-up claim by text alone (see reply_guard's docstring).
@@ -653,6 +690,12 @@ def guard_checks() -> None:
     check("guard: a claim for a change the thread confirmed is a report of it, not a new claim",
           not claims("I've moved your long run to Saturday.", confirmed=frozenset({"move_session"}))
           and claims("I've moved your long run to Saturday.", confirmed=frozenset({"update_workout"})))
+    check("guard: leaving a crew, or a session off, is still a claim", all(claims(t) for t in (
+        "I've left the crew.", "I've left Thursday's session off your plan.")))
+    check("guard: a no, a thank-you or an okay asks for nothing", all(reply_guard.asks_nothing(t) for t in (
+        "No thanks", "no", "No, leave it as it is", "Thanks!", "Ok cool, thank you", "Not now thanks", "No, that’s fine")))
+    check("guard: a yes, a question or a request may ask for something", not any(reply_guard.asks_nothing(t) for t in (
+        "Yes", "Yes please", "No, move it to Friday", "Ok do that", "Thanks, and tomorrow?", "Remove it", "")))
     reply_guard.STRICT = True
     try:
         check("guard: STRICT holds even a confirmed change back", bool(claims("I've moved your long run to Saturday.", confirmed=frozenset({"move_session"}))))

@@ -1,38 +1,36 @@
 // Fitness's three charts (design brief), one per tab, drawn only with the shared chart primitives:
 //   - Easy: easy pace at a fixed heart rate, week by week (quicker is higher), the latest point in the accent;
 //   - Quality: rep pace (filled dots, quicker higher) over rep heart rate (hollow dots), one kind at a time;
-//   - Long runs: the longest run each plan week (filled) against the plan (outlined), the peak weeks shaded.
+//   - Long runs: the longest run each week (filled) against the plan (outlined), the peak weeks shaded; with no plan
+//     running, the last weeks by date.
 // Each is one image for a screen reader, labelled with its numbers.
 import { View } from 'react-native';
 import { G, Line, Polyline, Rect } from 'react-native-svg';
 
-import { mmss } from '../../domain/format';
+import { localToday } from '../../data/today';
+import { mmss, shortDate } from '../../domain/format';
 import { paceSeconds, paceUnit, perUnit, unitText } from '../../domain/units';
 import { useUnits } from '../../ui/useUnits';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AxisText, Bar, ChartFrame, chartTop, Dot, Gridlines, gridSteps } from '../../ui/chart';
 import { Text } from '../../ui/Text';
-import { EASY_SHARE_TARGET, easyShareSpoken, easySpoken, longSpoken, peakKmWords, qualitySpoken, type EasyFitness, type LongFitness, type QualityKind } from './model';
-import { shortDate } from '../../domain/format';
+import {
+  alongDates, EASY_SHARE_TARGET, easyShareSpoken, easySpoken, hrGrid, lastWeekLabel, longSpoken, longTicks, paceGrid, peakKmWords, qualitySpoken, 
+  type EasyFitness, type LongFitness, type QualityKind,
+} from './model';
 
 const LEFT = 40;
-
-/** Two pace gridlines on 10-second steps that hold every point, the quicker first. */
-export function paceGrid(paces: number[]): [number, number] {
-  const lo = Math.floor(Math.min(...paces) / 10) * 10;
-  const hi = Math.ceil(Math.max(...paces) / 10) * 10;
-  return [lo, hi === lo ? lo + 10 : hi];
-}
 
 export function EasyChart({ e }: { e: EasyFitness }) {
   const { colors } = useTheme();
   const paces = e.points.map((p) => p.paceSeconds);
   const [lo, hi] = paceGrid(paces);
+  const at = alongDates(e.points);
   const H = 110, TOP = 14, BOTTOM = 76;
   return (
     <ChartFrame testID="easy-chart" label={easySpoken(e)} height={H}>
       {(w) => {
-        const x = (i: number) => LEFT + (i / Math.max(1, e.points.length - 1)) * (w - LEFT - 8);
+        const x = (i: number) => LEFT + at[i] * (w - LEFT - 8);
         const y = (s: number) => TOP + ((s - lo) / (hi - lo)) * (BOTTOM - TOP);   // quicker (smaller) is higher
         const last = e.points.length - 1;
         return (
@@ -43,7 +41,7 @@ export function EasyChart({ e }: { e: EasyFitness }) {
             <Polyline points={paces.map((p, i) => `${x(i)},${y(p)}`).join(' ')} fill="none" stroke={colors.text} strokeWidth={2} strokeLinejoin="round" />
             <Dot x={x(last)} y={y(paces[last])} r={5} kind="now" />
             <AxisText x={LEFT} y={H - 4} anchor="start">{shortDate(e.points[0].date)}</AxisText>
-            <AxisText x={w} y={H - 4} anchor="end">This week</AxisText>
+            <AxisText x={w} y={H - 4} anchor="end">{lastWeekLabel(e.points[last].date, localToday())}</AxisText>
           </>
         );
       }}
@@ -84,12 +82,13 @@ export function QualityChart({ k }: { k: QualityKind }) {
   const paces = k.points.map((p) => p.paceSeconds);
   const hrs = k.points.map((p) => p.hr);
   const [plo, phi] = paceGrid(paces);
-  const hlo = Math.floor(Math.min(...hrs) / 5) * 5, hhi = Math.max(hlo + 5, Math.ceil(Math.max(...hrs) / 5) * 5);
+  const [hlo, hhi] = hrGrid(hrs);
+  const at = alongDates(k.points);
   const H = 170;
   return (
     <ChartFrame testID={`quality-chart-${k.key}`} label={qualitySpoken(k)} height={H}>
       {(w) => {
-        const x = (i: number) => LEFT + 8 + (i / Math.max(1, k.points.length - 1)) * (w - LEFT - 16);
+        const x = (i: number) => LEFT + 8 + at[i] * (w - LEFT - 16);
         const py = (s: number) => 24 + ((s - plo) / (phi - plo)) * 36;          // quicker higher
         const hy = (b: number) => 96 + ((hhi - b) / (hhi - hlo)) * 36;          // higher HR higher
         return (
@@ -120,7 +119,7 @@ export function LongChart({ l }: { l: LongFitness }) {
   const top = chartTop(max);
   const H = 130, BASE = H - 20, TOP = 18;
   const n = l.weeks.length;
-  const ticks = l.weeks.filter((w) => w.n === 1 || w.n % 5 === 0 || w.n === n).map((w) => w.n);
+  const ticks = longTicks(l);
   return (
     <ChartFrame testID="long-chart" label={longSpoken(l)} height={H}>
       {(w) => {
@@ -145,7 +144,10 @@ export function LongChart({ l }: { l: LongFitness }) {
                   : wk.plannedKm != null ? <Bar x={cx(wk.n) - bar / 2} y={y(wk.plannedKm)} width={bar} height={BASE - y(wk.plannedKm)} kind="planned" /> : null}
               </G>
             ))}
-            {ticks.map((t) => <AxisText key={t} x={cx(t)} y={H - 4}>{String(t)}</AxisText>)}
+            {ticks.map((t) => {
+              const first = l.byDate && t.n === 1, last = t.n === n;
+              return <AxisText key={t.n} x={first ? 24 : last ? w : cx(t.n)} y={H - 4} anchor={first ? 'start' : last ? 'end' : 'middle'}>{t.label}</AxisText>;
+            })}
           </>
         );
       }}

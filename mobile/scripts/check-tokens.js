@@ -18,7 +18,7 @@ const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =
   : /\.tsx?$/.test(e.name) ? [path.join(dir, e.name)] : []));
 
 const EXPECTED = {
-  colors: ['bg', 'surface', 'sunken', 'line', 'button', 'text', 'text2', 'muted', 'accent', 'onAccent', 'redText', 'redSoft', 'redSoftLine', 'good', 'warn', 'over', 'danger', 'dangerFill', 'onDanger'],
+  colors: ['bg', 'surface', 'sunken', 'line', 'button', 'text', 'text2', 'muted', 'accent', 'onAccent', 'redText', 'redSoft', 'redSoftLine', 'good', 'goodTint', 'warn', 'over', 'danger', 'dangerFill', 'onDanger'],
   sessionType: ['easy', 'quality', 'race', 'long', 'strength'],
 };
 

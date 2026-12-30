@@ -11,6 +11,9 @@ Keyword rules, not a model: nothing to pay for, nothing to wait on, the same ans
 that also reads as a one-off or a change to the week ("add a tempo next week", "move my long run") is
 never caught: those are Coach's.
 
+The answer to the buttons ("a marathon on 12 September") is caught too (carry_on), so the race someone was
+asked for reaches the builder.
+
 Only the reason (race, block, new_goal) and the target ever reach PostHog: never the words, the race's
 name or its date.
 """
@@ -26,8 +29,9 @@ REASONS = ("race", "block", "new_goal")
 
 # The builder's distances (app.js DISTS, the native goal step), by the words people use for them.
 DISTANCES: tuple[tuple[str, float, str], ...] = (
-    ("half", 21.1, r"\bhalf(?:[- ]?marathon)?\b|\b21(?:\.1)? ?k(?:m)?\b|하프"),
-    ("marathon", 42.2, r"\bmarathon\b|마라톤|풀코스"),
+    ("half", 21.1, r"\bhalf(?:[- ]?marathon)?\b|\b21(?:\.1)? ?k(?:m)?\b|하프|"
+                   r"\b(?:halb|halv|halve |semi[- ]?|medi[ao] |mezza |meia |pół)marat[h]?[oó]na?\b"),
+    ("marathon", 42.2, r"\bmarath?[oó]na?\b|마라톤|풀코스"),
     ("ultra", 50, r"\bultra\b|\b50 ?k(?:m)?\b|\b100 ?k(?:m)?\b|울트라"),
     ("10k", 10, r"\b10 ?k(?:m)?\b"),
     ("5k", 5, r"\b5 ?k(?:m)?\b|\bparkrun\b"),
@@ -84,6 +88,14 @@ _ISO = re.compile(r"\b(20\d\d)-(\d\d)-(\d\d)\b")
 _DAY_MONTH = re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?(?: of)? {_MONTH}\b(?:,? (20\d\d))?", re.IGNORECASE)
 _MONTH_DAY = re.compile(rf"\b{_MONTH} (\d{{1,2}})(?:st|nd|rd|th)?\b(?:,? (20\d\d))?", re.IGNORECASE)
 _MONTH_ONLY = re.compile(rf"\b(?:in|for|by|on|at|this|next|end of|early|late|mid)[- ]{_MONTH}\b(?: (20\d\d))?", re.IGNORECASE)
+# The months in the other languages runners write in, where they aren't spelled as in English: "15 maj", "3 de octubre".
+_MONTHS_ELSE = {word: n for n, words in enumerate((
+    "januar januari janvier enero gennaio janeiro", "februar februari février fevrier febrero febbraio fevereiro",
+    "mars märz maart marzo março", "avril abril aprile", "mai maj mei mayo maggio maio", "juni juin junio giugno junho",
+    "juli juillet julio luglio julho", "augusti augustus août aout agosto", "septembre septiembre settembre setembro",
+    "oktober octobre octubre ottobre outubro", "noviembre novembre novembro", "dezember décembre decembre diciembre dicembre dezembro",
+), 1) for word in words.split()}
+_DAY_MONTH_ELSE = re.compile(rf"\b(\d{{1,2}})(?:er|\.|º)?(?: de)? ({'|'.join(_MONTHS_ELSE)})\b(?:,?(?: de)? (20\d\d))?", re.IGNORECASE)
 _KO_DATE = re.compile(r"(\d{1,2})\s*월\s*(?:(\d{1,2})\s*일)?")
 
 
@@ -169,6 +181,11 @@ def _when(said: str, today: date) -> dict[str, str]:
             d = _ahead(_month_no(m.group(month_at)), int(m.group(day_at)), m.group(year_at), today)
             if d and d > today:
                 return {"date": d.isoformat()}
+    m = _DAY_MONTH_ELSE.search(said)
+    if m:
+        d = _ahead(_MONTHS_ELSE[m.group(2).lower()], int(m.group(1)), m.group(3), today)
+        if d and d > today:
+            return {"date": d.isoformat()}
     m = _MONTH_ONLY.search(said)
     if m:
         d = _ahead(_month_no(m.group(1)), None, m.group(2), today)
@@ -209,6 +226,35 @@ def plan_intent(text: str | None, today: date | None = None) -> Intent | None:
     else:
         reason = "block"
     return Intent(reason, rule, prefill)
+
+
+# What isn't an answer to "which race, and when?": a question, a run already done, or one this week.
+_NOT_THE_RACE = re.compile(r"[?？]|\b(?:ran|did|done|finished|yesterday|today|tonight|tomorrow|this week|next week|last)\b|어제|오늘|내일", re.IGNORECASE)
+_WEEKDAY = re.compile(r"\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b", re.IGNORECASE)
+_GOAL_TIME = re.compile(r"\b(?:sub|under|below)[- ]?\d|\b\d{1,2}[:h]\d\d\b", re.IGNORECASE)
+
+
+def carry_on(text: str | None, before: dict[str, Any], today: date | None = None) -> Intent | None:
+    """The answer to the plan buttons' own question (Dec 29): "a marathon on 12 September", said straight after them.
+    `before` is what those buttons started from; the new words are added to it, so the builder opens with both. None
+    when the message isn't about the race: it is Coach's, as ever."""
+    said = (text or "").strip()
+    if not said or len(said) > 200 or _MINE.search(said) or _NOT_THE_RACE.search(said):
+        return None
+    dist, when = _distance(said), _when(said, today or date.today())
+    if not (dist or when or _GOAL_TIME.search(said)) or (_WEEKDAY.search(said) and not when):
+        return None
+    prefill = dict(before)
+    if dist:
+        prefill.update(dist=dist[0], km=dist[1], name=NAMES[dist[0]])
+    if when:
+        prefill = {**{k: v for k, v in prefill.items() if k not in ("date", "month")}, **when}
+    return Intent("race" if prefill.get("dist") else "new_goal", "carry_on", prefill)
+
+
+def with_before(intent: Intent, before: dict[str, Any]) -> Intent:
+    """"Ok, make the plan" after the race was named: the same race. A message naming its own starts from that alone."""
+    return intent if intent.prefill or not before else Intent(intent.reason, intent.rule, dict(before))
 
 
 def has_plan(plan: Any, today: date | None = None) -> bool:

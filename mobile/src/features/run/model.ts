@@ -23,6 +23,8 @@ export type Row = {
   compact?: true;
   /** Off its target: drawn in amber, with miss_text beside it. Never red. */
   soft?: true;
+  /** Recorded on its own (a cool-down saved as another run): the run this row opens. */
+  activity_id?: string;
   miss?: 'slow' | 'quick' | 'high';
   miss_text?: string;                 // "3 s/km slower than range"
   colour?: RunColour;
@@ -42,9 +44,15 @@ export type Part = {
   y: number;                          // where the bar's top edge sits, 0..1 down from the top
   pace?: string;
   hr_text?: string;
+  /** A km chart's own (fractions, 0..1 up from the floor): the bar's height, its heart-rate point's. */
+  h?: number;
+  hy?: number;
+  /** A stride on a km chart: the bar it fell in, and how far along it. */
+  bar?: number;
+  frac?: number;
 };
 
-export type Band = { kind: 'pace' | 'hr'; lo: number; hi: number; text: string; top?: number; bottom?: number };
+export type Band = { kind: 'pace' | 'hr'; lo: number; hi: number; text: string; top?: number; bottom?: number; ylo?: number; yhi?: number };
 
 export type Chart = {
   mode: 'steps' | 'km';
@@ -52,6 +60,10 @@ export type Chart = {
   band?: Band;
   caption?: string;
   floor?: number;
+  /** A km chart: the run's whole distance, how many bars the plan covered (only when the run went past it), and its strides ("6 × strides"). */
+  total_km?: number;
+  plan_ends?: number;
+  strides?: string;
 };
 
 export type RepInsight = { kind: 'opening' | 'fade' | 'drift' | 'evenness'; head: string; text: string; tone: 'note' | 'good'; value: number };
@@ -81,7 +93,11 @@ export type EasyTrend = { head: string; text: string; direction: 'better' | 'wor
 /** A km split; rest is the recovery jogs as one row ("6:00 for 0.8 km"), strides the strides as one, partial the last part-km. */
 export type Split = { km: string; time: string; pace: string; hr?: number; rest?: true; partial?: true; strides?: true };
 
-export type Effect = { head: string; sub: string; next?: { date: string; name: string; when: string } };
+export type Effect = {
+  head: string; sub: string; next?: { date: string; name: string; when: string };
+  /** A run under 85% of its session: "8 of 12 km", and what was on target ("Heart rate on target") when the steps asked for one kind of thing. */
+  short?: { text: string; on?: string };
+};
 
 export type Alignment = { status: 'matched' | 'loose' | 'none'; extra_laps: number; joined: number; note?: string };
 
@@ -126,6 +142,8 @@ export type RunDetail = {
   date?: string;
   name: string;
   planned_line?: string;
+  /** A session saved as several runs: how it was counted, and the other runs, each with its own screen. */
+  outing?: { text: string; runs: { activity_id: string; text: string }[] };
   /** The server's word for the session: threshold, sub, intervals, long, easy, race, ... */
   type: string;
   type_label: string;                 // "Quality"
@@ -154,6 +172,8 @@ export type RunDetail = {
   share_url?: string;
   share_text?: string;
   credit?: string;                    // "Garmin Forerunner 265"
+  /** Only with the Coach on: the coach's take on the run (garmin_mcp/run_take.py), when there is something to say. */
+  take?: string;
   /** Only with the server's Coach on: the question the run's Ask the coach starts. */
   coach?: { text: string; context: { activity_id: number; date?: string } };
 };
@@ -178,7 +198,7 @@ export type RunResponse = {
 export function numbersOf(res: RunResponse): unknown[] {
   const { detail, ...rest } = res;
   if (!detail) return [rest];
-  const { coach: _coach, ...numbers } = detail;
+  const { coach: _coach, take: _take, ...numbers } = detail;
   return [rest, numbers];
 }
 

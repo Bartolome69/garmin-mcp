@@ -48,7 +48,7 @@ import time
 import zlib
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Callable
+from typing import Any, Callable, Sequence
 
 from . import telemetry
 
@@ -72,6 +72,11 @@ UNREAD_DAYS_BY_KIND = {"activity_recording": 7}
 # longest ago go first, down to 90% of it. A cache can always be refetched.
 MAX_BYTES = int(float(os.environ.get("GARMIN_CACHE_MAX_MB", "400")) * 1024 * 1024)
 PRUNE_EVERY_S = 3600
+# Entries dropped in one go, and the gap in which other writes get their turn. The first tidy waits
+# until the start-up rush for the database is over.
+PRUNE_BATCH = 20
+PRUNE_PAUSE_S = 0.05
+PRUNE_FIRST_S = 600
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS garmin_cache (
@@ -136,7 +141,8 @@ RECENT_DAYS = 35
 
 _local = threading.local()
 _schema_done: dict[str, bool] = {}
-_pruned = [0.0]
+_pruned = [time.time() - PRUNE_EVERY_S + PRUNE_FIRST_S]
+_prune_lock = threading.Lock()
 _cipher_cache: list[Any] = []
 
 
@@ -294,6 +300,20 @@ def get(user_id: str, kind: str, key: str, now: float | None = None) -> tuple[bo
         return False, None
 
 
+def holds(user_id: str, kind: str, keys: Sequence[str], now: float | None = None) -> set[str]:
+    """Which of these keys have a fresh entry, without opening any."""
+    if not keys:
+        return set()
+    now = int(time.time() if now is None else now)
+    try:
+        return {row[0] for row in _conn().execute(
+            f"SELECT key FROM garmin_cache WHERE user_id = ? AND kind = ? AND key IN ({','.join('?' * len(keys))}) "
+            "AND (expires_at IS NULL OR expires_at > ?)", (user_id, kind, *keys, now))}
+    except Exception:  # noqa: BLE001 - as get(): the cache never stops a read
+        log.warning("cache read failed", exc_info=True)
+        return set()
+
+
 def put(user_id: str, kind: str, key: str, value: Any, ttl: int | None, now: float | None = None) -> bool:
     now = int(time.time() if now is None else now)
     blob = _seal(value)
@@ -366,36 +386,83 @@ def after_write(user_id: str | None, tool: str) -> None:
 
 
 def _maybe_prune(now: int) -> None:
-    if now - _pruned[0] < PRUNE_EVERY_S:
-        return
-    _pruned[0] = now
-    with _conn() as conn:
-        cases = "".join(f"WHEN '{k}' THEN {d} " for k, d in UNREAD_DAYS_BY_KIND.items())
-        gone = conn.execute(
-            "DELETE FROM garmin_cache WHERE (expires_at IS NOT NULL AND expires_at <= ?) "
-            "OR (expires_at IS NULL AND read_at < ? - 86400 * CASE kind " + cases + "ELSE ? END)",
-            (now, now, UNREAD_DAYS)).rowcount
-        capped = _trim_to_cap(conn)
+    """The hourly tidy, on its own thread: whoever's answer was just kept never waits for it."""
+    with _prune_lock:
+        if now - _pruned[0] < PRUNE_EVERY_S:
+            return
+        _pruned[0] = now
+    threading.Thread(target=_prune_quietly, args=(now,), name="garmin-prune", daemon=True).start()
+
+
+def _prune_quietly(now: int) -> None:
+    try:
+        prune(now)
+    except Exception:  # noqa: BLE001 - the next hour's tidy picks up what this one left
+        log.warning("cache prune failed", exc_info=True)
+
+
+def prune(now: int) -> int:
+    """Drop expired and long-unread entries, then the ones read longest ago while over the size cap.
+
+    A few at a time (Dec 28). It was one transaction, so the database could be locked for as long
+    as the whole tidy took, and everything else that writes to it waited. Finding the entries only
+    reads, which locks nothing; each small delete then lets go before the next."""
+    began = time.monotonic()
+    conn = _conn()
+    cases = "".join(f"WHEN '{k}' THEN {d} " for k, d in UNREAD_DAYS_BY_KIND.items())
+    old = ("((expires_at IS NOT NULL AND expires_at <= ?) "
+           "OR (expires_at IS NULL AND read_at < ? - 86400 * CASE kind " + cases + "ELSE ? END))")
+    args = (now, now, UNREAD_DAYS)
+    held: list[float] = []
+    gone = _drop(conn, [r for (r,) in conn.execute(f"SELECT rowid FROM garmin_cache WHERE {old}", args)], old, args, held)
+    capped = _trim_to_cap(conn, held=held)
     if gone or capped:
-        log.info("Garmin cache: pruned %d entries, %d more to stay under the size cap", gone, capped)
+        took, longest = time.monotonic() - began, max(held, default=0.0)
+        log.info("Garmin cache: pruned %d entries, %d more to stay under the size cap, in %.1f s (longest step %.2f s)",
+                 gone, capped, took, longest)
+        try:
+            from . import analytics
+            analytics.capture("garmin_cache_pruned", "daash-server", {
+                "dropped": gone, "capped": capped, "seconds": round(took, 1), "longest_step_s": round(longest, 2),
+                "$process_person_profile": False})
+        except Exception:  # noqa: BLE001
+            pass
+    return gone + capped
 
 
-def _trim_to_cap(conn: Any, cap: int | None = None) -> int:
+def _drop(conn: Any, ids: list[int], still: str, args: tuple, held: list[float] | None = None) -> int:
+    """Delete these rows, PRUNE_BATCH to a transaction, where `still` holds: one read or kept again
+    since it was found stays. How long each step took is added to `held`."""
+    gone = 0
+    for i in range(0, len(ids), PRUNE_BATCH):
+        batch = ids[i:i + PRUNE_BATCH]
+        marks = ",".join("?" * len(batch))
+        # A delete reads every page of what it drops. Read here first, so that is done before the lock is taken.
+        for _ in conn.execute(f"SELECT payload FROM garmin_cache WHERE rowid IN ({marks})", batch):
+            pass
+        began = time.monotonic()
+        with conn:
+            gone += conn.execute(f"DELETE FROM garmin_cache WHERE rowid IN ({marks}) AND {still}", (*batch, *args)).rowcount
+        if held is not None:
+            held.append(time.monotonic() - began)
+        time.sleep(PRUNE_PAUSE_S)
+    return gone
+
+
+def _trim_to_cap(conn: Any, cap: int | None = None, held: list[float] | None = None) -> int:
     """Drop the entries read longest ago until the payloads fit in 90% of the cap."""
     cap = MAX_BYTES if cap is None else cap
     total = conn.execute("SELECT COALESCE(SUM(LENGTH(payload)), 0) FROM garmin_cache").fetchone()[0]
     if total <= cap:
         return 0
-    excess, freed, ids = total - int(cap * 0.9), 0, []
-    for rowid, size in conn.execute("SELECT rowid, LENGTH(payload) FROM garmin_cache ORDER BY read_at ASC, fetched_at ASC"):
+    excess, freed, ids, newest = total - int(cap * 0.9), 0, [], 0
+    for rowid, size, read_at in conn.execute(
+            "SELECT rowid, LENGTH(payload), read_at FROM garmin_cache ORDER BY read_at ASC, fetched_at ASC"):
         ids.append(rowid)
-        freed += size
+        freed, newest = freed + size, read_at
         if freed >= excess:
             break
-    for i in range(0, len(ids), 500):
-        batch = ids[i:i + 500]
-        conn.execute(f"DELETE FROM garmin_cache WHERE rowid IN ({','.join('?' * len(batch))})", batch)
-    return len(ids)
+    return _drop(conn, ids, "read_at <= ?", (newest,), held)
 
 
 def stats() -> dict[str, int]:
@@ -414,7 +481,8 @@ def stats() -> dict[str, int]:
 # long plan. Those two are now saved here as they are read, and a new session
 # starts from them (session.recall). They carry the time they were read, so a
 # caller that needs a fresh answer still asks Garmin (server._saved_for).
-# Anything written through Daash, and a pull to refresh, drops them.
+# Anything written through Daash drops them; a pull to refresh reads them again
+# behind its answer (session.pulled).
 
 SAVED_S = 7 * 86400
 _SAVED_KINDS = {"workout": "plan", "calendar": "calendar"}

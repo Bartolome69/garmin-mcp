@@ -90,13 +90,20 @@ def no_code() -> str:
 
 def attempt(email: str, password: str) -> str:
     """One sign-in from a fresh address, as the connect page makes it."""
-    with hosted.login_egress(hosted.login_proxy()):
+    with hosted.login_egress(hosted.login_proxy()) as trace:
         try:
             client = build_client(prompt_mfa=no_code, email=email, password=password)
             client.return_on_mfa = True
             result = client.login()
         except Exception as exc:  # noqa: BLE001 - every failure is a result here
-            return hosted._failure_reason(exc)
+            if trace:
+                # Method names and how each ended, nothing typed.
+                print(f"  {' '.join(trace['steps'])}", flush=True)
+            # The live server may be older than this script and lack _attempt_reason.
+            judge = getattr(hosted, "_attempt_reason", None)
+            if full or judge is None or trace is None:
+                return hosted._failure_reason(exc)
+            return judge(exc, trace)
     if isinstance(result, tuple) and result and result[0] == "needs_mfa":
         return "asked_for_code"
     if not full:
@@ -118,10 +125,11 @@ def attempt(email: str, password: str) -> str:
 
 if full:
     email, password = full
-    healthy = "connected"
+    healthy = ("connected",)
 else:
     email, password = f"daash-check-{secrets.token_hex(4)}@example.com", secrets.token_urlsafe(12)
-    healthy = "bad_credentials"
+    # Dec 25: Garmin's form shown again, then a CAPTCHA, passes too: see signin_check_once.
+    healthy = ("bad_credentials", "not_accepted")
 
 reasons: list[str] = []
 began = time.monotonic()
@@ -133,10 +141,10 @@ for _ in range(3):
     print(f"{reason} after {time.monotonic() - started:.1f}s, methods tried: {', '.join(steps)}", flush=True)
     reasons.append(reason)
     # Only an answer about the address is worth another address.
-    if reason == healthy or reason not in ("rate_limited", "blocked_by_garmin", "proxy_failed", "other"):
+    if reason in healthy or reason not in ("rate_limited", "blocked_by_garmin", "proxy_failed", "other"):
         break
 
-ok = healthy in reasons
+ok = any(r in healthy for r in reasons)
 print(f"result: {'ok' if ok else 'failed'}", flush=True)
 
 # Sent here and now rather than on analytics' own background thread, which

@@ -28,6 +28,9 @@ MIN, MAX = 2, 8
 # action -> the write that makes it, and its place in the order.
 WRITES = {"move": "move_session", "add": "schedule_workout", "remove": "unschedule_workout", "delete": "delete_workout"}
 ORDER = tuple(WRITES)
+# One day's run in place of another (Dec 23, chat_pilot.CHANGE_DAY): made by Daash as two steps on one card, never by the
+# model as a list. The new run goes on first, so a failure leaves the old one where it is.
+CREATE = "create"
 
 SPEC = {
     "description": ("Propose two to eight changes on ONE card with one Confirm. Use it whenever the runner's request takes "
@@ -144,6 +147,14 @@ def _still_used(steps: Sequence[Mapping[str, Any]], sessions: Sequence[Mapping[s
                               "that day with it. Take the session off in the same list, or leave the workout.")
 
 
+def replacement(session: Mapping[str, Any], workout: Mapping[str, Any], detail: str, title: Callable[[Any], str]) -> list[dict[str, Any]]:
+    """The two steps that give one day a new run in place of the one there. `workout`: create_workout's arguments."""
+    day = str(session["date"])[:10]
+    return [{"action": CREATE, "date": day, "name": workout["name"], "workout": {k: v for k, v in workout.items() if k != "date"},
+             "detail": detail},
+            {"action": "remove", "date": day, "schedule_id": session["schedule_id"], "name": title(session.get("name")) or "Session"}]
+
+
 def after(steps: Sequence[Mapping[str, Any]], plan: Any) -> list[dict[str, Any]]:
     """The plan's sessions as they'd read once every step is made (an added workout's kind isn't known)."""
     moved = {str(s["schedule_id"]): s["to"] for s in steps if s["action"] == "move"}
@@ -185,6 +196,9 @@ def calls(steps: Sequence[Mapping[str, Any]]) -> list[tuple[str, dict[str, Any]]
             args = {"date": s["date"], "schedule_id": s["schedule_id"]}
         elif s["action"] == "add":
             args = {"workout_id": s["workout_id"], "date": s["date"]}
+        elif s["action"] == CREATE:
+            out.append(("create_workout", {**s["workout"], "date": s["date"]}))
+            continue
         else:
             args = {"workout_id": s["workout_id"], "confirm": s.get("confirm") or s["name"]}
         out.append((WRITES[s["action"]], args))
@@ -200,7 +214,7 @@ def diff(steps: Sequence[Mapping[str, Any]], plan: Any, title: Callable[[Any], s
     def on(rows: Sequence[Mapping[str, Any]], day: str) -> list[str]:
         return [title(s.get("name")) or "Session" for s in rows if str(s.get("date"))[:10] == day]
 
-    return [(d, on(now, d), on(then, d) + [s["name"] for s in steps if s["action"] == "add" and s["date"] == d]) for d in days]
+    return [(d, on(now, d), on(then, d) + [s["name"] for s in steps if s["action"] in ("add", CREATE) and s["date"] == d]) for d in days]
 
 
 def line(step: Mapping[str, Any], day: Callable[[Any], str]) -> str:
@@ -211,6 +225,8 @@ def line(step: Mapping[str, Any], day: Callable[[Any], str]) -> str:
         return f"Take {name} off {day(step['date'])}"
     if step["action"] == "add":
         return f"Put {name} on {day(step['date'])}"
+    if step["action"] == CREATE:
+        return f"Put {name} on {day(step['date'])}" + (f" ({step['detail']})" if step.get("detail") else "")
     return f"Delete {name} from your workouts for good"
 
 

@@ -9,6 +9,7 @@ and behaves exactly as before; nothing is written to Suunto.
 
 Phase 2, Suunto-only sign-up (no Garmin account), is in `garmin_mcp/suunto_signup.py`
 and described under "Phase 2" below. It is off unless `SUUNTO_SIGNUP` is set.
+Where it's off, Suunto owners sign up through Intervals.icu (Dec 23, see intervals.md).
 
 ## Where the API facts come from
 

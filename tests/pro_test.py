@@ -182,7 +182,7 @@ def main() -> int:
     ev = client.post("/app/api/event", headers=alice, json={"name": "pro_paywall_viewed", "properties": {"source": "coach"}})
     check("off: the app's Pro events are accepted and dropped", ev.status_code == 200 and not posted("pro_paywall_viewed"))
     check("off: no Pro events at all", not [e for e in SENT if e["event"].startswith("pro_")])
-    check("off: refused() doesn't even look", pro.refused(a_token, a_person) is None)
+    check("off: the send's check doesn't even look", pro.locked(a_token, a_person, "coach") is None)
     os.environ.pop("DAASH_PRO_FREE_MESSAGES")
 
     # -- on: the taste ---------------------------------------------------------------------------
@@ -219,6 +219,9 @@ def main() -> int:
     check("the native app's refusal reads as a plain error: no Pro, no price, no link",
           r.status_code == 402 and "Pro" not in r.json()["error"] and "£" not in r.json()["error"], r.text)
     check("earlier messages stay readable", len([m for m in chat(client, bea)["messages"] if m["role"] == "user"]) == 10)
+    r = send(client, bea, "I have chest pain")
+    check("chest pain is answered without Pro, and without the model",
+          r.status_code == 200 and "medical help" in r.text and MODEL_CALLS[0] == calls, r.text)
     thread = store.chat_thread(b_person)
     action = store.chat_add(thread, b_person, "action", "pending", "Move it", tool="move_session", args={})
     r = client.post("/app/api/chat/action", headers={**bea, **WEB}, json={"id": action, "decision": "decline"})
@@ -232,8 +235,9 @@ def main() -> int:
     check("an unknown plan is refused", bad.status_code == 400)
     ok = client.post("/app/api/event", headers=bea, json={"name": "pro_checkout_started", "properties": {"plan": "yearly", "source": "coach"}})
     started = posted("pro_checkout_started")
-    check("pro_checkout_started carries plan and source only", ok.status_code == 200 and started
-          and {k: v for k, v in started[-1]["properties"].items() if not k.startswith("$")} == {"plan": "yearly", "source": "coach"},
+    check("pro_checkout_started carries the plan, what it was opened from, the route and the cohort only (an older app.js's source is feature)",
+          ok.status_code == 200 and started and {k: v for k, v in started[-1]["properties"].items() if not k.startswith("$")}
+          == {"plan": "yearly", "feature": "coach", "route": "intervals", "cohort": "none"},
           started[-1:] if started else started)
 
     # -- Stripe: a Pro checkout --------------------------------------------------------------------
@@ -263,8 +267,8 @@ def main() -> int:
     check("past_due is recorded", r.json().get("outcome") == "past_due", r.text)
     check("past_due keeps access (Stripe is retrying the card)", send(client, bea, "still?").status_code == 200)
     changed = posted("pro_status_changed")
-    check("pro_status_changed {status, plan}", changed and {k: v for k, v in changed[-1]["properties"].items()
-                                                              if not k.startswith("$")} == {"status": "past_due", "plan": "yearly"},
+    check("pro_status_changed {status, plan, cohort}", changed and {k: v for k, v in changed[-1]["properties"].items()
+                                                              if not k.startswith("$")} == {"status": "past_due", "plan": "yearly", "cohort": "none"},
           changed[-1:] if changed else changed)
     r = stripe(client, sub_event("evt_old", "sub_bea", "unpaid", created=now - 80, price="price_pro_y_gbp"))
     check("an older subscription event is ignored", r.json().get("outcome") == "stale"
@@ -337,7 +341,8 @@ def main() -> int:
     # -- test mode: testers only -----------------------------------------------------------------
     os.environ["DAASH_PRO"] = "test"
     os.environ["DAASH_PRO_TESTERS"] = analytics.distinct_id(a_person)
-    earlier_messages(a_person, 10)
+    chat(client, alice)  # opening the app starts a tester's free messages; more in tests/pro_pilot_test.py
+    earlier_messages(a_person, 10, days_ago=0)
     check("test: someone not a tester is never gated", send(client, bea, "test mode").status_code == 200)
     check("test: a tester is", send(client, alice, "tester").status_code == 402)
     os.environ.pop("DAASH_PRO_TESTERS")

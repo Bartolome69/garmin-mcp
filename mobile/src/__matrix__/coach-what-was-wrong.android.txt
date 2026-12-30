@@ -7,12 +7,12 @@ sample data strip: shown
 red outside the primary: none
 clipped: none
 cut to lines: none
-header "What was wrong?"
-text "Pick the one that fits best. It goes with this reply, to help the coach get better."
+header "What was wrong with this reply?"
+text "Pick the one that fits best. This goes to Daash with the reply. The coach doesn’t see it."
 radio "Wrong"
 radio "Too generic"
 radio "Too long"
 radio "Didn’t answer"
 textfield "Anything else about this reply? Optional"
-button "Send" [disabled]
+button "Send feedback" [disabled]
 button "Skip"

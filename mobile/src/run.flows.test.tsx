@@ -100,11 +100,11 @@ describe('11. From Today', () => {
     expect(today.getByTestId('day-2026-11-26').props.accessibilityRole).toBe('button');
     await fireEvent.press(today.getByTestId('day-2026-11-26'));
     const run = within(await screen.findByTestId('run'));
-    // An easy run: its pace at heart rate against recent easy runs, no chart and no step table.
+    // An easy run: planned and run, km by km.
     expect(run.getAllByRole('header')[0]).toHaveTextContent('Easy run 8 km');
-    expect(run.getByTestId('easy-trend')).toBeTruthy();
     expect(run.queryByTestId('planned-chart')).toBeNull();
-    expect(run.queryByTestId('steps')).toBeNull();
+    expect(run.getByTestId('km-chart')).toBeTruthy();
+    expect(run.getByTestId('steps')).toBeTruthy();
   });
 });
 
@@ -116,6 +116,7 @@ describe('12. Coach on', () => {
     await fireEvent.press(within(await screen.findByTestId('coach-ask')).getByTestId('button-Ask the coach'));
     expect(await screen.findByTestId('coach')).toBeTruthy();
     expect(screen.getByTestId('composer').props.value).toBe('How did my run on Wed 25 Nov (Sharpener 4 × 1 km) go against the plan?');
-    expect(screen.getByTestId('context-tag').props.accessibilityLabel).toBe('About · Wed 25 · Sharpener 4 × 1 km');
+    // The composer's tag comes last: the questions above keep theirs.
+    expect(screen.getAllByTestId('context-tag').pop()!.props.accessibilityLabel).toBe('About · Wed 25 · Sharpener 4 × 1 km');
   });
 });

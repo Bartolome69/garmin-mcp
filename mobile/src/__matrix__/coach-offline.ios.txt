@@ -8,7 +8,6 @@ red outside the primary: none
 clipped: none
 cut to lines: none
 header "Coach"
-button "New conversation"
 button "Conversation options"
 text "Offline · the coach needs a connection. Your plan and runs still work."
 button "Try again"

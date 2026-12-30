@@ -10,6 +10,11 @@ import { planAt, planVM } from '../../testing/plans';
 import { matchPrompt } from './matchLine';
 import type { ExtraRun, PlanSession, PlanVM } from './model';
 import { PlanView, type PlanActions } from './PlanView';
+import ChangeSheet from '../../app/(tabs)/plan/change';
+
+let mockShown: PlanVM | null = null;
+jest.mock('./PlanProvider', () => ({ usePlan: () => ({ shown: mockShown }) }));
+jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({ id: 'g12' }), useRouter: () => ({ back: jest.fn() }) }));
 
 jest.mock('../../api/client', () => ({ postJson: jest.fn(async () => ({ message: 'ok' })) }));
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -81,6 +86,19 @@ describe('a run counted on another day', () => {
     const { vm, own } = moved();
     await draw(vm, actions());
     expect(screen.queryByTestId(`change-${own.id}`)).toBeNull();
+  });
+});
+
+describe('a session saved as several recordings', () => {
+  it('can have any but its longest taken out, from the Change sheet', async () => {
+    const { vm, move } = moved();
+    Object.assign(vm.weeks.flatMap((w) => w.days.flatMap((d) => d.sessions)).find((s) => s.id === move.id)!, {
+      matchLine: '2 runs counted together', matchParts: [{ aid: '914', label: 'Take out the 1.7 km run at 07:31' }],
+    });
+    mockShown = vm;
+    await render(<ThemeProvider><ChangeSheet /></ThemeProvider>);
+    await fireEvent.press(screen.getByText('Take out the 1.7 km run at 07:31'));
+    expect(client.postJson).toHaveBeenLastCalledWith('/app/api/match', { action: 'extra', activity_id: '914' });
   });
 });
 

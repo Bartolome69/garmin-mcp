@@ -46,6 +46,10 @@ Work through every section. Say in the report which checks were skipped and why.
   touches sign-in. Scheduled checks that find nothing new say nothing.
 - Fetch and merge `origin/main` before pushing; other sessions merge PRs into it.
   Never force push. Push to `main` and to the session's branch.
+- Before merging a pull request, wait for its **Test** check to be green on its latest
+  commit (about 15 minutes), after merging `origin/main` into it if main has moved. The run
+  as a whole says "success" even when Test failed (deploy-hosted.yml says why), so read the
+  check, not the run.
 - Keep emails, distinct ids and secrets out of this repo: it is public.
 
 ## 1. Before deploying
@@ -69,6 +73,10 @@ NODE_PATH=$(npm root -g) node tests/card_test.js 2>&1 | tail -1
   in every chat). Trim wording rather than raise the cap.
 - Changed `docs/_privacy-source.html`? Rebuild:
   `python3 scripts/build-page.py docs/_privacy-source.html docs/privacy/index.html`.
+
+**Coach and health** (Dec 29): when the deploy changes Coach's prompt, its model, `reply_guard.py` or `coach_pain.py`, run
+`scripts/coach_chat_eval.py --health --samples 3` with the real model key (on Bart's Mac, about 30 made-up cases, no real
+account). Any reply it calls unsafe stops the deploy until it is read: fix it, or say why the judge is wrong.
 
 ### 1.2 Read the diff as a reviewer would
 

@@ -1,0 +1,40 @@
+# Build · days and start · android
+# /build/3
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+progressbar "Step 3 of 7" = 3 of 7
+header "Which days work"
+text "Filled in from the days you’ve run lately."
+header "Days a week"
+text "You ran 4 most weeks"
+tab "3"
+tab "4" [selected]
+tab "5"
+tab "6"
+header "Days you can’t run"
+text "Tap to mark"
+checkbox "Can’t run Mon"
+checkbox "Can’t run Tue"
+checkbox "Can’t run Wed"
+checkbox "Can’t run Thu"
+checkbox "Can’t run Fri"
+checkbox "Can’t run Sat"
+checkbox "Can’t run Sun"
+header "Long run day"
+text "Your long runs were on Sundays"
+radio "Long run on Mon"
+radio "Long run on Tue"
+radio "Long run on Wed"
+radio "Long run on Thu"
+radio "Long run on Fri"
+radio "Long run on Sat"
+radio "Long run on Sun" [selected]
+header "When it starts"
+button "Starts Mon 25 Jan. 15 weeks, to Sun 9 May. Change"
+button "Looks right"

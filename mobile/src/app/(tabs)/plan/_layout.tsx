@@ -52,6 +52,14 @@ export default function PlanLayout() {
         <Stack.Screen name="new-week" options={{ title: 'New week', headerBackTitle: 'Plan' }} />
         <Stack.Screen name="builder" options={{ title: 'New workout', headerBackTitle: 'Plan' }} />
         <Stack.Screen name="run/[id]" options={{ title: '', headerBackTitle: 'Plan' }} />
+        {/* New workout: strength or a run. */}
+        <Stack.Screen name="new" options={{
+          presentation: 'formSheet', sheetGrabberVisible: true, sheetAllowedDetents: 'fitToContents',
+          sheetCornerRadius: Platform.OS === 'android' ? 28 : undefined, headerShown: false,
+          contentStyle: { backgroundColor: colors.surface },
+        }} />
+        <Stack.Screen name="strength/[id]" options={{ title: '', headerBackTitle: 'Plan' }} />
+        <Stack.Screen name="exercise" options={{ title: '', headerBackTitle: 'Back' }} />
       </Stack>
       </Not100Scope>
     </PlanProvider>

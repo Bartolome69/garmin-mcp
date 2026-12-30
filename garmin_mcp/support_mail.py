@@ -286,13 +286,18 @@ def send_feedback(subject: str, text: str, reply_to: str | None = None) -> bool:
     return True
 
 
-# The welcome series comes from the support address, so a reply reaches Bart (SUPPORT_FORWARD_TO).
+# The welcome email comes from the support address, so a reply reaches Bart (SUPPORT_FORWARD_TO).
 WELCOME_FROM = os.environ.get("WELCOME_FROM", "Bart from Daash <support@daash.run>")
+
+
+class Unanswered(OSError):
+    """Resend was handed the email but didn't answer: it may have gone, so sending it again could be twice."""
 
 
 def send_weekly(to: str, subject: str, text: str, page: str, unsubscribe: str, kind: str = "weekly",
                 sender: str | None = None, email_key: str | None = None) -> None:
-    """Send one Monday email (or another update, by `kind`). Raises OSError if Resend couldn't take it.
+    """Send one Monday email (or another update, by `kind`). Raises OSError if Resend couldn't take it,
+    and Unanswered (an OSError too) if it was handed over and no answer came back: it may have gone.
 
     Resend's click tracking, which rewrites a link to its own address first, is a setting of the
     sending domain, not of one message: the send call has no switch for it. The Monday email's
@@ -313,6 +318,10 @@ def send_weekly(to: str, subject: str, text: str, page: str, unsubscribe: str, k
     try:
         _request("POST", "/emails", message)
     except urllib.error.URLError as exc:
-        log.warning("weekly email not sent: %s", type(exc).__name__)
-        raise OSError("weekly email not sent") from None
+        log.warning("%s email not sent: %s", kind, type(exc).__name__)
+        raise OSError(f"{kind} email not sent") from None
+    except OSError as exc:  # urllib leaves a lost or late answer unwrapped, unlike a failure to send
+        log.warning("%s email: no answer from Resend: %s", kind, type(exc).__name__)
+        _counted(kind)
+        raise Unanswered(f"{kind} email: no answer") from None
     _counted(kind)

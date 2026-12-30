@@ -33,7 +33,7 @@ describe('what each new event may carry', () => {
     ['native_signin_started', {}],
     ...(['ok', 'cancel', 'error'] as const).map((result): [EventName, EventProps] => ['native_signin_result', { result }]),
     ...(['welcome', 'goal', 'questions', 'paces', 'result', 'landed'] as const).map((step): [EventName, EventProps] => ['native_onboarding_step', { step }]),
-    ...(['today', 'plan', 'progress', 'coach', 'you', 'session', 'run'] as const).map((s): [EventName, EventProps] => ['native_screen_viewed', { screen: s }]),
+    ...(['today', 'plan', 'progress', 'coach', 'you', 'session', 'run', 'confidence'] as const).map((s): [EventName, EventProps] => ['native_screen_viewed', { screen: s }]),
     ['native_watch_send', { result: 'ok', where: 'session' }], ['native_watch_send', { result: 'failed', where: 'today' }],
     ['native_coach_message_sent', {}],
   ];

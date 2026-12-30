@@ -8,15 +8,17 @@ import type { PlanSession } from './model';
 
 export type OpenTarget =
   | { pathname: '/plan/run/[id]'; params: { id: string } }
+  | { pathname: '/plan/strength/[id]'; params: { id: string } }
   | { pathname: '/plan/session/[id]'; params: { id: string } };
 
-type Row = Pick<PlanSession, 'id' | 'type' | 'done' | 'detail'> & { runId?: string | null };
+type Row = Pick<PlanSession, 'id' | 'type' | 'done' | 'detail'> & { runId?: string | null; loggedId?: string | null };
 
 /** An id the run screen can ask for: Garmin's activity ids are digits (the sample's runs are its own ids). */
 const RUN_ID = /^\d{1,20}$/;
 
 /**
  * The screen a row opens, or null when it opens nothing (a rest day, a session to come with no steps).
+ *  - A strength workout logged on this phone for it: that workout.
  *  - The run that was recorded for it (runId, the server's match): Run detail.
  *  - Done with no run named: an id that is itself an activity id still opens the run; otherwise the
  *    session as planned, so the press always lands somewhere true.
@@ -24,6 +26,7 @@ const RUN_ID = /^\d{1,20}$/;
  */
 export function openTarget(s: Row): OpenTarget | null {
   if (s.type === 'rest') return null;
+  if (s.loggedId) return { pathname: '/plan/strength/[id]', params: { id: s.loggedId } };
   const run = s.runId ? String(s.runId) : null;
   if (run) return { pathname: '/plan/run/[id]', params: { id: run } };
   if (s.done) return RUN_ID.test(s.id) ? { pathname: '/plan/run/[id]', params: { id: s.id } } : { pathname: '/plan/session/[id]', params: { id: s.id } };

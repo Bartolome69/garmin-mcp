@@ -5,6 +5,7 @@
 // Rendered on iOS and on Android (this suite runs once per platform).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { setUnits } from '../../domain/units';
 import { processColor } from 'react-native';
 
 import { setTodayForTests } from '../../data/today';
@@ -322,11 +323,14 @@ describe('Progress with sample data', () => {
     await draw(sample(), 'quality');
     for (const id of ['quality-chart-threshold', 'quality-detail', 'volume-detail']) expect(screen.getByTestId(id)).toBeTruthy();
   });
-  it('PBs and firsts: the latest three, then all of them', async () => {
+  it('best of the last 12 weeks: the first three, then all of them, and never called a PB', async () => {
     await draw(sample());
     expect(screen.queryByTestId('record-3')).toBeNull();
     await fireEvent.press(screen.getByTestId('records-all'));
-    expect(screen.getByTestId('record-4')).toBeTruthy();
+    expect(screen.getByTestId('record-3')).toBeTruthy();
+    expect(screen.getByText('Best of the last 12 weeks')).toBeTruthy();
+    expect(screen.getByText(/^Week of \d+ \w+$/)).toBeTruthy();
+    expect(JSON.stringify(screen.toJSON())).not.toMatch(/\bPBs?\b|personal best/i);
   });
   it('the recap link shows the recap, its share icon hands the text over, both are 44 pt targets', async () => {
     const share = jest.fn();
@@ -334,7 +338,7 @@ describe('Progress with sample data', () => {
     await fireEvent.press(screen.getByTestId('recap-link'));
     expect(screen.getByTestId('recap-text')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('recap-share'));
-    expect(share).toHaveBeenCalledWith(expect.stringMatching(/^Training recap/));
+    expect(share).toHaveBeenCalledWith(expect.stringMatching(/^[A-Z][a-z]+: 172 km in 15 runs/));
     expect(screen.getByTestId('recap-link').props.style.minHeight ?? MIN_TOUCH).toBeGreaterThanOrEqual(MIN_TOUCH);
   });
   it('the synthetic history is invented and dated: 12 weeks, nothing after today', async () => {
@@ -470,6 +474,14 @@ describe('the race estimate names the goal race’s distance', () => {
   });
 });
 
+/** The words drawn inside one chart (an SVG text keeps them in a prop, not as text a query can find). */
+function drawn(tree: unknown, id: string): string[] {
+  type Node = { props?: { testID?: string; content?: string | null }; children?: unknown[] | null };
+  const all = (n: unknown): Node[] => Array.isArray(n) ? n.flatMap(all) : n && typeof n === 'object' ? [n as Node, ...all((n as Node).children ?? [])] : [];
+  const chart = all(tree).find((n) => n.props?.testID === id);
+  return all(chart).flatMap((n) => n.props?.content ? [n.props.content] : []);
+}
+
 describe('weekly volume consistency, the plan strip and training load', () => {
   it('each planned week carries its 80% target; the line counts the finished weeks that reached it', async () => {
     const v = sample().volume!;
@@ -495,16 +507,36 @@ describe('weekly volume consistency, the plan strip and training load', () => {
     const slot = (CHART_FALLBACK_WIDTH - 26) / v.weeks.length;
     const tap = (i: number) => fireEvent.press(screen.getByTestId('volume-weeks'), { nativeEvent: { locationX: 26 + slot * (i + 0.5) } });
     expect(screen.getByTestId('volume-readout', { includeHiddenElements: true })).toHaveTextContent('Tap a bar to see that week');
+    const onChart = () => drawn(screen.toJSON(), 'volume-chart');
+    const before = onChart();
     const i = v.weeks.findIndex((w) => !w.current && w.planned != null);
     const wk = v.weeks[i];
     await tap(i);
     expect(screen.getByTestId('volume-readout', { includeHiddenElements: true })).toHaveTextContent(volumeWeekText(wk));
+    // Its km run is on top of its bar too, in the same figures.
+    expect(onChart()).toContain(volumeWeekText(wk).match(/· ([\d.]+) km run/)![1]);
     expect(volumeWeekText(wk)).toMatch(/^Week of \d{1,2} [A-Z][a-z]{2} · [\d.]+ km run of [\d.]+ planned · [+−]\d+% on the week before$/);
     const now = v.weeks.findIndex((w) => w.current);
     await tap(now);
     expect(screen.getByTestId('volume-readout', { includeHiddenElements: true })).toHaveTextContent(/^This week · [\d.]+ km run so far of [\d.]+ planned · plan [+−]\d+% on last week$/);
+    // This week's planned bar keeps its planned km on top, not a second number.
+    expect(onChart()).toEqual(before);
     await tap(now);
     expect(screen.getByTestId('volume-readout', { includeHiddenElements: true })).toHaveTextContent('Tap a bar to see that week');
+  });
+  it('for a runner on miles, the numbers on top of the bars are miles', async () => {
+    setUnits('mi');
+    try {
+      const vm = sample(), v = vm.volume!;
+      await draw(vm);
+      const slot = (CHART_FALLBACK_WIDTH - 26) / v.weeks.length;
+      const i = v.weeks.findIndex((w) => !w.current && w.planned != null);
+      await fireEvent.press(screen.getByTestId('volume-weeks'), { nativeEvent: { locationX: 26 + slot * (i + 0.5) } });
+      const words = drawn(screen.toJSON(), 'volume-chart');
+      const current = v.weeks.find((w) => w.current)!;
+      expect(words).toContain(volumeWeekText(v.weeks[i]).match(/· ([\d.]+) mi run/)![1]);
+      expect(words).toContain(volumeWeekText(current).match(/of ([\d.]+) planned/)![1]);
+    } finally { setUnits('km'); }
   });
   it('a week with no plan reads its km alone', () => {
     expect(volumeWeekText({ start: '2026-09-21', done: 52.34, planned: null, current: false, up: false, change: null, target: null })).toBe('Week of 21 Sep · 52.3 km run');

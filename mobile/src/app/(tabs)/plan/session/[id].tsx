@@ -1,13 +1,19 @@
-import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable } from 'react-native';
 
+import { track } from '../../../../analytics/analytics';
 import { DAYS, parseDate, weekday } from '../../../../domain/format';
 import { defaultEfforts, efforts } from '../../../../domain/paces';
 import { fromWorkout } from '../../../../features/builder/editor';
 import { findSession } from '../../../../features/plan/model';
 import { usePlan } from '../../../../features/plan/PlanProvider';
 import { SessionDetailView } from '../../../../features/plan/SessionDetailView';
+import { useTodayReadiness } from '../../../../features/today/TodayProvider';
+import { PlannedCard } from '../../../../features/strength/cards';
+import { aboutLine, plannedNote, sessionLastDone } from '../../../../features/strength/words';
+import { plannedFrom } from '../../../../features/strength/planned';
+import { useStrength } from '../../../../features/strength/StrengthProvider';
 import { replacedBy } from '../../../../features/watch/apply';
 import { sendProposal, skipProposal, unwatchProposal } from '../../../../features/watch/proposals';
 import { useWatch } from '../../../../features/watch/WatchProvider';
@@ -26,11 +32,16 @@ export default function SessionScreen() {
   const router = useRouter();
   const focused = useIsFocused();
   const [step, setStep] = useState(0);
+  const lifting = useStrength();
   // After Easier / Harder went through, the plan fetched next has the new version under a new
   // id: this screen follows it there rather than saying the session has gone.
   const session = plan.shown ? findSession(plan.shown, id) ?? replacedBy(plan.shown, watch.ops, id) : null;
+  const readiness = useTodayReadiness(session?.date);
   const sid = session?.id ?? id;
   const op = watch.opFor(sid);
+  // run_purpose_seen: once for each session opened, not per render, and not for one already run.
+  const purposeLabel = session?.done ? null : session?.detail?.purposeLabel;
+  useEffect(() => { if (purposeLabel) track('run_purpose_seen', { kind: purposeLabel }); }, [id, purposeLabel]);
   const confirm = (p: Parameters<typeof watch.stage>[0]) => { watch.stage(p); router.push({ pathname: '/watch/confirm', params: { id: p.id } }); };
   // New targets, once sent, are what's on the watch: the steps go back to as planned.
   useEffect(() => { if (op?.batch.startsWith('adjust:')) setStep(0); }, [op?.batch]);
@@ -49,6 +60,17 @@ export default function SessionScreen() {
   if (!session) {
     return <Screen testID="session-missing"><Text variant="t15" tone="muted">This session isn’t in your plan any more.</Text></Screen>;
   }
+  // Strength logged on this phone: the workout, not the plan of it (Today's week strip and an old link come here by the session's id).
+  if (session.loggedId && focused) return <Redirect href={{ pathname: '/plan/strength/[id]', params: { id: session.loggedId } }} />;
+  const planned = session.done ? null : plannedFrom(session, lifting.saved);
+  const strength = planned?.exercises.length ? {
+    about: [aboutLine(planned, lifting.saved, lifting.settings.defaultRest), sessionLastDone(lifting.saved, planned.title)].filter(Boolean).join(' · '),
+    list: <PlannedCard p={planned} saved={lifting.saved} unit={lifting.unit} />,
+    note: plannedNote(planned, lifting.saved, lifting.settings.defaultRest),
+    // Only ever one workout in progress: with one open, this goes back to it.
+    startLabel: lifting.active ? 'Resume workout' : 'Start workout',
+    onStart: () => { lifting.start(planned); router.push('/strength'); },
+  } : null;
   return (
     <>
       {/* Edit opens the builder with the session in it; saving replaces it. No other top-right action. */}
@@ -69,7 +91,9 @@ export default function SessionScreen() {
         device={watch.connection.device}
         error={op?.state === 'failed' ? op.error : null}
         retrying={op?.state === 'failed' && op.nextAttemptAt != null}
+        readiness={readiness}
         brand={focused}
+        strength={strength}
         actions={{
           send: () => {
             const pace = session.detail?.steps.some((s) => (s.kind === 'repeat' ? s.steps : [s]).some((r) => r.target.kind === 'pace'));

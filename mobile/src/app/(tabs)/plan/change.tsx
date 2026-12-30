@@ -53,6 +53,10 @@ export default function ChangeSheet() {
         action: { kind: 'partial', choice: 'reopen', scheduleId: sid } });
     }
   }
+  // A session saved as several recordings: any but its longest can be taken out on its own (the web's changeSheet).
+  if (session && aid) {
+    for (const p of session.matchParts ?? []) choices.push({ label: p.label, action: { kind: 'extra', aid: p.aid } });
+  }
   const picks = !pickHeading || !aid ? [] : (week.pick ?? []).filter((p) => p.scheduleId !== sid);
   const tail: Choice[] = pickHeading && aid ? [
     ...(sid != null ? [{ label: 'Mark as an extra run', action: { kind: 'extra', aid } as MatchAction }] : []),

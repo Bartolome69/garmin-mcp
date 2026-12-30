@@ -72,6 +72,227 @@ analytics._post = SENT.append
 analytics._fetch_flags = lambda who: {}
 
 
+PHONE = {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Version/18.1 Mobile/15E148 Safari/604.1"}
+
+
+def link_checks(client, user_token: str, here: dict) -> None:
+    """Dec 28: links opened in a browser that is signed in, how long each works, and what is counted."""
+    def last(event: str) -> dict:
+        return posted(event)[-1]["properties"]
+
+    def handoff(body: dict, headers: dict | None = None):
+        return client.post("/app/api/sign-in/handoff", json=body, headers=headers or {})
+
+    check("counted as the same account", last("app_magic_link_opened").get("account_match") == "same"
+          and last("app_magic_link_opened").get("result") == "already_signed_in")
+    # The same person under a second sign-in: the account is the email, not the token.
+    other = store.save_user("s***********@example.test", '{"di_token": "y"}')
+    theirs = store.new_handoff(other)
+    asks = handoff({"code": theirs, "source": "chat", "ai": "claude", "standalone": True},
+                   {**here, "User-Agent": "Mozilla/5.0 (Linux; Android 15; wv) Mobile Claude/1.0"})
+    said = asks.json()
+    check("a link for another account asks first, and spends nothing",
+          asks.status_code == 409 and said.get("result") == "different" and said.get("state") == "unused"
+          and "access_token" not in said and store.peek_handoff(theirs) == (other, "unused"), asks.text)
+    check("naming both accounts masked, never in full",
+          said.get("link_for", "").startswith("s*") and "*" in said.get("signed_in_as", "")
+          and "someone.else@" not in asks.text, asks.text)
+    was = last("app_magic_link_opened")
+    check("app_magic_link_opened says account_match, platform, in-app browser, standalone and the chat app",
+          (was.get("result"), was.get("account_match"), was.get("platform"), was.get("in_app_browser"), was.get("standalone"),
+           was.get("ai_client")) == ("switch_asked", "different", "android", True, True, "claude"), was)
+    switched = handoff({"code": theirs, "source": "chat", "switch": True}, here)
+    check("told to switch, the code is spent and signs in as the other account",
+          switched.status_code == 200 and store.load_oauth_token(switched.json()["access_token"], "access")["subject"] == other
+          and store.peek_handoff(theirs)[1] == "used", switched.text[:120])
+    again = handoff({"code": theirs, "source": "weekly_email"}, here)
+    check("a used one for another account says so, names nobody, and isn't switched to",
+          again.status_code == 409 and again.json().get("state") == "used" and "link_for" not in again.json(), again.text)
+    dead = handoff({"code": theirs, "source": "weekly_email", "switch": True}, here)
+    check("and asked for anyway, offers the fresh email", dead.status_code == 401 and dead.json().get("fresh") is True, dead.text)
+    old = store.new_handoff(user_token, lifetime=-1)
+    check("an expired link of their own just opens", handoff({"code": old, "source": "weekly_email"}, here).json() == {"ok": True})
+    check("an unknown one too, counted as invalid", handoff({"code": "q" * 32, "source": "chat"}, here).json() == {"ok": True}
+          and last("app_magic_link_opened").get("result") == "invalid" and last("app_magic_link_opened").get("account_match") == "none")
+    before, code = len(posted("app_magic_link_opened")), store.new_handoff(user_token)
+    lapsed = handoff({"code": code, "source": "chat"}, {"Authorization": "Bearer not-a-token"})
+    check("a sign-in that has lapsed is said, with nothing spent or counted", lapsed.status_code == 401
+          and lapsed.json().get("result") == "session" and store.peek_handoff(code)[1] == "unused"
+          and len(posted("app_magic_link_opened")) == before, lapsed.text)
+    check("a copy of the app from before this spends nothing either",
+          handoff({"code": code, "source": "chat", "signed_in": True}).json() == {"ok": True} and store.peek_handoff(code)[1] == "unused")
+    handoff({"code": code, "source": "chat", "ai": "My Secret App", "link": "x"}, PHONE)
+    was = posted("app_signed_in")[-1]["properties"]
+    check("signed in by a link: the platform, an existing account, and only a known chat app",
+          was.get("platform") == "ios" and was.get("account_status") == "existing" and was.get("ai_client") == "other", was)
+    code = store.new_handoff(user_token)
+    handoff({"code": code, "source": "fresh_email", "link": "fresh"})
+    was = posted("app_signed_in")[-1]["properties"]
+    check("a fresh link that signs in is marked", was.get("fresh_link") is True and was.get("method") == "magic_link", was)
+
+    # How long each kind works, and app_link_issued beside it.
+    from garmin_mcp import official
+    who, chat = official.use(user_token), server.use_ai_client("Gemini CLI")
+    try:
+        for source, lasts in (("chat", 7200), ("chat_offer", 7200), ("first_push", 7200), ("reminder", 7200), ("app_line", 7200),
+                              ("card", 900)):
+            link = server.app_link("run/12345", source, tool="get_activity_details")
+            code = re.search(r"login=([\w-]+)", link).group(1)
+            with store._connect() as conn:
+                left = conn.execute("SELECT expires_at FROM app_handoffs WHERE code_hash = ?",
+                                    (store.token_hash(code),)).fetchone()[0] - time.time()
+            if abs(left - lasts) > 5 or "&ai=gemini&" not in link:
+                check(f"{source} links work for {lasts} seconds and carry the chat app", False, f"{left} {link}")
+        check("links in an answer last two hours, a card's 15 minutes, each with its chat app", True)
+        issued = posted("app_link_issued")[-1]
+        check("app_link_issued: source, tool, the screen's name alone, and the chat app",
+              {k: v for k, v in issued["properties"].items() if k in ("source", "tool", "route", "ai_client", "account")}
+              == {"source": "card", "tool": "get_activity_details", "route": "run", "ai_client": "gemini"}, issued)
+        server.app_link("plan", "someone@example.com", tool="made_up")
+        was = posted("app_link_issued")[-1]["properties"]
+        check("anything it doesn't know is other, or left out", was.get("source") == "other" and "tool" not in was, was)
+    finally:
+        server.reset_ai_client(chat)
+        official.reset(who)
+    check("every chat app is one of six words", [analytics.ai_client(n) for n in ("Claude", "ChatGPT", "Gemini CLI", "Grok", "Cursor", "", None)]
+          == ["claude", "chatgpt", "gemini", "grok", "other", "unknown", "unknown"])
+    check("no code or link in any event", not any(w in json.dumps(SENT) for w in ("login=", theirs, code, "someone.else@")))
+
+    # The home-screen app: remembered by the server, said only in that phone's browser.
+    def has(headers: dict) -> object:
+        return client.get("/app/api/push", headers={**here, **headers}).json().get("installed")
+
+    def opens(**props: object) -> None:
+        client.post("/app/api/event", json={"name": "app_opened", "properties": {"source": "chat", "standalone": False, **props}},
+                    headers={**here, **PHONE})
+
+    opens(ai_client="claude", utm_source="daash.run", utm_medium="home_app")
+    was = last("app_opened")
+    check("app_opened carries the chat app and this visit's campaign",
+          (was.get("ai_client"), was.get("utm_source"), was.get("utm_medium")) == ("claude", "daash.run", "home_app"), was)
+    client.cookies.set("daash_utm_source", "daash.run")
+    opens(ai_client="someone's app")
+    client.cookies.clear()
+    was = last("app_opened")
+    check("an old cookie isn't this visit, and an unknown chat app is dropped", "utm_source" not in was and "ai_client" not in was, was)
+    client.post("/app/api/event", json={"name": "ready", "properties": {"ms": 900, "screen": "today", "utm_source": "daash.run",
+                                                                        "utm_medium": "see a@b.com"}}, headers=here)
+    was = last("app_ready")
+    check("app_ready too, valid tokens only", was.get("utm_source") == "daash.run" and "utm_medium" not in was, was)
+    check("never opened from the home screen: no hint", has(PHONE) is None)
+    opens(standalone=True)
+    check("opened from it once: said in that phone's browser", has(PHONE) is True)
+    check("not in the installed app, on a computer, or on another kind of phone",
+          has({**PHONE, "X-Daash-Home": "1"}) is None and has({"User-Agent": "Mozilla/5.0 (Macintosh)"}) is None
+          and has({"User-Agent": "Mozilla/5.0 (Linux; Android 15) Mobile"}) is None)
+    person = store.get_user(user_token).email_hash or user_token
+    store.note_app_install(person, "ios", int(time.time()) - 61 * 86400)
+    check("nor once it hasn't been opened for two months", has(PHONE) is None)
+    store.note_app_install(other, "ios")
+    store.forget_usage(other, None)
+    check("deleting the account forgets it", not store.has_app_install(other, "ios"))
+
+
+def website_checks(client, email: str, user_token: str, sent: list) -> None:
+    """Dec 28: the website's campaign on each way of signing in, the join to the visit, and what goes wrong."""
+    hosted._ATTEMPTS.clear()
+    fingerprint = store.get_user(user_token).email_hash
+    visitor = "22222222-2222-4222-8222-222222222222"
+    came = {"utm_source": "daash.run", "utm_medium": "home_app"}
+
+    def fresh_code() -> str:
+        with store._connect() as conn:
+            conn.execute("DELETE FROM email_codes WHERE email_hash = ?", (fingerprint,))
+        return store.new_email_code(fingerprint)
+
+    def joins() -> int:
+        return sum(1 for e in posted("$identify") if e["properties"].get("$anon_distinct_id") == visitor)
+
+    client.cookies.clear()
+    client.cookies.set("daash_vid", visitor)
+    code = fresh_code()
+    client.post("/app/api/sign-in/verify", json={"email": email, "code": "000000" if code != "000000" else "111111", **came})
+    check("a wrong code joins nothing", joins() == 0)
+    client.post("/app/api/sign-in/verify", json={"email": email, "code": code, **came}, headers=PHONE)
+    was = posted("app_signed_in")[-1]["properties"]
+    check("email: the campaign, platform and account status",
+          {k: was.get(k) for k in ("method", "utm_source", "utm_medium", "platform", "account_status")}
+          == {"method": "email", **came, "platform": "ios", "account_status": "existing"}, was)
+    check("and the visit joins the account, once it has worked", joins() == 1)
+    analytics._LINKED.clear()
+    client.post("/app/api/sign-in/pair", json={"code": "ABCD-EFGH", **came})
+    check("a wrong pairing code joins nothing", joins() == 1)
+    client.cookies.set("daash_utm_source", "daash.run")
+    client.post("/app/api/sign-in/pair", json={"code": store.new_pair_code(user_token)}, headers=PHONE)
+    was = posted("app_signed_in")[-1]["properties"]
+    check("pairing: the same, from the cookie when the page doesn't say",
+          was.get("method") == "pair_code" and was.get("utm_source") == "daash.run" and was.get("platform") == "ios"
+          and was.get("account_status") == "existing" and joins() == 2, was)
+    client.post("/app/api/sign-in/pair", json={"code": store.new_pair_code(user_token), "utm_source": "", "utm_medium": ""})
+    check("a page that says it has none isn't given an old cookie's", "utm_source" not in posted("app_signed_in")[-1]["properties"])
+
+    here = {"Authorization": f"Bearer {hosted.OAUTH_PROVIDER.issue_for_app(user_token).access_token}"}
+
+    def garmin(**said: object) -> dict:
+        client.post("/app/api/event", json={"name": "signed_in", "properties": {"method": "garmin", **said}}, headers={**here, **PHONE})
+        return posted("app_signed_in")[-1]["properties"]
+
+    made = store.get_user(user_token).created_at
+    try:
+        with store._connect() as conn:
+            conn.execute("UPDATE users SET created_at = ? WHERE user_token = ?", (int(time.time()) - 20, user_token))
+        was = garmin(took=60, **came, email="a@b.com")
+        check("Garmin: the campaign, platform, and new when the account was made during the sign-in",
+              {k: was.get(k) for k in ("method", "utm_source", "utm_medium", "platform", "account_status")}
+              == {"method": "garmin", **came, "platform": "ios", "account_status": "new"} and "a@b.com" not in str(was), was)
+        check("existing when it was there before the sign-in began", garmin(took=2).get("account_status") == "existing")
+    finally:
+        with store._connect() as conn:
+            conn.execute("UPDATE users SET created_at = ? WHERE user_token = ?", (made, user_token))
+
+    before = len(posted("app_sign_in_failed"))
+    code = fresh_code()
+    with store._connect() as conn:
+        conn.execute("UPDATE email_codes SET expires_at = 1 WHERE email_hash = ?", (fingerprint,))
+    late = client.post("/app/api/sign-in/verify", json={"email": email, "code": code})
+    was = posted("app_sign_in_failed")
+    check("an email code tried too late is counted", late.status_code == 401 and len(was) == before + 1
+          and was[-1]["properties"].get("reason") == "expired code", was[-1:])
+    client.cookies.clear()
+    for reason in ("state_mismatch", "missing_state", "access_denied", "token_failed", "storage_unavailable", "network_error"):
+        r = client.post("/app/api/sign-in/event", json={"name": "app_signin_callback_failed", "reason": reason, "visitor": visitor,
+                                                        **came, "code": "c-secret", "state": "s-secret"}, headers=PHONE)
+        was = posted("app_signin_callback_failed")[-1]
+        if not (r.json().get("ok") and was["properties"].get("reason") == reason and was["distinct_id"] == visitor
+                and was["properties"].get("utm_source") == "daash.run" and was["properties"].get("platform") == "ios"
+                and "secret" not in json.dumps(was)):
+            check(f"coming back from Garmin wrong is counted: {reason}", False, was)
+    before = len(posted("app_signin_callback_failed"))
+    odd = client.post("/app/api/sign-in/event", json={"name": "app_signin_callback_failed", "reason": "https://x/?code=1"})
+    check("coming back from Garmin wrong is counted, by a fixed reason only", odd.json().get("ok") is False
+          and len(posted("app_signin_callback_failed")) == before == 6)
+
+    # The Garmin form's own events, for the Daash app's sign-ins alone.
+    from starlette.requests import Request
+    asked = Request({"type": "http", "method": "POST", "path": "/connect", "query_string": b"", "client": ("9.9.9.9", 1),
+                     "headers": [(b"cookie", b"daash_utm_source=daash.run; daash_utm_medium=home_app")]})
+    real = oauth.app_once_for
+    try:
+        found = {}
+        for app in ("Daash app", "Claude"):
+            oauth.app_once_for = lambda flow, app=app: app
+            hosted._sign_in_started(asked, "x@example.test", "flow")
+            hosted._failed("bad_credentials", "x@example.test", request=asked, flow="flow")
+            found[app] = [posted(e)[-1]["properties"].get("utm_source") for e in ("sign_in_started", "sign_in_failed")]
+    finally:
+        oauth.app_once_for = real
+    check("sign_in_started and sign_in_failed carry it for the Daash app, never for a chat's sign-in",
+          found == {"Daash app": ["daash.run", "daash.run"], "Claude": [None, None]}, found)
+    hosted._ATTEMPTS.clear()
+    appmod = sys.modules["garmin_mcp.app"]
+    appmod._SIGNIN_HITS.clear()
+
+
 def posted(event: str) -> list[dict]:
     """The events of one name sent so far; they go out on threads, so wait for them a moment."""
     time.sleep(0.3)
@@ -115,6 +336,32 @@ def not_100_checks(client, auth, day, claude_reads, original, today) -> None:
           (today.get("next") or {}).get("not_100") is not None, str((today.get("next") or {}).get("not_100")))
     shown = client.get(f"/app/api/session/{day}", headers=auth).json()
     check("and so does its session screen", shown.get("not_100") is not None, str(shown.get("not_100")))
+    # "3 x 3 km" doesn't say threshold, sub-threshold or race pace, so it gets no purpose rather than a guess.
+    unsaid = str(shown.get("name") or "")[:1].isdigit()
+    check("it says what the run is for, or nothing when its title doesn't say",
+          shown.get("purpose") is None if unsaid else set(shown.get("purpose") or {}) == {"kind", "head", "text"},
+          f"{shown.get('name')}: {shown.get('purpose')}")
+    check("with the word it's counted as", shown.get("purpose_label") == ("none" if unsaid else shown["purpose"]["kind"]), str(shown.get("purpose_label")))
+    client.post("/app/api/event", headers=auth, json={"name": "run_purpose_seen", "properties": {"kind": "none", "title": "3 x 3 km"}})
+    client.post("/app/api/event", headers=auth, json={"name": "run_purpose_seen", "properties": {"kind": "Tuesday with Sam"}})
+    opened = [e["properties"] for e in posted("run_purpose_seen")]
+    check("a planned run opened is counted by that word alone, never a title",
+          [o.get("kind") for o in opened[-2:]] == ["none", None] and "3 x 3" not in str(opened) and "Sam" not in str(opened), str(opened))
+    for _ in range(40):
+        if posted("run_purposes"):
+            break
+        time.sleep(0.05)
+    counted = posted("run_purposes")
+    client.get("/app/api/plan", headers=auth)
+    time.sleep(0.3)
+    kinds = [e["properties"] for e in counted]
+    check("a person's next two weeks are counted once a week, a line a kind",
+          bool(kinds) and len({(k["kind"], k.get("why_none")) for k in kinds}) == len(kinds)
+          and all(sum(o["runs"] for o in kinds) == k["runs_total"] for k in kinds)
+          and len(posted("run_purposes")) == len(counted), str(kinds))
+    check("the ones shown nothing say why, and no line carries anything else",
+          all((k["kind"] == "none") == bool(k.get("why_none")) for k in kinds)
+          and all(not {x for x in k if not x.startswith("$")} - {"kind", "why_none", "runs", "runs_total", "internal"} for k in kinds), str(kinds))
     check("not standing out on a day readiness isn't low", not (shown.get("not_100") or {}).get("prominent"))
 
     # -- today's session -------------------------------------------------------
@@ -632,7 +879,7 @@ def api_checks() -> None:
           not held.knows(("calendar", 1999, 1), 3600) and pulled.status_code == 200 and pulled.json().get("headline"))
     check("today counts down to the goal race, in the block after this one",
           today.get("headline", "").startswith("London Marathon in"), str(today.get("headline") or today.get("error")))
-    check("and numbers the week across the whole plan", today.get("kicker", "").endswith("WEEK 4 OF 28"), today.get("kicker"))
+    check("and numbers the week in the block running now", today.get("kicker", "").endswith("WEEK 4 OF 12"), today.get("kicker"))
     # The demo's sessions fall on fixed weekdays, so what's next depends on
     # the day the test runs (Nov 3: these checks only held on a Monday).
     on_today = any(d.get("today") and d.get("sessions") for d in today["week"]["days"])
@@ -779,22 +1026,23 @@ def api_checks() -> None:
     check("and the raced part stands as tall as a hard rep, above the warm-up",
           all(g["h"] == 20 for g in race.get("segments") or [] if g["colour"] == "race")
           and all(g["h"] < 20 for g in race.get("segments") or [] if g["colour"] != "race"), str(race.get("segments"))[:160])
-    check("the block chart runs the whole plan to race day, both blocks", len(block.get("bars") or []) == 28,
+    # Dec 30: the block after this one has its own plan code, so it is a block of its own, not weeks 13 to 28.
+    check("the block chart is the block running now, to its race", len(block.get("bars") or []) == 12,
           str(len(block.get("bars") or [])))
-    check("its title counts to race day", block.get("title") == "28 weeks to race day", block.get("title"))
+    check("its title counts to race day", block.get("title") == "12 weeks to race day", block.get("title"))
     check("both blocks are named under it", len(block.get("blocks") or []) == 2)
     # Nov 6: Edit the plan took you to Today: its ask is the block's own.
     check("the block carries its own ask for Edit the plan", "claude.ai/new?q=" in (block.get("ask") or {}).get("claude", ""),
           str(block.get("ask"))[:120])
-    far = client.get(f"/app/api/plan?week={block['bars'][24]['starts']}", headers=auth).json()["week"]
+    ahead = date.fromisoformat(block["bars"][0]["starts"]) + timedelta(weeks=24)
+    far = client.get(f"/app/api/plan?week={ahead.isoformat()}", headers=auth).json()["week"]
     check("a week past the calendar's horizon has its sessions", any(d["sessions"] for d in far["days"]), far.get("title"))
-    check("and its number in the whole plan", far.get("title", "").startswith("Week 25"), far.get("title"))
+    check("and its number in the block after this one", far.get("title", "").startswith("Week 13"), far.get("title"))
     check("the block's verdict is plain", plain(block.get("verdict", "")) and block["verdict"].startswith("On track."),
           block.get("verdict"))
     check("the block's phases fill its weeks", sum(p["weeks"] for p in block["phases"]) == len(block["bars"]))
     shown = [b["n"] for b in block["bars"] if b.get("show_n")]
-    check("no two-figure week numbers side by side", not any(b - a == 1 and b >= 10 for a, b in zip(shown, shown[1:]))
-          and len(block["bars"]) in shown, str(shown))
+    check("a plan of 12 weeks numbers every one (a longer one: plan_blocks_test)", shown == list(range(1, 13)), str(shown))
 
     before = len(posted("app_viewed"))
     client.get("/app/api/crew", headers={**auth, "X-Daash-Ahead": "1"})
@@ -890,6 +1138,15 @@ def api_checks() -> None:
           and "where" not in shared[-1]["properties"] and not {"title", "date"} & set(shared[-1]["properties"]),
           str(shared[-1]["properties"]) if shared else r.text[:120])
     check("an unknown event is refused", client.post("/app/api/event", headers=auth, json={"name": "anything"}).status_code == 400)
+    # Dec 23: which row on You was tapped, as one known word.
+    r = client.post("/app/api/event", headers=auth, json={"name": "you_row_tapped", "properties": {"row": "goal_race", "text": "Spring Half"}})
+    time.sleep(0.5)
+    rows = [e["properties"] for e in posted("you_row_tapped")]
+    check("a row tapped on You is counted by its word, with the platform and nothing else said",
+          r.status_code == 200 and len(rows) == 1 and rows[0].get("row") == "goal_race" and rows[0].get("platform") == "pwa"
+          and "Spring Half" not in str(rows), str(rows))
+    check("a row that isn't one of them is refused",
+          client.post("/app/api/event", headers=auth, json={"name": "you_row_tapped", "properties": {"row": "my knee"}}).status_code == 400)
     check("and nothing is recorded without a token", client.post("/app/api/event", json={"name": "installed"}).status_code == 401)
 
     alone = client.get("/app/api/crew", headers=auth).json()
@@ -1033,6 +1290,40 @@ def api_checks() -> None:
           and all(r["pace"].endswith("km/h") for r in ride.get("splits") or []), str(ride.get("splits"))[:160])
     check("and it says rides don't count toward running km",
           "Rides don't count" in ((ride.get("effect") or {}).get("sub") or ""), str(ride.get("effect")))
+    # Dec 28: a swim still opened as a run, with a pace per km and "Planned and run".
+    real_activity = DEMO.get_activity
+    sports = {
+        3331: ("Pool Swim", "lap_swimming", {"distance": 1500.0, "duration": 1930.0, "movingDuration": 1650.0, "poolLength": 2500.0,
+                                             "unitOfPoolLength": {"unitKey": "meter", "factor": 100.0}, "averageHR": 131, "maxHR": 152}),
+        3333: ("Evening Walk", "walking", {"distance": 4200.0, "duration": 3000.0, "averageHR": 96}),
+        3332: ("Morning Yoga", "yoga", {"distance": 12.0, "duration": 1800.0, "averageHR": 78}),
+    }
+
+    def of_sport(activity_id):
+        if int(activity_id) not in sports:
+            return real_activity(activity_id)
+        name, key, figures = sports[int(activity_id)]
+        return {"activityId": int(activity_id), "activityName": name, "activityTypeDTO": {"typeKey": key},
+                "summaryDTO": {"startTimeLocal": "2026-09-22T07:10:00.0", **figures}}
+
+    DEMO.get_activity = of_sport
+    try:
+        swim, walk, yoga = (client.get(f"/app/api/run/{i}", headers=auth).json() for i in sports)
+    finally:
+        DEMO.get_activity = real_activity
+    tiles = [(x["v"], x["l"]) for x in swim.get("stats") or []]
+    check("a swim reads as a swim: metres, time and pace per 100 m",
+          swim.get("kicker", "").endswith("SWIM") and tiles[:4] == [("1,500", "m"), ("32:10", "time"), ("1:50", "/100 m avg"), ("131", "bpm avg")]
+          and swim.get("verdict") == "1,500 m in 32:10.", f"{swim.get('kicker')} {tiles} {swim.get('verdict')}")
+    check("and yoga by its time and heart rate, no distance",
+          [(x["v"], x["l"]) for x in yoga.get("stats") or []] == [("30:00", "time"), ("78", "bpm avg")], str(yoga.get("stats")))
+    check("a walk says it's a walk, not a run", walk.get("kicker", "").endswith("WALK") and walk.get("verdict") == "4.2 km in 50:00."
+          and not re.search(r"\b(?:run|ran)\b", json.dumps({k: v for k, v in walk.items() if k != "ask"}), re.I), str(walk))
+    check("a plan row says what isn't a run", [app_routes._not_a_run(x) for x in ("run", None, "strength", "swim", "ride")]
+          == [None, None, "activity", "activity", "activity"])
+    check("none has a run's plan table, splits, chart or share card",
+          not any(x.get(k) for x in (swim, walk, yoga) for k in ("planned_and_run", "splits", "chart", "insights", "easy_check", "share_url")),
+          str([sorted(x) for x in (swim, walk, yoga)]))
     page = client.get("/app")
     check("the page loads its script and styles by build, and every answer names the live build",
           f'app.js?v={app_routes.APP_BUILD}' in page.text and f'app.css?v={app_routes.APP_BUILD}' in page.text
@@ -1111,12 +1402,15 @@ def api_checks() -> None:
     reused = client.post("/app/api/sign-in/handoff", json={"code": fresh, "source": "card"})
     bogus = client.post("/app/api/sign-in/handoff", json={"code": "not-a-code"})
     spare = store.new_handoff(user_token)
-    already = client.post("/app/api/sign-in/handoff", json={"code": spare, "source": "ai_mention", "signed_in": True})
+    here = {"Authorization": f"Bearer {good.json().get('access_token')}"}
+    already = client.post("/app/api/sign-in/handoff", json={"code": spare, "source": "ai_mention"}, headers=here)
     check("a spent link and a made-up one say which, so the app can say so",
           good.status_code == 200 and reused.json().get("result") == "used" and "already been used" in reused.json().get("error", "")
           and bogus.json().get("result") == "invalid", f"{reused.text} {bogus.text}")
-    check("opened in an app already signed in, the link is spent and nothing else changes",
-          already.status_code == 200 and already.json() == {"ok": True} and store.redeem_handoff(spare)[1] == "used", already.text)
+    check("opened in an app already signed in as the same person, the link is left unspent and nothing changes",
+          already.status_code == 200 and already.json() == {"ok": True} and store.peek_handoff(spare) == (user_token, "unused"),
+          already.text)
+    link_checks(client, user_token, here)
     opened = [(e["properties"].get("result"), e["properties"].get("source"), e["distinct_id"]) for e in posted("app_magic_link_opened")]
     me = analytics.distinct_id(store.get_user(user_token).email_hash or user_token)
     check("app_magic_link_opened says what happened to each, against the person where known",
@@ -1137,8 +1431,9 @@ def api_checks() -> None:
                                              and p.get("utm_source") == "weekly_email" for p in from_mail)
           and any(p.get("result") == "expired" and p.get("link") == "primary_button" for p in from_mail), str(from_mail))
     check("an email link opened late, expired or long gone, says it in the email's words",
-          "link from your email has expired" in late.json().get("error", "")
-          and "link from your email has expired" in gone.json().get("error", ""), f"{late.text} {gone.text}")
+          "weekly email work for 7 days" in late.json().get("error", "") and late.json().get("fresh") is True
+          and "midnight" not in late.text and "doesn't work any more" in gone.json().get("error", "")
+          and gone.json().get("fresh") is False, f"{late.text} {gone.text}")
     check("and the sign-in from the email says which link",
           any(e["properties"].get("method") == "magic_link" and e["properties"].get("link") == "day_row"
               and e["properties"].get("utm_source") == "weekly_email" for e in posted("app_signed_in")))
@@ -1151,23 +1446,23 @@ def api_checks() -> None:
     check("a link given in a chat signs in as app_signed_in, method deep_link, with its source",
           any(e["properties"].get("method") == "deep_link" and e["properties"].get("source") == "card"
               for e in posted("app_signed_in")), str(posted("app_signed_in")))
-    # Nov 23: the link on the app card after a workout push. 15 minutes, once,
+    # Nov 23: the link on the app card after a workout push. Two hours (Dec 28), once,
     # then the app's own sign-in (email code or Garmin), on the screen it was opening.
     import time as _time
     real_time = _time.time
     t0 = real_time()
-    in_time, too_late = store.new_handoff(user_token), store.new_handoff(user_token)
+    in_time, too_late = (store.new_handoff(user_token, store.CHAT_HANDOFF_LIFETIME) for _ in range(2))
     try:
-        _time.time = lambda: t0 + 14 * 60 + 50
+        _time.time = lambda: t0 + 2 * 3600 - 10
         at_14 = client.post("/app/api/sign-in/handoff", json={"code": in_time, "source": "first_push"})
-        _time.time = lambda: t0 + 15 * 60 + 10
+        _time.time = lambda: t0 + 2 * 3600 + 10
         at_15 = client.post("/app/api/sign-in/handoff", json={"code": too_late, "source": "first_push"})
     finally:
         _time.time = real_time
-    check("the app card's link signs in within its 15 minutes", at_14.status_code == 200 and at_14.json().get("access_token"),
+    check("the app card's link signs in within its two hours", at_14.status_code == 200 and at_14.json().get("access_token"),
           at_14.text[:120])
     check("and not after them: it says the chat link expired, for the app to fall back to its own sign-in",
-          at_15.status_code == 401 and at_15.json().get("result") == "expired" and "15 minutes" in at_15.json().get("error", ""),
+          at_15.status_code == 401 and at_15.json().get("result") == "expired" and "2 hours" in at_15.json().get("error", ""),
           at_15.text[:160])
     twice = client.post("/app/api/sign-in/handoff", json={"code": in_time, "source": "first_push"})
     check("tapped again, it's used: no second sign-in from it",
@@ -1196,6 +1491,7 @@ def api_checks() -> None:
     check("as the account under that email",
           store.load_oauth_token(r.json().get("access_token", ""), "access")["subject"] == user_token)
     check("a code works once", client.post("/app/api/sign-in/verify", json={"email": email, "code": code}).status_code == 401)
+    website_checks(client, email, user_token, sent)
     methods = {e["properties"].get("method") for e in posted("app_signed_in")}
     check("signing in is recorded, by how: deep link (a chat), magic link (an email), email code",
           methods >= {"deep_link", "magic_link", "email"}, str(methods))
@@ -1309,6 +1605,33 @@ def api_checks() -> None:
     check("the usual time reads plainly", rows.get("Usual run time", {}).get("v") == "Mornings", str(rows.get("Usual run time")))
     check("the goal race comes from the plan", rows.get("London Marathon", {}).get("sub") == "Target sub 3:00",
           str([r for r in rows if "arathon" in r]))
+    # Dec 30: with no race, the row opens the builder where it's on, and is Coach's or the assistant's alone where it isn't.
+    from garmin_mcp import app as app_mod, goal_confidence
+    was = server.get_plan, app_mod.builder_on, goal_confidence.payload, server._on_intervals
+
+    async def no_plan(*_a, **_k) -> dict:
+        return {"error": "There's no plan yet.", "source": "none"}
+
+    async def no_goal(_today) -> dict:
+        return goal_confidence._shell("no_goal", None, None)
+
+    def no_race() -> tuple:
+        got = client.get("/app/api/you", headers=auth).json()
+        row = next((r for g in got.get("groups") or [] for r in g["rows"] if r["l"] == "No goal race"), {})
+        return row.get("ask"), row.get("build"), client.get("/app/api/confidence", headers=auth).json().get("build")
+
+    server.get_plan, goal_confidence.payload = no_plan, no_goal
+    try:
+        app_mod.builder_on = lambda: True
+        check("no goal race: You and Goal confidence open the builder", no_race() == ("set", "#/build?from=you", True), str(no_race()))
+        server._on_intervals = lambda: "x"
+        check("not on an Intervals.icu account, which it can't write to", app_mod.builds_here() is False)
+        server._on_intervals = was[3]
+        app_mod.builder_on = lambda: False
+        check("nor with the builder off", no_race() == ("set", None, None), str(no_race()))
+    finally:
+        server.get_plan, app_mod.builder_on, goal_confidence.payload, server._on_intervals = was
+    check("a builder opened from either is counted as that", [app_mod._from(w) for w in ("you", "confidence", "x")] == ["you", "confidence", "other"])
     check("the crew row has its size", rows.get("HCRC", {}).get("v") == "6 people")
     check("You's copy is plain", plain(__import__("json").dumps(you)))
     r = client.post("/app/api/you/times", headers=auth, json={"times": ["weekday_evening", "weekend_morning"]})
@@ -1827,6 +2150,11 @@ def race_prompt_checks() -> None:
     try:
         with TestClient(hosted.build_app(), base_url="http://localhost") as client:
             race_day = starts + _td(weeks=9, days=6)
+            # Dec 24: with no race the card could be about, two years of activities aren't read for it: that
+            # read held up Today, beside it.
+            check("no race on the calendar: no card, and nothing more is read",
+                  client.get("/app/api/race-prompt", headers=auth).json() == {} and not app_routes._BUILD_INPUTS)
+            hosted._drop_session(user_token)  # the race added next is seen at once, not in 15 minutes
             DEMO.scheduled.append({"itemType": "event", "date": race_day.isoformat(), "title": "Riverside Half",
                                    "distance": 21097.5, "primaryEvent": True})
             DEMO.scheduled.append({"itemType": "event", "date": (race_day - _td(days=7)).isoformat(), "title": "Park 5K",

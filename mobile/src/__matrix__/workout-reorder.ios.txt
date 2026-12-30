@@ -1,0 +1,18 @@
+# Workout · reorder · ios
+# /strength/order
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "Reorder"
+text "Drag an exercise by its handle."
+adjustable "Goblet squat, 1 of 5"
+adjustable "Romanian deadlift, 2 of 5"
+adjustable "Split squat, 3 of 5"
+adjustable "Standing calf raise, 4 of 5"
+adjustable "Plank, 5 of 5"
+button "Done"

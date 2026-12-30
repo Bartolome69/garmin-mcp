@@ -6,9 +6,10 @@ import { ThemeProvider } from '../../theme/ThemeProvider';
 import type { PlanDay, PlanSession, PlanWeek } from './model';
 import { NEXT_WEEK_STATE, NextWeekCard } from './NextWeekCard';
 import { planModel } from './planModel';
+import { setUnits } from '../../domain/units';
 import { PERSONA_PLAN } from '../../testing/persona/plan';
 import {
-  hardWords, isHard, nextSessionId, nextWeekFigure, progressKmWords, progressShare, targetsLine, weekProgress,
+  hardWords, headingWords, isHard, nextSessionId, nextWeekFigure, progressKmWords, progressShare, targetsLine, weekProgress,
 } from './weekProgress';
 
 const session = (over: Partial<PlanSession>): PlanSession => ({
@@ -63,9 +64,24 @@ describe('weekProgress', () => {
     expect(nextSessionId(null, '2026-12-02')).toBeNull();
   });
 
-  it('hard means quality, long and race', () => {
-    expect(['tempo', 'intervals', 'long', 'race'].every((t) => isHard(t as never))).toBe(true);
-    expect(['easy', 'recovery', 'strength', 'rest', 'other'].some((t) => isHard(t as never))).toBe(false);
+  it('says where the week is heading when the server does, in the runner\'s unit', () => {
+    const at = (over: Partial<PlanWeek>) => headingWords(weekProgress({ ...w, doneKm: 53, plannedKm: 79, ...over }, null, '2026-11-30'));
+    expect(at({ headingKm: 76 })).toBe('on course for 76');
+    expect(at({})).toBeNull();
+    expect(at({ headingKm: 79 })).toBeNull();
+    expect(at({ headingKm: 76, plannedKm: null })).toBeNull();
+    setUnits('mi');
+    try { expect(at({ headingKm: 76 })).toBe('on course for 47.2'); } finally { setUnits('km'); }
+  });
+
+  it('takes the server\'s hard count, none included, over its own', () => {
+    expect(hardWords(weekProgress({ ...w, hard: { done: 1, planned: 1 } }, null, '2026-11-30'))).toBe('1 of 1 hard');
+    expect(hardWords(weekProgress({ ...w, hard: null }, null, '2026-11-30'))).toBeNull();
+  });
+
+  it('hard means quality and race, not the long run, as on the web', () => {
+    expect(['tempo', 'intervals', 'race'].every((t) => isHard(t as never))).toBe(true);
+    expect(['easy', 'long', 'recovery', 'strength', 'rest', 'other'].some((t) => isHard(t as never))).toBe(false);
   });
 });
 

@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from garmin_mcp import telemetry  # noqa: E402
+from garmin_mcp import gate as gate_mod, telemetry  # noqa: E402
 from garmin_mcp.gate import (  # noqa: E402
     BUSY, SLOW, YOURS_BUSY, Gate, GarminBusy, GarminRateLimited, GarminSlow, is_rate_limited,
 )
@@ -378,6 +378,73 @@ for p in people:
     p.run(lambda c: c.profile())
 check("calls after the sign-in don't touch the cap", most_signing[0] == 0 and telemetry.peek("signin_waits") == 0)
 session_mod.build_client = real_build
+
+print("\nthe screen on view goes before what is behind it (Dec 24)")
+
+
+def asks(g: Gate, name: str, behind: bool, hold: threading.Event | None, started: list, request: str | None = None) -> threading.Thread:
+    """A call by one person, in a context of its own, noting when it starts."""
+    def go() -> None:
+        gate_mod.BEHIND.set(behind)
+        gate_mod.REQUEST.set(request)
+
+        def work() -> None:
+            started.append(name)
+            if hold is not None:
+                hold.wait(5)
+        g.call("runner", work)
+
+    t = threading.Thread(target=lambda: contextvars.Context().run(go))
+    t.start()
+    time.sleep(0.05)
+    return t
+
+
+g = Gate(workers=8, per_user=2)
+hold, order = threading.Event(), []
+crowd = [asks(g, "race card", True, hold, order), asks(g, "fetched ahead", True, hold, order)]
+check("reads behind the screen take one of the two slots", order == ["race card"], str(order))
+crowd.append(asks(g, "today", False, hold, order))
+check("so the screen on view starts at once", order == ["race card", "today"], str(order))
+crowd.append(asks(g, "today's next read", False, None, order, request=None))
+check("two requests is still the most one person has", g.requests_in_flight("runner") == 2, str(g.requests_in_flight("runner")))
+hold.set()
+for t in crowd:
+    t.join(5)
+check("everything waiting goes in the end", sorted(order) == sorted(["race card", "fetched ahead", "today", "today's next read"]), str(order))
+check("nothing is left behind", not g._in_flight and not g._behind and not g._line, str((g._in_flight, g._behind, g._line)))
+
+# One reader asking again and again (session.refresh_later) doesn't take the slot back from one already waiting.
+g, order = Gate(workers=8, per_user=2), []
+
+
+def one_after_another() -> None:
+    gate_mod.BEHIND.set(True)
+    for i in range(6):
+        g.call("runner", lambda: (order.append("again"), time.sleep(0.05)))
+
+
+reader = threading.Thread(target=lambda: contextvars.Context().run(one_after_another))
+reader.start()
+time.sleep(0.02)
+waiter = asks(g, "waiting", True, None, order)
+waiter.join(5)
+reader.join(5)
+check("first come first served", order.index("waiting") <= 2, str(order))
+
+# A wait that runs out leaves no place in the line.
+g, hold, order = Gate(workers=8, per_user=1, timeout=0.2), threading.Event(), []
+first = threading.Thread(target=lambda: contextvars.Context().run(lambda: g.call("runner", lambda: hold.wait(5), timeout=5)))
+first.start()
+time.sleep(0.05)
+try:
+    g.call("runner", lambda: None)
+    check("a wait past the limit is turned away", False)
+except gate_mod.GarminBusy:
+    check("a wait past the limit is turned away", True)
+hold.set()
+first.join(5)
+check("and holds up nobody after it", g.call("runner", lambda: "ok") == "ok" and not g._line)
 
 print("\ntoken refreshes during calls share the cap (Dec 13)")
 session_mod.signins = SignInCap(limit=2, wait=5)

@@ -11,6 +11,7 @@ the watch.
 
 from __future__ import annotations
 
+import asyncio
 import itertools
 import sys
 from datetime import date, timedelta
@@ -295,13 +296,78 @@ def output_checks() -> None:
     check("no reason says the level", not any(w in y["t"].lower() for y in pv["whys"] for w in ("regular", "experienced", "new runner")))
 
 
+def replacing_checks() -> None:
+    """Dec 30: "Replaces the N sessions" counts what the send takes off: sessions with a plan's code, from its start."""
+    from garmin_mcp import app as app_mod
+
+    calendar = [{"date": "2026-12-28", "title": "Easy · HM"}, {"date": "2027-01-05", "title": "Tempo · HM"},
+                {"date": "2027-01-07", "title": "Long · HM"}, {"date": "2027-01-06", "title": "Lunch run"}]
+
+    async def stub(*_a, **_k):
+        return calendar
+
+    real, app_mod.server_mod._plan_calendar = app_mod.server_mod._plan_calendar, stub
+    try:
+        running = asyncio.run(app_mod._running_plan({}, None, date(2026, 12, 30)))
+        check("what a new plan replaces is the plan's own sessions from its start, not a run from elsewhere",
+              app_mod._replacing({"plan": running}, date(2027, 1, 4)) == {"count": 2, "from": "Mon 4 Jan"},
+              str(app_mod._replacing({"plan": running}, date(2027, 1, 4))))
+        check("nothing left of it by then: nothing is replaced", app_mod._replacing({"plan": running}, date(2027, 1, 11)) is None)
+        calendar[:] = [calendar[-1]]
+        running = asyncio.run(app_mod._running_plan({}, None, date(2026, 12, 30)))
+        check("only runs from elsewhere ahead: nothing is replaced", app_mod._replacing({"plan": running}, date(2027, 1, 4)) is None)
+    finally:
+        app_mod.server_mod._plan_calendar = real
+
+
+def start_checks() -> None:
+    race = [{"name": "Spring Half", "date": "2027-03-21", "km": 21.1, "tier": "A"}]
+    opts = pb.start_options(answers(races=race), TODAY)
+    check("a start can be any Monday from the soonest to 3 weeks out",
+          opts[0] == date(2026, 11, 9) and opts[-1] == date(2027, 3, 1) and all(d.weekday() == 0 for d in opts), str(opts))
+    late = answers(races=race, start="2027-01-04")
+    s = pb.shape(late, TODAY)
+    check("a picked start is where the plan starts, still ending on race day", (s.start, s.weeks) == (date(2027, 1, 4), 11), f"{s.start} {s.weeks}")
+    sent = pb.create_args(late, FIT, TODAY)["sessions"]
+    check("and nothing is sent before it", sent[0]["date"] >= "2027-01-04" and sent[-1]["date"] == "2027-03-21", sent[0]["date"])
+    check("the preview says so", pb.preview(late, FIT, TODAY)["sub"].startswith("11 weeks · 4 Jan to 21 Mar"))
+    for bad in ("2027-03-08", "2026-11-02", "2027-01-05", "soon", None):
+        check(f"a start the plan can't have ({bad}) is the soonest", pb.shape(answers(races=race, start=bad), TODAY).start == date(2026, 11, 9))
+    far = answers(races=[{"name": "Autumn Marathon", "date": "2027-09-26", "km": 42.2, "tier": "A"}])
+    check("a far race's soonest start is 26 weeks before it", pb.start_options(far, TODAY)[0] == pb.shape(far, TODAY).start)
+    check("the calendar's reach is the one plans are checked against", pb.AHEAD_WEEKS == training_plan.MAX_WEEKS_AHEAD)
+    for back in range(7):
+        now = TODAY + timedelta(days=back)
+        last = pb.start_options(answers(races=[]), now)[-1]
+        end = last + timedelta(weeks=pb.OPEN_WEEKS, days=-1)
+        check(f"with no race, the last start fits the calendar and the next wouldn't ({now:%a})",
+              end <= now + timedelta(weeks=30) < end + timedelta(weeks=1), f"{last} {end}")
+    after = pb.start_options(answers(races=[]), TODAY, date(2027, 9, 6))
+    check("after a long plan there's still one start", after == [date(2027, 9, 6)], str(after))
+
+
+def race_list_checks() -> None:
+    """The races step's list: the same race twice on the calendar is one race (Dec 30)."""
+    from garmin_mcp.app import _once_each
+
+    events = [{"name": "Spring Half", "date": "2027-03-21"}, {"name": " spring  half", "date": "2027-03-21", "primary": True},
+              {"name": "Spring Half", "date": "2027-03-28"}, {"name": "Town 10K", "date": "2027-03-21"}]
+    kept = _once_each(events)
+    check("the same race twice on the calendar is listed once, as the main race if either copy is",
+          len(kept) == 3 and kept[0].get("primary") is True, str(kept))
+    check("the same name on another day, or another race that day, is its own", [e["date"] for e in kept[1:]] == ["2027-03-28", "2027-03-21"])
+
+
 def main() -> int:
+    race_list_checks()
     shape_checks()
+    start_checks()
     length_checks()
     plan_checks()
     style_checks()
     goal_checks()
     output_checks()
+    replacing_checks()
     print()
     if FAILED:
         print(f"{len(FAILED)} failed: {', '.join(FAILED)}")

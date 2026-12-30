@@ -38,6 +38,7 @@ code "reconnect_needed" when Garmin needs signing in again, a readable
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import copy
 import functools
 import json
@@ -53,11 +54,14 @@ from starlette.responses import JSONResponse, Response
 
 from . import app as app_mod
 from . import gate as gate_mod
-from . import clock, coach_memory, language, metrics, plan_builder, race_result, recovery, store, stream, training_plan, units
+from . import calibrated, clock, coach_memory, language, metrics, plan_builder, plan_history, race_result, recovery, store, stream, swimming, title_words, training_plan, units
 from . import run_detail as run_detail_mod
 from . import server as server_mod
 from . import share as share_mod
+from . import zones as zones_mod
 from .bounded import BoundedDict
+from .formatting import drop_empty
+from .purpose import label as run_purpose_label, purpose as run_purpose
 from .domain import adjust, connections, load as load_engine, onboarding, paces as pace_engine, plan_frame, postrun, proposal, readiness
 from .domain import workout as workout_rules
 from .domain.model import DAYS, Activity, Session, finish_time, mmss, short_date
@@ -195,12 +199,12 @@ def _typed(handler):
 OWN_WORDS = frozenset({"workout_name", "activity_name", "title", "title_raw", "workout"})
 
 
-def _json(body: Any, status: int = 200) -> JSONResponse:
+def _json(body: Any, status: int = 200, as_is: bool = False) -> JSONResponse:
     """Every answer, in the person's own unit (Dec 5): the sentences Daash wrote say miles for a Garmin set to
     miles, and X-Daash-Units says which, so the app turns the km figures it draws from (distanceKm and the like,
-    which stay km underneath) the same way (src/domain/units.ts)."""
+    which stay km underneath) the same way (src/domain/units.ts). as_is: the caller has done its own (Progress)."""
     miles = units.miles()
-    if miles and isinstance(body, (dict, list)):
+    if miles and not as_is and isinstance(body, (dict, list)):
         body = share_mod.miles_json(body, own=OWN_WORDS)
     return JSONResponse(body, status_code=status, headers={
         "Cache-Control": "no-store", "X-Daash-Build": app_mod.APP_BUILD, "X-Daash-Units": "mi" if miles else "km"})
@@ -360,18 +364,30 @@ def _start_of(a: Mapping[str, Any]) -> datetime | None:
         return None
 
 
+def _own_title(a: Mapping[str, Any]) -> str:
+    """A finished run's name without what the watch put there: Garmin starts it with the place ("Leeds - Sub-T 3x3km",
+    "Beverly Hills Running"), and a place isn't a kind of run. Empty when nobody named it."""
+    name, place = str(a.get("activityName") or "").strip(), str(a.get("locationName") or "").strip()
+    if place and name.lower().startswith(place.lower()):
+        name = name[len(place):].lstrip(" -\u2013\u00b7")
+    return "" if race_result.GENERIC_NAME.fullmatch(name) else name
+
+
 def _run_type(a: Mapping[str, Any]) -> str:
-    name = str(a.get("activityName") or "").lower()
+    """What kind of run a finished one was, by its name. The words are the plan's own (training_plan.effort_from_name),
+    so "Sub-T 3x3km" is a tempo before it is run and after. Until Dec 30 this knew only "tempo", "threshold" and
+    "interval", and sub-threshold sessions, "HM pace 3x3km" and "5x1km" all came back as easy runs."""
     # One test for "was a race" on every screen: Garmin's event type or tag, or a name that says so (race_result.py).
     if race_result.looks_like_race(a):
         return "race"
+    title = _own_title(a)
+    name = title_words.in_english(title) or title
     if language.has_kind_word(name, "long"):
         return "long"
-    if language.has_kind_word(name, "tempo"):
-        return "tempo"
-    if language.has_kind_word(name, "intervals"):
-        return "intervals"
-    return "easy"
+    said = training_plan.effort_from_name(name)
+    if said:
+        return {"threshold": "tempo", "gentle": "easy"}.get(said, "intervals")
+    return next((kind for kind in ("tempo", "intervals") if language.has_kind_word(name, kind)), "easy")
 
 
 async def _device() -> dict[str, Any]:
@@ -422,10 +438,33 @@ def _built(person: str, stored: Mapping[str, Any]) -> Any:
     return _BUILT[key]
 
 
+def _still_running(stored: Mapping[str, Any] | None, today: date) -> Mapping[str, Any] | None:
+    """The stored plan, or None from the day a plan made in the full builder took over from it."""
+    until = (stored or {}).get("until")
+    return None if until and today.isoformat() >= until else stored
+
+
+async def new_plan_from(starts: str) -> None:
+    """The full builder put a plan on the calendar starting on `starts` (app._send). The plan the app keeps
+    holds weeks that were never sent, so it ends there: without this it would go on leading, its weeks drawn
+    beside the new plan's."""
+    person = _person()
+    stored = await store.store_async(store.native_plan, person)
+    if not stored:
+        return
+    until = min(starts, str(stored.get("until") or starts))
+    await store.store_async(store.save_native_plan, person, {**stored, "until": until})
+    # A new plan of record: no week of it has been changed yet.
+    prefs = await store.store_async(store.native_prefs, person)
+    if prefs.get("edited"):
+        await store.store_async(store.save_native_prefs, person, {k: v for k, v in prefs.items() if k != "edited"})
+
+
 def _stored_sessions(person: str, stored: Mapping[str, Any] | None) -> list[dict[str, Any]]:
     """The stored plan's sessions, each with the id the app uses for it."""
     if not stored:
         return []
+    until = stored.get("until")
     built = _built(person, stored)
     easy = onboarding.easy_range(stored["basis"])
     removed = set(stored.get("removed") or [])
@@ -434,7 +473,7 @@ def _stored_sessions(person: str, stored: Mapping[str, Any] | None) -> list[dict
         for r in week["rows"]:
             d = r["date"]
             sid = f"ob-{d.isoformat()}" if i == 0 else f"p{stored['label']}-{d.isoformat()}"
-            if sid in removed:
+            if sid in removed or (until and d.isoformat() >= until):
                 continue
             v = onboarding.row_view(r, easy)
             # Its minutes come from its own steps and paces, so planned and recorded load sit on one scale.
@@ -451,6 +490,7 @@ class Plan:
 
     def __init__(self, garmin: Mapping[str, Any], stored: Mapping[str, Any] | None, person: str, today: date) -> None:
         self.garmin = garmin or {}
+        stored = _still_running(stored, today)
         self.stored = stored
         self.today = today
         self.person = person
@@ -485,13 +525,15 @@ class Plan:
         # the weeks sent so far, so Garmin's season would read as a block ending with them. The
         # stored plan stays the source of truth for its weeks, phases, race day and headline;
         # Garmin's calendar gives only the sessions.
-        self.stored_leads = bool(stored and self.season and any(
+        # A plan made in the full builder since then is the one the runner means, from the day it's sent.
+        followed = bool(stored and stored.get("until") and self.season)
+        self.stored_leads = bool(stored and self.season and not followed and any(
             (b or {}).get("label") == stored.get("label") for b in self.season["blocks"]))
         # One plan leads, decided here and nowhere else: its weeks, phases, race day, peak and
         # predicted time are what Today, Block, Trends and the reveal all show. The plan made
         # in the app leads unless a plan was started on Garmin after it (in a chat, say): the
         # newer plan is the one the runner means.
-        if stored and (self.stored_leads or not self.season or self.season["first"] <= date.fromisoformat(stored["made_on"])):
+        if stored and not followed and (self.stored_leads or not self.season or self.season["first"] <= date.fromisoformat(stored["made_on"])):
             self.leading = "stored"
             self.season = None
         else:
@@ -516,17 +558,21 @@ class Plan:
                         minutes=s.get("minutes"), id=s["id"]) for s in self.sessions if s["type"] != "rest"]
 
     def week_number(self, monday: date) -> int | None:
-        return self.frame.number(monday) if self.frame else None
+        """A week's number in its own block: the one running now, or the one that follows it."""
+        block = self.frame.holding(monday) if self.frame else None
+        return block.number(monday) if block else None
 
     def total_weeks(self) -> int | None:
         return self.frame.total if self.frame else None
 
     def phase_of(self, monday: date) -> str | None:
-        return self.frame.phase_of(monday) if self.frame else None
+        block = self.frame.holding(monday) if self.frame else None
+        return block.phase_of(monday) if block else None
 
     def numbers(self) -> dict[date, int]:
         """Every Monday of the plan with its number, not only those holding a session."""
-        return self.frame.numbers() if self.frame else {}
+        following = self.frame.following if self.frame else None
+        return {**(following.numbers() if following else {}), **self.frame.numbers()} if self.frame else {}
 
 
 def _without_calendar(garmin: Any) -> Any:
@@ -541,7 +587,7 @@ def _without_calendar(garmin: Any) -> Any:
 
 # A swipe through the weeks asks for several in a row: the Garmin answer they read is kept this long, in
 # the person's own session memory, so a burst costs one get_plan. Anything that writes to Garmin, and a
-# pull to refresh, drops the session's memory (session.forget), and with it this.
+# pull to refresh, drops it (session.forget, session.pulled).
 WEEK_PLAN_MEMORY = 60
 
 
@@ -1360,6 +1406,37 @@ def _waiting(plan: Plan, today: date, this_week: bool = False) -> list[dict[str,
             and str(s.get("status") or "") not in ("missed", "skipped")]
 
 
+async def _done_today_other(plan: Plan, today: date, ran: bool) -> dict[str, Any] | None:
+    """What was done today when it wasn't a run, as the web app's Done today card says it (app._done_today, _extra_today):
+    a ride, a swim, or a strength session that wasn't planned. Its own key, so an app from before Dec 28 sees what it
+    always did. A run comes first, and the app reads that and a planned strength session itself, by the week strip."""
+    day = today.isoformat()
+    here = [x for x in app_mod._sessions(plan.garmin) if x.get("date") == day
+            and str(x.get("status") or "").startswith("done") and x.get("activity_id")]
+    if ran or any((x.get("sport") or "run") in ("run", "strength") for x in here):
+        return None
+    extras = [x for x in _garmin_week(plan, _monday(today)).get("extra") or [] if x.get("date") == day and x.get("activity_id")]
+    if here:
+        x = min(here, key=training_plan._rank)
+    elif extras and (extras[-1].get("sport") or "run") != "run":
+        x = extras[-1]
+    else:
+        return None
+    aid = str(x["activity_id"])
+    try:
+        found = await _activities(today - timedelta(weeks=12), today)  # remembered: today_payload has just read them
+    except Exception:  # noqa: BLE001 - the plan's own figures still say what was done
+        found = []
+    a = next((a for a in found if str(a.get("activityId")) == aid), {})
+    start = _start_of(a)
+    sport = x.get("kind") or x.get("sport")
+    took = app_mod._clock(a["duration"]) if a.get("duration") else x.get("actual")
+    km = x.get("actual_km") if sport in ("ride", "walk", "hike") else None
+    return drop_empty({"activityId": aid, "sport": sport, "title": app_mod._display(x.get("name")) or "Activity",
+                       "time": f"{start:%H:%M}" if start else None,
+                       "summary": " · ".join(v for v in (f"{float(km):g} km" if km else None, took) if v) or None})
+
+
 async def today_payload(today: date, fresh: bool, coach: bool = False) -> dict[str, Any]:
     plan, ready, runs, device = await asyncio.gather(
         _plan(today), _readiness_view(today, fresh), _runs_since(today - timedelta(weeks=12), today), _device(),
@@ -1428,11 +1505,17 @@ async def today_payload(today: date, fresh: bool, coach: bool = False) -> dict[s
                         "days": days},
                # The one plan object: the same on Plan and on the onboarding reveal.
                "options": options, "plan": summary}
+    other = await _done_today_other(plan, today, bool(by_day.get(today)))
+    if other:
+        payload["doneOther"] = other
     if starts_later:
         payload["planStart"] = starts_later
     ask = _ask_plan(summary)
     if ask:
         payload["askPlan"] = ask
+        recent = None if waiting else await _recent()
+        if recent:
+            payload["recent"] = recent
     if coach:
         # Added last, to a payload already built: everything else is the same with it or without it.
         ready["coachLine"] = await _coach_line("today", _today_coach_inputs(payload, plan, today), scope=today.isoformat())
@@ -1475,6 +1558,7 @@ async def _session_view(plan: Plan, s: Mapping[str, Any], zones: Any, synced: da
             # The session as daash.workout.v1, in the form the watch gets: for the structured editor,
             # the confirm sheet's step list and the guardrail. Left out when its steps don't read.
             detail["workout"] = workout
+        detail.update(_purpose(s, parts))
     view = {"id": s["id"], "date": s["date"].isoformat(), "type": s["type"], "typeLabel": label, "title": s["title"],
             "sub": sub, "distanceKm": s["km"], "done": bool(s["done"]), "watch": _watch(s, synced, today), "detail": detail}
     view.update(_outcome_fields(s))
@@ -1488,6 +1572,17 @@ async def _session_view(plan: Plan, s: Mapping[str, Any], zones: Any, synced: da
         view["scheduleId"] = s["schedule_id"]
         view["not100"] = offer
     return view
+
+
+def _purpose(s: Mapping[str, Any], parts: Mapping[str, Any]) -> dict[str, Any]:
+    """What the run is for (purpose.py), the web app's own words for it, and the one word it is counted as
+    (run_purpose_seen), "none" for a run shown nothing. Neither for anything that isn't a run."""
+    garmin = s.get("garmin") or {}
+    # Garmin's own name and type where there are any: the title writes Sub-T as Threshold.
+    aimed = (garmin.get("name") or s["title"], garmin.get("type") or s["type"])
+    aim = {"sport": garmin.get("sport") or garmin.get("kind"), "note": app_mod._note(parts.get("workout")),
+           "shape": parts.get("shape")}
+    return drop_empty({"purpose": run_purpose(*aimed, **aim), "purposeLabel": run_purpose_label(*aimed, **aim)})
 
 
 def _session_workout(s: Mapping[str, Any], parts: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -1517,12 +1612,52 @@ def _outcome_fields(s: Mapping[str, Any]) -> dict[str, Any]:
     if not outcome:
         return {}
     planned = g.get("planned_km")
-    return {"outcome": outcome, "plannedKm": round(float(planned), 1) if planned else None}
+    out = {"outcome": outcome, "plannedKm": round(float(planned), 1) if planned else None}
+    if done:
+        # What the web row says beside the distance (Dec 26, app._row): the pace, and for a session with no distance its time.
+        out.update(drop_empty({
+            "donePace": str(g["actual_pace"]).replace(" /km", "/km") if g.get("actual_pace") else None,
+            "doneTime": g.get("actual"), "plannedMinutes": g.get("planned_min")}))
+    return out
+
+
+def _label_fields(s: Mapping[str, Any], twins: Mapping[Any, str]) -> dict[str, Any]:
+    """The web row's two labels (Dec 26): "Optional", and the other day a hard session's workout is on this week."""
+    return drop_empty({"optional": True if (s.get("garmin") or {}).get("optional") else None,
+                       "alsoOn": twins.get(s["schedule_id"]) if s.get("schedule_id") else None})
+
+
+async def _recent() -> dict[str, Any] | None:
+    """With no plan, what was done lately in any sport, as the web app lists them on Today and Plan (app._recent_runs)."""
+    got = await app_mod._recent_runs()
+    if not got:
+        return None
+    # Only a run has a screen to open here; the web app opens rides too.
+    runs = [drop_empty({"runId": r.get("activity_id") if r.get("colour") == "easy" else None, "title": r["name"], "when": r.get("when"), "line": r.get("line"),
+                        "type": "easy" if r.get("colour") == "easy" else "other"}) for r in got.get("runs") or []]
+    return drop_empty({"runs": runs, "note": got.get("note"), "source": got.get("source")}) or None
 
 
 def _garmin_week(plan: Plan, monday: date) -> Mapping[str, Any]:
     """Garmin's week for this Monday from the plan answer (its sessions, its extras, run_km), or nothing."""
     return next((w for w in plan.garmin.get("weeks") or [] if w.get("starts") == monday.isoformat()), {})
+
+
+def _on_course(plan: Plan, week: Mapping[str, Any], monday: date, today: date) -> int | float | None:
+    """Where this week is heading, the web week's own figure (app._week_heading), or None. Not while part of the
+    week is only in the app: Garmin's sessions alone would say too little is still to come."""
+    sunday = monday + timedelta(days=6)
+    if monday != _monday(today) or any(s["source"] == "stored" and monday <= s["date"] <= sunday and not s["done"]
+                                       and s["type"] != "rest" for s in plan.sessions):
+        return None
+    return app_mod._week_heading(week, float(week.get("run_km") or 0), float(week.get("planned_km") or 0))
+
+
+def _hard_count(sessions: Sequence[Mapping[str, Any]]) -> dict[str, int] | None:
+    """The week's hard sessions and how many are done, counted as the web week counts them (app._week_view):
+    threshold, intervals and races, never a long run or an optional session."""
+    hard = [s for s in sessions if s["type"] in ("tempo", "intervals", "race") and not (s.get("garmin") or {}).get("optional")]
+    return {"done": sum(1 for s in hard if s["done"]), "planned": len(hard)} if hard else None
 
 
 def _extra_view(x: Mapping[str, Any], today: date | None = None) -> dict[str, Any]:
@@ -1574,7 +1709,7 @@ def _goal_km(plan: Plan) -> tuple[float, str | None, str | None] | None:
     # The race the whole plan builds to, never simply the first race listed: the races come by date, so a
     # half-marathon check early in a marathon block would otherwise lend the marathon its distance and target.
     races = [r for r in plan.garmin.get("races") or [] if isinstance(r, Mapping) and r.get("tier") != training_plan.EVENT_TIER]
-    goal = (plan.season or {}).get("goal") or plan_frame._goal_race(plan.garmin) or {}
+    goal = plan_frame.season_goal(plan.season) or plan_frame._goal_race(plan.garmin) or {}
     race = next((r for r in races if r.get("tier") == "goal"), None)
     if race is None and goal.get("date"):
         race = next((r for r in races if _near_day(r.get("date"), goal["date"])), None)
@@ -1676,7 +1811,10 @@ def _plan_long_run(plan: Plan, summary: Mapping[str, Any]) -> dict[str, Any] | N
     never a long run. From the sessions known: Garmin's calendar is read a few weeks ahead, so for a plan made on
     Garmin it is the longest on the calendar so far; None with no long run that has a distance."""
     start = date.fromisoformat(summary["start"])
-    longs = [s for s in plan.sessions if s["type"] == "long" and s.get("km") and s["date"] >= start]
+    # Only this plan's weeks: Garmin's calendar can hold sessions of a block that comes after it.
+    end = start + timedelta(weeks=int(summary.get("weeks") or 0)) if summary.get("weeks") else None
+    longs = [s for s in plan.sessions if s["type"] == "long" and s.get("km") and s["date"] >= start
+             and (end is None or s["date"] < end)]
     if not longs:
         return None
     top = max(longs, key=lambda s: (s["km"], -s["date"].toordinal()))
@@ -1696,7 +1834,7 @@ def _goal_date_fields(event: Mapping[str, Any], after: Mapping[str, Any] | None)
 def after_line(after: Mapping[str, Any]) -> str:
     """"Wedding day is 3 weeks after this plan ends": a goal past the plan's last week, said as such."""
     name = str(after.get("name") or ("Your goal date" if after.get("kind") == "event" else "Your race")).strip()
-    return f"{name} is {after['weeks']} weeks after this plan ends."
+    return f"{name} is {after['weeks']} week{'s' if after['weeks'] != 1 else ''} after this plan ends."
 
 
 def _block(plan: Plan, today: date, summary: Mapping[str, Any] | None) -> dict[str, Any] | None:
@@ -1832,6 +1970,7 @@ async def _week_view(plan: Plan, monday: date, today: date, zones: Any, synced: 
     extra_ids = {str(x["activity_id"]) for x in extras if x.get("activity_id")}
     week_sessions = [s for s in plan.sessions if monday <= s["date"] <= monday + timedelta(days=6) and s["type"] != "rest"]
     _link_followups(week_sessions)
+    twins = app_mod._twins([s["garmin"] for s in week_sessions if s.get("garmin")], today)
     for k in range(7):
         d = monday + timedelta(days=k)
         # A session counted by a run on another day of this week shows on the day it was run, after that
@@ -1839,6 +1978,8 @@ async def _week_view(plan: Plan, monday: date, today: date, zones: Any, synced: 
         # day reads as a rest day. Its date stays the plan's, so moves and the session screen are unchanged.
         here = sorted((s for s in week_sessions if _shown_on(s, monday) == d), key=lambda s: _shown_on(s, monday) != s["date"])
         views = await asyncio.gather(*(_session_view(plan, s, zones, synced, today) for s in here))
+        for s, v in zip(here, views):
+            v.update(_label_fields(s, twins))
         # A run not on the plan is never the run a planned session opens.
         day_runs = [a for a in (ran or {}).get(d) or [] if str(a.get("activityId")) not in extra_ids]
         if day_runs and d < today and views and not any(v.get("runId") for v in views):
@@ -1862,7 +2003,17 @@ async def _week_view(plan: Plan, monday: date, today: date, zones: Any, synced: 
             "summary": (f"{_range_words(monday)} · {training_plan.shown_km(done_km):g} of "
                         f"{training_plan.shown_km(planned_km):g} km · {done_n} of {planned_n} done"),
             "days": days, "status": "ok"}
-    if extras:
+    # The progress line, as the web week says it (Dec 26): "53 of 79 km · on course for 76" and "1 of 1 hard".
+    # Null, not left out, when no session is hard: only an older server's silence makes the app count for itself.
+    view["hard"] = _hard_count(week_sessions)
+    garmin_week = _garmin_week(plan, monday)
+    if garmin_week.get("run_km") is not None:
+        run_km = float(garmin_week["run_km"])
+        view["doneKm"] = training_plan.shown_km(run_km)
+        heading = _on_course(plan, garmin_week, monday, today)
+        if heading is not None:
+            view["headingKm"] = heading
+    elif extras:
         # The bar's done km with the extras in it; without extras the app adds up the done sessions as before.
         view["doneKm"] = round(done_km, 1)
     pick = _match_pick(week_sessions, extras)
@@ -1913,6 +2064,9 @@ def _match_fields(s: Mapping[str, Any], today: date) -> dict[str, Any]:
         out["matchLine"] = m["match_line"]
     if m.get("match_aid"):
         out["matchAid"] = str(m["match_aid"])
+    if m.get("parts"):
+        # A session saved as several recordings (Dec 24): the ones Change can take out of it.
+        out["matchParts"] = [{"aid": p["activity_id"], "label": p["label"]} for p in m["parts"]]
     if m.get("decided"):
         out["decided"] = m["decided"]
     if m.get("from_note"):
@@ -1934,8 +2088,20 @@ def _week_title(plan: Plan, monday: date, today: date) -> str:
     return "This week" if delta == 0 else "Last week" if delta == -1 else f"Week of {_range_words(monday)}"
 
 
-async def plan_payload(today: date, coach: bool = False) -> dict[str, Any]:
-    plan, device, runs = await asyncio.gather(_plan(today), _device(), _runs_since(today - timedelta(weeks=5), today),
+async def _read_workouts(plan: Plan, first: date, before: date) -> None:
+    """The workouts _workout_parts will want for these days, read side by side so it finds them remembered."""
+    wanted = dict.fromkeys(s["workout_id"] for s in plan.sessions
+                           if s["source"] != "stored" and s.get("workout_id") and not s["done"] and first <= s["date"] < before)
+    await server_mod._together([functools.partial(app_mod._workout, w) for w in wanted])
+
+
+async def _held(plan: Plan) -> Plan:
+    return plan
+
+
+async def plan_payload(today: date, coach: bool = False, plan: Plan | None = None) -> dict[str, Any]:
+    """plan: the plan already read (Progress reads it for its own sections too), so it isn't read twice."""
+    plan, device, runs = await asyncio.gather(_held(plan) if plan else _plan(today), _device(), _runs_since(today - timedelta(weeks=5), today),
                                               return_exceptions=True)
     if isinstance(plan, BaseException):
         _raise_for(plan)
@@ -1948,12 +2114,14 @@ async def plan_payload(today: date, coach: bool = False) -> dict[str, Any]:
         start = _start_of(a)
         if start:
             ran.setdefault(start.date(), []).append(a)
+    # Every workout the five weeks show at once: the week views read them a day at a time (Dec 22).
+    summary, _ = await asyncio.gather(
+        _summary(plan, today), _read_workouts(plan, this - timedelta(weeks=1), this + timedelta(weeks=4)))
     weeks = [await _week_view(plan, this + timedelta(weeks=i), today, zones, synced, ran) for i in range(-1, 4)]
     # Load: done from the runs, planned from the plan, against the band of the plan of record.
     # A week is "over" (and offered a trim) only when the runner changed it and it now sits above that band.
     rows = _load_rows(plan, today, runs, plan.person)
     over = next((r for r in rows if r.over and r.trim), None)
-    summary = await _summary(plan, today)
     trends = {
         "load": {"weeks": [{"starts": r.starts.isoformat(), "number": r.number, "load": r.load, "low": r.low,
                             "high": r.high, "state": r.state, "over": r.over, "trim": r.trim, "edited": r.edited}
@@ -1975,6 +2143,9 @@ async def plan_payload(today: date, coach: bool = False) -> dict[str, Any]:
     ask = _ask_plan(summary)
     if ask:
         out["askPlan"] = ask
+        recent = None if _waiting(plan, today) else await _recent()
+        if recent:
+            out["recent"] = recent
     return out
 
 
@@ -1992,10 +2163,16 @@ def _scan(today: date) -> tuple[date, date]:
     return _monday(today - SCAN_WEEKS_BACK), today + server_mod.PLAN_SCAN_AHEAD
 
 
+def _between_blocks(plan: Plan, monday: date) -> bool:
+    """A week after one block ends and before the next starts: part of what is planned, with what is on it."""
+    following = plan.frame.following if plan.frame else None
+    return bool(following) and plan.frame.start <= monday < following.start
+
+
 def _week_status(plan: Plan, monday: date, today: date) -> str:
     """"outside_plan": a plan exists and the week is before its week 1 or after its race week. "not_read": the
     week lies outside what Daash reads of the calendar and the stored plan holds nothing for it. Otherwise "ok"."""
-    if plan.frame and plan.frame.number(monday) is None:
+    if plan.frame and plan.week_number(monday) is None and not _between_blocks(plan, monday):
         return "outside_plan"
     sunday = monday + timedelta(days=6)
     if any(monday <= s["date"] <= sunday and s["type"] != "rest" for s in plan.sessions):
@@ -2307,10 +2484,13 @@ async def _schedule(op_id: str, workout_id: Any, day: str, person: str) -> Any:
     return scheduled.get("schedule_id")
 
 
-async def _unschedule(schedule_id: Any) -> None:
+async def _unschedule(schedule_id: Any, on: date | None = None) -> None:
+    """Off its day. `on`: the day of a session of the plan, so a past one isn't put back from the plan's history."""
     gone = await server_mod.unschedule_workout(schedule_id=schedule_id)
     if isinstance(gone, dict) and gone.get("error") and "not found" not in str(gone["error"]).lower():
         raise _write_failed(gone)
+    if on:
+        await plan_history.let_go(schedule_id, on.isoformat(), clock.today())
 
 
 def _easy_steps(after: Mapping[str, Any], pace: tuple[int, int] | None) -> list[dict[str, Any]]:
@@ -2428,7 +2608,7 @@ async def _carry_out(person: str, op_id: str, kind: str, sid: str, day: str, wor
             _drop_stored(person, stored, sid)
             return {"synced": False}, None, None
         if s.get("schedule_id"):
-            await _unschedule(s["schedule_id"])
+            await _unschedule(s["schedule_id"], s["date"])
         return {"synced": False}, s.get("workout_id"), s.get("schedule_id")
 
     label = (s or {}).get("label")
@@ -2498,7 +2678,7 @@ async def _carry_out(person: str, op_id: str, kind: str, sid: str, day: str, wor
         if after.get("distanceKm") is not None and not after.get("distanceKm"):
             # Nothing left of it that day: taken off, nothing made in its place.
             if s["source"] == "garmin" and s.get("schedule_id"):
-                await _unschedule(s["schedule_id"])
+                await _unschedule(s["schedule_id"], s["date"])
             elif s["source"] == "stored":
                 _drop_stored(person, stored, sid)
             return {"synced": False}, s.get("workout_id"), s.get("schedule_id")
@@ -2518,7 +2698,7 @@ async def _old_off(person: str, stored: Mapping[str, Any] | None, s: Mapping[str
         _drop_stored(person, stored, s["id"])
     elif s.get("schedule_id"):
         try:
-            await _unschedule(s["schedule_id"])
+            await _unschedule(s["schedule_id"], s["date"])
         except Refused as exc:
             # Garmin won't take the old one off: take the new one back off too, so the
             # calendar is as it was rather than holding both.
@@ -2794,6 +2974,11 @@ async def run_payload(activity_id: int, coach: bool = False, today: date | None 
     kind = str((activity.get("activityTypeDTO") or {}).get("typeKey") or flat.get("type") or "").lower()
     if not any(r in kind for r in recovery.RUNS):
         raise Refused(NOT_RUN, 404)
+    # A treadmill run corrected in Garmin: its laps and recording still say what the watch first measured (Dec 26).
+    corrected = calibrated.indoor_metres(activity)
+    splits = calibrated.laps(splits, corrected)
+    if corrected:
+        recording = await gate_mod.gate.cpu(calibrated.recording, recording, corrected)
     # Parses the recording: on the pool's threads, not the event loop (Dec 13).
     samples = await gate_mod.gate.cpu(_samples, None if isinstance(recording, BaseException) else recording)
     if len(samples) < 2:
@@ -2810,6 +2995,7 @@ async def run_payload(activity_id: int, coach: bool = False, today: date | None 
         plan = None
     matched = next((s for s in (plan.sessions if plan else []) if s.get("activity_id") == activity_id), None)
     rtype = (matched or {}).get("type") or _run_type({"activityName": activity.get("activityName"),
+                                                      "locationName": activity.get("locationName"),
                                                       "eventType": activity.get("eventTypeDTO")})
     planned = None
     if matched:
@@ -2832,17 +3018,56 @@ async def run_payload(activity_id: int, coach: bool = False, today: date | None 
     return vm
 
 
-async def run_list(today: date) -> list[dict[str, Any]]:
-    runs = await _runs_since(today - timedelta(weeks=12), today)
+# What Activities calls each sport that isn't a run (training_plan.activity_kind).
+SPORT_LABELS = {"ride": "Ride", "swim": "Swim", "strength": "Strength", "walk": "Walk", "hike": "Hike", "yoga": "Yoga",
+                "pilates": "Pilates", "hiit": "HIIT", "cardio": "Cardio"}
+
+
+def _other_row(a: Mapping[str, Any], start: datetime) -> dict[str, Any]:
+    """Activities' row for a ride, swim, gym session or any other sport: its own figures, and no run screen to open
+    (opens False). A swim's distance is in its pool's unit, as swimmers count it."""
+    key = str((a.get("activityType") or {}).get("typeKey") or "").lower()
+    kind = training_plan.activity_kind(key)
+    label = SPORT_LABELS.get(kind) or key.replace("_", " ").strip().capitalize() or "Activity"
+    metres, seconds = float(a.get("distance") or 0), float(a.get("duration") or 0)
+    swam = None
+    if kind == "swim" and metres > 0:
+        found = swimming.pool(a) if swimming.is_pool(key) else None
+        yards = bool(found and found[1] == "yd")
+        swam = f"{round(metres / swimming.YARD_IN_METRES if yards else metres):,} {'yd' if yards else 'm'}"
+    far = metres > 0 and kind not in ("swim", "strength", "yoga", "pilates", "hiit", "cardio")
+    return {"id": str(a["activityId"]), "date": start.date().isoformat(), "when": _run_when(start), "typeLabel": label,
+            "type": "strength" if kind == "strength" else "other", "sport": kind, "opens": False,
+            "title": app_mod._display(a.get("activityName") or label),
+            "totalKm": round(metres / 1000, 1) if far else None, "duration": mmss(seconds) if seconds else None,
+            **({"distance": swam} if swam else {})}
+
+
+def _run_when(start: datetime) -> str:
+    return f"{DAYS[start.weekday()]} {short_date(start.date())} · {start:%H:%M}"
+
+
+async def run_list(today: date, every_sport: bool = False) -> list[dict[str, Any]]:
+    """The last 12 weeks, newest first. Runs only, as Progress and apps before Dec 26 read it; every_sport adds the
+    rides, swims, gym sessions and the rest for Activities."""
+    since = today - timedelta(weeks=12)
+    return run_rows(await (_activities(since, today) if every_sport else _runs_since(since, today)))
+
+
+def run_rows(activities: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Activities as the list draws them, newest first."""
     out = []
-    for a in sorted(runs, key=lambda a: str(a.get("startTimeLocal") or ""), reverse=True):
+    for a in sorted(activities, key=lambda a: str(a.get("startTimeLocal") or ""), reverse=True):
         start = _start_of(a)
         if not start or not a.get("activityId"):
+            continue
+        if not _is_run(a):
+            out.append(_other_row(a, start))
             continue
         kind = _run_type(a)
         # "date" (additive): the run's own day, so the app can put it in its week (Progress's weekly volume).
         out.append({"id": str(a["activityId"]), "date": start.date().isoformat(),
-                    "when": f"{DAYS[start.weekday()]} {short_date(start.date())} · {start:%H:%M}",
+                    "when": _run_when(start),
                     "typeLabel": postrun.TYPE_LABELS.get(kind, "Run"), "type": kind,
                     "title": app_mod._display(a.get("activityName") or "Run"),
                     "totalKm": round(float(a.get("distance") or 0) / 1000, 1),
@@ -2873,10 +3098,98 @@ def _run_effort(a: Mapping[str, Any]) -> dict[str, Any]:
 PROVIDERS = ("garmin",)
 
 
+# Heart rate zones and threshold pace change rarely: read at most this often for You.
+TRAINING_MEMORY = 3600
+
+
+async def _you_training() -> dict[str, Any]:
+    """You's Training settings from Garmin: each zone's lower bound, and threshold pace with the day Garmin set it.
+    Two reads, not get_fitness's ten. What Garmin doesn't have is left out, and the app then says "From Garmin"."""
+    hr, lactate = await asyncio.gather(
+        server_mod._read(("you_hr_zones",), TRAINING_MEMORY, lambda c: c.get_heart_rate_zones()),
+        server_mod._read(("you_lactate",), TRAINING_MEMORY, lambda c: c.get_lactate_threshold(latest=True)),
+        return_exceptions=True)
+    zones = (None if isinstance(hr, BaseException) else zones_mod.heart_rate(hr, "running")) or {}
+    found = (lactate.get("speed_and_heart_rate") if isinstance(lactate, Mapping) else None) or {}
+    speed = metrics.threshold_speed(found.get("speed"))
+    as_of = app_mod._day_of(found.get("calendarDate")) if speed else None
+    return {k: v for k, v in {
+        "zones": [z["bpm"][0] for z in zones.get("zones") or []] or None,
+        "thresholdPace": round(1000 / speed) if speed else None,
+        "thresholdUpdated": as_of.isoformat() if as_of else None,
+    }.items() if v is not None}
+
+
+async def _you_profile(token: str) -> dict[str, Any] | None:
+    """Who is signed in, as the web app's You names them: the crew's name for them, else Garmin's first name, else
+    the masked email; and the month they joined."""
+    user = await store.store_async(store.get_user, token) if token else None
+    if user is None:
+        return None
+    name = ""
+    if app_mod.crews.available() and app_mod.crews.in_crew():
+        with contextlib.suppress(Exception):
+            week = app_mod.crews.week(today=clock.today())
+            name = next((m.get("name") for m in week.get("members") or [] if m.get("you")), None) or ""
+    if not name:
+        with contextlib.suppress(Exception):
+            full = await server_mod._call(lambda c: getattr(c, "full_name", None))
+            name = full if isinstance(full, str) else ""
+    name = name.split()[0] if name.split() else user.email_masked
+    since = datetime.fromtimestamp(user.created_at, tz=clock.zone() or timezone.utc)
+    return {"name": name, "since": since.strftime("%Y-%m")}
+
+
+async def _you_assistants(token: str) -> list[dict[str, Any]]:
+    """Claude and ChatGPT, each connected or not, as on the web app's You."""
+    from . import oauth
+
+    apps = {oauth.app_for_client(c) for c in await store.store_async(store.clients_for, token)} if token else set()
+    return [{"name": name, "connected": name in apps} for name in ("Claude", "ChatGPT")]
+
+
+async def _you_goal(today: date) -> dict[str, Any] | None:
+    """The leading plan's goal race while it is ahead: {name, date, target}. None when there is none. The plan is
+    the one Plan shows (_summary), without the race prediction that needs another read."""
+    plan = await _plan(today, remember=True)
+    if plan.leading == "stored":
+        goal = plan.lead.get("goal") or {}
+    else:
+        goal = plan_frame.season_goal(plan.season) or {}
+    day = plan_frame.race_day(goal.get("date"))
+    if not day or day < today:
+        return None
+    found = _goal_km(plan)
+    target = found[2] if found else goal.get("target")
+    return {"name": goal.get("name") or (found[1] if found else None) or "Goal race", "date": day.isoformat(),
+            **({"target": str(target)} if target else {})}
+
+
 async def connections_payload(today: date) -> dict[str, Any]:
+    """Connections, and what You shows above and around it. Each of You's parts is left out when it can't be read:
+    the app then hides it or says "From Garmin", and the connections still come."""
     from . import official
 
     token = official.current() or ""
+    parts = {"profile": _you_profile(token), "assistants": _you_assistants(token), "goalRace": _you_goal(today)}
+    if not server_mod._on_intervals():
+        parts["training"] = _you_training()
+    view, *found = await asyncio.gather(_connections(today, token), *parts.values(), return_exceptions=True)
+    if isinstance(view, BaseException):
+        raise view
+    for key, value in zip(parts, found):
+        if isinstance(value, BaseException):
+            log.info("You's %s not read (%s)", key, type(value).__name__)
+        elif value is not None or key == "goalRace":   # null: no goal race, so You offers to set one
+            view[key] = value
+    if app_mod.builds_here():
+        view["canBuild"] = True   # Dec 30: Set one opens the plan builder
+    return view
+
+
+async def _connections(today: date, token: str) -> dict[str, Any]:
+    from . import official
+
     person = _person()
     device, acts = await asyncio.gather(_device(), _activities(today - timedelta(days=30), today), return_exceptions=True)
     gone = False
@@ -2909,8 +3222,13 @@ async def connections_payload(today: date) -> dict[str, Any]:
     kept = [tuple(p) for p in prefs.get("kept_apart") or [] if isinstance(p, list) and len(p) == 2]
     if server_mod._on_intervals():
         return await _intervals_connections(acts if isinstance(acts, list) else [], gone, now, kept, prefs)
-    return connections.view([garmin], prefs.get("priority") or ["garmin"], activities, now,
+    view = connections.view([garmin], prefs.get("priority") or ["garmin"], activities, now,
                             kept_apart=kept, coming=[str(c) for c in prefs.get("coming") or []][:20])
+    if garmin.device or synced:
+        # The watch's own time as it reads there, with no offset: the app prints it as written.
+        view["providers"][0]["sync"] = {"device": garmin.device,
+                                        "syncedAt": synced.strftime("%Y-%m-%dT%H:%M") if synced else None}
+    return view
 
 
 async def _intervals_connections(acts: list[Mapping[str, Any]], gone: bool, now: datetime,
@@ -2983,7 +3301,7 @@ def _coded(item: Mapping[str, Any]) -> str | None:
 async def removal_preview(today: date) -> dict[str, Any]:
     """What Remove this plan would take off, read only: remove_plan's own read for each Daash plan code."""
     person = _person()
-    stored = await store.store_async(store.native_plan, person)
+    stored = _still_running(await store.store_async(store.native_plan, person), today)
     sessions, kept, days, codes = 0, 0, [], []
     try:
         items = await server_mod._plan_calendar(today, today + server_mod.PLAN_SCAN_AHEAD)
@@ -3131,7 +3449,68 @@ async def api_today(request: Request) -> Response:
 async def api_plan(request: Request) -> Response:
     # A `plus` query parameter (sent by native builds up to the restyle) is accepted and ignored:
     # the payload is the same full one for everyone, with or without it.
+    await server_mod.one_screen()
     return _json(_sourced(await plan_payload(_today(request), _coach_on(request))))
+
+
+@mcp.custom_route(V1 + "confidence", methods=["GET"])
+@app_mod._safe
+@_typed
+async def api_confidence(request: Request) -> Response:
+    """The same goal-confidence answer the web app reads, from cached training."""
+    from . import goal_confidence
+
+    await server_mod.one_screen()
+    answer = await goal_confidence.payload(_today(request))
+    if request.headers.get("x-daash-ahead") != "1":
+        await store.store_async(goal_confidence.note_view, answer)
+    # The native apps get the whole answer; the web app's lock can't be walked round by asking here instead.
+    return _json(_sourced(await app_mod.confidence_for(request, _checked(answer))))
+
+
+@mcp.custom_route(V1 + "confidence/target", methods=["POST"])
+@app_mod._safe
+@_typed
+async def api_confidence_target(request: Request) -> Response:
+    """The web app's confidence/target: a time, "finish", or nothing to clear it. The new answer comes back."""
+    from . import goal_confidence
+
+    target = (await _body(request)).get("target")
+    if not isinstance(target, (str, type(None))):
+        return _json({"error": "Write a finish time."}, 400)
+    await server_mod.one_screen()
+    try:
+        answer = _checked(await goal_confidence.set_target((target or "")[:40], _today(request)))
+        return _json(_sourced(await app_mod.confidence_for(request, answer, opened=False)))
+    except coach_memory.NoteError as exc:
+        return _json({"error": str(exc)}, 400)
+
+
+@mcp.custom_route(V1 + "confidence/feel", methods=["POST"])
+@app_mod._safe
+@_typed
+async def api_confidence_feel(request: Request) -> Response:
+    """The web app's confidence/feel: whether the estimate feels right, and why."""
+    from . import confidence_feel, goal_confidence
+
+    if (stop := await app_mod.pro_gate(request, "confidence")) is not None:
+        return stop
+    body = await _body(request)
+    try:
+        return _json(await goal_confidence.save_feel(body.get("answer"), body.get("why"), _today(request)))
+    except confidence_feel.FeelError as exc:
+        return _json({"error": str(exc)}, 400)
+
+
+@mcp.custom_route(V1 + "progress", methods=["GET"])
+@app_mod._safe
+@_typed
+async def api_progress(request: Request) -> Response:
+    """Everything Progress draws but goal confidence, which is read on its own: the web app reads the same."""
+    from . import progress_screen
+
+    await server_mod.one_screen()
+    return progress_screen.answer(await progress_screen.payload(_today(request), _coach_on(request)))
 
 
 @mcp.custom_route(V1 + "plan/week", methods=["GET"])
@@ -3139,6 +3518,7 @@ async def api_plan(request: Request) -> Response:
 @_typed
 async def api_plan_week(request: Request) -> Response:
     q = request.query_params
+    await server_mod.one_screen()
     return _json(_sourced(await week_payload(q.get("start"), q.get("count"), _today(request), _coach_on(request))))
 
 
@@ -3168,7 +3548,12 @@ async def api_plan_remove(request: Request) -> Response:
 @app_mod._safe
 @_typed
 async def api_watch_ops(request: Request) -> Response:
-    answer, status = await watch_op(await _body(request), _today(request))
+    body = await _body(request)
+    # The web app's workout builder only adds new workouts, which is free; anything else from it changes the plan.
+    if body.get("kind") != "add" or not str(body.get("session_id") or "").startswith("web-"):
+        if stopped := await app_mod.pro_gate(request, "plan_edit"):
+            return stopped
+    answer, status = await watch_op(body, _today(request))
     return _json({k: v for k, v in answer.items() if not k.startswith("_")}, status)
 
 
@@ -3198,7 +3583,8 @@ async def api_onboarding_plan(request: Request) -> Response:
 @app_mod._safe
 @_typed
 async def api_runs(request: Request) -> Response:
-    return _json(await run_list(_today(request)))
+    # ?sport=all (Dec 26): Activities lists every sport. Without it the answer is runs only, as older apps expect.
+    return _json(await run_list(_today(request), request.query_params.get("sport") == "all"))
 
 
 @mcp.custom_route(V1 + "runs/{activity_id}", methods=["GET"])
@@ -3213,7 +3599,8 @@ async def api_run(request: Request) -> Response:
         raise Refused("That run isn't in Garmin Connect.", 404)
     if request.query_params.get("detail") == "1":
         # 1 Dec: the run screen's analysis, the same object the web app reads (run_detail.py).
-        return await run_detail_response(app_mod.activity_key(raw), _today(request), _coach_on(request))
+        return await run_detail_response(app_mod.activity_key(raw), _today(request), _coach_on(request),
+                                         request.query_params.get("strength") == "1")
     if icu:
         raise Refused("This run has no recording to show.", 404)
     return _json(await run_payload(int(raw), _coach_on(request), _today(request)))
@@ -3227,13 +3614,13 @@ def _sourced(body: Any) -> Any:
     return body
 
 
-async def run_detail_response(activity_id: int | str, today: date, coach: bool = False) -> JSONResponse:
+async def run_detail_response(activity_id: int | str, today: date, coach: bool = False, strength: bool = False) -> JSONResponse:
     """{"id", "detail"}: what Run Detail draws. Read the way the web app's run screen is (the same
     reads, through the same caches, and no model), in the person's own unit: the app renders the
     strings and numbers it is given, so a person on miles is sent miles. The Coach's question for the
     run is in it only when the app asked for the Coach (?coach=1) and the person has it."""
     try:
-        detail = await run_detail_mod.payload(activity_id, today=today, coach=coach)
+        detail = await run_detail_mod.payload(activity_id, today=today, coach=coach, strength=strength)
     except run_detail_mod.NotARun:
         raise Refused(NOT_RUN, 404) from None
     except run_detail_mod.RunUnavailable as exc:

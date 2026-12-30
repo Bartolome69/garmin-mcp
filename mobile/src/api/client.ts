@@ -36,9 +36,9 @@ export async function accessToken(): Promise<string | null> {
   try { return (await readTokens())?.access ?? null; } catch { return null; }
 }
 
-export async function getJson<T>(path: string, init?: { timeoutMs?: number; fresh?: boolean; tries?: number }): Promise<T> {
+export async function getJson<T>(path: string, init?: { timeoutMs?: number; fresh?: boolean; tries?: number; headers?: Record<string, string> }): Promise<T> {
   // fresh: a pull to refresh, which asks the server not to answer from its cache. tries: fewer tries than the default, for a read a screen waits on.
-  return request<T>(path, { timeoutMs: init?.timeoutMs, tries: init?.tries, headers: init?.fresh ? { 'X-Daash-Fresh': '1' } : undefined });
+  return request<T>(path, { timeoutMs: init?.timeoutMs, tries: init?.tries, headers: init?.fresh ? { 'X-Daash-Fresh': '1', ...init.headers } : init?.headers });
 }
 
 export async function postJson<T>(path: string, body: unknown, init?: { timeoutMs?: number; headers?: Record<string, string> }): Promise<T> {

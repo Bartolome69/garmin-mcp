@@ -1,0 +1,14 @@
+# Workout · sets not ticked · android
+# /strength/unticked
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+accent buttons: 1
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+header "4 sets aren’t ticked"
+text "Plank set 3 and 3 sets of single-leg glute bridge. Discard them, or go back and tick the ones you did."
+button "Discard and finish"
+button "Go back"

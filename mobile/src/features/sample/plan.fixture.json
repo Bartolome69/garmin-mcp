@@ -89,6 +89,11 @@
       "legend": [
        "Run 8 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 8 km",
@@ -183,6 +188,11 @@
        "Run 7 km",
        "6 \u00d7 20 s \u00b7 1 min recover"
       ],
+      "purpose": {
+       "kind": "strides",
+       "head": "Build your base, sharpen your stride.",
+       "text": "The easy running builds aerobic endurance. The strides train leg speed and running form, and are too short to add much fatigue."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 7 km + strides",
@@ -276,6 +286,11 @@
        "2 \u00d7 6 min \u00b7 2 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "threshold",
+       "head": "Raise the pace you can hold.",
+       "text": "Threshold running trains your aerobic system to clear lactate as fast as you make it. It should feel comfortably hard, like a pace you could race for about an hour."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Tempo 2 \u00d7 6 min",
@@ -366,6 +381,11 @@
       "legend": [
        "Run 7 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 7 km",
@@ -411,6 +431,11 @@
       "legend": [
        "Run 17 km"
       ],
+      "purpose": {
+       "kind": "long",
+       "head": "Build the endurance to keep going.",
+       "text": "Time on your feet teaches your body to burn more fat, store more fuel and stay strong late in a race."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Long run 17 km",
@@ -468,6 +493,11 @@
       "legend": [
        "Run 9 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 9 km",
@@ -562,6 +592,11 @@
        "Run 9 km",
        "6 \u00d7 20 s \u00b7 1 min recover"
       ],
+      "purpose": {
+       "kind": "strides",
+       "head": "Build your base, sharpen your stride.",
+       "text": "The easy running builds aerobic endurance. The strides train leg speed and running form, and are too short to add much fatigue."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 9 km + strides",
@@ -655,6 +690,11 @@
        "2 \u00d7 8 min \u00b7 2 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "threshold",
+       "head": "Raise the pace you can hold.",
+       "text": "Threshold running trains your aerobic system to clear lactate as fast as you make it. It should feel comfortably hard, like a pace you could race for about an hour."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Tempo 2 \u00d7 8 min",
@@ -745,6 +785,11 @@
       "legend": [
        "Run 8 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 8 km",
@@ -790,6 +835,11 @@
       "legend": [
        "Run 17 km"
       ],
+      "purpose": {
+       "kind": "long",
+       "head": "Build the endurance to keep going.",
+       "text": "Time on your feet teaches your body to burn more fat, store more fuel and stay strong late in a race."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Long run 17 km",
@@ -847,6 +897,11 @@
       "legend": [
        "Run 10 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 10 km",
@@ -941,6 +996,11 @@
        "Run 9 km",
        "6 \u00d7 20 s \u00b7 1 min recover"
       ],
+      "purpose": {
+       "kind": "strides",
+       "head": "Build your base, sharpen your stride.",
+       "text": "The easy running builds aerobic endurance. The strides train leg speed and running form, and are too short to add much fatigue."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 9 km + strides",
@@ -1042,6 +1102,11 @@
        "3 \u00d7 6 min \u00b7 2 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "threshold",
+       "head": "Raise the pace you can hold.",
+       "text": "Threshold running trains your aerobic system to clear lactate as fast as you make it. It should feel comfortably hard, like a pace you could race for about an hour."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Tempo 3 \u00d7 6 min",
@@ -1132,6 +1197,11 @@
       "legend": [
        "Run 9 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 9 km",
@@ -1177,6 +1247,11 @@
       "legend": [
        "Run 19 km"
       ],
+      "purpose": {
+       "kind": "long",
+       "head": "Build the endurance to keep going.",
+       "text": "Time on your feet teaches your body to burn more fat, store more fuel and stay strong late in a race."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Long run 19 km",
@@ -1234,6 +1309,11 @@
       "legend": [
        "Run 7 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 7 km",
@@ -1279,6 +1359,11 @@
       "legend": [
        "Run 7 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 7 km",
@@ -1351,6 +1436,11 @@
        "3 \u00d7 6 min \u00b7 2 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "threshold",
+       "head": "Raise the pace you can hold.",
+       "text": "Threshold running trains your aerobic system to clear lactate as fast as you make it. It should feel comfortably hard, like a pace you could race for about an hour."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Tempo 3 \u00d7 6 min",
@@ -1441,6 +1531,11 @@
       "legend": [
        "Run 7 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 7 km",
@@ -1486,6 +1581,11 @@
       "legend": [
        "Run 14 km"
       ],
+      "purpose": {
+       "kind": "long",
+       "head": "Build the endurance to keep going.",
+       "text": "Time on your feet teaches your body to burn more fat, store more fuel and stay strong late in a race."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Long run 14 km",
@@ -1543,6 +1643,11 @@
       "legend": [
        "Run 10 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 10 km",
@@ -1637,6 +1742,11 @@
        "Run 9 km",
        "6 \u00d7 20 s \u00b7 1 min recover"
       ],
+      "purpose": {
+       "kind": "strides",
+       "head": "Build your base, sharpen your stride.",
+       "text": "The easy running builds aerobic endurance. The strides train leg speed and running form, and are too short to add much fatigue."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 9 km + strides",
@@ -1738,6 +1848,11 @@
        "3 \u00d7 6 min \u00b7 2 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "threshold",
+       "head": "Raise the pace you can hold.",
+       "text": "Threshold running trains your aerobic system to clear lactate as fast as you make it. It should feel comfortably hard, like a pace you could race for about an hour."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Tempo 3 \u00d7 6 min",
@@ -1828,6 +1943,11 @@
       "legend": [
        "Run 9 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 9 km",
@@ -1873,6 +1993,11 @@
       "legend": [
        "Run 19 km"
       ],
+      "purpose": {
+       "kind": "long",
+       "head": "Build the endurance to keep going.",
+       "text": "Time on your feet teaches your body to burn more fat, store more fuel and stay strong late in a race."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Long run 19 km",
@@ -1930,6 +2055,11 @@
       "legend": [
        "Run 11 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 11 km",
@@ -2024,6 +2154,11 @@
        "Run 11 km",
        "6 \u00d7 20 s \u00b7 1 min recover"
       ],
+      "purpose": {
+       "kind": "strides",
+       "head": "Build your base, sharpen your stride.",
+       "text": "The easy running builds aerobic endurance. The strides train leg speed and running form, and are too short to add much fatigue."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 11 km + strides",
@@ -2125,6 +2260,11 @@
        "3 \u00d7 6 min \u00b7 2 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "threshold",
+       "head": "Raise the pace you can hold.",
+       "text": "Threshold running trains your aerobic system to clear lactate as fast as you make it. It should feel comfortably hard, like a pace you could race for about an hour."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Tempo 3 \u00d7 6 min",
@@ -2215,6 +2355,11 @@
       "legend": [
        "Run 10 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 10 km",
@@ -2260,6 +2405,11 @@
       "legend": [
        "Run 21 km"
       ],
+      "purpose": {
+       "kind": "long",
+       "head": "Build the endurance to keep going.",
+       "text": "Time on your feet teaches your body to burn more fat, store more fuel and stay strong late in a race."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Long run 21 km",
@@ -2317,6 +2467,11 @@
       "legend": [
        "Run 12 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 12 km",
@@ -2389,6 +2544,11 @@
        "3 \u00d7 8 min \u00b7 2 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "threshold",
+       "head": "Raise the pace you can hold.",
+       "text": "Threshold running trains your aerobic system to clear lactate as fast as you make it. It should feel comfortably hard, like a pace you could race for about an hour."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Tempo 3 \u00d7 8 min",
@@ -2528,6 +2688,11 @@
        "Run 12 km",
        "6 \u00d7 20 s \u00b7 1 min recover"
       ],
+      "purpose": {
+       "kind": "strides",
+       "head": "Build your base, sharpen your stride.",
+       "text": "The easy running builds aerobic endurance. The strides train leg speed and running form, and are too short to add much fatigue."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 12 km + strides",
@@ -2645,6 +2810,11 @@
        "5 \u00d7 1 km \u00b7 2 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "vo2_max",
+       "head": "Raise your aerobic ceiling.",
+       "text": "VO2 max reps push your heart and lungs close to their limit, so your body learns to use more oxygen."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Intervals 5 \u00d7 1 km",
@@ -2735,6 +2905,11 @@
       "legend": [
        "Run 23 km"
       ],
+      "purpose": {
+       "kind": "long",
+       "head": "Build the endurance to keep going.",
+       "text": "Time on your feet teaches your body to burn more fat, store more fuel and stay strong late in a race."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Long run 23 km",
@@ -2792,6 +2967,11 @@
       "legend": [
        "Run 8 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 8 km",
@@ -2837,6 +3017,11 @@
       "legend": [
        "Run 8 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 8 km",
@@ -2917,6 +3102,11 @@
        "4 \u00d7 8 min \u00b7 2 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "threshold",
+       "head": "Raise the pace you can hold.",
+       "text": "Threshold running trains your aerobic system to clear lactate as fast as you make it. It should feel comfortably hard, like a pace you could race for about an hour."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Tempo 4 \u00d7 8 min",
@@ -3007,6 +3197,11 @@
       "legend": [
        "Run 7 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 7 km",
@@ -3052,6 +3247,11 @@
       "legend": [
        "Run 17 km"
       ],
+      "purpose": {
+       "kind": "long",
+       "head": "Build the endurance to keep going.",
+       "text": "Time on your feet teaches your body to burn more fat, store more fuel and stay strong late in a race."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Long run 17 km",
@@ -3109,6 +3309,11 @@
       "legend": [
        "Run 11 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 11 km",
@@ -3181,6 +3386,11 @@
        "3 \u00d7 10 min \u00b7 2 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "threshold",
+       "head": "Raise the pace you can hold.",
+       "text": "Threshold running trains your aerobic system to clear lactate as fast as you make it. It should feel comfortably hard, like a pace you could race for about an hour."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Tempo 3 \u00d7 10 min",
@@ -3320,6 +3530,11 @@
        "Run 10 km",
        "6 \u00d7 20 s \u00b7 1 min recover"
       ],
+      "purpose": {
+       "kind": "strides",
+       "head": "Build your base, sharpen your stride.",
+       "text": "The easy running builds aerobic endurance. The strides train leg speed and running form, and are too short to add much fatigue."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 10 km + strides",
@@ -3445,6 +3660,11 @@
        "6 \u00d7 1 km \u00b7 2 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "vo2_max",
+       "head": "Raise your aerobic ceiling.",
+       "text": "VO2 max reps push your heart and lungs close to their limit, so your body learns to use more oxygen."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Intervals 6 \u00d7 1 km",
@@ -3535,6 +3755,11 @@
       "legend": [
        "Run 23 km"
       ],
+      "purpose": {
+       "kind": "long",
+       "head": "Build the endurance to keep going.",
+       "text": "Time on your feet teaches your body to burn more fat, store more fuel and stay strong late in a race."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Long run 23 km",
@@ -3592,6 +3817,11 @@
       "legend": [
        "Run 14 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 14 km",
@@ -3656,6 +3886,11 @@
        "2 \u00d7 15 min \u00b7 2 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "threshold",
+       "head": "Raise the pace you can hold.",
+       "text": "Threshold running trains your aerobic system to clear lactate as fast as you make it. It should feel comfortably hard, like a pace you could race for about an hour."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Tempo 2 \u00d7 15 min",
@@ -3795,6 +4030,11 @@
        "Run 13 km",
        "6 \u00d7 20 s \u00b7 1 min recover"
       ],
+      "purpose": {
+       "kind": "strides",
+       "head": "Build your base, sharpen your stride.",
+       "text": "The easy running builds aerobic endurance. The strides train leg speed and running form, and are too short to add much fatigue."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 13 km + strides",
@@ -3912,6 +4152,11 @@
        "5 \u00d7 1.2 km \u00b7 2 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "vo2_max",
+       "head": "Raise your aerobic ceiling.",
+       "text": "VO2 max reps push your heart and lungs close to their limit, so your body learns to use more oxygen."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Intervals 5 \u00d7 1.2 km",
@@ -4002,6 +4247,11 @@
       "legend": [
        "Run 25 km"
       ],
+      "purpose": {
+       "kind": "long",
+       "head": "Build the endurance to keep going.",
+       "text": "Time on your feet teaches your body to burn more fat, store more fuel and stay strong late in a race."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Long run 25 km",
@@ -4059,6 +4309,11 @@
       "legend": [
        "Run 14 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 14 km",
@@ -4123,6 +4378,11 @@
        "2 \u00d7 15 min \u00b7 2 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "threshold",
+       "head": "Raise the pace you can hold.",
+       "text": "Threshold running trains your aerobic system to clear lactate as fast as you make it. It should feel comfortably hard, like a pace you could race for about an hour."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Tempo 2 \u00d7 15 min",
@@ -4262,6 +4522,11 @@
        "Run 14 km",
        "6 \u00d7 20 s \u00b7 1 min recover"
       ],
+      "purpose": {
+       "kind": "strides",
+       "head": "Build your base, sharpen your stride.",
+       "text": "The easy running builds aerobic endurance. The strides train leg speed and running form, and are too short to add much fatigue."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 14 km + strides",
@@ -4387,6 +4652,11 @@
        "6 \u00d7 800 m \u00b7 2 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "vo2_max",
+       "head": "Raise your aerobic ceiling.",
+       "text": "VO2 max reps push your heart and lungs close to their limit, so your body learns to use more oxygen."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Intervals 6 \u00d7 800 m",
@@ -4477,6 +4747,11 @@
       "legend": [
        "Run 25 km"
       ],
+      "purpose": {
+       "kind": "long",
+       "head": "Build the endurance to keep going.",
+       "text": "Time on your feet teaches your body to burn more fat, store more fuel and stay strong late in a race."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Long run 25 km",
@@ -4534,6 +4809,11 @@
       "legend": [
        "Run 9 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 9 km",
@@ -4579,6 +4859,11 @@
       "legend": [
        "Run 9 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 9 km",
@@ -4643,6 +4928,11 @@
        "2 \u00d7 15 min \u00b7 2 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "threshold",
+       "head": "Raise the pace you can hold.",
+       "text": "Threshold running trains your aerobic system to clear lactate as fast as you make it. It should feel comfortably hard, like a pace you could race for about an hour."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Tempo 2 \u00d7 15 min",
@@ -4733,6 +5023,11 @@
       "legend": [
        "Run 9 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 9 km",
@@ -4778,6 +5073,11 @@
       "legend": [
        "Run 19 km"
       ],
+      "purpose": {
+       "kind": "long",
+       "head": "Build the endurance to keep going.",
+       "text": "Time on your feet teaches your body to burn more fat, store more fuel and stay strong late in a race."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Long run 19 km",
@@ -4835,6 +5135,11 @@
       "legend": [
        "Run 13 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 13 km",
@@ -4899,6 +5204,11 @@
        "2 \u00d7 15 min \u00b7 2 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "threshold",
+       "head": "Raise the pace you can hold.",
+       "text": "Threshold running trains your aerobic system to clear lactate as fast as you make it. It should feel comfortably hard, like a pace you could race for about an hour."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Tempo 2 \u00d7 15 min",
@@ -5038,6 +5348,11 @@
        "Run 13 km",
        "6 \u00d7 20 s \u00b7 1 min recover"
       ],
+      "purpose": {
+       "kind": "strides",
+       "head": "Build your base, sharpen your stride.",
+       "text": "The easy running builds aerobic endurance. The strides train leg speed and running form, and are too short to add much fatigue."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 13 km + strides",
@@ -5179,6 +5494,11 @@
        "8 \u00d7 800 m \u00b7 2 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "vo2_max",
+       "head": "Raise your aerobic ceiling.",
+       "text": "VO2 max reps push your heart and lungs close to their limit, so your body learns to use more oxygen."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Intervals 8 \u00d7 800 m",
@@ -5269,6 +5589,11 @@
       "legend": [
        "Run 25 km"
       ],
+      "purpose": {
+       "kind": "long",
+       "head": "Build the endurance to keep going.",
+       "text": "Time on your feet teaches your body to burn more fat, store more fuel and stay strong late in a race."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Long run 25 km",
@@ -5326,6 +5651,11 @@
       "legend": [
        "Run 13 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 13 km",
@@ -5371,6 +5701,11 @@
       "legend": [
        "Run 12 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 12 km",
@@ -5435,6 +5770,11 @@
        "2 \u00d7 5 km \u00b7 3 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "marathon_pace",
+       "head": "Make marathon pace feel normal.",
+       "text": "This trains your aerobic system to save fuel at the pace you plan to race, and teaches your legs the rhythm."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Marathon pace 2 \u00d7 5 km",
@@ -5525,6 +5865,11 @@
       "legend": [
        "Run 12 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 12 km",
@@ -5575,6 +5920,11 @@
        "Run 16 km",
        "Run 9 km"
       ],
+      "purpose": {
+       "kind": "long_fast",
+       "head": "Learn to hold pace on tired legs.",
+       "text": "Time on your feet builds your aerobic base. The faster running trains you to keep your pace when your legs are heavy and fuel is low."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Long run, last 9 km at marathon pace",
@@ -5648,6 +5998,11 @@
       "legend": [
        "Run 11 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 11 km",
@@ -5693,6 +6048,11 @@
       "legend": [
        "Run 10 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 10 km",
@@ -5765,6 +6125,11 @@
        "3 \u00d7 5 km \u00b7 3 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "marathon_pace",
+       "head": "Make marathon pace feel normal.",
+       "text": "This trains your aerobic system to save fuel at the pace you plan to race, and teaches your legs the rhythm."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Marathon pace 3 \u00d7 5 km",
@@ -5855,6 +6220,11 @@
       "legend": [
        "Run 10 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 10 km",
@@ -5905,6 +6275,11 @@
        "Run 16 km",
        "Run 9 km"
       ],
+      "purpose": {
+       "kind": "long_fast",
+       "head": "Learn to hold pace on tired legs.",
+       "text": "Time on your feet builds your aerobic base. The faster running trains you to keep your pace when your legs are heavy and fuel is low."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Long run, last 9 km at marathon pace",
@@ -5978,6 +6353,11 @@
       "legend": [
        "Run 6 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 6 km",
@@ -6023,6 +6403,11 @@
       "legend": [
        "Run 6 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 6 km",
@@ -6095,6 +6480,11 @@
        "3 \u00d7 5 km \u00b7 3 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "marathon_pace",
+       "head": "Make marathon pace feel normal.",
+       "text": "This trains your aerobic system to save fuel at the pace you plan to race, and teaches your legs the rhythm."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Marathon pace 3 \u00d7 5 km",
@@ -6185,6 +6575,11 @@
       "legend": [
        "Run 6 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 6 km",
@@ -6230,6 +6625,11 @@
       "legend": [
        "Run 19 km"
       ],
+      "purpose": {
+       "kind": "long",
+       "head": "Build the endurance to keep going.",
+       "text": "Time on your feet teaches your body to burn more fat, store more fuel and stay strong late in a race."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Long run 19 km",
@@ -6287,6 +6687,11 @@
       "legend": [
        "Run 11 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 11 km",
@@ -6332,6 +6737,11 @@
       "legend": [
        "Run 10 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 10 km",
@@ -6404,6 +6814,11 @@
        "3 \u00d7 5 km \u00b7 3 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "marathon_pace",
+       "head": "Make marathon pace feel normal.",
+       "text": "This trains your aerobic system to save fuel at the pace you plan to race, and teaches your legs the rhythm."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Marathon pace 3 \u00d7 5 km",
@@ -6494,6 +6909,11 @@
       "legend": [
        "Run 10 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 10 km",
@@ -6544,6 +6964,11 @@
        "Run 16 km",
        "Run 9 km"
       ],
+      "purpose": {
+       "kind": "long_fast",
+       "head": "Learn to hold pace on tired legs.",
+       "text": "Time on your feet builds your aerobic base. The faster running trains you to keep your pace when your legs are heavy and fuel is low."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Long run, last 9 km at marathon pace",
@@ -6617,6 +7042,11 @@
       "legend": [
        "Run 9 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 9 km",
@@ -6662,6 +7092,11 @@
       "legend": [
        "Run 8 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 8 km",
@@ -6734,6 +7169,11 @@
        "3 \u00d7 2 km \u00b7 3 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "marathon_pace",
+       "head": "Make marathon pace feel normal.",
+       "text": "This trains your aerobic system to save fuel at the pace you plan to race, and teaches your legs the rhythm."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Marathon pace 3 \u00d7 2 km",
@@ -6824,6 +7264,11 @@
       "legend": [
        "Run 8 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 8 km",
@@ -6869,6 +7314,11 @@
       "legend": [
        "Run 21 km"
       ],
+      "purpose": {
+       "kind": "long",
+       "head": "Build the endurance to keep going.",
+       "text": "Time on your feet teaches your body to burn more fat, store more fuel and stay strong late in a race."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Long run 21 km",
@@ -6926,6 +7376,11 @@
       "legend": [
        "Run 6 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 6 km",
@@ -6971,6 +7426,11 @@
       "legend": [
        "Run 6 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 6 km",
@@ -7043,6 +7503,11 @@
        "3 \u00d7 2 km \u00b7 3 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "marathon_pace",
+       "head": "Make marathon pace feel normal.",
+       "text": "This trains your aerobic system to save fuel at the pace you plan to race, and teaches your legs the rhythm."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Marathon pace 3 \u00d7 2 km",
@@ -7133,6 +7598,11 @@
       "legend": [
        "Run 5 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 5 km",
@@ -7178,6 +7648,11 @@
       "legend": [
        "Run 17 km"
       ],
+      "purpose": {
+       "kind": "long",
+       "head": "Build the endurance to keep going.",
+       "text": "Time on your feet teaches your body to burn more fat, store more fuel and stay strong late in a race."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Long run 17 km",
@@ -7235,6 +7710,11 @@
       "legend": [
        "Run 3 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 3 km",
@@ -7280,6 +7760,11 @@
       "legend": [
        "Run 3 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 3 km",
@@ -7352,6 +7837,11 @@
        "3 \u00d7 2 km \u00b7 3 min recover",
        "Cool-down 10 min"
       ],
+      "purpose": {
+       "kind": "marathon_pace",
+       "head": "Make marathon pace feel normal.",
+       "text": "This trains your aerobic system to save fuel at the pace you plan to race, and teaches your legs the rhythm."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Marathon pace 3 \u00d7 2 km",
@@ -7442,6 +7932,11 @@
       "legend": [
        "Run 3 km"
       ],
+      "purpose": {
+       "kind": "easy",
+       "head": "Build your base while you recover.",
+       "text": "Easy running grows your aerobic base and weekly mileage with little fatigue, so your body recovers and you\u2019re fresh for the harder days."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Easy 3 km",
@@ -7484,6 +7979,11 @@
       "legend": [
        "Run 42.195 km"
       ],
+      "purpose": {
+       "kind": "race",
+       "head": "Put your training to the test.",
+       "text": "The runs before this one built the fitness you need. Start controlled, settle into your pace, then push."
+      },
       "workout": {
        "schema": "daash.workout.v1",
        "name": "Race: London Marathon",

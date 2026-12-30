@@ -21,7 +21,7 @@ import { PERSONA_PLAN } from '../testing/persona/plan';
 import { planSource, weekSource } from '../features/plan/source';
 import { fetchRemovalPreview, postRemovePlan, type RemovalPreview } from '../features/plan/removePlan';
 import { progressSource } from '../features/progress/source';
-import { runListSource, runSource } from '../features/run/source';
+import { activityListSource, runSource } from '../features/run/source';
 import { analysedRuns } from '../features/sample/runs';
 import { PERSONA_TODAY } from '../testing/persona/today';
 import { todaySource } from '../features/today/source';
@@ -75,13 +75,22 @@ describe('reads', () => {
     await planSource(true)();
     expect(last().path).toBe('/app/api/v1/plan?coach=1');
   });
-  it('Progress reads the same plan with no plus=1 (Plus is gone), with ?coach=1 when the Coach is on', async () => {
-    reply(PERSONA_PLAN);
-    await progressSource(false)();
-    expect(calls.map((c) => c.path)).toEqual(['/app/api/v1/plan', '/app/api/v1/runs']);
+  it('Progress: one read, GET /app/api/v1/progress, with ?coach=1 when the Coach is on; plan, runs and what is missing', async () => {
+    reply({ today: '2027-01-22', plan: PERSONA_PLAN, runs: [{ id: '1', totalKm: 8, date: '2027-01-20' }], missing: ['runs'] });
+    await expect(progressSource(false)()).resolves.toEqual({ plan: PERSONA_PLAN, runs: [{ id: '1', totalKm: 8, date: '2027-01-20' }], missing: ['runs'] });
+    expect(calls.map((c) => c.path)).toEqual(['/app/api/v1/progress']);
     calls = [];
     await progressSource(true)();
-    expect(calls.map((c) => c.path)).toEqual(['/app/api/v1/plan?coach=1', '/app/api/v1/runs']);
+    expect(calls.map((c) => c.path)).toEqual(['/app/api/v1/progress?coach=1']);
+  });
+  it('Progress on a server without that route (404) reads the plan and the runs, as it did; any other failure is a failure', async () => {
+    reply({ error: 'Not found' }, 404);
+    await expect(progressSource(false)()).rejects.toMatchObject({ status: 404 });
+    expect(calls.map((c) => c.path)).toEqual(['/app/api/v1/progress', '/app/api/v1/plan', '/app/api/v1/runs']);
+    calls = [];
+    reply({ error: 'reconnect', code: 'reconnect_needed' }, 409);
+    await expect(progressSource(false)()).rejects.toBeTruthy();
+    expect(calls.map((c) => c.path)).toEqual(['/app/api/v1/progress']);
   });
   it('no request the app makes carries plus (the server ignores it; nothing asks for it any more)', async () => {
     reply(PERSONA_PLAN);
@@ -114,11 +123,11 @@ describe('reads', () => {
     const res = { id: '5002', detail: analysedRuns().sharpener_4x1km };
     reply(res);
     await expect(runSource('5002')()).resolves.toEqual(res);
-    expect(last()).toMatchObject({ path: '/app/api/v1/runs/5002?detail=1', method: 'GET' });
+    expect(last()).toMatchObject({ path: '/app/api/v1/runs/5002?detail=1&strength=1', method: 'GET' });
     await runSource('a/b')();
-    expect(last().path).toBe('/app/api/v1/runs/a%2Fb?detail=1');
+    expect(last().path).toBe('/app/api/v1/runs/a%2Fb?detail=1&strength=1');
     await runSource('5002', true)();
-    expect(last().path).toBe('/app/api/v1/runs/5002?detail=1&coach=1');
+    expect(last().path).toBe('/app/api/v1/runs/5002?detail=1&strength=1&coach=1');
   });
   it('a run from a server that does not know ?detail=1: the older shape as it comes, with no detail to draw', async () => {
     const older = { id: '5002', title: '6 × 800 m', when: 'Wed 25 Nov · 06:30', typeLabel: 'Intervals', type: 'intervals', totalKm: 11.2, duration: '57:04' };
@@ -127,11 +136,11 @@ describe('reads', () => {
     expect(got).toEqual(older);
     expect(got.detail).toBeUndefined();
   });
-  it('Activities: GET /app/api/v1/runs, a bare array, newest first', async () => {
+  it('Activities: GET /app/api/v1/runs?sport=all, a bare array, newest first', async () => {
     const list = [{ id: '12345678901', when: 'Wed 25 Nov · 06:30', typeLabel: 'Intervals', type: 'intervals', title: '6 × 800 m', totalKm: 10.2, duration: '57:04' }];
     reply(list);
-    await expect(runListSource()()).resolves.toEqual(list);
-    expect(last()).toMatchObject({ path: '/app/api/v1/runs', method: 'GET' });
+    await expect(activityListSource()()).resolves.toEqual(list);
+    expect(last()).toMatchObject({ path: '/app/api/v1/runs?sport=all', method: 'GET' });
   });
   it('Connections: GET /app/api/v1/connections, the ConnectionsVM as it comes', async () => {
     const vm = (CONNECTIONS as unknown as { cases: { android: unknown } }).cases.android;
@@ -299,7 +308,7 @@ describe('the Coach\'s lines', () => {
     for (const coach of [ask, undefined]) {
       reply({ id: '5002', detail: coach ? { ...detail, coach } : detail });
       const got = await runSource('5002', !!coach)();
-      expect(last().path).toBe(`/app/api/v1/runs/5002?detail=1${coach ? '&coach=1' : ''}`);
+      expect(last().path).toBe(`/app/api/v1/runs/5002?detail=1&strength=1${coach ? '&coach=1' : ''}`);
       expect(got.detail?.coach).toEqual(coach);
       expect(runNumbers(got)).toEqual(runNumbers({ id: '5002', detail } as RunResponse));
     }

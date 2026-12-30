@@ -5,8 +5,8 @@ name: Deploy hosted server
 # run `flyctl deploy` by hand — and a forgotten deploy looks exactly like a
 # change that did not work.
 #
-# Everything lives on main, hosted server included. Every push to main runs
-# the tests. Deploying is a deliberate step: run this workflow by hand
+# Everything lives on main, hosted server included. Every pull request that
+# touches the server, and every push to main, runs the tests. Deploying is a deliberate step: run this workflow by hand
 # (Actions -> Deploy hosted server -> Run workflow, on main), and only if the
 # tests pass is the image built and rolled out. A merge never reaches the
 # people using the connector without somebody choosing to ship it.
@@ -21,6 +21,19 @@ on:
     branches: [main]
     # Documentation and local-install scripts change often and cannot affect
     # what the server runs. Deploying for them would just add noise and risk.
+    paths:
+      - "garmin_mcp/**"
+      - "tests/**"
+      - "docs/share/**"
+      - "Dockerfile"
+      - "litestream.yml"
+      - "scripts/start.sh"
+      - "fly.toml"
+      - "requirements-hosted.txt"
+      - ".github/workflows/deploy-hosted.yml"
+  # Dec 29: until now the whole suite first ran after a merge, so a broken test was only found on main.
+  # The same paths as above.
+  pull_request:
     paths:
       - "garmin_mcp/**"
       - "tests/**"
@@ -52,6 +65,11 @@ env:
 jobs:
   test:
     name: Test
+    # On a pull request a failure still shows as a red Test check, but the run itself doesn't count as
+    # failed, so GitHub sends no failure email for work in progress. On main and in a deploy it does.
+    continue-on-error: ${{ github.event_name == 'pull_request' }}
+    permissions:
+      contents: read
     runs-on: ubuntu-24.04  # Nov 10: ubuntu-latest became 26.04, where Playwright has no Chromium yet
     steps:
       - uses: actions/checkout@v4
@@ -88,6 +106,11 @@ jobs:
       - name: Tracing
         run: python tests/tracing_test.py
 
+      # Dec 23: a stuck connection to Garmin is given up on in seconds and
+      # tried again, a write is never sent twice, and what a slow screen reports.
+      - name: Stuck Garmin requests
+        run: python tests/hung_request_test.py
+
       # Covers the tools themselves rather than the transport — including the
       # confirmation gate on delete_workout, which is now the most consequential
       # code path here: it is the only one that destroys anything.
@@ -119,6 +142,7 @@ jobs:
           python tests/push_test.py
           python tests/plan_checks_test.py
           python tests/gate_test.py
+          python tests/token_save_test.py
           python tests/cache_test.py
           python tests/today_first_load_test.py
           python tests/restart_test.py
@@ -130,11 +154,14 @@ jobs:
           python tests/match_test.py
           python tests/pwa_test.py
           python tests/tools_v2_test.py
+          python tests/session_change_test.py
+          python tests/exercise_names_test.py
           python tests/providers_test.py
           python tests/provider_connect_test.py
           python tests/intervals_test.py
           python tests/intervals_signup_test.py
           python tests/signup_analytics_test.py
+          python tests/provider_email_backfill_test.py
           python tests/intervals_calendar_test.py
           python tests/polar_test.py
           python tests/polar_signup_test.py
@@ -143,6 +170,9 @@ jobs:
           python tests/chat_pilot_test.py
           python tests/coach_review_test.py
           python tests/coach_several_test.py
+          python tests/coach_days_test.py
+          python tests/coach_direct_test.py
+          python tests/coach_pain_test.py
           python tests/coach_followups_test.py
           python scripts/coach_review_eval.py --check
           python tests/extended_test.py
@@ -172,18 +202,24 @@ jobs:
           # Dec 7: from week 5 of a plan the Block chart drew the first weeks empty. Run here because
           # it needs the same clock library; its athlete is the marketing screenshots' one.
           python tests/plan_block_early_weeks_test.py
+          # Dec 30: the next block, under its own plan code, is week 1 of its own block and not "Week 7 · Bridge".
+          python tests/plan_blocks_test.py
           # Dec 16: a plan changed part way through a week shows as the new plan, and a send create_plan
           # only asked about is an error, not done.
           python tests/plan_replace_test.py
+          python tests/plan_history_test.py
           python tests/support_test.py
           # Dec 14: supporter payments from Stripe's webhook (signature, idempotency, cancellation).
           python tests/stripe_webhook_test.py
+          # Dec 30: what AI assistants are told about a new block, and about not re-uploading one.
+          python tests/plan_guidance_test.py
           # Dec 21: Daash Pro on the in-app Coach (switches, the taste, the gate, Pro's webhook, deletion).
           python tests/pro_test.py
+          python tests/pro_pilot_test.py
 
-      # The welcome series (garmin_mcp/welcome.py): each email goes to the right people at the
-      # right time, once, and nothing goes with the flag off or in a dry run.
-      - name: Welcome series
+      # The welcome email (garmin_mcp/welcome.py): it goes to the right people at the right time, once,
+      # within the caps, and nothing goes with the flag off or in a dry run.
+      - name: Welcome email
         run: python tests/welcome_test.py
 
       # A person's language and the Korean Daash writes for them (garmin_mcp/language.py): stored,
@@ -230,6 +266,7 @@ jobs:
         run: |
           python tests/race_result_test.py
           python tests/run_detail_test.py
+          python tests/run_take_test.py
           python scripts/run_detail_fixtures.py --check
 
       # The phone app's API (/app/api/v1/*) against the demo account, its
@@ -238,22 +275,38 @@ jobs:
         run: |
           python tests/domain_test.py
           python scripts/domain_fixtures.py --check
+          python tests/purpose_test.py
+          python tests/goal_confidence_test.py
+          python tests/confidence_history_test.py
+          python tests/confidence_change_test.py
+          python tests/goal_confidence_v1_test.py
+          python tests/confidence_switch_test.py
           python tests/native_api_test.py
           python tests/native_week_extras_test.py
+          # Dec 29: Progress, one answer for both apps; the made-up runners its web and native tests draw are up to date.
+          python tests/progress_screen_test.py
+          python scripts/progress_fixture.py --check
+          python tests/strength_log_test.py
+          # The strength logger's exercise search is the list garminconnect ships.
+          python scripts/strength_catalogue.py --check
 
       # The plan card and the share page drawn in a real browser, the way a
       # chat draws them: a progress answer, an opened run's laps, sharing a run.
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Plan card
+      - name: Browser for the plan card
         # Only the headless browser, without --with-deps: on Oct 26 the apt
         # mirror took minutes per font package and held two deploys. GitHub's
         # Ubuntu image already has the libraries Chrome needs.
-        timeout-minutes: 8
+        timeout-minutes: 5
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install --only-shell chromium
+      - name: Plan card
+        # Normally about 6 minutes; a slow machine went past 8 with every check passing (Dec 23).
+        timeout-minutes: 15
+        run: |
           node tests/card_test.js
           node tests/card2_test.js
           node tests/app_ask_test.js
@@ -262,6 +315,15 @@ jobs:
           # Dec 18: the coach's take inside Today's Done today card and atop the run's page, the native app's words.
           node tests/app_run_take_test.js
           node tests/app_not100_test.js
+          node tests/app_purpose_test.js
+          # Dec 28: the strength logger, from Start to saved, offline, on two devices and signing out.
+          node tests/app_strength_test.js
+          node tests/app_confidence_test.js
+          node tests/app_pro_pilot_test.js
+          # Dec 29: Progress on the web, drawn from the server's own answers, and Crew as a page of You.
+          node tests/app_progress_test.js
+          node tests/app_plan_start_test.js
+          node tests/app_plan_races_test.js
           node tests/app_run_extra_test.js
           node tests/app_run_strides_test.js
           node tests/app_run_detail_test.js
@@ -414,9 +476,10 @@ jobs:
         # password sign-ins kept meeting Garmin's blocks and locks; phones
         # still get the password (see _signup_route). The listed address is
         # always official.
-        # WEEKLY_EMAIL=on sends the Monday email, from 2 Nov 2026.
+        # WEEKLY_EMAIL=on sent the Monday email, from 2 Nov 2026; off from Dec 29, for the welcome email
+        # (WELCOME_EMAILS_ENABLED, a Fly secret, off until launch). The code and the links already sent stay.
         # GARMIN_MCP_BUILDER=1 opens the app's plan builder to everyone, from 11 Nov 2026.
-        run: flyctl deploy --app "$FLY_APP" --remote-only --env GARMIN_MCP_SIGNUP=official --env GARMIN_OFFICIAL_SIGNUPS=paused --env WEEKLY_EMAIL=on --env GARMIN_MCP_BUILDER=1 --env GARMIN_MCP_VERSION=${{ github.sha }}
+        run: flyctl deploy --app "$FLY_APP" --remote-only --env GARMIN_MCP_SIGNUP=official --env GARMIN_OFFICIAL_SIGNUPS=paused --env WEEKLY_EMAIL=off --env GARMIN_MCP_BUILDER=1 --env GARMIN_MCP_VERSION=${{ github.sha }}
 
       # Dec 16: a deploy's boots died one after another and the reason had left Fly's short log
       # buffer before anyone looked. When the deploy step fails, keep what Fly still has: the

@@ -17,18 +17,18 @@ export type Provider = {
   reads: string;                 // "Activities, sleep, HRV"
   reconnectUrl: string | null;
   /**
-   * Typed placeholder (the restyle, N09): the watch and its last sync, as fields so the app
+   * The watch and its last sync, as fields so the app
    * never parses `status`. syncedAt is the device's local time, "2026-12-02T07:02" (no offset).
-   * Absent from today's server: the You watch card shows the provider's name and `status`.
+   * Absent when the server couldn't read it: the You watch card shows the provider's name and `status`.
    */
   sync?: { device?: string | null; syncedAt?: string | null } | null;
 };
-/** Typed placeholder: who is signed in. since is "YYYY-MM". Absent: You's header is hidden. */
+/** Who is signed in (sent since Dec 26). since is "YYYY-MM". Absent: You's header is hidden. */
 export type YouProfile = { name: string; since?: string | null };
-/** Typed placeholder: a chat assistant linked through the Daash connector; the name is the server's. */
+/** A chat assistant linked through the Daash connector; the name is the server's. */
 export type Assistant = { name: string; connected: boolean };
 /**
- * Typed placeholder: training settings as Garmin has them. zones are the five zones' lower
+ * Training settings as Garmin has them. zones are the five zones' lower
  * bounds in bpm; thresholdPace is seconds per km; thresholdUpdated an ISO date. Each absent
  * field reads "From Garmin" (or its row is hidden), never an invented number.
  */
@@ -39,6 +39,8 @@ export type TrainingSettings = {
    * ("Z1 to 138, Z2 to 153, ... bpm": Intervals.icu keeps each zone's top, not its bottom). */
   source?: string | null; zonesText?: string | null;
 };
+/** The leading plan's goal race while it's ahead. target is the server's words ("Sub 3:30", "3:29:00"). */
+export type GoalRace = { name: string; date: string; target?: string | null };
 export type MergeRow = {
   id: string; kept: string; hidden: string; keptProvider: string; hiddenProvider: string;
   date: string; title: string; gapSeconds: number; distancePct: number;
@@ -54,6 +56,10 @@ export type ConnectionsVM = {
   profile?: YouProfile | null;
   assistants?: Assistant[] | null;
   training?: TrainingSettings | null;
+  /** null: no goal race. Absent (an older server, or the plan couldn't be read): You has no Goal race row. */
+  goalRace?: GoalRace | null;
+  /** The plan builder is on for this account: with no goal race, Set one opens it. */
+  canBuild?: boolean;
 };
 
 /** The phone's health store has the phone's name for it. */
@@ -152,6 +158,10 @@ export function sinceWords(since: string | null | undefined, today: string): str
   if (!month) return null;
   return `On Daash since ${month}${m[1] === today.slice(0, 4) ? '' : ` ${m[1]}`}`;
 }
+
+/** What asking to change (or set) the goal race puts in the Coach's box: the web app's words. */
+export const goalQuestion = (goal: GoalRace | null): string =>
+  (goal ? 'I\'d like to change my goal race.' : 'Help me set a goal race and build a plan to it.');
 
 /** The avatar's letter: the name's first letter, upper case. */
 export function initial(name: string): string {

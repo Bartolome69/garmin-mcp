@@ -36,6 +36,43 @@ describe('Session detail, restyled', () => {
     expect(screen.getByTestId('type-intervals')).toBeTruthy();
   });
 
+  it('today\'s readiness shows on a session still to run, not on one that is done', async () => {
+    const readiness = { word: 'Take it easier', summary: 'Sleep was short.', garminScore: 41, decision: 'back_off', signals: [] } as never;
+    const s = findSession(PERSONA_PLAN, '2026-12-02-intervals')!;
+    const show = (done: boolean) => render(<ThemeProvider><SessionDetailView session={{ ...s, done }} basis={null} coach={false} step={0} onStep={jest.fn()}
+      readiness={readiness} actions={{ send: jest.fn(), move: jest.fn(), swap: jest.fn(), skip: jest.fn(), resend: jest.fn(), remove: jest.fn(), trouble: jest.fn() }} /></ThemeProvider>);
+    const { unmount } = await show(false);
+    expect(screen.getByTestId('session-readiness')).toHaveTextContent(/41.*Take it easier.*Sleep was short\./);
+    await unmount();
+    await show(true);
+    expect(screen.queryByTestId('session-readiness')).toBeNull();
+  });
+
+  it('what the run is for sits under the title, set as a run\'s verdict and take are, the same with the Coach on or off', async () => {
+    const s = findSession(PERSONA_PLAN, '2026-12-02-intervals')!;
+    const purpose = { kind: 'speed', head: 'Build speed and a more efficient stride.', text: 'Short, fast reps train your running economy.' };
+    const vm = { ...PERSONA_PLAN, weeks: PERSONA_PLAN.weeks.map((w) => ({ ...w, days: w.days.map((day) => ({ ...day,
+      sessions: day.sessions.map((x) => (x.id === s.id ? { ...x, detail: { ...x.detail!, purpose } } : x)) })) })) };
+    for (const coach of [false, true]) {
+      const { unmount } = await draw(s.id, { coach, vm });
+      expect(screen.getByTestId('purpose')).toBeTruthy();
+      expect(StyleSheet.flatten(screen.getByText(purpose.head).props.style).fontSize).toBe(scale.t20.fontSize);
+      expect(StyleSheet.flatten(screen.getByText(purpose.text).props.style).fontSize).toBe(scale.t15.fontSize);
+      await unmount();
+    }
+  });
+
+  it('an older server sends no purpose, and nothing is drawn for it', async () => {
+    const s = findSession(PERSONA_PLAN, '2026-12-02-intervals')!;
+    await render(
+      <ThemeProvider>
+        <SessionDetailView session={{ ...s, detail: { ...s.detail!, purpose: undefined } }} basis={PERSONA_PLAN.basis} coach={false} step={0} onStep={jest.fn()}
+          actions={{ send: jest.fn(), move: jest.fn(), swap: jest.fn(), skip: jest.fn(), resend: jest.fn(), remove: jest.fn(), trouble: jest.fn() }} />
+      </ThemeProvider>,
+    );
+    expect(screen.queryByTestId('purpose')).toBeNull();
+  });
+
   it('the structure is the shared workout bar, named by the session\'s parts', async () => {
     const s = findSession(PERSONA_PLAN, '2026-12-02-intervals')!;
     await draw('2026-12-02-intervals');

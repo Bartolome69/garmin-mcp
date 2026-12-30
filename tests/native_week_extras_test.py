@@ -57,7 +57,7 @@ def session(sid: int, n: int, name: str, kind: str, planned: float | None, statu
 GARMIN = {
     "weeks": [{
         "starts": MONDAY.isoformat(),
-        "planned_km": 30.0, "run_km": 38.6,
+        "planned_km": 30.0, "run_km": 30.6,
         "sessions": [
             session(1, 0, "Easy run", "easy", 8.0, "done", 8.1, 901),       # on target
             session(2, 2, "Tempo", "tempo", 10.0, "done", 12.4, 902),       # over
@@ -100,7 +100,63 @@ def next_after_sunday() -> None:
     check("with no session left in the plan, nothing is next", native._waiting(over, TODAY) == [])
 
 
+async def row_labels() -> None:
+    """Dec 26: what the web row says beside a done session's distance, and its two labels."""
+    done = session(1, 0, "Easy run", "easy", 10.0, "done", 10.1, 901) | {"actual_pace": "5:15 /km", "actual": "53m 02s"}
+    gym = session(2, 1, "Strength", "strength", None, "done", None, 902) | {"actual": "44m 42s", "planned_min": 27}
+    late = MONDAY + timedelta(days=1)
+    plan = native.Plan({"weeks": [{"starts": MONDAY.isoformat(), "sessions": [
+        done, gym, session(3, 2, "Threshold", "threshold", 9.0, "ahead") | {"workout_id": 77}, session(4, 3, "Threshold", "threshold", 9.0, "ahead") | {"workout_id": 77},
+        session(5, 4, "Shakeout", "easy", 4.0, "ahead") | {"optional": True}]}]}, None, "extras-test", late)
+    week = await native._week_view(plan, MONDAY, late, None, None, {})
+    s = [d["sessions"][0] for d in week["days"]]
+    check("a done run says its pace beside its km", s[0].get("donePace") == "5:15/km" and s[0]["plannedKm"] == 10.0, str(s[0]))
+    check("a done strength session says its time against the minutes planned",
+          s[1].get("doneTime") == "44m 42s" and s[1].get("plannedMinutes") == 27 and "donePace" not in s[1], str(s[1]))
+    check("a hard session on two days names the other day on each",
+          (s[2].get("alsoOn"), s[3].get("alsoOn")) == ("Thu 3", "Wed 2"), str((s[2].get("alsoOn"), s[3].get("alsoOn"))))
+    check("an optional session says so, and nothing else carries either label",
+          s[4].get("optional") is True and "alsoOn" not in s[4] and not any(k in x for x in s[:2] for k in ("optional", "alsoOn")), str(s[4]))
+
+
+async def done_other() -> None:
+    """Dec 28: Today says what was done today when it wasn't a run, as the web app's Today does."""
+    ride = {"date": day(6), "name": "Morning ride", "sport": "ride", "kind": "ride", "actual_km": 30.2, "actual": "1h 12m 05s", "activity_id": 910}
+    swim = session(7, 6, "Swim 1500", "swim", None, "done", None, 911) | {"sport": "swim", "kind": "swim", "actual_km": 1.5}
+    gym = session(8, 6, "Strength", "strength", None, "done", None, 912) | {"sport": "strength", "kind": "strength"}
+    listed = [{"activityId": 910, "startTimeLocal": "2026-12-06 07:40:00", "duration": 4325.4}]
+
+    async def said(sessions, extra=None, ran=False, fail=False):
+        async def read(start, end):
+            if fail:
+                raise RuntimeError("Garmin is away")
+            return listed
+        kept, native._activities = native._activities, read
+        try:
+            plan = native.Plan({"weeks": [{"starts": MONDAY.isoformat(), "sessions": sessions, "extra": extra}]}, None, "extras-test", TODAY)
+            return await native._done_today_other(plan, TODAY, ran)
+        finally:
+            native._activities = kept
+
+    got = await said([], [ride])
+    check("a ride that wasn't planned: its time, distance and how long", got == {"activityId": "910", "sport": "ride",
+          "title": "Morning ride", "time": "07:40", "summary": "30.2 km · 1:12:05"}, str(got))
+    got = await said([], [ride], fail=True)
+    check("with Garmin's list away, the plan's own figures", got and got["summary"] == "30.2 km · 1h 12m 05s" and "time" not in got, str(got))
+    got = await said([swim])
+    check("a planned swim, with no distance in km", got and got["sport"] == "swim" and "km" not in got.get("summary", ""), str(got))
+    got = await said([], [{**gym, "actual": "44m 33s"}])
+    check("a strength session that wasn't planned", got and got["sport"] == "strength" and got["summary"] == "44m 33s", str(got))
+    check("a planned strength session is the app's own to read", await said([gym]) is None)
+    check("a run today comes first", await said([], [ride], ran=True) is None
+          and await said([session(9, 6, "Easy run", "easy", 8.0, "done", 8.0, 913)], [ride]) is None)
+    check("an unplanned run is the week strip's", await said([], [{**ride, "sport": "run", "kind": "run"}]) is None)
+    check("nothing done today, or only yesterday: nothing", await said([]) is None and await said([], [{**ride, "date": day(5)}]) is None)
+
+
 async def main() -> int:
+    await done_other()
+    joined_session()
     plan = native.Plan(GARMIN, None, "extras-test", TODAY)
     # Garmin lists the extra run under Friday too (a late-night run): it must not become the missed session's run.
     ran = {MONDAY + timedelta(days=4): [{"activityId": 905}]}
@@ -132,7 +188,9 @@ async def main() -> int:
           "extras" not in days[day(0)])
 
     # Done sessions 8.1 + 12.4 + 4.8 (strength has none) plus the extra run's 5.3; the ride isn't running km.
-    check("the week's done km counts the extra run but not the ride", week["doneKm"] == 30.6, str(week.get("doneKm")))
+    check("the week's done km is Garmin's own total, whole, as the web's bar has it", week["doneKm"] == 31, str(week.get("doneKm")))
+    check("the hard count is the web's: the tempo, not the long run",
+          week["hard"] == {"done": 1, "planned": 1}, str(week.get("hard")))
     check("and the summary says the same total", " · 31 of " in week["summary"], week["summary"])
     # BAR-132: 30.6 km is 19.0 mi. Rounding the summary to 31 km first draws 19.3 mi, which is not
     # the sum of the runs the week already shows (8.1, 12.4, 4.8 and the extra 5.3).
@@ -148,9 +206,9 @@ async def main() -> int:
           and "19 of " in shown and "19.3" not in shown,
           f"{miles_week['summary']} → {shown}")
 
-    quiet = await native._week_view(native.Plan({"weeks": [{**GARMIN["weeks"][0], "extra": None}]}, None, "extras-test", TODAY),
+    quiet = await native._week_view(native.Plan({"weeks": [{**GARMIN["weeks"][0], "extra": None, "run_km": None}]}, None, "extras-test", TODAY),
                                     MONDAY, TODAY, None, None)
-    check("a week with no extras sends no doneKm: the app adds up its sessions as before", "doneKm" not in quiet)
+    check("a week with no extras and no total sends no doneKm: the app adds up its sessions as before", "doneKm" not in quiet)
 
     ahead = native.Plan({"weeks": [{"starts": (MONDAY + timedelta(weeks=1)).isoformat(),
                                     "sessions": [session(9, 8, "Easy run", "easy", 8.0, "ahead")]}]}, None, "extras-test", TODAY)
@@ -158,10 +216,69 @@ async def main() -> int:
     check("a session still ahead sends no outcome", native._outcome_fields(s) == {}, str(native._outcome_fields(s)))
 
     await moved_week()
+    await same_progress_as_web()
     next_after_sunday()
+    await row_labels()
 
     print("\nall checks passed" if not failures else f"\n{len(failures)} failed")
     return 1 if failures else 0
+
+
+def joined_session() -> None:
+    """A session saved as two recordings (Dec 24): the web's line, and what Change can take out of it."""
+    g = {**session(14, 3, "12km easy", "easy", 12, "done", 11.8), "activity_id": 9002, "completion": "done",
+         "match": {"activity_id": 9002, "reason": "same_day", "actual_km": 11.8, "planned_km": 12, "over_km": 10.1,
+                   "runs": [{"activity_id": 9002, "km": 10.1, "at": "06:33"}, {"activity_id": 9003, "km": 1.7, "at": "07:31"}]}}
+    out = native._match_fields({"garmin": g, "schedule_id": 14}, TODAY)
+    check("a session saved as two recordings says so, and Change can take the shorter one out",
+          out.get("matchLine") == "2 runs counted together" and out.get("matchAid") == "9002"
+          and out.get("matchParts") == [{"aid": "9003", "label": "Take out the 1.7 km run at 07:31"}], str(out))
+
+
+async def same_progress_as_web() -> None:
+    """Dec 26: the same week read "53 of 79 km · on course for 76" and "1 of 1 hard" on the web, "53.4 of 79 km" and
+    "1 of 2 hard" on native. The progress line is the web's own: done, planned, on course and hard."""
+    from garmin_mcp import app as app_routes, units
+
+    def easy(sid: int, n: int, planned: float, status: str, actual: float | None = None) -> dict:
+        return session(sid, n, "Easy run", "easy", planned, status, actual, 900 + sid)
+
+    today = MONDAY + timedelta(days=5)
+    week = {"starts": MONDAY.isoformat(), "current": True, "planned_km": 79.4, "run_km": 53.4, "sessions": [
+        easy(1, 1, 10, "done", 10.08), easy(2, 2, 12, "done", 12.65),
+        session(3, 3, "Threshold 3 x 3km", "threshold", 15.4, "done", 14.24, 903),
+        easy(4, 4, 7, "done", 8.4), easy(5, 5, 12, "done", 8.0),
+        session(6, 6, "Long run", "long", 23.0, "ahead"),
+        {**session(7, 6, "Strides", "intervals", 5.0, "ahead"), "optional": True}], "extra": []}
+
+    async def both(w: dict, on: date) -> tuple[dict, dict]:
+        web = app_routes._week_view({"weeks": [w]}, {w["starts"]: w}, None, MONDAY, on)
+        ours = await native._week_view(native.Plan({"weeks": [w], "this_week": {"planned": w["planned_km"]}}, None, "same-test", on),
+                                       MONDAY, on, None, None)
+        return web, ours
+
+    web, ours = await both(week, today)
+    check("this week says the web's done, on course and hard: 53, 76 and 1 of 1",
+          (ours["doneKm"], ours.get("headingKm"), ours["hard"]) == (web["done"], web.get("heading"), web["hard"])
+          == (53, 76, {"done": 1, "planned": 1}), str((ours["doneKm"], ours.get("headingKm"), ours["hard"], web.get("heading"))))
+    miles = units.use(True)
+    try:
+        web, ours = await both(week, today)
+    finally:
+        units.reset(miles)
+    check("and in miles, the same tenths", (ours["doneKm"], ours.get("headingKm")) == (web["done"], web["heading"]) == (53.4, 76.4),
+          str((ours["doneKm"], ours.get("headingKm"))))
+    web, ours = await both(week, today + timedelta(weeks=1))
+    check("a week gone by has no on course", "headingKm" not in ours and "heading" not in web, str(ours.get("headingKm")))
+    web, ours = await both({**week, "run_km": 56.4}, today)
+    check("nor does a week heading where the plan is", "headingKm" not in ours and "heading" not in web, str(ours.get("headingKm")))
+    part = native.Plan({"weeks": [week]}, None, "same-test", today)
+    part.sessions.append({**part.sessions[-1], "id": "s1", "source": "stored", "garmin": None, "done": False, "workout": {}})
+    check("while part of the week isn't on Garmin yet, no on course: it would leave that part out",
+          not any(native._on_course(part, w, MONDAY, today) for w in [week]))
+    calm = {**week, "sessions": [s for s in week["sessions"] if s["type"] != "threshold"]}
+    web, ours = await both(calm, today)
+    check("no hard session: null, so the app doesn't count its own", ours["hard"] is None and "hard" not in web, str(ours["hard"]))
 
 
 async def moved_week() -> None:
@@ -198,7 +315,7 @@ async def moved_week() -> None:
           str(week.get("pick")))
     check("the done count is the week's, wherever a session shows", week["summary"].endswith("3 of 4 done"), week["summary"])
     check("and a week with nothing matched sends no pick", "pick" not in await native._week_view(
-        native.Plan({"weeks": [{**GARMIN["weeks"][0], "extra": None}]}, None, "extras-test", TODAY), MONDAY, TODAY, None, None))
+        native.Plan({"weeks": [{**GARMIN["weeks"][0], "extra": None, "run_km": None}]}, None, "extras-test", TODAY), MONDAY, TODAY, None, None))
 
 
 if __name__ == "__main__":

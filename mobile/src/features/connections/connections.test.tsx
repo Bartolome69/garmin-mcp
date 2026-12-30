@@ -7,6 +7,7 @@ import { Platform, StyleSheet } from 'react-native';
 
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors } from '../../theme/calm';
+import { AssistantsSection, TrainingRows } from './YouView';
 import { ConnectionsView, PriorityView, SeeSheet, TroubleSheet, YouView, type ConnectionsActions } from './ConnectionsView';
 import {
   badgeWords, initial, mergeRows, needsReconnect, paceWords, prioritySummary, sinceWords, sourceName, syncedWords, watchProvider, withChanges, youSummary, zonesWords,
@@ -204,7 +205,7 @@ describe(`You on ${os}`, () => {
     training: { units: 'km', weekStarts: 'Monday', zones: [100, 120, 140, 155, 170], thresholdPace: 245, thresholdUpdated: '2026-11-15' },
   };
 
-  it('the runner, their watch with its last sync and Refresh, assistants and Training', async () => {
+  it('the runner and their watch with its last sync and Refresh; assistants and Training are pages of their own', async () => {
     const refresh = jest.fn();
     const { toJSON } = await render(<ThemeProvider><YouView vm={FULL} brand today={TODAY} actions={{ connections: jest.fn(), reconnect: jest.fn(), refresh }} /></ThemeProvider>);
     expect(screen.getByLabelText('robin. On Daash since Aug')).toBeTruthy();
@@ -215,13 +216,17 @@ describe(`You on ${os}`, () => {
     expect(watch.getByText('Workouts go to your watch. Runs, sleep and readiness come back from Garmin.')).toBeTruthy();
     await fireEvent.press(watch.getByTestId('button-Refresh'));
     expect(refresh).toHaveBeenCalled();
+    // Refresh is a secondary: You has no fill when nothing needs a reconnect.
+    expect(primaryFills(toJSON(), 'dark')).toBe(0);
+    expect(screen.queryByTestId('you-assistants')).toBeNull();
+    expect(screen.queryByTestId('you-training')).toBeNull();
+    await render(<ThemeProvider><AssistantsSection vm={FULL} /><TrainingRows training={FULL.training} today={TODAY} /></ThemeProvider>);
     expect(screen.getByLabelText('Chat assistant, Connected')).toBeTruthy();
     expect(screen.getByLabelText('Other assistant, Not connected')).toBeTruthy();
     expect(screen.getByLabelText('Heart rate zones, From Garmin, Z1 100, Z2 120, Z3 140, Z4 155, Z5 170 bpm')).toBeTruthy();
     expect(screen.getByLabelText('Threshold pace, 4:05 /km, From Garmin, updated Sun 15 Nov')).toBeTruthy();
-    expect(screen.getByLabelText('Goal race, Set when you make a plan')).toBeTruthy();
-    // Refresh is a secondary: You has no fill when nothing needs a reconnect.
-    expect(primaryFills(toJSON(), 'dark')).toBe(0);
+    // The goal race is on You itself (Dec 26), not among the settings read from Garmin.
+    expect(screen.queryByText('Goal race')).toBeNull();
   });
 
   it('a server that sends none of it: no header block, no assistants, "From Garmin" and never a number', async () => {
@@ -237,9 +242,28 @@ describe(`You on ${os}`, () => {
     expect(watch.getByText('Garmin')).toBeTruthy();
     expect(watch.getByText('Connected to Garmin · Forerunner 965 · synced 07:02')).toBeTruthy();
     expect(watch.queryByTestId('button-Refresh')).toBeNull();
+    await render(<ThemeProvider><AssistantsSection vm={bare} /><TrainingRows training={bare.training} today={TODAY} /></ThemeProvider>);
+    expect(screen.queryByText(/Assistants/i)).toBeNull();
     expect(screen.getByLabelText('Heart rate zones, From Garmin')).toBeTruthy();
     expect(screen.getByLabelText('Threshold pace, From Garmin')).toBeTruthy();
     expect(screen.queryByText(/bpm/)).toBeNull();
+  });
+
+  it('the goal race with its day and target and a way to change it; Set one with none; no row when the server says nothing', async () => {
+    const goal = jest.fn();
+    const at = (goalRace?: ConnectionsVM['goalRace']) => (
+      <ThemeProvider><YouView vm={{ ...FULL, goalRace }} brand today={TODAY} actions={{ connections: jest.fn(), reconnect: jest.fn(), goal }} /></ThemeProvider>
+    );
+    const { rerender } = await render(at({ name: 'Spring Half', date: '2027-03-14', target: '1:35:00' }));
+    await fireEvent.press(screen.getByLabelText('Spring Half, Change, Sun 14 Mar · Target 1:35:00'));
+    expect(goal).toHaveBeenCalledTimes(1);
+    await rerender(at({ name: 'Spring Half', date: '2027-03-14' }));
+    expect(screen.getByLabelText('Spring Half, Change, Sun 14 Mar')).toBeTruthy();
+    await rerender(at(null));
+    await fireEvent.press(screen.getByLabelText('No goal race, Set one'));
+    expect(goal).toHaveBeenCalledTimes(2);
+    await rerender(at(undefined));
+    expect(screen.queryByTestId('row-goal')).toBeNull();
   });
 
   it('no Crew, no chat-assistant brand names: assistant names come from the server only', async () => {

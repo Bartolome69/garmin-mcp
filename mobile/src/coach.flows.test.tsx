@@ -20,7 +20,6 @@ import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-rout
 import type { ReactNode } from 'react';
 
 import TabsLayout from './app/(tabs)/_layout';
-import CoachClear from './app/(tabs)/coach/clear';
 import CoachFilter from './app/(tabs)/coach/filter';
 import CoachIndex from './app/(tabs)/coach/index';
 import CoachLayout from './app/(tabs)/coach/_layout';
@@ -46,6 +45,7 @@ import { NotSignedIn } from './api/client';
 import { numbersIn, numbersOfPayload } from './domain/replyGuard';
 import type { CoachApi } from './features/coach/api';
 import { STOPPED } from './features/coach/CoachProvider';
+import { onPlanChanged } from './data/planChanged';
 import { localToday } from './data/today';
 import { coachWorkout, FakeCoach, readinessChoice, travelWords } from './features/coach/fake';
 import { efforts } from './domain/paces';
@@ -96,7 +96,7 @@ function app(coach: CoachApi, garmin = new FakeGarmin(), flags: Flags = ON) {
     '(tabs)/plan/_layout': PlanLayout, '(tabs)/plan/index': PlanIndex, '(tabs)/plan/builder': PlanBuilder,
     '(tabs)/plan/run/[id]': PlanRun, '(tabs)/plan/session/[id]': PlanSession,
     '(tabs)/coach/_layout': CoachLayout, '(tabs)/coach/index': CoachIndex, '(tabs)/coach/menu': CoachMenu,
-    '(tabs)/coach/filter': CoachFilter, '(tabs)/coach/clear': CoachClear, '(tabs)/coach/why': CoachWhy,
+    '(tabs)/coach/filter': CoachFilter, '(tabs)/coach/why': CoachWhy,
     '(tabs)/coach/new-week': CoachNewWeek,
     '(tabs)/you/_layout': YouLayout, '(tabs)/you/index': YouIndex, '(tabs)/you/memory': YouMemory,
     '(tabs)/you/memory-edit': YouMemoryEdit, '(tabs)/you/memory-clear': YouMemoryClear,
@@ -391,15 +391,15 @@ describe('5. No message limit', () => {
     expect(screen.queryByTestId('coach-limit')).toBeNull();
     expect(screen.queryByText(/limit|Plus/i)).toBeNull();
   });
-  it('a web thread with no times (the pilot’s) folds into Earlier', async () => {
+  it('a web thread with no times (the pilot’s) sits under Earlier, all of it', async () => {
     const web: ServerMessage[] = Array.from({ length: 12 }, (_, i) => [
       { id: 2 * i + 1, role: 'user', text: `Web question ${i + 1}`, status: 'sent' },
       { id: 2 * i + 2, role: 'assistant', text: `Web answer ${i + 1}`, status: 'done' },
     ]).flat();
     await openCoach(new FakeCoach({ messages: web }));
-    expect(await screen.findByTestId('coach-earlier')).toHaveTextContent(/Earlier · 24 messages/);
+    expect(await screen.findByTestId('question-1')).toBeTruthy();
+    expect(screen.getByTestId('coach-day')).toHaveTextContent('Earlier');
     expect(screen.queryByTestId('coach-remaining')).toBeNull();
-    expect(screen.queryByTestId('question-1')).toBeNull();
   });
 });
 
@@ -455,6 +455,32 @@ describe('7. A reply that fails part way', () => {
   });
 });
 
+describe('3b. A quick reschedule', () => {
+  it('is made as the reply comes, without the watch confirm, and Undo puts it back; a refused Undo stays offered', async () => {
+    const fake = new FakeCoach();
+    const changed = jest.fn();
+    const off = onPlanChanged(changed);
+    await openCoach(fake);
+    await ask('Swap Tuesday and Thursday');
+    const undo = await screen.findByTestId(/^made-undo-/);
+    expect(screen.getByTestId(/^made-text-/)).toHaveTextContent(/Moved “Tempo” from Tuesday to Thursday/);
+    expect(screen.queryByTestId('button-Review the change')).toBeNull();
+    expect(changed).toHaveBeenCalledTimes(1);
+    fake.undoFails = true;
+    await fireEvent.press(undo);
+    await waitFor(() => expect(fake.decisions).toHaveLength(1));
+    expect(await screen.findByTestId(/^made-undo-/)).toBeTruthy();
+    expect(changed).toHaveBeenCalledTimes(1);
+    fake.undoFails = false;
+    await fireEvent.press(screen.getByTestId(/^made-undo-/));
+    await waitFor(() => expect(screen.getByTestId(/^made-status-/)).toHaveTextContent('Undone'));
+    expect(fake.decisions.map((d) => d[1])).toEqual(['undo', 'undo']);
+    expect(screen.queryByTestId(/^made-undo-/)).toBeNull();
+    expect(changed).toHaveBeenCalledTimes(2);
+    off();
+  });
+});
+
 describe('7b. Signed out', () => {
   it('a send that finds the sign-in gone says so with Sign in; no Send again, sending off', async () => {
     const fake = new FakeCoach({ messages: [
@@ -462,7 +488,7 @@ describe('7b. Signed out', () => {
       { id: 2, role: 'assistant', text: 'This week you’ve run 28 of 54 km planned.', status: 'done', at: nowS() },
     ] });
     const api: CoachApi = { thread: () => fake.thread(), decide: (i, d) => fake.decide(i, d), feedback: (i, v) => fake.feedback(i, v),
-      clear: () => fake.clear(), send: async () => { throw new NotSignedIn(); } };
+      send: async () => { throw new NotSignedIn(); } };
     await openCoach(api);
     await screen.findByTestId('question-1');
     await ask('And the tempo?');
@@ -518,30 +544,13 @@ describe('9. The ⋯ menu', () => {
     expect(screen.queryByTestId('question-3')).toBeNull();
     await fireEvent.press(screen.getByTestId('button-Show all'));
 
+    // One running conversation (Dec 26): the menu doesn't offer to clear it.
     await fireEvent.press(screen.getByTestId('coach-more'));
-    await fireEvent.press(await screen.findByTestId('menu-clear'));
-    await fireEvent.press(await screen.findByTestId('button-Keep it'));
-    expect(screen.getByTestId('question-1')).toBeTruthy();
-    expect(fake.cleared).toBe(0);
-    await fireEvent.press(screen.getByTestId('coach-more'));
-    await fireEvent.press(await screen.findByTestId('menu-clear'));
-    await fireEvent.press(await screen.findByTestId('button-Clear conversation'));
-    expect(await screen.findByTestId('coach-empty')).toBeTruthy();
-    expect(fake.cleared).toBe(1);
+    expect(within(await screen.findByTestId('coach-menu')).queryByText(/clear/i)).toBeNull();
+    await fireEvent.press(within(screen.getByTestId('coach-menu')).getByTestId('button-Close'));
     await act(async () => { router.push('/you/memory'); });
     expect(within(await screen.findByTestId('memory-list')).getByText('No runs on Fridays')).toBeTruthy();
     expect(fake.known).toHaveLength(5);
-  });
-  it('a clear the server couldn’t make keeps the thread and says so', async () => {
-    const fake = new FakeCoach({ messages: thread, clearFails: true });
-    await openCoach(fake);
-    await fireEvent.press(await screen.findByTestId('coach-more'));
-    await fireEvent.press(await screen.findByTestId('menu-clear'));
-    await fireEvent.press(await screen.findByTestId('button-Clear conversation'));
-    expect(await screen.findByTestId('coach-clear-error')).toHaveTextContent(/Couldn’t clear the conversation\. It’s still here\. Try again in a moment\./);
-    await fireEvent.press(screen.getByTestId('button-Keep it'));
-    expect(await screen.findByTestId('question-1')).toBeTruthy();
-    expect(fake.messages).toHaveLength(4);
   });
 });
 
@@ -676,7 +685,7 @@ describe('13. The Coach tab shows only the server’s numbers', () => {
     fake.messages.map((m) => [m.context, m.proposal, m.request]),
   ]);
   const recording = (fake: FakeCoach, events: CoachEvent[]): CoachApi => ({
-    thread: () => fake.thread(), decide: (i, d) => fake.decide(i, d), feedback: (i, v) => fake.feedback(i, v), clear: () => fake.clear(),
+    thread: () => fake.thread(), decide: (i, d) => fake.decide(i, d), feedback: (i, v) => fake.feedback(i, v),
     send: (b, on) => fake.send(b, (e) => { events.push(e); on(e); }),
   });
 
@@ -752,6 +761,19 @@ describe('14. Measuring and feedback (Dec 4)', () => {
     await fireEvent.press(await screen.findByTestId('why-too_generic'));
     await fireEvent.press(screen.getByTestId('why-send'));
     expect(fake.reasons).toEqual([[fake.feedbacks[0][0], { reason: 'too_generic' }]]);
+  });
+  it('words meant for the coach go to it as a message, and not as feedback (Dec 23)', async () => {
+    const fake = new FakeCoach();
+    await openCoach(fake);
+    await ask('How’s my week?');
+    await fireEvent.press(within(lastReply()).getByTestId('thumb-down'));
+    const sheet = within(await screen.findByTestId('why-sheet'));
+    expect(sheet.queryByTestId('why-ask')).toBeNull();
+    await fireEvent.changeText(sheet.getByTestId('why-note'), ' Move my tempo to Wednesday ');
+    await fireEvent.press(sheet.getByTestId('why-ask'));
+    expect(await screen.findByText('Move my tempo to Wednesday')).toBeTruthy();
+    expect(screen.queryByTestId('why-sheet')).toBeNull();
+    expect(fake.reasons).toEqual([]);
   });
   it('words alone are enough too, and go as the note', async () => {
     const fake = new FakeCoach();

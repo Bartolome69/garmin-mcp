@@ -23,6 +23,7 @@ import { ONBOARDED_KEY } from '../features/onboarding/OnboardingProvider';
 import { kv } from '../db/kv';
 import type { Db } from '../db/types';
 import { FlagsProvider, type CoachChoiceStore, type FlagsFetcher, type FlagsStore } from '../flags/FlagsProvider';
+import { StrengthProvider } from '../features/strength/StrengthProvider';
 import { Not100Provider, Not100Toast } from '../features/today/Not100Provider';
 import { WatchToast } from '../features/watch/WatchToast';
 import { WatchProvider } from '../features/watch/WatchProvider';
@@ -100,7 +101,10 @@ export default function RootLayout() {
               <WatchProvider>
                 {/* Not feeling 100%'s change, toast and Retry: over Today and Plan alike (a session's screen opens it too). */}
                 <Not100Provider>
-                  <Root />
+                  {/* The strength workout in progress and the saved ones: they outlive the screen they are on. */}
+                  <StrengthProvider>
+                    <Root />
+                  </StrengthProvider>
                 </Not100Provider>
               </WatchProvider>
             </FlagsProvider>
@@ -140,6 +144,10 @@ function Root() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="build" options={{ gestureEnabled: false }} />
+        {/* The strength workout, over the tabs: closing it leaves it running (features/strength). */}
+        <Stack.Screen name="strength" options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom', gestureEnabled: false }} />
+        <Stack.Screen name="discard-workout" options={{ presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }} />
         {/* The watch confirm, over whichever tab asked: a sheet with a grabber. */}
         <Stack.Screen name="watch/confirm" options={{
           presentation: 'formSheet', sheetGrabberVisible: true, sheetAllowedDetents: 'fitToContents',

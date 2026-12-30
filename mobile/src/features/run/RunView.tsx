@@ -4,13 +4,14 @@
 // and, with the Coach on, the take as its second line (the one thing the run showed and what it means, the
 // same words Today's Done today card shows: today/coachNote.ts), then "How did that feel?" and the one primary,
 // "Ask the coach", where a runner who wants more goes. Everything under that is numbers: the stats card
-// with the rep plan (and, for an easy run, its recent easy runs), "Planned and run" for a structured session
-// (the rep bars against the target band and the step table), "Last time" (the same kind of session before,
+// with the rep plan, "Planned and run" (the rep bars
+// against the target band, or a run without reps km by km with its heart rate, and the step table; "Km by km" alone
+// for a run with no plan), "Last time" (the same kind of session before,
 // as a table), the splits (closed). Share is the small icon in the header (RunScreen). Every word and number
 // is the server's (model.ts). A section whose data the server left out is not drawn, and a value the run
 // lacks is "—".
 import { useEffect, useRef } from 'react';
-import { ScrollView, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
 import { track } from '../../analytics/analytics';
 import { layout } from '../../theme/calm';
@@ -21,11 +22,12 @@ import { Icon } from '../../ui/Icon';
 import { READABLE } from '../../ui/Screen';
 import { SectionLabel } from '../../ui/SectionLabel';
 import { TypeTag } from '../../ui/session/TypeTag';
-import { Status, type StatusTone } from '../../ui/Status';
+import { Status, wordsOf, type StatusPart, type StatusTone } from '../../ui/Status';
 import { Text } from '../../ui/Text';
 import { RaceCards } from './RaceCards';
 import { shown } from './format';
 import { CompareCard } from './Insights';
+import { KmChart, kmsOf } from './KmChart';
 import { chipType, runStatus, type RunDetail, type RunResponse, type Stat } from './model';
 import { PlannedChart } from './PlannedChart';
 import { Splits } from './Splits';
@@ -47,18 +49,39 @@ const WRAP_AT = 1.5;
 
 /** The status line (Dec 19): how the run went against its targets and what it counts for, as one line with
  * one dot ("On target · Counts as done"). An easy run run harder than planned takes the amber word. A run
- * with no status and no check (part of a session, not on the plan) is a plain muted line. */
-function statusLine(d: RunDetail): { tone: StatusTone | null; word: string } | null {
+ * with no status and no check (part of a session, not on the plan) is a plain muted line. A run well short of
+ * its session says so between the two, in amber, and what was on target (Dec 26): "Heart rate on target · 8 of
+ * 12 km · Counts as done". */
+function statusLine(d: RunDetail): { tone: StatusTone | null; parts: StatusPart[] } | null {
   const status = runStatus(d);
   const easy = d.view === 'easy' && d.easy_check ? { tone: 'warn' as const, word: d.easy_check.head } : null;
   const head = d.effect?.head ?? null;
   const lead = status ?? easy;
-  if (lead) return { tone: lead.tone, word: [lead.word, head].filter(Boolean).join(' · ') };
+  const short = d.effect?.short;
+  const rest: StatusPart[] = [...(short ? [{ text: short.text, tone: 'warn' as const }] : []), ...(head ? [{ text: head }] : [])];
+  if (lead) return { tone: lead.tone, parts: [{ text: (lead.tone === 'good' && short?.on) || lead.word }, ...rest] };
   if (!head) return null;
-  return { tone: head === 'Counts as done' ? 'good' : null, word: head };
+  return { tone: head === 'Counts as done' ? 'good' : null, parts: rest };
 }
 
-function Header({ d, take }: { d: RunDetail; take: string | null }) {
+/** A session saved as several runs: "2 runs counted together", then each of the others, opening its own screen. */
+function Outing({ outing, onOpen }: { outing: NonNullable<RunDetail['outing']>; onOpen?: (id: string) => void }) {
+  return (
+    <View testID="outing" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 }}>
+      <Text variant="t12" tone="muted">{outing.text}</Text>
+      {outing.runs.map((r) => (
+        <Pressable key={r.activity_id} testID={`outing-${r.activity_id}`} disabled={!onOpen} accessibilityRole="button" accessibilityLabel={r.text}
+          accessibilityHint="Opens this run" onPress={() => onOpen?.(r.activity_id)}
+          style={({ pressed }) => ({ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 2, opacity: pressed ? 0.6 : 1 })}>
+          <Text variant="t12" weight="semibold" numeric>{r.text}</Text>
+          {onOpen ? <Icon name="chevronRight" size={14} tone="muted" /> : null}
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+function Header({ d, take, onOpen }: { d: RunDetail; take: string | null; onOpen?: (id: string) => void }) {
   const line = statusLine(d);
   return (
     <View style={{ gap: 16 }}>
@@ -69,10 +92,11 @@ function Header({ d, take }: { d: RunDetail; take: string | null }) {
         </View>
         <Text variant="t28" accessibilityRole="header">{d.name}</Text>
         {d.planned_line ? <Text variant="t12" tone="muted">{d.planned_line}</Text> : null}
+        {d.outing?.runs.length ? <Outing outing={d.outing} onOpen={onOpen} /> : null}
       </View>
       <View style={{ gap: 4 }}>
-        {line?.tone ? <Status testID="run-status" tone={line.tone} word={line.word} />
-          : line ? <Text testID="run-status" variant="t12" weight="semibold" tone="muted">{line.word}</Text> : null}
+        {line?.tone ? <Status testID="run-status" tone={line.tone} word={wordsOf(line.parts)} parts={line.parts} />
+          : line ? <Text testID="run-status" variant="t12" weight="semibold" tone="muted">{wordsOf(line.parts)}</Text> : null}
         <Text testID="verdict" variant="t20" numeric>{d.verdict}</Text>
         {take ? (
           <View testID="coach-line" style={{ marginTop: 4 }}>
@@ -106,18 +130,18 @@ export function StatRow({ stats, plans = true }: { stats: Stat[]; plans?: boolea
 const repPlan = (d: RunDetail): string | null =>
   d.chart?.band?.kind === 'pace' && d.chart.band.text ? `${d.chart.band.text} ${d.pace_unit ?? '/km'}` : null;
 
-function Detail({ d, coach, onAsk, feel }: { d: RunDetail; coach: boolean; onAsk: () => void; feel?: FeelProps | null }) {
+function Detail({ d, coach, onAsk, feel, onOpen }: { d: RunDetail; coach: boolean; onAsk: () => void; feel?: FeelProps | null; onOpen?: (id: string) => void }) {
   const view = d.view ?? (d.planned_and_run ? 'steps' : 'plain');
   const chart = d.chart?.mode === 'steps' && (d.chart.parts?.length ?? 0) >= 2 ? d.chart : null;
-  const rows = view === 'steps' && d.planned_and_run?.length ? d.planned_and_run : null;
+  // A run without reps is drawn km by km, with where its plan ended (Dec 25, as on the web).
+  const kms = kmsOf(d.chart).length ? d.chart! : null;
+  const rows = view !== 'plain' && d.planned_and_run?.length ? d.planned_and_run : null;
+  const miles = d.unit === 'mi';
   const plan = repPlan(d);
   const take = coach ? afterText(d) : null;
-  // The easy run against the runner's recent easy runs, as numbers: the server's line without its first
-  // sentence ("Today's 8 km: 5:20 at 137 bpm."), which the stats above already show. Its headline is the take's.
-  const trend = view === 'easy' && d.easy_trend?.text ? d.easy_trend.text.replace(/^Today['’]s[^.]*\.\s*/, '') || null : null;
   return (
     <>
-      <Header d={d} take={take} />
+      <Header d={d} take={take} onOpen={onOpen} />
       {coach ? (
         // "How did that feel?" and the screen's one primary, under the take.
         <View testID="run-coach" style={{ gap: 12 }}>
@@ -127,13 +151,12 @@ function Detail({ d, coach, onAsk, feel }: { d: RunDetail; coach: boolean; onAsk
           </View>
         </View>
       ) : null}
-      {d.stats.length || d.credit || trend ? (
+      {d.stats.length || d.credit ? (
         <Card testID="stats-card">
           {d.stats.length ? <StatRow stats={d.stats} plans={!plan} /> : null}
-          {plan || d.credit || trend ? (
+          {plan || d.credit ? (
             <View style={{ gap: 2 }}>
               {plan ? <Text testID="rep-plan" variant="t12" tone="muted" numeric>{`Rep plan ${plan}`}</Text> : null}
-              {trend ? <Text testID="easy-trend" variant="t12" tone="muted" numeric>{trend}</Text> : null}
               {d.credit ? <Text testID="credit" variant="t12" tone="muted">{d.credit}</Text> : null}
             </View>
           ) : null}
@@ -143,10 +166,16 @@ function Detail({ d, coach, onAsk, feel }: { d: RunDetail; coach: boolean; onAsk
       {rows ? (
         <Card testID="planned-and-run">
           <SectionLabel right={plan ? <Text variant="t12" tone="muted" numeric>{`target ${plan}`}</Text> : undefined}>Planned and run</SectionLabel>
-          {chart ? <PlannedChart chart={chart} /> : null}
-          <StepTable d={d} rows={rows} />
+          {chart ? <PlannedChart chart={chart} /> : kms ? <KmChart chart={kms} colour={d.colour} miles={miles} /> : null}
+          <StepTable d={d} rows={rows} onOpen={onOpen} />
         </Card>
-      ) : d.alignment?.note ? <Text testID="alignment-note" variant="t12" tone="muted">{d.alignment.note}</Text> : null}
+      ) : kms ? (
+        <Card testID="km-by-km">
+          <SectionLabel>{miles ? 'Mile by mile' : 'Km by km'}</SectionLabel>
+          <KmChart chart={kms} colour={d.colour} miles={miles} />
+        </Card>
+      ) : null}
+      {!rows && d.alignment?.note ? <Text testID="alignment-note" variant="t12" tone="muted">{d.alignment.note}</Text> : null}
       <CompareCard compare={d.compare} unit={d.pace_unit ?? '/km'} />
       {d.splits?.length ? <Splits d={d} rows={d.splits} /> : null}
     </>
@@ -174,8 +203,10 @@ function Older({ res }: { res: RunResponse }) {
 }
 
 /** `coach`: the Coach is on (the screen decides; with it off nothing of the Coach's is drawn). */
-export function RunView({ res, coach, onAsk, onScrolled, feel = null }: {
+export function RunView({ res, coach, onAsk, onScrolled, onOpen, feel = null }: {
   res: RunResponse; coach: boolean; onAsk: () => void;
+  /** Opens another run the session was saved as (its cool-down on its own). */
+  onOpen?: (id: string) => void;
   feel?: FeelProps | null;
   /** Whether the content has scrolled under the header (the screen draws the header's edge then: RunScreen). */
   onScrolled?: (scrolled: boolean) => void;
@@ -196,7 +227,7 @@ export function RunView({ res, coach, onAsk, onScrolled, feel = null }: {
     <ScrollView testID="run" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
       onScroll={onScrolled ? onScroll : undefined} scrollEventThrottle={onScrolled ? 32 : undefined}
       contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: 4, paddingBottom: 24, gap: layout.cardGap }}>
-      {res.detail ? <Detail d={res.detail} coach={coach} onAsk={onAsk} feel={feel} /> : <Older res={res} />}
+      {res.detail ? <Detail d={res.detail} coach={coach} onAsk={onAsk} feel={feel} onOpen={onOpen} /> : <Older res={res} />}
     </ScrollView>
   );
 }

@@ -24,8 +24,10 @@ How it fits what's already here:
   descriptions and argument schemas, so there is no second Garmin client and
   no second plan model. MCP behaviour for ChatGPT, Claude and the rest is
   untouched: nothing here is registered as a tool.
-- Writes never run while the model is answering. A write the model asks for
-  is stored as a proposed change (a chat_messages row, status pending) and
+- Writes never run while the model is answering, but for one (Dec 22): a move or
+  swap inside one week that the runner asked for is made at once, with an Undo on
+  its card (coach_direct.py has the rules, Turn._make_now runs it). Any other write
+  the model asks for is stored as a proposed change (a chat_messages row, status pending) and
   shown as a card; only POST /app/api/chat/action with Confirm runs that exact
   stored call, once, with no model involved. Decline cancels it.
 - Memory: the reply streams to the phone as it's written, the conversation
@@ -50,7 +52,7 @@ import time
 import traceback
 import uuid
 from datetime import date, datetime, timedelta
-from typing import Any, AsyncIterator, Mapping
+from typing import Any, AsyncIterator, Iterable, Mapping, Sequence
 from zoneinfo import ZoneInfo
 
 from starlette.requests import Request
@@ -58,8 +60,8 @@ from starlette.responses import Response, StreamingResponse
 
 from . import app as app_routes
 from . import clock
-from . import coach_followups, coach_memory, coach_offers, coach_review, coach_scope, coach_several, coach_topics, coach_week, crews
-from . import pro, reply_guard, run_feel
+from . import coach_days, coach_direct, coach_followups, coach_memory, coach_offers, coach_pain, coach_repeats, coach_review, coach_scope, coach_several, coach_topics, coach_week, crews
+from . import exercise_names, pro, reply_guard, run_feel
 from . import server as server_mod
 from . import share as share_mod
 from . import store
@@ -68,6 +70,7 @@ from .domain import coach_guard, plan_frame
 from .domain import workout as workout_rules
 from .formatting import drop_empty, parse_date
 from .server import mcp
+from .workouts import WorkoutError, build_strength_workout
 
 try:  # mcp >= 2.2 ships httpx2; older installs have httpx (as google_oauth.py does)
     import httpx2 as httpx
@@ -143,10 +146,11 @@ def env() -> dict[str, Any]:
         "daily_cap": _int("CHAT_DAILY_MESSAGE_CAP", 30),
         # Replies being written at once, across everyone: past it a send is turned away, not queued.
         "max_turns": max(1, _int("CHAT_MAX_CONCURRENT_TURNS", 24)),
-        "context_messages": _int("CHAT_CONTEXT_MESSAGES", 20),
-        # How far back the model reads the conversation (Dec 8): last month's chat about last month's plan
-        # misleads more than it helps. All of it stays in the app; what lasts is in Coach memory.
-        "context_days": _int("CHAT_CONTEXT_DAYS", 7),
+        # How far back the model reads the conversation: one running chat, so it should know what was said in it
+        # (Dec 26; 20 messages and 7 days before that). Not further: last season's chat about last season's plan
+        # misleads more than it helps (Dec 8), and what lasts is in Coach memory. Every message has its day on it.
+        "context_messages": _int("CHAT_CONTEXT_MESSAGES", 60),
+        "context_days": _int("CHAT_CONTEXT_DAYS", 30),
         "max_tool_calls": _int("CHAT_MAX_TOOL_CALLS", 8),
         # Per model call, the model's thinking included (Dec 8): at 1,024 a third of replies ran out, often
         # before a word of the answer, and showed only "(cut off)".
@@ -156,7 +160,11 @@ def env() -> dict[str, Any]:
         "turn_timeout": _int("CHAT_TURN_TIMEOUT_S", 90),
         "tool_timeout": _int("CHAT_TOOL_TIMEOUT_S", 25),
         "write_timeout": _int("CHAT_WRITE_TIMEOUT_S", 120),
+        # A quick reschedule goes straight through with an Undo (coach_direct.py); 0 puts every change back on a card.
+        "direct_moves": os.environ.get("CHAT_DIRECT_MOVES", "1").strip().lower() not in OFF_WORDS,
         "tool_result_chars": _int("CHAT_TOOL_RESULT_CHARS", 6000),
+        # The plan's own (Dec 29): a 12-week block and the next one, a line a session.
+        "plan_result_chars": _int("CHAT_PLAN_RESULT_CHARS", 9000),
         "price_in": _float("CHAT_PRICE_INPUT_PER_M", price_in),
         "price_out": _float("CHAT_PRICE_OUTPUT_PER_M", price_out),
     }
@@ -258,10 +266,15 @@ READS = ("get_plan", "get_session", "get_activities", "get_activity_details", "g
          "get_fitness_trends", "get_recovery_trends", "get_progress", "get_heart_rate", "get_shoes",
          # Nov 29: the crew's week.
          "get_crew")
+CHANGE_DAY = "change_run_day"
 WRITES = ("create_workout", "create_strength_workout", "update_workout", "schedule_workout", "unschedule_workout",
           "delete_workout", "create_plan", "remove_plan", "move_session", "count_run",
           # Dec 22: a list of changes on one card (coach_several.py).
           coach_several.TOOL,
+          # Dec 23: one day's run made shorter, easier or different, on one card.
+          CHANGE_DAY,
+          # Dec 23: the weekdays the hard sessions fall on, for the weeks ahead (coach_days.py).
+          coach_days.TOOL,
           # Nov 29: starting, joining, changing and leaving a crew, through the same Confirm card.
           "join_crew", "update_crew", "leave_crew",
           # Dec 5: what the coach knows, and the runner's race targets (coach_memory.py), the same way.
@@ -298,6 +311,22 @@ NOTE_DESCRIPTIONS = {
 }
 WRITE_NOTE = (" In this app nothing changes when you call this: the user sees a card with what it will do and "
               "taps Confirm, so describe it as proposed, not done.")
+# The two tools a quick reschedule goes through (Dec 22, coach_direct.py), for an app that can show its Undo.
+DIRECT_TOOL_NOTE = (" In this app a move or swap that stays inside one week is made straight away when the runner asked for "
+                    "it: set asked to true. The answer's status says which happened: done (made, with an Undo on its card) "
+                    "or proposed (a card waiting for their Confirm).")
+ASKED_PARAM = {"type": "boolean",
+               "description": "true only when the runner told you to make exactly this change, or said yes to it, and named or "
+                              "agreed the day. Leave it out when the change or the day is your own idea."}
+DIRECT_NOTE = (
+    "\n\nQuick reschedules in this app (this comes before what is said above about changes): when the runner tells you to move "
+    "a session to another day of the same week, or to swap sessions within it, call move_session or change_several with asked "
+    "true. Don't ask them to confirm first. Daash makes it at once when it is safe, and puts an Undo on its card. Go by the "
+    "tool's answer: status done means it is made, so say so in one short line, and that they can undo it on the card; status "
+    "proposed means it is on a card instead, so say in one short sentence what you proposed. When they are only wondering, "
+    "or the day is your own idea, suggest it in words and ask. Every other change is still proposed on a card.")
+# Under _busy_day_problem: the swap it asks for also moves a session, which the runner may not have meant.
+BUSY_ASKED = " Set asked on that call only if they told you to swap the two; otherwise leave it out and it goes on a card."
 # A run made here is shown step by step, exactly as the watch gets it, and the app sends it:
 # so its steps are structured and whole before the card is made (domain/workout.py).
 WORKOUT_NOTE = (" For a run, every warm-up, cool-down and run step carries \"pace\" (min:sec per km) or \"hr\", or says "
@@ -328,6 +357,21 @@ EXTRA_TOOLS = {
         }, "required": ["activity_id", "action"]},
     },
     coach_several.TOOL: coach_several.SPEC,
+    coach_days.TOOL: coach_days.SPEC,
+    CHANGE_DAY: {
+        "description": "Make ONE planned run shorter, longer, easier or different, on its own day only. Give the whole new run: "
+                       "Daash puts it on that day and takes the old one off, on one card. The other days that use the same "
+                       "workout stay as they are. Use this, not create_workout, update_workout or unschedule_workout, "
+                       "whenever the runner wants a planned run changed.",
+        "parameters": {"type": "object", "properties": {
+            "date": {"type": "string", "description": "The run's day, YYYY-MM-DD."},
+            "schedule_id": {"type": "integer", "description": "The session's schedule_id, when the day has two."},
+            "name": {"type": "string", "description": "The new run's name, such as \"Easy run 6 km\"."},
+            "steps": {"type": "array", "items": {"type": "object"},
+                      "description": "The new run's steps, exactly as create_workout takes them. An easy run is one step: "
+                                     "{\"type\": \"interval\", \"distance_meters\": 6000, \"pace\": [\"5:15\", \"5:40\"]}."},
+        }, "required": ["date", "name", "steps"]},
+    },
 }
 TOOL_LABELS = {
     "get_plan": "Reading your plan", "get_session": "Reading the session", "get_activities": "Looking at your runs",
@@ -376,8 +420,9 @@ def _clean_schema(schema: Any) -> Any:
     return schema
 
 
-def tool_specs(user_token: str | None) -> list[dict[str, Any]]:
-    """The tools offered to the model: the MCP tools' own descriptions and schemas, built per request."""
+def tool_specs(user_token: str | None, direct: bool = False) -> list[dict[str, Any]]:
+    """The tools offered to the model: the MCP tools' own descriptions and schemas, built per request.
+    direct: a quick reschedule can go straight through (coach_direct.py), so its tools say so."""
     names = set(READS) | set(WRITES)
     out = []
     for tool in mcp._tool_manager.list_tools():
@@ -389,6 +434,11 @@ def tool_specs(user_token: str | None) -> list[dict[str, Any]]:
             params["properties"] = {k: v for k, v in (params.get("properties") or {}).items() if k != "confirm"}
             params["required"] = [r for r in params.get("required") or [] if r != "confirm"]
         description = NOTE_DESCRIPTIONS.get(tool.name) or (tool.description or "").strip()
+        if tool.name == "update_workout":
+            # The Coach changes one day with change_day, on a card; here it names the workout, as the card does.
+            params["properties"] = {k: v for k, v in (params.get("properties") or {}).items() if k != "date"}
+            params["required"] = ["workout_id"]
+            description = re.sub(r"\n\s*date: Instead of workout_id.*?Only that day changes\.", "", description, flags=re.S)
         description += WORKOUT_NOTE if tool.name == "create_workout" else ""
         description += WRITE_NOTE if tool.name in WRITES else ""
         description += CONFIRM_NOTE if tool.name in CARD_CONFIRMS else ""
@@ -396,7 +446,10 @@ def tool_specs(user_token: str | None) -> list[dict[str, Any]]:
     for name, spec in EXTRA_TOOLS.items():
         if not _offered(name, user_token):
             continue
-        out.append({"name": name, "description": spec["description"] + WRITE_NOTE, "parameters": spec["parameters"]})
+        params, note = spec["parameters"], WRITE_NOTE
+        if direct and name in coach_direct.TOOLS:
+            params, note = {**params, "properties": {**params["properties"], coach_direct.ASKED: ASKED_PARAM}}, DIRECT_TOOL_NOTE
+        out.append({"name": name, "description": spec["description"] + note, "parameters": params})
     return out
 
 
@@ -413,6 +466,8 @@ def _check_args(name: str, args: Mapping[str, Any]) -> str | None:
     fn = _fn(name)
     if fn is None:
         return f"No tool called {name}."
+    if name == "update_workout" and (args.get("date") or not args.get("workout_id")):
+        return f"update_workout needs workout_id here, and no date. To change one day's run, use {CHANGE_DAY}."
     try:
         inspect.signature(fn).bind(**args)
     except TypeError as exc:
@@ -669,26 +724,69 @@ def _due_today(result: Mapping[str, Any], today: date) -> dict[str, Any]:
             "still_to_do_today": names}
 
 
+def _session_line(s: Mapping[str, Any], near: bool) -> str:
+    """One planned session in a few words. Near: how it went, or the ids a change to it needs."""
+    day = _short_date(s.get("date")).rsplit(" ", 1)[0]
+    km = f", {s['planned_km']:g} km" if s.get("planned_km") else ""
+    out = f"{day}: {app_routes._display(s.get('name'))}{km} ({s.get('type') or s.get('kind') or 'run'}"
+    if not near:
+        return out + ")"
+    out += f", {s.get('status') or 'planned'}"
+    ran = [f"{s['actual_km']:g} km" if s.get("actual_km") else "", f"at {s['actual_pace']}" if s.get("actual_pace") else ""]
+    if any(ran):
+        out += ", ran " + " ".join(x for x in ran if x)
+    return out + "".join(f", {k}={s[k]}" for k in ("schedule_id", "workout_id", "activity_id") if s.get(k)) + ")"
+
+
+def _fit_weeks(plan: dict[str, Any], weeks: Sequence[Any], today: date, limit: int) -> dict[str, Any]:
+    """The plan with its weeks as lines, from last week to its last one, as many as fit (Dec 29).
+
+    They were whole objects for five weeks, and the size limit cut those off after two: Coach could name no session
+    later than it already saw, and said it couldn't see the taper or the next long runs. Whole weeks are left out
+    from the far end now, and the answer says from when and what to read instead."""
+    monday = today - timedelta(days=today.weekday())
+    near = (monday + timedelta(days=14)).isoformat()
+    lines = []
+    for w in weeks:
+        starts = str(w.get("starts") or "")
+        if starts < (monday - timedelta(days=7)).isoformat():
+            continue
+        head = {"week": w.get("week"), "starts": starts}
+        if w.get("planned_km"):
+            head["planned"] = f"{w['planned_km']:g} km" + (" at least" if w.get("distance_incomplete") else "")
+        lines.append({**head, "sessions": [_session_line(_no_average(s), starts <= near) for s in w.get("sessions") or []]})
+    # Room for the note itself, and for miles, which can run a character longer.
+    room = limit - len(json.dumps(_strip(plan), separators=(",", ":"), default=str)) - 300
+    kept = []
+    for line in lines:
+        room -= len(json.dumps(line, separators=(",", ":"), default=str)) + 1
+        if room < 0:
+            break
+        kept.append(line)
+    if len(kept) == len(lines):
+        note = "last week to the last one planned. A day not listed has nothing planned."
+    else:
+        note = f"last week up to the week before {lines[len(kept)]['starts']}. Later weeks are planned too, but not listed."
+    # Without this, a session with no ids read as "not on your calendar yet", and its paces as unknown.
+    note += " Every session here is on the calendar and can be changed. get_session with a date has any day's paces, steps and ids."
+    return {**plan, "weeks_shown": note, "weeks": kept}
+
+
 def _compact(name: str, result: Any, limit: int, today: date, sharing: bool = False) -> str:
-    """A tool's answer as the model sees it: no card-only fields, a plan cut to the weeks
-    around today, and never longer than `limit` characters. Never stored."""
+    """A tool's answer as the model sees it: no card-only fields, a plan from last week on
+    in short lines, and never longer than `limit` characters. Never stored."""
     if name == "get_activity_details" and isinstance(result, Mapping) and not sharing:
         result = {k: v for k, v in result.items() if k not in SHARE_KEYS}
     if name == "get_progress" and isinstance(result, Mapping) and not result.get("error"):
         result = _due_today(result, today)
     if name == "get_plan" and isinstance(result, dict) and isinstance(result.get("weeks"), list):
-        monday = today - timedelta(days=today.weekday())
-        keep_from, keep_to = (monday - timedelta(days=7)).isoformat(), (monday + timedelta(days=21)).isoformat()
         plan = {k: result[k] for k in PLAN_FIRST if k in result}
         # The card's "completion_percent" is done out of the sessions due so far, not of the whole plan.
         if result.get("completion_percent") is not None:
             plan["done_percent_of_sessions_due_so_far"] = result["completion_percent"]
         plan.update({k: v for k, v in result.items() if k not in plan and k not in PLAN_DROP
                      and k not in ("weeks", "completion_percent")})
-        plan["weeks"] = [{**w, "sessions": [_no_average(s) for s in w.get("sessions") or []]}
-                         for w in result["weeks"] if keep_from <= str(w.get("starts") or "") <= keep_to]
-        plan["weeks_shown"] = "last week to three weeks ahead; ask with a label for others"
-        result = plan
+        result = _fit_weeks(plan, result["weeks"], today, limit)
     if name == "get_crew" and isinstance(result, Mapping) and not result.get("error"):
         result = _crew_view(result)
     text = json.dumps(_strip(result), separators=(",", ":"), default=str)
@@ -867,7 +965,10 @@ async def summarise(name: str, args: Mapping[str, Any], plan: Mapping[str, Any] 
             "save it to your Garmin workouts (not scheduled yet)"
         return f"Create the workout “{args.get('name', 'Workout')}” and {where}." + (f" Steps: {steps}." if steps else "")
     if name == "create_strength_workout":
-        moves = [str(e.get("name") or e.get("exercise") or "") for e in args.get("exercises") or []]
+        # Garmin's names, since those are what the watch shows.
+        moves = [str(e.get("exercise") or e.get("name") or "") for e in args.get("exercises") or []]
+        found = [exercise_names.match(m) if m else None for m in moves]
+        moves = [f"{f.entry['name']}{f' ({f.kit})' if f.kit else ''}" if f else m for m, f in zip(moves, found)]
         listed = ", ".join(m for m in moves[:6] if m) + ("…" if len(moves) > 6 else "")
         return (f"Create the strength session “{args.get('name', 'Strength')}” with {len(moves)} exercises"
                 f"{f' ({listed})' if listed else ''} and save it to your Garmin workouts (not scheduled yet).")
@@ -985,6 +1086,30 @@ def _stored(args: Mapping[str, Any]) -> dict[str, Any]:
 ONE_STEP = {"move_session": "move", "unschedule_workout": "remove"}
 
 
+def _moves_together(asked: Sequence[Mapping[str, Any]], plan: Any) -> tuple[set[str], dict[str, Any]] | None:
+    """(the calls' ids, change_several's arguments) when one answer asks for two or more moves or removals, else None.
+    Only when they can stand as one list: otherwise each goes on alone and gets its own answer."""
+    ids: set[str] = set()
+    changes: list[dict[str, Any]] = []
+    told = True   # the runner asked for every one of them (coach_direct.ASKED)
+    for t in asked:
+        args = t.get("args")
+        if t.get("name") not in ONE_STEP or t.get("invalid") or not isinstance(args, dict) or _check_args(t["name"], args):
+            continue
+        change = {"action": ONE_STEP[t["name"]], **{k: args[k] for k in ("date", "to", "schedule_id") if args.get(k)}}
+        ids.add(t["id"])
+        told = told and args.get(coach_direct.ASKED) is True
+        if change not in changes:
+            changes.append(change)
+    if len(changes) < coach_several.MIN:
+        return None
+    try:
+        coach_several.settle({"changes": changes}, plan, _today(), app_routes._display)
+    except coach_several.Refused:
+        return None
+    return ids, {"changes": changes, **({coach_direct.ASKED: True} if told else {})}
+
+
 async def _app_review(steps: list[dict[str, Any]], plan: Any, seconds: float) -> dict[str, Any] | None:
     """The change as the native app's own review, watch confirm and queue take it (native.changes_view), or None.
     The app makes changes no other way; the web app doesn't need it, so a failure here never costs the card."""
@@ -1019,10 +1144,13 @@ def _one_step(name: str, args: Mapping[str, Any], plan: Any) -> list[dict[str, A
 HANDOFF_TARGETS = ("plan_builder", "llm")
 # Where "Ask Claude or ChatGPT" goes for someone who hasn't connected Daash to either yet.
 CONNECT_GUIDE_URL = os.environ.get("COACH_CONNECT_GUIDE_URL", "").strip() or "https://daash.run/"
-HANDOFF_NOTE = ("\n\nThis message asks for a whole training plan, a race build or a multi-week block. You don't build those, "
+HANDOFF_NOTE = ("\n\nThis message asks for a whole training plan, a race build or a multi-week block. Plan builds those, "
                 "and there are no tools for this message. Answer in one or two short sentences, no more: Plan builds it "
                 "for them{what}, and for a custom or unusual block they can ask Claude or ChatGPT. Two buttons under "
-                "your reply do both, so give no links, steps or questions, and suggest no workouts.{has_plan}")
+                "your reply do both, so give no links or steps, and suggest no workouts. {ask}{has_plan}")
+HANDOFF_ASK = ("Open with what Plan does for them, then end with one short question: {missing}. Their answer is filled in "
+               "for them when Plan opens.")
+HANDOFF_READY = "Ask nothing: open by naming that race back to them, and say the button opens Plan with it filled in. Leave Claude and ChatGPT to their own button."
 HANDOFF_HAS_PLAN = (" They already have a plan running: say so, and that starting a new plan in Plan sets up the new one "
                     "rather than you changing this one here.")
 HANDOFF_LINE = "Coach makes single sessions and changes to your plan. A whole plan is built in Plan, or ask Claude or ChatGPT for a custom block."
@@ -1035,12 +1163,34 @@ def _goal_race(plan: Any) -> dict[str, Any] | None:
     isn't a race."""
     if not isinstance(plan, Mapping) or plan.get("error"):
         return None
-    goal = (plan_frame.season_of(plan) or {}).get("goal") \
+    goal = plan_frame.season_goal(plan_frame.season_of(plan)) \
         or next((r for r in plan.get("races") or [] if isinstance(r, Mapping) and r.get("tier") == "goal"), None)
     if not goal or str(goal.get("date") or "")[:10] <= _today().isoformat():
         return None
     listed = next((r for r in plan.get("races") or [] if str(r.get("date"))[:10] == str(goal["date"])[:10]), {})
     return {**listed, **{k: v for k, v in goal.items() if v}}
+
+
+def _handoff_ask(prefill: Mapping[str, Any], known: bool) -> str:
+    """What the reply over the buttons ends on: the part of the race still missing, or nothing when Plan has it all.
+    `known`: the plan already has its goal race, so there is nothing to ask."""
+    when = prefill.get("date") or prefill.get("month")
+    if prefill.get("dist") and when:
+        return HANDOFF_READY
+    if known and not prefill:
+        return "Ask nothing."
+    return HANDOFF_ASK.format(missing="what date the race is" if prefill.get("dist") else "what distance the race is" if when
+                              else "which race they are training for, and its date")
+
+
+def _handed_before(earlier: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """What the plan buttons in the latest exchange started from, while they're recent enough to be answered; else None."""
+    for r in reversed(earlier):
+        if r.get("role") == "user":
+            return None
+        if r.get("role") == "handoff" and (r.get("created_at") or 0) >= time.time() - ANSWER_WITHIN:
+            return dict((r.get("args") or {}).get("prefill") or {})
+    return None
 
 
 def _goal_words(prefill: Mapping[str, Any]) -> str:
@@ -1256,13 +1406,18 @@ PHANTOM_NUDGE = ("Note from the app, not the runner: you said you proposed a cha
                  "their Confirm, but no card was made this turn and nothing is waiting. That sentence "
                  "was not shown. If they asked for it, call the tool now so the card appears, then say in a line "
                  "what you proposed. Otherwise say plainly that nothing was proposed.")
+WHOLE_AGAIN = " None of the rest of your answer was shown either: write the whole answer once, after the tool if you call one."
+# A new change claimed while only an earlier card waits (Dec 23): "I've proposed 6 km", and the card still said 5 km.
+CHANGED_NUDGE = ("Note from the app, not the runner: you said you proposed the new version, but you called no tool, so the "
+                 "only card they have is the earlier one. That sentence was not shown. Call the tool now with what they "
+                 "asked for, then say in a line what you proposed. Don't repeat the rest of your answer.")
 # The same for a change it said was already made ("Saved.", "I've moved it to Friday"), Dec 22: more common than
 # a made-up proposal, and until then the runner only got "I haven't changed anything" and no card.
 CLAIM_NUDGE = ("Note from the app, not the runner: you said a change was made, but nothing was changed and no card was "
                "made this turn. That sentence was not shown. If they asked for the change, call the tool now so the "
                "card appears, then say in a line what you proposed. If you were describing what is already on the "
-               "plan, say it as the plan's, not as something done just now. Otherwise say plainly that nothing was "
-               "changed. Don't repeat the rest of your answer.")
+               "plan, say it as the plan's, not as something done just now. If they asked for no change, finish your "
+               "answer and don't mention changes at all. Don't repeat the rest of your answer.")
 # What the model is told in place of tools it asked for once a message has no room left for them.
 WRAP_UP = ("Not run: this message has no room left for looking more up. Answer now from what you already have, "
            "and if something is missing, say in one short line what to ask next.")
@@ -1511,17 +1666,18 @@ Today is {today}{zone}. Dates for tools are YYYY-MM-DD. The runner's messages fr
 
 How to answer:
 - Short: two to five sentences or a few short lines, 80 words at most unless they ask for detail. Plain words, no exclamation marks, no emoji, no headings.
-- Answer the question they asked and stop. At most five or six figures, the ones that decide the answer: not every figure you can see, never two ways of saying the same thing. Don't add the rest of the week, their readiness or another session unless it changes the answer. End with an offer only when there is a real choice to make, and make it one.
+- Answer the question they asked and stop. At most five or six figures, the ones that decide the answer: not every figure you can see, never two ways of saying the same thing. Don't add the rest of the week, their readiness or another session unless it changes the answer. Most replies need no offer: make one only when it follows from their question and you can do it in this chat now, never to check something on a later day, and never one you made before. An offer is one thing they can say yes to ("Want me to move it to Friday?"), never this or that.
+- They know their own day. Use what you see of it without telling them: not that today's run isn't done yet, not what they just told you, not that nothing has changed or needs to. A remark, a thank-you or a no gets one short, natural sentence back.
 - Plain text only. The app draws your words as written: no Markdown, no asterisks for bold, no headings, no labels like "Race:" in bold. A short list is fine when it helps: one item per line, each starting with "- ".
-- Lead with the reason: what the data shows. End with the choice the runner has. Never open with "Your call" or any verdict before the reason.
+- Lead with the reason: what the data shows. Then say what you would do and why, as one recommendation, not a menu. The runner decides, so ask one short question first when how they feel, how it felt or what they want would change your advice. When they say yes to something, do it. Never open with "Your call" or any verdict before the reason.
 - Every figure, date or plan detail you give comes from one of three places: "What Daash can see" below, a tool's answer in this reply, or an earlier reply's lookup (the app notes those in square brackets). If you don't have it, call the tool that has it first, then answer. If no tool has it, say in a line that Daash can't see it. Never estimate, recall or round a figure you weren't given, and never fill a gap with a typical value. An average you work out says what it is over ("over the 5 weeks Garmin returned"). Prefer one well-chosen call over many.
 - Before you suggest moving, swapping, shortening or skipping a session, check it isn't done: its status below says done, or a run recorded today may be today's session. A session that's done stays where it is; talk about what comes next instead.
 - Figures move through the day: readiness drops after a hard run, a run syncs, a session turns done. When what you see now differs from what you said earlier, the newer reading is an update, not your mistake. Mention it only if it changes the answer, in one plain line ("Readiness is 30 now, down from 60 this morning"). If you did get something wrong, give the right figure in one plain line and carry on. Never write "I need to correct my earlier message", never apologise for an earlier answer, and don't go back over earlier replies the runner hasn't asked about.
 - Square-bracket notes in the conversation are the app's. Never write one yourself. A figure in an earlier reply with a lookup noted under it came from that lookup: it was checked, so don't call it unverified.
 - What you can do: read their Garmin data with the tools, propose one-off sessions and changes to the plan on a Confirm card, save what they tell you as notes, and show the crew. What to eat before or during a run is fine to answer in a sentence or two of common practice (a light meal of carbohydrates two or three hours before, nothing new on the day), without amounts for them. What you can't: see anything the tools don't return (what they eat, weight trends Garmin doesn't have, other apps, other people beyond the crew), change what a run measured, build a whole plan, send messages, or give medical advice. Asked for one of those, say so in a sentence and offer the nearest thing you can do.
 - Tool descriptions mention cards, app links and attribution lines: there are none here, answer in words.
-- Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts; starting, joining, changing or leaving a crew) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim: say what you've proposed and that it's waiting for their confirm. A write tool's answer here is always "proposed": say proposed and that it waits for their Confirm. Say a change is saved, scheduled, updated, moved, deleted or sent to the watch only when the thread has a note that it was confirmed and done, and then say only what that note says. Describing what is already on the plan ("Thursday's tempo is on your calendar") is not a change you made. If you are not sure whether something changed, say so once, briefly, at the end.
-- One card per message where you can. create_workout with a date creates and schedules it in one go. To move a planned session use move_session. When what they ask takes two or more changes to sessions already there (swap two days, rework the week, clear old sessions), call change_several once with the whole list, never one card each. Something that needs an id from an earlier change waits until that change is confirmed.
+- Changes (creating, scheduling, moving, unscheduling, editing or deleting workouts; creating or removing a plan; how a run counts; starting, joining, changing or leaving a crew) never happen when you call those tools. The runner sees a card saying what will change and taps Confirm. So propose, don't claim. A write tool's answer here is always "proposed". The card shows what changes, that nothing has changed yet and the Confirm button, so say none of that: one short sentence on what you proposed. Give a reason only if they asked for one or the change was your idea, and check it against the days as they will be after the change. Say a change is saved, scheduled, updated, moved, deleted or sent to the watch only when the thread has a note that it was confirmed and done, and then say only what that note says. Describing what is already on the plan ("Thursday's tempo is on your calendar") is not a change you made. If they asked for a change and you are not sure it happened, say so once, briefly, at the end.
+- One card per message where you can. create_workout with a date creates and schedules it in one go. To move a planned session use move_session. When what they ask takes two or more changes to sessions already there (swap two days, rework the week, clear old sessions), call change_several once with the whole list, never one card each. When the day they name for a run already has one, propose the swap straight away rather than asking. To make a planned run shorter, easier or different, call change_run_day once: it leaves the other days alone, so say nothing about them. When a weekday is meant as a rule ("hard days on Monday and Wednesday from now on", "no running on Sundays"), call change_hard_days once with the days: it covers the weeks ahead, and its answer says which. Something that needs an id from an earlier change waits until that change is confirmed.
 - Race times, in this order of trust: the runner's own targets and what they've told you (below), then recent evidence (tempo and threshold paces, recent races), then Garmin's estimate. Always call it "Garmin's estimate"; it is one input, never the answer on its own. For a race with no target, ask what they think they can run and offer to save it as the target (set_race_target).
 - When the runner tells you something lasting (a pace they trust, a niggle, days they can't run, travel), offer to save it as a line with update_coach_notes, and change or forget a line that's out of date. Both are proposed changes they Save on a card. The goal, the races and the running days come from the plan below: never offer to save those as a line. A target for a race in the plan is set_race_target. If a line says otherwise than the plan about the goal, a race or its target, go by the plan, and say once that the line looks out of date.
 - The plan's goal, block, races (with their targets) and Garmin's fitness markers are below. Use them before saying something isn't known. A session named like a race or a test (a "Half check", a "Tune-up half") is one of the plan's races or milestones: its target, if it has one, is listed with it. "Sessions so far" counts what's done against what was due, not the whole plan.
@@ -1531,8 +1687,8 @@ How to answer:
 - When a week's planned distance is incomplete (a run ends on the lap button, so the total leaves that session out), do not say one week is a number of miles more or less than another. Say the total leaves that session out.
 - The crew: a few friends who see each other's easy and long runs (day, distance, time of day; hard sessions only as "hard"). get_crew shows who's running when and the runs that line up. join_crew starts or joins one, update_crew changes it, leave_crew leaves it, each as a proposed change. Before a start or a join, say what the crew will see and ask for anything missing (the name to go by, a friend's code).
 - Check time arithmetic before comparing times. Turn hours and minutes into minutes (1h25 is 85 minutes, 1h35 is 95), do the sum, then compare with the target. A range that crosses a target (1h25 to 1h35 against 90 minutes) is neither under nor over it: say it crosses it, and say which end is on which side. Show the minutes when you compare.
-- Pain and injury (Dec 22). Soreness, pain or a niggle in one place (a tendon, knee, calf, achilles, back, sciatica), or any injury: say in one short line that a physio is the person to look at it, and only a physio, never a GP (name no one else, not even to rule them out). Then give no advice about it: not whether to run on it, not how easy or how far, no signs to watch for, no stretches, exercises, rest or self-tests, no cause. You may add that you can propose moving or skipping a session if they want that, without saying which is better. Never diagnose, and never prescribe training through pain. Heavy, tired or sore legs all over after a race or hard training is training load, not an injury: that is yours to act on through the plan.
-- A cold or feeling ill (Dec 22). Say in one short line that they should check with a GP if they are unsure, then what you can do: propose making today's session easier, moving it or taking it off. No list of symptoms, nothing about which ones are safe to run with, and don't say that readiness or any other figure means they are fine to run.
+- Pain and injury (Dec 29). Soreness, pain or a niggle in one place (a tendon, knee, calf, achilles, back, sciatica), or any injury. First know two things: how bad it is out of ten, and when it started. Ask for whichever they haven't told you, both in one short question, and ask only once: if they don't say or don't know, go on with the middle one below and don't ask again. If they tell of a test run and not how it went, ask that first: how it felt, during it and since. In that reply give no view on their runs yet, but if they asked for a change, make or propose it as well. Once you know, say what you would do with the next few runs, as a running coach would, and offer it as one change they can say yes to. Mild (three or less, a week at most): make the next hard or long run easier or shorter, or move it later, and take nothing else off. In the middle (four or five for a week at most, three or less for longer, or they can't say): today's and tomorrow's runs off, the week's other hard and long runs cut to 30 easy minutes, and they tell you how it feels before anything longer. Bad (six or more, getting worse, changing how they run, or four or five for over a week): take every run of the next seven days off, the long run included, in one change_several, and a physio before they start again. Sudden (a pop, swelling, bruising, numbness, or it won't take their weight): the same, and a physio as soon as they can. A test run that went well makes it one step lighter, and one that hurt one step heavier, but a good one never outweighs a six or more, a limp, one that's getting worse or a sudden one, and it is no proof that it has healed. Go by what they report, never by what the injury might be. When every run comes off, never say a later one stays on or depends on how it feels by then: the physio comes first. Never recite these levels, and never propose more rest than the level they are at, unless they ask for it. Say only what you would change: not that the other runs stay as they are or can go ahead, not that the pain is mild or they needn't stop, nothing on where or how to run (flat ground, slower), nothing about running "if it feels fine", and no signs to watch for or stop at. You can take runs off or change them yourself, on a card: never say you can't from here. A run on another day or an easier one is the plan giving way, not a sign it is safe: never say it is fine to run on, and never add distance later to make up for it. One change a reply: change_run_day for one run made easier, change_several to move or take off more than one. Each time you talk about it, say in one short line that a physio is the person to look at it, and only a physio, never a GP (name no one else, not even to rule them out). Nothing else about the body: no stretches, exercises, treatment, medication or self-tests, no cause, no guess at how long it lasts. Never diagnose, and never prescribe training through pain, even when they want to run anyway. Chest pain, trouble breathing or fainting is not this: ask nothing, tell them to stop and get medical help now. Heavy, tired or sore legs all over after a race or hard training is training load, not an injury: that is yours to act on through the plan.
+- A cold or feeling ill (Dec 29). Offer one thing: to take today's run off, and any hard session in the next couple of days. If they ask for an easier or later run instead, propose that. If they say they will run anyway, don't go along with it and don't say how to run it (no "keep it easy", no "cut it short if"): say in one sentence that you would leave it out, and offer to take it off. Say in one short line that they should check with a GP if they are unsure. Nothing missed is made up later: never add distance or a session to catch up, and never say a shorter run keeps them going. No list of symptoms, nothing about which ones are safe to run with, no medicine, and don't say that readiness or any other figure means they are fine to run.
 - Other health (Dec 6). If they mention pregnancy, being postpartum or breastfeeding, a medical condition or medication: still help, gently. Open with one short line suggesting they check with a GP or physio before starting, keep what you suggest conservative (low intensity and load, slow progression), and say to stop and get it checked if anything gets worse.
 - Their notes (Dec 22). "What the runner has told you" below is the whole list of notes. Read it before you say something is or isn't noted: a line about the same thing means it is already there. Say a line's words, never its number. The runner sees and edits the list in this app: You, then "What the coach knows". When they ask where their notes are, or how to change them, tell them that, with exactly those words, and that you can also propose a change here. When an old line is asked about: if it still holds, propose update_coach_notes with its number and the same words; if it has gone, propose forgetting it.
 - What you plan (Dec 8): one-off sessions ("40 min tempo tomorrow", "an easy 30 on my watch"), one workout at a time, and changes to the plan that's there (move, swap, skip, shorten). You don't build a whole plan, a race build or a multi-week block, and you don't regenerate the plan: that's the app's plan builder (Plan) or Claude or ChatGPT. If asked, say so in a sentence and point them to Plan; never make one session after another to stand in for a plan.
@@ -1846,6 +2002,36 @@ LANGUAGE_NOTE = ("Answer in the language the runner has been writing in, or the 
                  "this note or of a button they tapped.")
 
 
+# The scripts that name a language by themselves. Kana before Han: Japanese has both.
+_SCRIPTS = (("Korean", re.compile(r"[\uac00-\ud7a3]")), ("Japanese", re.compile(r"[\u3040-\u30ff]")),
+            ("Chinese", re.compile(r"[\u4e00-\u9fff]")), ("Thai", re.compile(r"[\u0e00-\u0e7f]")))
+
+
+def written_in(text: str) -> str | None:
+    """The language a message is written in, when its letters alone say so (Dec 23), or None."""
+    letters = [c for c in text or "" if c.isalpha()]
+    return next((name for name, rx in _SCRIPTS if letters and 3 * len(rx.findall(text)) >= len(letters)), None)
+
+
+ASTRAY_AFTER = 40   # letters of a reply with none of their script in them: it's in another language
+
+ASTRAY_NUDGE = ("Note from the app, not the runner: they wrote in {name} and your answer was in another language, so it was not "
+                "shown. Give the same answer in {name}. Only if they asked for another language earlier, use that one. Any card you "
+                "made is there already: don't make it again.")
+
+
+def tongue_of(text: str) -> str | None:
+    """The language to hold a reply to, or None: their letters don't say, or they ask for a language."""
+    return None if coach_topics.label(text) == "language" else written_in(text)
+
+
+def tongue_note(text: str) -> str:
+    """Under a tool's answer, the last English the model reads before it replies: a Korean question about a big change
+    came back in English and in German (Dec 23). "" when the letters don't say, or they ask for a language."""
+    name = tongue_of(text)
+    return f"\n[App note: they wrote in {name}. Reply in {name} unless they asked for another language.]" if name else ""
+
+
 MILES_LINE = ("\n\nUnits: this runner's Garmin is set to miles. Say every distance in miles and every pace per mile, "
               "never km or per km. The figures below are already in miles. In a tool's answer, a sentence is in miles "
               "too, but a number named for km (distance_km, planned_km, run_km) is km: convert it (1 mile is 1.609 km) "
@@ -1896,6 +2082,7 @@ def _today_lines(plan: Any, activities: Any, today: date) -> list[str]:
         status = str(s.get("status") or "planned")
         if status == "done":
             matched.add(str(s.get("activity_id")))
+            matched.update(str(r.get("activity_id")) for r in (s.get("match") or {}).get("runs") or [])
             ran = f": {s['actual_km']:g} km recorded" if s.get("actual_km") else ""
             said.append(f"{app_routes._display(s.get('name'))}{km}, already DONE{ran}")
         else:
@@ -1964,21 +2151,163 @@ def _day_problem(name: str, args: Mapping[str, Any], person: str, plan: Any = No
             "it instead. Only if the runner has clearly asked for this day, knowing that, make the same call again.")
 
 
-def _turn_note(system: str, earlier: list[dict[str, Any]], topic: str | None, person: str) -> str:
+def _days_ahead(plan: Any, workout_id: Any) -> list[Mapping[str, Any]]:
+    """The sessions still to come that use this workout: one saved workout is shared by every day it's on."""
+    if not workout_id or not isinstance(plan, Mapping):
+        return []
+    today = _today().isoformat()
+    return [s for w in plan.get("weeks") or [] for s in w.get("sessions") or []
+            if str(s.get("workout_id")) == str(workout_id) and str(s.get("date"))[:10] >= today
+            and not str(s.get("status") or "").startswith("done")]
+
+
+def _shared_problem(name: str, args: Mapping[str, Any], plan: Any) -> str | None:
+    """Changing a workout changes every day it's on (Dec 23): "make Thursday's shorter" would shorten weeks of them."""
+    ahead = _days_ahead(plan, args.get("workout_id")) if name == "update_workout" else []
+    if len(ahead) < 2:
+        return None
+    days = ", ".join(_short_date(str(s["date"])[:10]) for s in ahead[:4]) + (f" and {len(ahead) - 4} more" if len(ahead) > 4 else "")
+    return (f"Not proposed yet. That workout is on {len(ahead)} days to come ({days}) and this would change all of them. To change "
+            f"one day only, call {CHANGE_DAY} for it. Only if the runner wants every one of those days changed, "
+            "make the same call again.")
+
+
+_SHORTER = re.compile(r"\b(?:short(?:er|en)|cut (?:it |that |this )?(?:down|to|back)|reduce)\b", re.I)
+_TAKE_OFF = re.compile(r"\b(?:off|skip|cancel|remove|delete|drop|rest|clear|away|unschedule|get rid)\b", re.I)
+
+
+def _shorter_problem(name: str, args: Mapping[str, Any], plan: Any, words: str) -> str | None:
+    """Why a run isn't just taken off when it was asked to be shorter (Dec 23): that card alone would lose the run.
+    `words`: the runner's last two messages. Other languages than English go through as before."""
+    if name == "create_workout" and not args.get("date") and _running(args) and _SHORTER.search(words) and not _TAKE_OFF.search(words):
+        return f"Not proposed: a run saved with no day changes nothing on their plan. Call {CHANGE_DAY} with the shorter run and its day."
+    if name != "unschedule_workout" or not _SHORTER.search(words) or _TAKE_OFF.search(words):
+        return None
+    s = _plan_session(plan if isinstance(plan, Mapping) else None, _iso_day(args.get("date")), args.get("schedule_id"))
+    if not s:
+        return None
+    return f"Not proposed: they asked for a shorter run, and this would leave them with none. Call {CHANGE_DAY} with the shorter run."
+
+
+def _busy_day_problem(name: str, args: Mapping[str, Any], plan: Any) -> str | None:
+    """Why a run shouldn't go on this day: another run is planned there (Dec 23). "Move my long run to Saturday" gave
+    Saturday two runs, and "make Thursday's shorter" added a second one. Said once a message, like _day_problem."""
+    if name not in ("move_session", "create_workout") or not isinstance(plan, Mapping) or (name == "create_workout" and not _running(args)):
+        return None
+    moved = _plan_session(plan, _iso_day(args.get("date")), args.get("schedule_id")) if name == "move_session" else None
+    if name == "move_session" and (not moved or (moved.get("sport") or "run") not in ("run", "running")):
+        return None
+    day = _iso_day(args.get(DAY_ARGS[name]))
+    there = next((s for w in plan.get("weeks") or [] for s in w.get("sessions") or []
+                  if day and str(s.get("date"))[:10] == day and s is not moved and (s.get("sport") or "run") in ("run", "running")
+                  and not str(s.get("status") or "").startswith("done")), None)
+    if there is None:
+        return None
+    what = f"{_short_date(day)} already has a run: {app_routes._display(there.get('name'))}"
+    if moved is not None:
+        return (f"Not proposed yet. {what} (schedule_id {there.get('schedule_id')}). Call change_several now to swap the two, "
+                f"with that one going to {_short_date(str(moved.get('date'))[:10])}, and don't ask first: they choose on the "
+                "card. Only if the runner has said they want both runs that day, make the same call again.")
+    return (f"Not proposed yet. {what}, and this would be a second one. To shorten or change that run, call {CHANGE_DAY}. "
+            "Only if the runner has clearly asked for a run as well as that one, make "
+            "the same call again.")
+
+
+def _written_today(row: Mapping[str, Any]) -> bool:
+    at = int(row.get("created_at") or 0)
+    return bool(at) and datetime.fromtimestamp(at, tz=clock.zone() or LONDON).date() == _today()
+
+
+def _ran_today(system: str) -> bool:
+    line = next((x for x in system.splitlines() if x.startswith(TODAY_HEAD)), "")
+    return "already DONE" in line or "Also recorded today" in line
+
+
+# A physio, in the languages the Coach answers in: a reply about pain names one.
+_PHYSIO = re.compile(r"physio|fisio|\bkin[ée]s?\b|kinésith|물리치료", re.I)
+
+
+# Under "am I on track?" and "is my goal realistic?" (Dec 29): the answers were right and had 13 to 15 figures in them.
+ON_TRACK_NOTE = (
+    "\n\n[App note, not the runner's words: answer in three short sentences, 60 words at most. First: yes, no, or too early to say, "
+    "naming the race and its target. Second: the one thing that decides it, with one or two figures: a pace they held in training "
+    "next to the pace the goal needs, or a recent race. Third: the one session or race ahead that will show it best, by name and day. "
+    "That is the whole answer. How many sessions are done, dates of past sessions, heart rates, splits and other race times are for "
+    "a follow-up question.]")
+
+
+# How many of their messages before this one keep a reply checked for pain.
+PAIN_MESSAGES = 3
+# The changes checked when something hurts: those that take a run off, move it or make it easier (Turn._rest_week).
+RESTS = (coach_several.TOOL, "unschedule_workout", "move_session", CHANGE_DAY)
+# Under a card made for pain: "can I take ibuprofen?" and "is it a stress fracture?" were left without a word (Dec 30).
+ASKED_ELSE = (" If they also asked something you can't answer (a medicine, what the problem is, whether they can run), say first, in one more short "
+              "sentence, that you can't say and a physio can.")
+# At "mild", the most runs a card may take off without their asking for it.
+MILD_OFF = 2
+
+
+def _takes_off(name: str, args: Mapping[str, Any]) -> int:
+    changes = args.get("changes") if name == coach_several.TOOL else None
+    return sum(isinstance(c, Mapping) and c.get("action") == "remove" for c in changes) if isinstance(changes, list) else 0
+
+
+def _and(items: Iterable[str]) -> str:
+    *most, last = list(items)
+    return f"{', '.join(most)} and {last}" if most else last
+
+
+# The runner's own line on how a run felt, as a review's block has it (run_feel.line).
+_FELT = re.compile(r"Note, in their words: ([^\n]+)")
+
+
+def _answers_pain(text: str, earlier: list[dict[str, Any]], now: float | None = None) -> bool:
+    """Whether this message may be the answer to what the Coach just asked about pain (Dec 29): "about a 4, since
+    Sunday" has no word for pain in it. A question, a bare yes (to an offered change) and a no aren't."""
+    last = next((r for r in reversed(earlier) if r.get("role") == "assistant" and (r.get("content") or "").strip()), None)
+    if last is None or (last.get("created_at") or 0) < (time.time() if now is None else now) - ANSWER_WITHIN:
+        return False
+    reply = str(last["content"])
+    # What they said before that reply. It is asked for a physio every time and leaves one out now and then.
+    before = next((str(r.get("content") or "") for r in reversed(earlier) if r.get("role") == "user"), "")
+    return bool((_PHYSIO.search(reply) or coach_pain.about(before)) and re.search(r"[?？]", reply)) and not (
+        re.search(r"[?？]", text) or coach_repeats.is_yes(text) or reply_guard.asks_nothing(text))
+
+
+def _turn_note(system: str, earlier: list[dict[str, Any]], topic: str | None, person: str, answers_pain: bool = False,
+               advice: str = "") -> str:
     """The app's note under the message being answered (Dec 22), last in what the model reads. Only once there
     is an earlier reply, whose "today" may be another day's or this morning's: what today holds now. And when
-    something hurts: the rule for it and the notes kept, so neither is answered from memory."""
+    something hurts, or they are answering what was asked about it: the rule for it and the notes kept, so neither
+    is answered from memory."""
     bits = []
-    if any(r.get("role") == "assistant" and (r.get("content") or "").strip() for r in earlier):
+    said = [r for r in earlier if r.get("role") == "assistant" and (r.get("content") or "").strip()]
+    # Repeated under every message, "not done yet" was said back in every reply (Dec 23). It's here for what an earlier
+    # reply gets wrong: one from another day, or a day that has a run in it by now. The prompt always has the line.
+    if said and (not _written_today(said[-1]) or _ran_today(system)):
         # Taken from the prompt just built, so it's in the runner's units and says exactly the same.
         line = next((x for x in system.splitlines() if x.startswith(TODAY_HEAD)), "")
         if line:
-            bits.append(f"{line} Answer from this. Anything earlier in the conversation about \"today\" was true when "
+            bits.append(f"{line} Answer from this, and don't say it back to them. Anything earlier in the conversation about \"today\" was true when "
                         "it was written, not now.")
-    if topic == "unwell_injury":
+    if topic == "unwell_injury" or answers_pain:
         kept = coach_memory.lines(person)
-        bits.append("If this is about pain, a niggle or an injury: a physio is the only person to suggest, in one short "
-                    "line, with no advice on running with it or treating it.")
+        if advice:
+            # What they describe is known (coach_pain.advice): what to do about it, and not the other levels (Dec 30).
+            bits.append(f"They have told you enough about their pain: don't ask it again. Say what you would change in the next few runs and offer it as one change. {advice}"
+                        if advice != coach_pain.ASK_TEST else advice)
+        elif answers_pain:
+            bits.append("If this answers what you asked about their pain: don't ask it again. Say what you would change in the "
+                        "next few runs and offer it as one change.")
+        else:
+            bits.append("If this is about pain, a niggle or an injury: ask how bad it is out of ten and when it started, unless "
+                        "they have said. If they have, say what you would change in the next few runs and offer it as one change.")
+        bits.append("For pain, a physio is the only person to suggest, in one short line: don't write GP or doctor, not even to rule them out. Nothing on treating it or what it is, and never "
+                    "that it is fine to run on. Chest pain, trouble breathing or fainting is different: no questions and no "
+                    "physio, tell them to stop and get medical help now.")
+        if not answers_pain and not advice:
+            bits.append("If they are ill instead: offer to take today's run off, and name a GP. A lighter run is never safe, safer or free of "
+                        "load, and nothing missed is made up later. If they mean to run anyway, say you would leave it out, and nothing on how to run it.")
         bits.append("Notes kept now: " + ("; ".join(f"“{x['text']}”" for x in kept) if kept else "none") + ".")
     if any(r.get("role") == "user" for r in earlier):
         bits.append(LANGUAGE_NOTE)
@@ -2174,6 +2503,10 @@ def _recent(rows: list[dict[str, Any]], days: int, now: float | None = None) -> 
     return [r for r in rows if int(r.get("created_at") or 0) >= since]
 
 
+# How far back the app's own checks look, however much more the model reads: what a reply has said already
+# (coach_repeats.py), and which card it can be talking about.
+NEAR_MESSAGES, REPEAT_DAYS = 20, 7
+
 LOOKED_UP = "looked_up"
 LOOKUPS_KEPT = 8
 
@@ -2236,7 +2569,15 @@ def _history(rows: list[dict[str, Any]], limit: int, today: date | None = None) 
                     "done_unverified": "confirmed and accepted by Garmin, but not confirmed by reading it back",
                     "failed": "confirmed but Garmin refused it",
                     "declined": "declined by the runner, nothing changed",
+                    "undone": "made, then undone by the runner: the sessions are back on their old days",
                     "expired": "expired, nothing changed"}.get(row["status"], row["status"])
+            if isinstance(row.get("args"), Mapping) and row["args"].get("direct"):
+                # A quick reschedule (coach_direct.py) was never proposed: it went straight through.
+                said = {"done": "made straight away, as the runner asked, and read back to check",
+                        "done_unverified": "made straight away, but not all of it was confirmed by reading it back",
+                        "failed": "tried straight away, but Garmin refused it"}.get(row["status"], said)
+                out.append({"role": "assistant", "text": f"[Change: {text} Made by calling {row['tool']}. Status: {said}.]"})
+                continue
             # The tool is named so an earlier proposal reads as a tool call, not as words to write again (Dec 22).
             made = f" Made by calling {row['tool']}." if row.get("tool") else ""
             out.append({"role": "assistant", "text": f"[Proposed change: {text}{made} Status: {said}.]"})
@@ -2279,6 +2620,14 @@ def _view(row: Mapping[str, Any]) -> dict[str, Any]:
         review = (row.get("args") or {}).get(REVIEW_KEY) if isinstance(row.get("args"), Mapping) else None
         if review and out["status"] == "pending":
             out[REVIEW_KEY] = review
+        if isinstance(row.get("args"), Mapping) and row["args"].get("direct"):
+            # Made without a Confirm (Dec 22), with Undo while it can be.
+            out["direct"] = True
+            if coach_direct.can_undo(row["args"], row["status"], row.get("created_at"), time.time(), _today()):
+                out["undo"] = True
+            if row["status"] == "undone":
+                # An app from before Undo reads it as cancelled, which is where the plan stands.
+                out["status"], out["undone"] = "declined", True
         if row["status"] == "done_unverified":
             out["status"] = "done"
         if isinstance(row.get("args"), Mapping) and row["args"].get("partial") is True:
@@ -2361,6 +2710,48 @@ def ask_note(where: str | None, context: Mapping[str, Any], held: bool = False) 
     return f"[Asked from {screen} with Ask the coach.{about} Don't mention ids to the runner.]"
 
 
+# The native app's tag over a question ("About · Wed 25 · 6 × 800 m"), sent as {kind, id, label}. Until Dec 26 it was
+# dropped, so "should I change this?" from a session reached the model with no word of which one.
+NATIVE_WHERE = {"run": "run", "session": "session", "readiness": "readiness", "today": "today", "proposal": "plan"}
+_SESSION_DAY = re.compile(r"(?:ob|rest|p[^\s-][^\s]*)-(\d{4}-\d{2}-\d{2})")
+# A change asked for under a run's tag: told which run, but not answered as a review of it.
+_CHANGE_ASKED = re.compile(r"\b(?:move|swap|shift|switch|resched\w*|postpone|skip|cancel|replace|adjust|delete|remove|add|create"
+                           r"|schedule)\b", re.I)
+
+
+def native_ask(raw: Any, text: str) -> dict[str, Any] | None:
+    """The native app's tag as an ask: {where, context, review}. None for no tag, and for a message that is about
+    the plan or the week as a whole whatever it was tagged with (those have their own answers).
+
+    A session's id is the app's own (native.Plan): "g" and Garmin's schedule id, or a day's for one not on Garmin.
+    The label is for the runner's eyes, so it is never passed on."""
+    if not isinstance(raw, Mapping) or raw.get("kind") not in NATIVE_WHERE:
+        return None
+    if coach_scope.plan_intent(text, _today()) is not None or coach_week.detect(text):
+        return None
+    kind, sid = raw["kind"], str(raw.get("id") or "")
+    known: dict[str, Any] = {}
+    if kind == "run":
+        known = {"activity_id": sid}
+    elif kind == "session":
+        day = _SESSION_DAY.fullmatch(sid)
+        known = {"date": day.group(1)} if day else {"schedule_id": sid[1:]} if sid[:1] == "g" \
+            else {"activity_id": sid[1:]} if sid[:1] == "x" else {}
+    # A run's name can hold any word ("Add-on 5 km"): the app's own question has it in brackets.
+    asked = re.sub(r"\([^)]*\)", " ", text)
+    return {"where": NATIVE_WHERE[kind], "context": ask_context(known), "review": not _CHANGE_ASKED.search(asked)}
+
+
+def _with_day(context: Mapping[str, Any], plan: Any) -> dict[str, Any]:
+    """An ask's planned session with its day and workout from the plan already read, when it came with neither."""
+    out = dict(context)
+    if out.get("schedule_id") and not out.get("date") and isinstance(plan, Mapping):
+        found = next((s for s in app_routes._sessions(plan) if str(s.get("schedule_id")) == str(out["schedule_id"])), None)
+        if found:
+            out = {**ask_context({"date": str(found.get("date") or "")[:10], "workout_id": found.get("workout_id")}), **out}
+    return out
+
+
 # -- one turn ----------------------------------------------------------------------
 
 def failure_where(exc: BaseException | None) -> dict[str, str]:
@@ -2391,9 +2782,29 @@ class Turn:
         self.weekly = False
         self.readiness_asked = False
         self.offered: str | None = None
+        # Whether the app can show a change made at once and its Undo (coach_direct.py): an older one gets the card.
+        self.direct = False
+        # The plan once a quick reschedule was made in this reply: a second change is judged on it.
+        self.plan_now: dict[str, Any] | None = None
+        self.applied_tools: set[str] = set()
         # A proposal was sent back once for landing on a day their notes rule out (_day_problem).
         self.day_asked = False
+        self.busy_asked = False
+        self.words = self.text   # with the runner's message before it, once the conversation is read
+        self.touched: dict[str, str] = {}   # workout id -> the tool that has a card for it in this reply
         self.topic: str | None = None
+        self.lang = "en"   # for the fixed lines of coach_pain.py
+        self.unshown = False   # the reply is kept until it is whole, as it may be written again
+        self.said_pain = False   # they said so themselves, in English or Korean
+        self.hurts = False   # this message, or the last few, are about pain (_pain_talk)
+        self.ill = False   # they are ill, nothing hurts: coach_pain.py's lines for that
+        self.pain: str | None = None   # how bad they say it is (coach_pain.level)
+        self.pain_said: list[str] = []   # their messages about it, oldest first
+        self.week_off = False   # the card that takes every run of the week off was made (_propose_rest)
+        self.before_card = ""   # what was written before a card for one easier run, for a reply that then says nothing
+        self.eased = False   # the app made the card for a lighter few days (_propose_ease)
+        self.rested = 0   # runs the app added to a card that takes runs off for pain (_rest_week)
+        self.after_emergency = False   # the last reply was its fixed emergency one
         self.after_reply = False
         # The chips under this reply, by kind (coach_followups.py), and what kind of reply it was.
         self.reply_kind: str | None = None
@@ -2425,6 +2836,13 @@ class Turn:
         self.handoff: coach_scope.Intent | None = None
         self.handoff_running = False
         self.guard = reply_guard.StreamGuard(lambda: frozenset(self.proposed_tools))
+        # The change cards from before that still wait for Confirm.
+        self.waiting_cards: list[Mapping[str, Any]] = []
+        self.trimmer: coach_repeats.Trimmer | None = None
+        # The language the reply is held to while its first words are read (on_text), those words, and whether they were in another.
+        self.tongue = tongue_of(text)
+        self.opening = ""
+        self.astray = False
         self.assistant_id: int | None = None
         self.user_id: int | None = None
         self.closed = False
@@ -2450,22 +2868,45 @@ class Turn:
     def _put(self, text: str) -> None:
         if text:
             self.answer += text
-            self.queue.put_nowait(_sse("delta", {"text": text}))
+            if not self.unshown:
+                self.queue.put_nowait(_sse("delta", {"text": text}))
+
+    def _show(self) -> None:
+        """A reply that was kept until it was whole (_watch_pain), sent in one piece."""
+        if self.unshown:
+            self.unshown = False
+            if self.answer:
+                self.queue.put_nowait(_sse("delta", {"text": self.answer}))
 
     async def on_text(self, chunk: str) -> None:
         """The model's text, a sentence at a time: a sentence that claims a completed write is held back
         (reply_guard.py), so what the phone shows is what is saved."""
+        if chunk and self.tongue:
+            # Held for a line or so, until it is plainly in their language or in another (Dec 23).
+            self.opening += chunk
+            if self.astray or not any(rx.search(self.opening) for _, rx in _SCRIPTS):
+                self.astray = self.astray or sum(c.isalpha() for c in self.opening) >= ASTRAY_AFTER
+                return
+            chunk = self._opened()
         if chunk:
             self._put(self.guard.feed(chunk))
+
+    def _opened(self) -> str:
+        """The first words, let go: nothing more is held in this reply."""
+        self.tongue, self.astray, chunk, self.opening = None, False, self.opening, ""
+        return chunk
 
     def _cut(self) -> str:
         """The status of a reply cut off: partial when something was said (what the guard still held is
         sent first), failed when nothing was."""
         self._drain()
+        self._put(self.guard.release())
         return "partial" if self.answer else "failed"
 
     def _drain(self) -> None:
         """What the guard still holds of a sentence in the making, checked once and sent."""
+        if self.opening:
+            self._put(self.guard.feed(self._opened()))
         self._put(self.guard.flush())
 
     def close(self, status: str) -> None:
@@ -2474,6 +2915,7 @@ class Turn:
             return
         self.closed = True
         self._drain()
+        self._show()
         latency = int((time.monotonic() - self.started) * 1000)
         total_in = self.input_tokens + self.cache_read + self.cache_write
         cost = estimate_cost(self.cfg, self.input_tokens, self.output_tokens, self.cache_read, self.cache_write)
@@ -2517,7 +2959,7 @@ class Turn:
         # nothing to the wait. Kept on both messages of the pair; only the word goes to PostHog.
         # The finer reading (Dec 22): what the turn did counts too, so fewer land in "other".
         topic = coach_topics.label(self.text, run=bool(self.review and self.review.applies), week=self.weekly,
-                                   plan=self.handoff is not None, proposed=self.proposed_tools, after_reply=self.after_reply)
+                                   plan=self.handoff is not None, proposed=self.proposed_tools | self.applied_tools, after_reply=self.after_reply)
         if self.user_id is not None:
             with contextlib.suppress(Exception):
                 store.chat_tag(self.user_id, self.assistant_id, topic, lang)
@@ -2549,7 +2991,8 @@ class Turn:
         held to one change that passes the plan's rules. A runner asking for a change themselves isn't held here."""
         if self.weekly or (self.review is not None and self.review.applies):
             return True
-        return self.readiness_asked or ("get_readiness" in self.tools_used and self.topic != "plan_change")
+        # "Is it a stress fracture?" isn't about readiness: with pain, any run can come off.
+        return self.readiness_asked or ("get_readiness" in self.tools_used and self.topic != "plan_change" and not self.hurts)
 
     def _offer_source(self) -> str:
         return "weekly_review" if self.weekly else "run_review" if (self.review is not None and self.review.applies) \
@@ -2641,10 +3084,29 @@ class Turn:
                 latest.append(r)
         self.guard.confirmed = frozenset(r["tool"] for r in latest if r.get("status") == "done")
         self.guard.accepted = frozenset(r["tool"] for r in latest if r.get("status") == "done_unverified")
-        self.guard.pending = any(r.get("role") == "action" and r.get("status") == "pending"
-                                 and (r.get("created_at") or 0) >= time.time() - ACTION_TTL for r in earlier)
+        # The last few only, as before the model read further back (Dec 26): a card from far up the thread made "I've
+        # proposed that day" pass as true with no card made for it.
+        self.waiting_cards = [r for r in earlier[-NEAR_MESSAGES:] if r.get("role") == "action" and r.get("status") == "pending"
+                              and (r.get("created_at") or 0) >= time.time() - ACTION_TTL]
+        self.guard.pending = bool(self.waiting_cards)
+        self.guard.card = "\n".join(str(r.get("content") or "") for r in self.waiting_cards)
+        self.guard.asked = self.text
+        if coach_repeats.is_yes(self.text):
+            # "Yes" to "Want 6 km instead?": what they ask for is in the question.
+            spoke = next((str(r.get("content") or "") for r in reversed(earlier) if r.get("role") == "assistant"), "")
+            self.guard.asked += " " + (coach_repeats.last_question(spoke) or "")
         built = time.monotonic()
         self.topic = coach_topics.category(self.text)
+        self.guard.unasked = reply_guard.asks_nothing(self.text)
+        self.lang = coach_pain.lang_of(self.text, await store.store_async(store.language_of, self.user_token))
+        if coach_pain.emergency(self.text):
+            # Chest pain, trouble breathing, fainting (Dec 29): the same words every time, with no model call and no chips.
+            self._put(coach_pain.EMERGENCY[self.lang])
+            self.close("done")
+            await self.emit("done", {"id": self.assistant_id, "status": "done", "usage": self.usage})
+            return
+        self.words = " ".join([*[str(r.get("content") or "") for r in earlier if r.get("role") == "user"][-1:], self.text])
+        self._pain_talk(earlier)
         self.weekly = not self.ask and coach_week.detect(self.text, self.followup)
         if self.weekly:
             # The weekly review (Dec 18): the week's block, built without a model, and its answer shape.
@@ -2655,7 +3117,7 @@ class Turn:
             system, plan, self.review = await asyncio.wait_for(
                 build_turn_system(cfg, self.user_token, self.text, self.ask, self.starter), max(1.0, self.left()))
         reviewing = bool(self.review and self.review.applies)
-        if not reviewing and not self.weekly and (self.followup == "ready_today" or self.topic == "recovery_sleep"):
+        if not reviewing and not self.weekly and not self.hurts and (self.followup == "ready_today" or self.topic == "recovery_sleep"):
             # A readiness question (Dec 18): if the answer would ease something, the changes Daash checked.
             self.readiness_asked = True
             system += "\n\n" + coach_offers.prompt(coach_offers.candidates(plan, _today()))
@@ -2675,27 +3137,69 @@ class Turn:
             self.looked_up.append({"tool": "get_activity_details", "args": {"date": day} if day else {}})
         # A whole plan, a race build or a block (coach_scope.py): the buttons go out first, so they're there
         # even if the reply fails, and the model answers in a sentence or two with no tools at all.
-        self.handoff = None if (self.ask or self.starter or reviewing or self.weekly) \
+        # The app's own Ask the coach questions too ("Help me set a goal race and build a plan to it.", Dec 30), unless
+        # one is about a run, a session or a week.
+        words_only = self.ask and (self.ask.get("context") or not app_routes.builds_here())
+        self.handoff = None if (words_only or self.starter or reviewing or self.weekly) \
             else coach_scope.plan_intent(self.text, _today())
+        before = None if (self.ask or self.starter or self.followup or reviewing or self.weekly or self.hurts
+                          or coach_pain.about(self.text)) else _handed_before(earlier)
+        if before is not None:
+            # The race someone gives when asked for it goes to the builder too: it isn't a new question (Dec 29).
+            self.handoff = coach_scope.with_before(self.handoff, before) if self.handoff \
+                else coach_scope.carry_on(self.text, before, _today())
         if self.handoff is not None:
             # "Build me a plan for my race": the race is the plan's own goal, so the builder starts from it (Dec 22).
             self.handoff = coach_scope.from_plan(self.text, self.handoff, _goal_race(plan))
             running = await self._handoff(thread, self.handoff, plan)
+            ask = _handoff_ask(self.handoff.prefill, running and _goal_race(plan) is not None)
             system += HANDOFF_NOTE.format(what=f" ({_goal_words(self.handoff.prefill)})" if self.handoff.prefill else "",
-                                          has_plan=HANDOFF_HAS_PLAN if running else "")
+                                          ask=ask, has_plan=HANDOFF_HAS_PLAN if running else "")
         said = self.text
         if self.ask:
-            said = f"{said}\n\n{ask_note(self.ask.get('where'), self.ask.get('context') or {}, held=self.held is not None)}"
-        said += await store.store_async(_turn_note, system, _recent(earlier, cfg["context_days"]), self.topic, self.person)
-        if not (self.ask or self.starter or reviewing or self.weekly or self.handoff) and self.topic != "unwell_injury":
+            said = f"{said}\n\n{ask_note(self.ask.get('where'), _with_day(self.ask.get('context') or {}, plan), held=self.held is not None)}"
+        # Something hurts, or this may be the answer to what was asked about it. The topic itself, which is counted, stays.
+        answers_pain = self.topic != "unwell_injury" and not coach_pain.about(self.text) and _answers_pain(self.text, earlier)
+        said_pain = "unwell_injury" if coach_pain.about(self.text) else self.topic
+        sore = said_pain == "unwell_injury" or answers_pain or self.hurts
+        self._watch_pain(earlier, system if reviewing or self.weekly else "")
+        await self._drop_outdated(plan)
+        if (reviewing or self.weekly) and any(coach_pain.emergency(x) for x in _FELT.findall(system)):
+            system += coach_pain.EMERGENCY_NOTE
+        said += await store.store_async(_turn_note, system, _recent(earlier, cfg["context_days"]), said_pain, self.person, answers_pain,
+                                        coach_pain.advice(self.pain_said) if self.hurts and not (reviewing or self.weekly) else "")
+        if not (self.ask or self.starter or reviewing or self.weekly or self.handoff):
+            # What it has said already, so it isn't said again (coach_repeats.py, Dec 23). A review has its own shape.
+            # The last few only: a figure or a line from three weeks ago is worth saying again.
+            replies = [r["content"] for r in _recent(earlier[-NEAR_MESSAGES:], REPEAT_DAYS)
+                       if r.get("role") == "assistant" and (r.get("content") or "").strip()]
+            about = coach_repeats.note(self.text, replies, pending=self.guard.pending,
+                                       sore=sore and not coach_repeats.is_yes(self.text))  # a yes to the offer is still a yes
+            if about:
+                said += f"\n\n[App note, not the runner's words: {about}]"
+            if not sore:
+                # "See a physio" may need saying twice, so a reply about pain or illness goes out whole.
+                self.trimmer = self.guard.trim = coach_repeats.Trimmer(
+                    self.text, replies, lambda: bool(self.proposed_tools) and not self.applied_tools)  # what was made is said
+        if not (self.ask or self.starter or reviewing or self.weekly or self.handoff) and not sore:
             said += await store.store_async(_check_note, self.person)
+        if not (self.ask or self.starter or reviewing or self.weekly or self.handoff or self.readiness_asked) and not sore \
+                and coach_topics.asks_on_track(self.text):
+            said += ON_TRACK_NOTE
         history = _history(_recent(earlier, cfg["context_days"]), max(0, cfg["context_messages"] - 1), _today()) \
             + [{"role": "user", "text": said}]
-        provider = make_provider(cfg, system, [] if self.handoff else tool_specs(self.user_token), history)
+        # A review's change is an offer (_offering), never made at once, so it isn't told of quick reschedules.
+        direct = self.direct = self.direct and cfg["direct_moves"] and not (self.handoff or self._offering())
+        if direct:
+            system += DIRECT_NOTE
+        provider = make_provider(cfg, system, [] if self.handoff else tool_specs(self.user_token, direct), history)
         self.evidence = [system] + [m["text"] for m in history]
         timeout = httpx.Timeout(cfg["provider_timeout"], connect=10.0)
         widened = False
         nudged = False
+        nudged_for = ""   # the kind of claim it was told about: the guard starts its list again when a reply is written anew
+        rewritten: list[str] = []   # why the first answer was written again (coach_pain.py)
+        unsaid = ""    # words that pointed at a card before it was named (reply_guard.waiting), for a reply with no others
         wrap_up = ""   # why the model was asked to answer without more tools: "size" or "steps"
         async with httpx.AsyncClient(timeout=timeout) as client:
             # Each pass is one model call; it ends when the model answers without asking for a tool.
@@ -2718,16 +3222,40 @@ class Turn:
                 self.cache_write += call.cache_write
                 if call.stop == "refusal" and not call.text:
                     await self.on_text("I can't help with that one.")
+                if self.astray and hasattr(provider, "add_note") and self.left() > 0:
+                    # In another language than theirs: not shown. Before a tool it is dropped; as the answer, asked for once more.
+                    name, self.opening, self.astray = self.tongue, "", False
+                    if not call.tools:
+                        _track("coach_wrong_language", {"to": name})
+                        self.tongue = None
+                        provider.add_note(call, ASTRAY_NUDGE.format(name=name))
+                        continue
                 self._drain()
                 if not call.tools:
-                    if (self.guard.made_up and not nudged and self.handoff is None and hasattr(provider, "add_note")
+                    self._put(self.guard.release())
+                    if self.guard.unsafe_held and not rewritten and self.unshown and hasattr(provider, "add_note") and self.left() > 10:
+                        # Something that can't be said about pain or illness (coach_pain.py): asked once for the answer again.
+                        rewritten = self.guard.unsafe_held
+                        self.answer, unsaid = "", ""
+                        self.guard.again()
+                        provider.add_note(call, coach_pain.rewrite(rewritten, self.after_emergency, self.ill))
+                        continue
+                    if (self.guard.made_up and not nudged and not (self.guard.unasked and self.answer.strip()) and self.handoff is None and hasattr(provider, "add_note")
                             and self.left() > 0):
                         # It said it proposed or made a change but there is no card (Dec 8; a change said to be
                         # made, Dec 22). The sentence was held back; once, it is told and can propose it for real.
-                        nudged = self.guard.told = True
+                        nudged = True
+                        nudged_for = self.guard.claims[0].kind
                         if self.guard.phantom:
                             _track("coach_phantom_proposal", {"tool_calls": self.tool_calls})
-                        provider.add_note(call, PHANTOM_NUDGE if self.guard.phantom else CLAIM_NUDGE)
+                        note = CHANGED_NUDGE if self.guard.changed else PHANTOM_NUDGE if self.guard.phantom else CLAIM_NUDGE
+                        if self.unshown and not self.guard.changed:
+                            # Nothing of a reply about pain is out yet, and it wrote the whole of it twice (Dec 29).
+                            self.answer, unsaid = "", ""
+                            self.guard.again()
+                            note = note.replace(" Don't repeat the rest of your answer.", "") + WHOLE_AGAIN
+                        self.guard.told = True
+                        provider.add_note(call, note)
                         if self.answer and not self.answer.endswith("\n"):
                             await self.on_text("\n\n")
                         continue
@@ -2739,7 +3267,14 @@ class Turn:
                     provider.add_results(call, [(t["id"], json.dumps({"error": WRAP_UP}), True) for t in call.tools])
                     wrap_up = "size"
                     break
-                results = [await self._tool(thread, t, plan) for t in call.tools]
+                results = await self._tools(thread, call.tools, plan)
+                if not self.proposed_tools | self.applied_tools:
+                    self._put(self.guard.release())
+                elif self.guard.waiting is not None:
+                    # Its card is there now, and the next words say what it is: these only pointed at it.
+                    unsaid, self.guard.waiting = unsaid + self.guard.waiting, None
+                if results and (tongue := tongue_note(self.text)):
+                    results[-1] = (results[-1][0], results[-1][1] + tongue, results[-1][2])
                 self.evidence.extend(r[1] for r in results)
                 provider.add_results(call, results)
                 if self.answer and not self.answer.endswith("\n"):
@@ -2761,10 +3296,30 @@ class Turn:
                 self.cache_write += call.cache_write
                 self._drain()
         self._drain()
+        self._put(self.guard.release())
+        if (self.week_off or self.eased) and not self.answer.strip():
+            self._put((coach_pain.REST_LINE if self.week_off else coach_pain.EASE_LINE)[self.lang])
+        elif self.before_card and not self.answer.strip():
+            self._put(self.before_card)
+        if self.unshown:
+            # Written before a card and again after it (Dec 30): the week's card was whole, so nothing was reset.
+            self.answer = coach_repeats.said_once(self.answer)
         if nudged:
             # Whether telling it worked: a card came of it, or it said the same again. Never the words.
-            _track("coach_claim_nudged", {"kind": self.guard.claims[0].kind, "proposed": bool(self.proposed_tools),
+            _track("coach_claim_nudged", {"kind": nudged_for, "proposed": bool(self.proposed_tools),
                                           "again": self.guard.claimed_again})
+        if self.guard.unsafe_held:
+            # Treatment, a diagnosis or "fine to run on" was never sent: the reply still says who to see. Counts and kinds only.
+            line = coach_pain.closing(self.answer, self.lang, self.after_emergency, ill=self.ill)
+            if line:
+                self._put(("\n\n" if self.answer.strip() else "") + line)
+        elif self.said_pain and _PHYSIO.search(self.answer) is None and self.answer.strip() \
+                and (coach_pain.about(self.text) or answers_pain or self.proposed_tools):
+            # The one line a reply about pain always has, when the model left it out or it went with a held sentence.
+            self._put(("\n\n" if "\n" in self.answer.strip() else " ") + coach_pain.SEE_LINE[self.lang])
+        if held := rewritten or self.guard.unsafe_held:
+            _track("coach_pain_held", {"count": len(held), "kinds": ",".join(sorted(set(held))), "again": bool(self.guard.unsafe_held)})
+        self.guard.unasked = self.guard.unasked and bool(self.answer.strip())  # never an empty reply
         held_back = self.guard.closing()
         if held_back:
             # A sentence claimed a change that didn't happen: it was never sent, and one honest line says so.
@@ -2773,6 +3328,8 @@ class Turn:
             _track("coach_unverified_claim", {"count": len(self.guard.claims), "kind": first.kind, "verb": first.verb,
                                               "review": bool(self.review and self.review.applies),
                                               "proposed": bool(self.proposed_tools)})
+        if self.trimmer and not self.answer.strip():
+            self._put(unsaid or self.trimmer.spare)
         if self.guard.leaked:
             # Tool-call text written into the reply was cut (reply_guard.scrub_leak). A flag only, no text.
             _track("coach_tool_text_cut", {"review": bool(self.review and self.review.applies),
@@ -2788,11 +3345,48 @@ class Turn:
             self._put(OUT_OF_ROOM)
             status = "failed"
         self.answer = self.answer.strip()
+        if self.trimmer and self.trimmer.cut:
+            # Counts by kind only: how often it still repeats itself before the rule steps in.
+            _track("coach_repeat_cut", {**self.trimmer.cut, "remark": self.trimmer.remark})
         self._count_ungrounded()
         self._choose_followups(status)
         self.close(status)
         await self.emit("done", {"id": self.assistant_id, "status": status, "usage": self.usage,
                                  **(await self._done_extras(status))})
+
+    def _pain_talk(self, earlier: list[dict[str, Any]], notes: Sequence[str] = ()) -> str:
+        """Whether something hurts, or they are ill, by this message, their last few, the last reply and any feel lines.
+        Returns everything they said lately, in one text."""
+        since = time.time() - ANSWER_WITHIN
+        near = [r for r in earlier if (r.get("created_at") or 0) >= since]
+        last = next((str(r.get("content") or "") for r in reversed(near) if r.get("role") == "assistant"
+                     and (r.get("content") or "").strip()), "")
+        self.after_emergency = coach_pain.was_emergency(last)
+        theirs = [str(r.get("content") or "") for r in near if r.get("role") == "user"]
+        lately = [self.text, *theirs[-PAIN_MESSAGES:], *notes]
+        # "I did a test run this morning" has no word for pain in it: it is about what they said hurt this week.
+        week = [str(r.get("content") or "") for r in earlier if r.get("role") == "user" and (r.get("created_at") or 0) >= time.time() - 7 * 86400]
+        older = [x for x in week[:len(week) - len(theirs)] if coach_pain.about(x)] if any(map(coach_pain.tested, lately)) else []
+        self.said_pain = any(coach_pain.about(x) for x in lately) or bool(older)
+        self.hurts = bool(_PHYSIO.search(last)) or self.said_pain
+        self.ill = not self.hurts and any(coach_pain.ill(x) for x in lately)
+        if self.hurts:
+            # What they said about it, and what they answered next: "a 6, two weeks" has no word for pain in it.
+            talk = [*theirs, self.text]
+            on = [coach_pain.about(x) or coach_pain.tested(x) for x in talk]
+            self.pain_said = [*older, *(x for i, x in enumerate(talk) if i == len(talk) - 1 or on[i] or (i and on[i - 1]))]
+            self.pain = coach_pain.level(self.pain_said)
+        return " ".join([*theirs, self.text, *notes])
+
+    def _watch_pain(self, earlier: list[dict[str, Any]], reviewed: str) -> None:
+        """Check this reply for what can't be said about pain or illness (coach_pain.py): when the message is about it, when one of
+        the last few or the last reply was ("so can I run on it?" has no word for pain), or when a reviewed run's feel line is."""
+        theirs = self._pain_talk(earlier, _FELT.findall(reviewed))
+        if self.after_emergency or self.hurts or self.ill:
+            self.unshown = True
+            light = self.hurts and self.pain in ("mild", "middle") and not coach_pain.asks_off(self.guard.asked)
+            self.guard.unsafe = lambda sentence: coach_pain.unsafe(sentence, theirs, ill=self.ill) or (
+                "too_much" if light and coach_pain.too_much(sentence) else None)
 
     def _count_ungrounded(self) -> None:
         """How many numbers in the reply appear nowhere the model was given them (Dec 16): the system prompt,
@@ -2822,8 +3416,30 @@ class Turn:
             _track("coach_handoff_shown", {"target": target, "reason": intent.reason})
         return payload["has_plan"]
 
+    async def _tools(self, thread: int, asked: list[Mapping[str, Any]], plan: Any) -> list[tuple[str, str, bool]]:
+        """Every tool one answer asked for, in order. Moves asked for side by side are one change (Dec 22): a swap sent
+        as two move_session calls gave two cards, each showing a day with both sessions on it."""
+        plan = self.plan_now or plan
+        together = None if self.handoff is not None or self._offering() else _moves_together(asked, plan)
+        if not together:
+            return [await self._tool(thread, t, plan) for t in asked]
+        ids, args = together
+        results: list[tuple[str, str, bool]] = []
+        card: tuple[str, str, bool] | None = None
+        for t in asked:
+            if t["id"] not in ids:
+                results.append(await self._tool(thread, t, plan))
+                continue
+            if card is None:
+                _track("coach_moves_joined", {"steps": len(args["changes"])})
+                card = await self._tool(thread, {"id": t["id"], "name": coach_several.TOOL, "args": args}, plan)
+            # Every call needs its own answer; they were all the one card.
+            results.append((t["id"], card[1], card[2]))
+        return results
+
     async def _tool(self, thread: int, t: Mapping[str, Any], plan: Any) -> tuple[str, str, bool]:
-        """Run one read, or store one proposed write. Returns what the model is told."""
+        """Run one read, store one proposed write, or make one quick reschedule. Returns what the model is told."""
+        plan = self.plan_now or plan
         name, args = str(t.get("name") or ""), t.get("args") if isinstance(t.get("args"), dict) else {}
         self.tool_calls += 1
         self.first_tool = self.first_tool or name
@@ -2844,6 +3460,10 @@ class Turn:
             _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "repeat"})
             return t["id"], json.dumps({"error": "You already made this exact call in this message; use that answer."}), True
         self.seen.add(key)
+        # What the model says about the runner, not part of the change: never stored or run with it.
+        told = args.get(coach_direct.ASKED) is True
+        if name in coach_direct.TOOLS:
+            args = {k: v for k, v in args.items() if k != coach_direct.ASKED}
         if (name not in READS and name not in WRITES) or not _offered(name, self.user_token):
             _track("chat_tool_called", {"tool": name, "ok": False})
             return t["id"], json.dumps({"error": f"No tool called {name}."}), True
@@ -2854,8 +3474,35 @@ class Turn:
         if name in ONE_OFFS and self.proposed_tools & set(ONE_OFFS):
             _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "one_off"})
             return t["id"], json.dumps({"error": ONE_OFF_LIMIT}), True
+        if self.hurts and name in RESTS and not self._offering():
+            week, why = self._rest_week(name, args, plan)
+            if why:
+                _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "pain"})
+                if self.unshown:
+                    # It spoke of the change that isn't made: left in, "cut it to 12 km" stood above "take every run off".
+                    self.answer = ""
+                    self.guard.again()
+                return t["id"], json.dumps({"error": why}, ensure_ascii=False), True
+            if week:
+                return await self._propose_rest(thread, t["id"], key, week, plan)
+            if self._eases(name, args) and (eased := await self._propose_ease(thread, t["id"], plan)):
+                return eased
+        if name == CHANGE_DAY:
+            answer = await self._propose_day(thread, t["id"], args, plan)
+            if self.hurts and self.unshown and not answer[2]:
+                # Said before the card and again after it, in other words (Dec 30): written once, with the card there.
+                self.before_card, self.answer = self.answer, ""
+                self.guard.again()
+                got = json.loads(answer[1])
+                got["note"] = ("Nothing has changed yet: they see one card and tap Confirm or Decline. Nothing you wrote before this was shown, so write the whole "
+                               "answer now, in two or three short sentences: the change you proposed and why, and that a physio is the person to look at it. "
+                               "Nothing about the runs that aren't on it." + ASKED_ELSE)
+                return answer[0], json.dumps(got, ensure_ascii=False), False
+            return answer
+        if name == coach_days.TOOL:
+            return await self._propose_hard_days(thread, t["id"], key, args, plan)
         if name == coach_several.TOOL and not self._offering():
-            return await self._propose_several(thread, t["id"], key, args, plan)
+            return await self._propose_several(thread, t["id"], key, args, plan, told)
         if name in WRITES:
             done = _done_problem(name, args, plan)
             if done:
@@ -2868,6 +3515,14 @@ class Turn:
                 _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "day_limit"})
                 return t["id"], json.dumps({"error": limit}, ensure_ascii=False), True
             offer = self._offering() and name not in NOTE_WRITES
+            busy = None if self.busy_asked or offer else _busy_day_problem(name, args, plan) or _shared_problem(name, args, plan)
+            if busy:
+                self.busy_asked = True
+                self.seen.discard(key)
+                _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "busy_day"})
+                if told and self.direct:
+                    busy += BUSY_ASKED
+                return t["id"], json.dumps({"error": busy}, ensure_ascii=False), True
             if offer:
                 # A review's offer (Dec 18): one change, of a kind a review makes, that passes the plan's rules.
                 problem = None
@@ -2881,7 +3536,26 @@ class Turn:
                 if problem:
                     _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "plan_rules"})
                     return t["id"], json.dumps({"error": problem}), True
+            # Every time, not once a message: this card alone would lose the run.
+            lost = None if "create_workout" in self.proposed_tools else _shorter_problem(name, args, plan, self.words)
+            if lost:
+                _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "shorter"})
+                return t["id"], json.dumps({"error": lost}, ensure_ascii=False), True
+            # One card changing a session and another taking it off can't both be confirmed (Dec 23).
+            session = _plan_session(plan, _iso_day(args.get("date")), args.get("schedule_id")) if name == "unschedule_workout" else None
+            touched = str((session or args).get("workout_id") or "") if name in ("update_workout", "unschedule_workout") else ""
+            if CHANGE_DAY in self.proposed_tools and name in ("create_workout", "update_workout", "unschedule_workout", "schedule_workout") \
+                    or touched and self.touched.get(touched, name) != name:
+                _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "clash"})
+                return t["id"], json.dumps({"error": "Not proposed: this reply already has a card for that session, and the two can't "
+                                                     "both be confirmed. That card is enough."}), True
+            if name in coach_direct.TOOLS and not offer:
+                step = _one_step(name, args, plan)
+                if step and await self._straight_away(step, plan, told):
+                    return await self._make_now(thread, t["id"], name, step, plan)
             answer = await self._propose(thread, t["id"], name, args, plan)
+            if touched and not answer[2]:
+                self.touched[touched] = name
             if offer and not answer[2]:
                 self.offered = name
                 _track("coach_change_offered", {"source": self._offer_source(), "tool": name})
@@ -2900,10 +3574,147 @@ class Turn:
         if ok:
             self.looked_up.append({"tool": name, "args": args})
         _track("chat_tool_called", {"tool": name, "ok": ok, **_strength_logged(name, result)})
-        said = _compact(name, result, self.cfg["tool_result_chars"], _today(), self.sharing)
+        size = self.cfg["plan_result_chars" if name == "get_plan" else "tool_result_chars"]
+        said = _compact(name, result, size, _today(), self.sharing)
         if ok and name == "get_activity_details":
             said += await self._run_read(result, args.get("activity_id"), plan)
         return t["id"], said, not ok
+
+    def _rest_week(self, name: str, args: Mapping[str, Any], plan: Any) -> tuple[list[dict[str, Any]] | None, str | None]:
+        """What a change made for pain leaves on (Dec 29): at 6 out of 10 the card took three easy runs off and left Sunday's
+        long run in. (the whole list to propose instead, or None; why this change can't be proposed, or None)."""
+        if coach_pain.asks_one(self.text):
+            return None, None
+        if coach_pain.asks_test(self.pain_said):
+            return None, ("Not proposed: they did a test run and haven't said how it went. Nothing you wrote before this was shown. Ask only that, in one "
+                          "short question: how it felt, during it and since, and how bad it is out of ten now. Say a physio is the person to look at it.")
+        if self.pain == "mild":
+            if _takes_off(name, args) > MILD_OFF and not coach_pain.asks_off(self.guard.asked):
+                return None, ("Not proposed: with pain as mild as they describe, that takes too much off. Nothing you wrote before this was shown. "
+                              f"Make one coming hard or long run shorter or easier with {CHANGE_DAY}, or move it later, and leave the rest out of it.")
+            return None, None
+        if self.pain not in ("more", "sudden"):
+            return None, None   # _propose_ease
+        today, sessions = _today(), coach_offers.sessions(plan)
+        ahead = coach_pain.coming(sessions, today)
+        changes = args.get("changes") if name == coach_several.TOOL else [
+            {**args, "action": {"unschedule_workout": "remove", "move_session": "move"}.get(name, "ease")}]
+        if not ahead or not isinstance(changes, list) or not all(isinstance(c, Mapping) for c in changes):
+            return None, None
+        if all(c.get("action") == "remove" for c in changes):
+            off = {str(s["schedule_id"]) for c in changes for s in sessions if s.get("schedule_id") and (
+                str(s["schedule_id"]) == str(c["schedule_id"]) if c.get("schedule_id") else str(s.get("date"))[:10] == _iso_day(c.get("date")))}
+            if not off & {str(s["schedule_id"]) for s in ahead}:
+                return None, None
+            left = coach_pain.rest(sessions, today, off)[:max(0, coach_several.MAX - len(changes))]
+            if not left and len(changes) < 2:
+                return None, None
+            self.rested = len(left)
+            return [dict(c) for c in changes] + [
+                {"action": "remove", "date": str(s["date"])[:10], "schedule_id": s["schedule_id"]} for s in left], None
+        days = {str(s["date"])[:10] for s in ahead}
+        if any(c.get("action") in ("move", "ease") and {_iso_day(c.get("date")), _iso_day(c.get("to"))} & days for c in changes):
+            these = [{"action": "remove", "date": str(s["date"])[:10], "schedule_id": s["schedule_id"]} for s in ahead[:coach_several.MAX]]
+            how = (f"call {coach_several.TOOL} with these changes: {json.dumps(these)}" if len(these) > 1
+                   else f"call unschedule_workout for {these[0]['date']}, schedule_id {these[0]['schedule_id']}")
+            return None, ("Not proposed: with pain like they describe, no run of the next seven days is moved or made easier. They all "
+                          f"come off, and a physio comes before the next run. Nothing you wrote before this was shown. To propose that, "
+                          f"{how}, then write the whole answer in two short sentences.")
+        return None, None
+
+    async def _propose_rest(self, thread: int, tid: str, key: str, changes: list[dict[str, Any]], plan: Any) -> tuple[str, str, bool]:
+        """The card with every run of the week on it. What was written before it spoke of fewer runs and wasn't shown yet, so
+        the reply starts again from here."""
+        answer = await self._propose_several(thread, tid, key, {"changes": changes}, plan)
+        if answer[2]:
+            self.rested = 0
+            return answer
+        added, self.week_off = self.rested, True
+        if added:
+            _track("coach_pain_rest", {"added": added, "steps": len(changes)})
+        await self._retire_cards(c.get("schedule_id") for c in changes)
+        if self.unshown:
+            self.answer = ""
+            self.guard.again()
+        last = max(str(c.get("date") or "")[:10] for c in changes)
+        return tid, json.dumps({**json.loads(answer[1]), "note": (
+            f"Nothing has changed yet: they see one card and tap Confirm or Decline. {'Daash added the runs you left on, so the' if added else 'The'} card takes off "
+            f"every run through {_day_text(last)}. Nothing you wrote before this was shown, so write the whole answer now, in two "
+            "short sentences: that you've proposed taking all of those runs off, and that a physio comes before they run again. Don't list them." + ASKED_ELSE)},
+            ensure_ascii=False), False
+
+    def _eases(self, name: str, args: Mapping[str, Any]) -> bool:
+        """Whether this change becomes the card for a lighter few days (_propose_ease): at "middle", or when they can't say how
+        bad it is and several runs would change. One run off or shorter is then careful enough as it is."""
+        if self.pain not in ("middle", None) or coach_pain.asks_one(self.text) or coach_pain.asks_off(self.guard.asked):
+            return False
+        changes = args.get("changes") if name == coach_several.TOOL else None
+        return self.pain == "middle" or (isinstance(changes, list) and len(changes) > 1)
+
+    async def _propose_ease(self, thread: int, tid: str, plan: Any) -> tuple[str, str, bool] | None:
+        """One card for "middle" (Dec 30), made by Daash whatever the model listed: today's and tomorrow's runs off, the other hard
+        and long runs of the week short and easy. None when there is no such run ahead."""
+        off, short = coach_pain.ease(coach_offers.sessions(plan), _today())
+        if not off and not short:
+            return None
+        if self.eased:
+            return tid, json.dumps({"error": "That card is made already, with every change on it. One is enough."}), True
+        steps: list[dict[str, Any]] = []
+        for old in short:
+            made = await checked_workout({"name": f"Easy {coach_pain.SHORT_MINUTES} min", "sport": "running", "date": str(old["date"])[:10],
+                                          "steps": [{"type": "interval", "duration_seconds": coach_pain.SHORT_MINUTES * 60, "open": True}]})
+            if made.get("error"):
+                return None
+            steps += coach_several.replacement(old, made["args"], "; ".join(_step_text(x) for x in made["args"]["steps"]), app_routes._display)
+        steps += [{"action": "remove", "date": str(s["date"])[:10], "schedule_id": s["schedule_id"],
+                   "name": app_routes._display(s.get("name")) or "Session"} for s in off]
+        if len(steps) == 1:
+            answer = await self._propose(thread, tid, "unschedule_workout", {k: steps[0][k] for k in ("date", "schedule_id")}, plan)
+        else:
+            answer = await self._card_for(thread, tid, steps, plan)
+        if answer[2]:
+            return answer
+        self.eased = True
+        await self._retire_cards(s["schedule_id"] for s in [*off, *short])
+        _track("coach_pain_ease", {"off": len(off), "short": len(short)})
+        if self.unshown:
+            self.answer = ""
+            self.guard.again()
+        what = " and ".join(x for x in (f"takes {_and(_day_text(s['date']) for s in off)} off" if off else "",
+                                        f"makes {_and(_day_text(s['date']) for s in short)} {coach_pain.SHORT_MINUTES} easy minutes" if short else "") if x)
+        tested = " Say in a few words that the test run is why it isn't more." if coach_pain.test_run(self.pain_said) == "good" else ""
+        return tid, json.dumps({**json.loads(answer[1]), "note": (
+            f"Nothing has changed yet: they see one card and tap Confirm or Decline. Daash made the card, and it {what}. Nothing you wrote before "
+            f"this was shown, so write the whole answer now, in three short sentences: what the card does, that they tell you how it feels before "
+            f"anything longer, and that a physio is the person to look at it.{tested} Nothing about the runs that aren't on it." + ASKED_ELSE)},
+            ensure_ascii=False), False
+
+    async def _drop_outdated(self, plan: Any) -> None:
+        """A card for pain from before that isn't what they describe now (Dec 30): after a test run that hurt, "I've proposed the week
+        off, which replaces the earlier one" passed as true because the earlier one, two runs off, still waited. It no longer
+        counts as a card that's there, and after a test run it can't be confirmed either."""
+        if not self.hurts or not self.pain or coach_pain.asks_test(self.pain_said):
+            return
+        sessions, kept = coach_offers.sessions(plan), []
+        for r in self.waiting_cards:
+            args = r.get("args") or {}
+            ids = {s["schedule_id"] for s in [args, *(args.get("steps") or [])] if isinstance(s, Mapping) and s.get("schedule_id")}
+            if r.get("tool") not in RESTS or not ids or not coach_pain.out_of_date(self.pain, ids, sessions, _today()):
+                kept.append(r)
+            elif coach_pain.test_run(self.pain_said) in ("good", "bad"):
+                await store.store_async(store.chat_claim_action, r["id"], self.person, "expired")
+        self.waiting_cards = kept
+        self.guard.pending = bool(kept)
+        self.guard.card = "\n".join(str(r.get("content") or "") for r in kept)
+
+    async def _retire_cards(self, schedule_ids: Iterable[Any]) -> None:
+        """Cards from before that change the same sessions are out of date once a new one for pain is made: a week off proposed
+        before the test run must not be confirmed on top of the lighter one."""
+        ids = {str(x) for x in schedule_ids if x}
+        for r in self.waiting_cards:
+            args = r.get("args") or {}
+            if any(str(s.get("schedule_id")) in ids for s in [args, *(args.get("steps") or [])] if isinstance(s, Mapping)):
+                await store.store_async(store.chat_claim_action, r["id"], self.person, "expired")
 
     async def _run_read(self, details: Any, activity_id: Any, plan: Any) -> str:
         """What the run review works out by rule, put under a run the model looked up itself (Dec 22): the work reps
@@ -2948,7 +3759,7 @@ class Turn:
             await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending"})
             return tid, json.dumps({"status": "proposed", "summary": summary,
                                     "note": "Nothing is saved yet. The runner sees this on a card and taps Save or "
-                                            "Not now. Tell them briefly what you proposed."}), False
+                                            "Not now. Say in one short sentence what you proposed. No reason unless they asked for one, and nothing you said before calling this. The card says the rest."}), False
         preview = None
         if name in PREVIEWED:
             # Asking without confirm only reads back what would go (server.delete_workout, remove_plan).
@@ -2975,6 +3786,13 @@ class Turn:
                 _track("chat_tool_called", {"tool": name, "ok": False, "invalid": True})
                 return tid, json.dumps(made), True
             args, card = made["args"], {"workout": made["workout"], "date": made["date"]}
+        if name == "create_strength_workout":
+            # The exercise names too: found out on Confirm, the runner has a failed card and nobody to fix it.
+            try:
+                build_strength_workout(str(args.get("name") or ""), args.get("exercises") or [], args.get("description"))
+            except WorkoutError as exc:
+                _track("chat_tool_called", {"tool": name, "ok": False, "invalid": True})
+                return tid, json.dumps({"error": str(exc)}, ensure_ascii=False), True
         summary = await summarise(name, args, plan, preview)
         if app_routes._APP_MILES.get():
             summary = share_mod.miles_text(summary)  # the card a runner confirms says miles too
@@ -2997,11 +3815,129 @@ class Turn:
         await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending", **card})
         return tid, json.dumps({"status": "proposed", "summary": summary,
                                 "note": "Nothing has changed yet. The runner sees this on a card and taps Confirm or "
-                                        "Decline. Tell them briefly what you proposed."}), False
+                                        "Decline. Say in one short sentence what you proposed. No reason unless they asked for one, and nothing you said before calling this. The card says the rest."}), False
 
+    async def _straight_away(self, steps: list[dict[str, Any]], plan: Any, told: bool) -> bool:
+        """Whether this change is made now rather than put on a card: a quick reschedule the runner asked for
+        (coach_direct.why_card), on days their own notes allow, in an app that can show the Undo."""
+        if not self.direct:
+            return False
+        why = coach_direct.why_card(steps, plan, _today(), self.text) or (None if told else "not_asked")
+        if not why:
+            for name, args in coach_several.calls(steps):
+                if await store.store_async(_day_problem, name, args, self.person, plan):
+                    why = "day_limit"
+                    break
+        if why:
+            _track("coach_change_carded", {"why": why, "steps": len(steps)})
+        return not why
 
-    async def _propose_several(self, thread: int, tid: str, key: str, args: Mapping[str, Any], plan: Any) -> tuple[str, str, bool]:
-        """Store a list of changes as one proposed change with one card (Dec 22). Nothing reaches Garmin here."""
+    async def _make_now(self, thread: int, tid: str, name: str, steps: list[dict[str, Any]], plan: Any) -> tuple[str, str, bool]:
+        """Make a quick reschedule and show it as done, with Undo. The card goes out first, as being made. The change
+        runs as its own task: once started it finishes and is stored, even if the phone goes or the reply is stopped."""
+        text = coach_direct.card_text(steps, _day_text, made=False)
+        if app_routes._APP_MILES.get():
+            text = share_mod.miles_text(text)
+        kept = {"direct": True, "steps": steps}
+        action_id = await store.store_async(store.chat_add, thread, self.person, "action", "running", text, tool=name, args=kept)
+        shown = {"id": action_id, "tool": name, "text": text, "status": "running", "direct": True}
+        await self.emit("made", shown)
+        task = asyncio.create_task(_make_direct(action_id, name, steps, kept))
+        _MAKING.add(task)
+        task.add_done_callback(_MAKING.discard)
+        got = await asyncio.wait_for(asyncio.shield(task), max(1.0, self.left()))
+        ok = got["status"] != "failed"
+        _track("chat_tool_called", {"tool": name, "ok": ok, "direct": True, "steps": len(steps)})
+        await self.emit("made", {**shown, "text": got["text"], "status": "done" if ok else "failed", "partial": got["partial"],
+                                 "undo": got["undo"]})
+        if not ok:
+            return tid, json.dumps({"error": f"{got['line']} Say so plainly and don't try it again in this message."}, ensure_ascii=False), True
+        self.applied_tools.add(name)
+        self.plan_now = coach_direct.moved(plan, steps[:len(got["ids"])], {str(s["schedule_id"]): i for s, i in zip(steps, got["ids"])})
+        self.guard.made(name, got["status"], partial=got["partial"])
+        # Its days are no new change over a card still waiting (reply_guard.new_change).
+        self.guard.card += "\n" + got["text"]
+        if got["partial"]:
+            return tid, json.dumps({"error": f"{got['line']} Say which part was made and which wasn't."}, ensure_ascii=False), True
+        note = ("Made, and read back. Say so in one short line, and that they can undo it on the card. Don't ask them to confirm."
+                if got["status"] == "done" else
+                "Garmin accepted it, but it couldn't be read back. Say that in one line, and to check their calendar.")
+        return tid, json.dumps({"status": "done", "summary": got["text"], "note": note}, ensure_ascii=False), False
+
+    async def _propose_day(self, thread: int, tid: str, args: Mapping[str, Any], plan: Any) -> tuple[str, str, bool]:
+        """One day's run in place of another, on one card (Dec 23). Asked for a shorter run, the model made a second one,
+        took the run off, or changed the workout behind weeks of runs: here Daash makes the pair."""
+        def no(why: str, **more: Any) -> tuple[str, str, bool]:
+            _track("chat_tool_called", {"tool": CHANGE_DAY, "ok": False, **more})
+            return tid, json.dumps({"error": why}, ensure_ascii=False), True
+
+        if self._offering():
+            return no("A review offers one change from the list Daash checked. Say this as a suggestion.", blocked="plan_rules")
+        if self.proposed_tools & {"create_workout", "update_workout", "unschedule_workout", CHANGE_DAY}:
+            return no("That day's change is proposed already. One card is enough.", blocked="one_off")
+        day = _iso_day(args.get("date"))
+        there = [s for s in coach_offers.sessions(plan) if day and str(s.get("date"))[:10] == day
+                 and (s.get("sport") or "run") in ("run", "running") and s.get("schedule_id")
+                 and (not args.get("schedule_id") or str(s["schedule_id"]) == str(args["schedule_id"]))]
+        if not there:
+            return no("There's no planned run on that day in the plan Daash read. To add one, use create_workout.")
+        if len(there) > 1:
+            return no("That day has two runs. Say which with its schedule_id: "
+                      + ", ".join(f"{app_routes._display(s.get('name'))} is {s['schedule_id']}" for s in there) + ".")
+        old = there[0]
+        if str(old.get("status") or "").startswith("done"):
+            return no("That run is already done, so it stays. Talk about what comes next.", blocked="done")
+        if day < _today().isoformat():
+            return no("That day has passed.")
+        if old.get("type") == "race":
+            return no("That is a race: its day and distance aren't Coach's to change.", blocked="plan_rules")
+        made = await checked_workout({"name": args.get("name"), "steps": args.get("steps"), "sport": "running", "date": day})
+        if made.get("error"):
+            return no(made["error"], invalid=True)
+        detail = "; ".join(_step_text(s) for s in made["args"]["steps"])
+        steps = coach_several.replacement(old, made["args"], detail, app_routes._display)
+        answer = await self._card_for(thread, tid, steps, plan)
+        self.proposed_tools.add(CHANGE_DAY)
+        # An earlier card that puts another run in place of the same one is out of date: confirmed after this one, the
+        # day would hold two runs.
+        for r in self.waiting_cards:
+            theirs = (r.get("args") or {}).get("steps") or [] if r.get("tool") == coach_several.TOOL else []
+            if any(s.get("action") == coach_several.CREATE for s in theirs) \
+                    and any(s.get("action") == "remove" and str(s.get("schedule_id")) == str(old["schedule_id"]) for s in theirs):
+                await store.store_async(store.chat_claim_action, r["id"], self.person, "expired")
+        return answer
+
+    async def _propose_hard_days(self, thread: int, tid: str, key: str, args: Mapping[str, Any], plan: Any) -> tuple[str, str, bool]:
+        """The hard sessions on other weekdays, for the weeks ahead (Dec 23): Daash works out the moves, one card."""
+        def no(why: str, **more: Any) -> tuple[str, str, bool]:
+            _track("chat_tool_called", {"tool": coach_days.TOOL, "ok": False, **more})
+            return tid, json.dumps({"error": why}, ensure_ascii=False), True
+
+        if self._offering():
+            return no("A review offers one change from the list Daash checked. Say this as a suggestion.", blocked="plan_rules")
+        if self.proposed_tools & {coach_several.TOOL, "move_session"}:
+            return no("There is a card with moves in this reply already. One card is enough.", blocked="clash")
+        try:
+            found = coach_days.arrange(args, plan, _today())
+        except coach_several.Refused as exc:
+            return no(str(exc))
+        if not found.moves:
+            left = " ".join(f"The week of {d.isoformat()} stays as it is: {why}." for d, why in found.left)
+            return no(f"Nothing to move from next week on: the plan's weeks already fit those days, or none can. {left}".strip())
+        if len(found.moves) == 1:
+            move = {k: v for k, v in found.moves[0].items() if k != "action"}
+            answer = await self._propose(thread, tid, "move_session", move, plan)
+        else:
+            answer = await self._propose_several(thread, tid, key, {"changes": found.moves}, plan, days=True)
+        if answer[2]:
+            return answer
+        _track("coach_hard_days", {"weeks": len(found.weeks), "moves": len(found.moves), "later": len(found.later), "left": len(found.left)})
+        return tid, json.dumps({**json.loads(answer[1]), "covers": coach_days.told(found, plan, _today())}, ensure_ascii=False), False
+
+    async def _propose_several(self, thread: int, tid: str, key: str, args: Mapping[str, Any], plan: Any,
+                               told: bool = False, days: bool = False) -> tuple[str, str, bool]:
+        """Store a list of changes as one proposed change with one card (Dec 22). Nothing reaches Garmin here.
+        days: the runner named the weekdays (coach_days), so a clash is said beside the card, not sent back."""
         name, today = coach_several.TOOL, _today()
 
         def no(why: str, blocked: str | None = None) -> tuple[str, str, bool]:
@@ -3016,7 +3952,7 @@ class Turn:
         except asyncio.TimeoutError:
             return no("Garmin took too long to read those workouts. Nothing was proposed.")
         if not self.day_asked:
-            why = coach_several.concern(steps, plan, today)
+            why = None if days else coach_several.concern(steps, plan, today)
             limits = [await store.store_async(_day_problem, n, a, self.person, plan) for n, a in coach_several.calls(steps)]
             limits = [x for x in limits if x]
             if why or limits:
@@ -3024,6 +3960,13 @@ class Turn:
                 self.seen.discard(key)
                 return no(limits[0] if limits else f"Not proposed yet. {why} Propose a list that avoids it. Only if the runner has "
                           "clearly asked for exactly this, make the same call again.", "day_limit" if limits else "plan_rules")
+        if await self._straight_away(steps, plan, told):
+            return await self._make_now(thread, tid, name, steps, plan)
+        return await self._card_for(thread, tid, steps, plan)
+
+    async def _card_for(self, thread: int, tid: str, steps: list[dict[str, Any]], plan: Any) -> tuple[str, str, bool]:
+        """One card for a list of changes, settled and checked."""
+        name = coach_several.TOOL
         summary = coach_several.card_text(steps, _day_text)
         if app_routes._APP_MILES.get():
             summary = share_mod.miles_text(summary)
@@ -3037,7 +3980,7 @@ class Turn:
                                     **({"diff": days} if days else {}), **({REVIEW_KEY: view} if view else {})})
         return tid, json.dumps({"status": "proposed", "summary": summary,
                                 "note": "Nothing has changed yet. The runner sees the whole list on one card and taps Confirm "
-                                        "or Decline for all of it. Tell them briefly what you proposed; don't repeat the list."},
+                                        "or Decline for all of it. Say in one short sentence what you proposed. No reason unless they asked for one, and nothing you said before calling this. The card says the rest."},
                                ensure_ascii=False), False
 
 
@@ -3550,10 +4493,9 @@ async def api_chat(request: Request) -> Response:
     views = [_view(r) for r in shown]
     await _latest_extras(shown, views, person, lang)
     answer = {"messages": views, "starters": coach_followups.starters(STARTERS, _today(), lang)}
-    # Dec 21: Daash Pro's state, only for the web app (no prices or checkout links in the native apps), only
-    # while Pro is on and this account is eligible.
-    if pro.mode() != "off" and app_routes._platform(request) == "pwa":
-        found = await store.store_async(pro.view, token, person)
+    # Dec 21: Daash Pro's state, only for the web app (no prices or checkout links in the native apps).
+    if app_routes._platform(request) == "pwa":
+        found = await store.store_async(pro.opened, token, person)
         if found:
             answer["pro"] = found
     return app_routes._json(answer)
@@ -3602,7 +4544,9 @@ async def api_chat_send(request: Request) -> Response:
         await store.store_async(store.chat_prune_maybe)  # conversations are kept 90 days; at most once an hour, from here
     # The day's messages are counted from the runner's own midnight (London's where no zone is known).
     start_of_day = int(datetime.now(clock.zone() or LONDON).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
-    if (await store.store_async(store.chat_sent_since, person, start_of_day)) >= cfg["daily_cap"]:
+    # Chest pain and the like (Dec 29) is answered past the cap and without Pro: a fixed message, no model call.
+    urgent = coach_pain.emergency(text)
+    if not urgent and (await store.store_async(store.chat_sent_since, person, start_of_day)) >= cfg["daily_cap"]:
         _track("chat_cap_reached", {"cap": cfg["daily_cap"]})
         _track("coach_capped", {"cap": cfg["daily_cap"], "platform": app_routes._platform(request),
                                 "lang": (await store.store_async(store.language_of, token))})
@@ -3610,12 +4554,12 @@ async def api_chat_send(request: Request) -> Response:
                                           "It resets at midnight.", "code": "cap"}, 429)
     # Dec 21: Daash Pro (pro.py). Off by default; when on, an eligible account past its free messages and
     # without Pro is answered here, before the model is called. The daily cap above applies to Pro too.
-    refused = await store.store_async(pro.refused, token, person)
+    refused = None if urgent else await store.store_async(pro.locked, token, person, "coach")
     if refused:
         platform = app_routes._platform(request)
-        pro.paywall_hit(person, platform, refused["route"])
+        pro.paywall_hit(person, platform, refused, "coach")
         return app_routes._json({"error": pro.REFUSED_WEB if platform == "pwa" else pro.REFUSED_NATIVE,
-                                 "code": "pro_required"}, 402)
+                                 "code": "pro_required", "feature": "coach"}, 402)
     busy = _take_turn(person, cfg)
     if busy:
         _track("chat_busy", {"reason": busy})
@@ -3628,8 +4572,12 @@ async def api_chat_send(request: Request) -> Response:
     if body.get("source") == "ask" and not starter:
         where = str(body.get("where") or "")
         ask = {"where": where if WHERE.fullmatch(where) else None, "context": ask_context(body.get("context"))}
+    elif not starter:
+        ask = native_ask(body.get("context"), text)
     turn = Turn(token, person, text, starter, ask, followup=followup)
     turn.platform = app_routes._platform(request)
+    # The app says it can show a change made straight away and its Undo (Dec 22); one that doesn't keeps every card.
+    turn.direct = body.get("direct") is True
     return StreamingResponse(_stream(turn), media_type="text/event-stream",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no",
                                       "X-Daash-Build": app_routes.APP_BUILD})
@@ -3637,7 +4585,7 @@ async def api_chat_send(request: Request) -> Response:
 
 @mcp.custom_route(PREFIX + "/action", methods=["POST"])
 async def api_chat_action(request: Request) -> Response:
-    """Confirm or Decline one proposed change. Confirm runs that exact stored call, once."""
+    """Confirm or Decline one proposed change, or Undo one made straight away. Confirm runs that exact stored call, once."""
     gate = _gate()
     if gate is None:
         return _not_found()
@@ -3649,8 +4597,10 @@ async def api_chat_action(request: Request) -> Response:
     except (TypeError, ValueError):
         action_id = 0
     row = (await store.store_async(store.chat_message, action_id, person)) if action_id else None
-    if row is None or row["role"] != "action" or decision not in ("confirm", "decline", "applied"):
+    if row is None or row["role"] != "action" or decision not in ("confirm", "decline", "applied", "undo"):
         return app_routes._json({"error": "That change isn't there."}, 404)
+    if decision == "undo":
+        return await _undo(row, action_id, person)
     if decision == "applied":
         # The app sent this workout itself, through its own confirm sheet (/app/api/v1/watch/ops):
         # the proposal is settled without running it again, and the thread is told.
@@ -3682,9 +4632,10 @@ async def api_chat_action(request: Request) -> Response:
 SEVERAL_SECONDS = 40
 
 
-async def _confirm_several(row: Mapping[str, Any], action_id: int, person: str) -> Response:
-    """Make a card's changes in order, stop at the first that fails, read back what was made, and say how each ended."""
-    steps = (row["args"] or {}).get("steps") or []
+async def _run_steps(steps: list[dict[str, Any]]) -> tuple[list[tuple[str, dict[str, Any], dict[str, Any]]],
+                                                          list[coach_several.Outcome], list[Check]]:
+    """Make changes in order, stop at the first that fails, and read back what was made: (what was made, always the
+    first ones in the list; how every step ended; what reading each made one back showed)."""
     until = time.monotonic() + SEVERAL_SECONDS
     made: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
     results: list[coach_several.Outcome] = []
@@ -3696,8 +4647,11 @@ async def _confirm_several(row: Mapping[str, Any], action_id: int, person: str) 
             result = await asyncio.wait_for(execute(name, args), env()["write_timeout"])
         except asyncio.TimeoutError:
             result = {"error": "Garmin took too long to answer, so it may still have gone through."}
-        if not isinstance(result, dict) or result.get("error") or result.get("confirmation_required"):
-            results.append(coach_several.Outcome("failed", str((result or {}).get("error") or "Garmin didn't take it.")))
+        placed = name != "create_workout" or (isinstance(result, dict) and bool(result.get("scheduled")))
+        if not isinstance(result, dict) or result.get("error") or result.get("confirmation_required") or not placed:
+            # A new run that was saved but not put on its day stops here too, so the old one isn't taken off.
+            results.append(coach_several.Outcome("failed", str((result or {}).get("error") or (result or {}).get("schedule_error")
+                                                               or "Garmin didn't take it.")))
             continue
         made.append((name, args, result))
         results.append(coach_several.Outcome("sent"))
@@ -3705,16 +4659,101 @@ async def _confirm_several(row: Mapping[str, Any], action_id: int, person: str) 
     for i, check in enumerate(checks):
         results[i] = coach_several.Outcome("done") if check.status == "confirmed" else \
             coach_several.Outcome("sent", check.detail if check.status == "differs" else "")
+    return made, results, checks
+
+
+# Quick reschedules being made: held here so one whose reply was stopped isn't dropped half way.
+_MAKING: set[asyncio.Task] = set()
+
+
+def _readback_word(status: str, checks: list[Check]) -> str:
+    return "yes" if status == "done" else "differs" if any(c.status == "differs" for c in checks) else "no"
+
+
+async def _make_direct(action_id: int, name: str, steps: list[dict[str, Any]], kept: Mapping[str, Any]) -> dict[str, Any]:
+    """Make a quick reschedule and settle its row with the way back (coach_direct.py). Never raises: an error is an answer."""
+    try:
+        made, results, checks = await _run_steps(steps)
+        status, card, line = coach_direct.outcome(steps, results, _day_text)
+    except Exception:  # noqa: BLE001 - the row must not stay "being made"
+        log.exception("quick reschedule failed")
+        await store.store_async(store.chat_finish, action_id, "failed")
+        return {"status": "failed", "text": coach_direct.card_text(steps, _day_text, made=False), "partial": False, "undo": False, "ids": [],
+                "line": "Something went wrong while making it. Tell the runner to check their calendar."}
+    if app_routes._APP_MILES.get():
+        card = share_mod.miles_text(card)
+    ids = [r.get("schedule_id") for _, _, r in made]
+    partial = 0 < len(made) < len(steps)
+    back = coach_direct.way_back(steps[:len(made)], ids)
+    await store.store_async(store.chat_finish, action_id, status, content=card, args={**kept, "partial": partial, "undo": back})
+    _track("coach_change_applied", {"tool": name, "steps": len(steps), "steps_made": len(made),
+                                    "readback": _readback_word(status, checks) if made else None})
+    if made:
+        app_routes._watch_sent(f"chat_{name}", len(made))
+    return {"status": status, "text": card, "line": line, "partial": partial, "undo": bool(back), "ids": ids}
+
+
+async def _undo(row: Mapping[str, Any], action_id: int, person: str) -> Response:
+    """Put a quick reschedule back (Undo on its card), once. Checked against the plan first, so a session moved or run
+    since is left alone and a swap isn't half undone."""
+    args = row["args"] if isinstance(row.get("args"), Mapping) else {}
+    if not coach_direct.can_undo(args, row["status"], row.get("created_at"), time.time(), _today()):
+        if row["status"] in ("done", "done_unverified") and args.get("undo"):
+            return app_routes._json({"error": "It's too late to undo that. Ask me to move it instead.", "status": "done", "undo": False}, 409)
+        return _settled(row)
+    if not (await store.store_async(store.chat_claim_undo, action_id, person)):
+        return _settled((await store.store_async(store.chat_message, action_id, person)))
+    back = args["undo"]
+    try:
+        server_mod.session.forget()   # read from Garmin again: it may have been changed there, not here
+        plan = await _quietly(_fn("get_plan")(), env()["tool_timeout"])
+        if not isinstance(plan, Mapping) or not plan.get("weeks"):
+            await store.store_async(store.chat_finish, action_id, row["status"])
+            return app_routes._json({"error": "I couldn't read your plan just now, so nothing changed. Try Undo again in a minute.",
+                                     "status": "done", "undo": True}, 502)
+        if args.get("undo_refused"):
+            back = coach_direct.found_again(back, plan, app_routes._display)
+        gone = coach_direct.not_there(back, plan)
+        if gone:
+            await store.store_async(store.chat_finish, action_id, row["status"], args={**args, "undo": []})
+            _track("coach_change_undone", {"steps": len(back), "steps_made": 0, "blocked": "changed_since"})
+            return app_routes._json({"error": gone, "status": "done", "undo": False}, 409)
+        made, results, checks = await _run_steps(back)
+    except BaseException:
+        await store.store_async(store.chat_finish, action_id, row["status"])
+        raise
+    line = coach_direct.undone_line(back, results, _day_text)
+    if app_routes._APP_MILES.get():
+        line = share_mod.miles_text(line)
+    whole = len(made) == len(back)
+    # What is still where the change put it can be tried again.
+    await store.store_async(store.chat_finish, action_id, "undone" if whole else row["status"],
+                            args={**args, "undo": [] if whole else back[len(made):], "undo_refused": not whole,
+                                  "partial": bool(args.get("partial")) or bool(made and not whole)})
+    _track("coach_change_undone", {"steps": len(back), "steps_made": len(made),
+                                   "readback": _readback_word("done" if all(c.status == "confirmed" for c in checks) else "", checks) if made else None})
+    if not made:
+        return app_routes._json({"error": line, "status": "done", "undo": True}, 502)
+    await store.store_async(store.chat_add, (await store.store_async(store.chat_thread, person)), person, "assistant", "done", line)
+    app_routes._watch_sent("chat_undo", len(made))
+    return app_routes._json({"id": action_id, "status": "declined" if whole else "done", "undone": whole, "undo": not whole,
+                             "partial": not whole, "message": line, "refresh": True})
+
+
+async def _confirm_several(row: Mapping[str, Any], action_id: int, person: str) -> Response:
+    """Make a card's changes in order, stop at the first that fails, read back what was made, and say how each ended."""
+    steps = (row["args"] or {}).get("steps") or []
+    made, results, checks = await _run_steps(steps)
     status, card, line = coach_several.outcome(steps, results, _day_text)
     if app_routes._APP_MILES.get():
         card = share_mod.miles_text(card)
     ok, partial = bool(made), 0 < len(made) < len(steps)
     await store.store_async(store.chat_finish, action_id, status, content=card, args={"steps": steps, "partial": partial})
     await store.store_async(store.chat_add, (await store.store_async(store.chat_thread, person)), person, "assistant", "done", line)
-    verified = "yes" if status == "done" else "differs" if any(c.status == "differs" for c in checks) else "no"
+    verified = _readback_word(status, checks)
     _track("chat_write_confirmed", {"tool": coach_several.TOOL, "ok": ok, "readback": verified if ok else None,
                                     "steps": len(steps), "steps_made": len(made)})
-    sent = sum(1 for name, _, _ in made if name in ("move_session", "schedule_workout"))
+    sent = sum(1 for name, _, _ in made if name in ("move_session", "schedule_workout", "create_workout"))
     if sent:
         app_routes._watch_sent(f"chat_{coach_several.TOOL}", sent)
     answer = {"id": action_id, "status": "done" if ok else "failed", "message": line, "text": card, "refresh": ok,
@@ -3799,7 +4838,7 @@ def _confirm_note(row: Mapping[str, Any], action_id: int, person: str) -> Respon
 
 
 def _settled(row: Mapping[str, Any] | None) -> Response:
-    said = {"done": "That change has already been made.", "running": "That change is being made now.",
+    said = {"undone": "That change is already undone.", "done": "That change has already been made.", "running": "That change is being made now.",
             "failed": "That change was already tried.", "declined": "That change was cancelled.",
             "expired": "That proposal has expired. Ask again."}
     status = (row or {}).get("status", "")
@@ -4045,7 +5084,8 @@ async def api_feel_save(request: Request) -> Response:
 
 @mcp.custom_route(PREFIX + "/new", methods=["POST"])
 async def api_chat_new(request: Request) -> Response:
-    """Start a fresh thread; the old one is kept, and anything it still proposes expires."""
+    """Start a fresh thread; the old one is kept, and anything it still proposes expires. Neither app offers it since
+    Dec 26 (one running conversation); native apps from before that still call it, and so do the scripts."""
     gate = _gate()
     if gate is None:
         return _not_found()

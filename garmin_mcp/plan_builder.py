@@ -37,6 +37,8 @@ DISTANCE_NAMES = {"5k": "5K", "10k": "10K", "half": "half", "marathon": "maratho
 PREDICTION_KEYS = {"5k": "5k", "10k": "10k", "half": "half_marathon", "marathon": "marathon"}
 
 MIN_WEEKS, MAX_WEEKS, OPEN_WEEKS = 3, 26, 12
+# How far ahead sessions can go on the calendar: training_plan.MAX_WEEKS_AHEAD, checked in the tests.
+AHEAD_WEEKS = 30
 # The progression (volumes) is built for this many weeks. A longer plan holds its starting
 # distance for the extra weeks first (a foundation), so the peak distance is reached in Build or
 # Peak, never in Base, and the plateau is no longer than it is at this length.
@@ -248,6 +250,7 @@ class Answers:
     injury: str = "none"  # none, niggle, back, hurts
     style: str = "balanced"  # steady, balanced, faster, pick
     after_plan: bool = False
+    start: date | None = None  # the Monday the runner picked; None is the soonest it can start
 
     @classmethod
     def from_json(cls, raw: Mapping[str, Any]) -> "Answers":
@@ -268,6 +271,10 @@ class Answers:
             if km <= 0 or tier not in ("A", "B", "C"):
                 continue
             races.append(Race(str(r.get("name") or "Race").strip()[:60] or "Race", day, km, tier))
+        try:
+            start = date.fromisoformat(str(raw.get("start") or "")[:10])
+        except ValueError:
+            start = None
         out = tuple(sorted({int(d) for d in raw.get("out") or [] if str(d).isdigit() and 0 <= int(d) <= 6}))
         long_day = int(num("long_day", 0, 6, 6))
         if long_day in out:
@@ -283,7 +290,7 @@ class Answers:
             amount=raw.get("amount") if raw.get("amount") in ("keep", "build", "more") else "build",
             injury=raw.get("injury") if raw.get("injury") in ("none", "niggle", "back", "hurts") else "none",
             style=raw.get("style") if raw.get("style") in ("steady", "balanced", "faster", "pick") else "balanced",
-            after_plan=bool(raw.get("after_plan")),
+            after_plan=bool(raw.get("after_plan")), start=start,
         )
 
     @property
@@ -368,8 +375,28 @@ class Shape:
     capped: bool = False
 
 
+def start_options(a: Answers, today: date, starts: date | None = None) -> list[date]:
+    """Every Monday the plan can start on, soonest first: from the first one free (or MAX_WEEKS before
+    a race further off than that) to the last that leaves MIN_WEEKS before the race, or, with no race,
+    room for the whole plan on the calendar. Empty when the race is too close for any plan."""
+    first = starts or first_monday(today)
+    race = goal_race(a)
+    if race:
+        last_monday = race.day - timedelta(days=race.day.weekday())
+        first = max(first, last_monday - timedelta(weeks=MAX_WEEKS - 1))
+        last = last_monday - timedelta(weeks=MIN_WEEKS - 1)
+    else:
+        last = max(first, today + timedelta(weeks=AHEAD_WEEKS - OPEN_WEEKS, days=1))
+    return [first + timedelta(weeks=n) for n in range((last - first).days // 7 + 1)]
+
+
+def chosen_start(a: Answers, today: date, starts: date | None = None) -> date | None:
+    """The Monday the runner picked, while the plan can still start then (the race may have changed since)."""
+    return a.start if a.start and a.start in start_options(a, today, starts) else None
+
+
 def shape(a: Answers, today: date, starts: date | None = None) -> Shape:
-    start = starts or first_monday(today)
+    start = chosen_start(a, today, starts) or starts or first_monday(today)
     race = goal_race(a)
     if race:
         if race.day < start:

@@ -4,6 +4,7 @@
 import { addDays, DAYS, weekday } from '../../domain/format';
 import type { RevealSession } from '../onboarding/model';
 import { planModel, weekLabel } from '../plan/planModel';
+import type { RecentRuns } from '../plan/model';
 import type { PlanSummary } from '../plan/summary';
 
 export type Decision = 'push' | 'hold' | 'back_off';
@@ -75,9 +76,14 @@ export type DoneToday = {
   title: string;                 // "Easy run 8 km"
   summary: string;               // "8.0 km at 5:20 /km"
   status: 'on_target' | 'slightly_off';
+  /** A strength session the watch recorded: it opens as a workout and the coach's take on a run isn't for it. */
+  strength?: boolean;
   /** With slightly_off: what was off ("quicker than easy, HR above 140"). */
   note?: string | null;
 };
+
+/** Something done today that isn't a run, with the server's own words. Only strength has a page here to open. */
+export type DoneOther = { activityId: string; sport?: string; title: string; time?: string; summary?: string };
 
 export type WeekDay = {
   date: string;
@@ -104,6 +110,8 @@ export type TodayVM = {
     summary?: string | null };
   /** Typed placeholder: a run recorded today (the Done today card). */
   done?: DoneToday | null;
+  /** Done today and not a run: a ride, a swim, or strength that wasn't planned. Absent on a day with a run, and from a server before Dec 28. */
+  doneOther?: DoneOther | null;
   /** Typed placeholder: the watch's name, under the title (hidden when unknown, never invented). */
   watch?: { name: string } | null;
   /** The plan in one object, the same as on Plan and the reveal. Absent from an older server. */
@@ -115,6 +123,8 @@ export type TodayVM = {
   planStart?: { date: string; label: string; fill: RevealSession[] } | null;
   /** With no plan: the assistant last used (Claude or ChatGPT) and a link asking it to build one. Absent from an older server. */
   askPlan?: { assistant: string; url: string } | null;
+  /** With no plan: the runs done lately. Absent when there are none, and from an older server. */
+  recent?: RecentRuns | null;
 };
 
 /**

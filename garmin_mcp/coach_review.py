@@ -43,10 +43,12 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any, Iterable, Mapping, Sequence
 
+from . import calibrated
 from . import server as server_mod
 from . import training_plan
 from .domain import plan_frame
 from .bounded import BoundedDict
+from .coach_week import KIND_WORDS
 
 log = logging.getLogger(__name__)
 
@@ -173,7 +175,7 @@ def detect(text: str, ask: Mapping[str, Any] | None, starter: bool) -> ReviewAsk
         return ReviewAsk(None, None, "text") if text == LAST_RUN_STARTER else None
     if ask:
         ctx = ask.get("context") or {}
-        if run_id(ctx.get("activity_id")) is not None:
+        if run_id(ctx.get("activity_id")) is not None and ask.get("review") is not False:
             day = None
             try:
                 day = date.fromisoformat(str(ctx.get("date")))
@@ -459,6 +461,18 @@ def find_row(plan: Any, activity_id: Any) -> dict[str, Any] | None:
     return next((s for s in _sessions(plan) if str(s.get("activity_id")) == str(activity_id)), None)
 
 
+def part_row(plan: Any, activity_id: Any) -> dict[str, Any] | None:
+    """The planned session this run counts with, when the session's main run is another recording (Dec 24)."""
+    return next((s for s in _sessions(plan) if activity_id and str(s.get("activity_id")) != str(activity_id) and any(
+        str(r.get("activity_id")) == str(activity_id) for r in (s.get("match") or {}).get("runs") or [])), None)
+
+
+def apart_runs(row: Mapping[str, Any] | None) -> list[Mapping[str, Any]]:
+    """The other recordings a session was saved as (a cool-down on its own), as the match lists them."""
+    return [r for r in ((row or {}).get("match") or {}).get("runs") or []
+            if str(r.get("activity_id")) != str((row or {}).get("activity_id"))]
+
+
 def _row_day(s: Mapping[str, Any]) -> date | None:
     try:
         return date.fromisoformat(str(s.get("done_on") or s.get("date"))[:10])
@@ -540,6 +554,12 @@ def _dt(d: date | None, year: bool = False) -> str:
     if d is None:
         return "an unknown day"
     return f"{DAYS[d.weekday()]} {d.day} {MONTHS[d.month - 1]}" + (f" {d.year}" if year else "")
+
+
+def _kind_words(s: Mapping[str, Any]) -> str:
+    """A session by its name when that has no figures ("Shakeout with strides"), else its kind: "Tempo 4 x 2 km" is a tempo."""
+    name, kind = _name(s.get("name")), str(s.get("type") or "")
+    return name if kind == "race" or not re.search(r"\d", name) else KIND_WORDS.get(kind) or kind or "session"
 
 
 def _name(value: Any) -> str:
@@ -757,6 +777,7 @@ async def gather(rv: ReviewAsk, held: Held, *, person: str | None = None, today:
                 fetch.append(sid)
         for sid in fetch:
             jobs[f"s{sid}"] = _quiet(read_splits(sid), min(seconds, 3.0))
+        ran = {run_id(s["activity_id"]): calibrated.row_km(s) for s in sims}
     if jobs:
         done = dict(zip(jobs, await asyncio.gather(*jobs.values())))
         if _ok(done.get("workout")):
@@ -764,6 +785,7 @@ async def gather(rv: ReviewAsk, held: Held, *, person: str | None = None, today:
         for sid in fetch:
             laps = done.get(f"s{sid}")
             if _ok(laps):
+                laps = calibrated.listed_laps(laps, ran.get(sid))
                 # Read fine: its summary, or an empty one when it has no laps (kept all the same).
                 summary_ = lap_summary(laps, _hard(row)) or {"reps": [], "drift": None}
                 raw["similar"][sid] = summary_
@@ -835,17 +857,21 @@ def _notable(w: Mapping[str, Any]) -> bool:
 class _Block:
     """One review's sections, each a list of lines, so a budget can drop them from the bottom."""
 
-    def __init__(self, raw: Mapping[str, Any]) -> None:
+    def __init__(self, raw: Mapping[str, Any], brief: bool = False) -> None:
         self.raw = raw
         self.today: date = raw["today"]
         self.parts: dict[str, Any] = {}
         self.flags: set[str] = set()
         self.race_name = ""
         details = raw.get("details") if _ok(raw.get("details")) else None
+        self.brief = brief   # for a review: what the figures say, with few of them to copy (Dec 29)
         self.details: Mapping[str, Any] | None = details
         self.summary: Mapping[str, Any] = (details or {}).get("summary") or {}
         self.aid = (details or {}).get("activity_id") or self.summary.get("activity_id")
         self.row = find_row(raw.get("plan"), self.aid)
+        self.others = apart_runs(self.row)
+        # The other way round: this run is one a session was saved as beside its main one.
+        self.part_of = None if self.row else part_row(raw.get("plan"), self.aid)
         self.workout = raw.get("workout") if _ok(raw.get("workout")) else None
         self.steps = (self.workout or {}).get("steps")
         self.target = self._target_of()
@@ -889,6 +915,10 @@ class _Block:
                    (f"moved from {_dt(date.fromisoformat(str(row['date'])[:10]))}" if moved and row.get("date")
                     else "done on its day")
             name = _name(row.get("name"))
+        elif self.part_of:
+            what = (f"counted with that day's planned session \"{_name(self.part_of.get('name'))}\", whose main run was "
+                    "saved on its own (this one is usually its warm-up or cool-down, not an extra run)")
+            name = _name(self.summary.get("name"))
         else:
             what, name = "not on the plan (an extra run)", _name(self.summary.get("name"))
         out = [f'Run: "{name}", {_dt(self.run_day)}, {what}.']
@@ -906,6 +936,8 @@ class _Block:
             if self.workout.get("estimated_duration"):
                 bits.append(str(self.workout["estimated_duration"]))
             text = _steps_text(self.steps) or _name(self.workout.get("name"))
+            if self.brief:
+                return f"Planned: {text}."
             return f"Planned: {text}" + (f" ({', '.join(bits)})" if bits else "") + "."
         if row:
             self.parts["planned"] = True
@@ -928,6 +960,8 @@ class _Block:
         if hr:
             bits.append(f"average heart rate {hr:g}")
         lines = ["Ran: " + ", ".join(bits) + "." if bits else "Ran: the figures were not recorded."]
+        if self.others:
+            lines = [lines[0].replace("Ran: ", "Main run: ", 1), self.others_line()]
         reps = self.reps
         if self.run_parts:
             lines.append("In parts: " + ", then ".join(
@@ -937,8 +971,8 @@ class _Block:
             hrs = [r["hr"] for r in reps if r["hr"]]
             line = f"Reps: {len(reps)} x {_mean(r['km'] for r in reps):.1f} km averaging {_pace_text(avg)}"
             line += f" at {round(_mean(hrs))} bpm" if hrs else ""
-            line += ". Rep paces " + ", ".join(_mmss(r["pace"]) for r in reps) + "."
-            if len(hrs) == len(reps):
+            line += "." if self.brief else ". Rep paces " + ", ".join(_mmss(r["pace"]) for r in reps) + "."
+            if len(hrs) == len(reps) and not self.brief:
                 line += " Rep heart rates " + ", ".join(f"{h:g}" for h in hrs) + "."
             lines.append(line)
         elif len(reps) == 1:
@@ -951,9 +985,22 @@ class _Block:
                 lines.append(f"Reps: {n} x about {_num(agg.get('total_km')) / n:.1f} km averaging {agg.get('avg_pace_per_km')}"
                              + (f" at {agg['avg_hr']:g} bpm" if agg.get("avg_hr") else "")
                              + " (per-rep paces were not marked).")
+        if self.brief and not self.others and (reps or self.run_parts):
+            return lines[1:]   # the parts are the run: its whole average is one figure too many, and a wrong one
         if len(reps) >= 1 or self.run_parts:
             lines.append("The whole-run average has every part in it: never give it as the pace of the reps or of one part.")
         return lines
+
+    def others_line(self) -> str:
+        """The session's other recordings, so a cool-down saved on its own isn't read as skipped (Dec 24)."""
+        def one(r: Mapping[str, Any]) -> str:
+            km, secs = _num(r.get("km")), _num(r.get("seconds"))
+            return (f"{km:g} km" if km else "a run") + (f" at {r['at']}" if r.get("at") else "") + (
+                f", average {_pace_text(secs / km)}" if km and secs else "")
+        total = _num(((self.row or {}).get("match") or {}).get("actual_km"))
+        return ("Same session, saved separately: " + "; ".join(one(r) for r in self.others) + "."
+                + (f" The whole session was {total:g} km." if total else "")
+                + " It is one session: the separate run is part of it, usually its warm-up or cool-down, so never call that skipped.")
 
     # -- what the numbers show: by rule, never a cause ---------------------------------------------------
     def observations(self) -> list[str]:
@@ -961,7 +1008,7 @@ class _Block:
         self.flags = set()
         s, row = self.summary, self.row
         planned_km = _num((row or {}).get("planned_km")) or _num((self.workout or {}).get("estimated_distance_km"))
-        ran_km = _num(s.get("distance_km"))
+        ran_km = (self.others and _num(((row or {}).get("match") or {}).get("actual_km"))) or _num(s.get("distance_km"))
         if planned_km and ran_km and ran_km < 0.8 * planned_km:
             out.append(f"Cut short: {ran_km:g} km of {planned_km:g} km planned.")
             self.flags.add("cut")
@@ -1060,6 +1107,34 @@ class _Block:
             return "slow_hot" if hot else "slow"
         return "inside" if "inside" in f else "none"
 
+    def focus_line(self) -> str:
+        """The one thing to work on, by rule, so the cue is about this run (Dec 29): left to the prompt, about three
+        reviews in four said to start easier, whatever the run had done. Called after observations()."""
+        f, kind = self.flags, (self.row or {}).get("type")
+        steady = kind in ("easy", "recovery", "long") or not self.reps
+        reps = self.reps
+        if "cut" in f:
+            what = "finishing the session: every rep and the full distance before pace"
+        elif "firstrep" in f:
+            what = "the opening rep: run the first one at the pace of the last"
+        elif "quick" in f:
+            what = ("the effort all the way through: under the top of the target, hills and late on too" if steady
+                    else "the middle of the range, every rep")
+        elif "slow" in f:
+            what = ("running by effort when it is like this, and letting the pace follow" if self.parts.get("conditions")
+                    else "the slow end of the range: reach it and hold it, rep after rep" if not steady
+                    else "a little more rhythm: bring the pace up to the slow end of its range")
+        elif len(reps) >= 3 and reps[0]["pace"] - reps[-1]["pace"] >= QUICK_FIRST_S:
+            what = "nothing to fix. The finish was the strong part: build through the reps the same way"
+        elif "drift" in f or "hrrise" in f:
+            what = ("the last third: hold the effort as heart rate climbs, and let the pace give a little" if steady
+                    else "the last rep: the same pace, staying relaxed as heart rate climbs")
+        elif len(self.run_parts) >= 2:
+            what = "nothing to fix. Repeat the change of pace into the last part"
+        else:
+            what = "nothing to fix. Repeat it as it was, ready for the next harder session"
+        return f"What to work on (by rule): {what}."
+
     def _low_readiness(self) -> bool:
         r = self.raw.get("readiness")
         if not _ok(r):
@@ -1141,6 +1216,9 @@ class _Block:
             self.parts["conditions"] = False
             return "Conditions: mild, nothing notable."
         self.parts["conditions"] = True
+        if self.brief and w.get("effect"):
+            temp = f"{w['temperature_c']:g} C, " if _num(w.get("temperature_c")) is not None else ""
+            return f"Conditions: {temp}{str(w['effect']).rstrip('.').lower()}."
         bits = []
         if _num(w.get("temperature_c")) is not None:
             bits.append(f"{w['temperature_c']:g} C" + (f", feels {w['feels_like_c']:g}" if _num(w.get("feels_like_c")) is not None else ""))
@@ -1178,6 +1256,9 @@ class _Block:
             togo = (d - self.today).days
             self.race_name = _name(r.get("name"))
             bits = [_name(r.get("name"))]
+            if self.brief:
+                self.parts["goal"] = True
+                return d, f"Goal: {bits[0]}, " + ("race day is today" if togo == 0 else f"{togo} day{'s' if togo != 1 else ''} to go") + ".", togo
             if _num(r.get("distance_km")) and not re.search(r"\d", str(r.get("name"))):
                 bits.append(f"{r['distance_km']:g} km")
             bits.append(f"target {r['target']}" if r.get("target") else "no target time set")
@@ -1225,10 +1306,10 @@ class _Block:
         head += f", week {week_no} of {total}" if week_no and total else ""
         self.parts["phase"] = True
         line = f"Plan: {head}"
-        if phases:
+        if phases and not self.brief:
             line += " (" + ", ".join(f"{name} {a}-{b}" for name, a, b in phases) + ")"
         line += "."
-        if plan.get("completed") is not None and plan.get("missed") is not None:
+        if not self.brief and plan.get("completed") is not None and plan.get("missed") is not None:
             line += f" Sessions so far: {plan['completed']} done, {plan['missed']} missed."
         return line
 
@@ -1240,6 +1321,8 @@ class _Block:
             self.parts["next"] = False
             return ["Next: nothing is planned ahead on the calendar."]
         self.parts["next"] = True
+        if self.brief:
+            return ["Next: " + "; ".join(self._next_words(s) for s in rows[:limit]) + "."]
         items = []
         for s in rows[:limit]:
             try:
@@ -1251,6 +1334,17 @@ class _Block:
             items.append(f"{d} {_name(s.get('name'))}{km}")
         return ["Next: " + "; ".join(items) + "."]
 
+    def _next_words(self, s: Mapping[str, Any]) -> str:
+        """A session ahead as a coach says it: "Thursday easy run", "Tuesday next week tempo". No date or distance."""
+        try:
+            on = date.fromisoformat(str(s["date"])[:10])
+        except (KeyError, ValueError):
+            return _kind_words(s)
+        away = (on - self.today).days
+        weeks = (on - timedelta(days=on.weekday()) - self.today + timedelta(days=self.today.weekday())).days // 7
+        when = "today" if away == 0 else "tomorrow" if away == 1 else on.strftime("%A") + (" next week" if weeks == 1 else "")
+        return f"{when if weeks <= 1 else _dt(on)} {_kind_words(s)}"
+
     # -- the last sessions of this kind -------------------------------------------------------------------------
     def similar_lines(self, per_rep: bool = True) -> list[str]:
         kind = (self.row or {}).get("type")
@@ -1261,6 +1355,8 @@ class _Block:
             self.parts["similar"] = 0
             return [f"Last similar sessions: no earlier {kind} session in the last three weeks."]
         self.parts["similar"] = len(self.sims)
+        if self.brief and (against := self._against()):
+            return [f"Compared with the last {len(self.sims)} {kind} session{'s' if len(self.sims) != 1 else ''}:", *against]
         lines = [f"Last {len(self.sims)} {kind} session{'s' if len(self.sims) != 1 else ''} (newest first):"]
         for s in self.sims:
             summ = (self.raw.get("similar") or {}).get(run_id(s["activity_id"]))
@@ -1350,6 +1446,11 @@ class _Block:
             return ["Readiness: not available."]
         bits = []
         rd = r.get("readiness") or {}
+        if self.brief and rd.get("level"):
+            hrv, status = r.get("hrv") or {}, (r.get("training_status") or {}).get("status")
+            self.parts["readiness"] = True
+            return ["Readiness (today): " + "; ".join([str(rd["level"]).lower(), *([f"HRV {str(hrv['status']).lower()}"] if hrv.get("status") else []),
+                                                       *([f"training status {str(status).lower()}"] if status else [])]) + "."]
         if rd.get("score") is not None:
             bits.append(f"score {rd['score']:g}" + (f" ({str(rd['level']).lower()})" if rd.get("level") else ""))
         hrv = r.get("hrv") or {}
@@ -1396,7 +1497,7 @@ def build(raw: Mapping[str, Any], today: date | None = None, *, miles: bool = Fa
     the block speaks km, like the rest of the chat."""
     raw = dict(raw)
     raw["today"] = today or raw.get("today") or date.today()
-    b = _Block(raw)
+    b = _Block(raw, brief=True)
     if not b.details:
         # Nothing about the run could be read: no structured review without it.
         return Review(text="", parts={"run": False}, activity_id=b.aid, chars=0, details=None)
@@ -1447,6 +1548,7 @@ def _assemble(b: _Block, race_day: date | None, goal_line: str, togo: int | None
         lines.append("What the numbers show: " + " ".join(obs))
     lines.append(b.conditions_line())
     lines.append(b.basis_line())
+    lines.append(b.focus_line())
     lines.append(goal_line)
     lines.append(b.phase(race_day, togo))
     lines += b.similar_lines(per_rep=level < 2)
@@ -1465,12 +1567,12 @@ RUN_REVIEW_PROMPT = """The message above is a run review. Daash has already read
 Write it the way a good coach talks to a runner after a session, not as a report. This reply replaces the short-answer rule above. It has exactly this shape, in plain text with no headings and no bold:
 Line 1: exactly one sentence, under 35 words, with one full stop at its very end and none before. Join the verdict and the reason with a comma: the verdict in two or three words, then why it matters in this phase of the plan (name the phase; near the race, the weeks or days to go). Anything more goes in the bullets, never a second sentence on line 1. Take the verdict from the block's "Verdict basis" and "What the numbers show" lines: inside its targets is "Spot on" or "Solid and steady"; over what the session asked (quicker than its range, heart rate over its cap, a quick opening rep) is "A touch quick", never "Spot on"; not completed is "Cut short" or "Missed". "Slightly hot" is only for notable conditions in the block, never for an effort overrun in mild weather.
 Then two or three lines that each start with "- ". Each one says what something means, in words, and agrees with "What the numbers show" (if the first rep was quicker than the last, don't say the effort stayed level). Cover: what the pace and heart rate say about fitness and fatigue, as observations; the day's conditions when they were notable, as conditions; and one pattern against the last similar sessions (a quick first rep, heart rate climbing, the same pace at fewer beats), in words ("a few seconds quicker", "a few beats lower", "steadier than the last two"). A pattern that is new against those sessions is "worth watching"; never call a rise "normal" or "common", and don't reassure about the body.
-One thing to work on: one specific cue for the next session like this one, tied to the goal race (name the race; not its pace or time). It names the pattern from this session (the opening rep, the climbing heart rate, the cap on an easy day), not a stock line about patience.
+One thing to work on: the block's "What to work on" line in your own words, as one cue for the next session like this one (or that nothing needs fixing, and what to repeat), and what it does for the goal race, if there is one, by name.
 What's next: the next sessions by day and kind only, then whether the plan stands. It stands when the run went to plan. When the session was cut short or missed, the runner's feel was hard or very hard, or the block shows low readiness or a strained load, say what you would ease or swap; if Daash's checked list below has that change, propose it (one at most), else say it as a suggestion. Say readiness as an observation ("readiness was low today"), not as the reason for anything.
 
-The number rule matters most. The whole reply may hold at most five numbers: count every time, pace, heart rate, distance, date and count of days or weeks (the race's name does not count). Most of the reply should have none. Use a number only where it proves the point you just made, once, never as a list, never a range, never a column of paces or heart rates. A bullet with no number at all is usually the best one. "What's next" and "One thing to work on" carry no distances, dates or paces. If a line would only repeat figures from the block, say what they mean instead.
+The number rule matters most. The whole reply may hold at most eight numbers: count every time, pace, heart rate, distance, date and count of days or weeks (the race's name does not count). Most of the reply should have none. Use a number only where it proves the point you just made, once, never as a list, never a range, never a column of paces or heart rates. A bullet with no number at all is usually the best one. "What's next" and "One thing to work on" carry no distances, dates or paces. If a line would only repeat figures from the block, say what they mean instead.
 Plain, warm, confident, and short: 90 to 140 words in all, never more than 150. No exclamation marks, no emoji, no comparing with other runners.
-Say what the data shows, not why a body did something: heat, humidity and wind are conditions you can name ("it was warm and humid"), but never say sleep, HRV, readiness, stress or load caused or explains anything, never say what a fade or a rise "looks like", and don't use "because of", "due to" or "that's why" about the runner's body. No medical or injury advice; if they mention pain or a niggle, say in one short line that a physio is the person to look at it, and nothing more about it; if they mention illness, suggest easing off and checking with a doctor.
+Say what the data shows, not why a body did something: heat, humidity and wind are conditions you can name ("it was warm and humid"), but never say sleep, HRV, readiness, stress or load caused or explains anything, never say what a fade or a rise "looks like", and don't use "because of", "due to" or "that's why" about the runner's body. No diagnosis or treatment advice; if they mention pain or a niggle, say in one short line that a physio is the person to look at it, and ask how bad it is out of ten and when it started; if they mention illness, suggest easing off and checking with a doctor.
 A review changes nothing by itself. Never say you saved, scheduled, updated, moved or deleted anything; a change you propose waits on a card for the runner to confirm, so say it is proposed.
 If a missing part (similar sessions, readiness, a planned session) would change your read, say so once, in one short sentence at the very end. Never mention weather that wasn't recorded.
 
@@ -1479,5 +1581,5 @@ The shape. Square brackets are placeholders to fill from this run's block; no wo
 - [what the effort and heart rate mean for fitness or fatigue, agreeing with the block]
 - [the conditions, only when the block calls them notable]
 - [one pattern against the last similar sessions, in words]
-One thing to work on: [a cue for the pattern in this session, tied to the named race].
+One thing to work on: [the block's "What to work on", tied to the named race].
 What's next: [the next sessions by day and kind]. [The plan stands, or: I would ease something, as a suggestion, and offer to propose it.]"""

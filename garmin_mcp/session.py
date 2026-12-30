@@ -22,17 +22,30 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, Callable
 
-from . import garmin_cache, tracing
-from .gate import GateError, gate, http_status, signins
+from . import garmin_cache, telemetry, timing, tracing
+from .gate import BEHIND, REQUEST, GateError, gate, http_status, signins
 
 log = logging.getLogger(__name__)
+
+
+def _seconds(name: str, default: float) -> float:
+    try:
+        return max(0.5, float(os.environ.get(name, default)))
+    except ValueError:
+        return default
+
 
 # Remembered answers per session. Past this many the one remembered longest
 # ago goes (Nov 25: least recently written, not the whole lot at once).
 MEMO_LIMIT = 400
+# Saves renewed Garmin sign-ins (GarminSession._save). Python lets it finish before the process ends.
+_saver = ThreadPoolExecutor(max_workers=1, thread_name_prefix="garmin-token")
+SLOW_SAVE_S = 1.0
 # Reads made after an answer has gone out, so the next one is current (refresh_later).
 # One at a time for the whole server: nobody is waiting on them.
 _refresher = ThreadPoolExecutor(max_workers=1, thread_name_prefix="garmin-refresh")
+# Reads made ahead of need (read_ahead): a thread of their own, so a dozen of them never hold up the ones above.
+_ahead = ThreadPoolExecutor(max_workers=1, thread_name_prefix="garmin-ahead")
 
 # Every Garmin client still alive in this process, counted for the heartbeat
 # (garmin_clients_live): sessions dropped from memory should take theirs with
@@ -179,12 +192,62 @@ def cap_refreshes(client: Any) -> None:
         return
 
     def capped(*args: Any, **kwargs: Any) -> Any:
-        with signins.slot():
+        with timing.part("renew"), signins.slot():
             return refresh(*args, **kwargs)
 
     capped._capped = True  # type: ignore[attr-defined]
     with contextlib.suppress(Exception):
         inner._refresh_session = capped
+
+
+# Dec 23: about 0.2 s is usual for a Garmin request, but some took 15.2: garminconnect gives a request one
+# timeout of 15 s, which is also how long it waits to connect to each of Garmin's addresses in turn, so one
+# address that doesn't answer cost 15 s before the next was tried. Connecting takes well under a second.
+CONNECT_S = _seconds("GARMIN_CONNECT_TIMEOUT_S", 2.0)
+# A read that connected and then hears nothing is asked again after this long, once, with the full time.
+READ_S = _seconds("GARMIN_READ_TIMEOUT_S", 8.0)
+FULL_READ_S = 15.0
+# One activity can honestly take Garmin over 10 s, and asking again would only start it over.
+_SLOW_READS = "/activity-service/activity/"
+
+
+def give_up_sooner(client: Any) -> None:
+    """Shorter waits on a stuck request to Garmin, and one more try.
+
+    A connection never made is tried again whatever the request was: Garmin
+    hasn't seen it. One made and then silent is tried again only for a read,
+    since a write may have gone through. Only this client's method is wrapped;
+    a client without it (an older garminconnect, a test double) is left as it is.
+    """
+    inner = getattr(client, "client", None)
+    send = getattr(inner, "_run_request", None)
+    if not callable(send) or getattr(send, "_gives_up", False):
+        return
+    from requests.exceptions import ConnectTimeout, ReadTimeout
+
+    def patient(method: str, path: str, **kwargs: Any) -> Any:
+        private = tuple(n for n in (getattr(client, "display_name", None), getattr(client, "full_name", None))
+                        if isinstance(n, str) and n)
+        with timing.part("garmin", f"{method.upper()} {tracing.path_name(path, private)}"):
+            if "timeout" in kwargs:
+                return send(method, path, **kwargs)
+            read = method.upper() == "GET"
+            first = READ_S if read and _SLOW_READS not in f"/{path.lstrip('/')}" else FULL_READ_S
+            try:
+                return send(method, path, **kwargs, timeout=(CONNECT_S, first))
+            except (ConnectTimeout, ReadTimeout) as exc:
+                if not isinstance(exc, ConnectTimeout) and (not read or first >= FULL_READ_S):
+                    raise
+                telemetry.count("garmin_retries")
+                screen = timing.current()
+                if screen is not None:
+                    screen.retried()
+                log.info("Garmin request stuck (%s); trying it once more", type(exc).__name__)
+                return send(method, path, **kwargs, timeout=(CONNECT_S * 2, FULL_READ_S))
+
+    patient._gives_up = True  # type: ignore[attr-defined]
+    with contextlib.suppress(Exception):
+        inner._run_request = patient
 
 
 def build_client(
@@ -213,6 +276,7 @@ def build_client(
         prompt_mfa=prompt_mfa,
     )
     tracing.watch(client)
+    give_up_sooner(client)
     with contextlib.suppress(TypeError):
         _LIVE_CLIENTS.add(client)
     return client
@@ -274,6 +338,7 @@ class GarminSession:
         reconnect_hint: str | None = None,
         on_lapsed: Callable[[], None] | None = None,
         owner: str | None = None,
+        save_wait: float | None = None,
     ) -> None:
         """
         tokenstore: where the Garmin session comes from. None means the local
@@ -288,6 +353,8 @@ class GarminSession:
             This replaces the local-install advice in that one case.
         on_lapsed: called when Garmin has refused the stored session for good.
         owner: whose session this is, for the per-person limits in gate.py.
+        save_wait: how long a call waits for on_refresh, in seconds, before it carries on and leaves the save
+            to finish behind it. None waits for it, as a session thrown away after its call must.
         """
         self._lock = threading.RLock()
         self._memo: "OrderedDict[Any, tuple[float, Any]]" = OrderedDict()
@@ -297,12 +364,19 @@ class GarminSession:
         self._recall_lock = threading.Lock()
         self._recalled = False
         self._refreshing: set[Any] = set()
+        self._reading_ahead: set[Any] = set()
+        # When the person last pulled to refresh: what was read before then is only
+        # good for a caller that takes saved copies (pulled).
+        self._pulled_at = float("-inf")
         self._client: Any = None
         self._source: str | None = None
         self._connected_at: float | None = None
         self._tokenstore = tokenstore
         self._on_refresh = on_refresh
         self._saved_blob: str | None = None
+        self._saving_blob: str | None = None
+        self._save_wait = save_wait
+        self._save_lock = threading.Lock()
         self._reconnect_hint = reconnect_hint
         self._on_lapsed = on_lapsed
         self._owner = owner
@@ -339,7 +413,7 @@ class GarminSession:
             #
             # Dec 13: a few at a time (gate.SignInCap), so a restart's burst
             # of first calls doesn't all sign in to Garmin at once.
-            with signins.slot():
+            with timing.part("signin"), signins.slot():
                 client.login(tokenstore=tokenstore)
         except GarminMFARequired:
             raise
@@ -358,11 +432,7 @@ class GarminSession:
         self._client = client
         self._source = "cached token" if resumed else "password login"
 
-        if self._on_refresh is not None:
-            with contextlib.suppress(Exception):
-                blob = client.client.dumps()
-                self._on_refresh(blob)
-                self._saved_blob = blob
+        self._save_if_renewed()
         self._connected_at = time.time()
         log.info("Garmin session established via %s", self._source)
         return client
@@ -386,10 +456,14 @@ class GarminSession:
             close_client(client)
 
     def client(self) -> Any:
-        with self._lock:
+        with timing.part("lock"):
+            self._lock.acquire()
+        try:
             if self._client is None:
                 self._connect()
             return self._client
+        finally:
+            self._lock.release()
 
     def run(self, fn: Callable[[Any], Any]) -> Any:
         """Run `fn` against a live client, retrying once through a fresh login.
@@ -407,8 +481,7 @@ class GarminSession:
             result = gate.call(self._owner, lambda: self._call(fn))
         except GateError as exc:
             raise GarminError(str(exc)) from None
-        with self._lock:
-            self._save_if_renewed()
+        self._save_if_renewed()
         return result
 
     def _lapsed(self) -> None:
@@ -424,14 +497,41 @@ class GarminSession:
         left the stored copy holding the old one, so the next restart resumed
         from a token Garmin had already retired and the person had to sign in
         again. Comparing first keeps this to one write per renewal.
+
+        Never under the session's lock, and one call at most waits for it (Dec 26): a write that finds the
+        database locked is tried for 15 s, and all of the person's screens waited behind it.
         """
-        if self._on_refresh is None or self._client is None:
+        client = self._client
+        if self._on_refresh is None or client is None:
             return
         with contextlib.suppress(Exception):
-            blob = self._client.client.dumps()
-            if blob != self._saved_blob:
-                self._on_refresh(blob)
-                self._saved_blob = blob
+            blob = client.client.dumps()
+            with self._save_lock:
+                if blob in (self._saved_blob, self._saving_blob):
+                    return
+                self._saving_blob = blob
+                saving = _saver.submit(self._save, blob)
+            with timing.part("save"):
+                saving.result(timeout=self._save_wait)
+
+    def _save(self, blob: str) -> None:
+        """on_refresh, on the one thread that saves: a person's renewals land in the order they were made."""
+        began = time.monotonic()
+        try:
+            self._on_refresh(blob)
+            self._saved_blob = blob
+        except Exception as exc:  # noqa: BLE001 - the next call finds it unsaved and tries again
+            log.warning("a renewed Garmin session could not be saved (%s)", type(exc).__name__)
+        finally:
+            with self._save_lock:
+                if self._saving_blob == blob:
+                    self._saving_blob = None
+            took = time.monotonic() - began
+            if took >= SLOW_SAVE_S:
+                with contextlib.suppress(Exception):
+                    from . import analytics
+                    analytics.capture("garmin_token_save_slow", "daash-server", {
+                        "seconds": round(took, 1), "saved": self._saved_blob == blob, "$process_person_profile": False})
 
     @property
     def owner(self) -> str | None:
@@ -495,9 +595,12 @@ class GarminSession:
         person's answers are never another's.
         """
         hit = self._memo.get(key)
-        if hit is not None and time.monotonic() - hit[0] < ttl:
+        if hit is not None and self._good(hit, ttl):
             return hit[1]
         return self._fetch(key, fn)
+
+    def _good(self, hit: tuple[float, Any], ttl: float) -> bool:
+        return time.monotonic() - hit[0] < ttl and (hit[0] >= self._pulled_at or ttl >= garmin_cache.SAVED_S)
 
     def _fetch(self, key: Any, fn: Callable[[Any], Any]) -> Any:
         """run(fn), its answer kept here and, for a workout or a calendar month, saved."""
@@ -517,7 +620,9 @@ class GarminSession:
                 return
             self._recalled = True
             forgotten, now, wall = self._forgotten, time.monotonic(), time.time()
-            for key, value, read_at in garmin_cache.saved(self._owner):
+            with timing.part("saved"):
+                kept = garmin_cache.saved(self._owner)
+            for key, value, read_at in kept:
                 if forgotten != self._forgotten:
                     return
                 if key not in self._memo:
@@ -525,13 +630,20 @@ class GarminSession:
 
     def refresh_later(self, key: Any, older_than: float, fn: Callable[[Any], Any]) -> None:
         """Read key again in the background if what's remembered is older than
-        this many seconds: this answer goes out now, the next one is current."""
+        this many seconds, or from before the last pull to refresh: this answer
+        goes out now, the next one is current."""
         hit = self._memo.get(key)
-        if hit is None or time.monotonic() - hit[0] < older_than or key in self._refreshing:
+        if hit is None or key in self._refreshing:
+            return
+        if time.monotonic() - hit[0] < older_than and hit[0] >= self._pulled_at:
             return
         self._refreshing.add(key)
 
         def read() -> None:
+            timing.leave()
+            # Nobody waits for this: each read is a request of its own, behind any screen's.
+            REQUEST.set(None)
+            BEHIND.set(True)
             try:
                 if self._client is not None and gate.cooling(self._owner or "local") <= 0:
                     self._fetch(key, fn)
@@ -541,6 +653,30 @@ class GarminSession:
                 self._refreshing.discard(key)
 
         _refresher.submit(contextvars.copy_context().run, read)
+
+    def read_ahead(self, key: Any, fn: Callable[[Any], Any], missed: Callable[[], None]) -> None:
+        """Make one read behind whatever is on screen, for the saved copy it leaves (garmin_cache). Its answer isn't
+        remembered here. missed: Garmin had nothing, or failed; not called when the gate turned the read away, which
+        says nothing about the read."""
+        if key in self._reading_ahead:
+            return
+        self._reading_ahead.add(key)
+
+        def read() -> None:
+            timing.leave()
+            REQUEST.set(None)
+            BEHIND.set(True)
+            try:
+                if gate.cooling(self._owner or "local") <= 0 and not self.run(fn):
+                    missed()
+            except Exception as exc:  # noqa: BLE001 - nobody is waiting for it
+                log.info("read ahead failed (%s)", type(exc).__name__)
+                if not isinstance(exc.__context__, GateError):      # run() words the gate's own as a GarminError
+                    missed()
+            finally:
+                self._reading_ahead.discard(key)
+
+        _ahead.submit(contextvars.copy_context().run, read)
 
     def _keep(self, key: Any, entry: tuple[float, Any]) -> None:
         with contextlib.suppress(Exception):
@@ -552,13 +688,26 @@ class GarminSession:
     def knows(self, key: Any, ttl: float) -> bool:
         """Whether an answer under key is remembered and still fresh, without fetching it."""
         hit = self._memo.get(key)
-        return hit is not None and time.monotonic() - hit[0] < ttl
+        return hit is not None and self._good(hit, ttl)
+
+    def pulled(self) -> None:
+        """Pull to refresh (Dec 22): drop everything remembered but the plan's
+        workouts and calendar months. Reading all of those again took most of a
+        pull. They stay for a caller that takes saved copies, which reads what is
+        on screen now (server._plan_answer) and the rest behind the answer
+        (refresh_later); for any other caller they are out of date."""
+        self._forgotten += 1  # a read already on its way came before the pull
+        self._pulled_at = time.monotonic()
+        for key in list(self._memo):
+            if garmin_cache.saved_kind(key) is None:
+                self._memo.pop(key, None)
 
     def forget(self) -> None:
         """Drop everything remembered, saved copies too, after anything that
-        writes to Garmin and on a pull to refresh."""
+        writes to Garmin."""
         self._forgotten += 1
         self._recalled = True  # what was saved before now is out of date
+        self._pulled_at = float("-inf")  # nothing is left from before a pull
         self._memo.clear()
         garmin_cache.drop_saved(self._owner)
 
@@ -665,6 +814,12 @@ class _ActiveSession:
 
     def refresh_later(self, key: Any, older_than: float, fn: Callable[[Any], Any]) -> None:
         self._target().refresh_later(key, older_than, fn)
+
+    def read_ahead(self, key: Any, fn: Callable[[Any], Any], missed: Callable[[], None]) -> None:
+        self._target().read_ahead(key, fn, missed)
+
+    def pulled(self) -> None:
+        self._target().pulled()
 
     def forget(self) -> None:
         self._target().forget()

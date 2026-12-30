@@ -8,6 +8,7 @@ import type { RunResponse } from './model';
 /**
  * A recorded run, read back by the server's one run analysis (garmin_mcp/run_detail.py, the same
  * the web app draws): GET /app/api/v1/runs/{Garmin activity id}?detail=1 returns {id, detail}, with
+ * &strength=1 (this app can draw a strength session) and
  * &coach=1 when the Coach switch is on (the run's question for Ask the coach comes only then). A
  * server that doesn't know ?detail=1 yet ignores it and sends the older shape, which the screen
  * says plainly. With sample data the run is one of the five fixtures the server's analysis wrote
@@ -23,24 +24,33 @@ export function fixtureRun(id: string, today = localToday()): RunResponse | null
 
 export function runSource(id: string, coach = false): () => Promise<RunResponse> {
   return async () => {
-    if (!sampleData()) return getJson<RunResponse>(`/app/api/v1/runs/${encodeURIComponent(id)}?detail=1${coach ? '&coach=1' : ''}`);
+    if (!sampleData()) return getJson<RunResponse>(`/app/api/v1/runs/${encodeURIComponent(id)}?detail=1&strength=1${coach ? '&coach=1' : ''}`);
     const res = fixtureRun(id);
     if (!res) throw new ApiError('That run isn’t in the sample.', 404, false);
     return res;
   };
 }
 
-/** A recorded run as Activities lists it. */
+/** A recorded run, as Activities and Progress list it. */
 export type RunListItem = { id: string; when: string; typeLabel: string; type: SessionType; title: string; totalKm: number; duration: string };
 
+/** Anything recorded, as Activities lists it: a run, or another sport, which has its figures and no screen to open (opens false). */
+export type ActivityListItem = Omit<RunListItem, 'totalKm' | 'duration'> & {
+  totalKm: number | null; duration: string | null;
+  /** A swim's own distance, in its pool's unit: "1,500 m". */
+  distance?: string;
+  /** false: no run screen for it. Absent on a run. A strength session has its own, whatever this says (apps before it had none). */
+  opens?: boolean;
+};
+
 /**
- * Activities: recent runs, newest first: GET /app/api/v1/runs (the last 12 weeks, each with
- * the activity id Run Detail opens by). With sample data the sample's runs; otherwise a failure
+ * Activities: every sport, newest first: GET /app/api/v1/runs?sport=all (the last 12 weeks, each run with
+ * the activity id Run Detail opens by; an older server ignores the ask and sends the runs). With sample data the sample's runs; otherwise a failure
  * shows the list's error state.
  */
-export function runListSource(): () => Promise<RunListItem[]> {
+export function activityListSource(): () => Promise<ActivityListItem[]> {
   return async () => {
-    if (!sampleData()) return getJson<RunListItem[]>('/app/api/v1/runs');
+    if (!sampleData()) return getJson<ActivityListItem[]>('/app/api/v1/runs?sport=all');
     return Object.entries(sampleRuns(localToday())).reverse()
       .map(([id, r]) => ({ id, when: r.when, typeLabel: r.typeLabel, type: r.type, title: r.title, totalKm: r.totalKm, duration: r.duration }));
   };

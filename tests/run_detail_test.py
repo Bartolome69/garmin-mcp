@@ -21,6 +21,8 @@ snapshot tests and sample data are generated from.
 
 from __future__ import annotations
 
+import asyncio
+import base64
 import copy
 import json
 import os
@@ -59,7 +61,7 @@ os.environ.pop("CHAT_PILOT_USER_IDS", None)
 # decides who has it, so these checks can turn it on and off for one person.
 os.environ["CHAT_PILOT_OPEN"] = "0"
 
-from garmin_mcp import analysis, garmin_cache, run_detail, run_view, session as session_mod, store, units  # noqa: E402
+from garmin_mcp import analysis, calibrated, garmin_cache, run_detail, run_view, session as session_mod, store, units  # noqa: E402
 from tests.fake_garmin import FakeGarmin, _stream  # noqa: E402
 
 failures: list[str] = []
@@ -160,6 +162,7 @@ from urllib.parse import unquote  # noqa: E402
 import garmin_mcp.hosted as hosted  # noqa: E402
 from garmin_mcp import app as app_routes  # noqa: E402
 from garmin_mcp import native as native_routes  # noqa: E402
+from garmin_mcp import server as server_mod  # noqa: E402
 from starlette.testclient import TestClient  # noqa: E402
 
 _clients: dict[str, tuple[Any, dict[str, str]]] = {}
@@ -213,12 +216,18 @@ def payload_of(name: str) -> dict[str, Any]:
     return opened(name).run()
 
 
+def takes_of() -> dict[str, Any]:
+    return {n: opened(n, coach=True).run().get("take") for n in NAMES + RACES}
+
+
 # -- the checked-in answers -----------------------------------------------------------------
 
 if WRITE:
     for n in NAMES + RACES:
         (FIXTURES / f"{n}.expected.json").write_text(json.dumps(payload_of(n), indent=1, ensure_ascii=False) + "\n")
-    print(f"wrote {len(NAMES + RACES)} expected files")
+    # The Coach's take on each, sent only with the Coach on (Dec 28): the web and phone apps' tests read these.
+    (FIXTURES / "takes.json").write_text(json.dumps(takes_of(), indent=1, ensure_ascii=False) + "\n")
+    print(f"wrote {len(NAMES + RACES)} expected files and takes.json")
     sys.exit(0)
 
 expected = {n: json.loads((FIXTURES / f"{n}.expected.json").read_text()) for n in NAMES}
@@ -322,6 +331,139 @@ check("no-heart-rate run: three tiles, no heart rate anywhere, a verdict with no
       and [i["kind"] for i in s5["insights"]] == ["evenness"]
       and s5["compare"]["text"] == "3:50 vs 3:52 on 25 Nov: quicker" and "hr" not in s5["compare"]
       and "hr" not in s5["compare"]["this"] and "hr" not in s5["compare"]["before"], str(s5.get("compare")))
+
+# -- a session saved as several recordings (Dec 24) --------------------------------------------
+
+print("A session saved as several recordings")
+os.environ["GARMIN_MCP_MATCH_V2"] = "all"
+COOL = 5003
+
+
+def cool_down_apart(data: dict[str, Any], cut: int = 1, cool_laps: Any = None, recording: bool = True) -> None:
+    """The sharpener saved after its last recovery (cut 1) or its last rep (cut 2), its cool-down a run of its own."""
+    main = next(a for a in data["activities"] if a["activityId"] == 5002)
+    cool = copy.deepcopy(main)
+    laps = cool_laps or [{**main["laps"][-1], "lapIndex": 1, "intensityType": "INTERVAL"}]
+    cool.update(activityId=COOL, activityName="Running", startTimeLocal="2026-12-01 07:46:00", averageHR=138, laps=laps,
+                distance=sum(l["distance"] for l in laps), duration=sum(l["duration"] for l in laps),
+                recording={"segments": main["recording"]["segments"][-1:]} if recording else None)
+    cool.pop("workoutId", None)
+    gone = main["laps"][-cut:]
+    main["laps"] = main["laps"][:-cut]
+    main["recording"]["segments"] = main["recording"]["segments"][:-cut]
+    main["distance"] -= sum(l["distance"] for l in gone)
+    main["duration"] -= sum(l["duration"] for l in gone)
+    data["activities"].append(cool)
+
+
+world = opened("sharpener_4x1km", cool_down_apart)
+j, part = world.run(), world.run(COOL)
+native_j = world.native().json()["detail"]
+cool_row = j["planned_and_run"][-1]
+check("the page is the whole session: the same numbers, chart and splits as when it was one recording",
+      all(j.get(k) == s1.get(k) for k in ("stats", "verdict", "insights", "compare", "km", "seconds", "splits", "chart", "effect"))
+      and "completion" not in j, [k for k in s1 if j.get(k) != s1[k]])
+check("the cool-down row is what was run, and opens that run; no other row opens anything",
+      {k: v for k, v in cool_row.items() if k != "activity_id"} == s1["planned_and_run"][-1] and cool_row["activity_id"] == str(COOL)
+      and not any("activity_id" in r for r in j["planned_and_run"][:-1]), str(cool_row))
+check("it says so under the title, with the other run", j["outing"] == {
+    "text": "2 runs counted together", "runs": [{"activity_id": str(COOL), "text": "07:46 · 2.0 km"}]}, str(j.get("outing")))
+check("the phone app is sent the same", all(native_j.get(k) == j.get(k) for k in ("stats", "planned_and_run", "outing", "splits")))
+card = json.loads(base64.urlsafe_b64decode(j["share_url"].split("#")[-1] + "=="))
+check("the shared card is of the whole session", card["f"][:2] == [["8.8", "km"], ["42:49", "time"]] and len(card["l"]) == 10, str(card["f"]))
+check("the cool-down's own page says what it was part of, and links back",
+      part["effect"]["head"] == "Part of the session" and part["stats"][0]["v"] == "2.0"
+      and part["outing"] == {"text": "Counted together with", "runs": [{"activity_id": "5002", "text": "Sharpener 4 × 1 km"}]},
+      str(part.get("outing")))
+check("nothing reads as NaN or 0:00", sensible(j) and sensible(part))
+
+mi = opened("sharpener_4x1km", cool_down_apart, miles=True).run()
+check("in miles, the other run is too", mi["outing"]["runs"][0]["text"] == "07:46 · 1.2 mi" and mi["stats"][0]["v"] == "5.4", str(mi["outing"]))
+
+short_mi = opened("sharpener_4x1km", lambda d: cool_down_apart(
+    d, cool_laps=[{"distance": 1610.0, "duration": 540.0, "intensityType": "ACTIVE", "averageHR": 130}]), miles=True).run()
+check("a cool-down shorter than planned says so, in the person's own unit", short_mi["planned_and_run"][-1]["note"] == "1 of 1.2 mi",
+      str(short_mi["planned_and_run"][-1]))
+
+early = opened("sharpener_4x1km", lambda d: cool_down_apart(d, cut=2)).run()
+check("saved on the last rep, before its recovery: the cool-down is still the cool-down, not the recovery",
+      early["planned_and_run"][-1]["label"] == "Cool down" and early["planned_and_run"][-1]["pace"] == "5:25"
+      and early["stats"][0]["v"] == "8.6" and "completion" not in early, str(early["planned_and_run"][-2:]))
+
+km_laps = [{"lapIndex": 1, "intensityType": "ACTIVE", "distance": 1000.0, "duration": 330.0, "averageHR": 138},
+           {"lapIndex": 2, "intensityType": "ACTIVE", "distance": 700.0, "duration": 231.0, "averageHR": 134}]
+lapped = opened("sharpener_4x1km", lambda d: cool_down_apart(d, cool_laps=km_laps, recording=False)).run()
+check("a cool-down the watch lapped by the km is one row, and a run with no recording still counts",
+      [r["label"] for r in lapped["planned_and_run"]][-2:] == ["Recovery", "Cool down"] and lapped["planned_and_run"][-1]["hr"] == 136
+      and lapped["planned_and_run"][-1]["note"] == "1.7 of 2 km"
+      and lapped["stats"][0]["v"] == "8.5" and lapped["splits"], str(lapped["planned_and_run"][-1]))
+
+
+def unreadable(data: dict[str, Any]) -> None:
+    cool_down_apart(data)
+    data["activities"][-1]["laps"] = None
+
+
+lost = opened("sharpener_4x1km", unreadable).run()
+check("a cool-down whose laps can't be read still counts, from the match's own figures",
+      lost["stats"][0]["v"] == "8.8" and lost["planned_and_run"][-1]["pace"] == "5:25" and "hr" not in lost["planned_and_run"][-1],
+      str(lost["planned_and_run"][-1]))
+
+
+def lap(metres: float, seconds: float, mark: str = "", hr: int = 140) -> dict[str, Any]:
+    return {"distance": metres, "duration": seconds, "intensityType": mark, "averageHR": hr}
+
+
+def step(kind: str, metres: float) -> dict[str, Any]:
+    return {"type": "ExecutableStepDTO", "stepType": {"stepTypeKey": kind}, "endCondition": {"conditionTypeKey": "distance"},
+            "endConditionValue": metres}
+
+
+def session(*steps: Any) -> dict[str, Any]:
+    return {"workoutSegments": [{"workoutSteps": [{**s, "stepOrder": i} for i, s in enumerate(steps, 1)]}]}
+
+
+REPS = session(step("warmup", 2000), {"type": "RepeatGroupDTO", "numberOfIterations": 4,
+                                      "workoutSteps": [{**step("interval", 1000), "stepOrder": 1}, {**step("recovery", 200), "stepOrder": 2}]},
+               step("cooldown", 2000))
+WARM, REP, JOG = lap(2000, 660, "WARMUP"), lap(1000, 230, "INTERVAL"), lap(200, 90, "RECOVERY")
+
+
+def rows_of(workout: Any, main: list[Any], kind: str = "threshold", before: Any = (), after: Any = ()) -> tuple[dict[str, Any], list[Any]]:
+    got = analysis.analyse(workout, main, kind, before=[analysis.other_laps(x, 1) for x in before],
+                           after=[analysis.other_laps(x, 2) for x in after])
+    return got, [(r["label"], r.get("pace") or r.get("note"), r.get("activity_id")) for r in got.get("planned_and_run") or [] if r["kind"] != "recovery"]
+
+
+got, rows = rows_of(REPS, [REP, JOG] * 4, before=[[lap(1800, 600, "INTERVAL")]], after=[[lap(1700, 600, "INTERVAL")]])
+check("a warm-up and a cool-down both saved apart are both their own rows, and the reps are untouched",
+      [r[0] for r in rows] == ["Warm up", "Rep 1", "Rep 2", "Rep 3", "Rep 4", "Cool down"] and (rows[0][2], rows[-1][2]) == ("1", "2")
+      and got["stats"][0]["v"] == "8.3" and got["stats"][2]["v"] == "3:50" and "completion" not in got, str(rows))
+got, rows = rows_of(REPS, [WARM, REP, JOG, REP, JOG], after=[[REP, JOG, REP, JOG, lap(2000, 700, "COOLDOWN")]])
+check("a workout stopped and started again half way: the last reps are the last reps",
+      [(r[0], r[1]) for r in rows[1:5]] == [(f"Rep {n}", "3:50") for n in (1, 2, 3, 4)] and rows[-1] == ("Cool down", "5:50", "2"), str(rows))
+got, rows = rows_of(REPS, [WARM, REP, JOG, REP, JOG], after=[[lap(1000, 360, "ACTIVE"), lap(700, 250, "ACTIVE")]])
+check("two reps, then a jog home: the jog is the cool-down and never a slow rep 3",
+      [r[1] for r in rows if r[0] in ("Rep 3", "Rep 4")] == ["Not run", "Not run"] and rows[-1][0] == "Cool down" and rows[-1][2] == "2"
+      and got["completion"]["reps_done"] == 2, str(rows))
+got, rows = rows_of(REPS, [WARM, *[REP, JOG] * 4, lap(2000, 700, "COOLDOWN")], after=[[lap(1500, 520, "INTERVAL")]])
+check("a jog after a session that had its cool-down is run on after it, not against a target",
+      rows[-2][0] == "Cool down" and rows[-1][0] == "Ran on" and rows[-1][2] == "2" and got["stats"][0]["v"] == "10.3", str(rows))
+got, rows = rows_of(REPS, [WARM, *[REP, JOG] * 4, lap(2000, 700, "COOLDOWN")], before=[[lap(1500, 520, "INTERVAL")]])
+check("a jog before a session that had its warm-up is a line of its own", rows[0] == ("Also run", "5:47", "1") and rows[1][0] == "Warm up", str(rows))
+EASY = session(step("interval", 10000))
+for name, where in (("after", "after"), ("before", "before")):
+    got, rows = rows_of(EASY, [lap(5000, 1650, "INTERVAL")], "easy", **{where: [[lap(5000, 1700, "INTERVAL")]]})
+    check(f"an easy 10 km run as 5 and 5 ({name}): one row of all of it",
+          len(rows) == 1 and got["stats"][0]["v"] == "10.0" and got["stats"][2]["v"] == "5:35" and "extra" not in got, str(rows))
+got, rows = rows_of(None, [lap(5000, 1650)], "easy", after=[[lap(1000, 400)]])
+check("with no steps to read, the totals and splits are still the whole session's",
+      got["stats"][0]["v"] == "6.0" and len(got["splits"]) == 6 and not rows, str(got["stats"]))
+same = analysis.analyse(REPS, [WARM, *[REP, JOG] * 4], "threshold")
+check("a session saved once reads exactly as before", same["completion"]["not_run"] == ["Cool down"]
+      and not any("activity_id" in r for r in same["planned_and_run"]))
+os.environ.pop("GARMIN_MCP_MATCH_V2")
+
 missed_world = opened("missed_session")
 day = missed_world.client.get("/app/api/session/2026-11-30", headers=missed_world.auth).json()
 check("a session with no run at all has no run screen: its day says missed (native keeps its Session screen for it)",
@@ -878,7 +1020,10 @@ on = opened("sharpener_4x1km", coach=True).run()
 check("with the Coach on there is a question to start it with, and nothing more of it",
       on.get("coach") == {"text": "How did my run on Tue 1 Dec (Sharpener 4 × 1 km) go against the plan?",
                           "context": {"activity_id": 5002, "date": "2026-12-01"}}, str(on.get("coach")))
-check("every number is the same with the Coach on or off", {k: v for k, v in on.items() if k != "coach"} == s1)
+check("and the coach's take on the run (run_take.py), never sent with the Coach off",
+      on["take"].startswith("The pace held but cost more by the end: heart rate was 165 on rep 4, up from 156 on rep 1.") and "take" not in s1, str(on.get("take")))
+check("the checked-in takes are this code's (tests/run_detail_test.py --write)", takes_of() == json.loads((FIXTURES / "takes.json").read_text()))
+check("every number is the same with the Coach on or off", {k: v for k, v in on.items() if k not in ("coach", "take")} == s1)
 os.environ["CHAT_API_KEY"] = "test-key"
 try:
     coached = opened("sharpener_4x1km", coach=True)
@@ -889,7 +1034,7 @@ finally:
     os.environ.pop("CHAT_API_KEY", None)
 check("the phone gets the run's question only when it asks (?coach=1) and the person has the Coach; otherwise nothing of the Coach's",
       asked_for.get("coach") == on["coach"] and "coach" not in not_asked and "coach" not in wrong_one, str((asked_for.get("coach"), not_asked.get("coach"), wrong_one.get("coach"))))
-check("and the numbers are the same either way", {k: v for k, v in asked_for.items() if k != "coach"} == not_asked)
+check("and the numbers are the same either way", {k: v for k, v in asked_for.items() if k not in ("coach", "take")} == not_asked and asked_for["take"] == on["take"])
 
 print("The phone app's endpoint")
 nat = opened("sharpener_4x1km")
@@ -958,6 +1103,102 @@ nr = opened("easy_run").run()
 check("a run that is not a race has no race block and keeps the checked-in verdict", "race" not in nr and nr["type"] != "race", nr.get("type"))
 rn = opened("race_battersea_half").native()
 check("the phone app's detail carries the same race block", rn.status_code == 200 and rn.json()["detail"]["race"] == b["race"], rn.text[:200])
+
+print("a treadmill run corrected in Garmin (Dec 26)")
+
+
+def treadmill(metres=None, kind="treadmill_running"):
+    """The easy run on a treadmill: Garmin's total corrected to metres, its laps and recording as the watch measured."""
+    def tweak(d):
+        a = next(a for a in d["activities"] if a["activityId"] == d["run"])
+        a["activityType"] = {**a["activityType"], "typeKey": kind}
+        if metres:
+            a["distance"] = metres
+    return tweak
+
+
+def tile(answer, label):
+    return next((s["v"] for s in answer["stats"] if s["l"] == label), None)
+
+
+as_measured = opened("easy_run", tweak=treadmill()).run()
+w = opened("easy_run", tweak=treadmill(8800.0))
+fixed = w.run()
+secs = as_measured["seconds"]
+check("not corrected: the laps' own distance", tile(as_measured, "km") == "8.0", as_measured["stats"])
+check("corrected: the distance and pace are Garmin's total, over the same time and heart rate",
+      tile(fixed, "km") == "8.8" and tile(fixed, "/km avg") == analysis.pace(secs / 8.8)
+      and fixed["seconds"] == secs and tile(fixed, "bpm avg") == tile(as_measured, "bpm avg"), fixed["stats"])
+check("corrected: the kilometres add up to it, each its own pace, in the same total time",
+      len(fixed["splits"]) == 9 and fixed["splits"][-1]["km"] == "0.8"
+      and sum(s["seconds"] for s in fixed["splits"]) == secs, fixed["splits"])
+check("corrected: the comparison with a month ago is made at the corrected pace",
+      analysis.pace(secs / 8.8) in fixed["easy_trend"]["text"] and fixed["easy_trend"] != as_measured["easy_trend"], fixed["easy_trend"])
+kept = w.garmin.acts[w.data["run"]]["laps"]
+check("Garmin's own answers are left as they were, and a second look says the same",
+      sum(l["distance"] for l in kept) == 8000.0 and w.run()["stats"] == fixed["stats"])
+nd = w.native()
+check("the phone app's run says the same", nd.json()["detail"]["stats"] == fixed["stats"], nd.text[:200])
+mi = opened("easy_run", tweak=treadmill(8800.0), miles=True).run()
+check("in miles: the corrected distance and pace too, and the miles add up to it",
+      tile(mi, "mi") == "5.5" and tile(mi, "/mi avg") == analysis.pace(secs / 8.8 * units.KM_PER_MI)
+      and len(mi["splits"]) == 6 and mi["splits"][-1]["km"] == "0.5"
+      and sum(s["seconds"] for s in mi["splits"]) == secs, (mi["stats"], mi["splits"]))
+check("an outdoor run is never rescaled",
+      tile(opened("easy_run", tweak=treadmill(8800.0, "running")).run(), "km") == "8.0")
+check("a total too far from the laps to be a correction is left alone",
+      tile(opened("easy_run", tweak=treadmill(20000.0)).run(), "km") == "8.0")
+w = opened("easy_run", tweak=treadmill(8800.0))
+today_line = w.client.get("/app/api/today", headers=w.auth).json().get("done_today") or {}
+check("Today's line has the corrected distance", "8.8 km" in str(today_line.get("line")), today_line)
+connected = session_mod.GarminSession()
+connected._client = w.garmin
+bound = session_mod.use_session(connected)
+told = asyncio.run(server_mod._activity_details(w.data["run"]))
+session_mod._current_session.reset(bound)
+check("what Claude and the Coach read agrees with itself: the total, the laps and the reps",
+      told["summary"]["distance_km"] == 8.8 and abs(sum(l["distance_km"] for l in told["splits"]) - 8.8) < 0.05
+      and told.get("reps", {}).get("total_km", 8.8) == 8.8, {k: told.get(k) for k in ("summary", "reps", "splits")})
+raw = {"lapDTOs": [{"distance": 1000.0, "duration": 300.0, "averageSpeed": 3.33}]}
+check("a run known by its list distance: scaled without a position, left alone with one",
+      calibrated.listed_laps(raw, 1.1)["lapDTOs"][0]["distance"] == 1100.0
+      and calibrated.listed_laps({"lapDTOs": [{**raw["lapDTOs"][0], "startLatitude": 51.5}]}, 1.1)["lapDTOs"][0]["distance"] == 1000.0
+      and raw["lapDTOs"][0]["distance"] == 1000.0)
+check("a session saved as several recordings: its main run's own distance, not the total",
+      calibrated.row_km({"activity_id": 1, "actual_km": 10.0, "match": {"runs": [
+          {"activity_id": 1, "km": 8.0}, {"activity_id": 2, "km": 2.0}]}}) == 8.0)
+
+print("a run well short of its session (Dec 26)")
+
+
+def planned_longer(km, name=None):
+    """The easy run's session made km long: the run is still 8 km."""
+    def tweak(d):
+        w = d["workouts"]["103"]
+        steps = [s for seg in w["workoutSegments"] for s in seg["workoutSteps"]]
+        assert len(steps) == 1
+        steps[0]["endConditionValue"] = km * 1000.0
+        w["workoutName"] = name or f"Easy run {km:g} km"
+        w.pop("estimatedDistanceInMeters", None)
+        w["estimatedDurationInSecs"] = round(km * 330)
+        for c in d["calendar"]:
+            c["title"] = w["workoutName"]
+    return tweak
+
+
+os.environ["GARMIN_MCP_MATCH_V2"] = "all"
+w = opened("easy_run", tweak=planned_longer(12))
+sh = w.run()
+check("8 of 12 km: the answer says so, and that it was heart rate that was on target; it still counts as done",
+      sh["effect"].get("short") == {"text": "8 of 12 km", "on": "Heart rate on target"} and sh["effect"]["head"] == "Counts as done",
+      sh["effect"])
+check("the phone app's answer says the same", w.native().json()["detail"]["effect"].get("short") == sh["effect"]["short"])
+mi = opened("easy_run", tweak=planned_longer(12), miles=True)
+check("in miles, on the web and the phone", mi.run()["effect"]["short"]["text"] == "5 of 7.5 mi"
+      and mi.native().json()["detail"]["effect"]["short"]["text"] == "5 of 7.5 mi", mi.run()["effect"])
+check("a run of the whole session, or near it, says nothing about its length",
+      "short" not in opened("easy_run").run()["effect"] and "short" not in opened("easy_run", tweak=planned_longer(9)).run()["effect"])
+os.environ.pop("GARMIN_MCP_MATCH_V2")
 
 print("Garmin reads: no more than the web app's own")
 w = opened("sharpener_4x1km")

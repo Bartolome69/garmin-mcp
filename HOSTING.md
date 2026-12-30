@@ -50,8 +50,8 @@ lives in memory, so a restart lifts it.
 | `GARMIN_MCP_BASE_URL` | Public URL, used when showing someone their connector link. |
 | `GARMIN_MCP_LOGIN_PROXY` | Optional. Proxy used **only** for sign-in. |
 | `GARMIN_MCP_INVITE` | **Set this.** Sign-up is open to anyone who finds the host without it. Give friends the code along with the link. |
-| `GARMIN_MCP_POSTHOG_KEY` | Optional. A PostHog project key. When set, the server reports these events: a sign-in succeeded, a sign-in failed (with a one-word reason), a connection was used for the first time, a connection was used on a given day (once per person per day), a tool was used (its name only, once per person per tool per day), the one-time what's-new note was shown, someone unsubscribed from update emails, Claude was refused a token renewal (with a one-word reason), which it shows as an expired connection, and the weekly keep-alive found a Garmin session it could not renew. Each carries a few flags, the email address (masked and in full) and an unreadable per-person id; never a password, a token or any Garmin data. The store also keeps each connected person's email, encrypted like their token, and deletes it with the row on disconnect. Unset, nothing is sent. |
-| `STRIPE_WEBHOOK_SECRET` | Optional. The signing secret (`whsec_...`) of a Stripe webhook endpoint pointed at `/stripe/webhook`, sending `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.updated` and `customer.subscription.deleted`. Every delivery's signature is checked against it; with it unset the endpoint answers 503 and does nothing. Each payment for the Back Daash links becomes one `supporter_payment_completed` event (kind, amount, currency, and the surface and placement of the person's last tap on a Back Daash link in the 24 hours before) under the person's unreadable per-person id, and sets `supporter_status`, `supporter_kind` and `supporter_since` on them. Nothing from Stripe's customer details is read or sent: no email, name or message. |
+| `GARMIN_MCP_POSTHOG_KEY` | Optional. A PostHog project key. When set, the server reports these events: a sign-in succeeded, a sign-in failed (with a one-word reason), a connection was used for the first time, a connection was used on a given day (once per person per day), a tool was used (its name only, once per person per tool per day), the one-time what's-new note was shown, someone unsubscribed from update emails, Claude was refused a token renewal (with a one-word reason), which it shows as an expired connection, and the weekly keep-alive found a Garmin session it could not renew. Each carries a few flags, the masked email address and an unreadable per-person id. The full address goes only on the person's PostHog profile, set when they connect, whether through Garmin, Intervals.icu, Suunto or Polar; never a password, a token or any Garmin data. The store also keeps each connected person's email, encrypted like their token, and deletes it with the row on disconnect. Unset, nothing is sent. |
+| `STRIPE_WEBHOOK_SECRET` | Optional. The signing secret (`whsec_...`) of a Stripe webhook endpoint pointed at `/stripe/webhook`, sending `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `charge.refunded`. Every delivery's signature is checked against it; with it unset the endpoint answers 503 and does nothing. Each payment for the Back Daash links becomes one `supporter_payment_completed` event (kind, amount, currency, and the surface and placement of the person's last tap on a Back Daash link in the 24 hours before) under the person's unreadable per-person id, and sets `supporter_status`, `supporter_kind` and `supporter_since` on them. A monthly renewal becomes `supporter_payment_renewed` and a refund `supporter_payment_refunded` (amount and currency), so revenue is completed plus renewed minus refunded. Nothing from Stripe's customer details is read or sent: no email, name or message. |
 | `GARMIN_MCP_POSTHOG_HOST` | Optional. PostHog ingestion host; defaults to the EU one. |
 | `GARMIN_MCP_AI_TRACES` | Optional. The share of ordinary tool calls sent to PostHog's AI observability as a trace, with a span per Garmin request (`garmin_mcp/tracing.py`); defaults to `0.1`. Failed, slow (3 s or more) and internal calls are always sent. `0` turns tracing off altogether. Never a tool's inputs or answer. |
 | `GARMIN_MCP_AI_TRACES_DAILY` | Optional. Most AI observability events one machine sends in a UTC day; defaults to `3000`, which keeps a month inside PostHog's free 100,000. |
@@ -59,6 +59,22 @@ lives in memory, so a restart lifts it.
 | `GARMIN_MCP_APP_LINK` | Optional. Everyone's `get_plan` and `create_plan` answers and plan card carry the Daash app's link, signed in, for when they ask for the app. `off` takes it back to preview accounts alone. |
 | `GARMIN_MCP_APP_OFFER` | Optional. At most once a week, for someone who hasn't opened the app in two weeks, the plan's answer asks the model to mention the app in one plain line. Preview accounts have it; `on` gives it to everyone. Each one sends `app_link_offered`, and every link says where it was given (`from=chat`, `chat_offer`, `session_card`), which `app_viewed` records. |
 | `PORT` | Defaults to 8000. |
+
+### The welcome email
+
+One email about an hour after someone first connects (`garmin_mcp/welcome.py`), off by default. The
+weekly email (`WEEKLY_EMAIL=on`) is separate: with it off, the stuck-connection and first-run emails and
+phone notifications carry on.
+
+| Setting | Default | |
+|---|---|---|
+| `WELCOME_EMAILS_ENABLED` | off | `on` sends it. The first pass with it on is the launch: nobody who connected before gets it, and the holdout test's days count from there. |
+| `WELCOME_EMAILS_DRY_RUN` | off | `on` (with the one above) only logs who would get it. Sends, records and starts nothing. |
+| `WELCOME_EMAIL_CAP` | 80 | The most a day. `EMAIL_RESERVE` (20) of `RESEND_DAILY_CAP` (100) always stay for sign-in codes, and `RESEND_MONTHLY_CAP` (3,000) is kept to. |
+| `WELCOME_HOLDOUT_SHARE` | 0.2 | The share of new people held back, to see whether the email helps. |
+| `WELCOME_HOLDOUT_DAYS` | 14 | For how long after the launch. Whoever is held back never gets it. |
+
+See it without sending: `python scripts/welcome_preview.py` writes the English and Korean emails as HTML.
 
 ## OAuth (optional, and the better mode)
 

@@ -248,7 +248,7 @@ def plan_facts(plan: Any, today: date) -> list[dict[str, str]]:
     ahead = sorted((r for r in plan.get("races") or [] if isinstance(r, Mapping) and _day(r.get("date"))
                     and _day(r["date"]) >= today), key=lambda r: str(r["date"]))
     season = plan_frame.season_of(plan) or {}
-    goal = season.get("goal") or next((r for r in ahead if r.get("tier") == "goal"), None) or {}
+    goal = plan_frame.season_goal(season) or next((r for r in ahead if r.get("tier") == "goal"), None) or {}
     day = _day(goal.get("date"))
     if day and day >= today:
         listed = next((r for r in ahead if abs((_day(r["date"]) - day).days) <= 1), goal)

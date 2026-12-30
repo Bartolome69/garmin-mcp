@@ -179,6 +179,11 @@ def flow_checks() -> None:
               connected and connected[-1]["properties"].get("provider") == "intervals"
               and connected[-1]["properties"].get("auth") == "oauth"
               and "good" not in str(connected[-1]), str(connected))
+        named = [e for e in SENT[before:] if e["event"] == "$identify"]
+        check("connecting sets the account's email on the profile, on the id the event has, and not on the event",
+              len(named) == 1 and named[0]["properties"].get("$set") == {"email": store.email_for(bart_token)}
+              and named[0]["distinct_id"] == connected[-1]["distinct_id"]
+              and store.email_for(bart_token) not in str(connected), str(named))
         row = next(g for g in client.get("/app/api/you", headers=bart).json()["groups"] if g["title"] == "Connections")["rows"][0]
         check("the You row reads Live, via Intervals.icu", row["v"] == "Live" and row["sub"] == "Via Intervals.icu", str(row))
 

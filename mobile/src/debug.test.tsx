@@ -34,13 +34,13 @@ afterEach(() => { setDevBuildForTests(null); setChannelForTests(undefined); setE
 
 describe('a release build has no debug menu', () => {
   it.each([['a preview build', 'preview', false], ['a store build', 'production', false], ['an update in the store Expo Go app', null, true]] as const)(
-    '%s: no Debug row on You, no Try onboarding, and a link to the screen goes back to You', async (_name, channel, expoGo) => {
+    '%s: no Debug row in Settings and account, no Try onboarding, and a link to the screen goes back to You', async (_name, channel, expoGo) => {
       setDevBuildForTests(false);
       setChannelForTests(channel);
       setExpoGoForTests(expoGo);
-      await renderRouter(routes(), { initialUrl: '/you' });
-      const you = await screen.findByTestId('you');
-      expect(within(you).queryByTestId('row-debug')).toBeNull();
+      await renderRouter(routes(), { initialUrl: '/you/account' });
+      const account = await screen.findByTestId('account');
+      expect(within(account).queryByTestId('row-debug')).toBeNull();
       expect(screen.queryByTestId('button-Try onboarding')).toBeNull();
       expect(screen.queryByTestId('button-Reset to new user')).toBeNull();
 
@@ -52,11 +52,11 @@ describe('a release build has no debug menu', () => {
 });
 
 describe('a development build', () => {
-  it('has a Debug row on You that opens the menu; Try onboarding is in it, not on You', async () => {
-    await renderRouter(routes(), { initialUrl: '/you' });
-    const you = await screen.findByTestId('you');
-    expect(within(you).queryByTestId('button-Try onboarding')).toBeNull();
-    await fireEvent.press(within(you).getByTestId('row-debug'));
+  it('has a Debug row in Settings and account that opens the menu; Try onboarding is in it, not beside it', async () => {
+    await renderRouter(routes(), { initialUrl: '/you/account' });
+    const account = await screen.findByTestId('account');
+    expect(within(account).queryByTestId('button-Try onboarding')).toBeNull();
+    await fireEvent.press(within(account).getByTestId('row-debug'));
     const debug = await screen.findByTestId('debug');
     expect(within(debug).getByTestId('button-Try onboarding')).toBeTruthy();
     expect(within(debug).getByTestId('button-Reset to new user')).toBeTruthy();

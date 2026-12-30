@@ -3,6 +3,7 @@
 // help and Sign out. Pure views: the routes in app/(tabs)/you/ hold the data and actions.
 // Several are sketches until the server has their endpoints (each route says what's missing).
 import Constants from 'expo-constants';
+import type { ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { layout } from '../../theme/calm';
@@ -12,7 +13,7 @@ import { Icon } from '../../ui/Icon';
 import { ListGroup, ListRow, SectionTitle, SwitchRow } from '../../ui/List';
 import { TypeTag } from '../../ui/session/TypeTag';
 import { Text } from '../../ui/Text';
-import type { RunListItem } from '../run/source';
+import type { ActivityListItem } from '../run/source';
 import { MEDICAL } from '../watch/proposals';
 import { NOTIFICATION_KINDS, type NotificationKind, type NotificationPrefs } from './notifications';
 import { READABLE } from '../../ui/Screen';
@@ -24,7 +25,7 @@ import { useUnits } from '../../ui/useUnits';
 export const INDEPENDENT = 'Daash is independent and not endorsed by any watch maker.';
 export const APP_VERSION = `Daash ${Constants.expoConfig?.version ?? ''}`.trim();
 
-function Page({ testID, children }: { testID: string; children: React.ReactNode }) {
+export function Page({ testID, children }: { testID: string; children: React.ReactNode }) {
   const { colors } = useTheme();
   return (
     <ScrollView testID={testID} contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.bg }}
@@ -35,7 +36,7 @@ function Page({ testID, children }: { testID: string; children: React.ReactNode 
 }
 
 export type SettingsActions = {
-  widgets: () => void; activities: () => void; notifications: () => void;
+  widgets: () => void; activities: () => void;
   privacy: () => void; help: () => void; signOut: () => void;
   /** Send feedback: the form that emails the note to support. */
   feedback?: () => void;
@@ -52,20 +53,55 @@ function Group({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-/** You's last sections (the restyle, N09: rows in one card each, like the mockup's lists). */
-export function SettingsSection({ notificationsOn, actions }: {
-  notificationsOn: number; actions: SettingsActions;
-}) {
+/**
+ * You's rows people open most (Dec 23): their runs and feedback. Notifications has no row until the server sends
+ * them (Dec 26): its four switches were only kept on the phone, and the row said "4 of 4 on". The screen is kept.
+ */
+export function SettingsSection({ actions }: { actions: Pick<SettingsActions, 'activities' | 'widgets' | 'feedback'> }) {
   return (
     <View style={{ gap: 16 }} testID="you-settings">
       <Group label="Runs">
-        <Row testID="row-activities" title="Activities" sub="Your recent runs" onPress={actions.activities} />
+        <Row testID="row-activities" title="Activities" sub="Your recent activities" onPress={actions.activities} />
         <Row testID="row-widgets" title="Widgets" sub="Readiness, week and countdown" onPress={actions.widgets} />
       </Group>
-      <Group label="Settings">
-        <Row testID="row-notifications" title="Notifications" value={notificationsOn ? `${notificationsOn} of 4 on` : 'Off'} onPress={actions.notifications} />
-        {actions.feedback ? <Row testID="row-feedback" title="Send feedback" sub="What’s working, what isn’t, what’s missing" onPress={actions.feedback} /> : null}
-      </Group>
+      {actions.feedback ? (
+        <Group label="Daash">
+          <Row testID="row-feedback" title="Send feedback" sub="What’s working, what isn’t, what’s missing" onPress={actions.feedback} />
+        </Group>
+      ) : null}
+    </View>
+  );
+}
+
+/** You's last rows (Dec 23): the ways to its two longer pages, then the version. */
+export function MoreSection({ actions }: { actions: { training: () => void; account: () => void } }) {
+  return (
+    <View style={{ gap: 16 }}>
+      <RowsCard>
+        <Row testID="row-training" title="Training settings" sub="Zones, threshold pace and units" onPress={actions.training} />
+        <Row testID="row-account" title="Settings and account" sub="Assistants, privacy, help and sign out" onPress={actions.account} />
+      </RowsCard>
+      <Independent />
+    </View>
+  );
+}
+
+function Independent() {
+  return (
+    <View style={{ gap: 4 }}>
+      <Text variant="t12" tone="muted" style={{ textAlign: 'center' }}>{APP_VERSION}</Text>
+      <Text variant="t12" tone="muted" style={{ textAlign: 'center' }}>{INDEPENDENT}</Text>
+    </View>
+  );
+}
+
+/** You › Settings and account: assistants, privacy, help and Sign out. Delete account is inside What Daash uses, at its end. */
+export function AccountView({ assistants, actions }: {
+  assistants: ReactNode; actions: Pick<SettingsActions, 'privacy' | 'help' | 'signOut' | 'debug'>;
+}) {
+  return (
+    <Page testID="account">
+      {assistants}
       <Group label="Privacy">
         <Row testID="row-privacy" title="What Daash uses" sub="Runs, sleep and readiness from Garmin" onPress={actions.privacy} />
         <Row testID="row-help" title="Help" onPress={actions.help} />
@@ -76,11 +112,8 @@ export function SettingsSection({ notificationsOn, actions }: {
         </Group>
       ) : null}
       <Button label="Sign out" onPress={actions.signOut} />
-      <View style={{ gap: 4 }}>
-        <Text variant="t12" tone="muted" style={{ textAlign: 'center' }}>{APP_VERSION}</Text>
-        <Text variant="t12" tone="muted" style={{ textAlign: 'center' }}>{INDEPENDENT}</Text>
-      </View>
-    </View>
+      <Independent />
+    </Page>
   );
 }
 
@@ -103,11 +136,14 @@ export function DebugView({ busy = false, actions }: { busy?: boolean; actions: 
 }
 
 /** Sign out asks first: what goes and what stays. */
-export function SignOutSheet({ onSignOut, onKeep, busy = false }: { onSignOut: () => void; onKeep: () => void; busy?: boolean }) {
+export function SignOutSheet({ onSignOut, onKeep, busy = false, strength = 0 }: { onSignOut: () => void; onKeep: () => void; busy?: boolean;
+  /** Strength workouts the account doesn't have (not sent yet, or still in progress): signing out loses them. */
+  strength?: number }) {
   return (
     <View testID="sign-out-sheet" style={{ padding: 20, gap: 12 }}>
       <Text variant="t20" accessibilityRole="header">Sign out?</Text>
       <Text variant="t15" tone="muted">Daash takes your plan, runs and the watch queue off this phone. They’re still on your account; sign in again to get them back.</Text>
+      {strength ? <Text testID="sign-out-strength" variant="t15">{`${strength === 1 ? 'A strength workout is' : `${strength} strength workouts are`} only on this phone. Signing out deletes ${strength === 1 ? 'it' : 'them'}.`}</Text> : null}
       <Text variant="t12" tone="muted">Nothing changes on your watch.</Text>
       {/* Secondary, not the accent and not red: signing out is not the main action (the owner's answer, 3 Dec). */}
       <Button label="Sign out" kind="secondary" disabled={busy} onPress={onSignOut} />
@@ -173,32 +209,37 @@ export function HelpView({ actions }: { actions: { trouble: () => void; see: () 
   );
 }
 
-/** Recent runs, newest first; each opens its post-run screen. */
-export function ActivitiesView({ runs, onOpen }: { runs: RunListItem[]; onOpen: (id: string) => void }) {
+/** Recent activities in every sport, newest first; a run or a strength session opens its own screen, the rest have none here. */
+export function ActivitiesView({ items, onOpen }: { items: ActivityListItem[]; onOpen: (id: string) => void }) {
   useUnits();
-  if (!runs.length) {
+  if (!items.length) {
     return (
       <Page testID="activities">
-        <Text testID="activities-empty" variant="t15" weight="semibold" accessibilityRole="header">No runs yet</Text>
-        <Text variant="t15" tone="muted">Runs come back from Garmin after each sync and show here.</Text>
+        <Text testID="activities-empty" variant="t15" weight="semibold" accessibilityRole="header">No activities yet</Text>
+        <Text variant="t15" tone="muted">Activities come back from your watch after each sync and show here.</Text>
       </Page>
     );
   }
   return (
     <Page testID="activities">
       <ListGroup>
-        {runs.map((r) => (
-          <Pressable key={r.id} testID={`activity-${r.id}`} accessibilityRole="button" onPress={() => onOpen(r.id)}
-            accessibilityLabel={`${r.typeLabel}, ${r.title}, ${r.when}, ${distanceText(r.totalKm)}, ${r.duration}`}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 12, paddingHorizontal: 16 }}>
-            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <TypeTag type={r.type} label={r.typeLabel} size={12} testID={`activity-type-${r.id}`} />
-              <Text variant="t15" weight="semibold" own>{r.title}</Text>
-              <Text variant="t12" tone="muted" numeric>{`${r.when} · ${distanceText(r.totalKm)} · ${r.duration}`}</Text>
-            </View>
-            <Icon name="chevronRight" size={16} tone="muted" />
-          </Pressable>
-        ))}
+        {items.map((r) => {
+          const opens = r.opens !== false || r.type === 'strength';
+          const figures = [r.when, r.distance ?? (r.totalKm != null ? distanceText(r.totalKm) : null), r.duration].filter(Boolean);
+          return (
+            <Pressable key={r.id} testID={`activity-${r.id}`} accessible accessibilityRole={opens ? 'button' : undefined} disabled={!opens}
+              onPress={opens ? () => onOpen(r.id) : undefined}
+              accessibilityLabel={[r.typeLabel, r.title, ...figures].join(', ')}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 12, paddingHorizontal: 16 }}>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <TypeTag type={r.type} label={r.typeLabel} size={12} testID={`activity-type-${r.id}`} />
+                <Text variant="t15" weight="semibold" own>{r.title}</Text>
+                <Text variant="t12" tone="muted" numeric>{figures.join(' · ')}</Text>
+              </View>
+              {opens ? <Icon name="chevronRight" size={16} tone="muted" /> : null}
+            </Pressable>
+          );
+        })}
       </ListGroup>
     </Page>
   );

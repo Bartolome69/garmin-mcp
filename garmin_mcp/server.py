@@ -7,6 +7,7 @@ the password or the cached token.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import copy
 import functools
@@ -50,10 +51,10 @@ from .formatting import (
     parse_date,
     rounded,
 )
-from . import analytics, conditions, crews, easy_check, strength, cycling, official, official_data, fitness_trends, gear, heart, hooks, metrics, wellness, zones, plan, plan_checks, preview, progress, recovery, share, store, stream, swimming, terrain, tracing, training_plan
+from . import analytics, calibrated, conditions, crews, easy_check, strength, cycling, official, official_data, fitness_trends, gear, heart, hooks, metrics, wellness, zones, plan, plan_checks, preview, progress, recovery, share, store, stream, swimming, terrain, tracing, training_plan
 from . import garmin_cache
 from . import plan_builder
-from . import matching
+from . import matching, plan_history, purpose_count
 from . import clock, coach_memory, day_ranges, support, tools_v2, units
 from . import gate as gate_mod
 from . import session as session_mod
@@ -71,6 +72,7 @@ from .workouts import (
     canonical_sport,
     drop_run_targets,
     find_exercises as search_exercises,
+    renamed_exercises,
     is_session_sport,
     uses_ftp,
 )
@@ -118,12 +120,16 @@ _INSTRUCTIONS = (
     "about the user's own training, and answer a question about one day or "
     "one person (\"is anyone running Sunday\") from the crew card already in "
     "the chat, in a line, calling get_crew again only if it isn't there or a "
-    "day has passed. To move, swap or ease sessions, make the changes first "
+    "day has passed. To change or replace one day's session (shorter, easier, another "
+    "run), call update_workout with its date, without looking it up first, then get_session "
+    "for that date, so the one card shows the session as it now is. "
+    "To move, swap or ease several sessions, make the changes first "
     "(two or more: move_workouts, all in one call; one: unschedule_workout and "
     "schedule_workout take a date, and unschedule_workout "
     "answers with the workout_id to put back; ids are also in a plan card already in "
     "the chat), then call get_plan once, last, so the card shows the week as it now "
-    "stands. Don't call get_session to look up ids: it draws a card of its own. "
+    "stands. Don't call get_session to look up ids, or before a change: it draws a card "
+    "of its own, of the session as it was. "
     "One card per answer, at most: never get_session and get_plan in the same answer. "
     "Dates are YYYY-MM-DD and "
     "also accept 'today', "
@@ -238,8 +244,9 @@ _OFFICIAL_INSTRUCTIONS = (
     "asked, say so in a sentence and answer from the activities and sleep. For workout targets use paces, "
     "heart rate in bpm or watts, not zones or a share of FTP. A Daash crew "
     "(friends who see each other's easy and long runs) has its own card, "
-    "get_crew: call it only when the user asks about the crew as a whole. To move, "
-    "swap or ease sessions, make the changes first (unschedule_workout and "
+    "get_crew: call it only when the user asks about the crew as a whole. To change one "
+    "day's session, update_workout takes its date. To move, "
+    "swap or ease several sessions, make the changes first (unschedule_workout and "
     "schedule_workout take a date), then call get_plan once, last, so the card shows "
     "the week as it now stands. One card per answer, at most. Dates are YYYY-MM-DD and also accept 'today', "
     "'yesterday', or a signed day offset such as '-7'. If a tool returns an "
@@ -330,6 +337,22 @@ def reset_cards(token) -> None:
 # Daash is listed under in the app directories. Tools not yet through their
 # review stay off that address, so the directories see what they reviewed.
 _LISTED: ContextVar[bool] = ContextVar("daash_listed_address", default=False)
+# Dec 28: which chat app is asking, as one of analytics.AI_CLIENTS. The app's own screens are "unknown".
+_AI_CLIENT: ContextVar[str] = ContextVar("daash_ai_client", default="unknown")
+
+
+def use_ai_client(name: str | None):
+    return _AI_CLIENT.set(analytics.ai_client(name))
+
+
+def reset_ai_client(token) -> None:
+    _AI_CLIENT.reset(token)
+
+
+def ai_client() -> str:
+    return _AI_CLIENT.get()
+
+
 # The _meta the caller sent with the tool call being answered (Nov 19): the
 # plan card marks the refresh it makes on its own, so it isn't counted or
 # timed as the model asking for the plan.
@@ -463,6 +486,8 @@ def _slim_rows(rows: Any) -> Any:
 
 def model_copy(result: Any) -> Any:
     """A plan-shaped answer without what only the card draws; anything else as it is."""
+    if isinstance(result, dict) and result.get("card") == "session":
+        return {k: v for k, v in result.items() if k != "as_of"}
     if not isinstance(result, dict) or not isinstance(result.get("weeks"), list):
         return result
     slim = {k: v for k, v in result.items() if k != "as_of"}
@@ -477,11 +502,12 @@ def model_copy(result: Any) -> Any:
 
 
 def _stamped(result: Any) -> Any:
-    """A plan card's answer with the time it was read, for the card alone (Nov 19):
+    """A plan or session card's answer with the time it was read, for the card alone (Nov 19, Dec 30):
     a card drawn from a fresh answer looks again a few seconds later, so a
     change made right after it was drawn shows; one from an old chat doesn't."""
     structured = getattr(result, "structured_content", None)
-    if not isinstance(structured, dict) or not isinstance(structured.get("weeks"), list):
+    if not isinstance(structured, dict) or not (
+            isinstance(structured.get("weeks"), list) or structured.get("card") == "session"):
         return result
     try:
         return result.model_copy(update={"structured_content": {**structured, "as_of": int(time.time())}})
@@ -665,14 +691,15 @@ _PREVIEW_NOTES: dict[str, str] = {
         "check_plan gives the same notes on a draft before anything is written." + CHECKS_NOTE
     ),
     "update_workout": (
-        "\n\nAfter changing one session, call get_session for its date, on its own, "
-        "to show it as it now is."
+        "\n\nTo change or replace one day's session, give its date: nothing to look up "
+        "first. Then call get_session for that date, on its own, to show it as it now is."
     ),
     "get_workout": (
         "\n\nA question about a day's scheduled session (\"what's tomorrow's run\", "
         "\"what's the plan for Sunday\") is get_session's, for that date, even if "
         "the plan is already in the chat: it shows the session as a card. This is "
-        "for a saved workout that isn't on the calendar."
+        "for a saved workout that isn't on the calendar, or, with date, for reading a "
+        "session's steps before changing part of it, which draws no card."
     ),
 }
 
@@ -731,7 +758,8 @@ OFFICIAL_DESCRIPTIONS = {
         "The steps of one saved or scheduled workout: each step with its distance or time and "
         "target. Repeats keep their structure, e.g. 8 x [1 km at a target, 60 s recovery].\n\n"
         "Args:\n"
-        "  workout_id: The workout's id."
+        "  workout_id: The workout's id.\n"
+        "  date: Or the day it is scheduled on."
     ),
     "create_workout": (
         "Create a new structured workout in the user's Garmin workout library. It never edits an "
@@ -770,8 +798,10 @@ OFFICIAL_DESCRIPTIONS = {
     "update_workout": (
         "Change an existing workout in place: its name, steps, description or pool length. It "
         "keeps its id, so dates it is already scheduled on stay scheduled and the watch gets the "
-        "new version at its next sync. New steps replace the whole old list, and the result "
-        "carries the steps that were replaced.\n\n"
+        "new version at its next sync. Use it to change or rename future sessions, rather than "
+        "deleting and re-uploading them, which loses history and can leave duplicates. A name "
+        "ending in another plan code, \"Long run 18k · MAR\", moves the session to that block. New "
+        "steps replace the whole old list, and the result carries the steps that were replaced.\n\n"
         "Args:\n"
         "  workout_id: The workout's id.\n"
         "  name: New name. Omit to keep the current one.\n"
@@ -780,26 +810,32 @@ OFFICIAL_DESCRIPTIONS = {
         "  sport: Only with steps, and only to change the sport. strength, pilates, yoga, mobility, "
         "cardio or hiit saves it as that timed session.\n"
         "  description: New note. Omit to keep the current one.\n"
-        "  pool_length_meters: For a swim, a new pool length. Omit to keep it."
+        "  pool_length_meters: For a swim, a new pool length. Omit to keep it.\n"
+        "  date: Instead of workout_id, the day it is scheduled on: 'today', 'tomorrow' or "
+        "YYYY-MM-DD. Only that day changes."
     ),
     "find_exercises": (
-        "Search Garmin's strength exercise catalogue by name. Matching ignores hyphens and "
-        "spacing, so \"pull up\" and \"pull-up\" both match.\n\n"
+        "Search Garmin's strength exercise catalogue by name. Plurals, word order, abbreviations "
+        "(RDL, DB) and everyday names work, as they do when creating a strength workout, and the "
+        "best match comes first.\n\n"
         "Args:\n"
         "  query: Part of an exercise name, e.g. \"bench press\" or \"row\".\n"
         "  limit: How many matches to return. Defaults to 25."
     ),
     "create_strength_workout": (
         "Create a new strength workout in the user's Garmin workout library. It never edits an "
-        "existing one. Exercise names come from Garmin's catalogue; when a name matches more "
-        "than one exercise, the result lists the candidates and nothing is created.\n\n"
+        "existing one. Common exercise names work as typed (\"RDLs\", \"glute bridge\", \"DB step-ups\"), so "
+        "there's no need to search first. Say the equipment for split squats, Bulgarian split squats, "
+        "reverse lunges, hip thrusts and single-leg deadlifts or RDLs (\"Dumbbell Reverse Lunge\"): "
+        "Garmin only has them with it. If any name is unclear, nothing is created and one error "
+        "lists every name to change, with suggestions.\n\n"
         "Args:\n"
         "  name: Shown in Garmin Connect and on the watch.\n"
         "  exercises: Ordered list of blocks, each with \"exercise\" (catalogue name, e.g. "
         "\"Barbell Bench Press\"), \"sets\" (default 3), \"reps\" (default 10), \"rest_seconds\" "
         "(rest after each set, default 90) and optional \"weight_kg\". Example: "
         "[{\"exercise\": \"Barbell Bench Press\", \"sets\": 4, \"reps\": 8, \"rest_seconds\": 120, "
-        "\"weight_kg\": 70}, {\"exercise\": \"Cable Triceps Pushdown\", \"sets\": 3, \"reps\": 12, "
+        "\"weight_kg\": 70}, {\"exercise\": \"Triceps Press-down\", \"sets\": 3, \"reps\": 12, "
         "\"rest_seconds\": 60}]\n"
         "  description: Optional note stored with the workout."
     ),
@@ -819,7 +855,8 @@ OFFICIAL_DESCRIPTIONS = {
         "  schedule_id: One specific calendar entry to remove. Takes precedence over date."
     ),
     "delete_workout": (
-        "Delete a workout from the user's Garmin workout library, permanently. Recorded "
+        "Delete a workout from the user's Garmin workout library, permanently. Changing or renaming "
+        "one in place keeps its dates and history; deleting it loses them. Recorded "
         "activities can't be deleted here. The first call deletes nothing: it returns the "
         "workout's name, and only a second call passing that exact name as confirm deletes it.\n\n"
         "Args:\n"
@@ -839,7 +876,9 @@ OFFICIAL_DESCRIPTIONS = {
         "scheduled on its date in the user's Garmin calendar. Every session is checked before "
         "anything is created, so a mistake leaves no half plan. Each workout's name ends with "
         "the plan code after a middle dot, \"Threshold 5x1k · HM\"; nothing is stored outside "
-        "Garmin. The result is the new block drawn as an interactive plan card.\n\n"
+        "Garmin. A new block needs its own code; later weeks of the same block reuse its code. "
+        "Change sessions in place rather than deleting and re-creating them. The "
+        "result is the new block drawn as an interactive plan card.\n\n"
         "Args:\n"
         "  goal: What the block is for, e.g. \"Half marathon, 1:40, 15 November\".\n"
         "  sessions: One per session, any order, at most 170: \"date\" (YYYY-MM-DD, today to 30 "
@@ -878,6 +917,7 @@ OFFICIAL_DESCRIPTIONS = {
     ),
     "remove_plan": (
         "Take the rest of a plan off the user's Garmin calendar and out of the workout library. "
+        "For abandoning a block, not for changing sessions or adding the next one. "
         "Only sessions from today onward are removed; past ones stay. The first call removes "
         "nothing and reports what would go; a second call with confirm set to the plan code "
         "removes it.\n\n"
@@ -1720,9 +1760,26 @@ def _run(fn: Callable[[Any], Any]) -> Any:
     return providers.current().run(fn)
 
 
+# A read waits for its turn (gate.py) on a worker thread, and there are 40 of those for everyone. What is behind
+# a screen (gate.BEHIND) waits longest, so it has threads of its own and never leaves a screen on view without one.
+BEHIND_THREADS = 32
+_behind_threads: "weakref.WeakKeyDictionary[Any, anyio.CapacityLimiter]" = weakref.WeakKeyDictionary()
+
+
+def _threads() -> "anyio.CapacityLimiter | None":
+    """The threads this read may wait on; None is everyone's."""
+    if not gate_mod.BEHIND.get():
+        return None
+    loop = asyncio.get_running_loop()
+    limiter = _behind_threads.get(loop)
+    if limiter is None:
+        limiter = _behind_threads[loop] = anyio.CapacityLimiter(BEHIND_THREADS)
+    return limiter
+
+
 async def _call(fn: Callable[[Any], Any]) -> Any:
     """Run a blocking Garmin call on a worker thread, reauthenticating if needed."""
-    return await anyio.to_thread.run_sync(functools.partial(_run, fn))
+    return await anyio.to_thread.run_sync(functools.partial(_run, fn), limiter=_threads())
 
 
 # How long a read may be answered from memory. Anything
@@ -1765,9 +1822,26 @@ def _saves() -> bool:
             and session_mod.current_session().owner is not None and _official_client() is None)
 
 
-async def one_screen() -> None:
+# The day on the screen the person pulled down to refresh, while that request runs (Dec 22). Its week is
+# read from Garmin before the answer; the rest of the plan is read behind it.
+PULLED: ContextVar["date_cls | None"] = ContextVar("garmin_pulled", default=None)
+
+
+def _pulled_week() -> tuple[date_cls, date_cls] | None:
+    """The week, Monday to Sunday, a pull to refresh is looking at; None on any other request."""
+    day = PULLED.get()
+    if day is None:
+        return None
+    monday = training_plan.monday_of(day)
+    return monday, monday + timedelta(days=6)
+
+
+async def one_screen(behind: bool = False) -> None:
     """Count every Garmin read this app screen makes as one of the person's requests (gate.py), and
-    sign in to Garmin before they start: they all need it, and each would hold a pool thread waiting."""
+    sign in to Garmin before they start: they all need it, and each would hold a pool thread waiting.
+    behind: nobody is looking at it yet, so it leaves a slot for the screen on view."""
+    if behind:
+        gate_mod.BEHIND.set(True)
     screen = uuid.uuid4().hex
     gate_mod.SCREEN.set(screen)
     gate_mod.REQUEST.set(screen)
@@ -1794,7 +1868,7 @@ async def _read(key: Any, ttl: float, fn: Callable[[Any], Any]) -> Any:
     An official-only account's answers come from the store, so nothing is
     remembered for them: the store is already as quick, and always current.
     """
-    return await anyio.to_thread.run_sync(functools.partial(_remembered, key, ttl, fn))
+    return await anyio.to_thread.run_sync(functools.partial(_remembered, key, ttl, fn), limiter=_threads())
 
 
 # Tools that change something in Garmin. After any of them, success or not,
@@ -3190,6 +3264,11 @@ async def _activity_details(activity_id: int, together: bool = False) -> dict[st
         }
 
     summary = summary or {}
+    # A treadmill run corrected in Garmin: its laps and recording still say what the watch first measured (Dec 26).
+    corrected = calibrated.indoor_metres(summary)
+    if corrected:
+        splits = calibrated.laps(splits, corrected)
+        recording = await gate_mod.gate.cpu(calibrated.recording, recording, corrected)
     laps = (splits or {}).get("lapDTOs") or []
 
     flat = _flat_activity(summary)
@@ -3569,19 +3648,26 @@ async def list_workouts(limit: int = 20) -> dict[str, Any]:
 
 @mcp.tool()
 @tool_errors
-async def get_workout(workout_id: int) -> dict[str, Any]:
+async def get_workout(workout_id: int = 0, date: str = "") -> dict[str, Any]:
     """The steps of one workout, saved or scheduled: each step with its distance or time and target.
 
     Use it for any question about what a session involves ("what's the pace
     for Wednesday's workout", "how long is the cool-down", "what are the
-    recoveries"), with the workout_id from get_plan's sessions or from
-    list_workouts. Never guess a workout's paces, recoveries or warm-up from
+    recoveries"), by its date or workout_id. Never guess a workout's paces, recoveries or warm-up from
     other sessions: read them here. Repeats keep their structure, e.g. 8 x
     [1 km at a target, 60 s recovery].
 
     Args:
         workout_id: The workout's id, from get_plan or list_workouts.
+        date: Or the day it's on.
     """
+    if not workout_id:
+        if not date:
+            return {"error": "Give a workout_id, or the date it's on."}
+        found = await _workout_on(parse_date(date))
+        if "workout_id" not in found:
+            return found
+        workout_id = found["workout_id"]
     wid = int(workout_id)
     detail = await _read(("workout", wid), WORKOUT_MEMORY, lambda c: c.get_workout_by_id(wid)) or {}
     if not detail:
@@ -3635,6 +3721,120 @@ def _recent_change(workout_id: Any, steps_now: Any) -> dict[str, Any] | None:
     }) or {"changed": True}
 
 
+# The other way a session is changed (Dec 30): another workout put on its day and
+# the old one taken off, in either order. Kept by person and day, as long as an
+# edit is, so the new session's card says "Was 12 km easy" as well.
+_DAY_CHANGES: dict[tuple[Any, str], dict[str, Any]] = {}
+
+
+def _day_change(day: str) -> dict[str, Any]:
+    now = time.time()
+    for key in [k for k, v in _DAY_CHANGES.items() if now - v["at"] > CHANGE_MEMORY_S]:
+        _DAY_CHANGES.pop(key, None)
+    entry = _DAY_CHANGES.setdefault((_who(), day), {})
+    entry["at"] = now
+    return entry
+
+
+def _took_off(day: str | None, workout_id: Any, name: Any) -> None:
+    """A workout came off a day."""
+    if day and workout_id:
+        _day_change(day)["off"] = {"workout_id": str(workout_id), "name": name}
+
+
+def _put_on(day: str, workout_id: Any) -> None:
+    """A workout went on a day."""
+    _day_change(day)["on"] = str(workout_id)
+
+
+def _replaced(day: str, workout_id: Any = None) -> str | None:
+    """The name of the session another workout has just replaced on this day, or None.
+
+    A workout that came off a day itself was moved or put back, not swapped in:
+    the week is what changed then, and the plan card shows it.
+    """
+    who, now = _who(), time.time()
+    entry = _DAY_CHANGES.get((who, day)) or {}
+    off, on = entry.get("off"), entry.get("on")
+    if not off or not on or now - entry["at"] > CHANGE_MEMORY_S or (workout_id and str(workout_id) != on):
+        return None
+    moved = {v["off"]["workout_id"] for (person, _), v in _DAY_CHANGES.items() if person == who and v.get("off")}
+    return None if on in moved else str(off.get("name") or "") or None
+
+
+def _known_entries(schedule_id: Any = None, workout_id: Any = None) -> list[dict[str, Any]]:
+    """Calendar entries by either id, from what is already in memory: never a read.
+
+    Kept with their day's change too, since any write empties the calendar memory.
+    """
+    today, who = clock.today(), _who()
+    items = [i for year, month in training_plan.months_between(today - timedelta(days=31), today + timedelta(days=200))
+             for i in _scheduled_in_month(session.peek(("calendar", year, month)))]
+    items += [i for (person, _), v in _DAY_CHANGES.items() if person == who for i in v.get("there") or []]
+    found = {}
+    for item in items:
+        sid, wid = first_present(item, "id", "workoutScheduleId"), item.get("workoutId")
+        if wid and item.get("date") and (str(sid) == str(schedule_id) if schedule_id else str(wid) == str(workout_id)):
+            found[str(sid)] = {**item, "id": sid, "date": str(item["date"])[:10],
+                               "title": first_present(item, "title", "workoutName")}
+    return list(found.values())
+
+
+def _keep_known(day: str, items: list[dict[str, Any]] | None = None) -> None:
+    """Remember what is on a day before a write empties the calendar memory."""
+    if items is None:
+        items = [i for i in _scheduled_in_month(session.peek(("calendar", int(day[:4]), int(day[5:7]))))
+                 if str(i.get("date"))[:10] == day]
+    if items:
+        _day_change(day)["there"] = items
+
+
+def _session_card_on() -> bool:
+    """Whether the app asking has get_session, and draws it as a card."""
+    return preview.enabled() and _CARDS.get() and not _LISTED.get() and not _on_intervals()
+
+
+def _show_session(day: str) -> str | None:
+    """What to do once one day's session has changed: draw it as it now is.
+
+    Dec 30: a chat looked a run up with get_session, which drew the old run, then
+    changed it and drew nothing more, since an answer has one card at most.
+    """
+    if not _session_card_on():
+        return None
+    return (
+        f"If this is the only session changing, now call get_session for {day}, on its own, so the user sees the "
+        "session as it now is, with what it was. That is this answer's one card, not get_plan; a card drawn "
+        "before the change shows the old session, so it doesn't count. If more sessions are changing, skip it "
+        "and call get_plan once, after the last."
+    )
+
+
+async def _workout_on(day: str) -> dict[str, Any]:
+    """The workout on a day of the calendar: its workout_id, schedule_id and name, or what to say instead."""
+    calendar = await _call(lambda c: c.get_scheduled_workouts(int(day[:4]), int(day[5:7])))
+    rows = {first_present(i, "id", "workoutScheduleId"): drop_empty({
+        "workout_id": i.get("workoutId"), "schedule_id": first_present(i, "id", "workoutScheduleId"),
+        "name": first_present(i, "title", "workoutName")})
+        for i in _scheduled_in_month(calendar) if str(i.get("date"))[:10] == day and i.get("workoutId")}
+    found = list(rows.values())
+    if len(found) == 1:
+        return found[0]
+    if not found:
+        return {"date": day, "error": f"No workout is on the calendar on {day}. To add one, create_workout takes a date."}
+    return {"date": day, "needs_choice": True, "candidates": found,
+            "note": "More than one workout is on that day, so nothing was done. Call again with the workout_id of the "
+                    "one the user means; ask them only if that isn't clear."}
+
+
+async def _other_days(workout_id: int, day: str) -> list[str]:
+    """The other days from today on that the same workout is on."""
+    today = clock.today()
+    months = await _calendar_months(today, today + timedelta(days=200))
+    return sorted({str(i.get("date"))[:10] for month in months for i in _scheduled_in_month(month)
+                   if str(i.get("workoutId")) == str(workout_id) and str(i.get("date"))[:10] >= today.isoformat()} - {day})
+
+
 @_app_tool(SESSION_VIEW, note=SESSION_NOTE)
 @tool_errors
 async def get_session(date: str = "today") -> dict[str, Any]:
@@ -3642,17 +3842,19 @@ async def get_session(date: str = "today") -> dict[str, Any]:
 
     Call it for a question about one session ("what's tomorrow", "talk me
     through Sunday", today's session in a morning check-in), and after changing
-    one session's steps in place, to show what changed. One card per reply:
+    or replacing one session, never before, to show what changed. One card per reply:
     never in the same reply as get_plan (moves and swaps end with get_plan
     instead), and if a week or plan card came with the last reply, answer with
-    this one instead. Not to look up ids for a change: the plan card in the
-    chat, or unschedule_workout's answer, has them. For a saved workout that
+    this one instead. Not to look up ids for a change: update_workout,
+    get_workout and unschedule_workout take the date. For a saved workout that
     isn't on the calendar, get_workout.
 
     Args:
         date: The session's day. YYYY-MM-DD, 'today', 'tomorrow' or an offset
             like '+2'. Defaults to today.
     """
+    from .weekly import _name as display_name
+
     day = parse_date(date)
     today = parse_date("today")
     # The plan as get_plan reads it, without its hooks: counted as a get_plan,
@@ -3670,6 +3872,8 @@ async def get_session(date: str = "today") -> dict[str, Any]:
         detail = await _read(("workout", int(wid)), WORKOUT_MEMORY, lambda c: c.get_workout_by_id(int(wid))) or None
     async with _steps_in_miles():
         change = _recent_change(wid, training_plan.workout_steps(detail)) if wid and detail else None
+        if not change and wid and (was := _replaced(day, wid)):
+            change = {"was": display_name({"name": was})}
         card = training_plan.session_card(answer, day, today, detail, change)
     # The same session in the companion app, for the card's Open in Daash.
     link = None if card.get("rest") else app_link("plan", "card", week=monday_of(day), focus=day, tool="get_session")
@@ -3724,13 +3928,20 @@ def app_link(route: str, source: str | None = None, week: str | None = None,
     preview accounts alone. It carries a single-use code, so it opens the app
     already signed in as this person: no second sign-in for someone who uses
     the connector. ``source`` says where it was given ("chat", "chat_offer",
-    "session_card"), so the app can count which ones get opened.
+    "card"), so the app can count which ones get opened, and how long it works.
     """
     base = os.environ.get("GARMIN_MCP_BASE_URL", "").strip().rstrip("/")
     if not base or not (preview.enabled() or app_link_on()):
         return None
     who = official.current()
-    query = [f"login={store.new_handoff(who)}"] if who else []
+    query = []
+    if who:
+        lifetime = store.CHAT_HANDOFF_LIFETIME if source in CHAT_LINK_SOURCES else store.HANDOFF_LIFETIME
+        query.append(f"login={store.new_handoff(who, lifetime)}")
+        link_issued(source, route, card_subject(), tool, ai_client())
+    # Dec 28: which chat app the link was given in, one word from a fixed list.
+    if ai_client() != "unknown":
+        query.append(f"ai={ai_client()}")
     # Nov 15: the week a session is in, with the session picked out, rather
     # than the app's front screen; and where the link was given as source=.
     if week:
@@ -3745,6 +3956,23 @@ def app_link(route: str, source: str | None = None, week: str | None = None,
     return f"{base}/app/#/{route}" + (f"?{'&'.join(query)}" if query else "")
 
 
+# Links written into an answer, which work for two hours; a card's own button gets 15 minutes,
+# as it asks for a fresh link when it's tapped (card_app_link).
+CHAT_LINK_SOURCES = ("chat", "chat_offer", "first_push", "reminder", "app_line")
+# The screens and sources app_link_issued may name: anything else is "other".
+LINK_ROUTES = ("today", "plan", "progress", "session", "run", "coach", "build")
+LINK_SOURCES = (*CHAT_LINK_SOURCES, "card", "weekly_email", "welcome_email", "fresh_email")
+
+
+def link_issued(source: str | None, route: str, person: str | None, tool: str | None = None,
+                client: str = "unknown") -> None:
+    """app_link_issued: a link that signs its person in was made. Known words only, never the link or its code."""
+    screen = route.split("/")[0].split("?")[0]
+    analytics.capture("app_link_issued", person, drop_empty({
+        "source": source if source in LINK_SOURCES else "other", "tool": tool if tool in _ANNOTATION_TITLES else None,
+        "route": screen if screen in LINK_ROUTES else "other", "ai_client": analytics.ai_client(client)}))
+
+
 # Dec 18: a card's Open in Daash asks for its link when it's tapped. The link drawn
 # with the card works once, for 15 minutes from when the card was drawn, so a card
 # tapped later, or tapped again in a browser that isn't signed in, opened the sign-in
@@ -3752,7 +3980,7 @@ def app_link(route: str, source: str | None = None, week: str | None = None,
 # (MCP Apps visibility "app"; ChatGPT's private), and opens what it gives; if the
 # chat app won't run it, the card opens the link it was drawn with.
 CARD_LINK_TOOL = "card_app_link"
-_CARD_LINK_ROUTE = re.compile(r"(?:plan|today|coach|run/\d{1,20}|session/\d{4}-\d{2}-\d{2})")
+_CARD_LINK_ROUTE = re.compile(r"(?:plan|progress|today|coach|run/\d{1,20}|session/\d{4}-\d{2}-\d{2})")
 _CARD_LINK_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 _CARD_LINK_SOURCE = re.compile(r"[a-z_]{1,24}")
 CARD_LINK_META = {"ui": {"visibility": ["app"]}, "openai/widgetAccessible": True, "openai/visibility": "private"}
@@ -3782,7 +4010,7 @@ def _card_link_now(route: str, week: str | None, focus: str | None, tool: str | 
         who = official.current()
         user = store.get_user(who) if who else None
         analytics.capture("card_link_fresh", (user.email_hash or who) if user else None,
-                          drop_empty({"route": route.split("/")[0], "tool": tool}))
+                          drop_empty({"route": route.split("/")[0], "tool": tool, "ai_client": ai_client()}))
     return url
 
 
@@ -3797,13 +4025,13 @@ except TypeError:  # an SDK that knows no tool meta: the card keeps its drawn li
 CHAT_LINK_NOTE = (
     "After answering, end with one short line of your own linking to this in the Daash app, such as "
     "'See it in the Daash app' with this link. This link only, once, as a plain aside: no sales talk. "
-    "It opens the app signed in (once, within 15 minutes)."
+    "It opens the app signed in (once, within 2 hours)."
 )
 # Dec 22: the same, on a run's answer: that run's own screen in the app.
 RUN_LINK_NOTE = (
     "After answering, end with one short line of your own linking to this run in the Daash app, such as "
     "'See this run in the Daash app' with this link. If they asked about several runs, only this one has a "
-    "link. Once, as a plain aside: no sales talk. It opens the app signed in (once, within 15 minutes)."
+    "link. Once, as a plain aside: no sales talk. It opens the app signed in (once, within 2 hours)."
 )
 
 
@@ -3812,7 +4040,7 @@ def app_card_note() -> str:
     return (
         "After confirming the workout is on their watch, show them app_card: its text as written, then its "
         "link as it is, as a button or link labelled with app_card.button. Give no other address for the app: "
-        "this link opens it signed in, once, within 15 minutes. Show it this once; don't bring the app up "
+        "this link opens it signed in, once, within 2 hours. Show it this once; don't bring the app up "
         "again unless they ask."
     )
 
@@ -3827,7 +4055,7 @@ def monday_of(day: str) -> str:
 # in ChatGPT, the model knew of no app and offered daash.run).
 APP_NOTE = (
     "The Daash app: this plan, today's session, the Coach and their crew, on their phone or computer. "
-    "This link opens it signed in (once, within 15 minutes). Give it when they ask for Daash's app, "
+    "This link opens it signed in (once, within 2 hours). Give it when they ask for Daash's app, "
     "the companion app or a link to their plan, and no other address for it. Don't offer it unasked."
 )
 
@@ -3835,7 +4063,7 @@ APP_NOTE = (
 # time the model brings the app up itself.
 APP_OFFER_NOTE = (
     "The Daash app: this plan, today's session and their crew, on their phone or computer. "
-    "This link opens it signed in (once, within 15 minutes). After answering, add one short line "
+    "This link opens it signed in (once, within 2 hours). After answering, add one short line "
     "of your own that the plan is also in the Daash app, with this link, as a plain aside: no "
     "sales talk, and not again in this chat unless they ask. No other address for it."
 )
@@ -3898,7 +4126,8 @@ async def create_workout(
     not a run. Named exercises go to create_strength_workout.
 
     Args:
-        name: Shown in Garmin Connect and on the watch.
+        name: Shown in Garmin Connect and on the watch. For a session in a
+            plan, end it with the plan's code: "Long 18k · HM".
         steps: Ordered steps, each with "type" (warmup, interval, recovery,
             rest, cooldown or repeat) and exactly one of "duration_seconds",
             "distance_meters" or "until_lap": true (ends on the lap button: a
@@ -3984,20 +4213,21 @@ async def create_workout(
 @mcp.tool()
 @tool_errors
 async def update_workout(
-    workout_id: int | str,
+    workout_id: int | str = 0,
     name: str | None = None,
     steps: list[dict[str, Any]] | None = None,
     sport: str | None = None,
     description: str | None = None,
     pool_length_meters: float | None = None,
+    date: str = "",
 ) -> dict[str, Any]:
     """Change an existing workout in place: its name, its steps, or both.
 
     The workout keeps its id, so any dates it is already scheduled on stay
     scheduled and the watch picks up the new version at the next sync. This is
-    how a plan adapts: retune the paces on next week's sessions rather than
-    deleting and recreating them. Give `steps` in the same shape create_workout
-    takes; leave it out to change only the name or description.
+    how a plan adapts: change future sessions here, never delete and re-upload
+    them, which loses history and can leave duplicates. A name ending in
+    another plan code, "Long 18k · MAR", moves it to that block.
 
     New steps replace the old list entirely, so to change part of a workout
     (one pace, the recoveries, the cool-down) read it with get_workout first
@@ -4007,12 +4237,23 @@ async def update_workout(
     Args:
         workout_id: The workoutId from get_plan, list_workouts or create_workout.
         name: New name. Omit to keep the current one.
-        steps: New step list, replacing the old one entirely. Omit to keep it.
+        steps: New step list, as for create_workout. Omit to keep the old one.
         sport: Only needed with steps, and only to change the sport, including
             strength, pilates, yoga, mobility, cardio or hiit.
         description: New note. Omit to keep the current one.
         pool_length_meters: For a swim, a new pool length. Omit to keep it.
+        date: Instead of workout_id, the day it's on ('today', YYYY-MM-DD).
+            Only that day changes.
     """
+    day = entry = None
+    if date and not workout_id and not (name is None and steps is None and description is None):
+        day = parse_date(date)
+        entry = await _workout_on(day)
+        if "workout_id" not in entry:
+            return entry
+        workout_id = entry["workout_id"]
+    elif not workout_id and not date:
+        return {"error": "Give the date the session is on, or its workout_id."}
     try:
         workout_id = int(str(workout_id).strip())
     except ValueError:
@@ -4035,6 +4276,8 @@ async def update_workout(
     if name and code and not training_plan.label_of(name):
         name = training_plan.tagged(name, code)
 
+    # One workout on several days: asked for by its day, only that day changes.
+    others = await _other_days(workout_id, day) if day else []
     summary = None
     if steps is not None:
         new_name = (name or current_name).strip()
@@ -4052,6 +4295,10 @@ async def update_workout(
                 pool,
             )
         payload = workout.to_dict()
+        if others:
+            return await _replace_on_day(day, entry, payload, others, existing, summary, estimated)
+    elif others:
+        return await _replace_on_day(day, entry, None, others, existing, None, None)
     else:
         payload = dict(existing)
         if name:
@@ -4060,6 +4307,11 @@ async def update_workout(
             payload["description"] = description
         new_name = payload["workoutName"]
         estimated = existing.get("estimatedDurationInSecs")
+
+    # Moved to another block by its name: the old block's own lines in the note would go with it.
+    moved = training_plan.label_of(new_name)
+    left = (moved and code and moved != code and description is None
+            and training_plan.has_plan_lines(existing.get("description")))
 
     await _call(lambda c: c.update_workout(workout_id, payload))
     async with _steps_in_miles():
@@ -4072,6 +4324,8 @@ async def update_workout(
             "sport": (payload.get("sportType") or {}).get("sportTypeKey") or str(sport or current_sport).lower(),
             "estimated_duration": duration(estimated),
             "summary": summary,
+            "date": day,
+            "show_the_change": _show_session(day or "its date"),
             # What was there before, so the change can be said exactly.
             "replaced_steps": replaced,
             "changed": [
@@ -4081,9 +4335,49 @@ async def update_workout(
             "note": (
                 "Same workout id, so it stays on every date it was scheduled for; "
                 "the watch gets the new version at its next sync."
+                + (f" It is now in plan {moved}, but its description still carries plan {code}'s goal or phase: "
+                   "send a new description without those lines, or with the new block's \"Phase:\"." if left else "")
             ),
         }
     )
+
+
+async def _replace_on_day(day: str, entry: dict[str, Any], payload: dict[str, Any] | None, others: list[str],
+                          existing: Any, summary: Any, estimated: Any) -> dict[str, Any]:
+    """A new workout in place of a shared one on one day, the other days left as they are."""
+    if payload is None:
+        return {"error": f"That workout is also on {len(others)} other days, next {others[0]}, and they would change with "
+                         "it. For this day alone, send its steps too (get_workout with the date has them). To "
+                         f"rename it everywhere, call again with workout_id {entry['workout_id']}. Nothing was changed."}
+    made = first_present(await _call(lambda c: c.upload_workout(payload)) or {}, "workoutId", "id")
+    if made is None:
+        return {"error": "Garmin accepted the request but returned no workout id. Nothing was changed."}
+    # On before off, so a failure part way never loses the session.
+    placed = await _call(lambda c: c.schedule_workout(made, day)) or {}
+    _put_on(day, made)
+    _note_on_watch(made, (payload.get("sportType") or {}).get("sportTypeKey"))
+    answer = {
+        "workout_id": made, "name": payload.get("workoutName"),
+        "sport": (payload.get("sportType") or {}).get("sportTypeKey"),
+        "estimated_duration": duration(estimated), "summary": summary, "date": day,
+        "schedule_id": first_present(placed, "workoutScheduleId", "id"),
+    }
+    try:
+        await _call(lambda c: c.unschedule_workout(entry["schedule_id"]))
+    except GarminNotFound:
+        pass  # already off
+    except Exception as exc:  # noqa: BLE001 - the new one is on: say what's left to do
+        log.warning("replaced session's old entry stayed on (%s)", type(exc).__name__)
+        return drop_empty({**answer, "error": f"The new session is on {day}, but the old one couldn't be taken off, so both "
+                                              f"are there. Call unschedule_workout with schedule_id {entry['schedule_id']}."})
+    _took_off(day, entry["workout_id"], entry.get("name"))
+    async with _steps_in_miles():
+        replaced = training_plan.workout_steps(existing)
+    return drop_empty({
+        **answer, "replaced_steps": replaced, "show_the_change": _show_session(day),
+        "note": f"Only {day} changed: the old workout is also on {len(others)} other days, which stay as they were. "
+                + ("" if _on_intervals() else ON_WATCH_NOTE),
+    })
 
 
 @mcp.tool()
@@ -4091,9 +4385,8 @@ async def update_workout(
 async def find_exercises(query: str, limit: int = 25) -> dict[str, Any]:
     """Search Garmin's exercise catalogue by name.
 
-    Use this before create_strength_workout when unsure what an exercise is
-    called, or when it reports that a name was ambiguous. Matching ignores
-    hyphens and spacing, so "pull up" and "pull-up" both work.
+    For when create_strength_workout can't place a name. It matches the same
+    way, best match first.
 
     Args:
         query: Part of an exercise name, e.g. "bench press" or "row".
@@ -4119,6 +4412,14 @@ async def find_exercises(query: str, limit: int = 25) -> dict[str, Any]:
     }
 
 
+def _exercises_used(exercises: Any) -> dict[str, Any]:
+    """Answer fields saying which Garmin exercise stands for a name it words differently, or nothing."""
+    used = renamed_exercises(exercises)
+    return {"exercises_used": used,
+            "about_exercises_used": "Garmin has these under another name. Tell the user which was used. "
+                                    "\"with\" is a weight Garmin's name leaves out; the step's note has it."} if used else {}
+
+
 @mcp.tool()
 @tool_errors
 async def create_strength_workout(
@@ -4131,10 +4432,10 @@ async def create_strength_workout(
     Adds a new workout; it never edits or replaces an existing one. Use
     schedule_workout afterwards to put it on a date so it syncs to the watch.
 
-    Exercise names come from Garmin's own catalogue. Common names usually work
-    as typed; if one is ambiguous this says so and lists the candidates rather
-    than guessing, since a wrong guess is the wrong movement on a watch. Call
-    find_exercises to search.
+    Common exercise names work as typed ("RDLs", "glute bridge"). Name the
+    equipment for split squats, reverse lunges, hip thrusts and single-leg
+    RDLs: Garmin only has them with it. Unclear names all come back in one
+    error with suggestions, and nothing is created.
 
     Args:
         name: Name shown in Garmin Connect and on the watch.
@@ -4149,7 +4450,7 @@ async def create_strength_workout(
                   "rest_seconds": 120, "weight_kg": 70},
                  {"exercise": "Barbell Overhead Press", "sets": 3, "reps": 10,
                   "rest_seconds": 90},
-                 {"exercise": "Cable Triceps Pushdown", "sets": 3, "reps": 12,
+                 {"exercise": "Triceps Press-down", "sets": 3, "reps": 12,
                   "rest_seconds": 60}]
         description: Optional note stored with the workout.
     """
@@ -4170,6 +4471,7 @@ async def create_strength_workout(
         "sport": "strength_training",
         "estimated_duration": duration(estimated),
         "summary": summary,
+        **_exercises_used(exercises),
         "note": (
             "The estimate is rough — a repetition is not a fixed length of time."
         ),
@@ -4235,6 +4537,11 @@ def _after_move() -> str:
     return AFTER_MOVE_INTERVALS if _on_intervals() else AFTER_MOVE
 
 
+def _after_day(day: str) -> str:
+    """After a workout goes on or comes off a day: that session's card when it replaced another, else the week's."""
+    return (_show_session(day) if _replaced(day) else None) or _after_move()
+
+
 @mcp.tool()
 @tool_errors
 async def schedule_workout(workout_id: int | str, date: str) -> dict[str, Any]:
@@ -4258,11 +4565,13 @@ async def schedule_workout(workout_id: int | str, date: str) -> dict[str, Any]:
     # another request just to count it.
     _note_on_watch(workout_id, _sport_key(result.get("workout") if isinstance(result, dict) else None)
                    or _sport_key(session.peek(("workout", workout_id))))
+    _keep_known(day)
+    _put_on(day, workout_id)
     return {
         "workout_id": workout_id,
         "scheduled_for": day,
         "schedule_id": first_present(result, "workoutScheduleId", "id"),
-        "note": (await _intervals_send_note(result) if _on_intervals() else ON_WATCH_NOTE) + " " + _after_move(),
+        "note": (await _intervals_send_note(result) if _on_intervals() else ON_WATCH_NOTE) + " " + _after_day(day),
     }
 
 
@@ -4294,9 +4603,8 @@ async def unschedule_workout(
 ) -> dict[str, Any]:
     """Take a workout off a day in the Garmin calendar.
 
-    This is the reversible one: the workout itself is kept and can be
-    scheduled again. Use it to clear a session the watch should no longer show.
-    Deleting the workout outright is delete_workout.
+    The workout itself is kept and can be scheduled again; delete_workout
+    deletes it.
 
     Args:
         date: The day to clear. YYYY-MM-DD, 'today', 'tomorrow', or an offset
@@ -4311,6 +4619,8 @@ async def unschedule_workout(
             schedule_id = int(str(schedule_id).strip())
         except ValueError:
             return {"error": f"schedule_id must be numeric, got {schedule_id!r}."}
+        known = next(iter(_known_entries(schedule_id=schedule_id)), {})
+        day = known.get("date") or ""
         try:
             await _call(lambda c: c.unschedule_workout(schedule_id))
         except GarminNotFound:
@@ -4319,7 +4629,8 @@ async def unschedule_workout(
             # Already off: asked twice, or removed in the Garmin app. Done either way.
             return {"unscheduled": schedule_id, "already_off": True,
                     "note": "That entry was already off the calendar. Nothing else changed."}
-        return {"unscheduled": schedule_id, "note": "The workout itself is kept. " + _after_move()}
+        _took_off(day, known.get("workoutId"), known.get("title"))
+        return {"unscheduled": schedule_id, "note": "The workout itself is kept. " + _after_day(day)}
 
     if not date:
         return {"error": "Give either a date or a schedule_id."}
@@ -4375,6 +4686,7 @@ async def unschedule_workout(
     entry = on_day[0]
     found = first_present(entry, "id", "workoutScheduleId")
     await _call(lambda c: c.unschedule_workout(found))
+    _took_off(day, entry.get("workoutId"), first_present(entry, "title", "workoutName"))
     return {
         "date": day,
         "unscheduled": found,
@@ -4382,7 +4694,7 @@ async def unschedule_workout(
         # What schedule_workout takes to put it back on another day, so a
         # move needs no read (and no card) to find it.
         "workout_id": entry.get("workoutId"),
-        "note": "Off the calendar. The workout is kept and can be scheduled again. " + _after_move(),
+        "note": "Off the calendar. The workout is kept and can be scheduled again. " + _after_day(day),
     }
 
 
@@ -4550,6 +4862,8 @@ async def move_workouts(changes: list[dict[str, Any]]) -> dict[str, Any]:
                     row["schedule_id"] = first_present(placed, "workoutScheduleId", "id")
                 if old:
                     await take_off(old["schedule_id"])
+                    if new:
+                        await plan_history.let_go(old["schedule_id"], old["date"], clock.today())
             except Exception as exc:  # noqa: BLE001 - reported once every change has finished
                 errors.append(exc)
                 row["problem"] = f"{type(exc).__name__}: {exc}"
@@ -4561,7 +4875,10 @@ async def move_workouts(changes: list[dict[str, Any]]) -> dict[str, Any]:
                         row["on_both_days"] = True
                 failed.append(row)
                 return
+        if old:
+            _took_off(old["date"], old["workout_id"], old["name"])
         if new:
+            _put_on(new["to"], new["workout_id"])
             _note_on_watch(new["workout_id"], new.get("sport") or _sport_key(placed.get("workout"))
                            or _sport_key(session.peek(("workout", new["workout_id"]))))
         done.append(row)
@@ -4610,13 +4927,12 @@ def _nothing_moved(problems: list[dict[str, Any]]) -> dict[str, Any]:
 async def delete_workout(workout_id: int | str, confirm: str = "") -> dict[str, Any]:
     """Delete a workout from the Garmin account. Permanent.
 
-    This asks before it acts, and the check is real rather than advisory: the
-    first call never deletes. It reads the workout back and returns its name,
-    and only a second call passing that name as `confirm` goes through. Show
-    the person what is about to go and let them answer before confirming.
+    Not for changing, renaming or re-uploading a session: update_workout does
+    that in place and keeps its history. The first call never deletes. It
+    returns the workout's name, and only a second call passing that name as
+    `confirm` goes through. Let the person answer before confirming.
 
-    Recorded activities are untouchable here. This removes a workout from the
-    workout library — a plan for a session, not a session you ran.
+    Recorded activities can't be deleted here.
 
     Args:
         workout_id: Id from list_workouts or create_workout.
@@ -4632,10 +4948,13 @@ async def delete_workout(workout_id: int | str, confirm: str = "") -> dict[str, 
     if not name:
         return {"error": f"No workout {workout_id} in this account."}
 
+    on_days = _known_entries(workout_id=workout_id)
     # Compared loosely so a retyped name is not rejected over spacing or case,
     # but it still has to be *this* workout's name — which means it has been
     # read back and seen before anything is destroyed.
     if " ".join(str(confirm).split()).casefold() != " ".join(name.split()).casefold():
+        for item in on_days:
+            _keep_known(item["date"], [item])
         return {
             "workout_id": workout_id,
             "name": name,
@@ -4644,12 +4963,30 @@ async def delete_workout(workout_id: int | str, confirm: str = "") -> dict[str, 
             "note": (
                 f"Nothing has been deleted. Check with the person first, then "
                 f"call delete_workout again with confirm={name!r} to remove it. "
-                f"This cannot be undone."
+                f"This cannot be undone. To change or rename it, or move it to a "
+                f"new block, use update_workout instead: deleting loses its history."
             ),
         }
 
+    await _keep_history(workout_id, detail)
     await _call(lambda c: c.delete_workout(workout_id))
+    for item in on_days:
+        _took_off(item["date"], workout_id, name)
     return {"deleted": workout_id, "name": name, "note": "Permanently removed."}
+
+
+async def _keep_history(workout_id: int, detail: Mapping[str, Any]) -> None:
+    """Before a workout is deleted, its days gone by are kept as planned, for someone whose plan
+    hasn't been read since. One read of the last two weeks, at most once a day; never stops the delete."""
+    try:
+        today = clock.today()
+        if await plan_history.up_to_date(today):
+            return
+        items = plan_history.merge(await _plan_calendar(today - timedelta(weeks=2), today), await plan_history.rows(), today)
+        await plan_history.take(items, today, metres={workout_id: training_plan.planned_metres(detail)},
+                                seconds={workout_id: float(detail.get("estimatedDurationInSecs") or 0)})
+    except Exception:  # noqa: BLE001 - the person asked for the delete
+        log.warning("couldn't keep plan history before a delete", exc_info=True)
 
 
 @_app_tool(PLAN_VIEW)
@@ -4674,6 +5011,10 @@ async def get_progress(weeks: int = 6) -> dict[str, Any]:
     weeks = max(1, min(int(weeks or 6), 12))
 
     data = await anyio.to_thread.run_sync(plan.collect, _run)
+    # Days gone by as they were planned, like get_plan's.
+    first = data["start"].isoformat()
+    kept = [r for r in await plan_history.rows() if r["date"] >= first]
+    data["planned"] = plan_history.merge(data["planned"], kept, data["today"])
     planned, actual = progress.from_collected(data)
     result = progress.match(planned, actual, data["today"])
 
@@ -4878,13 +5219,16 @@ ACTIVITY_BLOCKS_FROM = date_cls(2024, 1, 1)
 
 async def _calendar_months(start: date_cls, end: date_cls, saved: bool = False) -> list[Any]:
     """The calendar's months. saved: months other than this one and the next may
-    come from the saved copy, and are read again behind the answer."""
+    come from the saved copy, and are read again behind the answer. A pull reads
+    the months of the week on screen first too."""
     # Every month at once: a plan scan reads a dozen, which one after another
     # was most of the card's wait.
     months = training_plan.months_between(start, end)
     reads = []
+    on_screen = {(d.year, d.month) for d in _pulled_week() or ()}
     for year, month in months:
-        key, memory = ("calendar", year, month), _calendar_memory(year, month)
+        key = ("calendar", year, month)
+        memory = CALENDAR_MEMORY if (year, month) in on_screen else _calendar_memory(year, month)
         reads.append((key, garmin_cache.SAVED_S if saved and memory != CALENDAR_MEMORY else memory,
                       lambda c, y=year, m=month: c.get_scheduled_workouts(y, m)))
     answers = await _together([functools.partial(_read, *read) for read in reads])
@@ -5094,13 +5438,14 @@ async def create_plan(
 
     You design the plan from the user's goal, fitness (get_fitness),
     readiness, history and a methodology; this builds and schedules every
-    session, so the block is on the watch in one go. Get the user's
-    agreement first: it writes to their calendar. It answers with the block
+    session. Get the user's agreement first: it writes to their calendar. It answers with the block
     as a card, as get_plan does, so no other call is needed.
 
-    Each workout ends in a plan code after a middle dot, "Threshold 5x1k ·
-    HM", which is how get_plan finds the block. Every session is checked
-    first, so a mistake in session 40 leaves no half plan.
+    Each workout name ends in a plan code, "Threshold 5x1k · HM", which is
+    how get_plan finds the block. A new block needs its own code; later
+    weeks of the same block reuse its code. Don't delete and re-create
+    sessions to change them (update_workout). Every session is checked
+    first, so a mistake leaves no half plan.
 
     Args:
         goal: What the block is for, e.g. "Half marathon, 1:40, 15 November".
@@ -5155,8 +5500,10 @@ async def create_plan(
     existing = training_plan.plans_in(calendar)
     if code in existing and not plan_resume.get():
         ask = (f"Plan code {code} is already on the calendar between "
-               f"{first.isoformat()} and {last.isoformat()}. Ask the user whether to replace it "
-               "(remove_plan, then this) or start this plan after it ends.")
+               f"{first.isoformat()} and {last.isoformat()}. Same block: change its sessions with "
+               "update_workout, and add later weeks by sending only the new dates with this code. New "
+               "block: give it its own code. Don't delete and re-upload sessions. To swap the whole plan, "
+               "ask the user whether to replace it (remove_plan, then this) or start this plan after it ends.")
         return _plan_question(ask, code) if v2 else {"error": ask}
     # Two running plans over the same weeks put two runs on a day, both on the
     # watch, and the cards add them together (Nov 11: with the app's plan
@@ -5246,6 +5593,8 @@ async def create_plan(
         if report:
             report(created, len(prepared))
 
+    used = _exercises_used([e for s in sessions if isinstance(s, dict) and isinstance(s.get("exercises"), list)
+                            for e in s["exercises"]])
     weeks = (plan.monday_of(last) - plan.monday_of(first)).days // 7 + 1
     # The plan's goal more than a week past its last session (Dec 17: an 8-week plan for a wedding 3 weeks
     # later read as 8 weeks in the chat and 11 in the app). Said to the model, so the chat says so too.
@@ -5265,6 +5614,7 @@ async def create_plan(
             f"Every session is on the Garmin calendar. Call get_plan with label {code} to show the user "
             f"the new block as a card, and end with: \"{ON_WATCH}\""
         ),
+        **used,
         **(checked or {}),
     }
     # Answer with the block as get_plan draws it, so the card shows the new
@@ -5303,6 +5653,7 @@ async def create_plan(
                 "Every session is on the Garmin calendar. The user sees the new block as a card above: "
                 f"sum it up in a sentence or two, and end with: \"{ON_WATCH}\""
             ),
+            **used,
             **(checked or {}),
         }
     return summary
@@ -5485,6 +5836,8 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
     items, *runs_read = await _together(reads)
     if isinstance(items, Exception):
         raise items
+    # Days gone by as they were planned, whatever has been deleted from Garmin since (Dec 30).
+    items = plan_history.merge(items, await plan_history.rows(), today)
     # Matching version 2 (Nov 26), for those who have it: their choices, and
     # the sessions a run already counted for, off the watch but still on the plan.
     try:
@@ -5545,6 +5898,9 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
                 raise runs_read[0]
             activities = [a for a in runs_read[0]
                           if str(a.get("startTimeLocal") or "9999")[:10] >= since.isoformat()]
+        elif saved and until == today:
+            # A block read by its code, beside the calendar's read of the same weeks: the same pieces.
+            activities = await _activities_from(since, today)
         else:
             activities = await _call(
                 lambda c: c.get_activities_by_date(since.isoformat(), until.isoformat())
@@ -5580,10 +5936,15 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
     # Every workout is read at once, then taken in the same nearest-first
     # order as before, so the goal and block notes still come from the first.
     memory = garmin_cache.SAVED_S if saved else PLAN_WORKOUT_MEMORY
-    wanted = _plan_lookups(lookup_ids, memory) or [sessions[0].get("workoutId")]
+    wanted = _plan_lookups(lookup_ids, memory)
     # Today's workouts and the next day's that has any are what the screens open on: read as current.
     ahead = sorted({i["date"][:10] for i in sessions if i["date"][:10] > today.isoformat()})
     opens_on = {today.isoformat(), *ahead[:1]}
+    # On a pull, so is what's still to run in the week on screen.
+    pulled = _pulled_week()
+    if pulled:
+        first_day = max(today, pulled[0]) if pulled[1] >= today else pulled[0]
+        opens_on |= {i["date"][:10] for i in sessions if first_day.isoformat() <= i["date"][:10] <= pulled[1].isoformat()}
     current = {i.get("workoutId") for i in sessions if i["date"][:10] in opens_on} if saved else set()
     details = await _together([
         functools.partial(_read, ("workout", wid), WORKOUT_MEMORY if wid in current else memory,
@@ -5594,8 +5955,9 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
         close = {i.get("workoutId") for i in sessions
                  if abs((date_cls.fromisoformat(i["date"][:10]) - today).days) <= PLAN_NEAR_DAYS}
         for wid in wanted:
-            if wid in close:
+            if wid in close or pulled:
                 session.refresh_later(("workout", wid), SAVED_REFRESH, lambda c, w=wid: c.get_workout_by_id(w))
+    read: dict[Any, dict[str, Any]] = {}
     for wid, detail in zip(wanted, details):
         # A sign-in or connection failure is the whole answer's failure. A workout Garmin says is gone
         # (a calendar entry left behind when its workout was deleted) is one session without its detail.
@@ -5604,6 +5966,7 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
         if isinstance(detail, Exception):
             continue
         detail = detail or {}
+        read[wid] = detail
         seconds[wid] = float(detail.get("estimatedDurationInSecs") or 0)
         if weekly_km:
             metres[wid] = training_plan.planned_metres(detail)
@@ -5656,6 +6019,8 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
         if found:
             phases[wid] = found
 
+    await plan_history.take(items, today, metres=metres, seconds=seconds, efforts=efforts, phases=phases)
+
     # Dec 16: a block cut short by the one after it (the app's "Change plan" replaces a plan from
     # next Monday and leaves this week as it was) still carried its own race, phases and name in
     # the workouts it has left, so Plan went on showing the old plan to its old race, and a runner
@@ -5674,6 +6039,7 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
             matching=matched, open_workouts=open_ids,
         )), metres, seconds)
         await _after_matching(matched, result, items, today)
+        purpose_count.count(official.current(), result, read, today)
         if context:
             key = "current_plan" if context.pop("running") else "upcoming_plan"
             # planned_end: the last day the plan was written to run to, which the app's weeks end at
@@ -5681,14 +6047,14 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
             result[key] = drop_empty({**context, "goal": goal, **meta,
                                       "planned_end": planned_end.isoformat() if planned_end else None})
             if following:
-                result["upcoming_plan"] = drop_empty({**following, **following_meta})
+                following_map = _phase_line(phase_maps, following["label"])
+                result["upcoming_plan"] = drop_empty({**following, **following_meta, "phase_map": following_map})
         # The plan's own phase line, already read from its workouts above (no new read): its phases
-        # by week counted from the plan's own start. The plan frame lays it on the season's weeks.
-        order = (goal_code, (following or {}).get("label"))
-        shown = next((c for c in (order[::-1] if cut_short else order) if c in phase_maps), None)
+        # by week counted from the plan's own start. The plan frame lays it on the block's weeks. The
+        # next block's is with that block above, never lent to this one.
+        shown = _phase_line(phase_maps, following["label"] if cut_short else goal_code)
         if shown:
-            found_map, found_start = phase_maps[shown]
-            result["phase_map"] = {"starts": found_start.isoformat(), "phases": found_map}
+            result["phase_map"] = shown
         if week_mode:
             result["history"] = training_plan.weekly_run_km(
                 activities, training_plan.monday_of(today), HISTORY_WEEKS
@@ -5702,6 +6068,7 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
         open_workouts=open_ids, **extra
     )), metres, seconds)
     await _after_matching(matched, result, items, today)
+    purpose_count.count(official.current(), result, read, today)
     result.update(meta)
     if code in phase_maps:
         found_map, found_start = phase_maps[code]
@@ -5709,6 +6076,14 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
     if others:
         result["other_plans"] = others
     return training_plan.card_extras(result, meta.get("milestones"), events)
+
+
+def _phase_line(phase_maps: Mapping[str, tuple[list[dict[str, Any]], date_cls]], code: str | None) -> dict[str, Any] | None:
+    """One block's phases by week, counted from the block's own start."""
+    if code not in phase_maps:
+        return None
+    phases, starts = phase_maps[code]
+    return {"starts": starts.isoformat(), "phases": phases}
 
 
 def _after_start(milestone: Mapping[str, Any], following: Mapping[str, Any] | None) -> bool:
@@ -5998,7 +6373,8 @@ async def plan_sessions_ahead(label: str) -> tuple[str, list[dict[str, Any]], li
 async def remove_plan(label: str, confirm: str = "") -> dict[str, Any]:
     """Take the rest of a plan off the calendar and out of the workout library.
 
-    For starting again or abandoning a block. Only sessions from today onward
+    For abandoning a block, not for changing sessions (update_workout) or
+    adding the next block (create_plan, new code). Only sessions from today onward
     are removed; past ones stay, so the record of what was planned against
     what was run is kept. The first call only reports what would go. Removing
     it needs a second call with confirm set to the plan code, after the user
@@ -6020,7 +6396,8 @@ async def remove_plan(label: str, confirm: str = "") -> dict[str, Any]:
             "from": min(i["date"][:10] for i in ahead),
             "to": max(i["date"][:10] for i in ahead),
             "kept": len(sessions) - len(ahead),
-            "note": f"Nothing has changed yet. Call again with confirm='{code}' to remove them.",
+            "note": (f"Nothing has changed yet. Call again with confirm='{code}' to remove them. To change "
+                     "sessions, use update_workout instead; for the next block, create_plan with its own code."),
         }
 
     # A workout also scheduled on a kept date is only unscheduled, never deleted.
@@ -7336,7 +7713,7 @@ def app_info(tool: str) -> dict[str, Any]:
         "open_signed_in": app_link("today", "chat", tool=tool),
         "coach": app_link("coach", "chat", tool=tool),
         "note": ("Asked whether Daash has an app, say yes and give address and add_to_home_screen. "
-                 "open_signed_in and coach open it already signed in, once, within 15 minutes."),
+                 "open_signed_in and coach open it already signed in, once, within 2 hours."),
     })
 
 

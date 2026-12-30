@@ -51,7 +51,7 @@ describe('notifications', () => {
 
 describe('Sign out', () => {
   it('asks first; Stay signed in goes back, Sign out ends at the welcome', async () => {
-    await open('You');
+    await open('Settings and account');
     await fireEvent.press(screen.getByTestId('button-Sign out'));
     expect(await screen.findByTestId('sign-out-sheet')).toBeTruthy();
     expect(screen.getByText('Nothing changes on your watch.')).toBeTruthy();
@@ -87,6 +87,8 @@ describe('Sign out', () => {
     let pumped!: Promise<void>;
     await act(async () => { pumped = watchQueue().pump(); });
 
+    await fireEvent.press(screen.getByTestId('row-account'));
+    await screen.findByTestId('account');
     await fireEvent.press(screen.getByTestId('button-Sign out'));
     await fireEvent.press(within(await screen.findByTestId('sign-out-sheet')).getByTestId('button-Sign out'));
     await screen.findByTestId('welcome', {}, { timeout: 5000 });
@@ -107,18 +109,34 @@ describe('dark only', () => {
 });
 
 describe('You lists every setting', () => {
-  it('Activities, Training inline (units and zones), notifications, privacy, help, and the independence line', async () => {
+  it('Activities, the goal race, feedback, the ways to Training settings and to Settings and account, and the independence line', async () => {
     await open('You');
-    for (const id of ['row-activities', 'you-training', 'row-notifications', 'row-privacy', 'row-help']) expect(screen.getByTestId(id)).toBeTruthy();
+    for (const id of ['row-activities', 'row-goal', 'row-feedback', 'row-training', 'row-account']) expect(screen.getByTestId(id)).toBeTruthy();
+    // No row while nothing sends them (Dec 26).
+    expect(screen.queryByText('Notifications')).toBeNull();
     expect(screen.getAllByText('Daash is independent and not endorsed by any watch maker.').length).toBeGreaterThan(0);
   });
 
-  it('there is no separate Training page: an old /you/training link lands on You, with Training inline', async () => {
-    await open('Training redirects to You');
-    expect(await screen.findByTestId('you')).toBeTruthy();
-    expect(screen.getByTestId('you-training')).toBeTruthy();
-    expect(screen.queryByTestId('training')).toBeNull();
-    expect(screen).toHavePathname('/you');
+  it('changing the goal race puts the question in the Coach’s box, not sent', async () => {
+    await open('You');
+    await fireEvent.press(screen.getByTestId('row-goal'));
+    expect(await screen.findByDisplayValue('I\'d like to change my goal race.')).toBeTruthy();
+    expect(screen).toHavePathname('/coach');
+  });
+
+  it('You is short: Training settings and the account open as pages, and none of their rows are on You', async () => {
+    await open('You');
+    for (const id of ['you-training', 'you-assistants', 'row-privacy', 'button-Sign out']) expect(screen.queryByTestId(id)).toBeNull();
+    await fireEvent.press(screen.getByTestId('row-training'));
+    expect(await screen.findByTestId('you-training')).toBeTruthy();
+    expect(screen).toHavePathname('/you/training');
+  });
+
+  it('Settings and account has assistants, privacy, help and Sign out', async () => {
+    await open('You');
+    await fireEvent.press(screen.getByTestId('row-account'));
+    expect(await screen.findByTestId('account')).toBeTruthy();
+    for (const id of ['you-assistants', 'row-privacy', 'row-help', 'button-Sign out']) expect(screen.getByTestId(id)).toBeTruthy();
   });
 
   it('Activities lists runs that open their post-run screen', async () => {

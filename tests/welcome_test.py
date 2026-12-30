@@ -1,7 +1,7 @@
-"""The welcome series (BAR-69, Dec 13): each of the four emails goes to the right people at the right
-time and never twice, not to anyone it shouldn't, and nothing at all with the flag off or in a dry run.
-Its sign-in link works once, for 24 hours, and a spent or expired one offers a fresh link. With the
-flag on, the Monday email leaves people alone for their first 14 days, then goes only with a plan.
+"""The welcome email (Dec 29): one email about an hour after connecting, to the right people, within the
+caps, with a fifth held back for the first two weeks; and nothing at all with the flag off or in a dry
+run. Its sign-in link works once, for 3 days, and a spent or expired one offers a fresh link, good for a
+day. Turning the weekly email off leaves the stuck-connection email and Garmin's activity pushes alone.
 
 Run: .venv/bin/python tests/welcome_test.py
 """
@@ -33,11 +33,12 @@ os.environ["GARMIN_MCP_BASE_URL"] = "http://127.0.0.1:8999"
 os.environ.pop("WELCOME_EMAILS_ENABLED", None)
 os.environ.pop("WELCOME_EMAILS_DRY_RUN", None)
 os.environ.pop("WELCOME_APP_URL", None)
+os.environ["WELCOME_HOLDOUT_SHARE"] = "0"  # its own section below turns the holdout on
 from cryptography.fernet import Fernet  # noqa: E402
 os.environ.setdefault("GARMIN_MCP_SECRET", Fernet.generate_key().decode())
 
 import garmin_mcp.hosted as hosted  # noqa: E402
-from garmin_mcp import app as app_mod, store, support_mail, welcome  # noqa: E402
+from garmin_mcp import app as app_mod, jobs, store, support_mail, welcome, worker  # noqa: E402
 from starlette.requests import Request  # noqa: E402
 
 APP_JS = (ROOT / "garmin_mcp" / "app" / "app.js").read_text()
@@ -54,39 +55,66 @@ def check(name: str, ok: bool, detail: object = "") -> None:
 
 MIN, HOUR, DAY = 60, 3600, 86400
 NOW = 2_000_000_000
-store.set_setting(store.WELCOME_SINCE, "1")  # the feature shipped long ago, in this world
+store.set_setting(store.WELCOME_SINCE, "1")  # launched long ago, in this world, so the holdout test is over
 sent: list[dict] = []
 events: list[tuple[str, str, dict]] = []
 hosted.analytics.capture = lambda event, who, props=None, **k: events.append((event, who, props or {}))
 n = 0
 
 
-def person(age: float, *, used_ago: float | None = None, watch: bool = False, plan: bool = False,  # noqa: PLR0913
-           opted_out: bool = False, address: bool = True, token_count: int = 1) -> str:
-    """Someone who connected `age` seconds before NOW; returns their email fingerprint."""
+def connect(fingerprint: str, client: str, token: str | None = None) -> None:
+    """This person's app or connector collects its sign-in."""
+    subject = token or store.tokens_for(fingerprint)[-1]
+    store.save_oauth_token(f"{subject}-{client}", kind="access", client_id=client, subject=subject, scopes="",
+                           resource=None, expires_at=None)
+
+
+def person(age: float, *, opted_out: bool = False, address: bool = True, token_count: int = 1,  # noqa: PLR0913
+           client: str | None = "claude-client", app_too: bool = False, keep_ever: bool = False) -> str:
+    """Someone who connected `age` seconds before NOW, with `client`; returns who they are to Daash."""
     global n
     n += 1
     email = f"p{n}@example.com"
-    fingerprint = store.email_fingerprint(email)
+    fingerprint = store.email_fingerprint(email) if address else None
+    who = fingerprint or f"tok{n}-0"
     for i in range(token_count):
         store.save_user(f"p{n}***@example.com", '{"di_token": "x"}', email_hash=fingerprint, email=email if address else None,
                         user_token=f"tok{n}-{i}")
     with store._connect() as conn:
-        conn.execute("UPDATE users SET created_at = ?, last_seen_at = ?, email_opt_out = ? WHERE email_hash = ?",
-                     (int(NOW - age), None if used_ago is None else int(NOW - used_ago), 1 if opted_out else None, fingerprint))
-        if not address:
-            conn.execute("UPDATE users SET email_enc = NULL WHERE email_hash = ?", (fingerprint,))
-    if watch:
-        store.mark_sent_to_watch(fingerprint, now=NOW - HOUR)
-    if plan:
-        store.mark_plan_made(fingerprint, now=NOW - HOUR)
-    return fingerprint
+        for i in range(1, token_count):  # save_user keeps one row a person; older data can have more
+            conn.execute("INSERT INTO users (user_token, email_masked, token_blob, created_at, email_hash, email_enc) "
+                         "SELECT ?, email_masked, token_blob, created_at, email_hash, email_enc FROM users WHERE user_token = ?",
+                         (f"tok{n}-{i - 1}", f"tok{n}-{token_count - 1}"))
+        conn.execute("UPDATE users SET created_at = ?, email_opt_out = ? WHERE COALESCE(email_hash, user_token) = ?",
+                     (int(NOW - age), 1 if opted_out else None, who))
+        if not keep_ever:
+            conn.execute("UPDATE people_ever SET first_at = ? WHERE person = ?", (int(NOW - age), who))
+    for i in range(token_count):
+        for each in (client, store.APP_CLIENT_ID if app_too else None):
+            if each:
+                connect(who, each, f"tok{n}-{i}")
+    return who
 
 
-def run(**kwargs) -> dict:
+def state(who: str) -> tuple | None:
+    """(group, outcome) kept for them, or None."""
+    with store._connect() as conn:
+        return conn.execute("SELECT grp, outcome FROM welcome_people WHERE person = ?", (who,)).fetchone()
+
+
+def rows(table: str) -> int:
+    with store._connect() as conn:
+        return conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+
+
+def named(event: str) -> list[dict]:
+    return [e[2] for e in events if e[0] == event]
+
+
+def run(now: float = NOW, **kwargs) -> dict:
     sent.clear()
     kwargs.setdefault("spacing", 0)
-    return hosted.welcome_email_once(NOW, send=lambda to, subject, text, page, unsub, **k: sent.append(
+    return hosted.welcome_email_once(now, send=lambda to, subject, text, page, unsub, **k: sent.append(
         {"to": to, "subject": subject, "text": text, "html": page, "unsub": unsub, **k}), **kwargs)
 
 
@@ -99,9 +127,8 @@ def reset() -> None:
     with store._connect() as conn:
         conn.execute("DELETE FROM users")
         conn.execute("DELETE FROM welcome_emails")
-        conn.execute("DELETE FROM watch_sends")
-        conn.execute("DELETE FROM plans_made")
-        conn.execute("DELETE FROM usage_weeks")
+        for table in ("welcome_people", "people_ever", "oauth_tokens", "email_sends"):
+            conn.execute(f"DELETE FROM {table}")
         conn.execute("DELETE FROM app_handoffs")
         conn.execute("DELETE FROM fresh_links")
     sent.clear()
@@ -113,222 +140,335 @@ hosted.oauth.assistant_for_user = lambda token: APP["value"]
 LOGIN = re.compile(r"login=([\w-]+)")
 
 
-def keyed(key: str) -> dict:
-    return next(m for m in sent if m["email_key"] == key)
-
-
-# ------------------------------------------------------------------------------------------- the schedule
-print("\n== 1. day 0: on sign-up, a note from Bart and a button into the Daash app")
+# ----------------------------------------------------------------------------------------- who and when
+print("\n== one email, about an hour after connecting")
 reset()
-just = person(1 * MIN)
-hours = person(20 * HOUR)
-gone = person(26 * HOUR, watch=True)  # past day 0's window, and step 2 is skipped for them
+fresh_in, hour_in = person(59 * MIN), person(61 * MIN)
 counts = run()
-check("goes to someone who signed up a minute ago", got(just) == ["d0_open"], got(just))
-check("goes to someone who signed up 20 hours ago (the job was down)", got(hours) == ["d0_open"], got(hours))
-check("not once its day has gone", got(gone) == [], got(gone))
-d0 = keyed("d0_open")
-check("subject and one button that signs them in", d0["subject"] == "Welcome to Daash"
-      and "Open the Daash app: http://127.0.0.1:8999/app/#/today?login=" in d0["text"] and ">Open the Daash app</a>" in d0["html"], d0["text"])
-check("no prompt to paste, no second link",
-      "    " not in d0["text"].split("—")[0] and d0["text"].split("—")[0].count("http") == 1, d0["text"])
-check("its link says where it came from, with no digits", "source=welcome_email&link=open" in d0["text"])
-check("a personal note from Bart: thanks for joining, and reply with feedback",
-      "I'm Bart. I built Daash on my own, so thanks for joining" in d0["text"] and "Just reply to this email" in d0["text"]
-      and "home screen" in d0["text"], d0["text"])
-
-print("\n== 2. day 1: a first workout on the watch, skipped if they have sent one")
-reset()
-idle = person(25 * HOUR)
-done = person(25 * HOUR, watch=True)
-early = person(23 * HOUR)
-APP["value"] = "Claude"
-run()
-check("goes to someone a day in with nothing on the watch", got(idle) == ["d1_watch"], got(idle))
-check("skipped for someone who has sent a workout already", got(done) == [], got(done))
-check("someone 23 hours in still gets day 0, not day 1", got(early) == ["d0_open"], got(early))
-d1 = keyed("d1_watch")
-check("with Claude connected: a few short prompts to paste into Claude, and no sign-in link",
-      "Paste one of these into Claude:" in d1["text"] and all(p in d1["text"] for p in welcome.WATCH_PROMPTS)
-      and len(welcome.WATCH_PROMPTS) >= 2, d1["text"])
-check("and a button into the Daash app's Plan, saying how chat and the app fit together",
-      "See it in the Daash app: http://127.0.0.1:8999/app/#/plan?login=" in d1["text"] and "link=watch" in d1["text"]
-      and "Planning and questions happen in Claude" in d1["text"] and "It's all one plan" in d1["text"], d1["text"])
-check("each of them a short one-liner", all(len(p) <= 60 for p in welcome.WATCH_PROMPTS))
-for named in ("ChatGPT", "Gemini", "Grok"):
-    check(f"it names the AI app they connected: {named}", f"Paste one of these into {named}:"
-          in welcome.compose("d1_watch", named, "u")[1] and "Claude" not in welcome.compose("d1_watch", named, "u")[1])
-APP["value"] = None
-reset()
-appless = person(25 * HOUR)
-run()
-d1 = keyed("d1_watch")
-check("with no AI app connected: one button into Plan to send a workout from the app",
-      "New workout" in d1["text"] and "/#/plan?login=" in d1["text"] and "link=watch" in d1["text"]
-      and "Paste this" not in d1["text"], d1["text"])
-
-print("\n== 3. day 3: three example prompts")
-reset()
-three = person(3 * DAY + HOUR)
-run()
-d3 = keyed("d3_prompts")
-check("goes three days in", got(three) == ["d3_prompts"], got(three))
-check("three prompts, each one pasteable", all(p in d3["text"] for p in welcome.PROMPTS) and len(welcome.PROMPTS) == 3)
-check("with no AI app known, it says how to connect one", welcome.CONNECT_URL in d3["text"])
-check("its subject names Claude or ChatGPT when no AI app is known", d3["subject"] == "Three things to ask Claude or ChatGPT", d3["subject"])
-check("and a button into the Daash app's Today", "Open the Daash app: http://127.0.0.1:8999/app/#/today?login=" in d3["text"]
-      and "link=prompts" in d3["text"] and "shows up in the Daash app too" in d3["text"], d3["text"])
-check("with an AI app known, the subject names it", welcome.compose("d3_prompts", "Grok", "u", "L")[0] == "Three things to ask Grok")
-APP["value"] = "ChatGPT"
-check("with one connected it doesn't", welcome.CONNECT_URL not in welcome.compose("d3_prompts", "ChatGPT", "u")[1])
-check("with one connected it names only that one", "questions I'd try in Gemini with" in welcome.compose("d3_prompts", "Gemini", "u")[1]
-      and "ChatGPT" not in welcome.compose("d3_prompts", "Gemini", "u")[1])
-APP["value"] = None
-
-print("\n== 4. day 7: a race plan or Coach, skipped if they have a plan")
-reset()
-no_plan = person(7 * DAY + HOUR)
-has_plan = person(7 * DAY + HOUR, plan=True)
-stopped = person(14 * DAY + HOUR)
-run()
-check("goes a week in to someone with no plan", got(no_plan) == ["d7_plan"], got(no_plan))
-check("skipped for someone with a plan", got(has_plan) == [], got(has_plan))
-check("nothing at all after 14 days", got(stopped) == [], got(stopped))
-d7 = keyed("d7_plan")
-check("one button into the plan builder, Coach named as the other way",
-      "Build my plan in the Daash app: " in d7["text"] and "Claude or ChatGPT to build it" in d7["text"] and "/#/build?login=" in d7["text"] and "Coach" in d7["text"], d7["text"])
-check("a plan built in the app counts as a plan too",
-      not welcome.due("d7_plan", welcome.Person(NOW - 8 * DAY, False, True), NOW))
-
-print("\n== the windows don't overlap, and the series ends at 14 days")
-spans = [(e.after, e.before) for e in welcome.SERIES]
-check("each step starts where the last one ends", all(spans[i][1] <= spans[i + 1][0] for i in range(3)), spans)
-check("the last ends at day 14", spans[-1][1] == welcome.QUIET_DAYS * DAY)
-check("steps are numbered 1-4", [e.step for e in welcome.SERIES] == [1, 2, 3, 4])
-
-# ----------------------------------------------------------------------------------------- idempotency
-print("\n== idempotent: once only, across restarts, two passes, Resend refusals")
-reset()
-a = person(5 * MIN)
-first, second, third = run(), run(), run()
-check("each email goes at most once: re-runs send nothing", first["sent"] == 1 and second["sent"] == 0 and third["sent"] == 0,
-      (first, second, third))
-importlib.reload(welcome)  # a restart or a deploy: nothing in memory survives, the table does
+check("nothing before the hour", state(fresh_in) is None and got(fresh_in) == [], state(fresh_in))
+check("sent once an hour has passed", got(hour_in) == [welcome.KEY] and state(hour_in) == ("email", "sent") and counts["sent"] == 1, counts)
+check("one only, however many passes, now or weeks later",
+      run()["sent"] == 0 and [run(NOW + d * DAY)["sent"] for d in (1, 3, 7, 30)] == [1, 0, 0, 0]  # the 1: fresh_in's own
+      and got(hour_in) == [welcome.KEY] and got(fresh_in) == [welcome.KEY])
+importlib.reload(welcome)  # a restart or a deploy: nothing in memory survives, the tables do
 hosted.welcome = welcome
-check("after a restart it still sends nothing new", run()["sent"] == 0 and got(a) == ["d0_open"])
-check("a claim is True once only", store.claim_welcome(a, "d3_prompts", NOW) and not store.claim_welcome(a, "d3_prompts", NOW))
+check("nor after a restart", run()["sent"] == 0)
+check("the claim is True once only", store.claim_welcome("x", welcome.KEY, NOW) and not store.claim_welcome("x", welcome.KEY, NOW))
 
 reset()
-gap = person(25 * HOUR)
-store.claim_welcome(gap, "d0_open", NOW - 2 * HOUR)  # day 0 went late, two hours ago
+two = person(2 * HOUR, token_count=2)
 run()
-check("no two steps within 12 hours of each other", got(gap) == ["d0_open"], got(gap))
+check("one person with two connections gets one email", len(sent) == 1 and got(two) == [welcome.KEY], len(sent))
 
 reset()
-failing = person(5 * MIN)
-
-
-def refuse(*a, **k):
-    raise OSError("not taken")
-
-
-hosted.welcome_email_once(NOW, send=refuse, spacing=0)
-check("when Resend refuses, the claim is given back", got(failing) == [])
+old_series = person(2 * HOUR)
+for key in ("welcome", "d0_open", "d7_plan"):
+    store.claim_welcome(old_series, key, NOW - 90 * DAY)
 run()
-check("and the next pass sends it", got(failing) == ["d0_open"])
+check("rows of the earlier series stay, and don't stand for this email", got(old_series) == ["d0_open", "d7_plan", "welcome", welcome.KEY])
 
-# --------------------------------------------------------------------------------------- the rules
-print("\n== unsubscribes, no backfill, the flag, dry run, the daily cap")
+print("\n== only people new since the launch")
 reset()
-out = person(5 * MIN, opted_out=True)
-nowhere = person(5 * MIN, address=False)
+with store._connect() as conn:
+    conn.execute("DELETE FROM settings WHERE name = ?", (store.WELCOME_SINCE,))
+earlier = person(2 * HOUR)
+run(dry_run=True)
+check("a dry run doesn't launch it", store.welcome_since() is None)
 run()
-check("someone who unsubscribed is left alone", got(out) == [])
-check("someone with no address kept is left alone", got(nowhere) == [])
-
-reset()
-store.set_setting(store.WELCOME_SINCE, str(NOW - 10 * MIN))
-before = person(20 * MIN)
-after = person(5 * MIN)
-run()
-check("someone who signed up before this series shipped gets nothing", got(before) == [], got(before))
-check("someone after does", got(after) == ["d0_open"], got(after))
+check("the first real pass does, and nobody who connected before gets anything",
+      store.welcome_since() == NOW and state(earlier) is None and not sent, store.welcome_since())
+later = person(-HOUR)
+run(NOW + 3 * HOUR)
+check("someone who connects after does", got(later) == [welcome.KEY] and store.welcome_since() == NOW)
 store.set_setting(store.WELCOME_SINCE, "1")
 
 reset()
-one = person(5 * MIN, token_count=2)
+back = person(2 * HOUR)
+with store._connect() as conn:
+    conn.execute("UPDATE people_ever SET first_at = ? WHERE person = ?", (NOW - 60 * DAY, back))
 run()
-check("one person with two connections gets one email", len(sent) == 1 and got(one) == ["d0_open"], len(sent))
+check("someone back after disconnecting months ago isn't new", state(back) is None and not sent)
+reset()
+again = person(2 * HOUR)
+run()
+again_token = store.tokens_for(again)[-1]
+store.delete_user(again_token)
+store.forget_usage(again_token, again)
+n -= 1
+person(-10 * MIN, keep_ever=True)
+run(NOW + 2 * HOUR)
+check("nor someone who got it, disconnected and came back the same day", not sent, sent)
+
+# --------------------------------------------------------------------------------------- skipping
+print("\n== who is skipped, and why")
+reset()
+opened = person(2 * HOUR, app_too=True)
+joined_in_app = person(2 * HOUR, client=store.APP_CLIENT_ID)
+stopped = person(2 * HOUR, opted_out=True)
+nowhere = person(2 * HOUR, address=False)
+unfinished = person(2 * HOUR, client=None)
+run()
+check("someone who has opened the app", state(opened) == (None, "opened_app"), state(opened))
+check("someone who joined through the app itself", state(joined_in_app) == (None, "opened_app"), state(joined_in_app))
+check("someone who unsubscribed", state(stopped) == (None, "opted_out"), state(stopped))
+check("someone with no address", state(nowhere) == (None, "no_address"), state(nowhere))
+check("someone whose AI app never finished connecting waits: nothing is decided yet", state(unfinished) is None)
+check("none of them got an email or a group", not sent and not named("welcome_assigned"))
+check("each skip is recorded once, with its reason", (run(), sorted(p["reason"] for p in named("welcome_email_skipped")))[1]
+      == ["no_address", "opened_app", "opened_app", "opted_out"], named("welcome_email_skipped"))
+connect(unfinished, "claude-client")
+run()
+check("and goes out once it has", got(unfinished) == [welcome.KEY])
 
 reset()
-person(5 * MIN)
+for _ in range(5):
+    person(3 * HOUR, client=None)
+behind = person(2 * HOUR)
+hosted_batch = store.welcome_candidates(NOW - 2 * DAY, NOW - HOUR, 1)
+check("unfinished connections never crowd out the people behind them", [c[0] for c in hosted_batch] == [behind])
+
+# ------------------------------------------------------------------------------------------- the caps
+print("\n== the caps, carrying over, and giving up")
+
+
+def used(kind: str, count: int, at: float = NOW) -> None:
+    with store._connect() as conn:
+        conn.execute("INSERT OR REPLACE INTO email_sends VALUES (?, ?, ?)",
+                     (datetime.fromtimestamp(at, timezone.utc).date().isoformat(), kind, count))
+
+
+def room(at: float = NOW) -> int:
+    return hosted.email_room("welcome", hosted.WELCOME_CAP, at)
+
+
+check("80 a day by default", hosted.WELCOME_CAP == 80)
+reset()
+check("80 on a fresh day", room() == 80, room())
+used("welcome", 30)
+check("less what has gone today", room() == 50, room())
+used("lifecycle", 15)
+check("other emails come out of the day's 100, after the 20 kept", room() == 100 - 20 - 45, room())
+used("weekly", 40)
+check("20 a day are always left for sign-in codes", room() == 0, room())
+reset()
+month_start = datetime(2033, 5, 1, 12, tzinfo=timezone.utc).timestamp()
+at_18 = datetime(2033, 5, 18, 12, tzinfo=timezone.utc).timestamp()  # 14 days left, this one counted
+used("weekly", 2700, month_start)
+check("the month's 3,000 keeps 20 for each day to come", room(at_18) == 3000 - 2700 - 14 * 20, room(at_18))
+used("weekly", 2990, month_start)
+check("and nothing goes past it", room(at_18) == 0)
+
+reset()
+line = [person(5 * HOUR), person(4 * HOUR), person(3 * HOUR)]
+used("welcome", 78)
+counts = run()
+check("the day's cap holds back whoever doesn't fit, oldest sent first",
+      [got(p) for p in line] == [[welcome.KEY], [welcome.KEY], []] and counts["sent"] == 2 and counts["held"] == 1, counts)
+check("everyone has their group already, sent or not", [state(p)[0] for p in line] == ["email"] * 3
+      and len(named("welcome_assigned")) == 3)
+newer = person(-20 * HOUR)
+used("welcome", 79, NOW + DAY)
+run(NOW + DAY)
+check("the next day the carried-over one goes first", got(line[2]) == [welcome.KEY] and got(newer) == [], (got(line[2]), got(newer)))
+check("still one assignment each", sorted(e[1] for e in events if e[0] == "welcome_assigned") == sorted([*line, newer]))
+
+reset()
+used("welcome", 80)
+waits, looked = person(2 * HOUR), person(2 * HOUR)
+run()
+connect(looked, store.APP_CLIENT_ID)
+used("welcome", 80, NOW + DAY)
+run(NOW + DAY)
+check("held for two days running, still waiting inside 48 hours", state(waits) == ("email", None))
+run(NOW + 46 * HOUR - MIN)
+check("someone who opened the app while waiting isn't sent it", state(looked) == ("email", "opened_app") and got(looked) == [], state(looked))
+check("and 48 hours, less a minute, still sends", got(waits) == [welcome.KEY])
+reset()
+used("welcome", 80)
+late = person(2 * HOUR)
+run()
+run(NOW + 46 * HOUR + MIN)
+check("past 48 hours it's dropped, and says why", state(late) == ("email", "cap_expired") and got(late) == []
+      and [p["reason"] for p in named("welcome_email_skipped")] == ["cap_expired"], state(late))
+check("for good", run(NOW + 3 * DAY)["sent"] == 0)
+
+reset()
+used("welcome", 80)
+quits, gone = person(2 * HOUR), person(2 * HOUR)
+run()
+store.opt_out_of_email(quits)
+store.delete_user(store.tokens_for(gone)[-1])
+used("welcome", 0)
+run()
+check("unsubscribed while waiting", state(quits) == ("email", "opted_out") and got(quits) == [])
+check("account gone while waiting", state(gone) == ("email", "no_address") and not sent)
+
+# ------------------------------------------------------------------------------------- Resend's refusals
+print("\n== when Resend says no, or nothing")
+
+
+def refuse(*a, **k):
+    tried.append(a[0])
+    raise OSError("not taken")
+
+
+def silent(*a, **k):
+    tried.append(a[0])
+    raise support_mail.Unanswered("no answer")
+
+
+tried: list[str] = []
+reset()
+failing = person(2 * HOUR)
+hosted.welcome_email_once(NOW, send=refuse, spacing=0)
+check("a refusal gives the claim back", got(failing) == [] and state(failing) == ("email", None))
+hosted.welcome_email_once(NOW + 5 * MIN, send=refuse, spacing=0)
+check("it isn't tried again on every pass", len(tried) == 1)
+run(NOW + 16 * MIN)
+check("but is a quarter of an hour on", got(failing) == [welcome.KEY] and not named("welcome_email_skipped"))
+reset()
+tried.clear()
+never = person(2 * HOUR)
+for h in range(0, 48):
+    hosted.welcome_email_once(NOW + h * HOUR, send=refuse, spacing=0)
+check("refused for two days: failed, after a handful of tries", state(never) == ("email", "failed") and 3 <= len(tried) <= 8, (state(never), len(tried)))
+reset()
+maybe = person(2 * HOUR)
+hosted.welcome_email_once(NOW, send=silent, spacing=0)
+check("no answer: it may have gone, so it's never sent again", state(maybe) == ("email", "failed")
+      and got(maybe) == [welcome.KEY] and run(NOW + HOUR)["sent"] == 0)
+reset()
+cut_off = person(2 * HOUR)
+store.settle_welcome(cut_off, NOW - 2 * HOUR, "email", None, NOW)
+store.claim_welcome(cut_off, welcome.KEY, NOW)
+run(NOW + 5 * MIN)
+check("claimed a moment ago by another pass: left to it", state(cut_off) == ("email", None) and not sent)
+run(NOW + 2 * HOUR)
+check("claimed by a pass that died: failed, not sent twice", state(cut_off) == ("email", "failed") and not sent)
+
+# ------------------------------------------------------------------------------------------- the holdout
+print("\n== the holdout test")
+os.environ.pop("WELCOME_HOLDOUT_SHARE", None)
+names = [store.email_fingerprint(f"h{i}@example.com") for i in range(4000)]
+groups = [hosted.welcome_group(p, NOW, NOW - DAY) for p in names]
+check("a fifth by default", 0.18 < groups.count("holdout") / 4000 < 0.22, groups.count("holdout"))
+check("the same person, the same group", groups == [hosted.welcome_group(p, NOW + DAY, NOW - DAY) for p in names])
+check("14 days by default: its last minute still holds back, then everyone gets the email",
+      "holdout" in {hosted.welcome_group(p, NOW, NOW - 14 * DAY + 1) for p in names}
+      and {hosted.welcome_group(p, NOW, NOW - 14 * DAY) for p in names} == {"email"})
+os.environ["WELCOME_HOLDOUT_SHARE"], os.environ["WELCOME_HOLDOUT_DAYS"] = "0.5", "3"
+check("both can be set", 0.46 < [hosted.welcome_group(p, NOW, NOW - DAY) for p in names].count("holdout") / 4000 < 0.54
+      and {hosted.welcome_group(p, NOW, NOW - 3 * DAY) for p in names} == {"email"})
+os.environ["WELCOME_HOLDOUT_SHARE"] = "0"
+check("0 turns it off", {hosted.welcome_group(p, NOW, NOW) for p in names} == {"email"})
+os.environ["WELCOME_HOLDOUT_SHARE"] = "a fifth"
+logging.disable(logging.CRITICAL)
+check("a value that isn't a number is the default", 0.18 < [hosted.welcome_group(p, NOW, NOW) for p in names].count("holdout") / 4000 < 0.22)
+logging.disable(logging.NOTSET)
+os.environ.pop("WELCOME_HOLDOUT_DAYS", None)
+
+reset()
+store.set_setting(store.WELCOME_SINCE, str(NOW - DAY))
+os.environ["WELCOME_HOLDOUT_SHARE"] = "1"
+held_back, skipped_one = person(2 * HOUR), person(2 * HOUR, app_too=True)
+run()
+check("held back: no email, and the group is kept", state(held_back) == ("holdout", "holdout") and not sent)
+check("someone skipped is in neither group", state(skipped_one) == (None, "opened_app"))
+check("recorded once, with the group", [p["group"] for p in named("welcome_assigned")] == ["holdout"])
+os.environ["WELCOME_HOLDOUT_SHARE"] = "0"
+run()
+run(NOW + 30 * HOUR)
+run(NOW + 20 * DAY)
+check("and never gets it, even once the test is over or switched off", not sent and got(held_back) == []
+      and len(named("welcome_assigned")) == 1)
+store.set_setting(store.WELCOME_SINCE, "1")
+
+# ------------------------------------------------------------------------------------ the flag, a dry run
+print("\n== off by default, and the dry run")
+reset()
+person(2 * HOUR)
 check("off by default", hosted.welcome_enabled() is False and hosted.welcome_dry_run() is False)
 mailed: list = []
 real_can, real_send = support_mail.can_send, support_mail.send_weekly
 support_mail.can_send = lambda: True
-support_mail.send_weekly = lambda *a, **k: mailed.append(a)
+support_mail.send_weekly = lambda *a, **k: mailed.append((a, k))
 try:
     hosted.welcome_email_pass()
-    with store._connect() as conn:
-        claimed = conn.execute("SELECT COUNT(*) FROM welcome_emails").fetchone()[0]
-    check("with the flag off, the pass sends nothing and claims nothing", not mailed and claimed == 0)
+    check("with the flag off, a pass sends and records nothing", not mailed and rows("welcome_people") == 0)
+    os.environ["WELCOME_EMAILS_ENABLED"] = "on"
+    check("on, WELCOME_EMAILS_ENABLED reads on", hosted.welcome_enabled() is True)
+    hosted.welcome_email_once(NOW, spacing=0)
+    check("it goes under its own kind, from Bart", len(mailed) == 1 and mailed[0][1]["kind"] == "welcome"
+          and mailed[0][1]["sender"] == support_mail.WELCOME_FROM, mailed)
 finally:
     support_mail.can_send, support_mail.send_weekly = real_can, real_send
-os.environ["WELCOME_EMAILS_ENABLED"] = "on"
-check("on, WELCOME_EMAILS_ENABLED reads on", hosted.welcome_enabled() is True)
-os.environ.pop("WELCOME_EMAILS_ENABLED", None)
-
+    os.environ.pop("WELCOME_EMAILS_ENABLED", None)
 reset()
-dry_a, dry_b = person(5 * MIN), person(25 * HOUR)
+person(2 * HOUR), person(3 * HOUR), person(2 * HOUR, opted_out=True)
 counts = run(dry_run=True)
-with store._connect() as conn:
-    claimed = conn.execute("SELECT COUNT(*) FROM welcome_emails").fetchone()[0]
-    links = conn.execute("SELECT COUNT(*) FROM app_handoffs").fetchone()[0]
-check("a dry run sends nothing, claims nothing, makes no link, and counts what it would send",
-      not sent and claimed == 0 and links == 0 and counts["would_send"] == 2 and not events, (counts, claimed, links))
-
-reset()
-for _ in range(3):
-    person(5 * MIN)
-real_cap, real_reserve = hosted.EMAIL_DAILY_CAP, hosted.EMAIL_RESERVE
-hosted.EMAIL_DAILY_CAP, hosted.EMAIL_RESERVE = 22, 20  # room for two
-counts = run()
-hosted.EMAIL_DAILY_CAP, hosted.EMAIL_RESERVE = real_cap, real_reserve
-check("it keeps Resend's reserve for sign-in codes", counts["sent"] == 2 and counts["held"] == 1, counts)
+check("a dry run sends, records and links nothing, and counts what it would do",
+      not sent and not events and rows("welcome_people") + rows("welcome_emails") + rows("app_handoffs") == 0
+      and counts["would_send"] == 2 and counts["skipped"] == 1, counts)
 
 # ---------------------------------------------------------------------------------------- privacy
-print("\n== nothing private in PostHog or the logs")
+print("\n== the events, and nothing private in them or the logs")
 reset()
-who = person(5 * MIN)
+APP["value"] = "ChatGPT"
+who = person(2 * HOUR)
 logged = io.StringIO()
 handler = logging.StreamHandler(logged)
 logging.getLogger().addHandler(handler)
 logging.getLogger().setLevel(logging.DEBUG)
 run()
 code = LOGIN.search(sent[0]["text"]).group(1)
-person(5 * MIN)
+person(2 * HOUR)
 run(dry_run=True)
 logging.getLogger().removeHandler(handler)
 logging.getLogger().setLevel(logging.WARNING)
-sends = [e for e in events if e[0] == "lifecycle_email_sent"]
-check("one lifecycle_email_sent a send, carrying the step number and nothing else",
-      len(sends) == 1 and sends[0][2] == {"step": 1, "$process_person_profile": False}, sends)
-check("no address and no link code in an event", "@" not in str(events) and code not in str(events))
+APP["value"] = None
+check("welcome_assigned: the group, the language and the AI app", named("welcome_assigned")
+      == [{"group": "email", "lang": "en", "assistant": "chatgpt", "$process_person_profile": False}], named("welcome_assigned"))
+check("welcome_email_sent, once", len(named("welcome_email_sent")) == 1)
+opened_events: list[tuple] = []
+real_capture = hosted.analytics.capture
+hosted.analytics.capture = lambda event, subject=None, props=None, **k: opened_events.append((event, subject))
+app_mod._track("app_opened", {}, store.tokens_for(who)[-1])
+hosted.analytics.capture = real_capture
+check("under the same PostHog person as app_opened", {e[1] for e in events if e[0].startswith("welcome_")} == {who}
+      and opened_events == [("app_opened", who)], opened_events)
+check("no address and no link code in an event", "@" not in str(events) and code not in str(events) and "login=" not in str(events))
 check("no address and no link code in the logs", "@" not in logged.getvalue() and code not in logged.getvalue()
-      and "would get step 1" in logged.getvalue(), logged.getvalue()[-300:])
+      and "would get it" in logged.getvalue(), logged.getvalue()[-300:])
+
+# ------------------------------------------------------------------------------------------ the query
+print("\n== looking for new people stays cheap")
+reset()
+with store._connect() as conn:
+    conn.executemany("INSERT INTO users (user_token, email_masked, token_blob, created_at, email_hash, email_enc) VALUES (?,?,?,?,?,?)",
+                     [(f"many{i}", "m", b"x" * 2000, NOW - 3 * DAY - i * 600, f"hash{i}", b"e") for i in range(500)])
+    asked: list[str] = []
+    conn.set_trace_callback(asked.append)
+    store.welcome_candidates(NOW - 2 * DAY, NOW - HOUR)
+    conn.set_trace_callback(None)
+    plan = [r[3] for r in conn.execute("EXPLAIN QUERY PLAN " + next(q for q in asked if q.startswith("SELECT COALESCE")))]
+check("it reads the index on created_at, never the whole table",
+      any("users_created_at" in step for step in plan) and not any(step.startswith("SCAN") for step in plan), plan)
 
 # ------------------------------------------------------------------------------------------ magic link
-print("\n== the sign-in link: random, single use, hashed, bound to the person, 24 hours")
+print("\n== the sign-in link: random, single use, hashed, bound to the person, 3 days")
 reset()
-owner = person(5 * MIN)
+owner = person(2 * HOUR)
 run()
-code = LOGIN.search(keyed("d0_open")["text"]).group(1)
+code = LOGIN.search(sent[0]["text"]).group(1)
 token = store.tokens_for(owner)[-1]
 with store._connect() as conn:
-    rows = conn.execute("SELECT code_hash, subject, expires_at FROM app_handoffs").fetchall()
-check("kept only as a hash, never the code itself", len(rows) == 1 and rows[0][0] == store.token_hash(code) and code not in str(rows))
-check("bound to the person it was sent to", rows[0][1] == token)
-check("good for 24 hours", abs(rows[0][2] - time.time() - 24 * HOUR) < 60, rows[0][2] - time.time())
+    kept = conn.execute("SELECT code_hash, subject, expires_at FROM app_handoffs").fetchall()
+check("kept only as a hash, never the code itself", len(kept) == 1 and kept[0][0] == store.token_hash(code) and code not in str(kept))
+check("bound to the person it was sent to", kept[0][1] == token)
+check("good for 72 hours", abs(kept[0][2] - time.time() - 72 * HOUR) < 60, kept[0][2] - time.time())
+check("opens Today in the app, tagged, with the code in the fragment only",
+      f"http://127.0.0.1:8999/app/?utm_source=welcome_email&utm_medium=email#/today?login={code}&source=welcome_email&link=open"
+      in sent[0]["text"], sent[0]["text"])
 check("long and random (32 characters)", len(code) >= 32)
 check("the first use signs them in", store.redeem_handoff(code) == (token, "success"))
 check("the second use doesn't: it's spent", store.redeem_handoff(code) == (token, "used"))
@@ -336,7 +476,7 @@ other = hosted.welcome_link(token, "today", "open")
 with store._connect() as conn:
     conn.execute("UPDATE app_handoffs SET expires_at = ? WHERE code_hash = ?",
                  (int(time.time()) - 1, store.token_hash(LOGIN.search(other).group(1))))
-check("past 24 hours it doesn't work", store.redeem_handoff(LOGIN.search(other).group(1)) == (token, "expired"))
+check("past that it doesn't work", store.redeem_handoff(LOGIN.search(other).group(1)) == (token, "expired"))
 check("two links are never the same", LOGIN.search(hosted.welcome_link(token, "today", "open")).group(1)
       != LOGIN.search(hosted.welcome_link(token, "today", "open")).group(1))
 with store._connect() as conn:
@@ -372,7 +512,9 @@ expired_code = LOGIN.search(expired).group(1)
 with store._connect() as conn:
     conn.execute("UPDATE app_handoffs SET expires_at = ? WHERE code_hash = ?", (int(time.time()) - 1, store.token_hash(expired_code)))
 status, said = post(app_mod.sign_in_handoff, {"code": expired_code, "source": "welcome_email"})
-check("an expired one says so, with the fresh offer", said["result"] == "expired" and said["fresh"] is True and "24 hours" in said["error"], said)
+check("an expired one says so, with the fresh offer", said["result"] == "expired" and said["fresh"] is True and "3 days" in said["error"], said)
+status, said = post(app_mod.sign_in_handoff, {"code": expired_code, "source": "fresh_email"})
+check("an expired fresh link says 24 hours", "24 hours" in said["error"], said)
 status, said = post(app_mod.sign_in_handoff, {"code": "x" * 32, "source": "welcome_email"})
 check("one nobody knows offers no fresh link (the app shows the usual sign-in instead)", said["fresh"] is False, said)
 # Dec 18: a chat card's link (15 minutes, once) offers the same fresh email when it's spent or late.
@@ -386,11 +528,12 @@ with store._connect() as conn:
     conn.execute("UPDATE app_handoffs SET expires_at = ? WHERE code_hash = ?", (int(time.time()) - 1, store.token_hash(late_code)))
 status, said = post(app_mod.sign_in_handoff, {"code": late_code, "source": "chat"})
 check("so does an expired one from a chat answer", said["result"] == "expired" and said["fresh"] is True
-      and "15 minutes" in said["error"], said)
+      and "2 hours" in said["error"], said)
 status, said = post(app_mod.sign_in_handoff, {"code": "z" * 32, "source": "card"})
 check("an unknown chat link still offers none", said["result"] == "invalid" and said.get("fresh") is not True, said)
 status, said = post(app_mod.sign_in_handoff, {"code": card_code, "source": "weekly_email"})
-check("the weekly email's answer is unchanged", said["result"] == "used" and "fresh" not in said, said)
+check("a used weekly email link offers a fresh one too (Dec 28)", said["result"] == "used" and said["fresh"] is True
+      and "from your email" in said["error"], said)
 check("the app shows the fresh-link page for these", "step === \"fresh\"" in APP_JS and "Email me a fresh link" in APP_JS
       and "err.fresh" in APP_JS and "Sign in another way" in APP_JS)
 
@@ -399,11 +542,15 @@ real_can, real_link = support_mail.can_send, support_mail.send_link
 support_mail.can_send = lambda: True
 support_mail.send_link = lambda to, subject, text, page: links_sent.append((to, subject, text, page))
 try:
-    status, said = post(app_mod.sign_in_fresh, {"code": code})
+    status, said = post(app_mod.sign_in_fresh, {"code": code, "source": "weekly_email"})
     check("asking for a fresh one emails it", status == 200 and said.get("ok") and len(links_sent) == 1, said)
     to, subject, text, _page = links_sent[0]
     check("to the address the account is under", to == store.email_for(token), to)
     fresh = LOGIN.search(text).group(1)
+    with store._connect() as conn:
+        until = conn.execute("SELECT expires_at FROM app_handoffs WHERE code_hash = ?", (store.token_hash(fresh),)).fetchone()[0]
+    check("the fresh one works for 24 hours, and says so", abs(until - time.time() - 24 * HOUR) < 60 and "24 hours" in text)
+    check("marked as a fresh link, not a welcome email's", "source=fresh_email&link=fresh" in text, text)
     check("with a new link that works, once", fresh != code and store.redeem_handoff(fresh) == (token, "success")
           and store.redeem_handoff(fresh) == (token, "used"))
     status, said = post(app_mod.sign_in_fresh, {"code": code})
@@ -423,11 +570,68 @@ try:
     check("no address in what it answers", "@" not in json.dumps(said))
 finally:
     support_mail.can_send, support_mail.send_link = real_can, real_link
-check("its event is a name, nothing more", [e for e in events if e[0] == "welcome_fresh_link_sent"][-1][2]
-      == {"$process_person_profile": False})
+asks = [e for e in events if e[0] == "app_fresh_link_requested"]
+check("each ask is counted once with where the link was from and what came of it, and nothing else",
+      [a[2] for a in asks[:3]] == [{"source": "weekly_email", "result": "sent"}, {"source": "other", "result": "limited"},
+                                   {"source": "other", "result": "sent"}]
+      and asks[-1][2] == {"source": "other", "result": "unknown"}
+      and not any(e[0] == "welcome_fresh_link_sent" for e in events), [a[2] for a in asks])
+check("against the person the link was for, and nobody when it's unknown",
+      asks[0][1] == store.get_user(token).email_hash and asks[-1][1] is None, [a[1] for a in asks])
+check("a fresh link issued says so", any(e[0] == "app_link_issued" and e[2].get("source") == "fresh_email"
+                                         and e[2].get("route") == "today" for e in events))
+
+events.clear()
+hosted.OAUTH_PROVIDER = hosted.oauth.GarminOAuthProvider()
+opens = hosted.welcome_link(token, "today", "open")
+status, said = post(app_mod.sign_in_handoff, {"code": LOGIN.search(opens).group(1), "source": "welcome_email", "link": "open"})
+check("signing in from it is tagged utm_source welcome_email", status == 200 and named("app_signed_in")
+      and all(p.get("utm_source") == "welcome_email" for p in named("app_signed_in") + named("app_magic_link_opened")), events)
+check("the app counts it as an email", re.search(r'\["weekly_email", "welcome_email", "fresh_email"\]\.includes\(f\)\) return "email"', APP_JS))
+
+# --------------------------------------------------------------------------------------- weekly email off
+print("\n== with the weekly email off, the emails and notices that aren't it carry on")
+reset()
+stuck = person(2 * HOUR)
+mailed = []
+real_weekly = hosted.WEEKLY_EMAIL
+real_can, real_send = support_mail.can_send, support_mail.send_weekly
+real_on, real_first, real_run = hosted.official.on_activities, hosted.first_run_email, hosted.run_arrived
+hosted.WEEKLY_EMAIL = False
+support_mail.can_send = lambda: True
+support_mail.send_weekly = lambda *a, **k: mailed.append(k)
+arrived: list = []
+hosted.first_run_email = lambda who, acts: arrived.append(("email", who))
+hosted.run_arrived = lambda who: arrived.append(("phone", who))
+try:
+    check("the stuck-connection email still goes", hosted.stuck_connection_email(store.tokens_for(stuck)[-1], time.time(), "Claude", "phone")
+          and mailed == [{"kind": "lifecycle"}], mailed)
+    hosted.official.on_activities = None
+    hosted.watch_activities(hosted._enqueue_activities_arrived)
+    hosted.official.on_activities("garmin-1", [{"summaryId": "1"}])
+    job = jobs.claim(time.time() + 1)
+    every = worker.recurring()
+    worker.run_job(job, every)
+    check("a run Garmin pushes still reaches the first-run email and the phone", arrived == [("email", "garmin-1"), ("phone", "garmin-1")], arrived)
+    check("the worker runs no weekly email, and still sends notifications", "weekly_email" not in every and "notify" in every)
+    support_mail.can_send = lambda: False
+    hosted.official.on_activities = None
+    hosted.watch_activities(hosted._enqueue_activities_arrived)
+    check("no way to send email: not wired, as before", hosted.official.on_activities is None)
+finally:
+    hosted.WEEKLY_EMAIL = real_weekly
+    support_mail.can_send, support_mail.send_weekly = real_can, real_send
+    hosted.official.on_activities, hosted.first_run_email, hosted.run_arrived = real_on, real_first, real_run
+jobs.enqueue("weekly_email", dedupe="weekly_email")
+check("its run queued before it was switched off is dropped", jobs.drop_queued("weekly_email") == 1 and jobs.pending("weekly_email") == 0)
+wired = (ROOT / "garmin_mcp" / "hosted.py").read_text() + (ROOT / "garmin_mcp" / "worker.py").read_text()
+check("the web process, its threads and the worker all wire it the same way, none by the weekly flag",
+      wired.count("watch_activities(") == 4 and wired.count("official.on_activities =") == 1)
+stop = hosted.unsubscribe_url("https://x", stuck)
+check("unsubscribe links already sent still work", store.unsubscribe_signature(stuck) in stop)
 
 # --------------------------------------------------------------------------------------- weekly email
-print("\n== the Monday email: none in the first 14 days with the flag on, then only with a plan")
+print("\n== the Monday email: where both are on, none in the first 14 days, then only with a plan")
 reset()
 monday = datetime(2033, 5, 16).date()
 week_now = datetime(2033, 5, 16, 9, tzinfo=timezone.utc).timestamp()
@@ -485,38 +689,61 @@ check("active plan means sessions planned, not runs logged",
 # ------------------------------------------------------------------------------------------ the copy
 print("\n== the copy")
 unsub = "https://example.test/stop"
-link = "https://example.test/app/#/today?login=abc"
-for lang in ("en", "ko"):
-    for app in ("Claude", None):
-        for key in welcome.KEYS:
-            subject, text, page = welcome.compose(key, app, unsub, link if welcome.needs_link(key, app) else None, lang=lang)
-            body = text.split("—")[0]
-            check(f"{lang}/{app}/{key}: signed Bart, unsubscribe link, not-Garmin line, at most one button",
-                  "Bart" in body and unsub in text and unsub in page and body.count(link) <= 1
-                  and ("Garmin이 만들거나" in text if lang == "ko" else "not made or endorsed by Garmin" in text), text)
-            check(f"{lang}/{app}/{key}: no password route", "password" not in text.lower() and "비밀번호" not in text)
+link = "https://example.test/app/#/today?login=abc&x=1"
 PRE = re.compile(r'<div style="display:none[^"]*">([^<]+)</div>')
+HANGUL = re.compile("[가-힣]")
 for lang in ("en", "ko"):
-    for app in ("Claude", None):
-        for key in welcome.KEYS:
-            subject, pre, lines, label = welcome._lines(key, app, lang == "ko")
-            _s, text, page = welcome.compose(key, app, unsub, link, lang=lang)
-            check(f"{lang}/{app}/{key}: the button says it opens the Daash app", ("Daash 앱" if lang == "ko" else "Daash app") in label
-                  and f">{label}</a>" in page and "Claude" not in label and "ChatGPT" not in label, label)
-            found = PRE.search(page)
-            check(f"{lang}/{app}/{key}: a preheader in the HTML, not in the plain text",
-                  found is not None and found.group(1) == html.escape(pre) and pre and pre not in text, (pre, text[:80]))
+    for app in ("Claude", "ChatGPT", "Gemini", "Grok", None, "Other"):
+        for coach in (True, False):
+            for garmin in (True, False):
+                subject, text, page = welcome.compose(app, unsub, link, lang, coach, garmin)
+                body, foot = text.split("—")
+                others = {a for a in welcome.ASSISTANTS if a != app and a in text + page}
+                check(f"{lang}/{app}/{'coach' if coach else 'no coach'}/{'Garmin' if garmin else 'other watch'}",
+                      body.count(link) == 1 and page.count(html.escape(link)) == 1 and page.count("<a ") == 2
+                      and page.count("<li ") == 3 and body.count("\n- ") == 3
+                      and ((app in body) if app in welcome.ASSISTANTS else "Other" not in text) and not others
+                      and ("Coach" in body) is coach
+                      and ("Garmin" in text + page) is garmin and (not garmin or "Garmin" not in body)
+                      and "Bart" in body and unsub in foot and unsub in page
+                      and bool(PRE.search(page)) and PRE.search(page).group(1) not in text
+                      and not re.search(r"\bPro\b|£|\\$|price|password|비밀번호|app store|google play|weeks|2주", text, re.I)
+                      and bool(HANGUL.search(subject + text)) is (lang == "ko"), text)
+en, en_page = welcome.compose("Claude", unsub, link)[1:]
+check("Bart's words", all(line in en for line in (
+    "Kia ora,", "I'm Bart. I built Daash on my own, so thanks for joining.",
+    "You've connected Daash to Claude. That's one part of it. The rest lives in the Daash app, where you can:",
+    "- See today's run and your whole week\n- Build or adjust a plan for your next race\n- Ask Coach about your training",
+    "The button signs you straight in. It works once, in the next 3 days.",
+    "Got feedback, good or bad? Just reply. It comes straight to me.", "Cheers,\nBart")), en)
+check("without Coach: sending a workout to the watch", "- Send a workout to your watch" in welcome.compose("Claude", unsub, link, coach=False)[1]
+      and "- 워치로 워크아웃 보내기" in welcome.compose("Claude", unsub, link, "ko", coach=False)[1])
+check("the Korean says 3 days, once, too", "3일 안에 한 번" in welcome.compose("Claude", unsub, link, "ko")[1])
+bare = welcome.compose(None, unsub, None)
+check("without a link, no button and nothing said about it", "Open the Daash app" not in bare[1] and "button" not in bare[1] and 'href=""' not in bare[2])
+check("the html escapes what it shows", "<script>" not in welcome.compose(None, unsub, "x\"><script>")[2])
 fresh_s, fresh_t, fresh_h = welcome.fresh_link_email(link)
 check("the fresh-link email's button opens the Daash app and says so",
       ">Open the Daash app</a>" in fresh_h and "This opens the Daash app and signs you in." in fresh_t and PRE.search(fresh_h))
-check("no App Store or Google Play links, no Garmin password line",
-      not any(w in " ".join(welcome.compose(k, a, unsub, link, lang=l)[1] for k in welcome.KEYS for a in ("Claude", None) for l in ("en", "ko")).lower()
-              for w in ("app store", "google play", "play.google", "apps.apple", "password", "비밀번호")))
-check("English is signed off the Kiwi way", "Kia ora," in welcome.compose("d0_open", None, unsub, link)[1]
-      and "Cheers,\nBart" in welcome.compose("d0_open", None, unsub, link)[1])
-check("without a link the button is left out, never pointing nowhere",
-      "Open the Daash app" not in welcome.compose("d0_open", None, unsub, None)[1] and 'href=""' not in welcome.compose("d0_open", None, unsub, None)[2])
-check("the html escapes what it shows", "<script>" not in welcome.compose("d0_open", None, unsub, "x\"><script>")[2])
+
+print("\n== each person's own")
+reset()
+hosted.oauth.assistant_for_user = lambda token: "Gemini"
+korean, suunto = person(2 * HOUR), person(3 * HOUR)
+store.set_language(store.tokens_for(korean)[-1], "ko", chosen=True)
+store.set_default_provider(store.tokens_for(suunto)[-1], "suunto")
+from garmin_mcp import chat_pilot  # noqa: E402
+real_enabled = chat_pilot.enabled_for
+chat_pilot.enabled_for = lambda token: token != store.tokens_for(suunto)[-1]
+try:
+    run()
+finally:
+    chat_pilot.enabled_for = real_enabled
+check("on another watch, with Coach off for them: no Garmin, no Coach", "Garmin" not in sent[0]["text"] + sent[0]["html"]
+      and "Send a workout to your watch" in sent[0]["text"] and "connected Daash to Gemini" in sent[0]["text"], sent[0]["text"])
+check("in Korean, on a Garmin", "Gemini에 Daash를 연결" in sent[1]["text"] and "Coach에게" in sent[1]["text"]
+      and "Garmin이 만들거나" in sent[1]["text"], sent[1]["text"])
+hosted.oauth.assistant_for_user = lambda token: APP["value"]
 
 # ---------------------------------------------------------------------------------------- the mailer
 print("\n== the mailer")
@@ -525,31 +752,43 @@ real_request, real_counted = support_mail._request, support_mail._counted
 support_mail._request = lambda method, path, body=None, *a, **k: posted.append(body)
 support_mail._counted = lambda kind: None
 try:
-    support_mail.send_weekly("a@example.com", "s", "t", "<p>h</p>", "https://x/stop", kind="lifecycle",
-                             sender=support_mail.WELCOME_FROM, email_key="d1_watch")
+    support_mail.send_weekly("a@example.com", "s", "t", "<p>h</p>", "https://x/stop", kind="welcome",
+                             sender=support_mail.WELCOME_FROM, email_key=welcome.KEY)
     support_mail.send_link("a@example.com", "s", "t", "<p>h</p>")
+    counted: list[str] = []
+    support_mail._counted = counted.append
+    said_no = []
+    for error in (support_mail.urllib.error.HTTPError("u", 429, "no", {}, None), TimeoutError("late")):
+        def fail(*a, error=error, **k):
+            raise error
+        support_mail._request = fail
+        try:
+            support_mail.send_weekly("a@example.com", "s", "t", "<p>h</p>", "https://x/stop", kind="welcome")
+        except OSError as exc:
+            said_no.append(isinstance(exc, support_mail.Unanswered))
 finally:
     support_mail._request, support_mail._counted = real_request, real_counted
+check("refused is told apart from unanswered, which counts as a send", said_no == [False, True] and counted == ["welcome"], (said_no, counted))
 check("the series comes from support@daash.run (replies reach Bart), tagged, with List-Unsubscribe",
-      "support@daash.run" in posted[0]["from"] and {"name": "email_key", "value": "d1_watch"} in posted[0]["tags"]
+      "support@daash.run" in posted[0]["from"] and {"name": "email_key", "value": welcome.KEY} in posted[0]["tags"]
       and "List-Unsubscribe" in posted[0]["headers"], posted[0])
 check("a fresh link is transactional, like a code", "hello@daash.run" in posted[1]["from"] and "headers" not in posted[1])
 
 # ---------------------------------------------------------------------------------------- the data it reads
 print("\n== what it reads, and forgetting")
 reset()
-tracked = person(5 * MIN)
+tracked = person(2 * HOUR)
 user_token = store.tokens_for(tracked)[-1]
 hosted.sent_to_watch(user_token, store.get_user(user_token), "chat_plan", 5, False)
 check("create_plan marks the person as having a plan, and a workout on the watch",
       store.has_plan(tracked) and store.has_sent_to_watch(tracked))
-store.claim_welcome(tracked, "d0_open")
+run()
 store.claim_fresh_link("z" * 32, user_token)
 store.forget_usage(user_token, tracked)
 with store._connect() as conn:
     left = conn.execute("SELECT COUNT(*) FROM welcome_emails WHERE user_id = ?", (tracked,)).fetchone()[0]
     fresh_left = conn.execute("SELECT COUNT(*) FROM fresh_links WHERE subject = ?", (user_token,)).fetchone()[0]
-check("disconnecting deletes what the series kept about them", left == 0 and fresh_left == 0 and not store.has_plan(tracked))
+check("disconnecting deletes what was kept about them", left == 0 and state(tracked) is None and fresh_left == 0 and not store.has_plan(tracked))
 
 print("\nall checks passed" if not failures else f"\n{failures} FAILED")
 raise SystemExit(1 if failures else 0)

@@ -1,0 +1,25 @@
+# Exercise history (Progress) · android
+# /progress/exercise?key=split%20squat%7Cdumbbells
+
+## dark · 100% · Coach on | dark · 100% · Coach off | dark · 200% · Coach on | dark · 200% · Coach off
+brand fills: 0
+sample data strip: shown
+red outside the primary: none
+clipped: none
+cut to lines: none
+text "Exercise history"
+header "Split squat (dumbbells)"
+text "Best set"
+text "2 × 10 kg × 8 each side"
+text "Fri 15 Jan"
+text "Heaviest set, kg each"
+text "7 sessions"
+image "7 sessions, from 8 kg on 4 Dec to 10 kg on 15 Jan"
+header "By date, kg each × reps"
+button "Fri 15 Jan, 10 × 8, 10 × 8, 10 × 8"
+button "Fri 8 Jan, 10 × 8, 10 × 8, 10 × 8"
+button "Fri 1 Jan, 8 × 8, 8 × 8, 8 × 8"
+button "Fri 25 Dec, 8 × 8, 8 × 8, 8 × 8"
+button "Fri 18 Dec, 8 × 8, 8 × 8, 8 × 8"
+button "Fri 11 Dec, 8 × 8, 8 × 8, 8 × 8"
+button "Fri 4 Dec, 8 × 8, 8 × 8, 8 × 8"

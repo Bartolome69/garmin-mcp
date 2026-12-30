@@ -1,4 +1,4 @@
-import { useIsFocused, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
@@ -33,11 +33,20 @@ export default function PlanScreen() {
   const [tab, setTab] = useState<PlanTab>('Week');
   const [shown, setShown] = useState<string | null>(null);
   const vm = plan.shown;
+  // Opened on a week (the plan builder's "See the first week"): shown once, then the arrows have it.
+  const { week } = useLocalSearchParams<{ week?: string }>();
+  useEffect(() => {
+    if (!week) return;
+    setTab('Week');
+    setShown(week);
+    router.setParams({ week: undefined });
+  }, [week, router]);
 
   if (!vm) return <TodayEmpty error={plan.error} failure={plan.failure} provider={plan.provider} what="your plan" testID="plan" onRetry={plan.refresh} />;
   // A new runner with no plan: the empty state, not a blank week.
   if (noPlanAhead(vm)) {
-    return <EmptyPlan brand={focused} ask={vm.askPlan} onCreate={() => router.push('/onboarding/goal?from=plan')} onWeekByWeek={() => router.push('/plan/builder')} />;
+    return <EmptyPlan brand={focused} ask={vm.askPlan} recent={vm.recent}
+      onOpenRun={(id) => router.push({ pathname: '/plan/run/[id]', params: { id } })} onCreate={() => router.push('/build?from=plan')} onWeekByWeek={() => router.push('/plan/builder')} />;
   }
   return (
     <>
@@ -65,7 +74,7 @@ export default function PlanScreen() {
         moveAnyway: plan.confirmPending,
         keep: plan.clearPending,
         life: () => router.push('/plan/life'),
-        newWorkout: () => router.push('/plan/builder'),
+        newWorkout: () => router.push('/plan/new'),
         // Week's primary and Block's coach line; only with the coach on.
         askCoach: flags.coach_enabled ? () => router.push({ pathname: '/coach', params: { draft: 'About my plan this week: ', entry: 'plan' } }) : undefined,
         // A pull asks the server for Garmin's latest, not its cached copy.

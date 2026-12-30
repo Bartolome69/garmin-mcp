@@ -14,6 +14,7 @@ but was counted as built, and the app said done.
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import secrets
@@ -28,10 +29,11 @@ os.environ.setdefault("GARMIN_MCP_TOOLS_V2", "all")
 import tests.app_test as base  # noqa: E402  (the demo account, its store and the clock set to a Monday)
 import time_machine  # noqa: E402
 
-from garmin_mcp import app as app_routes, server, session as session_mod, store, training_plan  # noqa: E402
+from garmin_mcp import app as app_routes, native, server, session as session_mod, store, training_plan  # noqa: E402
 from starlette.testclient import TestClient  # noqa: E402
 
 check, failures = base.check, base.failures
+PERSON = store.email_fingerprint("replace@example.test")
 
 
 def _client_auth(email: str) -> dict[str, str]:
@@ -41,6 +43,36 @@ def _client_auth(email: str) -> dict[str, str]:
     store.save_oauth_token(token, kind="access", client_id="test", subject=user_token, scopes="",
                            resource=None, expires_at=int(time.time()) + 3600)
     return {"Authorization": f"Bearer {token}"}
+
+
+def later_start_checks(client, auth, answers, monday) -> None:
+    """Dec 25: a picked start. The plan running now carries on until the new one begins."""
+    soonest, picked = monday + timedelta(days=7), monday + timedelta(days=21)
+    later = {**answers, "start": picked.isoformat()}
+
+    def ask(a, **more):
+        return client.post("/app/api/build/plan", headers=auth, content=json.dumps({"answers": a, "replace": True, **more})).json()
+
+    plain, moved = ask(answers), ask(later, preview=True)
+    start = plain.get("start") or {}
+    check("the builder says when the plan starts: the soonest Monday, until another is picked",
+          start.get("date") == soonest.isoformat() and start.get("picked") is False and len(start.get("options") or []) > 5, str(start)[:300])
+    check("in words, the weekday once", str(start.get("said")).split()[:2] == ["Mon", str(soonest.day)], str(start.get("said")))
+    check("a picked start is said back, with the weeks it leaves",
+          (moved.get("start") or {}).get("date") == picked.isoformat() and "12 weeks" in moved["start"].get("note", ""), str(moved.get("start"))[:300])
+    check("the preview starts there", (moved["preview"]["weeks"][0]).get("starts") == picked.isoformat())
+    check("and fewer of the old plan's sessions go", 0 < (moved.get("replacing") or {}).get("count", 0) < plain["replacing"]["count"],
+          f"{moved.get('replacing')} {plain.get('replacing')}")
+    dates = lambda: sorted((x["date"], str(x.get("title"))) for x in base.DEMO.scheduled  # noqa: E731
+                           if monday.isoformat() <= x["date"] < picked.isoformat() and x.get("itemType") != "event")
+    kept = dates()
+    status = _send(client, auth, later)
+    check("it goes on", status.get("state") == "done" and status.get("replaced_later") and status.get("weeks") == 12, str(status))
+    check("its first session is in the picked week", picked.isoformat() <= str(status.get("first_date")) < (picked + timedelta(days=7)).isoformat(),
+          str(status.get("first_date")))
+    check("everything before the picked start stays", kept and dates() == kept, f"{len(kept)} {len(dates())}")
+    built = base.posted("app_plan_built")[-1:]
+    check("and how much later it starts is counted", built and built[0]["properties"].get("start_later") == 2, str(built))
 
 
 def _send(client, auth, answers) -> dict:
@@ -53,6 +85,40 @@ def _send(client, auth, answers) -> dict:
             break
         time.sleep(0.1)
     return status
+
+
+def native_plan_checks(client, auth, answers, monday) -> None:
+    """Dec 26: the native app's first-run plan is kept on the server and sent a week at a time. A plan from
+    the full builder has to take over from it, not sit beside its unsent weeks."""
+    v1 = "/app/api/v1/"
+    found = client.post(v1 + "onboarding/import", headers=auth, json={}).json()
+    race = (monday + timedelta(weeks=14, days=6)).isoformat()
+    made = client.post(v1 + "onboarding/plan", headers=auth, json={
+        "answers": found.get("answers"), "basis": found.get("basis"),
+        "goal": {"kind": "race", "name": "Spring half", "date": race, "km": 21.0975, "target": None}})
+    check("the first-run plan is made and kept", made.status_code == 200, made.text[:200])
+    label = store.native_plan(PERSON)["label"]
+    starts = monday + timedelta(days=21)
+
+    def kept_weeks() -> list[str]:
+        plan = client.get(v1 + "plan", headers=auth).json()
+        return [d["date"] for w in plan["weeks"] for d in w["days"] for s in d["sessions"]
+                if s["id"].startswith((f"p{label}-", "ob-"))]
+
+    before = kept_weeks()
+    check("its unsent weeks are on native Plan", any(d >= starts.isoformat() for d in before), str(before))
+    app_routes._SENDS.clear()
+    app_routes._BUILD_INPUTS.clear()
+    status = _send(client, auth, {**answers, "start": starts.isoformat()})
+    check("a plan from the builder starts later", status.get("state") == "done", str(status))
+    after = kept_weeks()
+    check("the first-run plan keeps the weeks before it, and none from its start",
+          after and all(d < starts.isoformat() for d in after), str(after))
+    plan = client.get(v1 + "plan", headers=auth).json()
+    check("and it no longer leads", (plan.get("summary") or {}).get("name") != made.json()["plan"]["name"], str(plan.get("summary"))[:200])
+    held = store.native_plan(PERSON)
+    check("once the new plan has begun, the first-run plan is over",
+          native._still_running(held, starts - timedelta(days=1)) is held and native._still_running(held, starts) is None)
 
 
 def cut_short_checks() -> None:
@@ -84,8 +150,13 @@ def main() -> int:
     try:
         with TestClient(base.hosted.build_app(), base_url="http://localhost") as client:
             before = client.get("/app/api/plan", headers=auth).json().get("block") or {}
-            check("before: Plan shows the old plan, counting down to its race",
-                  str(before.get("name")).startswith("Your plan to") and "race" in str(before.get("dates")), str(before))
+            check("before: Plan shows the old plan, a half, counting down to its race",
+                  str(before.get("name")) == "Your 12-week half" and "race" in str(before.get("dates")), str(before))
+            kept = copy.deepcopy(base.DEMO.scheduled)
+            later_start_checks(client, auth, answers, monday)
+            base.DEMO.scheduled[:] = kept
+            app_routes._SENDS.clear()
+            app_routes._BUILD_INPUTS.clear()
             swap = client.get("/app/api/build?replace=1", headers=auth).json()
             check("on a Tuesday, the change starts next Monday", swap.get("starts") == (monday + timedelta(days=7)).isoformat(),
                   str(swap.get("starts")))
@@ -121,6 +192,7 @@ def main() -> int:
             check("and is counted as not built",
                   built and built[0]["properties"].get("ok") is False
                   and built[0]["properties"].get("reason") == "needs answer", str(built))
+            native_plan_checks(client, auth, answers, monday)
     finally:
         traveller.stop()
         os.environ.pop("GARMIN_MCP_PREVIEW", None)

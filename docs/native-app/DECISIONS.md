@@ -971,18 +971,18 @@ guard, 28 Nov. Built on `claude/native-app-m9`, alongside M10 (Plus).
   Plan's builder ("Build it in Plan"); a move, schedule or removal opens Plan
   with "open the session above and use Move, Swap or Skip". It also offers Not
   now.
-- **One thread.** There's no New chat. "Clear conversation" is the pilot's
-  `/new`, behind a confirm. It leaves memory and the plan alone. The thread is
-  cached on the phone (`coach:thread`), so it opens offline, and the phone keeps
-  the last 14 days (section 16's default). Days before today collapse into
-  "Earlier · N messages since Wed · Show". The pilot sends no time on a
-  message, so a message this phone didn't write or see written has none
-  (`at: null`, never "now"): it folds into Earlier ("Earlier · 24 messages",
-  with no "since" when any earlier message is undated), keeps the server's
-  order, and stays while the server sends it (14 days can't be judged without a
-  time). Clear conversation clears the phone's copy only once `/new` succeeds;
-  offline, the sheet says clearing needs a connection, and a failure keeps the
-  thread and says so.
+- **One thread.** There's no New chat, and since Dec 26 no Clear conversation
+  either (Bart: nobody needs it, and it makes for a poor experience). Messages go
+  after 90 days or with the account. `/new` stays on the server for older
+  builds. The thread is
+  cached on the phone (`coach:thread`), so it opens offline. **Changed Dec 26:**
+  it opens on the latest message with every day above it, under its own
+  separator, and holds what the server sends (the last 100 messages). Before,
+  days before today folded into "Earlier · N messages since Wed · Show" and the
+  phone kept 14 days, so a day with nothing said yet opened on an empty screen.
+  The header's "New conversation" pill went too.
+  A message with no time (`at: null`, never "now") sits under "Earlier" and
+  keeps the server's order.
 - **Context tags** come from four places:
   - Today's "Ask why": "From Today · Back off";
   - post-run's "Ask about this run": "About · Wed 25 · 6 × 800 m";
@@ -3038,8 +3038,8 @@ Bart, looking at Today after a run: "Should the insights be attached to the run 
 - **Same review on the run's page.** Run detail puts the same block right under the verdict (no card), with How did that feel?
   and the screen's one primary, Ask the coach (they were at the end of the page).
 - **Both apps, same words.** The PWA draws the same block in its Done today card (from the run's own analysis, fetched
-  and cached as the run page's) and at the top of the run's page. `mobile/src/features/today/runTake.expected.json`
-  holds the native app's take for every run-detail fixture; tests/app_run_take_test.js holds the PWA to it.
+  and cached as the run page's) and at the top of the run's page. Since Dec 28 the words come from the server; see
+  "The server writes the take" below.
 
 ## Several Coach changes on one card (Dec 22)
 
@@ -3058,3 +3058,45 @@ Bart, looking at Today after a run: "Should the insights be attached to the run 
   are the same two thumbs, with words. Older replies keep the plain icons. Same on the web app.
 - `coach_topics.label` is what is counted (`category` on the Coach's events, from Dec 22): more kinds of question, and
   what the turn did. `coach_topics.category` is unchanged, because the Coach acts on it.
+
+## A quick reschedule is made straight away, with Undo (Dec 22)
+
+- A move or swap inside one week that the runner told Coach to make goes at once, and its card has Undo instead of
+  Review. It is the same rule as a drag in Plan (Dec 15). Everything else keeps the proposal, the shared diff and the
+  watch confirm. The rules are the server's (`garmin_mcp/coach_direct.py`; "A quick reschedule" in APP.md).
+- **The phone still never confirms through `/action`.** It sends `direct: true` with the message to say it can show
+  the card; the server makes the change and sends `made`. The only new decision the phone sends is `undo`.
+- `made` and a finished undo call `planChanged()`, so Plan and Today ask for the plan again.
+
+## What each run is for (Dec 23)
+
+- Every planned run says what it is for, before it is run: a headline and a line under the title on the session
+  screen, set as a finished run's verdict and take are. The same words on the web app. Shown with the Coach on or off.
+- The words are fixed and live on the server (`garmin_mcp/purpose.py`), one entry for each kind of run. No model call.
+- The kind comes from the session's type, then its name, its note and its reps. The raw name is read, because the title
+  shows Sub-T as Threshold: a session named Sub-T is explained as sub-threshold, one named Threshold as threshold.
+- Speed follows Daniels' repetitions: reps up to 2 minutes with at least 1.5 times the rest. With no steps to read,
+  200s to 400s in the name are speed too. On shorter rests the same reps are VO2 max work.
+- No guessing: a run whose name and steps don't say what it is shows no purpose. Easy and threshold have to be in the
+  name, because the type is also what an unknown run, or any hard block, is given.
+- Dec 30: titles are read in Korean, Spanish, Portuguese, French, German, Dutch and Italian too
+  (`garmin_mcp/title_words.py`). Only words that mean one kind of run: a plain "carrera", "Dauerlauf" or "sortie" still
+  shows nothing, and so does a title whose words disagree. Those words also set the type the purpose is read by, but not
+  the session's own type, so its colour in the plan is unchanged. The purpose itself is still in English.
+- Rides, strength and swims have none.
+- Counted in PostHog as words from a fixed list, never a title. `run_purposes`: each person's runs in the next two weeks,
+  once a week, a line for each kind and for each reason there was none. `run_purpose_seen`: a planned run opened, on the
+  web or native app, and which kind it showed or `none`.
+- On the phone the steps of a 10-rep session still fit on one screen. Move, Swap and Skip under them now need a scroll,
+  so `plan-check.js` holds the steps to one screen, not the buttons.
+
+## The server writes the take (Dec 28)
+
+- The take said too little about the run: one figure, then a line that was the same for every run of its kind. It
+  now says one thing the run showed (how pace and heart rate moved early to late, how the reps were paced, today against
+  a month ago or the last session like it, a longest run in weeks), then what to do next time.
+- **The server writes it** (`garmin_mcp/run_take.py`, `take` in the run's answer) and both apps draw it. The app's own
+  wording in coachNote.ts and app.js, and the file that held the two to each other, are gone. An app on a server without
+  `take` shows no take.
+- **No take rather than a filler one.** Every number is one the analysis holds, no cause is given, nothing medical.
+- Runs only. After a ride, a swim or another session the button says so ("Ask the coach about this ride").

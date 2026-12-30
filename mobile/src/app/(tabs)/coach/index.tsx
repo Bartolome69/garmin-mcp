@@ -97,7 +97,7 @@ export default function CoachScreen() {
   const searching = coach.searching;
   if (searching) shown = searchThread(shown, coach.query);
   const now = Date.now();
-  const rows = threadRows(shown, now, coach.showEarlier || searching || !!coach.filter);
+  const rows = threadRows(shown, now);
 
   const review = async (m: CoachMessage) => {
     if (m.workout && !m.proposal && !m.request) { router.push({ pathname: '/plan/builder', params: { coach: m.id } }); return; }
@@ -148,10 +148,10 @@ export default function CoachScreen() {
           whyDown: (id) => router.push({ pathname: '/coach/why', params: { id } }),
           review: (m) => { review(m); },
           decline: (id) => { coach.decline(id); },
+          undo: (id) => { coach.undo(id); },
           keep: (id) => { coach.keep(id); },
           inPlan: (m) => router.push(inPlanFor(m.tool).href),
           resend: (opId) => watch.resend(opId),
-          showEarlier: () => coach.setShowEarlier(true),
           // A line saved from the chat is in What the coach knows, with Forget beside it.
           editMemory: () => router.push('/you/memory'),
           retryLoad: () => { coach.refresh(); },
@@ -159,7 +159,6 @@ export default function CoachScreen() {
           clearFilter: () => coach.setFilter(null),
           // Run detail and Session detail live in the Plan stack: the link pushes across tabs.
           openLink: (l) => router.push(l.kind === 'run' ? { pathname: '/plan/run/[id]', params: { id: l.id } } : { pathname: '/plan/session/[id]', params: { id: l.id } }),
-          newConversation: () => router.push('/coach/clear'),
           more: () => router.push('/coach/menu'),
           // A plan Coach doesn't build (Dec 8): counted on the server, then the builder or their assistant.
           handoff: (m, target) => {

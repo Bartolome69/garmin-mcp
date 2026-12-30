@@ -374,7 +374,7 @@ const PACE = /\d:\d{2}|bpm|\bHR\b|\d+ W\b/;
     check("no page error", p.errors.length === 0, p.errors.join("; "));
 
     console.log("nothing leaves the page to make it");
-    const sent = p.seen.filter((r) => r.method === "POST" && r.key !== "event");
+    const sent = p.seen.filter((r) => r.method === "POST" && r.key !== "event" && r.key !== "strength/sync");
     const carried = p.seen.filter((r) => r.body && /Intervals|Warm-up|4:05|PNG|iVBOR/.test(r.body));
     check("no request but the event posted a body", sent.length === 0, sent);
     check("no request body carries the session or the picture", carried.length === 0, carried.map((r) => r.key));

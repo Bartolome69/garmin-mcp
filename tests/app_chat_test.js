@@ -22,8 +22,8 @@ function check(name, ok, detail) {
 const STARTERS = ["How did this week go?", "I'm short on time tomorrow, adjust", "Move my long run to Saturday"];
 const sse = (...events) => events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join("");
 
-async function open(browser, { chat, device = "iPhone 13", history = [], reply = null, build = null, pro = undefined, refuse = null, you = null, pilot = false }) {
-  const ctx = await browser.newContext({ ...devices[device], serviceWorkers: "block" });
+async function open(browser, { chat, device = "iPhone 13", history = [], reply = null, build = null, pro = undefined, refuse = null, you = null, pilot = false, locale = undefined }) {
+  const ctx = await browser.newContext({ ...devices[device], serviceWorkers: "block", ...(locale ? { locale } : {}) });
   await ctx.addInitScript(() => { localStorage.setItem("daash.access", "x"); localStorage.setItem("daash.refresh", "y"); });
   // Coach already known to be on (a returning runner): #/chat and #/coach open straight away.
   if (pilot) await ctx.addInitScript(() => { localStorage.setItem("daash.pilot", "1"); });
@@ -96,12 +96,12 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
     await page.goto("http://localhost/app/#/plan");
     await page.waitForTimeout(1000);
     let tabs = await page.$$eval("#tabs a", (as) => as.map((a) => a.textContent.trim()));
-    check("the Coach tab appears once the server says so, before You", tabs.join(",") === "Today,Plan,Crew,Coach,You", tabs);
+    check("the Coach tab appears once the server says so, before You", tabs.join(",") === "Today,Plan,Progress,Coach,You", tabs);
     await page.click("#tabs a[href='#/chat']");
     await page.waitForTimeout(600);
     check("the screen is called Coach, and nothing on it says Chat", (await page.textContent("h1.headline")).trim() === "Coach"
       && !(await page.textContent(".chat-wrap")).includes("Chat")
-      && (await page.textContent("#chat-new")).trim() === "New conversation", await page.textContent(".chat-wrap > .section-head"));
+      && !(await page.textContent(".chat-wrap")).includes("New conversation"), await page.textContent(".chat-wrap > .section-head"));
     const chips = await page.$$eval("[data-starter]", (b) => b.map((x) => x.textContent.trim()));
     check("an empty thread shows the starter chips", chips.join("|") === STARTERS.join("|"), chips);
     await page.screenshot({ path: path.join(SHOTS, "chat-empty.png") });
@@ -146,6 +146,41 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
     await ctx.close();
   }
 
+  // The box under a thumbs-down (Dec 23): it says who reads it, and words meant for Coach can go to Coach. Invented examples only.
+  console.log("the box under a thumbs-down");
+  for (const [locale, title, askWords, thanks] of [["en-GB", "What was wrong with this reply?", "Ask Coach this instead", "Thanks, that helps."],
+    ["ko-KR", "이 답변의 어떤 점이 아쉬웠나요?", "코치에게 요청하기", "고마워요. 도움이 돼요."]]) {
+    const history = [{ id: 1, role: "user", text: "How was my run?", status: "sent", at: 1 }, { id: 2, role: "assistant", text: "Even splits, steady heart rate.", status: "done", at: 2 }];
+    const { ctx, page, seen, errors } = await open(browser, { chat: true, history, locale });
+    page.setDefaultTimeout(8000);
+    await page.goto("http://localhost/app/#/plan");
+    await page.waitForTimeout(1000);
+    await page.click("#tabs a[href='#/chat']");
+    await page.click("[data-fb=down]");
+    await page.waitForSelector("form.reason");
+    const words = await page.textContent("form.reason");
+    check(`${locale}: it says what it is for, and has a way to Coach`, words.includes(title) && words.includes(askWords), words);
+    check(`${locale}: it fits the phone`, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth
+      && [...document.querySelectorAll(".reason-acts .pill")].every((b) => b.scrollWidth <= b.clientWidth && b.getBoundingClientRect().right <= window.innerWidth)));
+    await page.fill("form.reason textarea", " Move my tempo to Wednesday ");
+    await page.screenshot({ path: path.join(SHOTS, `chat-reason-${locale}.png`) });
+    await page.click("[data-reason-ask]");
+    await page.waitForTimeout(700);
+    check(`${locale}: Ask Coach sends the words as a message, not as feedback`, seen.sends.length === 1 && seen.sends[0].text === "Move my tempo to Wednesday"
+      && seen.sends[0].starter === false && seen.feedback.length === 1 && !seen.feedback[0].note && !(await page.$("form.reason")), JSON.stringify(seen));
+    await page.click('[data-fb=down][data-id="12"]');
+    await page.click("[data-reason-ask]");
+    check(`${locale}: with nothing typed it goes to Coach's own box`, seen.sends.length === 1 && await page.evaluate(() => document.activeElement.id === "chat-input"));
+    await page.click('[data-fb=up][data-id="12"]');
+    await page.click('[data-fb=down][data-id="12"]');
+    await page.fill("form.reason textarea", "Too long");
+    await page.click("form.reason [type=submit]");
+    await page.waitForTimeout(400);
+    check(`${locale}: Send feedback still sends the note`, seen.feedback.at(-1).note === "Too long" && (await page.textContent("#chat-log")).includes(thanks), JSON.stringify(seen.feedback));
+    check(`${locale}: no page threw an error`, !errors.length, errors);
+    await ctx.close();
+  }
+
   // Several changes on one card (Dec 22): one Confirm, and a half-made list never reads as Done. Invented examples only.
   console.log("several changes on one card");
   {
@@ -173,6 +208,80 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
     check("half made says Partly done, and which", (await page.textContent(".chat-action .kicker")).trim() === "Partly done" && (await page.innerText(".chat-action-text")) === made, await page.innerText(".chat-action"));
     check("the toast doesn't say Done", (await page.textContent("#toast")).startsWith("Some of the changes were made"), await page.textContent("#toast"));
     await page.screenshot({ path: path.join(SHOTS, "chat-several-partly.png") });
+    check("no page threw an error", !errors.length, errors);
+    await ctx.close();
+  }
+
+  // A quick reschedule inside the week (Dec 22): made straight away, with Undo instead of Confirm. Invented examples only.
+  console.log("a quick reschedule made straight away");
+  {
+    const text = "Moved “Tempo” from Tuesday 8 Dec to Thursday 10 Dec\nMoved “Easy 8 km” from Thursday 10 Dec to Tuesday 8 Dec";
+    const made = (n, more) => ["made", { id: n + 3, tool: "change_several", text, direct: true, ...more }];
+    const { ctx, page, seen, errors } = await open(browser, { chat: true, reply: (n) => n === 20
+      ? [["start", { user_id: n + 1, id: n + 2 }], made(n, { status: "running" })]
+      : [["start", { user_id: n + 1, id: n + 2 }], made(n, { status: "running" }), made(n, { status: "done", undo: true }), ["delta", { text: "Swapped." }], ["done", { id: n + 2, status: "done" }]] });
+    let plans = 0;
+    page.on("request", (r) => { if (new URL(r.url()).pathname === "/app/api/plan") plans += 1; });
+    let refuse = true;
+    await ctx.route("**/app/api/chat/action", (r) => {
+      const b = JSON.parse(r.request().postData());
+      seen.actions.push(b);
+      if (refuse) return r.fulfill({ status: 502, json: { error: "Garmin didn't take that. Try Undo again.", status: "done", undo: true } });
+      return r.fulfill({ json: { id: b.id, status: "declined", undone: true, undo: false, partial: false, message: "Undone. Your plan is back as it was.", refresh: true } });
+    });
+    await page.goto("http://localhost/app/#/plan");
+    await page.waitForTimeout(1000);
+    await page.click('#tabs a[href="#/chat"]');
+    await page.waitForSelector("#chat-input");
+    const before = plans;
+    await page.fill("#chat-input", "Swap Tuesday and Thursday");
+    await page.press("#chat-input", "Enter");
+    await page.waitForSelector("[data-act=undo]");
+    check("the app says it can show a change already made", seen.sends[0].direct === true);
+    check("one card, made, with Undo and no Confirm", (await page.$$(".chat-action")).length === 1 && (await page.$("[data-act=confirm]")) === null
+      && (await page.textContent(".chat-action .kicker")).trim() === "Change made" && (await page.innerText(".chat-action-text")).split("\n").length === 2, await page.innerText("#chat-log"));
+    check("Undo is big enough to tap", (await page.$eval("[data-act=undo]", (b) => b.getBoundingClientRect().height)) >= 44);
+    await page.waitForTimeout(300);
+    check("the plan is asked for again", plans > before, plans);
+    await page.screenshot({ path: path.join(SHOTS, "chat-made.png") });
+    await page.click("[data-act=undo]");
+    await page.waitForTimeout(400);
+    check("a refused Undo says why and stays", (await page.textContent("#toast")).startsWith("Garmin didn't take that") && (await page.$("[data-act=undo]")) !== null, await page.textContent("#toast"));
+    refuse = false;
+    await page.click("[data-act=undo]");
+    await page.waitForTimeout(400);
+    check("Undo sends that change's id", seen.actions[1].id === 13 && seen.actions[1].decision === "undo", JSON.stringify(seen.actions));
+    check("the card says Undone, the button is gone, and what happened follows", (await page.textContent(".chat-action .kicker")).trim() === "Undone"
+      && (await page.$("[data-act=undo]")) === null && (await page.textContent("#chat-log")).includes("back as it was"));
+    await page.screenshot({ path: path.join(SHOTS, "chat-undone.png") });
+
+    // The stream ends while a change is still being made: the thread is asked how it ended.
+    await ctx.route("**/app/api/chat", (r) => r.fulfill({ json: { messages: [{ id: 23, role: "action", tool: "change_several", text, status: "done", direct: true, undo: true }], starters: [] } }));
+    await page.fill("#chat-input", "Swap them again");
+    await page.press("#chat-input", "Enter");
+    await page.waitForSelector("[data-act=undo]", { timeout: 9000 }).catch(() => {});
+    check("a cut-off stream still ends with how the change went", (await page.$$("[data-act=undo]")).length === 1, await page.innerText("#chat-log"));
+    check("no page threw an error", !errors.length, errors);
+    await ctx.close();
+  }
+
+  // One running conversation (Dec 26): it opens on the last message with the days before above it, and nothing
+  // on the screen starts another or clears it.
+  console.log("one conversation: opens at the end, with no way to start another or clear it");
+  {
+    const day = 86400, start = Math.floor(Date.now() / 1000) - 4 * day;
+    const history = Array.from({ length: 40 }, (_, i) => ({ id: i + 1, role: i % 2 ? "assistant" : "user", status: i % 2 ? "done" : "sent",
+      text: `Message ${i + 1}. An invented line long enough to wrap on a phone, so the thread is taller than the screen.`, at: start + Math.floor(i / 10) * day + i }));
+    const { ctx, page, errors } = await open(browser, { chat: true, history });
+    await page.goto("http://localhost/app/#/plan");
+    await page.waitForTimeout(1000);
+    await page.click("#tabs a[href='#/chat']");
+    await page.waitForTimeout(700);
+    check("every day is there, none folded away", (await page.$$("#chat-log .msg")).length === 40 && (await page.$$(".chat-day")).length === 4, await page.$$eval(".chat-day", (d) => d.map((x) => x.textContent)));
+    const seenLast = () => page.evaluate(() => { const b = [...document.querySelectorAll("#chat-log .msg")].pop().getBoundingClientRect(); return b.top < innerHeight && b.bottom > 0; });
+    check("it opens on the latest message", await seenLast());
+    await page.screenshot({ path: path.join(SHOTS, "chat-one-thread.png") });
+    check("nothing clears it or starts another", !/clear|new conversation/i.test(await page.textContent(".chat-wrap")) && (await page.$$(".section-head button")).length === 0);
     check("no page threw an error", !errors.length, errors);
     await ctx.close();
   }
@@ -396,13 +505,13 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
       ["monthly", "£4.99/month", PRO_LINKS.monthly], ["yearly", "£49/year · 2 months free", PRO_LINKS.yearly]]), JSON.stringify(buttons));
     check("the typed message stays in the composer", (await page.inputValue("#chat-input")) === "Move my long run to Sunday please", await page.inputValue("#chat-input"));
     check("and isn't drawn as sent", !(await page.textContent("#chat-log")).includes("Move my long run to Sunday please"));
-    check("pro_paywall_viewed is counted from Coach", seen.events.some((e) => e.name === "pro_paywall_viewed" && e.properties.source === "coach"), JSON.stringify(seen.events));
+    check("pro_paywall_viewed is counted from Coach", seen.events.some((e) => e.name === "pro_paywall_viewed" && e.properties.feature === "coach"), JSON.stringify(seen.events));
     await page.screenshot({ path: path.join(PRO_SHOTS, "coach-pro-card.png") });
     await page.evaluate(() => document.querySelectorAll("[data-pro-plan]").forEach((a) => a.addEventListener("click", (e) => e.preventDefault())));
     await page.click("[data-pro-plan=yearly]");
     await page.waitForTimeout(300);
     check("a checkout button says its plan and where", seen.events.some((e) => e.name === "pro_checkout_started"
-      && e.properties.plan === "yearly" && e.properties.source === "coach"), JSON.stringify(seen.events));
+      && e.properties.plan === "yearly" && e.properties.feature === "coach"), JSON.stringify(seen.events));
     check("no page threw an error", !errors.length, errors);
     await ctx.close();
   }
@@ -458,7 +567,7 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
         && !said.join(" ").includes("watch"), JSON.stringify(said));
       check("the sheet has no earlier-conversations line and no free-elsewhere line",
         !(await page.$(".sheet .pro-quiet")) && !(await page.textContent(".sheet")).includes("stays free"));
-      check("and counts it from You", seen.events.some((e) => e.name === "pro_paywall_viewed" && e.properties.source === "you"), JSON.stringify(seen.events));
+      check("and counts it from You", seen.events.some((e) => e.name === "pro_paywall_viewed" && e.properties.feature === "you"), JSON.stringify(seen.events));
       await page.screenshot({ path: path.join(PRO_SHOTS, "you-free-sheet.png") });
     }
     check("no page threw an error", !errors.length, errors);

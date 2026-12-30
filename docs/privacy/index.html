@@ -304,7 +304,7 @@
       The other sends you to Garmin&rsquo;s own sign-in page, and Daash never
       sees the password. Here is what each one keeps, and how to delete it.
     </p>
-    <p class="stamp">Last updated 18 November 2026</p>
+    <p class="stamp">Last updated 30 December 2026</p>
 
     <dl class="facts">
       <div><dt>Password</dt><dd>Never stored, anywhere</dd></div>
@@ -415,16 +415,43 @@
         Coach, kept for 90 days and then deleted, and deleted at once if you delete
         your account. They are not sent to PostHog.</span>
       </li>
+      <li>
+        <span><strong>If you open Goal confidence in the Daash app</strong>: one
+        estimate a week for your goal race (the time and its range, the
+        readiness score, your goal, and the race&rsquo;s date and distance), for up to
+        26 weeks, so it can show how the estimate moves. And, for up to four of
+        your own earlier races over the same distance, a short summary of the
+        training before each: its date, distance and finish time, the average and biggest
+        week, the longest run and how many weeks you ran. They are worked out
+        from your training, kept encrypted, used only for your own
+        estimate, and deleted with your account.</span>
+      </li>
+      <li>
+        <span><strong>If you answer &ldquo;Does this estimate feel right?&rdquo;</strong>:
+        your answer, your reason if you write one, the day, and the estimate it was
+        about. They are read by me to improve how estimates are worked
+        out, kept encrypted, never sent to PostHog, and deleted with your
+        account. Only your last 12 answers are kept.</span>
+      </li>
+      <li>
+        <span><strong>Your planned sessions once their day has passed</strong>: each
+        one&rsquo;s date, name, plan code, sport, phase, whether it was easy or hard, and its
+        planned distance and time, for up to 26 weeks. It means your past weeks still show
+        what was planned if a workout is later deleted from Garmin. It says nothing about
+        what you ran, is kept encrypted, never sent to PostHog, and deleted with your
+        account.</span>
+      </li>
     </ul>
     <div class="stack">
       <p class="small">
-        Nothing from Garmin is stored for a password connection: no activities,
+        Beyond the Goal confidence figures and past planned sessions above, nothing from Garmin is
+        stored for a password connection: no activities,
         no heart rate, no sleep, no location. Each question fetches from Garmin
         fresh and the answer is gone when the request ends. The one exception
         is speed: your scheduled workouts and workout list are held in memory
         for up to ten minutes, so a chat about your plan doesn&rsquo;t refetch
         them every turn, and are dropped whenever a change is made through
-        Daash. Nothing of that is written to disk, so there is no copy of that
+        Daash. Nothing of that is written to disk, so there is no copy of your
         training history on this server to leak, subpoena or lose. A connection
         made on Garmin&rsquo;s own page does keep summaries, described below.
         Joining a Daash crew keeps the days and distances described below.
@@ -610,9 +637,9 @@
         you if you connect again, for a Monday email on your training week (your
         last week, the week ahead and a link to ask Daash about it), for one
         email when your first activity arrives from Garmin, for one on how to
-        finish if your app doesn&rsquo;t finish connecting after you approve, for up to four short
-        welcome emails in your first weeks (the first within the hour, the last about three weeks in,
-        each only if it&rsquo;s relevant to how you&rsquo;ve used Daash), and for the
+        finish if your app doesn&rsquo;t finish connecting after you approve, for one short
+        welcome email about an hour after you connect (not if you already use the Daash app, and
+        for a while a few people picked at random don&rsquo;t get it, so Daash can see whether it helps), and for the
         odd update email. Any of them stops with one click. If the address already has a Daash account, Daash
         emails it a 6-digit code first, so nobody can join someone else&rsquo;s
         account by typing their address. The code is kept only as a scrambled
@@ -685,7 +712,11 @@
         whether it then drew (the app it drew in, how long it took, and any
         error the card hit, never what it showed; a card that opened, or was still waiting for its
         answer, is counted with no one&rsquo;s name or address on it), when a Monday, first-activity, welcome or finish-connecting email was sent and when its link to ask
-        Daash was clicked (which app and which week, nothing else), how many
+        Daash was clicked (which app and which week, nothing else), whether you were picked to get the
+        welcome email or not, with your language and AI app, or why it wasn&rsquo;t sent, once a week
+        what kinds of run your plan has in the next two weeks (such as easy or
+        threshold, and how many of each, never a name, a date or a distance),
+        which of those kinds a planned run was when you open it, how many
         past activities were added from a CSV (with no one&rsquo;s name on it), when someone
         unsubscribed from update emails, and when
         a connection could not be renewed, by Claude or by Garmin, so it would

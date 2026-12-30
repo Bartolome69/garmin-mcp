@@ -9,6 +9,7 @@ import os
 import sqlite3
 import sys
 import tempfile
+import threading
 import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -279,8 +280,7 @@ now = int(datetime.now(timezone.utc).timestamp())
 cache.put("p", "sleep", "old", {"x": 1}, 10, now=now - 100)
 cache.put("p", "activity_splits", "unread", {"x": 1}, None, now=now - 40 * 86400)
 cache.put("p", "activity_splits", "read", {"x": 1}, None, now=now - 2 * 86400)
-cache._pruned[0] = 0
-cache._maybe_prune(now)
+cache.prune(now)
 left = {k for (k,) in sqlite3.connect(os.environ["GARMIN_MCP_DB"]).execute(
     "SELECT key FROM garmin_cache WHERE user_id = 'p'")}
 check("expired entries and long-unread kept ones go; recent ones stay", left == {"read"}, str(left))
@@ -290,8 +290,7 @@ now = int(datetime.now(timezone.utc).timestamp())
 cache.put("q", "activity_recording", "stale", {"x": 1}, None, now=now - 10 * 86400)
 cache.put("q", "activity_recording", "fresh", {"x": 1}, None, now=now - 3 * 86400)
 cache.put("q", "activity_splits", "ten-days", {"x": 1}, None, now=now - 10 * 86400)
-cache._pruned[0] = 0
-cache._maybe_prune(now)
+cache.prune(now)
 left = {k for (k,) in sqlite3.connect(os.environ["GARMIN_MCP_DB"]).execute("SELECT key FROM garmin_cache WHERE user_id = 'q'")}
 check("a recording unread for a week goes; other kinds keep their 30 days", left == {"fresh", "ten-days"}, str(left))
 cache.clear()
@@ -306,6 +305,39 @@ check("over the cap, the entries read longest ago go first, to 90% of it",
       dropped > 0 and after <= size // 2 * 0.9 + 1 and "k9" in kept and "k0" not in kept, f"{dropped} {after} {kept}")
 with cache._conn() as conn:
     check("under the cap nothing goes", cache._trim_to_cap(conn, cap=10**9) == 0)
+
+print("\nthe tidy goes in small steps, and nobody waits for it (Dec 28)")
+cache.clear()
+now = int(datetime.now(timezone.utc).timestamp())
+for i in range(95):
+    cache.put("s", "activity_splits", f"old{i}", {"n": i}, 10, now=now - 100)
+cache.put("s", "activity_splits", "kept", {"n": 1}, None, now=now)
+writes: list[str] = []
+conn = cache._conn()
+conn.set_trace_callback(lambda q: writes.append(q.split()[0]) if q.split()[0] in ("BEGIN", "DELETE", "COMMIT") else None)
+dropped = cache.prune(now)
+conn.set_trace_callback(None)
+steps = -(-95 // cache.PRUNE_BATCH)
+check("each step is its own short transaction", dropped == 95 and writes == ["BEGIN", "DELETE", "COMMIT"] * steps, f"{dropped} {writes}")
+
+cache.put("s", "activity_splits", "again", {"n": 1}, 10, now=now - 100)
+found = [r for (r,) in conn.execute("SELECT rowid FROM garmin_cache WHERE key = 'again'")]
+with conn:
+    conn.execute("UPDATE garmin_cache SET expires_at = ? WHERE key = 'again'", (now + 600,))
+check("an entry kept again after it was found stays",
+      cache._drop(conn, found, "expires_at <= ?", (now,)) == 0 and cache.get("s", "activity_splits", "again")[0])
+
+real, ran, go = cache.prune, threading.Event(), threading.Event()
+cache.prune = lambda at: (go.wait(5), ran.set())
+cache._pruned[0] = 0
+began = time.monotonic()
+cache.put("s", "activity_splits", "new", {"n": 1}, 600)
+cache.put("s", "activity_splits", "newer", {"n": 1}, 600)
+quick = time.monotonic() - began
+started = sum(t.name == "garmin-prune" for t in threading.enumerate())
+go.set()
+check("the answer being kept doesn't wait for it, and only one runs", quick < 2 and started == 1 and ran.wait(5), f"{quick:.2f}s {started}")
+cache.prune = real
 
 print("\na run just synced, or a pull")
 cache.clear()
