@@ -54,7 +54,7 @@ from starlette.responses import JSONResponse, Response
 
 from . import app as app_mod
 from . import gate as gate_mod
-from . import calibrated, clock, coach_memory, language, metrics, plan_builder, race_result, recovery, store, stream, swimming, training_plan, units
+from . import calibrated, clock, coach_memory, language, metrics, plan_builder, plan_history, race_result, recovery, store, stream, swimming, training_plan, units
 from . import run_detail as run_detail_mod
 from . import server as server_mod
 from . import share as share_mod
@@ -546,17 +546,21 @@ class Plan:
                         minutes=s.get("minutes"), id=s["id"]) for s in self.sessions if s["type"] != "rest"]
 
     def week_number(self, monday: date) -> int | None:
-        return self.frame.number(monday) if self.frame else None
+        """A week's number in its own block: the one running now, or the one that follows it."""
+        block = self.frame.holding(monday) if self.frame else None
+        return block.number(monday) if block else None
 
     def total_weeks(self) -> int | None:
         return self.frame.total if self.frame else None
 
     def phase_of(self, monday: date) -> str | None:
-        return self.frame.phase_of(monday) if self.frame else None
+        block = self.frame.holding(monday) if self.frame else None
+        return block.phase_of(monday) if block else None
 
     def numbers(self) -> dict[date, int]:
         """Every Monday of the plan with its number, not only those holding a session."""
-        return self.frame.numbers() if self.frame else {}
+        following = self.frame.following if self.frame else None
+        return {**(following.numbers() if following else {}), **self.frame.numbers()} if self.frame else {}
 
 
 def _without_calendar(garmin: Any) -> Any:
@@ -1693,7 +1697,7 @@ def _goal_km(plan: Plan) -> tuple[float, str | None, str | None] | None:
     # The race the whole plan builds to, never simply the first race listed: the races come by date, so a
     # half-marathon check early in a marathon block would otherwise lend the marathon its distance and target.
     races = [r for r in plan.garmin.get("races") or [] if isinstance(r, Mapping) and r.get("tier") != training_plan.EVENT_TIER]
-    goal = (plan.season or {}).get("goal") or plan_frame._goal_race(plan.garmin) or {}
+    goal = plan_frame.season_goal(plan.season) or plan_frame._goal_race(plan.garmin) or {}
     race = next((r for r in races if r.get("tier") == "goal"), None)
     if race is None and goal.get("date"):
         race = next((r for r in races if _near_day(r.get("date"), goal["date"])), None)
@@ -1803,7 +1807,7 @@ def _goal_date_fields(event: Mapping[str, Any], after: Mapping[str, Any] | None)
 def after_line(after: Mapping[str, Any]) -> str:
     """"Wedding day is 3 weeks after this plan ends": a goal past the plan's last week, said as such."""
     name = str(after.get("name") or ("Your goal date" if after.get("kind") == "event" else "Your race")).strip()
-    return f"{name} is {after['weeks']} weeks after this plan ends."
+    return f"{name} is {after['weeks']} week{'s' if after['weeks'] != 1 else ''} after this plan ends."
 
 
 def _block(plan: Plan, today: date, summary: Mapping[str, Any] | None) -> dict[str, Any] | None:
@@ -2129,10 +2133,16 @@ def _scan(today: date) -> tuple[date, date]:
     return _monday(today - SCAN_WEEKS_BACK), today + server_mod.PLAN_SCAN_AHEAD
 
 
+def _between_blocks(plan: Plan, monday: date) -> bool:
+    """A week after one block ends and before the next starts: part of what is planned, with what is on it."""
+    following = plan.frame.following if plan.frame else None
+    return bool(following) and plan.frame.start <= monday < following.start
+
+
 def _week_status(plan: Plan, monday: date, today: date) -> str:
     """"outside_plan": a plan exists and the week is before its week 1 or after its race week. "not_read": the
     week lies outside what Daash reads of the calendar and the stored plan holds nothing for it. Otherwise "ok"."""
-    if plan.frame and plan.frame.number(monday) is None:
+    if plan.frame and plan.week_number(monday) is None and not _between_blocks(plan, monday):
         return "outside_plan"
     sunday = monday + timedelta(days=6)
     if any(monday <= s["date"] <= sunday and s["type"] != "rest" for s in plan.sessions):
@@ -2444,10 +2454,13 @@ async def _schedule(op_id: str, workout_id: Any, day: str, person: str) -> Any:
     return scheduled.get("schedule_id")
 
 
-async def _unschedule(schedule_id: Any) -> None:
+async def _unschedule(schedule_id: Any, on: date | None = None) -> None:
+    """Off its day. `on`: the day of a session of the plan, so a past one isn't put back from the plan's history."""
     gone = await server_mod.unschedule_workout(schedule_id=schedule_id)
     if isinstance(gone, dict) and gone.get("error") and "not found" not in str(gone["error"]).lower():
         raise _write_failed(gone)
+    if on:
+        await plan_history.let_go(schedule_id, on.isoformat(), clock.today())
 
 
 def _easy_steps(after: Mapping[str, Any], pace: tuple[int, int] | None) -> list[dict[str, Any]]:
@@ -2565,7 +2578,7 @@ async def _carry_out(person: str, op_id: str, kind: str, sid: str, day: str, wor
             _drop_stored(person, stored, sid)
             return {"synced": False}, None, None
         if s.get("schedule_id"):
-            await _unschedule(s["schedule_id"])
+            await _unschedule(s["schedule_id"], s["date"])
         return {"synced": False}, s.get("workout_id"), s.get("schedule_id")
 
     label = (s or {}).get("label")
@@ -2635,7 +2648,7 @@ async def _carry_out(person: str, op_id: str, kind: str, sid: str, day: str, wor
         if after.get("distanceKm") is not None and not after.get("distanceKm"):
             # Nothing left of it that day: taken off, nothing made in its place.
             if s["source"] == "garmin" and s.get("schedule_id"):
-                await _unschedule(s["schedule_id"])
+                await _unschedule(s["schedule_id"], s["date"])
             elif s["source"] == "stored":
                 _drop_stored(person, stored, sid)
             return {"synced": False}, s.get("workout_id"), s.get("schedule_id")
@@ -2655,7 +2668,7 @@ async def _old_off(person: str, stored: Mapping[str, Any] | None, s: Mapping[str
         _drop_stored(person, stored, s["id"])
     elif s.get("schedule_id"):
         try:
-            await _unschedule(s["schedule_id"])
+            await _unschedule(s["schedule_id"], s["date"])
         except Refused as exc:
             # Garmin won't take the old one off: take the new one back off too, so the
             # calendar is as it was rather than holding both.
@@ -3111,7 +3124,7 @@ async def _you_goal(today: date) -> dict[str, Any] | None:
     if plan.leading == "stored":
         goal = plan.lead.get("goal") or {}
     else:
-        goal = (plan.season or {}).get("goal") or {}
+        goal = plan_frame.season_goal(plan.season) or {}
     day = plan_frame.race_day(goal.get("date"))
     if not day or day < today:
         return None

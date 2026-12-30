@@ -1383,8 +1383,11 @@ def progress_checks(client: TestClient, auth: dict) -> None:
           r.status_code == 200 and {k: v for k, v in found["plan"].items() if k not in ("progress", "sourceName")} == {k: v for k, v in plan.items() if k != "sourceName"}
           and found["runs"] == runs and found["sourceName"] == "Garmin", r.text[:300])
     extras = found["plan"]["progress"]
-    check("the demo runner has long runs against the plan and records", extras.get("records") and extras["fitness"]["long"]["byDate"] is False,
-          json.dumps(extras)[:300])
+    # By date: the checks above put a new three-week plan in place of the demo's, and it has only begun. It is
+    # counted from its own week 1, not from the start of the plan it replaced (Dec 30).
+    check("the demo runner has long runs and records", extras.get("records") and extras["fitness"]["long"]["byDate"] is True
+          and plan["plan"]["currentWeek"] <= 1,
+          json.dumps({"records": extras.get("records"), "long": extras["fitness"]["long"]})[:900])
     web = client.get("/app/api/progress", headers=auth)
     check("the web app's address gives the same answer", web.status_code == 200 and web.json() == found, web.text[:200])
     SENT.clear()

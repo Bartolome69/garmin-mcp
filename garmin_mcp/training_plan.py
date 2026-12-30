@@ -6,21 +6,21 @@ This makes the block itself the unit: create_plan builds and schedules every
 session in one go, and get_plan reads it back week by week with each session
 marked done, missed or still to come.
 
-Nothing is stored on the server. A plan lives where the sessions live, on the
-Garmin calendar, and its membership is written into each workout's name as a
-short code after a middle dot, "Threshold 5x1k · HM". That keeps the hosted
-server holding what the privacy page says it holds, one token per person and
-nothing else, and it means a plan made on a laptop is the same plan on the
-hosted connector. The code is also what shows on the watch, so it is short
+A plan lives where the sessions live, on the Garmin calendar, and its
+membership is written into each workout's name as a short code after a middle
+dot, "Threshold 5x1k · HM". So a plan made on a laptop is the same plan on the
+hosted connector. The server keeps only what its past days were planned as
+(plan_history.py). The code is also what shows on the watch, so it is short
 and readable rather than an id.
 """
 
 from __future__ import annotations
 
+import itertools
 import re
 from collections import defaultdict
 from datetime import date, timedelta
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, Callable, Iterable, Mapping, Sequence
 
 from . import units
 from .cycling import is_ride
@@ -168,6 +168,11 @@ def block_from_description(text: str | None) -> dict[str, str]:
         return {}
     name, _, method = line.partition(" \u00b7 ")
     return drop_empty({"name": name.strip() or None, "method": method.strip() or None})
+
+
+def has_plan_lines(text: str | None) -> bool:
+    """Whether a workout's note carries its block's own lines (its goal, name, method or phase)."""
+    return any(re.match(r"(?:Plan \w{2,8}|Block|Phases?|Milestones):", line.strip()) for line in (text or "").splitlines())
 
 
 def phase_from_description(text: str | None) -> str | None:
@@ -1020,6 +1025,33 @@ def weekly_run_km(activities: Iterable[Mapping[str, Any]], monday: date, weeks: 
     ]
 
 
+def _block_reader() -> Callable[[Mapping[str, Any]], str | None]:
+    """Each week's plan code in turn; a week with none (a rest week) stays in the block before it."""
+    last: list[str | None] = [None]
+
+    def read(week: Mapping[str, Any]) -> str | None:
+        last[0] = week.get("block") or last[0]
+        return last[0]
+    return read
+
+
+def _name_blocks(weeks: Mapping[int, dict[str, Any]], items: Iterable[Mapping[str, Any]]) -> None:
+    """Which block each week is in, when the calendar holds more than one: the plan code most of its
+    sessions carry, the earlier block's in the week one hands over to the next."""
+    blocks = plans_in(items)
+    if len(blocks) < 2:
+        return
+    order = sorted(blocks, key=lambda c: min(str(i.get("date")) for i in blocks[c]))
+    held: dict[str, list[str]] = defaultdict(list)
+    for code in order:
+        for item in blocks[code]:
+            held[monday_of(_day(item["date"])).isoformat()].append(code)
+    for week in weeks.values():
+        codes = held.get(week["starts"])
+        if codes:
+            week["block"] = max(dict.fromkeys(codes), key=codes.count)
+
+
 def phase_spans(weeks: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]] | None:
     """Phases as the chart bands them: each phase with the first and last week it covers.
 
@@ -1029,6 +1061,11 @@ def phase_spans(weeks: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]] | No
     it is left out rather than carried on: Build ran to race day over a
     Peak and Taper still to read (Oct 30).
     """
+    # Two blocks on one calendar (summarise's "block"): each is banded on its own, so the next one never
+    # opens in the phase the last one ended on, and may start again from Base (Dec 30).
+    blocks = [list(g) for _, g in itertools.groupby(weeks, key=_block_reader())]
+    if len(blocks) > 1:
+        return [span for part in blocks for span in phase_spans([{**w, "block": None} for w in part]) or []] or None
     labels: list[str | None] = []
     unknown: list[bool] = []
     for week in weeks:
@@ -1742,25 +1779,30 @@ def summarise(
         raise PlanError(f"No sessions found for plan {code}.")
     first, last = _day(sessions[0]["date"]), _day(sessions[-1]["date"])
 
+    def size(item: Mapping[str, Any], kept: str, read: Mapping[Any, float]) -> float | None:
+        """A session's planned size: as it was planned for a day gone by (plan_history), else its workout's."""
+        return item[kept] if item.get(kept) is not None else read.get(item.get("workoutId"))
+
     planned = [
         Planned(
             day=_day(i["date"]),
             name=str(i.get("id")),  # the schedule id, so each verdict maps back to its row
             sport=category(i.get("sportTypeKey") or "running"),
-            seconds=float(planned_seconds.get(i.get("workoutId"), 0.0)),
-            metres=float(planned_metres.get(i.get("workoutId"), 0.0)),
+            seconds=float(size(i, "plannedSeconds", planned_seconds) or 0.0),
+            metres=float(size(i, "plannedMetres", planned_metres) or 0.0),
             no_size=(i.get("workoutId") in planned_seconds
                      and not planned_seconds.get(i.get("workoutId"))
                      and not planned_metres.get(i.get("workoutId"))),
             workout_id=i.get("workoutId"),
             title=strip_tag(i.get("title") or i.get("workoutName") or ""),
-            hard=(efforts.get(i.get("workoutId")) in ("threshold", "intervals")
-                  if i.get("workoutId") in efforts else None),
+            hard=((i.get("plannedEffort") or efforts.get(i.get("workoutId"))) in ("threshold", "intervals")
+                  if i.get("plannedEffort") or i.get("workoutId") in efforts else None),
             fixed_day=bool(matching) and (
                 is_fixed_day(i.get("title") or i.get("workoutName"))
                 or str(i.get("id")) in set(map(str, (matching or {}).get("fixed") or ()))),
             race=session_type(strip_tag(i.get("title") or i.get("workoutName") or ""),
-                              i.get("sportTypeKey") or "running", efforts.get(i.get("workoutId"))) == "race",
+                              i.get("sportTypeKey") or "running",
+                              i.get("plannedEffort") or efforts.get(i.get("workoutId"))) == "race",
         )
         for i in sessions
     ]
@@ -1817,6 +1859,8 @@ def summarise(
         wid = item.get("workoutId")
         sport_key = item.get("sportTypeKey") or "running"
         shape = shapes.get(wid)
+        effort = item.get("plannedEffort") or efforts.get(wid)
+        metres, seconds = size(item, "plannedMetres", planned_metres), size(item, "plannedSeconds", planned_seconds)
         name = title
         done_activity = by_activity.get(hit.get("activity_id")) if hit else None
         moving = float((done_activity or {}).get("movingDuration") or (done_activity or {}).get("duration") or 0)
@@ -1825,10 +1869,10 @@ def summarise(
                 "date": day.isoformat(),
                 "day": day.strftime("%a"),
                 "name": name,
-                "type": session_type(name, sport_key, efforts.get(wid)),
+                "type": session_type(name, sport_key, effort),
                 "sport": "ride" if is_ride(sport_key) else category(sport_key),
                 "kind": activity_kind(sport_key),
-                "phase": phases.get(wid),
+                "phase": item.get("plannedPhase") or phases.get(wid),
                 "shape": list(shape) if shape else None,
                 "status": status,
                 "optional": optional or None,
@@ -1846,12 +1890,14 @@ def summarise(
                 "actual": duration(hit.get("actual_seconds")) if hit else None,
                 "workout_id": item.get("workoutId"),
                 "schedule_id": schedule_id,
+                # Deleted from Garmin since its day: there's nothing left there to move or open.
+                "off_calendar": True if item.get("history") else None,
                 # Distance only means something for a run, or a ride in a
                 # ride plan: a timed strength session converted at running
                 # pace would add phantom km.
                 "planned_km": (
-                    round(planned_metres[item.get("workoutId")] / 1000, 1)
-                    if weekly_km and planned_metres.get(item.get("workoutId"))
+                    round(metres / 1000, 1)
+                    if weekly_km and metres
                     and (category(sport_key) == "run" or focus == "ride" and is_ride(sport_key))
                     else None
                 ),
@@ -1862,7 +1908,7 @@ def summarise(
                 ),
                 # Every session's planned time, read from its workout: what
                 # a triathlon is measured in, and a gym session's size.
-                "planned_min": round(planned_seconds[wid] / 60) if planned_seconds.get(wid) else None,
+                "planned_min": round(seconds / 60) if seconds else None,
                 "_done_seconds": hit.get("actual_seconds") if focus == "time" and hit else None,
                 **(_match_fields(hit, str(schedule_id), fixed_ids, followups, item) if matching else {}),
             }
@@ -1881,6 +1927,7 @@ def summarise(
         weeks.setdefault(number, {"week": number, "starts": monday.isoformat(), "sessions": []})
         monday += timedelta(weeks=1)
     weeks = dict(sorted(weeks.items()))
+    _name_blocks(weeks, sessions)
 
     if matching:
         for week in weeks.values():

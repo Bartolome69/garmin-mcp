@@ -77,6 +77,8 @@ export type Answers = {
   amount: Amount; injury: Injury; style: Style;
   /** Why a race was just made a fun run. */
   note: string;
+  /** The race just taken out, with the races as they were, to put back until the races next change. */
+  removed?: { race: Race; races: Race[]; open: boolean; goal_time: string | null } | null;
   /** The furthest step seen. */
   reached: number;
 };
@@ -142,7 +144,7 @@ export const byDate = (races: Race[]): Race[] => [...races].sort((x, y) => x.dat
  * raced as a B, and races the plan can't reach are left out.
  */
 export function sendable(a: Answers, i: Inputs) {
-  const { races, open, note: _note, reached: _reached, ...rest } = a;
+  const { races, open, note: _note, reached: _reached, removed: _removed, ...rest } = a;
   return { ...rest, races: races.filter((r) => !outside(r, i)).map((r) => ({ name: r.name, date: r.date, km: r.km, tier: open && r.tier === 'A' ? 'B' as const : r.tier })) };
 }
 
@@ -172,7 +174,7 @@ export function settle(a: Answers, i: Inputs, changed: string | null): Answers {
 /** A race marked A, B or C by the runner. */
 export function setTier(a: Answers, i: Inputs, id: string, tier: Tier): Answers {
   const races = a.races.map((r) => (r.id === id ? { ...r, tier, demoted: false } : r));
-  return settle({ ...a, races, open: tier === 'A' ? false : a.open }, i, id);
+  return settle({ ...a, races, removed: null, open: tier === 'A' ? false : a.open }, i, id);
 }
 
 /** Two A races can't both be peaked for: the pair, and the weeks between them. */
@@ -187,16 +189,40 @@ export function addRace(a: Answers, i: Inputs, r: { id: string; name: string; da
   const first = r.km >= 10 && !a.races.some((x) => x.tier === 'A');
   const race: Race = { id: r.id, name: r.name, date: r.date, km: r.km, tier: first ? 'A' : r.km >= 10 ? 'B' : 'C',
     meta: `${r.dist === 'ultra' ? `Ultra · ${r.km} km` : DISTS.find((d) => d.key === r.dist)!.label} · added` };
-  return settle({ ...a, races: [...a.races, race], open: first ? false : a.open }, i, r.id);
+  return settle({ ...a, races: [...a.races, race], removed: null, open: first ? false : a.open }, i, r.id);
+}
+
+/** A race out of this plan. One on the calendar stays there. With no A race left, there is no race in mind. */
+export function removeRace(a: Answers, i: Inputs, id: string): Answers {
+  const race = a.races.find((r) => r.id === id);
+  if (!race) return a;
+  const goal = goalRace(a, i)?.id === id;
+  // A race made a fun run for sitting too close to another is weighed again without this one.
+  const races = a.races.filter((r) => r.id !== id).map((r) => (r.demoted ? { ...r, tier: 'B' as const, demoted: false } : r));
+  return settle({ ...a, races, removed: { race, races: a.races, open: a.open, goal_time: goal ? a.goal_time : null },
+    goal_time: goal ? null : a.goal_time, open: a.open || !races.some((r) => r.tier === 'A') }, i, null);
+}
+
+/** The race just taken out, back as it was. */
+export function restoreRace(a: Answers, i: Inputs): Answers {
+  const was = a.removed;
+  return was ? settle({ ...a, races: was.races, open: was.open, goal_time: a.goal_time ?? was.goal_time, removed: null }, i, null) : a;
+}
+
+/** The same race twice: the same name on the same day, however it was typed. */
+export function sameRace(x: Pick<Race, 'name' | 'date'>, y: Pick<Race, 'name' | 'date'>): boolean {
+  const plain = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+  return x.date === y.date && plain(x.name) === plain(y.name);
 }
 
 /** Why a typed race can't be added, or null when it can. */
-export function raceProblem(name: string, date: string | null, dist: RaceDist, km: number, i: Inputs): string | null {
+export function raceProblem(name: string, date: string | null, dist: RaceDist, km: number, i: Inputs, races: readonly Race[] = []): string | null {
   if (!name.trim() || !date) return 'Give the race a name and a date, like 14 Mar 2027.';
   const from = i.window?.from ?? i.today;
   if (date < from || (i.window && date > i.window.to)) {
     return i.window?.said ?? `Pick a date from ${shortDate(from)}${i.window ? ` to ${shortDate(i.window.to)}` : ''}: that’s as far as a plan can reach.`;
   }
+  if (races.some((r) => sameRace(r, { name, date }))) return `${name.trim()} is already in your races on that day.`;
   if (dist === 'ultra' && !(km >= 43 && km <= 250)) return isMiles() ? 'An ultra is 27 to 155 miles.' : 'An ultra is 43 to 250 km.';
   return null;
 }

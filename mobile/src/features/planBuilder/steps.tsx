@@ -3,12 +3,14 @@
 import { View } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 
+import { shortDate } from '../../domain/format';
 import { distance } from '../../domain/units';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Card';
 import { ListGroup, ListRow } from '../../ui/List';
 import { Segmented } from '../../ui/Segmented';
+import { IconButton } from '../../ui/IconButton';
 import { Text } from '../../ui/Text';
 import { TextLink } from '../../ui/TextLink';
 import { useUnits } from '../../ui/useUnits';
@@ -83,14 +85,15 @@ export function RunningStep({ a, i, onEdit }: Base & { onEdit: () => void }) {
 
 // -- 2. the races ------------------------------------------------------------------------------
 
-function RaceRow({ r, a, i, onTier }: Base & { r: Race; onTier: (id: string, t: Tier) => void }) {
+function RaceRow({ r, a, i, onTier, onRemove }: Base & { r: Race; onTier: (id: string, t: Tier) => void; onRemove: (id: string) => void }) {
   const out = outside(r, i);
   const m = dateMark(r.date);
   const sub = out === 'before' ? 'Before this block starts'
     : out === 'after' ? (onGarmin() ? 'Past Garmin’s 30-week calendar' : 'Past the 30 weeks a plan reaches') : r.demoted ? 'Now a fun run' : r.meta;
   return (
     <View testID={`build-race-${r.id}`} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 4, paddingHorizontal: 14, paddingVertical: 10 }}>
-      <View accessible accessibilityLabel={`${r.name}, ${m.day} ${m.month}, ${sub ?? ''}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flexGrow: 1, flexBasis: 160 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexGrow: 1, flexBasis: 220 }}>
+      <View accessible accessibilityLabel={`${r.name}, ${m.day} ${m.month}, ${sub ?? ''}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
         <View style={{ minWidth: 34, alignItems: 'center' }}>
           <Text variant="label" maxFontSizeMultiplier={1.4}>{m.month}</Text>
           <Text variant="t20" numeric tone={out ? 'muted' : 'text'} maxFontSizeMultiplier={1.4}>{m.day}</Text>
@@ -99,6 +102,8 @@ function RaceRow({ r, a, i, onTier }: Base & { r: Race; onTier: (id: string, t: 
           <Text variant="t15" weight="semibold" own tone={out ? 'muted' : 'text'}>{r.name}</Text>
           {sub ? <Text variant="t12" tone={r.demoted && !out ? 'warn' : 'muted'}>{sub}</Text> : null}
         </View>
+      </View>
+      <IconButton icon="close" label={`Remove ${r.name}, ${shortDate(r.date)}`} onPress={() => onRemove(r.id)} testID={`build-remove-${r.id}`} />
       </View>
       {out ? null : (
         <View accessibilityRole="radiogroup" style={{ flexDirection: 'row' }}>
@@ -113,8 +118,8 @@ function RaceRow({ r, a, i, onTier }: Base & { r: Race; onTier: (id: string, t: 
 
 const VERDICT_TONE: Record<Verdict['kind'], 'good' | 'over' | 'warn'> = { realistic: 'good', stretch: 'over', ambitious: 'warn' };
 
-export function RacesStep({ a, i, p, onTier, onAdd, onGoal, onNoRace }: Base & {
-  p: PlanAnswer; onTier: (id: string, t: Tier) => void; onAdd: () => void; onGoal: (time: string | null) => void; onNoRace: () => void;
+export function RacesStep({ a, i, p, onTier, onRemove, onRestore, onAdd, onGoal, onNoRace }: Base & {
+  p: PlanAnswer; onTier: (id: string, t: Tier) => void; onRemove: (id: string) => void; onRestore: () => void; onAdd: () => void; onGoal: (time: string | null) => void; onNoRace: () => void;
 }) {
   const races = byDate(a.races);
   const goal = goalRace(a, i);
@@ -123,11 +128,17 @@ export function RacesStep({ a, i, p, onTier, onAdd, onGoal, onNoRace }: Base & {
     <>
       {races.length ? (
         <View style={{ gap: 8 }}>
-          <ListGroup>{races.map((r) => <RaceRow key={r.id} r={r} a={a} i={i} onTier={onTier} />)}</ListGroup>
+          <ListGroup>{races.map((r) => <RaceRow key={r.id} r={r} a={a} i={i} onTier={onTier} onRemove={onRemove} />)}</ListGroup>
           <Text variant="t12" tone="muted">A: the goal. B: matters, gets a short taper. C: for fun, run through it.</Text>
         </View>
       ) : null}
       {i.window?.said ? <Text variant="t12" tone="muted">{i.window.said}</Text> : null}
+      {a.removed ? (
+        <View testID="build-race-removed" accessibilityLiveRegion="polite" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12 }}>
+          <Text variant="t12" tone="muted" own style={{ flexShrink: 1 }}>{`${a.removed.race.name} is out of this plan.${a.removed.race.key ? ` It stays on ${calendarName()}.` : ''}`}</Text>
+          <TextLink label="Put it back" chevron={false} onPress={onRestore} testID="build-race-restore" />
+        </View>
+      ) : null}
       {two ? (
         <Caution testID="build-two-goals" action={<Button label={`Make the ${two.early.name} a B race`} onPress={() => onTier(two.early.id, 'B')} />}>
           {`Two A races ${two.weeks} weeks apart is too close to peak for both. Make the ${two.early.name} a B race: it still gets a short taper.`}

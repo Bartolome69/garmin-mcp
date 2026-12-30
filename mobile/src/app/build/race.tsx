@@ -18,7 +18,7 @@ export default function BuildRace() {
   if (!b.answers || !b.inputs) return <LoadState what="your races" failure={null} error={null} onRetry={b.retry} testID="build-race-sheet" />;
   const { answers, inputs } = b;
   return (
-    <RaceSheet i={inputs} known={known}
+    <RaceSheet i={inputs} races={answers.races} known={known}
       onAdd={(r) => { b.did('add race', { dist: distWord(r.km) }); b.change(addRace(answers, inputs, { ...r, id: `u${Date.now()}` }), true); router.back(); }} />
   );
 }

@@ -879,7 +879,7 @@ def api_checks() -> None:
           not held.knows(("calendar", 1999, 1), 3600) and pulled.status_code == 200 and pulled.json().get("headline"))
     check("today counts down to the goal race, in the block after this one",
           today.get("headline", "").startswith("London Marathon in"), str(today.get("headline") or today.get("error")))
-    check("and numbers the week across the whole plan", today.get("kicker", "").endswith("WEEK 4 OF 28"), today.get("kicker"))
+    check("and numbers the week in the block running now", today.get("kicker", "").endswith("WEEK 4 OF 12"), today.get("kicker"))
     # The demo's sessions fall on fixed weekdays, so what's next depends on
     # the day the test runs (Nov 3: these checks only held on a Monday).
     on_today = any(d.get("today") and d.get("sessions") for d in today["week"]["days"])
@@ -1026,22 +1026,23 @@ def api_checks() -> None:
     check("and the raced part stands as tall as a hard rep, above the warm-up",
           all(g["h"] == 20 for g in race.get("segments") or [] if g["colour"] == "race")
           and all(g["h"] < 20 for g in race.get("segments") or [] if g["colour"] != "race"), str(race.get("segments"))[:160])
-    check("the block chart runs the whole plan to race day, both blocks", len(block.get("bars") or []) == 28,
+    # Dec 30: the block after this one has its own plan code, so it is a block of its own, not weeks 13 to 28.
+    check("the block chart is the block running now, to its race", len(block.get("bars") or []) == 12,
           str(len(block.get("bars") or [])))
-    check("its title counts to race day", block.get("title") == "28 weeks to race day", block.get("title"))
+    check("its title counts to race day", block.get("title") == "12 weeks to race day", block.get("title"))
     check("both blocks are named under it", len(block.get("blocks") or []) == 2)
     # Nov 6: Edit the plan took you to Today: its ask is the block's own.
     check("the block carries its own ask for Edit the plan", "claude.ai/new?q=" in (block.get("ask") or {}).get("claude", ""),
           str(block.get("ask"))[:120])
-    far = client.get(f"/app/api/plan?week={block['bars'][24]['starts']}", headers=auth).json()["week"]
+    ahead = date.fromisoformat(block["bars"][0]["starts"]) + timedelta(weeks=24)
+    far = client.get(f"/app/api/plan?week={ahead.isoformat()}", headers=auth).json()["week"]
     check("a week past the calendar's horizon has its sessions", any(d["sessions"] for d in far["days"]), far.get("title"))
-    check("and its number in the whole plan", far.get("title", "").startswith("Week 25"), far.get("title"))
+    check("and its number in the block after this one", far.get("title", "").startswith("Week 13"), far.get("title"))
     check("the block's verdict is plain", plain(block.get("verdict", "")) and block["verdict"].startswith("On track."),
           block.get("verdict"))
     check("the block's phases fill its weeks", sum(p["weeks"] for p in block["phases"]) == len(block["bars"]))
     shown = [b["n"] for b in block["bars"] if b.get("show_n")]
-    check("no two-figure week numbers side by side", not any(b - a == 1 and b >= 10 for a, b in zip(shown, shown[1:]))
-          and len(block["bars"]) in shown, str(shown))
+    check("a plan of 12 weeks numbers every one (a longer one: plan_blocks_test)", shown == list(range(1, 13)), str(shown))
 
     before = len(posted("app_viewed"))
     client.get("/app/api/crew", headers={**auth, "X-Daash-Ahead": "1"})

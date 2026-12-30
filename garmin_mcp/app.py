@@ -1194,7 +1194,8 @@ async def _season_weeks(plan: Mapping[str, Any], season: Mapping[str, Any] | Non
     weeks = {w["starts"]: w for w in plan.get("weeks") or [] if w.get("starts")}
     if not season:
         return weeks
-    last_monday = season["last"] - timedelta(days=season["last"].weekday())
+    ends = plan_frame.season_end(season)
+    last_monday = ends - timedelta(days=ends.weekday())
     # Dec 7: the calendar answer also reaches only three weeks back, so from week 5 of a block its
     # first weeks were missing and the Block chart drew them empty (no bar, nothing planned, nothing
     # run). The plan is read whole when either end is past what the calendar holds.
@@ -1510,7 +1511,8 @@ def _week_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]], 
     # The week's phase is the plan frame's (the same the native app and the Coach say), what its
     # sessions carry only where the frame has none.
     framed = plan_frame.from_garmin(plan, season) if season else None
-    phase = (framed.phase_of(monday) if framed else None) or _week_phase(week)
+    block = framed.holding(monday) if framed else None
+    phase = (block.phase_of(monday) if block else None) or _week_phase(week)
     days = []
     # Nov 27 (matching version 2): a session counted by a run on another day of
     # this week shows on the day it was run, saying where it moved from; one
@@ -1720,12 +1722,11 @@ def _block_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]],
     else:
         ends = f"ends {_short_date(season['last'])}"
         if after:
-            ends += f" · {after.get('name') or 'goal'} {after['weeks']} weeks later"
+            ends += f" · {after.get('name') or 'goal'} {after['weeks']} week{'s' if after['weeks'] != 1 else ''} later"
     phase_lines = _phase_lines(phases, bars, weeks)
     stats = _block_stats(bars, weeks, season, today)
     name = blocks[0].get("name") or blocks[0].get("goal") or "plan"
-    title_name = (f"Your plan to {goal['name']}" if goal and goal.get("name") and len(blocks) > 1
-                  else f"Your {name[:1].lower() + name[1:]}" if not name[:2].isupper() else f"Your {name}")
+    title_name = f"Your {name[:1].lower() + name[1:]}" if not name[:2].isupper() else f"Your {name}"
     to_day = ("to race day" if goal else f"to {_lower_first(event['name'])}" if event_day and event.get("name")
               else "to the end")
     return drop_empty({
@@ -1857,9 +1858,10 @@ def _clock_time(secs: float) -> str:
 async def _prediction_stat(season: Mapping[str, Any] | None, today: date) -> dict[str, Any] | None:
     """Garmin's prediction for the goal race's distance, then and now (Nov 13): when
     the plan started and today. Nothing is worked out here: no prediction, no line."""
-    if not season or not season.get("goal"):
+    goal = plan_frame.season_goal(season)
+    if not season or not goal:
         return None
-    which = _race_distance(season["goal"])
+    which = _race_distance(goal)
     first = season["first"]
     if not which or first >= today or (today - first).days > 360:
         return None
@@ -2004,8 +2006,8 @@ async def plan_payload(week_of: str | None = None) -> dict[str, Any]:
     next_block = None
     if building and not running:
         next_block = {"none": True}
-    elif building and season and today <= season["last"] <= today + timedelta(weeks=3):
-        next_block = {"ends": _short_date(season["last"]),
+    elif building and season and today <= plan_frame.season_end(season) <= today + timedelta(weeks=3):
+        next_block = {"ends": _short_date(plan_frame.season_end(season)),
                       "ask": _ask_links("Use Daash to plan my next training block, starting the Monday after this one ends."),
                       "coach": _coach("Can you plan my next training block, starting the Monday after this one ends?")}
     block = _block_view(plan, weeks, season, today)
@@ -2449,7 +2451,16 @@ async def _chosen(day: str, schedule_id: int | None) -> tuple[dict[str, Any], di
         raise EditError(f"Nothing is planned on {day}.")
     if str(chosen.get("status") or "").startswith("done"):
         raise EditError("That session is already done.")
+    if chosen.get("off_calendar"):
+        raise EditError("That session is no longer on your calendar, so it can't be changed.")
     return chosen, workout
+
+
+async def _forget_planned(chosen: Mapping[str, Any], day: str) -> None:
+    """A past session the person moved, changed or took off here isn't put back from the plan's history."""
+    from . import plan_history
+
+    await plan_history.let_go(chosen.get("schedule_id"), day, clock.today())
 
 
 async def move(day: str, to: str, schedule_id: int | None = None) -> dict[str, Any]:
@@ -2461,6 +2472,7 @@ async def move(day: str, to: str, schedule_id: int | None = None) -> dict[str, A
     gone = await server_mod.unschedule_workout(schedule_id=chosen["schedule_id"])
     if _error(gone):
         raise EditError(_error(gone))
+    await _forget_planned(chosen, day)
     placed = await server_mod.schedule_workout(chosen["workout_id"], target.isoformat())
     if _error(placed):
         # Off its old day and not on the new one: put it back, so a refused move never loses the session (Dec 22).
@@ -2492,6 +2504,7 @@ async def make_easier(day: str, schedule_id: int | None = None) -> dict[str, Any
     if not new_id:
         raise EditError("Garmin returned no workout id.")
     await server_mod._call(lambda c: c.unschedule_workout(int(chosen["schedule_id"])))
+    await _forget_planned(chosen, day)
     placed = await server_mod._call(lambda c: c.schedule_workout(int(new_id), day)) or {}
     server_mod.session.forget()
     return {"workout_id": new_id, "schedule_id": placed.get("workoutScheduleId") or placed.get("id"),
@@ -2508,6 +2521,7 @@ async def undo_easier(day: str, schedule_id: int | None = None) -> dict[str, Any
     if not back.get("workoutName"):
         raise EditError("The original workout is no longer in Garmin.")
     await server_mod._call(lambda c: c.unschedule_workout(int(chosen["schedule_id"])))
+    await _forget_planned(chosen, day)
     placed = await server_mod._call(lambda c: c.schedule_workout(original, day)) or {}
     try:
         await server_mod._call(lambda c: c.delete_workout(int(chosen["workout_id"])))
@@ -2530,6 +2544,7 @@ async def skip(day: str, schedule_id: int | None = None) -> dict[str, Any]:
     gone = await server_mod.unschedule_workout(schedule_id=chosen["schedule_id"])
     if _error(gone):
         raise EditError(_error(gone))
+    await _forget_planned(chosen, day)
     server_mod.session.forget()
     return {"message": f"Skipped {_display(chosen.get('name'))}.", "watch_said": WATCH_REMOVED,
             "undo": [{"put": {"workout_id": int(chosen["workout_id"]), "date": day}}]}
@@ -2539,6 +2554,7 @@ async def resend(day: str, schedule_id: int | None = None) -> dict[str, Any]:
     """Put the same workout on the same day again, which sends it to the watch afresh."""
     chosen, _ = await _chosen(day, schedule_id)
     await server_mod._call(lambda c: c.unschedule_workout(int(chosen["schedule_id"])))
+    await _forget_planned(chosen, day)
     placed = await server_mod._call(lambda c: c.schedule_workout(int(chosen["workout_id"]), day)) or {}
     server_mod.session.forget()
     return {"schedule_id": placed.get("workoutScheduleId") or placed.get("id"),
@@ -4820,6 +4836,17 @@ def _race_meta(e: Mapping[str, Any], primary: bool) -> str:
     return f"{words} · {plan_builder.SOURCE.get()}'s main race" if primary else words
 
 
+def _once_each(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each race once: the calendar can hold the same one (same name, same day) twice. The one marked as the
+    main race stays, wherever it is in the list; the apps refuse a second one typed in (app.js sameRace)."""
+    kept: dict[tuple[str, str], dict[str, Any]] = {}
+    for e in events:
+        key = (" ".join(str(e.get("name") or "").split()).lower(), str(e.get("date"))[:10])
+        if key not in kept or (e.get("primary") and not kept[key].get("primary")):
+            kept[key] = e
+    return list(kept.values())
+
+
 async def _build_inputs(today: date) -> tuple[dict[str, Any], plan_builder.Fitness]:
     """Step 1's numbers and step 2's races, from Garmin, kept for a few minutes."""
     from . import official
@@ -4884,7 +4911,7 @@ async def _build_inputs(today: date) -> tuple[dict[str, Any], plan_builder.Fitne
         recent_race={"name": "parkrun" if "parkrun" in raced["name"].lower() else raced["name"][:40] or "Race",
                      "date": raced["day"].isoformat(), "km": round(raced["km"], 2), "secs": raced["secs"]} if raced else None)
 
-    events = training_plan.calendar_events(months, today, today + timedelta(weeks=training_plan.RACE_WEEKS_AHEAD))
+    events = _once_each(training_plan.calendar_events(months, today, today + timedelta(weeks=training_plan.RACE_WEEKS_AHEAD)))
     primary = next((e for e in events if e.get("primary")), None)
     if primary is None:
         big = [e for e in events if (e.get("distance_km") or 0) >= 10]
@@ -4904,8 +4931,8 @@ async def _build_inputs(today: date) -> tuple[dict[str, Any], plan_builder.Fitne
     after = None
     if running:
         after = date.fromisoformat(running["ends"])
-        if season and season["last"] > after:
-            after = season["last"]
+        if season and plan_frame.season_end(season) > after:
+            after = plan_frame.season_end(season)
         starts = after + timedelta(days=7 - after.weekday())
     inputs = drop_empty({
         "avg_km": avg, "longest_km": round(longest["km"]) if longest else 0,
@@ -4962,7 +4989,9 @@ async def _running_plan(plan: Mapping[str, Any], season: Mapping[str, Any] | Non
     coded = training_plan.plans_in(items)
     labels = sorted(code for code, sessions in coded.items()
                     if any(str(x.get("date") or "")[:10] >= today.isoformat() for x in sessions))
-    return {"labels": labels, "dates": sorted(str(i["date"])[:10] for i in ahead),
+    tagged = sorted(str(x["date"])[:10] for code in labels for x in coded[code]
+                    if str(x.get("date") or "")[:10] >= today.isoformat())
+    return {"labels": labels, "tagged": tagged, "dates": sorted(str(i["date"])[:10] for i in ahead),
             "ends": max(str(i["date"])[:10] for i in ahead)}
 
 
@@ -4977,7 +5006,8 @@ def _replacing(inputs: Mapping[str, Any], starts: date) -> dict[str, Any] | None
     running = inputs.get("plan")
     if not running:
         return None
-    count = sum(1 for d in running["dates"] if d >= starts.isoformat())
+    # Dec 30: only the sessions with a plan's code, as those are what the send takes off (`_send`).
+    count = sum(1 for d in running["tagged"] if d >= starts.isoformat())
     return {"count": count, "from": _short_date(starts)} if count else None
 
 
