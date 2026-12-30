@@ -2447,7 +2447,16 @@ async def _chosen(day: str, schedule_id: int | None) -> tuple[dict[str, Any], di
         raise EditError(f"Nothing is planned on {day}.")
     if str(chosen.get("status") or "").startswith("done"):
         raise EditError("That session is already done.")
+    if chosen.get("off_calendar"):
+        raise EditError("That session is no longer on your calendar, so it can't be changed.")
     return chosen, workout
+
+
+async def _forget_planned(chosen: Mapping[str, Any], day: str) -> None:
+    """A past session the person moved, changed or took off here isn't put back from the plan's history."""
+    from . import plan_history
+
+    await plan_history.let_go(chosen.get("schedule_id"), day, clock.today())
 
 
 async def move(day: str, to: str, schedule_id: int | None = None) -> dict[str, Any]:
@@ -2459,6 +2468,7 @@ async def move(day: str, to: str, schedule_id: int | None = None) -> dict[str, A
     gone = await server_mod.unschedule_workout(schedule_id=chosen["schedule_id"])
     if _error(gone):
         raise EditError(_error(gone))
+    await _forget_planned(chosen, day)
     placed = await server_mod.schedule_workout(chosen["workout_id"], target.isoformat())
     if _error(placed):
         # Off its old day and not on the new one: put it back, so a refused move never loses the session (Dec 22).
@@ -2490,6 +2500,7 @@ async def make_easier(day: str, schedule_id: int | None = None) -> dict[str, Any
     if not new_id:
         raise EditError("Garmin returned no workout id.")
     await server_mod._call(lambda c: c.unschedule_workout(int(chosen["schedule_id"])))
+    await _forget_planned(chosen, day)
     placed = await server_mod._call(lambda c: c.schedule_workout(int(new_id), day)) or {}
     server_mod.session.forget()
     return {"workout_id": new_id, "schedule_id": placed.get("workoutScheduleId") or placed.get("id"),
@@ -2506,6 +2517,7 @@ async def undo_easier(day: str, schedule_id: int | None = None) -> dict[str, Any
     if not back.get("workoutName"):
         raise EditError("The original workout is no longer in Garmin.")
     await server_mod._call(lambda c: c.unschedule_workout(int(chosen["schedule_id"])))
+    await _forget_planned(chosen, day)
     placed = await server_mod._call(lambda c: c.schedule_workout(original, day)) or {}
     try:
         await server_mod._call(lambda c: c.delete_workout(int(chosen["workout_id"])))
@@ -2528,6 +2540,7 @@ async def skip(day: str, schedule_id: int | None = None) -> dict[str, Any]:
     gone = await server_mod.unschedule_workout(schedule_id=chosen["schedule_id"])
     if _error(gone):
         raise EditError(_error(gone))
+    await _forget_planned(chosen, day)
     server_mod.session.forget()
     return {"message": f"Skipped {_display(chosen.get('name'))}.", "watch_said": WATCH_REMOVED,
             "undo": [{"put": {"workout_id": int(chosen["workout_id"]), "date": day}}]}
@@ -2537,6 +2550,7 @@ async def resend(day: str, schedule_id: int | None = None) -> dict[str, Any]:
     """Put the same workout on the same day again, which sends it to the watch afresh."""
     chosen, _ = await _chosen(day, schedule_id)
     await server_mod._call(lambda c: c.unschedule_workout(int(chosen["schedule_id"])))
+    await _forget_planned(chosen, day)
     placed = await server_mod._call(lambda c: c.schedule_workout(int(chosen["workout_id"]), day)) or {}
     server_mod.session.forget()
     return {"schedule_id": placed.get("workoutScheduleId") or placed.get("id"),

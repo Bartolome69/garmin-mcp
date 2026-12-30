@@ -598,6 +598,17 @@ CREATE TABLE IF NOT EXISTS confidence_notes (
 );
 """
 
+# Planned sessions whose day has passed (Dec 30, plan_history.py), so a workout deleted from Garmin later
+# doesn't change what was planned: one encrypted, compressed row a person, 26 weeks at most. Deleted like
+# native_prefs.
+PLAN_HISTORY_SCHEMA = """
+CREATE TABLE IF NOT EXISTS plan_history (
+    person      TEXT PRIMARY KEY,
+    data_enc    BLOB NOT NULL,
+    updated_at  INTEGER NOT NULL
+);
+"""
+
 # Everyone who has ever connected, one row a person, kept when they disconnect
 # (Nov 13), for the front page's count. Keyed like watch_sends. A trigger fills
 # it on every new users row, whichever sign-in made it.
@@ -870,7 +881,7 @@ def _make_schema(conn: sqlite3.Connection) -> None:
                    PLAN_CHOICE_SCHEMA, EMAIL_SENDS_SCHEMA, USAGE_WEEKS_SCHEMA, WEEKLY_SKIPS_SCHEMA,
                    OAUTH_RETIRED_SCHEMA, CUT_OFF_SCHEMA, PROVIDER_SCHEMA, CHAT_SCHEMA, NATIVE_SCHEMA,
                    HEARD_SCHEMA, WELCOME_SCHEMA, FEEDBACK_SCHEMA, COACH_NOTES_SCHEMA, RUN_FEEL_SCHEMA,
-                   STRENGTH_SCHEMA, CONFIDENCE_SCHEMA, INSTALL_SCHEMA):
+                   STRENGTH_SCHEMA, CONFIDENCE_SCHEMA, INSTALL_SCHEMA, PLAN_HISTORY_SCHEMA):
         conn.executescript(script)
     for statement in MIGRATIONS:
         try:
@@ -4277,13 +4288,13 @@ def save_native_prefs(person: str, data: dict[str, Any]) -> bool:
 
 
 def forget_native(*people: str | None) -> None:
-    """Everything the native app kept for someone, and both apps' strength log and Goal confidence's notes, when they delete their account."""
+    """Everything the native app kept for someone, and both apps' strength log, Goal confidence's notes and the plan history, when they delete their account."""
     people_ = [p for p in people if p]
     if not people_:
         return
     marks = ",".join("?" * len(people_))
     with _connect() as conn:
-        for table in ("native_plans", "native_watch_ops", "native_prefs", "strength_log", "confidence_notes"):
+        for table in ("native_plans", "native_watch_ops", "native_prefs", "strength_log", "confidence_notes", "plan_history"):
             conn.execute(f"DELETE FROM {table} WHERE person IN ({marks})", people_)
 
 
@@ -4304,6 +4315,19 @@ def save_confidence_note(person: str, kind: str, data: str) -> None:
         conn.execute("INSERT INTO confidence_notes (person, kind, data_enc, updated_at) VALUES (?, ?, ?, ?) "
                      "ON CONFLICT(person, kind) DO UPDATE SET data_enc = excluded.data_enc, updated_at = excluded.updated_at",
                      (person, kind, _seal(data), int(time.time())))
+
+
+def plan_history(person: str) -> str | None:
+    with _connect() as conn:
+        row = conn.execute("SELECT data_enc FROM plan_history WHERE person = ?", (person,)).fetchone()
+    return _open(row[0]) if row else None
+
+
+def save_plan_history(person: str, data: str) -> None:
+    with _connect() as conn:
+        conn.execute("INSERT INTO plan_history (person, data_enc, updated_at) VALUES (?, ?, ?) "
+                     "ON CONFLICT(person) DO UPDATE SET data_enc = excluded.data_enc, updated_at = excluded.updated_at",
+                     (person, _seal(data), int(time.time())))
 
 
 def sync_strength(person: str, since: int, changes: list[tuple[str, int, str | None]], page: int, most: int) -> dict[str, Any]:

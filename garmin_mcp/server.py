@@ -54,7 +54,7 @@ from .formatting import (
 from . import analytics, calibrated, conditions, crews, easy_check, strength, cycling, official, official_data, fitness_trends, gear, heart, hooks, metrics, wellness, zones, plan, plan_checks, preview, progress, recovery, share, store, stream, swimming, terrain, tracing, training_plan
 from . import garmin_cache
 from . import plan_builder
-from . import matching, purpose_count
+from . import matching, plan_history, purpose_count
 from . import clock, coach_memory, day_ranges, support, tools_v2, units
 from . import gate as gate_mod
 from . import session as session_mod
@@ -4643,6 +4643,8 @@ async def move_workouts(changes: list[dict[str, Any]]) -> dict[str, Any]:
                     row["schedule_id"] = first_present(placed, "workoutScheduleId", "id")
                 if old:
                     await take_off(old["schedule_id"])
+                    if new:
+                        await plan_history.let_go(old["schedule_id"], old["date"], clock.today())
             except Exception as exc:  # noqa: BLE001 - reported once every change has finished
                 errors.append(exc)
                 row["problem"] = f"{type(exc).__name__}: {exc}"
@@ -4741,8 +4743,23 @@ async def delete_workout(workout_id: int | str, confirm: str = "") -> dict[str, 
             ),
         }
 
+    await _keep_history(workout_id, detail)
     await _call(lambda c: c.delete_workout(workout_id))
     return {"deleted": workout_id, "name": name, "note": "Permanently removed."}
+
+
+async def _keep_history(workout_id: int, detail: Mapping[str, Any]) -> None:
+    """Before a workout is deleted, its days gone by are kept as planned, for someone whose plan
+    hasn't been read since. One read of the last two weeks, at most once a day; never stops the delete."""
+    try:
+        today = clock.today()
+        if await plan_history.up_to_date(today):
+            return
+        items = plan_history.merge(await _plan_calendar(today - timedelta(weeks=2), today), await plan_history.rows(), today)
+        await plan_history.take(items, today, metres={workout_id: training_plan.planned_metres(detail)},
+                                seconds={workout_id: float(detail.get("estimatedDurationInSecs") or 0)})
+    except Exception:  # noqa: BLE001 - the person asked for the delete
+        log.warning("couldn't keep plan history before a delete", exc_info=True)
 
 
 @_app_tool(PLAN_VIEW)
@@ -4767,6 +4784,10 @@ async def get_progress(weeks: int = 6) -> dict[str, Any]:
     weeks = max(1, min(int(weeks or 6), 12))
 
     data = await anyio.to_thread.run_sync(plan.collect, _run)
+    # Days gone by as they were planned, like get_plan's.
+    first = data["start"].isoformat()
+    kept = [r for r in await plan_history.rows() if r["date"] >= first]
+    data["planned"] = plan_history.merge(data["planned"], kept, data["today"])
     planned, actual = progress.from_collected(data)
     result = progress.match(planned, actual, data["today"])
 
@@ -5585,6 +5606,8 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
     items, *runs_read = await _together(reads)
     if isinstance(items, Exception):
         raise items
+    # Days gone by as they were planned, whatever has been deleted from Garmin since (Dec 30).
+    items = plan_history.merge(items, await plan_history.rows(), today)
     # Matching version 2 (Nov 26), for those who have it: their choices, and
     # the sessions a run already counted for, off the watch but still on the plan.
     try:
@@ -5683,7 +5706,7 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
     # Every workout is read at once, then taken in the same nearest-first
     # order as before, so the goal and block notes still come from the first.
     memory = garmin_cache.SAVED_S if saved else PLAN_WORKOUT_MEMORY
-    wanted = _plan_lookups(lookup_ids, memory) or [sessions[0].get("workoutId")]
+    wanted = _plan_lookups(lookup_ids, memory)
     # Today's workouts and the next day's that has any are what the screens open on: read as current.
     ahead = sorted({i["date"][:10] for i in sessions if i["date"][:10] > today.isoformat()})
     opens_on = {today.isoformat(), *ahead[:1]}
@@ -5765,6 +5788,8 @@ async def _plan_answer(label: str | None) -> dict[str, Any]:
         found = next((p["label"] for p in phase_map if p["from_week"] <= n <= p["to_week"]), None)
         if found:
             phases[wid] = found
+
+    await plan_history.take(items, today, metres=metres, seconds=seconds, efforts=efforts, phases=phases)
 
     # Dec 16: a block cut short by the one after it (the app's "Change plan" replaces a plan from
     # next Monday and leaves this week as it was) still carried its own race, phases and name in
