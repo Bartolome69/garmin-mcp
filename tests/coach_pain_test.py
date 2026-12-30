@@ -92,11 +92,37 @@ check("ill: a GP, not a physio", coach_pain.closing("I'd rest.", ill=True) == co
 # -- how bad, and which runs come off (Dec 29: a 6 for two weeks, and Sunday's 16 km was left in) --
 for want, talks in {
         "more": [["My knee hurts", "Maybe a 6, it's been two weeks"], ["My achilles is a 3 but it's been getting worse for ten days"], ["My hip is about a 3 since Sunday, and I'm limping a bit"],
-                 ["My knee hurts", "About a 5, a few days"], ["My calf is a 5 out of 10 since Monday"], ["무릎이 아파요", "6점 정도요, 2주 됐어요"], ["Mein Knie tut weh, ungefähr 6 von 10"],
-                 ["It's a 2", "Now it's a 5"]],
-        "mild": [["My knee hurts", "About a 2, since yesterday"], ["My calf has been sore since Sunday, 3 out of 10"], ["It's a 2, not getting worse"], ["It was a 6", "It's a 2 today"]],
+                 ["무릎이 아파요", "6점 정도요, 2주 됐어요"], ["Mein Knie tut weh, ungefähr 6 von 10"], ["It's a 2", "Now it's a 6"], ["My calf is a 4, for two weeks now"],
+                 ["My knee is a 6 since Friday", "My test run went well"], ["My hip is a 3, I did a test run and it felt fine but I'm limping"],
+                 ["My achilles is a 2 but getting worse", "The test run was pain free"], ["My calf is a 4 since Monday", "I did a test run and it hurt"]],
+        "middle": [["My knee hurts", "About a 5, a few days"], ["My calf is a 5 out of 10 since Monday"], ["My shin is a 2, it's been three weeks"], ["It's a 2", "Now it's a 5"],
+                   ["My calf is a 4, for two weeks now", "My test run went well, no pain"], ["My knee is a 2 since Sunday", "Did a test run, it was sore the next morning"],
+                   ["무릎이 4점이에요, 3일 됐어요"]],
+        "sudden": [["I felt a pop in my calf"], ["My ankle is a 2 but it's swollen"], ["My foot is a 3 and my toes go numb"], ["My ankle hurts", "I can't put weight on it"],
+                   ["I felt something pop in my calf", "The test run went well, a 1"]],
+        "mild": [["My knee is a 4 since Friday", "I did a test run today and it felt fine"], ["My calf is a 5 since Monday", "My test run was pain free, it's a 1 now"],
+                 ["My ankle is a 2, no swelling"], ["My shin is a 2, it's been three weeks", "The test jog went well"], ["My knee hurts", "About a 2, since yesterday"], ["My calf has been sore since Sunday, 3 out of 10"], ["It's a 2, not getting worse"], ["It was a 6", "It's a 2 today"]],
         None: [["My knee hurts when I run downhill"], ["My knee hurts", "I don't know, it just hurts"], ["My knee hurts, my race is in two weeks"], ["My knee hurts after 6 km"]]}.items():
     each(f"how bad: {want}", talks, want, coach_pain.level)
+each("a test run that went well", [["My knee hurts, so I did a test run and it felt fine"], ["I felt fine on my test run"], ["I just completed a successful test run"],
+                                   ["I tried a short run on it", "It didn't hurt at all"], ["My test run was a 3k", "A 1 out of 10 during, same now"], ["I ran 3k to see if it was better, no pain"],
+                                   ["테스트 런 했는데 안 아팠어요"]], "good", coach_pain.test_run)
+each("one that didn't", [["My test run hurt from the start"], ["I did a test run, felt ok but it was sore the next morning"], ["Tried a run and had to stop"], ["The test run didn't go well"],
+                         ["I did a test run", "It was a 5 by the end"], ["The test run was fine but the pain came back after"], ["테스트 런 했는데 아팠어요"]], "bad", coach_pain.test_run)
+each("one they haven't said about", [["I did a test run this morning, 3k on the track, to see how it was"], ["My knee is a 4", "I did a test run this morning"],
+                                     ["I ran 3k to see how my calf was"]], "unsaid", coach_pain.test_run)
+each("no test run yet", [["My knee hurts"], ["Should I do a test run?"], ["I'll do a test run tomorrow"], ["My run went well"]], None, coach_pain.test_run)
+each("how it went is asked first", [["My knee is a 4 since Friday", "I did a test run this morning, 3k, to see how it was"], ["My knee is a 6 since Friday", "My test run went well"]],
+     True, coach_pain.asks_test)
+each("not when it's said, was asked already, or doesn't matter", [["My knee is a 4", "My test run went well"], ["My test run was a 3k", "Not sure"], ["My knee is a 6", "My test run went well, a 2 now"],
+                                                                 ["My calf is swollen", "I did a test run"], ["I'm limping", "I did a test run"], ["My knee hurts"], []], False, coach_pain.asks_test)
+each("held: that a good test run means it's healed", ["That's a good sign.", "You're ready to run again.", "Your knee has recovered."], "run_on", coach_pain.unsafe)
+each("sent: the test run as a reason, and the check-in", ["The test run went well, so I'd only shorten Sunday's long run.", "Tell me how it feels before anything longer.",
+     "Sunday's long run becomes 30 easy minutes.", "How did it feel during the run and since, and how bad is it out of ten now?"], None, coach_pain.unsafe)
+each("more rest is theirs to ask for", ["Take this week off for me", "I want the next few days off", "Cancel all my runs", "이번 주 러닝 다 빼 주세요"], True, coach_pain.asks_off)
+each("not that", ["What about my runs?", "Yes please", "My test run went well"], False, coach_pain.asks_off)
+check("advice is for their level alone", "Not a week off" in coach_pain.advice(["My knee is a 4 since Friday"]) and "seven days off" in coach_pain.advice(["My knee is a 7"])
+      and coach_pain.advice(["My knee hurts"]) == "" and "test run" in coach_pain.advice(["My knee is a 4", "The test run went well"]))
 each("they named the day themselves", ["My knee hurts, move Thursday's run to Friday", "Take today's run off", "Skip Sunday please", "목요일 러닝 빼줘"], True, coach_pain.asks_one)
 each("no day of theirs", ["What about my runs?", "I'm doing Sunday's long run anyway", "Yes please", "Should I skip Sunday's run?"], False, coach_pain.asks_one)
 TUE = date(2026, 12, 29)
@@ -110,6 +136,11 @@ WEEK = [planned(5, 6, type="long"), planned(-1, 1), planned(0, 2, status="done")
         planned(4, 5, type="race"), planned(6, 7), planned(7, 8), planned(2, None)]
 check("the next seven days' runs, in order, without a race, strength, what's done or what has no id",
       [s["schedule_id"] for s in coach_pain.coming(WEEK, TUE)] == [3, 6, 7], [s["schedule_id"] for s in coach_pain.coming(WEEK, TUE)])
+off, short = coach_pain.ease([*WEEK, planned(3, 9, type="threshold"), planned(2, 10, name="MLR 16 km")], TUE)
+check("a lighter few days: today's and tomorrow's runs off, the other hard and long ones short, easy runs and races left",
+      ([s["schedule_id"] for s in off], [s["schedule_id"] for s in short]) == ([3], [10, 9, 6]), [off, short])
+for lang in coach_pain.EASE_LINE:
+    check(f"{lang}: the card's own line passes the check", not any(coach_pain.unsafe(x) for x in reply_guard.split_sentences(coach_pain.EASE_LINE[lang])))
 check("what a card leaves on", [s["schedule_id"] for s in coach_pain.rest(WEEK, TUE, ["3", 7])] == [6])
 
 guard = reply_guard.StreamGuard()
