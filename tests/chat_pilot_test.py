@@ -812,6 +812,23 @@ def pain_rest_checks(client: TestClient, bart: dict) -> None:
     states = [(m["status"], m["text"][:15]) for m in client.get("/app/api/chat", headers=bart).json()["messages"] if m.get("role") == "action"]
     check("a new change isn't claimed on the strength of the old card: it is made", len([1 for k, _ in got if k == "pending"]) == 1
           and [s for s, _ in states[-2:]] == ["expired", "pending"] and states[-1][1].startswith(every[:15]), states)
+    _, cards, text = turn(bad, ("change_several", {"changes": [off(s) for s in ahead]}), "I've proposed taking the week off. See a physio soon.", "")
+    check("half a reply from before the card isn't all they get", len(cards) == 1 and text == coach_pain.REST_LINE["en"], text)
+    _, cards, text = turn(["My knee is a 5 since Friday"], ("change_several", {"changes": [off(s) for s in ahead]}), after="I've put a card up that takes today's run off. See a physio.")
+    check("saying a card is up isn't a claim when it is", len(cards) == 1 and text == "I've put a card up that takes today's run off. See a physio.", text)
+    client.post("/app/api/chat/new", headers=bart, json={})
+    use_script([{"text": "", "tools": [("change_several", {"changes": [off(s) for s in ahead]})]}, {"text": "I've proposed that. See a physio."}])
+    client.post("/app/api/chat/send", headers=bart, json={"text": "My knee has been a 4 for two weeks"})
+    use_script([{"text": "That doesn't change my advice. I'd still take the next seven days off, as on the card. See a physio."}, {"text": "I'd make it a lighter few days. See a physio."}])
+    got = events(client.post("/app/api/chat/send", headers=bart, json={"text": "I did a test run and it went well"}).text)
+    text = "".join(d["text"] for k, d in got if k == "delta")
+    states = [m["status"] for m in client.get("/app/api/chat", headers=bart).json()["messages"] if m.get("role") == "action"]
+    check("after a good test run a week off isn't said again, and its card can't be confirmed", text == "I'd make it a lighter few days. See a physio." and states[-1:] == ["expired"], [text, states])
+    use_script([{"text": "I'd stop running. See a physio. The card below lists the runs it would remove."}, {"text": "Want me to take the week off? See a physio."}])
+    client.post("/app/api/chat/new", headers=bart, json={})
+    got = events(client.post("/app/api/chat/send", headers=bart, json={"text": "My hip is a 3 and I'm limping"}).text)
+    text = "".join(d["text"] for k, d in got if k == "delta")
+    check("a card below that isn't there is never sent", "card below" not in text and "Want me to" in text, text)
     _, cards, _ = turn(["My knee is a 6, take tomorrow's run off"], ("change_several", {"changes": [off(s) for s in ahead[:2]]}))
     check("a day they named: only that", len(cards) == 1 and cards[0]["text"].startswith("Make 2 changes:"), str(cards)[:300])
     client.post("/app/api/chat/new", headers=bart, json={})

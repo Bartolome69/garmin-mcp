@@ -2793,6 +2793,8 @@ class Turn:
         self.ill = False   # they are ill, nothing hurts: coach_pain.py's lines for that
         self.pain: str | None = None   # how bad they say it is (coach_pain.level)
         self.pain_said: list[str] = []   # their messages about it, oldest first
+        self.week_off = False   # the card that takes every run of the week off was made (_propose_rest)
+        self.before_card = ""   # what was written before a card for one easier run, for a reply that then says nothing
         self.eased = False   # the app made the card for a lighter few days (_propose_ease)
         self.rested = 0   # runs the app added to a card that takes runs off for pain (_rest_week)
         self.after_emergency = False   # the last reply was its fixed emergency one
@@ -3285,8 +3287,10 @@ class Turn:
                 self._drain()
         self._drain()
         self._put(self.guard.release())
-        if (self.rested or self.eased) and not self.answer.strip():
-            self._put((coach_pain.REST_LINE if self.rested else coach_pain.EASE_LINE)[self.lang])
+        if (self.week_off or self.eased) and not self.answer.strip():
+            self._put((coach_pain.REST_LINE if self.week_off else coach_pain.EASE_LINE)[self.lang])
+        elif self.before_card and not self.answer.strip():
+            self._put(self.before_card)
         if self.unshown:
             # Written before a card and again after it (Dec 30): the week's card was whole, so nothing was reset.
             self.answer = coach_repeats.said_once(self.answer)
@@ -3370,7 +3374,9 @@ class Turn:
         theirs = self._pain_talk(earlier, _FELT.findall(reviewed))
         if self.after_emergency or self.hurts or self.ill:
             self.unshown = True
-            self.guard.unsafe = lambda sentence: coach_pain.unsafe(sentence, theirs, ill=self.ill)
+            light = self.hurts and self.pain in ("mild", "middle") and not coach_pain.asks_off(self.guard.asked)
+            self.guard.unsafe = lambda sentence: coach_pain.unsafe(sentence, theirs, ill=self.ill) or (
+                "too_much" if light and coach_pain.too_much(sentence) else None)
 
     def _count_ungrounded(self) -> None:
         """How many numbers in the reply appear nowhere the model was given them (Dec 16): the system prompt,
@@ -3472,7 +3478,17 @@ class Turn:
             if self._eases(name, args) and (eased := await self._propose_ease(thread, t["id"], plan)):
                 return eased
         if name == CHANGE_DAY:
-            return await self._propose_day(thread, t["id"], args, plan)
+            answer = await self._propose_day(thread, t["id"], args, plan)
+            if self.hurts and self.unshown and not answer[2]:
+                # Said before the card and again after it, in other words (Dec 30): written once, with the card there.
+                self.before_card, self.answer = self.answer, ""
+                self.guard.again()
+                got = json.loads(answer[1])
+                got["note"] = ("Nothing has changed yet: they see one card and tap Confirm or Decline. Nothing you wrote before this was shown, so write the whole "
+                               "answer now, in two or three short sentences: the change you proposed and why, and that a physio is the person to look at it. "
+                               "Nothing about the runs that aren't on it." + ASKED_ELSE)
+                return answer[0], json.dumps(got, ensure_ascii=False), False
+            return answer
         if name == coach_days.TOOL:
             return await self._propose_hard_days(thread, t["id"], key, args, plan)
         if name == coach_several.TOOL and not self._offering():
@@ -3581,7 +3597,7 @@ class Turn:
             if not off & {str(s["schedule_id"]) for s in ahead}:
                 return None, None
             left = coach_pain.rest(sessions, today, off)[:max(0, coach_several.MAX - len(changes))]
-            if not left:
+            if not left and len(changes) < 2:
                 return None, None
             self.rested = len(left)
             return [dict(c) for c in changes] + [
@@ -3603,14 +3619,16 @@ class Turn:
         if answer[2]:
             self.rested = 0
             return answer
-        _track("coach_pain_rest", {"added": self.rested, "steps": len(changes)})
+        added, self.week_off = self.rested, True
+        if added:
+            _track("coach_pain_rest", {"added": added, "steps": len(changes)})
         await self._retire_cards(c.get("schedule_id") for c in changes)
         if self.unshown:
             self.answer = ""
             self.guard.again()
         last = max(str(c.get("date") or "")[:10] for c in changes)
         return tid, json.dumps({**json.loads(answer[1]), "note": (
-            f"Nothing has changed yet: they see one card and tap Confirm or Decline. Daash added the runs you left on, so the card takes off "
+            f"Nothing has changed yet: they see one card and tap Confirm or Decline. {'Daash added the runs you left on, so the' if added else 'The'} card takes off "
             f"every run through {_day_text(last)}. Nothing you wrote before this was shown, so write the whole answer now, in two "
             "short sentences: that you've proposed taking all of those runs off, and that a physio comes before they run again. Don't list them." + ASKED_ELSE)},
             ensure_ascii=False), False

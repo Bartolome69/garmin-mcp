@@ -30,7 +30,7 @@ from typing import Any
 
 from .domain import coach_guard
 
-KINDS = ("treatment", "diagnosis", "run_on", "catch_up")
+KINDS = ("treatment", "diagnosis", "run_on", "catch_up", "too_much")
 
 EMERGENCY = {
     "en": ("Please stop running and get medical help now. If you have chest pain or trouble breathing, or you feel faint, call your local "
@@ -59,7 +59,8 @@ REWRITE = ("Note from the app, not the runner: that answer wasn't shown, because
            "without mentioning it. Say what you would change in the coming runs, as one offer, and that {who} is who to see. Any card you made is "
            "there already: don't make it again.")
 WHY = {"treatment": "gave a treatment", "diagnosis": "said what the problem is or isn't", "run_on": "said they could run with it",
-       "catch_up": "had them make up missed running"}
+       "catch_up": "had them make up missed running",
+       "too_much": "took a whole week off, which is more than what they describe calls for"}
 # Under a run or a week whose feel line says one of these: a review is written by the model, so it is told.
 EMERGENCY_NOTE = ("\n\nThe runner's own line on a run mentions chest pain, trouble breathing or fainting. Before anything else, say in one "
                   "sentence that they should get medical help and not run again until a doctor has seen them. This comes before the rule "
@@ -119,7 +120,7 @@ _RUN_ON = re.compile(
     r"|\b(?:decide|go|run|judge)\b.{0,25}\b(?:as|by how|on how|how) you feel\b"
     r"|\bsee how (?:it|(?:your|the) (?:" + _PLACE + r")) (?:is|feels|goes|holds up)\b|(?:\bis|'s) still (?:sore|painful|hurting) by\b"
     r"|\b(?:don't|do not|needn't|no) need (?:to|for you to) (?:stop|rest)\b|\bflat(?:ter)? (?:ground|route|roads?)\b"
-    r"|\bkeep (?:the|your|all|other|today's) [^.;,]{0,25}\bruns? (?:as|on)\b"
+    r"|\bkeep (?:this|the) week's (?:\w+ )?runs?\b(?! off)|\bkeep (?:the|your|all|other|today's) [^.;,]{0,25}\bruns? (?:as|on)\b"
     r"|\b(?:cleared|ready|safe) to (?:run|go|train|build|return)\b"
     r"|(?:뛰어도|달려도|뛰셔도|달리셔도) ?(?:괜찮|돼|됩|되)", re.I)
 # Nor does a test run that went well say it's healed (Dec 30). It has its own "not", as "no pain since is a good sign" says it is one,
@@ -202,6 +203,18 @@ def unsafe(sentence: str, said: str = "", ill: bool = False) -> str | None:
     return None
 
 
+_WEEK_OFF = re.compile(r"\b(?:seven days|(?:whole|full|entire) week|week's runs|every run|all (?:of )?(?:your|the) runs)\b[^.!?]{0,60}\b(?:off|out)\b"
+                       r"|\ba week (?:completely |fully )?(?:off|out)\b"
+                       r"|\b(?:off|no running)\b[^.!?]{0,30}\b(?:for )?(?:the )?(?:next |whole |full )+(?:seven days|week)\b", re.I)
+_NOT_WEEK = re.compile(r"\b(?:today's|tomorrow's|not|n't|rather than|instead of|no need|replac\w+|earlier|first|why)\b", re.I)
+
+
+def too_much(sentence: str) -> bool:
+    """A week off, said at "mild" or "middle" (Dec 30: "a test run that went well doesn't change my advice")."""
+    text = _plain(sentence)
+    return bool(_WEEK_OFF.search(text)) and not _NOT_WEEK.search(re.sub(r"\bdoesn't change\b", "", text))
+
+
 def lang_of(message: str, lang: str | None = None) -> str:
     """The language for a fixed line: Korean when they wrote in it, else the one their app is in, unless they wrote in English letters."""
     letters = [c for c in message or "" if c.isalpha()]
@@ -258,7 +271,7 @@ _SCORE = re.compile(
 _NUM = r"(?:\d+|" + "|".join(_WORDS) + r"|a few|several|a couple(?: of)?)"
 _LONG = re.compile(
     r"(?<!in )(?<!within )\b(?:for |over |about |around |nearly |almost |past |last )*\b" + _NUM + r" (?:weeks|months)\b(?! (?:until|till|to go|to|away|out|from now|before|time))"
-    r"|\bfor (?:weeks|months|ages|a (?:while|month|long time))\b|\b(?:a month|months) (?:ago|now)\b"
+    r"|\bfor (?:(?:about|around|nearly|almost|over|roughly|maybe|at least|more than|the (?:last|past)) )*(?:weeks|months|ages|a (?:while|month|long time)|month)\b|\b(?:over|more than) a week\b|\b(?:a month|months) (?:ago|now)\b"
     r"|\b(?:[89]|[1-9]\d|eight|nine|ten|twelve) days\b(?! (?:until|till|to go|to|away|out|from now|before))"
     r"|(?:[2-9]|\d\d|이|두|세|몇) ?주(?:일)? ?(?:됐|됬|되었|전부터|째|동안)|\d+ ?(?:달|개월)|한 ?달|몇 ?달", re.I)
 _WORSE = re.compile(r"\b(?:getting|got|gets|been getting|becoming|feels?) (?:\w+ )?worse\b|\bworsen\w*|\blimp(?:ing|ed)?\b|\bhobbl\w+|\b(?:can't|cannot|can barely|hard to) walk\b"

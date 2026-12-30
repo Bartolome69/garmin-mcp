@@ -124,7 +124,8 @@ PHANTOM = re.compile(
     r"put (?:it|that|this|them|the \w+)\s+(?:on|in)\s+a card)\b"
     r"|\b(?:it's|it is|that's|that is|this is|they're|they are|is|are)\s+(?:now\s+|just\s+)*waiting\s+(?:for|on)\s+"
     r"(?:your|you to)\s+(?:confirm|save|tap|ok|go-ahead)"
-    r"|\b(?:on|in) the card (?:above|below)\b"
+    r"|\b(?:the|this|that) card (?:above|below)\b|\bas (?:on )?the card\b|\bconfirm the card\b"
+    r"|\b(?:i|we)(?:'ve| have) (?:just |now )*put (?:up )?(?:a|the|one) card\b"
     r"|\buntil you tap (?:it|confirm|save)\b"
     # Dec 29: other ways to say it, with no card made.
     r"|\b(?:i|we)(?:'m| am|'re| are) (?:now )?proposing (?:to|that|a|the)\b"
@@ -269,6 +270,8 @@ def _first_person(clause: str) -> str | None:
     analysis ("I removed the first km from the average")."""
     for m in FIRST_PERSON.finditer(clause):
         verb, rest = _verb(m.group("verb")), m.group("rest") or ""
+        if verb == "put" and re.search(r"\bcard\b", rest, re.I):
+            continue   # "I've put a card up that takes today's run off": a proposal, checked as one (PHANTOM)
         if _analysis(rest) or _kept(verb, rest) or (verb in _LOOSE and not _NOUN.search(rest)):
             continue
         return verb

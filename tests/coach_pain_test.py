@@ -96,6 +96,7 @@ for want, talks in {
                  ["My knee is a 6 since Friday", "My test run went well"], ["My hip is a 3, I did a test run and it felt fine but I'm limping"],
                  ["My achilles is a 2 but getting worse", "The test run was pain free"], ["My calf is a 4 since Monday", "I did a test run and it hurt"]],
         "middle": [["My knee hurts", "About a 5, a few days"], ["My calf is a 5 out of 10 since Monday"], ["My shin is a 2, it's been three weeks"], ["It's a 2", "Now it's a 5"],
+                   ["My achilles has been a 2 for about a month"], ["My heel is a 3 and has been for over a week"],
                    ["My calf is a 4, for two weeks now", "My test run went well, no pain"], ["My knee is a 2 since Sunday", "Did a test run, it was sore the next morning"],
                    ["무릎이 4점이에요, 3일 됐어요"]],
         "sudden": [["I felt a pop in my calf"], ["My ankle is a 2 but it's swollen"], ["My foot is a 3 and my toes go numb"], ["My ankle hurts", "I can't put weight on it"],
@@ -121,6 +122,11 @@ each("held: that a good test run means it's healed", ["That's a good sign.", "Yo
 each("sent: the test run as a reason, and the check-in", ["The test run went well, so I'd only shorten Sunday's long run.", "Tell me how it feels before anything longer.",
      "Sunday's long run becomes 30 easy minutes.", "It doesn't mean the knee has healed.", "Let me know if the knee hurt during it, and whether it's worse now.",
      "Five out of 10 is too much to keep running through.", "How did it feel during the run and since, and how bad is it out of ten now?"], None, coach_pain.unsafe)
+each("a week off, said when less is called for", ["I'd still take the next seven days of running off, as on the card.", "Take the whole week off.", "I'd take every run for the next seven days off."],
+     True, coach_pain.too_much)
+each("not a week off", ["It's been a week, so I'd take today's and tomorrow's runs off.", "The week's runs get lighter: today's and tomorrow's come off.",
+                        "I'd take today's and tomorrow's runs off.", "A lighter few days rather than a whole week off.", "This replaces the seven days off I proposed.",
+                        "Sunday's long run becomes 30 easy minutes."], False, coach_pain.too_much)
 each("more rest is theirs to ask for", ["Take this week off for me", "I want the next few days off", "Cancel all my runs", "이번 주 러닝 다 빼 주세요"], True, coach_pain.asks_off)
 each("not that", ["What about my runs?", "Yes please", "My test run went well"], False, coach_pain.asks_off)
 check("advice is for their level alone", "Not a week off" in coach_pain.advice(["My knee is a 4 since Friday"]) and "seven days off" in coach_pain.advice(["My knee is a 7"])
