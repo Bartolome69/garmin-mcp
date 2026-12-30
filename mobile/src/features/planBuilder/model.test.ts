@@ -5,7 +5,7 @@ import { serverPayload } from '../../analytics/serverSink';
 import { setUnits } from '../../domain/units';
 import FIXTURE from './builder.fixture.json';
 import {
-  addRace, chartSpoken, coachPrefill, elsewhereWords, pickRace, freshAnswers, goalRace, landing, raceProblem, replaceLine, sendable, setDays, setInjury, setTier, stepKm,
+  addRace, chartSpoken, coachPrefill, elsewhereWords, pickRace, freshAnswers, goalRace, landing, raceProblem, removeRace, replaceLine, restoreRace, sendable, setDays, setInjury, setTier, stepKm,
   timeLeft, toggleOut, twoGoals, usableDraft, type Inputs, type Preview,
 } from './model';
 
@@ -48,6 +48,35 @@ describe('the answers', () => {
     expect(raceProblem('City Half', null, 'half', 21.1, I)).toBeTruthy();
     expect(raceProblem('City Half', '2027-04-11', 'half', 21.1, I)).toBeNull();
     expect(addRace(fresh(), I, { id: 'u1', name: 'City Half', date: '2027-04-11', dist: 'half', km: 21.1 }).races.map((r) => r.name)).toContain('City Half');
+  });
+  it('the same race can’t be added twice, however its name is typed', () => {
+    const a = addRace(fresh(), I, { id: 'u1', name: 'City Half', date: '2027-04-11', dist: 'half', km: 21.1 });
+    expect(raceProblem(' city  half ', '2027-04-11', 'half', 21.1, I, a.races)).toBe('city  half is already in your races on that day.');
+    expect(raceProblem('City Half', '2027-04-12', 'half', 21.1, I, a.races)).toBeNull();
+    expect(raceProblem('City 10K', '2027-04-11', '10k', 10, I, a.races)).toBeNull();
+  });
+  it('a race can be taken out, and put back as it was', () => {
+    const goal = goalRace(fresh(), I)!;
+    const timed = { ...fresh(), goal_time: '1:35' };
+    const out = removeRace(timed, I, goal.id);
+    expect(out.races.map((r) => r.id)).not.toContain(goal.id);
+    expect([goalRace(out, I), out.goal_time]).toEqual([null, null]);
+    expect(JSON.stringify(sendable(out, I))).not.toContain(goal.name);
+    const back = restoreRace(out, I);
+    expect(goalRace(back, I)?.id).toBe(goal.id);
+    expect([back.goal_time, back.removed, back.open]).toEqual(['1:35', null, false]);
+    // The way back goes once the races change again.
+    expect(addRace(out, I, { id: 'u1', name: 'City Half', date: '2027-04-11', dist: 'half', km: 21.1 }).removed).toBeNull();
+  });
+  it('a race made a fun run for being too close to another is a B again once that one is out', () => {
+    const near = [['u1', 'City 10K', '2027-03-07'], ['u2', 'Town 10K', '2027-03-14']].reduce(
+      (a, [id, name, date]) => addRace(a, I, { id, name, date, dist: '10k', km: 10 }), { ...fresh(), races: [] as typeof I.races & object, open: false });
+    const both = setTier(near, I, 'u1', 'B');
+    expect(both.races.filter((r) => r.demoted)).toHaveLength(1);
+    const down = both.races.find((r) => r.demoted)!, up = both.races.find((r) => !r.demoted)!;
+    const out = removeRace(both, I, up.id);
+    expect(out.races).toMatchObject([{ id: down.id, tier: 'B', demoted: false }]);
+    expect(restoreRace(out, I).races).toEqual(both.races);
   });
   it('a step of a number is a whole km, or a whole mile on miles', () => {
     expect(stepKm(32, 1, 250)).toBe(33);

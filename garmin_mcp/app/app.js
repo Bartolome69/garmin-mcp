@@ -5759,7 +5759,30 @@ function raceRow(r, n) {
   return `<div class="b-race ${n ? "" : "first"} ${out ? "out" : ""}"><span class="b-date"><span>${MON[d.getMonth()].toUpperCase()}</span><b>${d.getDate()}</b></span>
     <span class="stack-tight" style="gap:2px;min-width:0"><span class="b-race-name">${esc(r.name)}</span><span class="meta" style="font-size:12.5px;${r.demoted && !out ? "color:var(--hard)" : ""}">${esc(meta)}</span></span>
     ${out ? "" : `<div class="b-tiers" role="radiogroup" aria-label="Priority for ${esc(r.name)}">${["A", "B", "C"].map((t) =>
-      `<button type="button" ${radio(r.tier === t && !(B.answers.open && t === "A"))} class="t-${t}" data-b="tier" data-id="${esc(r.id)}" data-v="${t}">${t}</button>`).join("")}</div>`}</div>`;
+      `<button type="button" ${radio(r.tier === t && !(B.answers.open && t === "A"))} class="t-${t}" data-b="tier" data-id="${esc(r.id)}" data-v="${t}">${t}</button>`).join("")}</div>`}
+    <button type="button" class="b-race-x" aria-label="Remove ${esc(r.name)}, ${d.getDate()} ${MON[d.getMonth()]}" data-b="removeRace" data-id="${esc(r.id)}">${svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', 16)}</button></div>`;
+}
+
+// The same race twice: the same name on the same day, however it was typed.
+const sameRace = (x, y) => x.date === y.date && x.name.trim().replace(/\s+/g, " ").toLowerCase() === y.name.trim().replace(/\s+/g, " ").toLowerCase();
+
+// Off this plan only: a race on the calendar stays there. Kept until the races next change, to put back.
+function removeRace(id) {
+  const a = B.answers, r = a.races.find((x) => x.id === id);
+  if (!r) return;
+  const goal = goalRace() === r;
+  a.removed = { race: r, races: a.races, open: a.open, goal_time: goal ? a.goal_time : null };
+  if (goal) a.goal_time = null;
+  // A race made a fun run for sitting too close to another is weighed again without this one.
+  a.races = a.races.filter((x) => x !== r).map((x) => (x.demoted ? { ...x, tier: "B", demoted: false } : { ...x }));
+  if (!a.races.some((x) => x.tier === "A")) a.open = true;
+  settle(null);
+}
+function restoreRace() {
+  const a = B.answers, was = a.removed;
+  if (!was) return;
+  Object.assign(a, { races: was.races, open: was.open, goal_time: a.goal_time || was.goal_time, removed: null });
+  settle(null);
 }
 
 function step2() {
@@ -5782,10 +5805,12 @@ function step2() {
         return `<button type="button" class="b-chip ${on ? "on" : ""}" aria-pressed="${on}" data-b="goal" data-v="${esc(c)}">${esc(c)}</button>`; }).join("")}</div>
       ${verdict ? `<div class="stack-8" style="gap:6px"><span class="b-verdict" style="background:${VERDICT[verdict.kind][0]};color:${VERDICT[verdict.kind][1]}">${esc(verdict.chip)}</span><span class="b-why">${esc(verdict.why)}</span></div>` : ""}
       ${p.race_note ? amber(esc(p.race_note)) : p.too_close ? amber(`${esc(goal.name)} is too close for a plan. Run easy and enjoy it, or pick a later race.`) : ""}</div>` : "";
-  return heading("Your races", races.length ? `From ${CAL()}. Mark one A: that's the goal.` : `Nothing on ${CAL()} in the next 6 months. Add one, or pick a goal.`)
+  return heading("Your races", races.length ? `From ${CAL()}. Mark one A: that's the goal.` : a.removed ? "No races in this plan. Add one, or pick a goal." : `Nothing on ${CAL()} in the next 6 months. Add one, or pick a goal.`)
     + `<div class="stack-8">${races.length ? `<div class="card b-list">${races.map(raceRow).join("")}</div>
       <span class="meta" style="line-height:1.45">A: the goal. B: matters, gets a short taper. C: for fun, run through it.</span>` : ""}
       ${B.inputs.window?.said ? `<span class="meta" style="line-height:1.45">${esc(B.inputs.window.said)}</span>` : ""}</div>`
+    + (a.removed ? `<div class="b-removed" role="status"><span class="meta">${esc(a.removed.race.name)} is out of this plan.${a.removed.race.key ? ` It stays on ${CAL()}.` : ""}</span>
+      <button type="button" class="b-link" data-b="restoreRace">Put it back</button></div>` : "")
     + warn + (a.note ? amber(esc(a.note)) : "")
     + `<button type="button" class="pill tall b-dashed" data-b="addRace">${svg('<path d="M5 12h14"/><path d="M12 5v14"/>', 16)}Add a race</button>`
     + goalCard
@@ -6127,7 +6152,9 @@ function addRaceSheet(pre = {}) {
         const km = ultra ? typedKm(dialog.querySelector("#race-km").value) : DISTS.find((x) => x[0] === dist)[2];
         if (ultra && !(km >= 43 && km <= 250)) { toast(MILES ? "An ultra is 27 to 155 miles." : "An ultra is 43 to 250 km."); return; }
         const a = B.answers;
+        if (a.races.some((r) => sameRace(r, { name, date: when }))) { buildDid("blocked", { reason: "same race" }, true); toast(`${name} is already in your races on that day.`); return; }
         const id = `u${Date.now()}`;
+        a.removed = null;
         a.races.push({ id, name, date: when, km, meta: `${ultra ? `Ultra · ${D(km)} ${U()}` : DISTS.find((x) => x[0] === dist)[1]} · added`, tier: km >= 10 ? "B" : "C" });
         if (!a.races.some((r) => r.tier === "A") && km >= 10) { a.races.find((r) => r.id === id).tier = "A"; a.open = false; }
         settle(id); saveAnswers(); close(); buildDid("add race", { dist: distOf(km) }); drawBuild(); refreshBuild();
@@ -6162,11 +6189,14 @@ function buildAction(act, el) {
     case "next4": return go("5");
     case "next5": return go(a.injury === "hurts" ? "hurt" : "6");
     case "next6": return go("7");
-    case "tier": { const r = a.races.find((x) => x.id === el.dataset.id); if (!r) return; r.tier = v; r.demoted = false; if (v === "A") a.open = false; settle(r.id); return redraw(true); }
+    case "tier": { const r = a.races.find((x) => x.id === el.dataset.id); if (!r) return; r.tier = v; r.demoted = false; a.removed = null; if (v === "A") a.open = false; settle(r.id); return redraw(true); }
     case "fixA": { const r = a.races.find((x) => x.id === el.dataset.id); if (r) { r.tier = "B"; settle(r.id); } return redraw(true); }
     case "goal": a.goal_time = v === "No time" ? null : v; return redraw(true);
     case "noRace": a.open = true; saveAnswers(); return go("2c");
     case "addRace": return addRaceSheet();
+    case "removeRace": buildDid("remove race"); removeRace(el.dataset.id); redraw(true);
+      return document.querySelector('[data-b="restoreRace"]')?.focus({ preventScroll: true });
+    case "restoreRace": restoreRace(); return redraw(true);
     case "openGoal": a.open_goal = v; return redraw();
     case "openDist": a.open_distance = v; return redraw();
     case "days": a.days = Number(v); if (7 - a.out.length < a.days) a.out = a.out.slice(0, 7 - a.days); return redraw();

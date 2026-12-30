@@ -47,6 +47,8 @@ export type BuildContext = {
   sending: boolean;
   open: (w: OpenWith) => void;
   retry: () => void;
+  /** The draft thrown away: the runner's own numbers and races again, from step 1. */
+  startAgain: () => void;
   /** A step came into view. */
   enter: (step: StepId) => void;
   /** New answers; `ask` reads them back from the server for the step showing. */
@@ -142,6 +144,25 @@ export function BuildProvider({ children }: { children: ReactNode }) {
   }, [db, save]);
   useEffect(() => { if (opened) void load(opened); }, [opened, load]);
   const retry = useCallback(() => { if (opened) void load(opened); }, [opened, load]);
+
+  const startAgain = useCallback(() => {
+    const i = now.current.inputs;
+    if (!i) return;
+    did('restart');
+    const fresh = freshAnswers(i);
+    const a = (opened?.race && pickRace(fresh, i, opened.race)) || fresh;
+    done.current = new Set();
+    now.current.previewOf = null;
+    now.current.ask += 1;     // an answer about the old draft still on its way is not for this one
+    setPlan({});
+    setAsking(false);
+    setProblem(null);
+    keepExisting(null);
+    setCoachRace(null);
+    setResumed(false);
+    save(a);                  // at step 1, which is not a draft to pick up
+    if (db) void kv(db).delete(DRAFT_KEY).catch(() => {});
+  }, [db, did, opened, save]);
 
   // -- asking -------------------------------------------------------------------------------
   /** Each set of answers is asked once and remembered, so going back and forth draws at once. */
@@ -292,9 +313,9 @@ export function BuildProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<BuildContext>(() => ({
     inputs, answers, plan, asking, problem, failure, closed, replace, resumed, home, adult, existing, coachRace, job, clock, sending,
-    open, retry, enter, change, pickStart, setAdult, setExisting, coachRaceAsked, did, send, poll,
+    open, retry, startAgain, enter, change, pickStart, setAdult, setExisting, coachRaceAsked, did, send, poll,
   }), [inputs, answers, plan, asking, problem, failure, closed, replace, resumed, home, adult, existing, coachRace, job, clock, sending,
-    open, retry, enter, change, pickStart, setAdult, setExisting, coachRaceAsked, did, send, poll]);
+    open, retry, startAgain, enter, change, pickStart, setAdult, setExisting, coachRaceAsked, did, send, poll]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

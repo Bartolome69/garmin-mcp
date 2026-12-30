@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Linking } from 'react-native';
 
 import { useBuild, useLeaveBuild } from '../../features/planBuilder/BuildProvider';
-import { goalRace, setDays, setInjury, setTier, stepNumber, STEPS, toggleOut, twoGoals, type PlanAnswer, type Preview, type StepId } from '../../features/planBuilder/model';
+import { goalRace, removeRace, restoreRace, setDays, setInjury, setTier, stepNumber, STEPS, toggleOut, twoGoals, type PlanAnswer, type Preview, type StepId } from '../../features/planBuilder/model';
 import { Caution, StepFrame } from '../../features/planBuilder/parts';
 import { PreviewStep } from '../../features/planBuilder/preview';
 import { AmountStep, calendarName, DaysStep, GoalStep, InjuryStep, RacesStep, StyleStep } from '../../features/planBuilder/steps';
@@ -63,9 +63,10 @@ export default function BuildStep() {
   switch (step) {
     case '2': {
       const blocked = !!goal && !!(p.race_note || p.too_close);
-      return frame('Your races', a.races.length ? `From ${calendarName()}. Mark one A: that’s the goal.` : `Nothing on ${calendarName()} in the next 6 months. Add one, or pick a goal.`,
+      return frame('Your races', a.races.length ? `From ${calendarName()}. Mark one A: that’s the goal.` : a.removed ? 'No races in this plan. Add one, or pick a goal.' : `Nothing on ${calendarName()} in the next 6 months. Add one, or pick a goal.`,
         <>
-          <RacesStep a={a} i={i} p={p} onTier={(id, t) => b.change(setTier(a, i, id, t), true)} onAdd={() => router.push('/build/race')}
+          <RacesStep a={a} i={i} p={p} onTier={(id, t) => b.change(setTier(a, i, id, t), true)}
+            onRemove={(id) => { b.did('remove race'); b.change(removeRace(a, i, id), true); }} onRestore={() => b.change(restoreRace(a, i), true)} onAdd={() => router.push('/build/race')}
             onGoal={(time) => b.change({ ...a, goal_time: time }, true)} onNoRace={() => { b.change({ ...a, open: true }); go('2c'); }} />
           {trouble}
         </>,
