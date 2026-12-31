@@ -997,8 +997,9 @@ function todayDesk(d) {
 // The calendar and the cards beside it each stop under the top bar while the other scrolls (Dec 22).
 // One taller than the window scrolls until its last row shows and stops there, so nothing is out of reach.
 const DESK_FOOT = 24;
+const HELD = ".desk-today > *, .desk-conf > *";
 function holdColumns() {
-  for (const col of document.querySelectorAll(".desk-today > *")) {
+  for (const col of document.querySelectorAll(HELD)) {
     col.style.setProperty("--stick", `${window.innerHeight - DESK_FOOT - col.offsetHeight}px`);
   }
 }
@@ -1006,7 +1007,7 @@ const columnSizes = new ResizeObserver(holdColumns);
 window.addEventListener("resize", holdColumns);
 function watchColumns() {
   columnSizes.disconnect();
-  document.querySelectorAll(".desk-today > *").forEach((col) => columnSizes.observe(col));
+  document.querySelectorAll(HELD).forEach((col) => columnSizes.observe(col));
   holdColumns();
 }
 
@@ -1174,6 +1175,8 @@ async function raceAction(r, action, e) {
 // Back from a session or run: the tab it was opened from, and in Plan the
 // week that was showing.
 function backHref(from) {
+  // Dec 30: a run opened from Progress's Longest run tile goes back to Progress.
+  if (from === "progress") return "#/progress";
   if (from !== "plan") return "#/today";
   const week = new URLSearchParams(location.hash.split("?")[1] || "").get("week");
   return week ? `#/plan?week=${encodeURIComponent(week)}` : "#/plan";
@@ -1800,7 +1803,7 @@ function takeWire(root, run) {
 // -- the session: analysis after the run --------------------------------------
 
 function analysisView(d, from, panel = false) {
-  const back = from === "plan" ? "Plan" : "Today";
+  const back = from === "plan" ? "Plan" : from === "progress" ? "Progress" : "Today";
   const ask = d.race ? askLink(d, "Ask about the race", d.race.ask?.label)
     : askLink(d, `Ask ${d.assistant === "ChatGPT" ? "ChatGPT" : "Claude"} about it`);
   if (panel) return analysisPanel(d, ask);
@@ -2103,7 +2106,8 @@ function analysisPanel(d, ask) {
 // Desktop: a session or run opens in a panel over the calendar, and closing
 // it leaves you where you were.
 async function showPanel(kind, id, params) {
-  if (base !== "today" && base !== "plan") await showToday();
+  // A run opened from Progress (its Longest run tile) opens over Progress, as one from Plan opens over Plan.
+  if (!(base === "progress" && params.get("from") === "progress") && base !== "today" && base !== "plan") await showToday();
   const holder = $("panel");
   holder.innerHTML = `<div class="panel" role="dialog" aria-modal="false" aria-labelledby="panel-kicker">
     <div class="panel-head"><span class="kicker" id="panel-kicker"></span>
@@ -2161,7 +2165,7 @@ function refreshUnderPanel() {
 function closePanel() {
   $("panel").hidden = true;
   $("panel").innerHTML = "";
-  location.hash = base === "plan" ? backHref("plan") : "#/today";
+  location.hash = base === "plan" ? backHref("plan") : base === "progress" ? "#/progress" : "#/today";
 }
 
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("panel").hidden) closePanel(); });
@@ -2170,7 +2174,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("pane
 const strengthDone = (d, from, panel = false) => (ST ? ST.activity(d, from, panel) : `<h1 class="title-xl">${esc(d.name)}</h1><div class="skeleton" style="min-height:260px"></div>`);
 
 async function showRun(id, params) {
-  tabs(params.get("from") === "plan" ? "plan" : "today");
+  tabs(params.get("from") === "plan" ? "plan" : params.get("from") === "progress" ? "progress" : "today");
   const seen = { done: false };
   return show(`run/${encodeURIComponent(id)}`, (d) => {
     if (d.strength) {
@@ -3130,7 +3134,9 @@ function confidenceView(d, from) {
       ${d.garmin ? `<span class="meta">${esc(d.garmin.line)}</span>` : ""}
       ${change}
       ${d.score_said ? `<span class="meta">${esc(d.honest)}</span>` : ""}</section>`;
-  if (d.locked) return `${head}${top}${confLocked(d)}`;
+  // On a computer (Dec 30): where they are on the left, and it stays there while the reasons and next steps scroll.
+  const two = (side, main) => `${head}<div class="desk-conf${main ? "" : " one"}"><div class="stack conf-col">${side}</div>${main ? `<div class="stack conf-col">${main}</div>` : ""}</div>`;
+  if (d.locked) return desktop() ? two(top, confLocked(d)) : `${head}${top}${confLocked(d)}`;
   const c = d.change;
   const changed = c ? `<section class="stack-8" id="conf-change"><h2 class="section-title">What changed this week</h2>
       <div class="card conf-factors"><div class="conf-factor"><span class="strong">${esc(c.line)}</span>
@@ -3152,6 +3158,10 @@ function confidenceView(d, from) {
       <div class="stack-8" style="margin-top:10px"><p class="meta">${esc(d.how)}</p>
       ${d.typical ? `<p class="meta">${esc(d.typical.line)}</p>` : ""}${d.targets_from ? `<p class="meta">${esc(d.targets_from)}</p>` : ""}
       ${(d.sources || []).length ? `<ul class="conf-sources">${d.sources.map((x) => `<li class="meta"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a></li>`).join("")}</ul>` : ""}</div></details>`;
+  if (desktop()) {
+    const reasons = actions + changed + factors;
+    return two(top + trend + confFeel(d.feel) + history + (reasons ? "" : how), reasons && reasons + how);
+  }
   return `${head}${top}${confFeel(d.feel)}${changed}${actions}${factors}${trend}${history}${how}`;
 }
 
@@ -3280,6 +3290,7 @@ async function showConfidence(params) {
     const change = $("conf-target");
     if (change) change.onclick = () => confTargetSheet(d, draw);
     wireConfFeel(d);
+    watchColumns();
   };
   return show("confidence", draw, (e) => failed(e.message, () => showConfidence(params)));
 }
@@ -4168,7 +4179,7 @@ const FEEDBACK_TYPES = [["app", "App"], ["coach", "Coach"], ["bug", "Bug"], ["id
 function feedbackSheet() {
   const screen = screenName();
   sheet(`<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Send feedback</span>
-      <span class="meta" style="line-height:1.5">I read every message. I attach the app version and the screen you're on, and nothing from ${esc(SRC())}.</span></div>
+      <span class="meta" style="line-height:1.5">We read every message. It goes with the app version and the screen you're on, and nothing from ${esc(SRC())}.</span></div>
     <div class="pills" role="group" aria-label="What is it about?">${FEEDBACK_TYPES.map(([v, l]) =>
       `<button type="button" class="pill ${v === "app" ? "red" : ""}" data-fb-type="${v}" aria-pressed="${v === "app"}">${l}</button>`).join("")}</div>
     <label class="field-label" for="fb-text">What's on your mind?</label>
@@ -4192,7 +4203,7 @@ function feedbackSheet() {
         await api("feedback", { method: "POST", body: JSON.stringify({ type, text: text.value.trim(), contact_ok: $("fb-contact").checked,
           screen, app_version: (BUILD || "web").slice(0, 20) }) });
         holder.querySelector(".sheet").innerHTML = `<div class="stack-tight"><span class="strong" id="sheet-title" style="font-size:18px;font-weight:700">Thank you</span>
-          <span class="meta" style="line-height:1.5">I've got it, and I'll read it.</span></div><div class="pills"><button type="button" class="pill red" data-close>Close</button></div>`;
+          <span class="meta" style="line-height:1.5">We've got it, and we'll read it.</span></div><div class="pills"><button type="button" class="pill red" data-close>Close</button></div>`;
         holder.querySelectorAll("[data-close]").forEach((b) => { b.onclick = close; });
         const done = holder.querySelector("button"); if (done) done.focus();
       } catch (err) {
@@ -6347,7 +6358,7 @@ async function askFeatures() {
 // from and what it's about, sent with it; dropped once the box is emptied. focus: put the
 // cursor in the box at the next draw (after Ask the coach).
 const CS = { loaded: false, messages: [], starters: [], busy: false, error: null, last: null, drawn: 0,
-  draft: "", ask: null, focus: false, pro: null, paywall: false, proWait: null };
+  draft: "", ask: null, asked: false, focus: false, pro: null, paywall: false, proWait: null };
 
 // -- Daash Pro (Dec 21) -------------------------------------------------------------------------
 // Only when the server sends a pro object (DAASH_PRO on, this account eligible, the web app): Coach's free
@@ -6512,6 +6523,8 @@ function proWaitCard() {
 
 function proWire(root) {
   root.querySelectorAll("[data-pro-plan]").forEach((a) => {
+    if (a.proWired) return;   // the conversation keeps what didn't change (patchLog)
+    a.proWired = true;
     a.addEventListener("click", () => track("pro_checkout_started", { plan: a.dataset.proPlan, feature: a.dataset.proFeature }));
   });
 }
@@ -6793,6 +6806,15 @@ function drawChat() {
   scrollChat(true);
 }
 
+// Only the messages that changed are drawn again (Dec 30): the whole conversation was, at every piece of a reply, and it flickered.
+function patchLog(log, html) {
+  const t = document.createElement("template");
+  t.innerHTML = html;
+  const next = [...t.content.childNodes], old = [...log.childNodes];
+  next.forEach((n, i) => { if (!old[i]) log.append(n); else if (!old[i].isEqualNode(n)) old[i].replaceWith(n); });
+  old.slice(next.length).forEach((n) => n.remove());
+}
+
 let chatFrame = 0;
 function drawLog() {
   if (document.body.dataset.screen !== "chat" || !$("chat-log")) return;
@@ -6801,12 +6823,12 @@ function drawLog() {
     const log = $("chat-log");
     if (!log) return;
     const near = chatNear();
-    log.innerHTML = chatLog();
+    patchLog(log, chatLog());
     const send = $("chat-send");
     if (send) { send.disabled = CS.busy; send.textContent = CS.busy ? "…" : "Send"; }
     proLeftDraw();
     if (CS.paywall) proWire(log);
-    if (near) scrollChat();
+    if (near) scrollChat(CS.busy);   // at once while a reply streams: a glide restarted at every piece of it
   });
 }
 
@@ -6819,8 +6841,16 @@ function chatNear() {
   const s = chatScroller();
   return s.scrollHeight - s.scrollTop - s.clientHeight < 160;
 }
+// To the end, but never past the runner's last message: a long reply with a card under it is read from its start (Dec 30).
+function chatEnd(s) {
+  const mine = [...document.querySelectorAll("#chat-log > .msg.me")].pop();
+  const end = s.scrollHeight - s.clientHeight;
+  if (!mine || !CS.asked) return end;
+  const view = s === document.scrollingElement ? 0 : s.getBoundingClientRect().top;
+  return Math.max(s.scrollTop, Math.min(end, s.scrollTop + mine.getBoundingClientRect().top - view - 12));
+}
 function scrollChat(now) {
-  const go = () => { const s = chatScroller(); s.scrollTo({ top: s.scrollHeight, behavior: now ? "auto" : "smooth" }); };
+  const go = () => { const s = chatScroller(); s.scrollTo({ top: chatEnd(s), behavior: now ? "auto" : "smooth" }); };
   now ? go() : requestAnimationFrame(go);
 }
 
@@ -6966,6 +6996,7 @@ async function chatSend(text, starter, ask, followup) {
   const mine = { id: "u" + Date.now(), role: "user", text, local: true, at: nowS() };
   const live = { id: "a" + Date.now(), role: "assistant", text: "", status: "streaming", label: "Thinking", local: true, at: nowS() };
   CS.messages.push(mine, live);
+  CS.asked = true;   // from here the end is read from the question (chatEnd)
   drawLog(); scrollChat();
   try {
     // From Ask the coach: where it was asked and what it's about, so the server counts it
@@ -7000,6 +7031,7 @@ async function chatSend(text, starter, ask, followup) {
         else if (event === "delta") { live.text += data.text || ""; live.label = null; }
         else if (event === "tool") live.label = data.label;
         else if (event === "pending") CS.messages.push({ id: data.id, role: "action", at: nowS(), text: data.text, status: "pending", tool: data.tool, diff: data.diff, workout: data.workout, date: data.date });
+        else if (event === "retired") CS.messages.forEach((m) => { if (m.role === "action" && m.id === data.id) m.status = "expired"; });
         else if (event === "made") chatMadeEvent(data);
         else if (event === "handoff") CS.messages.push({ id: data.id, role: "handoff", at: nowS(), text: "", status: "shown", handoff: data });
         else if (event === "done") {
@@ -7095,6 +7127,7 @@ async function chatAction(id, decision) {
   const m = CS.messages.find((x) => x.id === id && x.role === "action");
   if (!m || m.status !== "pending") return;
   m.status = "running";
+  CS.asked = false;   // how it ended is said at the end
   drawLog();
   try {
     // Confirm changes the plan, so the app forgets what it showed (a POST does that); Decline changes nothing.

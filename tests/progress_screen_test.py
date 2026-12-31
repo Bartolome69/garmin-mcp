@@ -166,6 +166,38 @@ def full_history() -> None:
     check("nothing was imported, so nothing says so", "backfill" not in x)
 
 
+def session_names() -> None:
+    """Dec 30: hard sessions whose names don't say tempo, threshold or interval were read as easy runs, so a runner with a
+    dozen of them was told "1 of 3"."""
+    kinds = {"Leeds - Sub-T 3x3km \u00b7 MAR": "tempo", "Leeds - Threshold 5x1km": "tempo", "Leeds - Tempo 6k": "tempo",
+             "Leeds - Marathon pace 10k": "tempo", "Leeds - HM pace 3x3km": "intervals", "Leeds - Benchmark 5x1km": "intervals",
+             "Leeds - VO2 max 5x3min": "intervals", "Leeds - Hill reps": "intervals", "Leeds - 10km easy + hill sprints": "easy",
+             "Leeds - 6km easy + 6x20s strides": "easy", "Leeds - Long 18km w 3x2km sub-T": "long", "Leeds - 10km easy": "easy",
+             "Leeds Running": "easy", "Leeds Track Running": "easy", "Leeds": "easy"}
+    got = {n: native._run_type({"activityName": n, "locationName": "Leeds"}) for n in kinds}
+    check("a finished run's name is read as the plan reads it", got == kinds, {n: k for n, k in got.items() if k != kinds[n]})
+    check("a place isn't a kind of run", all(native._run_type({"activityName": f"{p} Running", "locationName": p}) == "easy"
+                                             for p in ("Beverly Hills", "Long Beach")))
+    check("other languages are read too", native._run_type({"activityName": "Umbral 3x3km"}) == "tempo"
+          and native._run_type({"activityName": "Sortie longue 18 km"}) == "long")
+    names = ("Leeds - Sub-T 3x3km", "Leeds - Sub-T 4x2km", "Leeds - Sub-T 8x1km", "Leeds - HM pace 3x3km", "Leeds - Sharpener 4x1km")
+    rows = [run(TODAY - timedelta(days=7 * i + 1), 12, 270, 150, n, locationName="Leeds") for i, n in enumerate(names)]
+    held({a["activityId"]: reps(3, 3, 246, 162) for a in rows})
+    x = sections(rows)
+    q = (x["fitness"].get("quality") or {}).get("kinds")
+    check("three sub-threshold sessions fill Quality", [(k["key"], len(k["points"])) for k in q or []] == [("threshold", 3)], x)
+
+    # Named for the day, not the work: the plan it was run from knows.
+    rows = [run(TODAY - timedelta(days=7 * i + 1), 12, 270, 150, "Thursday club") for i in range(3)]
+    held({a["activityId"]: reps(3, 3, 246, 162) for a in rows})
+    plan = APlan()
+    check("a run nobody named isn't guessed at", "quality" not in sections(rows, plan)["fitness"])
+    plan.sessions += [{"type": "tempo", "date": TODAY - timedelta(days=7 * i + 1), "km": 12, "done": True, "garmin": {},
+                       "activity_id": a["activityId"]} for i, a in enumerate(rows)]
+    q = (sections(rows, plan)["fitness"].get("quality") or {}).get("kinds")
+    check("a run that was a planned tempo is one, whatever it is called", [(k["key"], len(k["points"])) for k in q or []] == [("threshold", 3)], q)
+
+
 def laps_not_held() -> None:
     garmin_cache.clear()
     asked = []
@@ -453,7 +485,7 @@ async def suunto_and_polar() -> None:
 
 
 def main() -> int:
-    for part in (full_history, laps_not_held, laps_ahead, reading_ahead, new_runner, no_heart_rate, intervals_icu, official_garmin, korean_names, bad_data, distances):
+    for part in (full_history, session_names, laps_not_held, laps_ahead, reading_ahead, new_runner, no_heart_rate, intervals_icu, official_garmin, korean_names, bad_data, distances):
         part()
     asyncio.run(suunto_and_polar())
     asyncio.run(answers())

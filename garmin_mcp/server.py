@@ -887,7 +887,9 @@ OFFICIAL_DESCRIPTIONS = {
         "or \"strength\" too, for a triathlon block or a runner's gym days), \"description\", "
         "\"pool_length_meters\" (25 by default) and \"phase\" (one short word such as \"Base\", "
         "\"Build\", \"Peak\" or \"Taper\", the taper included; the card bands the weeks by it). "
-        "A strength session has \"exercises\" (as for a strength workout) instead of \"steps\". "
+        "A strength session has \"exercises\" (as for a strength workout) instead of \"steps\"; name the "
+        "equipment for split squats, reverse lunges, hip thrusts and single-leg deadlifts or RDLs, as "
+        "Garmin only has them with it. "
         "Days without a session are rest days.\n"
         "  label: 2 or 3 letters or digits for the plan code, e.g. \"HM\", \"10K\", \"MAR\". "
         "From the goal when omitted.\n"
@@ -4417,7 +4419,7 @@ def _exercises_used(exercises: Any) -> dict[str, Any]:
     used = renamed_exercises(exercises)
     return {"exercises_used": used,
             "about_exercises_used": "Garmin has these under another name. Tell the user which was used. "
-                                    "\"with\" is a weight Garmin's name leaves out; the step's note has it."} if used else {}
+                                    "\"with\" is a weight, or a way of doing it, that Garmin's name leaves out; the step's note has it."} if used else {}
 
 
 @mcp.tool()
@@ -5454,24 +5456,25 @@ async def create_plan(
             "steps" (as for create_workout), and optional "sport" (running by
             default; "cycling", "swimming" or "strength" too, for triathlon
             or gym days), "description", "pool_length_meters" for a swim (25
-            by default) and "phase": one short word such as "Base", "Build",
-            "Peak" or "Taper", the same for every session in that phase; the
-            card bands the weeks by it. A strength session has "exercises"
-            (as for create_strength_workout), not "steps"; "optional": true
-            if skipping it isn't missing it. Rest days are days with no
+            by default) and "phase": one short word ("Base", "Build",
+            "Peak", "Taper"), the same for every session in it; the card
+            bands the weeks by it. A strength session has "exercises" (as
+            for create_strength_workout: name the equipment for split squats,
+            reverse lunges, hip thrusts), not "steps"; "optional": true if
+            skipping it isn't missing it. Rest days are days with no
             session. At most 170.
-        label: 2 or 3 letters or digits for the plan code, short because it
-            ends every workout name: "HM", "10K", "MAR", "B1" for a base
-            block. From the goal when omitted.
+        label: 2 or 3 letters or digits for the plan code, which ends
+            every workout name: "HM", "10K", "B1" for a base block.
+            From the goal when omitted.
         name: A short name for the block, as the card's title: "Base block",
-            "Marathon build". Two or three words, not the goal.
+            "Marathon build". Two or three words.
         method: The methodology in a few words, shown under the name:
-            "Norwegian singles", "80/20", "Pfitzinger 18/55".
+            "Norwegian singles", "80/20".
         milestones: Up to 4 points on the way to the goal, drawn as a
             timeline: {"label": "Half check", "date": "2026-11-29", "target":
             "1:22"}, date and target optional, and "tier": goal, key, tune or
             other. The goal race is usually last. A date that isn't a race (a
-            wedding, a holiday, a trip, a birthday) is tier "event", labelled
+            wedding, a holiday, a trip) is tier "event", labelled
             as the user says it ("Wedding"), with no target: the plan counts
             down to it but never calls it a race or race day, and has no taper
             unless the user wants one. Plan sessions up to it, not weeks short.

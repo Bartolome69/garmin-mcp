@@ -28,6 +28,8 @@ from garmin_mcp import analytics, hosted, memwatch, support_mail  # noqa: E402
 from garmin_mcp import session as session_mod  # noqa: E402
 from garmin_mcp.bounded import BoundedDict, BoundedSet  # noqa: E402
 
+real_build_client = session_mod.build_client  # replaced further down
+
 failures: list[str] = []
 sent: list[tuple] = []
 emails: list[tuple[str, str]] = []
@@ -61,6 +63,106 @@ check("a set with a ceiling", "a" not in s and "b" in s and "c" in s and len(s) 
 check("the server's per-person maps all have one", all(
     isinstance(m, BoundedDict) for m in (hosted._CALLS, hosted._TOUCHED, hosted._PLAN_CALLS, hosted._HELD,
                                          hosted._ATTEMPTS, analytics._FLAGS, analytics._LINKED)))
+
+print("\none set of certificates for every Garmin connection")
+
+
+def https_server(host: str):
+    """A Garmin-like HTTPS server on this machine, and its certificate."""
+    import datetime as dt
+    import ssl
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, host)])
+    now = dt.datetime.now(dt.timezone.utc)
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+            .serial_number(x509.random_serial_number()).not_valid_before(now - dt.timedelta(days=1))
+            .not_valid_after(now + dt.timedelta(days=1))
+            .add_extension(x509.SubjectAlternativeName([x509.DNSName(host)]), False)
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), True)
+            .sign(key, hashes.SHA256()))
+    pem = cert.public_bytes(serialization.Encoding.PEM)
+    path = Path(tmp) / f"{host}.pem"
+    path.write_bytes(pem + key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                             serialization.NoEncryption()))
+
+    class Answer(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Length", "11")
+            self.end_headers()
+            self.wfile.write(b'{"ok":true}')
+
+        def log_message(self, *_):
+            pass
+
+    class Quiet(ThreadingHTTPServer):
+        daemon_threads = True
+
+        def handle_error(self, *_):
+            pass
+
+    server = Quiet(("127.0.0.1", 0), Answer)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(path)
+    server.socket = context.wrap_socket(server.socket, server_side=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server.server_address[1], pem.decode()
+
+
+from concurrent.futures import ThreadPoolExecutor  # noqa: E402
+
+import requests  # noqa: E402
+import urllib3.connection as urllib3_connection  # noqa: E402
+
+from garmin_mcp import tls  # noqa: E402
+
+for var in ("REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"):
+    os.environ.pop(var, None)
+port, trusted = https_server("localhost")
+other_port, other = https_server("elsewhere.example")
+
+
+def garmin_client(at: int):
+    c = real_build_client(prompt_mfa=lambda: "")
+    c.client._connectapi, c.client.di_token = f"https://localhost:{at}", "token"
+    c.client._token_expires_soon = lambda: False
+    return c
+
+
+def refused(at: int) -> bool:
+    try:
+        garmin_client(at).client._run_request("GET", "x/y")
+    except requests.exceptions.SSLError:
+        return True
+    return False
+
+
+check("a certificate nobody vouches for is still refused", refused(port))
+tls.shared_context().load_verify_locations(cadata=trusted + other)
+check("and so is one for another host name", refused(other_port))
+own_contexts: list[int] = []
+real_context = urllib3_connection.create_urllib3_context
+urllib3_connection.create_urllib3_context = lambda *a, **k: own_contexts.append(1) or real_context(*a, **k)
+try:
+    people = [garmin_client(port) for _ in range(12)]
+    with ThreadPoolExecutor(8) as pool:
+        answers = list(pool.map(lambda c: c.client._run_request("GET", "x/y").json(), people * 5))
+finally:
+    urllib3_connection.create_urllib3_context = real_context
+check("60 requests from 12 clients all answer", answers == [{"ok": True}] * 60, str(answers[:2]))
+check("none of their connections loads the certificates again", not own_contexts, str(len(own_contexts)))
+check("each client keeps its own connections", len({id(c.client._api_session) for c in people}) == 12)
+for c in people:
+    session_mod.close_client(c)
+del people, c
 
 print("\nsessions let go of their Garmin clients")
 

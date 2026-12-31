@@ -210,7 +210,9 @@ What `fly.toml` does make safe (Dec 13):
   (`gate.SignInCap`); the rest wait their turn for up to 10 s.
 - Memory: an email at `GARMIN_MCP_MEMORY_WARN_MB` (1,000 MB) and a graceful
   restart at `GARMIN_MCP_MEMORY_GUARD_MB` (1,150 MB), under a 1,200 MB ceiling
-  for the web process; the worker restarts itself at 700 MB.
+  for the web process; the worker restarts itself at 700 MB. Connections to
+  Garmin share one set of trusted certificates (`garmin_mcp/tls.py`): a set each
+  was most of what grew with the people using it.
 
 `/health` also carries the deployed commit in an `X-Daash-Version` header. The
 **Live is behind main** workflow reads it every morning and goes red in the

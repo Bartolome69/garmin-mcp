@@ -5,6 +5,7 @@
 // Rendered on iOS and on Android (this suite runs once per platform).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { setUnits } from '../../domain/units';
 import { processColor } from 'react-native';
 
 import { setTodayForTests } from '../../data/today';
@@ -245,6 +246,36 @@ describe('Progress with sample data', () => {
     expect(screen.getByTestId('tile-share-note')).toHaveTextContent(/^In range for 4 runs a week$/);
   });
 
+  it('the longest run: its day, time and pace, a bar to the plan’s longest run, and a tap opens the run', async () => {
+    const vm = sample(PINNED_TODAY);
+    const t = vm.tiles.find((x) => x.key === 'longest')!;
+    expect(t.runId).toMatch(/^history-/);
+    expect(t.sub).toMatch(/^\d+ [A-Z][a-z]{2} · \d+:\d\d(:\d\d)? · \d:\d\d\u00a0\/km$/);
+    expect(t.note!.text).toMatch(/^Plan builds to 32 km in week \d+$/);
+    expect(t.viz).toEqual({ kind: 'goal', done: expect.any(Number) });
+    const openRun = jest.fn();
+    await draw(vm, null, { openRun });
+    const tile = screen.getByTestId('tile-longest');
+    expect(tile.props.accessibilityRole).toBe('button');
+    expect(tile.props.accessibilityHint).toBe('Opens the run');
+    expect(screen.getByTestId('tile-viz-goal')).toBeTruthy();
+    await fireEvent.press(tile);
+    expect(openRun).toHaveBeenCalledWith(t.runId);
+  });
+  it('the longest run leaves out races, says when it matches the plan’s longest, and is not a button without the action', async () => {
+    const d = sampleProgress(PINNED_TODAY, true);
+    const runs = [...d.runs, { id: 'race', date: d.runs[d.runs.length - 1].date, totalKm: 42.2, type: 'race' }];
+    const vm = buildProgress({ plan: { ...d.plan!, longRun: { km: 10, week: 3, date: PINNED_TODAY } }, runs, today: PINNED_TODAY });
+    const t = vm.tiles.find((x) => x.key === 'longest')!;
+    expect(t.runId).not.toBe('race');
+    expect(t.note).toEqual({ text: 'As long as your plan’s longest run', tone: 'text' });
+    expect(t.viz).toEqual({ kind: 'goal', done: 1 });
+    const none = buildProgress({ plan: { ...d.plan!, longRun: null }, runs: d.runs, today: PINNED_TODAY }).tiles.find((x) => x.key === 'longest')!;
+    expect([none.note, none.viz]).toEqual([null, null]);
+    await draw(vm);
+    expect(screen.getByTestId('tile-longest').props.accessibilityRole).toBeUndefined();
+  });
+
   it('labels every chart with its numbers', async () => {
     await draw(sample(PINNED_TODAY, true));
     expect(screen.getByTestId('goal-bar').props.accessibilityLabel).toMatch(/^Estimate 3:13, likely range 3:08 to 3:20, goal 3:15\.$/);
@@ -443,6 +474,14 @@ describe('the race estimate names the goal race’s distance', () => {
   });
 });
 
+/** The words drawn inside one chart (an SVG text keeps them in a prop, not as text a query can find). */
+function drawn(tree: unknown, id: string): string[] {
+  type Node = { props?: { testID?: string; content?: string | null }; children?: unknown[] | null };
+  const all = (n: unknown): Node[] => Array.isArray(n) ? n.flatMap(all) : n && typeof n === 'object' ? [n as Node, ...all((n as Node).children ?? [])] : [];
+  const chart = all(tree).find((n) => n.props?.testID === id);
+  return all(chart).flatMap((n) => n.props?.content ? [n.props.content] : []);
+}
+
 describe('weekly volume consistency, the plan strip and training load', () => {
   it('each planned week carries its 80% target; the line counts the finished weeks that reached it', async () => {
     const v = sample().volume!;
@@ -468,16 +507,36 @@ describe('weekly volume consistency, the plan strip and training load', () => {
     const slot = (CHART_FALLBACK_WIDTH - 26) / v.weeks.length;
     const tap = (i: number) => fireEvent.press(screen.getByTestId('volume-weeks'), { nativeEvent: { locationX: 26 + slot * (i + 0.5) } });
     expect(screen.getByTestId('volume-readout', { includeHiddenElements: true })).toHaveTextContent('Tap a bar to see that week');
+    const onChart = () => drawn(screen.toJSON(), 'volume-chart');
+    const before = onChart();
     const i = v.weeks.findIndex((w) => !w.current && w.planned != null);
     const wk = v.weeks[i];
     await tap(i);
     expect(screen.getByTestId('volume-readout', { includeHiddenElements: true })).toHaveTextContent(volumeWeekText(wk));
+    // Its km run is on top of its bar too, in the same figures.
+    expect(onChart()).toContain(volumeWeekText(wk).match(/· ([\d.]+) km run/)![1]);
     expect(volumeWeekText(wk)).toMatch(/^Week of \d{1,2} [A-Z][a-z]{2} · [\d.]+ km run of [\d.]+ planned · [+−]\d+% on the week before$/);
     const now = v.weeks.findIndex((w) => w.current);
     await tap(now);
     expect(screen.getByTestId('volume-readout', { includeHiddenElements: true })).toHaveTextContent(/^This week · [\d.]+ km run so far of [\d.]+ planned · plan [+−]\d+% on last week$/);
+    // This week's planned bar keeps its planned km on top, not a second number.
+    expect(onChart()).toEqual(before);
     await tap(now);
     expect(screen.getByTestId('volume-readout', { includeHiddenElements: true })).toHaveTextContent('Tap a bar to see that week');
+  });
+  it('for a runner on miles, the numbers on top of the bars are miles', async () => {
+    setUnits('mi');
+    try {
+      const vm = sample(), v = vm.volume!;
+      await draw(vm);
+      const slot = (CHART_FALLBACK_WIDTH - 26) / v.weeks.length;
+      const i = v.weeks.findIndex((w) => !w.current && w.planned != null);
+      await fireEvent.press(screen.getByTestId('volume-weeks'), { nativeEvent: { locationX: 26 + slot * (i + 0.5) } });
+      const words = drawn(screen.toJSON(), 'volume-chart');
+      const current = v.weeks.find((w) => w.current)!;
+      expect(words).toContain(volumeWeekText(v.weeks[i]).match(/· ([\d.]+) mi run/)![1]);
+      expect(words).toContain(volumeWeekText(current).match(/of ([\d.]+) planned/)![1]);
+    } finally { setUnits('km'); }
   });
   it('a week with no plan reads its km alone', () => {
     expect(volumeWeekText({ start: '2026-09-21', done: 52.34, planned: null, current: false, up: false, change: null, target: null })).toBe('Week of 21 Sep · 52.3 km run');

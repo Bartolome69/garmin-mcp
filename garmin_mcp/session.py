@@ -275,6 +275,8 @@ def build_client(
         password=password or env_password or None,
         prompt_mfa=prompt_mfa,
     )
+    from .tls import share_certificates
+    share_certificates(client)
     tracing.watch(client)
     give_up_sooner(client)
     with contextlib.suppress(TypeError):

@@ -109,18 +109,23 @@ function planStrip(p) {
 
 function tile(x) {
   const f = C.tileFigures(x), unit = [f.of, f.unit].filter(Boolean).join(" ");
-  return `<div class="card pg-tile" id="pg-tile-${esc(x.key)}"><span class="sr-only">${t(x.spoken)}${x.diff ? `. ${esc(C.diffWords(x.diff, H.miles()))}` : ""}</span>
-    <div aria-hidden="true"><span class="meta">${esc(x.label)}</span>
+  // A tile about one run (Longest run) is a link to that run's page, which goes back to Progress. Only a Garmin
+  // activity id opens there (the sample's made-up runs don't).
+  const link = x.runId && /^\d+$/.test(x.runId);
+  const tag = link ? `a href="#/run/${encodeURIComponent(x.runId)}?from=progress"` : "div";
+  return `<${tag} class="card pg-tile${link ? " pg-tile-link" : ""}" id="pg-tile-${esc(x.key)}"><span class="sr-only">${t(x.spoken)}${x.diff ? `. ${esc(C.diffWords(x.diff, H.miles()))}` : ""}${link ? ". Opens the run" : ""}</span>
+    <div aria-hidden="true"><span class="pg-tile-head"><span class="meta">${esc(x.label)}</span>${link ? H.ICON.right(16, "var(--muted)") : ""}</span>
     <span class="pg-value ${x.tone === "warn" ? "warn" : ""}">${esc(f.value)}${unit ? ` <small>${esc(unit)}</small>` : ""}</span>
     ${x.sub ? `<span class="meta">${t(x.sub)}</span>` : ""}
     ${x.diff ? `<span class="meta">${esc(C.diffWords(x.diff, H.miles()))}</span>` : ""}
     ${x.viz ? picture(x.viz) : ""}
-    ${x.note ? `<span class="pg-note ${esc(x.note.tone)}">${t(x.note.text)}</span>` : ""}</div></div>`;
+    ${x.note ? `<span class="pg-note ${esc(x.note.tone)}">${t(x.note.text)}</span>` : ""}</div></${link ? "a" : "div"}>`;
 }
 
 /** A tile's small picture: decoration, its words say what it shows. */
 function picture(v) {
   if (v.kind === "split") return `<span class="pg-split"><i class="bg-easy" style="flex:${v.easy}"></i><i class="bg-rec" style="flex:${v.mid}"></i><i class="bg-hard" style="flex:${v.hard}"></i></span>`;
+  if (v.kind === "goal") return `<span class="pg-goal"><i style="width:${Math.round(v.done * 100)}%"></i></span>`;
   if (v.kind === "bars") return `<span class="pg-bars">${v.bars.map((b) => `<i class="${esc(b.is)}" style="height:${Math.max(3, Math.round(b.h * 30))}px"></i>`).join("")}</span>`;
   const w = 140, h = 28, lo = Math.min(...v.points), span = Math.max(...v.points) - lo || 1;
   const pts = v.points.map((p, i) => [2 + (i * (w - 4)) / Math.max(1, v.points.length - 1), h - 3 - ((p - lo) / span) * (h - 6)]);
@@ -243,7 +248,7 @@ const CHARTS = {
     return frame(w, top + h, segments + (p.current > 0 ? rect(Math.max(0, Math.min(w - 2, (p.current - 0.5) * slot - 1)), 0, 2, 14, "pg-done", 0) : ""));
   },
   volume(w, { volume: v }) {
-    const H0 = 170, lane = 24, base = H0 - 22, left = 26, per = C.perUnit();
+    const H0 = 170, lane = 24, shade = 6, base = H0 - 22, left = 26, per = C.perUnit();
     const max = Math.max(...v.weeks.map((x) => (x.current ? Math.max(x.done, x.planned || 0) : x.done)), v.build || 0, 1) / per, top = C.chartTop(max);
     const yu = (n) => base - (n / top) * (base - lane - 4), y = (km) => yu(km / per);
     const slot = (w - left) / v.weeks.length, bar = Math.min(26, slot * 0.68), cx = (i) => left + i * slot + slot / 2, last = v.weeks.length - 1;
@@ -257,7 +262,9 @@ const CHARTS = {
       const drawn = x.current && x.planned != null
         ? hollow(bx, y(x.planned), bar, base - y(x.planned), `pg-dash ${big ? "warn" : ""}`) + text(cx(i), y(x.planned) - 6, C.km1(C.distance(x.planned)), "middle", big ? "warn" : "")
         : x.done > 0 ? rect(bx, y(x.done), bar, base - y(x.done), x.current ? "pg-now" : "pg-done") : "";
-      return `<g ${any && !on ? 'opacity="0.35"' : ""}>${on ? rect(left + i * slot + 1, lane, slot - 2, base - lane, "pg-band", 0) : ""}${drawn}</g>`;
+      // The picked week's km run, on top of its bar (this week's planned bar keeps its planned km), inside the chart's edge.
+      const km = on && !(x.current && x.planned != null) ? text(Math.min(cx(i), w - 14), y(x.done) - 6, C.km1(C.distance(x.done)), "middle", "pg-picked") : "";
+      return `<g ${any && !on ? 'opacity="0.35"' : ""}>${on ? rect(left + i * slot + 1, shade, slot - 2, base - shade, "pg-band", 0) : ""}${drawn}${km}</g>`;
     }).join("");
     const ends = v.weeks[last].current;
     out += C.volumeTicks(v.weeks).filter((i) => !(ends && i !== last && last - i < 4))

@@ -6,6 +6,7 @@
 //   start   {user_id, id}             the server stored the question and opened the reply
 //   delta   {text}                    more of the reply
 //   tool    {name, label}             the Coach is reading something (a source chip)
+//   retired {id}                      an earlier card a new one replaces: its Confirm is gone
 //   pending {id, tool, text, status}  a proposed change, stored, waiting for the runner
 //   made    {id, tool, text, status, undo?, partial?}  a quick reschedule made straight away: sent as it starts
 //                                 (running) and as it ended (done with undo, or failed), the same id
@@ -84,6 +85,7 @@ export type CoachEvent =
   | { type: 'start'; userId: string; id: string }
   | { type: 'delta'; text: string }
   | { type: 'tool'; name: string; label: string }
+  | { type: 'retired'; id: string }
   | { type: 'pending'; id: string; tool: string; text: string; status: string; proposal: Proposal | null; request: ProposalRequest | null; workout: WorkoutV1 | null; date: string | null; diff?: DiffDays | null }
   | { type: 'made'; id: string; tool: string; text: string; status: 'running' | 'done' | 'failed'; undo: boolean; partial: boolean }
   | { type: 'handoff'; id: string; handoff: Handoff }
@@ -101,6 +103,7 @@ export function toEvent(f: SseFrame): CoachEvent | null {
     case 'start': return { type: 'start', userId: s(d.user_id), id: s(d.id) };
     case 'delta': return { type: 'delta', text: s(d.text) };
     case 'tool': return { type: 'tool', name: s(d.name), label: s(d.label) };
+    case 'retired': return { type: 'retired', id: s(d.id) };
     case 'pending': return { type: 'pending', id: s(d.id), tool: s(d.tool), text: s(d.text), status: s(d.status) || 'pending',
       proposal: (d.proposal as Proposal | undefined) ?? null, request: (d.request as ProposalRequest | undefined) ?? null,
       workout: d.workout && typeof d.workout === 'object' ? d.workout as WorkoutV1 : null, date: typeof d.date === 'string' ? d.date : null,
@@ -147,6 +150,8 @@ export function applyEvent(thread: CoachMessage[], turn: Turn, e: CoachEvent, no
       return { turn, thread: patch(turn.replyId, (m) => ({ ...m, text: m.text + e.text, working: null })) };
     case 'tool':
       return { turn, thread: patch(turn.replyId, (m) => ({ ...m, working: e.label || 'Reading your data', sources: addSource(m.sources, e.name) })) };
+    case 'retired':
+      return { turn, thread: patch(e.id, (m) => (m.role === 'action' ? { ...m, status: 'expired' } : m)) };
     case 'pending': {
       const card: CoachMessage = { id: e.id, role: 'action', text: e.text, status: e.status as CoachMessage['status'], at: now,
         tool: e.tool, proposal: e.proposal, request: e.request, workout: e.workout, date: e.date, diff: e.diff ?? null };

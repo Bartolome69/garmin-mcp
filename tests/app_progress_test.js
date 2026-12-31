@@ -104,6 +104,11 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     const bars = page.locator('.pg-chart[data-chart="volume"]');
     await bars.click({ position: { x: (await bars.boundingBox()).width / 2, y: 60 } });
     check("a tapped week says its km", /^Week of \d+ \w+ · [\d.]+ km run/.test(await text(page, "#pg-volume-read")), await text(page, "#pg-volume-read"));
+    check("and shows it on top of its bar", (await text(page, "#pg-volume-read")).includes(` ${await page.textContent("#pg-volume .pg-picked")} km run`), await text(page, "#pg-volume-read"));
+    if (SHOTS) await page.locator("#pg-volume").screenshot({ path: path.join(SHOTS, "bar-km-phone.png") });
+    const wide1 = (await bars.boundingBox()).width;
+    await bars.click({ position: { x: wide1 - 5, y: 60 } });
+    check("this week keeps its planned km on top, not a second number", await page.locator("#pg-volume .pg-picked").count() === 0 && (await text(page, "#pg-volume-read")).startsWith("This week"), await text(page, "#pg-volume-read"));
     await page.click('[data-pg="recap"]');
     check("the month's recap opens", (await text(page, "#pg-recap-text")) === "202 km in 20 runs, longest 17 km. 49 km more than October.", await text(page, "#pg-recap-text"));
 
@@ -112,6 +117,18 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
       && Object.entries(seen[0]).every(([k, v]) => k === "action" || (/^has_[a-z]+$/.test(k) && typeof v === "boolean")) && seen[0].has_confidence && !seen[0].has_estimate && !seen[0].has_strength
       && JSON.stringify(seen.slice(1)) === '[{"action":"fitness_tab","tab":"quality"},{"action":"fitness_tab","tab":"long"}]', seen);
     check("nothing is wider than the phone", !(await wide(page)));
+
+    // The Longest run tile (Dec 30): the run's time and pace, a bar to the plan's longest long run, and a link to the run.
+    const longest = await text(page, "#pg-tile-longest");
+    const href = await page.getAttribute("#pg-tile-longest", "href");
+    check("the longest run says its time and pace, and how far the plan builds", /\d+:\d\d(:\d\d)? · \d:\d\d\s\/km/.test(longest)
+      && longest.includes(`Plan builds to ${FULL.plan.longRun.km} km in week ${FULL.plan.longRun.week}`) && await page.locator("#pg-tile-longest .pg-goal").count() === 1, longest);
+    check("and opens its run, which goes back to Progress", /^#\/run\/\d+\?from=progress$/.test(href || ""), href);
+    await page.click("#pg-tile-longest");
+    await page.waitForFunction(() => location.hash.startsWith("#/run/"));
+    check("with Progress still on", (await text(page, '#tabs a[aria-current="page"]')) === "Progress");
+    await page.goto("http://localhost/app/#/progress");
+    await page.waitForSelector("#pg-records");
 
     await page.click("#pg-goal");
     await page.waitForSelector(".confv1-how");
@@ -147,6 +164,9 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     const said = await text(page, "#screen");
     check("miles: tiles, volume, records and headlines turn, and no km is left", said.includes("10.6 mi") && /s\/mi quicker/.test(said) && !/\d ?km\b|\/km\b/.test(said), said.match(/.{0,30}(\d ?km\b|\/km\b).{0,20}/));
     check("miles: the chart says so too", /^Weekly miles, /.test(await page.getAttribute('[data-chart="volume"]', "aria-label")));
+    const bars = page.locator('.pg-chart[data-chart="volume"]');
+    await bars.click({ position: { x: (await bars.boundingBox()).width / 2, y: 60 } });
+    check("miles: so does the number on a tapped bar", (await text(page, "#pg-volume-read")).includes(` ${await page.textContent("#pg-volume .pg-picked")} mi run`), await text(page, "#pg-volume-read"));
     await ctx.close();
   }
 

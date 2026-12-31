@@ -54,7 +54,7 @@ from starlette.responses import JSONResponse, Response
 
 from . import app as app_mod
 from . import gate as gate_mod
-from . import calibrated, clock, coach_memory, language, metrics, plan_builder, plan_history, race_result, recovery, store, stream, swimming, training_plan, units
+from . import calibrated, clock, coach_memory, language, metrics, plan_builder, plan_history, race_result, recovery, store, stream, swimming, title_words, training_plan, units
 from . import run_detail as run_detail_mod
 from . import server as server_mod
 from . import share as share_mod
@@ -364,18 +364,30 @@ def _start_of(a: Mapping[str, Any]) -> datetime | None:
         return None
 
 
+def _own_title(a: Mapping[str, Any]) -> str:
+    """A finished run's name without what the watch put there: Garmin starts it with the place ("Leeds - Sub-T 3x3km",
+    "Beverly Hills Running"), and a place isn't a kind of run. Empty when nobody named it."""
+    name, place = str(a.get("activityName") or "").strip(), str(a.get("locationName") or "").strip()
+    if place and name.lower().startswith(place.lower()):
+        name = name[len(place):].lstrip(" -\u2013\u00b7")
+    return "" if race_result.GENERIC_NAME.fullmatch(name) else name
+
+
 def _run_type(a: Mapping[str, Any]) -> str:
-    name = str(a.get("activityName") or "").lower()
+    """What kind of run a finished one was, by its name. The words are the plan's own (training_plan.effort_from_name),
+    so "Sub-T 3x3km" is a tempo before it is run and after. Until Dec 30 this knew only "tempo", "threshold" and
+    "interval", and sub-threshold sessions, "HM pace 3x3km" and "5x1km" all came back as easy runs."""
     # One test for "was a race" on every screen: Garmin's event type or tag, or a name that says so (race_result.py).
     if race_result.looks_like_race(a):
         return "race"
+    title = _own_title(a)
+    name = title_words.in_english(title) or title
     if language.has_kind_word(name, "long"):
         return "long"
-    if language.has_kind_word(name, "tempo"):
-        return "tempo"
-    if language.has_kind_word(name, "intervals"):
-        return "intervals"
-    return "easy"
+    said = training_plan.effort_from_name(name)
+    if said:
+        return {"threshold": "tempo", "gentle": "easy"}.get(said, "intervals")
+    return next((kind for kind in ("tempo", "intervals") if language.has_kind_word(name, kind)), "easy")
 
 
 async def _device() -> dict[str, Any]:
@@ -1794,6 +1806,21 @@ async def _summary(plan: Plan, today: date) -> dict[str, Any] | None:
     }
 
 
+def _plan_long_run(plan: Plan, summary: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Progress's longest-run tile (Dec 22, additive): the longest long run in the plan, its week and day. A race is
+    never a long run. From the sessions known: Garmin's calendar is read a few weeks ahead, so for a plan made on
+    Garmin it is the longest on the calendar so far; None with no long run that has a distance."""
+    start = date.fromisoformat(summary["start"])
+    # Only this plan's weeks: Garmin's calendar can hold sessions of a block that comes after it.
+    end = start + timedelta(weeks=int(summary.get("weeks") or 0)) if summary.get("weeks") else None
+    longs = [s for s in plan.sessions if s["type"] == "long" and s.get("km") and s["date"] >= start
+             and (end is None or s["date"] < end)]
+    if not longs:
+        return None
+    top = max(longs, key=lambda s: (s["km"], -s["date"].toordinal()))
+    return {"km": round(float(top["km"]), 1), "week": (top["date"] - start).days // 7 + 1, "date": top["date"].isoformat()}
+
+
 def _goal_date_fields(event: Mapping[str, Any], after: Mapping[str, Any] | None) -> dict[str, Any]:
     day = plan_frame.race_day(event.get("date"))
     out: dict[str, Any] = {"goalDate": day.isoformat() if day else None,
@@ -2110,6 +2137,9 @@ async def plan_payload(today: date, coach: bool = False, plan: Plan | None = Non
     # "plan": the one plan object, the same on Today and on the onboarding reveal.
     out = {"today": today.isoformat(), "currentWeek": this.isoformat(), "weeks": weeks, "block": block,
            "trends": trends, "basis": basis, "plan": summary}
+    # Beside the plan object, not in it: the plan object is the same on Today and the reveal, field for field.
+    if summary:
+        out["longRun"] = _plan_long_run(plan, summary)
     ask = _ask_plan(summary)
     if ask:
         out["askPlan"] = ask
@@ -2965,6 +2995,7 @@ async def run_payload(activity_id: int, coach: bool = False, today: date | None 
         plan = None
     matched = next((s for s in (plan.sessions if plan else []) if s.get("activity_id") == activity_id), None)
     rtype = (matched or {}).get("type") or _run_type({"activityName": activity.get("activityName"),
+                                                      "locationName": activity.get("locationName"),
                                                       "eventType": activity.get("eventTypeDTO")})
     planned = None
     if matched:

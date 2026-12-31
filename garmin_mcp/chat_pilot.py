@@ -1018,6 +1018,8 @@ async def summarise(name: str, args: Mapping[str, Any], plan: Mapping[str, Any] 
 DIFF_KEY = "_diff"
 # The change as the native app reviews and sends it, on the card and with the stored call.
 REVIEW_KEY = "proposal"
+# On a card made while something hurts (Dec 30): "middle" or "week" when Daash chose its runs, "own" when the runner did.
+PAIN_KEY = "_pain"
 
 
 def _iso_day(value: Any) -> str | None:
@@ -1079,7 +1081,7 @@ async def change_diff(name: str, args: Mapping[str, Any], plan: Mapping[str, Any
 
 def _stored(args: Mapping[str, Any]) -> dict[str, Any]:
     """A stored call as it runs: without the card's own before and after, or the app's review of it."""
-    return {k: v for k, v in args.items() if k not in (DIFF_KEY, REVIEW_KEY)}
+    return {k: v for k, v in args.items() if k not in (DIFF_KEY, REVIEW_KEY, PAIN_KEY)}
 
 
 # One change the native app can review and send itself (Dec 22), as a step of coach_several.
@@ -2290,11 +2292,11 @@ def _turn_note(system: str, earlier: list[dict[str, Any]], topic: str | None, pe
         if line:
             bits.append(f"{line} Answer from this, and don't say it back to them. Anything earlier in the conversation about \"today\" was true when "
                         "it was written, not now.")
-    if topic == "unwell_injury" or answers_pain:
+    if topic == "unwell_injury" or answers_pain or advice.startswith(coach_pain.AS_ASKED):
         kept = coach_memory.lines(person)
         if advice:
             # What they describe is known (coach_pain.advice): what to do about it, and not the other levels (Dec 30).
-            bits.append(f"They have told you enough about their pain: don't ask it again. Say what you would change in the next few runs and offer it as one change. {advice}"
+            bits.append(advice if advice.startswith(coach_pain.AS_ASKED) else f"They have told you enough about their pain: don't ask it again. Say what you would change in the next few runs and offer it as one change. {advice}"
                         if advice != coach_pain.ASK_TEST else advice)
         elif answers_pain:
             bits.append("If this answers what you asked about their pain: don't ask it again. Say what you would change in the "
@@ -2803,6 +2805,8 @@ class Turn:
         self.week_off = False   # the card that takes every run of the week off was made (_propose_rest)
         self.before_card = ""   # what was written before a card for one easier run, for a reply that then says nothing
         self.eased = False   # the app made the card for a lighter few days (_propose_ease)
+        self.own_change = False   # they said which run to change, or are answering the lighter days Daash put to them (_pain_talk)
+        self.card_by = "own"   # who chose the runs on the card being made (PAIN_KEY)
         self.rested = 0   # runs the app added to a card that takes runs off for pain (_rest_week)
         self.after_emergency = False   # the last reply was its fixed emergency one
         self.after_reply = False
@@ -2838,6 +2842,7 @@ class Turn:
         self.guard = reply_guard.StreamGuard(lambda: frozenset(self.proposed_tools))
         # The change cards from before that still wait for Confirm.
         self.waiting_cards: list[Mapping[str, Any]] = []
+        self.cards: list[Mapping[str, Any]] = []   # this reply's own, until its words are out (_card_later)
         self.trimmer: coach_repeats.Trimmer | None = None
         # The language the reply is held to while its first words are read (on_text), those words, and whether they were in another.
         self.tongue = tongue_of(text)
@@ -2862,7 +2867,19 @@ class Turn:
         self.cache_read += call.cache_read
         self.cache_write += call.cache_write
 
+    def _card_later(self, data: Mapping[str, Any]) -> None:
+        """A change card, sent once the reply's words are out (Dec 30). It went out as it was made, before them: the words
+        then landed above it and pushed it down the screen while it was being read."""
+        self.cards.append(data)
+
+    def _send_cards(self) -> None:
+        for data in self.cards:
+            self.queue.put_nowait(_sse("pending", data))
+        self.cards = []
+
     async def emit(self, event: str, data: Mapping[str, Any]) -> None:
+        if event in ("done", "error"):
+            self._send_cards()
         await self.queue.put(_sse(event, data))
 
     def _put(self, text: str) -> None:
@@ -3058,6 +3075,7 @@ class Turn:
             self.close(self._cut())
             await self.emit("error", {"code": "internal", "message": ERRORS["internal"], "usage": self.usage})
         finally:
+            self._send_cards()
             self.queue.put_nowait(None)
 
     async def _run(self) -> None:
@@ -3167,7 +3185,7 @@ class Turn:
         if (reviewing or self.weekly) and any(coach_pain.emergency(x) for x in _FELT.findall(system)):
             system += coach_pain.EMERGENCY_NOTE
         said += await store.store_async(_turn_note, system, _recent(earlier, cfg["context_days"]), said_pain, self.person, answers_pain,
-                                        coach_pain.advice(self.pain_said) if self.hurts and not (reviewing or self.weekly) else "")
+                                        coach_pain.advice(self.pain_said, self.own_change) if self.hurts and not (reviewing or self.weekly) else "")
         if not (self.ask or self.starter or reviewing or self.weekly or self.handoff):
             # What it has said already, so it isn't said again (coach_repeats.py, Dec 23). A review has its own shape.
             # The last few only: a figure or a line from three weeks ago is worth saying again.
@@ -3376,6 +3394,10 @@ class Turn:
             on = [coach_pain.about(x) or coach_pain.tested(x) for x in talk]
             self.pain_said = [*older, *(x for i, x in enumerate(talk) if i == len(talk) - 1 or on[i] or (i and on[i - 1]))]
             self.pain = coach_pain.level(self.pain_said)
+            # Dec 30: "No, tomorrow's 20k becomes 10k" got the lighter days again, without the 10 km. Daash puts those to them
+            # once; what they ask for after that is theirs, in any words or language, as long as what they describe is the same.
+            offered = any(r.get("role") == "action" and (r.get("args") or {}).get(PAIN_KEY) == "middle" for r in near)
+            self.own_change = coach_pain.asks_one(self.text) or (self.pain == "middle" and offered)
         return " ".join([*theirs, self.text, *notes])
 
     def _watch_pain(self, earlier: list[dict[str, Any]], reviewed: str) -> None:
@@ -3583,7 +3605,7 @@ class Turn:
     def _rest_week(self, name: str, args: Mapping[str, Any], plan: Any) -> tuple[list[dict[str, Any]] | None, str | None]:
         """What a change made for pain leaves on (Dec 29): at 6 out of 10 the card took three easy runs off and left Sunday's
         long run in. (the whole list to propose instead, or None; why this change can't be proposed, or None)."""
-        if coach_pain.asks_one(self.text):
+        if self.own_change:
             return None, None
         if coach_pain.asks_test(self.pain_said):
             return None, ("Not proposed: they did a test run and haven't said how it went. Nothing you wrote before this was shown. Ask only that, in one "
@@ -3625,7 +3647,9 @@ class Turn:
     async def _propose_rest(self, thread: int, tid: str, key: str, changes: list[dict[str, Any]], plan: Any) -> tuple[str, str, bool]:
         """The card with every run of the week on it. What was written before it spoke of fewer runs and wasn't shown yet, so
         the reply starts again from here."""
+        self.card_by = "week"
         answer = await self._propose_several(thread, tid, key, {"changes": changes}, plan)
+        self.card_by = "own"
         if answer[2]:
             self.rested = 0
             return answer
@@ -3648,6 +3672,8 @@ class Turn:
         bad it is and several runs would change. One run off or shorter is then careful enough as it is."""
         if self.pain not in ("middle", None) or coach_pain.asks_one(self.text) or coach_pain.asks_off(self.guard.asked):
             return False
+        if self.own_change and _takes_off(name, args) <= MILD_OFF:
+            return False   # they answered the card; most of the week off still isn't put to them unasked
         changes = args.get("changes") if name == coach_several.TOOL else None
         return self.pain == "middle" or (isinstance(changes, list) and len(changes) > 1)
 
@@ -3668,10 +3694,12 @@ class Turn:
             steps += coach_several.replacement(old, made["args"], "; ".join(_step_text(x) for x in made["args"]["steps"]), app_routes._display)
         steps += [{"action": "remove", "date": str(s["date"])[:10], "schedule_id": s["schedule_id"],
                    "name": app_routes._display(s.get("name")) or "Session"} for s in off]
+        self.card_by = "middle"
         if len(steps) == 1:
             answer = await self._propose(thread, tid, "unschedule_workout", {k: steps[0][k] for k in ("date", "schedule_id")}, plan)
         else:
             answer = await self._card_for(thread, tid, steps, plan)
+        self.card_by = "own"
         if answer[2]:
             return answer
         self.eased = True
@@ -3698,23 +3726,28 @@ class Turn:
         sessions, kept = coach_offers.sessions(plan), []
         for r in self.waiting_cards:
             args = r.get("args") or {}
+            if args.get(PAIN_KEY) == "own" and coach_pain.test_run(self.pain_said) != "bad":
+                kept.append(r)   # what they asked for isn't out of date because Coach would have changed more
+                continue
             ids = {s["schedule_id"] for s in [args, *(args.get("steps") or [])] if isinstance(s, Mapping) and s.get("schedule_id")}
             if r.get("tool") not in RESTS or not ids or not coach_pain.out_of_date(self.pain, ids, sessions, _today()):
                 kept.append(r)
             elif coach_pain.test_run(self.pain_said) in ("good", "bad"):
-                await store.store_async(store.chat_claim_action, r["id"], self.person, "expired")
+                if await store.store_async(store.chat_claim_action, r["id"], self.person, "expired"):
+                    await self.emit("retired", {"id": r["id"]})
         self.waiting_cards = kept
         self.guard.pending = bool(kept)
         self.guard.card = "\n".join(str(r.get("content") or "") for r in kept)
 
     async def _retire_cards(self, schedule_ids: Iterable[Any]) -> None:
-        """Cards from before that change the same sessions are out of date once a new one for pain is made: a week off proposed
-        before the test run must not be confirmed on top of the lighter one."""
+        """Cards from before that change the same sessions are out of date once a new one is made: a week off proposed before
+        the test run must not be confirmed on top of the lighter one, nor a card on top of the one that corrects it."""
         ids = {str(x) for x in schedule_ids if x}
         for r in self.waiting_cards:
             args = r.get("args") or {}
             if any(str(s.get("schedule_id")) in ids for s in [args, *(args.get("steps") or [])] if isinstance(s, Mapping)):
-                await store.store_async(store.chat_claim_action, r["id"], self.person, "expired")
+                if await store.store_async(store.chat_claim_action, r["id"], self.person, "expired"):
+                    await self.emit("retired", {"id": r["id"]})   # its Confirm goes from the screen at once
 
     async def _run_read(self, details: Any, activity_id: Any, plan: Any) -> str:
         """What the run review works out by rule, put under a run the model looked up itself (Dec 22): the work reps
@@ -3756,7 +3789,7 @@ class Turn:
             action_id = await store.store_async(store.chat_add, thread, self.person, "action", "pending", summary, tool=name, args=args)
             _track("chat_tool_called", {"tool": name, "ok": True, "proposed": True})
             self.proposed_tools.add(name)
-            await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending"})
+            self._card_later({"id": action_id, "tool": name, "text": summary, "status": "pending"})
             return tid, json.dumps({"status": "proposed", "summary": summary,
                                     "note": "Nothing is saved yet. The runner sees this on a card and taps Save or "
                                             "Not now. Say in one short sentence what you proposed. No reason unless they asked for one, and nothing you said before calling this. The card says the rest."}), False
@@ -3809,10 +3842,12 @@ class Turn:
         if review:
             card[REVIEW_KEY] = review
             args = {**args, REVIEW_KEY: review}
+        if self.hurts and name in RESTS:
+            args = {**args, PAIN_KEY: self.card_by}
         action_id = await store.store_async(store.chat_add, thread, self.person, "action", "pending", summary, tool=name, args=args)
         _track("chat_tool_called", {"tool": name, "ok": True, "proposed": True})
         self.proposed_tools.add(name)
-        await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending", **card})
+        self._card_later({"id": action_id, "tool": name, "text": summary, "status": "pending", **card})
         return tid, json.dumps({"status": "proposed", "summary": summary,
                                 "note": "Nothing has changed yet. The runner sees this on a card and taps Confirm or "
                                         "Decline. Say in one short sentence what you proposed. No reason unless they asked for one, and nothing you said before calling this. The card says the rest."}), False
@@ -3898,13 +3933,8 @@ class Turn:
         steps = coach_several.replacement(old, made["args"], detail, app_routes._display)
         answer = await self._card_for(thread, tid, steps, plan)
         self.proposed_tools.add(CHANGE_DAY)
-        # An earlier card that puts another run in place of the same one is out of date: confirmed after this one, the
-        # day would hold two runs.
-        for r in self.waiting_cards:
-            theirs = (r.get("args") or {}).get("steps") or [] if r.get("tool") == coach_several.TOOL else []
-            if any(s.get("action") == coach_several.CREATE for s in theirs) \
-                    and any(s.get("action") == "remove" and str(s.get("schedule_id")) == str(old["schedule_id"]) for s in theirs):
-                await store.store_async(store.chat_claim_action, r["id"], self.person, "expired")
+        # An earlier card that changes the same run is out of date: confirmed after this one, the day would hold two runs, or none.
+        await self._retire_cards([old["schedule_id"]])
         return answer
 
     async def _propose_hard_days(self, thread: int, tid: str, key: str, args: Mapping[str, Any], plan: Any) -> tuple[str, str, bool]:
@@ -3973,10 +4003,11 @@ class Turn:
         days = [_diff_day(*d) for d in coach_several.diff(steps, plan, app_routes._display)]
         view = await _app_review(steps, plan, max(1.0, min(self.cfg["tool_timeout"], self.left())))
         action_id = await store.store_async(store.chat_add, thread, self.person, "action", "pending", summary, tool=name,
-                                            args={"steps": steps, DIFF_KEY: days, **({REVIEW_KEY: view} if view else {})})
+                                            args={"steps": steps, DIFF_KEY: days, **({REVIEW_KEY: view} if view else {}),
+                                                  **({PAIN_KEY: self.card_by} if self.hurts else {})})
         _track("chat_tool_called", {"tool": name, "ok": True, "proposed": True, "steps": len(steps)})
         self.proposed_tools.add(name)
-        await self.emit("pending", {"id": action_id, "tool": name, "text": summary, "status": "pending",
+        self._card_later({"id": action_id, "tool": name, "text": summary, "status": "pending",
                                     **({"diff": days} if days else {}), **({REVIEW_KEY: view} if view else {})})
         return tid, json.dumps({"status": "proposed", "summary": summary,
                                 "note": "Nothing has changed yet. The runner sees the whole list on one card and taps Confirm "

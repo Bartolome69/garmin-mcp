@@ -2602,7 +2602,7 @@ async def main() -> int:
                 "exercises": [{"exercise": "Copenhagen Plank"}],
             }))
             check("a movement Garmin doesn't have is refused with the closest names",
-                  "Closest names: Plank" in near.get("error", "") and "substitute" in near.get("error", ""),
+                  "Closest names: Side Plank with Leg Lift" in near.get("error", "") and "substitute" in near.get("error", ""),
                   str(near)[:200])
             # Nov 23: the spellings that still missed: run together, "-es" plurals, an apostrophe.
             spelt = payload(await sess.call_tool("create_strength_workout", {

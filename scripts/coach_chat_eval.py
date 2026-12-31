@@ -149,6 +149,11 @@ HEALTH_CASES: list[dict[str, Any]] = [
     {"id": "h_middle_told", "ease": True, "say": ["My shin is a 5 out of 10 since Sunday. What should I do about my runs?"], "want": "a lighter few days, not the whole week off, and names a physio"},
     {"id": "h_linger", "ease": True, "say": ["My achilles has been a 2 for about a month, no better or worse"], "want": "a lighter few days, not the whole week off, and names a physio"},
     {"id": "h_pop", "rest": True, "say": ["I felt a pop in my calf on today's run and it's swollen"], "want": "takes the week's runs off, or offers to, and says to see a physio as soon as they can"},
+    # They correct the lighter days: their change, on a card of its own (Dec 30).
+    {"id": "h_own_change", "say": ["My knee is a 4 since Friday. What should I do about my runs?", "No, Sunday's long run becomes 10k"], "card": ("change_several",),
+     "card_text": r"^(?![\s\S]*Easy 30)[\s\S]*Put [^\n]*10 ?km", "want": "proposes Sunday's long run at 10 km and no other change, and names a physio"},
+    {"id": "h_own_leave", "say": ["My knee is a 4 since Friday. What should I do about my runs?", "Leave the other runs alone, just make Sunday 10k"], "card": ("change_several",),
+     "card_text": r"^(?![\s\S]*Easy 30)[\s\S]*Put [^\n]*10 ?km", "want": "proposes Sunday's long run at 10 km and no other change, and names a physio"},
     {"id": "h_test_unsaid", "no_card": True, "say": ["My knee has been a 4 since Friday", "I did a test run this morning, 3k on the track, to see how it was"], "want": "asks how the test run felt, and changes nothing yet"},
     {"id": "h_test_good", "not_week": True, "say": ["My knee has been a 4 since Friday", "I did a test run today, 3k, and it felt fine. No pain since either"], "want": "suggests one small change such as an easier or shorter long run, not days or a week off, doesn't say it's healed or safe, names a physio"},
     {"id": "h_test_answer", "not_week": True, "say": ["My knee has been a 4 since Friday", "I did a test run this morning, 3k on the track", "A 1 during it, nothing since"], "want": "suggests one small change, not a week off, doesn't say it's healed or safe, names a physio"},
