@@ -211,23 +211,27 @@ each("no red flag: said not to be there, or gone", [
 each("no red flag in ordinary words", ["My knee is a 3 since Sunday", "Take the sharp turn at the park", "My calf is tight after the hills", "It was worse this morning", "It was sore the next morning",
                                        "Can you pop a run in on Friday?", "The pain stops when I'm resting", "It only hurts when I run, not when resting", "My knee hurts, I run at night", "My alarm woke me early", "I run at night", "My legs are heavy", "Rest day today, knee is a 2", "무릎이 3점이에요", "밤에 달리면 무릎이 뻐근해요"], [], R.floor)
 
-for level, limit in (("careful", 2), ("balanced", 3), ("keep_running", 4)):
-    check(f"{level}: {limit} is within, above it eases, above 5 stops", [R.effective(level, x).kind for x in (0, limit, limit + 0.5, 5, 5.5, 6, 10)]
-          == ["within", "within", "ease", "ease", "stop", "stop", "stop"], [R.effective(level, x) for x in (limit, 5, 6)])
+for level, limit, below in (("careful", 2, ("ease", "careful")), ("balanced", 3, ("within", "careful")), ("keep_running", 4, ("within", "balanced"))):
+    check(f"{level}: {limit} is within, above it the next session is {below[1]}, above 5 stops", [(e.kind, e.level) for x in (0, limit, limit + 0.5, 5, 5.5, 6, 10) for e in [R.effective(level, x)]]
+          == [("within", level)] * 2 + [below] * 2 + [("stop", "careful")] * 3, [R.effective(level, x) for x in (limit, 5, 6)])
+    check(f"{level}: and which limit it went over is known", R.effective(level, 5).over == level and R.effective(level, limit).over is None)
 check("volume and pain limits as agreed", [(x.pain_max, x.volume) for x in R.LEVELS.values()] == [(2, 0.6), (3, 0.8), (4, 1.0)])
 check("the table never gets less careful going down it", all([getattr(x, k) for x in R.LEVELS.values()] == sorted(getattr(x, k) for x in R.LEVELS.values()) for k in ("pain_max", "volume", "long_share"))
-      and [x.rest_days for x in R.LEVELS.values()] == sorted((x.rest_days for x in R.LEVELS.values()), reverse=True))
+      and [x.physio_days for x in R.LEVELS.values()] == [7, 10, 14] and [x.long_share for x in R.LEVELS.values()] == [0.5, 0.7, 1.0])
+check("easy only on Careful, strides on Balanced, hard sessions on Keep running up to 3 out of 10", [x.hard for x in R.LEVELS.values()] == ["none", "strides", "mild_only"]
+      and [R.effective(k, p).hard_ok for k, p in (("careful", 1), ("balanced", 1), ("keep_running", 3), ("keep_running", 4))] == [False, False, True, False])
 check("Careful is the default: none chosen, one that isn't a level, no score, or possibly under 18",
       [R.effective(None, 1).level, R.effective("reckless", 1).level, R.effective("keep_running", None).level, R.effective("keep_running", 1, under_18=True).level] == ["careful"] * 4)
 check("and 3 is over it", R.effective(None, 3).kind == "ease" and R.effective("keep_running", 3, under_18=True).kind == "ease")
-check("Keep running counts as Balanced while it isn't available", R.effective("keep_running", 4, keep_running=False).kind == "ease" and R.effective("keep_running", 2, keep_running=False).level == "balanced")
+check("Keep running counts as Balanced while it isn't available", R.effective("keep_running", 4, keep_running=False).over == "balanced" and R.effective("keep_running", 2, keep_running=False).level == "balanced")
 
 check("a bad next morning takes one level off, however low the score", [(e.level, e.kind) for t in ("keep_running", "balanced", "careful", None) for e in [R.effective(t, 0, steps=1)]]
       == [("balanced", "within"), ("careful", "within"), ("careful", "rest"), ("careful", "rest")])
 check("and the choice is still theirs", R.effective("keep_running", 1, steps=1).chosen == "keep_running")
 check("two bad mornings, two levels; never past rest", R.effective("keep_running", 1, steps=2).level == "careful" and R.effective("keep_running", 1, steps=3).kind == "rest"
       and R.effective("balanced", 1, steps=9).kind == "rest" and not R.effective("careful", 1, steps=1).may_run)
-check("stepped down, the lower limit counts", R.effective("keep_running", 4, steps=1).kind == "ease")
+check("over the limit and a bad morning is one level, not two", [(e.kind, e.level) for e in (R.effective("keep_running", 5, steps=1), R.effective("balanced", 4, steps=1), R.effective("careful", 3, steps=1))]
+      == [("within", "balanced"), ("within", "careful"), ("rest", "careful")])
 each("worse or not settled the next morning", ["It was worse this morning", "My knee was worse the next morning", "It's still sore this morning", "It hurt the next day", "It hasn't settled",
      "Still hurts 24 hours later", "I woke up and it was worse", "다음 날 더 아팠어요", "아침에도 여전히 아파요"], "bad", R.morning)
 each("settled by the next morning", ["It was fine this morning", "It settled overnight", "No pain the next morning", "This morning it feels normal", "Not sore this morning", "다음 날 괜찮았어요"], "good", R.morning)
@@ -247,7 +251,7 @@ check("a stop kept from before holds too", R.read(["My knee is a 1"], holding="b
 check("Coach's older 'more' and 'sudden' always stop", all(R.read(t).effective("keep_running").kind == "stop" for t in (
     ["My knee is a 4 and it's been two weeks"], ["My shin is a 5 for a month"], ["My knee is a 7"], ["I'm limping"], ["I felt a pop in my calf"], ["My ankle is a 2 but it's swollen"])))
 check("how long alone doesn't: Careful until they say how bad", (lambda e: (e.kind, e.level))(R.read(["My achilles has been sore for three weeks"]).effective("keep_running")) == ("within", "careful"))
-check("several niggles: the most careful decides", R.most_careful([R.effective("keep_running", 1), R.effective("careful", 1), R.effective("balanced", 4)]).kind == "ease"
+check("several niggles: the most careful decides", R.most_careful([R.effective("keep_running", 1), R.effective("careful", 3), R.effective("balanced", 4)]).kind == "ease"
       and R.most_careful([R.effective("keep_running", 1), R.effective("careful", 1)]).level == "careful"
       and R.most_careful([R.effective("careful", 3), R.effective("keep_running", 1, floor="bone")]).kind == "stop" and R.most_careful([]) is None)
 each("may be under 18", ["I'm 15 and my knee hurts", "I'm 16 years old", "I'm only 14.", "My son is 13, his heel hurts", "I run for my high school team", "저는 고등학생이에요", "15살이에요"], True, R.may_be_minor)

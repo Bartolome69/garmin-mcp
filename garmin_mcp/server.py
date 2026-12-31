@@ -1103,10 +1103,12 @@ def _plain_schema(schema: Any) -> Any:
     return out
 
 
-# How much of the check on workouts (injury_workouts.py) a call gets. "all": from an assistant. "stops": Coach, whose own rules
-# go through the levels with the runner before a card is confirmed, and the plan builder. "none": the app's own move of a
-# session, checked before anything comes off the calendar, so a refusal never loses it.
+# Whether a call gets the check on workouts (injury_workouts.py). "all": from an assistant. "none": what the runner does by hand in
+# the app, the plan builder, and Coach's cards, which come after Coach's own advice and are confirmed.
 NIGGLE_CHECK: ContextVar[str] = ContextVar("daash_niggle_check", default="all")
+# Who has had the advice about what holds now, and when (_niggle_gate): in memory only, so a restart gives it once more.
+_NIGGLE_TOLD: dict[tuple, float] = {}
+NIGGLE_TOLD_AFTER, NIGGLE_TOLD_FOR = 10, 3600   # seconds: sooner is the assistant's own retry; later it is said again
 
 
 async def niggle_now():
@@ -1117,18 +1119,26 @@ async def niggle_now():
 
 
 async def _niggle_gate(sessions: Callable[[], Any]) -> tuple[dict[str, Any] | None, dict[str, Any]]:
-    """(the refusal, or None when these workouts may go; what to add to the answer). `sessions` gives injury_workouts.Session
-    rows, and is only called with a niggle open, so nobody else pays for a read."""
-    how = NIGGLE_CHECK.get()
-    now = await niggle_now() if how != "none" else None
+    """(the advice in place of the write, or None when these workouts may go; what to add to the answer). `sessions` gives
+    injury_workouts.Session rows, and is only called with a niggle open, so nobody else pays for a read.
+
+    The advice comes once: the call goes when it is made again after the runner has had time to answer, for an hour, while what
+    holds is the same. At once is an assistant answering for them, so it gets the advice again. After an emergency it never goes."""
+    now = await niggle_now() if NIGGLE_CHECK.get() != "none" else None
     if now is None:
         return None, {}
     rows = sessions()
     rows = await rows if inspect.isawaitable(rows) else rows
-    if how == "stops" and now.kind not in ("emergency", "stop"):
-        return None, {}
-    held = injury_workouts.check(now, rows, clock.today())
-    return held, {} if how == "stops" else {"niggle_now": injury_workouts.brief(now)}
+    today, brief = clock.today(), {"niggle_now": injury_workouts.brief(now)}
+    problems = injury_workouts.problems(now, rows, today)
+    if not problems:
+        return None, brief
+    key, at = (_note_person(), now.kind, now.reason, now.level), time.monotonic()
+    for old in [k for k, since in list(_NIGGLE_TOLD.items()) if at - since > NIGGLE_TOLD_FOR]:
+        _NIGGLE_TOLD.pop(old, None)
+    if now.kind != "emergency" and at - _NIGGLE_TOLD.setdefault(key, at) >= NIGGLE_TOLD_AFTER:
+        return None, {**brief, "went_after_advice": injury_workouts.WENT}
+    return injury_workouts.refused(now, problems), brief
 
 
 def _niggle_session(workout: Any, seconds: Any = None, day: Any = None, **more: Any):
@@ -5769,6 +5779,7 @@ async def create_plan(
         card = {k: v for k, v in card.items() if k not in ("checks", "about_checks")}
         return {
             **card,
+            **niggle,
             "created": {
                 "sessions_created": len(created),
                 "weeks": weeks,

@@ -1,9 +1,10 @@
 """What goes to the watch while a niggle is open (injury_workouts.py, Dec 31).
 
-- During a stop no workout or plan tool writes a run, at any tolerance. Rest, strength and cross-training go on.
-- Over the limit of the level, a run that breaks it isn't sent, and the answer names the change to make.
+- During a stop a run gets the advice first, at any tolerance, and nothing is written. Rest, strength and cross-training just go.
+- So does a run over the limit of the level, and the answer names the change to make.
+- When the runner still wants it, the same call goes, but never after an emergency.
 - With no niggle open, or the flag off, nothing about a call, its answer or the instructions changes.
-- Coach's cards are held by a stop alone, a move never loses its session, and the app's own buttons aren't held.
+- Coach's confirmed cards and the app's own buttons aren't held.
 - Nothing goes to PostHog.
 
     .venv/bin/python tests/niggle_workouts_test.py
@@ -121,7 +122,7 @@ def checks(who: str) -> None:
             niggle(level, floor=reason)
             for name, call in runs.items():
                 got, writes = wrote(call)
-                check(f"{reason} on {level}: {name} is refused and nothing is written", held(got) and writes == 0 and injury_rules.STOP["en"] in got["error"], str(got)[:300])
+                check(f"{reason} on {level}: {name} gets the advice and nothing is written", held(got) and writes == 0 and injury_rules.STOP["en"] in got["error"], str(got)[:300])
             check(f"{reason} on {level}: medical help {'first' if reason == 'emergency' else 'only for an emergency'}", got["error"].startswith("Please get medical help now") == (reason == "emergency"))
         niggle(level, 6)
         check(f"6 out of 10 on {level} is a stop", held(runs["create_workout"]()))
@@ -135,7 +136,7 @@ def checks(who: str) -> None:
             got, writes = wrote(call)
             check(f"a stop on {level} leaves {name} alone", writes > 0 and "error" not in got, str(got)[:300])
         got = run("get_plan")
-        check(f"a stop on {level} is on get_plan", got["niggle_now"]["may_run"] is False and "Suggest and send no run" in got["niggle_now"]["do"], str(got.get("niggle_now")))
+        check(f"a stop on {level} is on get_plan", got["niggle_now"]["may_run"] is False and "Suggest no run yourself" in got["niggle_now"]["do"], str(got.get("niggle_now")))
         check("without the body area", "knee" not in json.dumps(got["niggle_now"]))
     got, writes = wrote(lambda: run("move_workouts", changes=[{"date": day(2), "workout_id": easy_id, "to": day(12)}]))
     check("in a stop a planned run can be put off past the week", writes == 2 and "error" not in got, str(got)[:300])
@@ -150,9 +151,11 @@ def checks(who: str) -> None:
         now = got.get("niggle_now") or {}
         check(f"{level}: an easy run at its limit goes, with the rules beside it", "workout_id" in got and now.get("pain_limit") == rule.pain_max and "swelling" in now.get("safety_floor", ""), str(got)[:300])
         got, writes = wrote(lambda: run("create_workout", name="Threshold 5x1k", steps=HARD, date=day(3)))
-        check(f"{level}: a hard session {'is not sent' if level == 'careful' else 'goes'}", (held(got) and writes == 0) == (level == "careful"), str(got)[:300])
+        check(f"{level}: a hard session gets the advice first", held(got) and writes == 0, str(got)[:300])
+    niggle("keep_running", 3)
+    check("keep_running: with pain at 3 a hard session goes", "workout_id" in run("create_workout", name="Threshold 5x1k", steps=HARD, date=day(3)))
     niggle("careful")
-    check("careful: the change to make is named", "30 easy minutes" in run("schedule_workout", workout_id=hard_id, date=day(3))["error"])
+    check("careful: the change to make is named", "An easy run, or cross-training" in run("schedule_workout", workout_id=hard_id, date=day(3))["error"])
     check("careful: a saved hard session isn't scheduled", held(run("schedule_workout", workout_id=hard_id, date=day(3))))
     check("careful: a hard name with no targets isn't either", held(run("create_workout", name="Tempo run", steps=LONGER, date=day(3))))
     check("careful: cut to 30 easy minutes it goes", "workout_id" in run("create_workout", name="Threshold, made easy", steps=EASY, date=day(3)))
@@ -167,14 +170,15 @@ def checks(who: str) -> None:
         check(f"{tool}: a refusal is counted without saying why", words <= {"other", "invalid_input"}, str(words))
 
     # Over it, and the next morning.
-    niggle("balanced", 4)
+    niggle("careful", 3)
     check("over the limit: no run today or tomorrow", all(held(run("create_workout", name="Easy run", steps=EASY, date=day(n))) for n in (0, 1)))
     check("over the limit: 30 easy minutes after that", "workout_id" in run("create_workout", name="Easy run", steps=EASY, date=day(3)))
     check("over the limit: no long run that week", held(run("create_workout", name="Long run", steps=[{"type": "interval", "duration_seconds": 6000}], date=day(4))))
     niggle("keep_running", 4)
     check("Keep running: 4 out of 10 is within it", "workout_id" in run("create_workout", name="Easy run", steps=LONGER, date=day(0)))
     flags(keep=False)
-    check("with Keep running's flag off it is Balanced, so over the limit", held(run("create_workout", name="Easy run", steps=LONGER, date=day(0))))
+    got = run("create_workout", name="Easy run", steps=LONGER, date=day(0))
+    check("with Keep running's flag off it is Balanced, and a 4 over its limit is Careful", got["niggle_now"]["tolerance"] == "careful" and "over the limit of Balanced" in got["niggle_now"]["do"], str(got)[:400])
     flags()
     niggle("careful", 1, morning="bad")
     check("not settled from Careful: no run, however low the score", held(run("create_workout", name="Easy run", steps=EASY, date=day(1))))
@@ -182,13 +186,38 @@ def checks(who: str) -> None:
     got = run("create_workout", name="Threshold 5x1k", steps=HARD, date=day(3))
     check("not settled from Balanced: Careful's limit holds", held(got) and got["niggle_now"]["tolerance"] == "careful", str(got)[:300])
 
+    # Advice, not a lock: made again once they have had time to answer, the same call goes.
+    def later(seconds: float) -> None:
+        for k in server._NIGGLE_TOLD:
+            server._NIGGLE_TOLD[k] -= seconds
+
+    for level, reason in (("careful", "swelling"), ("keep_running", "bone")):
+        fresh = {k: runs[k] for k in ("create_workout", "create_workout with a date", "update_workout", "schedule_workout")}
+        fresh["move_workouts, a saved run put on"] = lambda: run("move_workouts", changes=[{"workout_id": easy_id, "to": day(41 if level == "careful" else 42)}])
+        fresh["create_plan"] = lambda: run("create_plan", goal="10k in spring", sessions=[{**s, "date": day((50 if level == "careful" else 70) + n)} for n, s in enumerate(plan)], label="K" + level[0].upper(), existing="keep")
+        for name, call in fresh.items():
+            server._NIGGLE_TOLD.clear()
+            niggle(level, floor=reason)
+            first, again = call(), call()
+            check(f"{reason}: {name}, sent again at once, is still only advice", held(first) and held(again) and "make the same call again" in first["next"])
+            later(server.NIGGLE_TOLD_AFTER + 1)
+            got, writes = wrote(call)
+            check(f"{reason}: {name} goes when they still want it", writes > 0 and "error" not in got and "advice stands" in got.get("went_after_advice", ""), str(got)[:300])
+    niggle("keep_running", floor="swelling")
+    check("another reason to stop gets its own advice", held(runs["create_workout"]()))
+    later(server.NIGGLE_TOLD_FOR + 1)
+    check("and an hour later it is said again", held(runs["create_workout"]()))
+    niggle("keep_running", floor="emergency")
+    first = runs["create_workout"]()
+    later(server.NIGGLE_TOLD_AFTER + 1)
+    got, writes = wrote(runs["create_workout"])
+    check("after chest pain and the like it doesn't go", held(got) and writes == 0 and "Only a doctor having seen them" in first["next"], str(got)[:300])
+    server._NIGGLE_TOLD.clear()
+
     # Coach's cards, and the app's own hand.
-    niggle("careful")
     go = lambda name, /, **args: anyio.run(lambda: chat_pilot.execute(name, args))  # noqa: E731
-    check("a card the runner confirmed isn't held by a level", "workout_id" in go("create_workout", name="Threshold 5x1k", steps=HARD, date=day(3)))
     niggle("keep_running", floor="bone")
-    got, writes = wrote(lambda: go("create_workout", name="Easy run", steps=EASY, date=day(3)))
-    check("a stop saved since the card was drawn holds it", held(got) and writes == 0, str(got)[:300])
+    check("a card the runner confirmed isn't held", "workout_id" in go("create_workout", name="Easy run", steps=EASY, date=day(3)))
     real = app_routes._chosen
 
     async def chosen(*_):
@@ -196,10 +225,9 @@ def checks(who: str) -> None:
 
     app_routes._chosen = chosen
     try:
-        got, writes = wrote(lambda: go("move_session", date=day(2), to=day(4)))
-        check("Coach's move is refused before the session comes off its day", injury_rules.STOP["en"] in got.get("error", "") and writes == 0, str(got))
-        got, writes = wrote(lambda: anyio.run(app_routes.move, day(2), day(4)))
-        check("the app's own Move still moves it", writes == 2 and got.get("schedule_id"), str(got))
+        for name, move in (("Coach's move", lambda: go("move_session", date=day(2), to=day(4))), ("the app's own Move", lambda: anyio.run(app_routes.move, day(2), day(4)))):
+            got, writes = wrote(move)
+            check(f"{name} moves it", writes == 2 and got.get("schedule_id"), str(got))
     finally:
         app_routes._chosen = real
 
@@ -209,9 +237,6 @@ def checks(who: str) -> None:
 
     check("nor is the native app's", "schedule_id" in anyio.run(by_hand))
     check("the check is back on after them", server.NIGGLE_CHECK.get() == "all" and held(runs["schedule_workout"]()))
-    said = anyio.run(app_routes._held_for_niggle, {"sessions": plan})
-    check("the plan builder is told before it takes the old plan off", said and injury_rules.STOP["en"] in said, str(said))
-    check("and sends a gym plan", anyio.run(app_routes._held_for_niggle, {"sessions": gym_plan}) is None)
 
     # A store that can't be read: nothing is sent on a guess.
     kept, niggles.open_ones = niggles.open_ones, lambda *_: 1 / 0
