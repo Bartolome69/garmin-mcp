@@ -2840,6 +2840,7 @@ class Turn:
         # Their own injury tolerance (coach_injury.py): what is kept, None with its flag off, and what holds for this message.
         self.injury: coach_injury.State | None = None
         self.now: injury_rules.Effective | None = None
+        self.stepped = False   # the reply opens with why another level than theirs holds (coach_injury.step_line)
         self.lead = ""   # the fixed words a stop opens with, whatever the model writes
         self.tail = ""   # Daash's own question or offer, under the reply (coach_choice.py), and what it was about, kept with the reply
         self.tail_args: dict[str, Any] = {}
@@ -3263,6 +3264,7 @@ class Turn:
         self._watch_pain(earlier, system if reviewing or self.weekly else "")
         if self.injury and self.hurts and not (reviewing or self.weekly or self.handoff):
             self._ask_level(earlier)
+            self._say_step(earlier)
         self.unshown = self.unshown or bool(self.lead or self.tail)
         await self._drop_outdated(plan)
         if (reviewing or self.weekly) and any(coach_pain.emergency(x) for x in _FELT.findall(system)):
@@ -3338,6 +3340,11 @@ class Turn:
                 self._drain()
                 if not call.tools:
                     self._put(self.guard.release())
+                    if self._owes_card() and hasattr(provider, "add_note") and self.left() > 10 and (made := await self._propose_ease(thread, "", plan)) and not made[2]:
+                        self.answer, unsaid = "", ""
+                        self.guard.again()
+                        provider.add_note(call, f"[App note, not the runner's words: you proposed no change, so Daash made the card. {json.loads(made[1])['note']}]")
+                        continue
                     if self.guard.unsafe_held and not rewritten and self.unshown and hasattr(provider, "add_note") and self.left() > 10:
                         # Something that can't be said about pain or illness (coach_pain.py): asked once for the answer again.
                         rewritten = self.guard.unsafe_held
@@ -3532,7 +3539,8 @@ class Turn:
         if self.waits:
             return coach_choice.WAIT.format(what=f": {self.waits}")
         ahead = coach_pain.coming(coach_offers.sessions(plan), _today())
-        said = coach_injury.advice(self.now, self.pain_said, self.own_change, ahead[0] if ahead else None)
+        said = coach_injury.advice(self.now, self.pain_said, self.own_change, ahead[0] if ahead else None, self.stepped,
+                                    coach_injury.next_hard(coach_offers.sessions(plan), _today()))
         return said + (coach_choice.ALSO if self.tail and said else "")
 
     async def _own_answer(self, earlier: list[dict[str, Any]]) -> str:
@@ -3629,6 +3637,23 @@ class Turn:
             what = "how careful they want to be"
         if not self.own_change and pain <= coach_choice.highest(state.levels):
             self.waits = what
+
+    def _say_step(self, earlier: list[dict[str, Any]]) -> None:
+        """Open the reply with why the next session goes by a more careful level, or that Careful's own limit is passed: Daash's own words
+        (Dec 31). Only under a message that reports it, and not when the reply asks something first."""
+        now = self.now
+        if now is None or not now.may_run or not (now.over or now.stepped_down) or self.own_change or self.waits or self.lead \
+                or coach_pain.asks_test(self.pain_said):
+            return
+        said = injury_rules.read([self.text])
+        if said.morning != "bad" and (said.pain is None or not (coach_injury.says_something(self.text) or _answers_pain(self.text, earlier))):
+            return
+        self.stepped, self.lead = True, coach_injury.step_line(now.level, now.over, now.pain, now.stepped_down, self.lang)
+
+    def _owes_card(self) -> bool:
+        """Whether the reply is ending without the lighter week it was told to propose: twice in two (Dec 31) it only described one."""
+        return self.stepped and not (self.proposed_tools or self.eased or self.own_change or self.waits) \
+            and (self.pain == "middle" or bool(self._level_week())) and not coach_pain.asks_off(self.guard.asked) and not self.guard.pending
 
     def _watch_pain(self, earlier: list[dict[str, Any]], reviewed: str) -> None:
         """Check this reply for what can't be said about pain or illness (coach_pain.py): when the message is about it, when one of
@@ -3950,7 +3975,7 @@ class Turn:
         and long runs of the week short and easy. None when there is no such run ahead."""
         careful = bool(self._level_week())
         if careful:
-            off, cut = coach_injury.lighter_week(coach_offers.sessions(plan), _today(), self.now.level, coach_several.MAX)
+            off, cut = coach_injury.lighter_week(coach_offers.sessions(plan), _today(), self.now.level, coach_several.MAX, bool(self.now.over))
         else:
             off, short = coach_pain.ease(coach_offers.sessions(plan), _today())
             cut = [(s, None) for s in short]
@@ -4021,7 +4046,7 @@ class Turn:
             ahead = coach_pain.coming(sessions, _today())
             return bool(ahead) and str(ahead[0]["schedule_id"]) not in {str(x) for x in ids}
         if level := self._level_week():
-            off, cut = coach_injury.lighter_week(sessions, _today(), level, coach_several.MAX)
+            off, cut = coach_injury.lighter_week(sessions, _today(), level, coach_several.MAX, bool(self.now.over))
             return {str(x) for x in ids} != {str(s["schedule_id"]) for s in [*off, *(s for s, _ in cut)]}
         return coach_pain.out_of_date(self.pain, ids, sessions, _today())
 

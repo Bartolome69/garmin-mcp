@@ -4431,6 +4431,11 @@ async def sign_in_handoff(request: Request) -> Response:
     # is a deep link; one in an email is a magic link (BAR-69: the welcome email's too).
     method = "magic_link" if source in EMAIL_SOURCES else "deep_link"
 
+    async def clicked(whose: str | None, result: str) -> None:
+        """Dec 31: welcome_link_clicked, for the welcome email's own button (not a fresh link asked for later)."""
+        if source == "welcome_email" and whose:
+            await store.store_async(hosted.welcome_link_clicked, whose, result)
+
     here, me, sent = await _session_here(request)
     if sent and me is None:
         # Its sign-in has lapsed: the app renews it and asks again. Nothing spent, nothing counted.
@@ -4449,10 +4454,12 @@ async def sign_in_handoff(request: Request) -> Response:
             _track("app_magic_link_opened", {"result": "invalid", **opened, "account_match": "none"}, here)
             return _json({"ok": True})
         if subject == here or (owner.email_hash and owner.email_hash == me.email_hash):
+            await clicked(here, "already_signed_in")
             _track("app_magic_link_opened", {"result": "already_signed_in", **opened, "account_match": "same"}, here)
             return _json({"ok": True})
         match = "different"
         if asked.get("switch") is not True:
+            await clicked(subject, "switch_asked")
             _track("app_magic_link_opened", {"result": "switch_asked", **opened, "account_match": match}, subject)
             # Whose link it is, masked, only while it would sign in as them anyway.
             return _json(drop_empty({
@@ -4462,6 +4469,8 @@ async def sign_in_handoff(request: Request) -> Response:
     subject, result = (await store.store_async(store.redeem_handoff, code)) if code else (None, "invalid")
     if result == "success" and (await store.store_async(store.get_user, subject)) is None:
         result = "invalid"  # the account has gone since the link was made
+    if match != "different":  # that click was counted when they were asked whether to switch
+        await clicked(subject if result != "invalid" else None, result)
     # Nov 15: what became of each magic link, against the person it was for.
     _track("app_magic_link_opened", {"result": result, **opened, "account_match": match},
            subject if result != "invalid" else None)

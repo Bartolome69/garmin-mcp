@@ -128,7 +128,7 @@ PHANTOM = re.compile(
     r"|\b(?:i|we)(?:'ve| have) (?:just |now )*put (?:up )?(?:a|the|one) card\b"
     r"|\buntil you tap (?:it|confirm|save)\b"
     # Dec 29: other ways to say it, with no card made.
-    r"|\b(?:i|we)(?:'m| am|'re| are) (?:now )?proposing (?:to|that|a|the)\b"
+    r"|\b(?:i|we)(?:'m| am|'re| are) (?:now )?proposing (?:to|that|a|the|your|today|tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b"
     r"|\b(?:i|we)(?:'ve| have) (?:just |now )?(?:set up|made|prepared|drafted|put together|lined up) (?:a|the|that|one) (?:change|proposal|card)\b"
     # "[Proposed: take today's run off]", written out as if it were the card.
     r"|^\W*(?:(?:i|change|changes|card)\s+)?(?:proposed|proposal|proposing)(?:\s+(?:change|changes|card))?\s*:"

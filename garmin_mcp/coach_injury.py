@@ -26,7 +26,7 @@ from typing import Any
 
 from . import coach_choice, coach_pain, injury_rules, niggles
 from .injury_rules import FLOOR_PAIN, LEVELS, ORDER, Effective
-from .injury_words import CAREFUL_LINE, NEXT_LINE, approved, limit_line, morning_line, name  # noqa: F401  (Coach's and the tests' too)
+from .injury_words import CAREFUL_LINE, NEXT_LINE, approved, limit_line, morning_line, name, step_line  # noqa: F401  (Coach's and the tests' too)
 
 # -- what is kept, and what holds for this message ------------------------------------------------------------
 
@@ -191,8 +191,10 @@ def _explain(level: str) -> str:
     return f" You may say, in these words or shorter: “{limit_line(level)} {morning_line(level)}”"
 
 
-def advice(now: Effective | None, messages: Sequence[str], own: bool = False, next_run: Mapping[str, Any] | None = None) -> str:
-    """The line for the model once enough is known: what to do at the point they are at. "" when how bad isn't known."""
+def advice(now: Effective | None, messages: Sequence[str], own: bool = False, next_run: Mapping[str, Any] | None = None, told: bool = False,
+           hard_run: Mapping[str, Any] | None = None) -> str:
+    """The line for the model once enough is known: what to do at the point they are at. "" when how bad isn't known.
+    `told`: Daash opens the reply with step_line. `hard_run`: the next hard session, for Keep running."""
     if now is None:
         return ""
     if own and now.kind in ("stop", "rest"):
@@ -220,25 +222,37 @@ def advice(now: Effective | None, messages: Sequence[str], own: bool = False, ne
         down += f" Their pain is over the limit of {name(now.over)}, which is {LEVELS[now.over].pain_max} out of 10: say that in a few words, and that they stop a run when it gets there."
         if now.over != now.level and not now.stepped_down:
             down += f" So the next session goes by {name(now.level)}: say so."
+    if told:
+        down = (" " + ("It hadn't settled by the next morning. " if now.stepped_down else "") + (f"Their pain is over the limit of {name(now.over)}. " if now.over else "")
+                + f"Daash says that above your reply, and that they go by {name(now.level)} now, so don't say it again and name no other level.")
     tested = coach_pain.test_run(messages)
     how = coach_pain._AFTER_TEST.get(tested or "", "")
     if now.kind == "ease":
         return f"{_ONCE}{down} {coach_pain._DO['middle']}{how}"
     share = round(now.rule.volume * 100)
     if now.level == "careful":
-        return (f"{_ONCE}{down} They are on Careful. Propose a lighter week: call change_several in this reply to take off the hard sessions of the next seven days. Daash adds the rest to the card: the "
+        return (f"{_ONCE}{down} They are on Careful. Propose a lighter week: call change_several in this reply to take off the hard sessions of the next seven days{TODAY_TOO if now.over else ''}. Daash adds the rest to the card: the "
                 f"long run comes down to about half, and easy runs where needed, so the week is about {share}%. Offer the bike, pool or gym in place of a run." + _explain("careful") + how)
     if now.level == "balanced" and tested == "good":
         return f"{_ONCE}{down} They are on Balanced. {coach_pain._DO['mild']}{_explain('balanced')}{how}"
     if now.level == "balanced":
-        return (f"{_ONCE}{down} They are on Balanced. Propose a slightly lighter week: call change_several in this reply to make the hard sessions of the next seven days easy runs. Daash adds the rest to "
+        return (f"{_ONCE}{down} They are on Balanced. Propose a slightly lighter week: call change_several in this reply to make the hard sessions of the next seven days easy runs{TODAY_TOO if now.over else ''}. Daash adds the rest to "
                 f"the card: the long run comes down to about {round(now.rule.long_share * 100)}%, and easy runs where needed, so the week is about {share}%. Strides are fine while the pain stays low."
                 + _explain("balanced") + how)
     week = ("propose no change unless they ask for one, and say in one short sentence that the week stays as planned on the level they chose" if now.hard_ok
-            else f"with pain over {injury_rules.HARD_PAIN} a hard session doesn't go ahead: if there is one in the next seven days, propose the next one as a steady or easy run of the same distance with "
-                 "change_run_day, and say why in a few words; if there is none, say the week stays as planned")
+            else f"with pain over {injury_rules.HARD_PAIN} a hard session doesn't go ahead: " + ("there is none in the next seven days, so say the week stays as planned" if hard_run is None else
+                 f"propose {hard_run.get('name') or 'the next one'} on {str(hard_run['date'])[:10]}, and no other run, as a steady or easy run of the same distance with change_run_day, and say why in a few words")
+            + ". Their pain is within the limit of the level they chose, not over it, so say it is over no limit")
     return (f"{_ONCE}{down} They chose Keep running. The planned distance stays as it is, never more, and the long run no longer than their longest of recent weeks. So {week}. "
             f"Never that it is safe or fine.{_explain('keep_running')}{how}")
+
+
+TODAY_TOO = ", and today's run too, whatever it is"
+
+
+def next_hard(sessions: Iterable[Mapping[str, Any]], today: date) -> Mapping[str, Any] | None:
+    """The first hard session of the next seven days. The long run isn't one, also with a faster end."""
+    return next((s for s in coach_pain.coming(sessions, today) if s.get("type") in coach_pain._BIG and not _is_long(s)), None)
 
 
 # What somebody who has had the advice says when they still want their run ("I'm doing it anyway"), and what only asks or takes runs off.
@@ -280,6 +294,9 @@ _A_RUN = re.compile(
     r"|\b(?:you (?:can|could|may|might)|try|go for|let's|want to|up to you|your call)\b[^.;!?]{0,30}\b(?:run|jog|race|running|jogging|racing)\b"
     r"|\b(?:shorten|trim|cut|reduce|move|shift|swap)\b[^.;!?]{0,40}\b(?:runs?|\d+ ?(?:km|k|miles?|minutes))\b|\b\d+ (?:easy|gentle|light) minutes\b"
     r"|(?:가볍게|짧게|천천히|살살|조금만?) ?(?:뛰|달리|조깅)|(?:뛰|달리)(?:셔도|어도|려도)", re.I)
+# "4 is over your Balanced limit", to somebody whose pain is over no limit. "If it goes over" is the rule, not a claim.
+_OVER_LIMIT = re.compile(r"\b(?:over|above|past|exceeds?|beyond)\b[^.;!?]{0,30}\b(?:limit|allows)\b", re.I)
+_SHOULD_IT = re.compile(r"\b(?:if|when|once|until|goes|gets|rises|climbs|reaches|stop|not|isn't)\b", re.I)
 _WONDERED = re.compile(r"^\W*(?:how|when|where|what|did|was|were|has|have)\b", re.I)
 
 
@@ -295,6 +312,11 @@ def unsafe(sentence: str, said: str, now: Effective | None, ill: bool = False, o
         return coach_pain.unsafe(sentence, said, ill=ill)
     stopped = not now.may_run and not own
     limits = [_number(next(g for g in m.groups() if g)) for m in _LIMIT.finditer(text)]
+    past = bool(_OVER_LIMIT.search(text)) and not _SHOULD_IT.search(text)
+    if past and not stopped and not now.over:
+        return "run_on"
+    if past and now.over:
+        limits = [x for x in limits if x != LEVELS[now.over].pain_max]
     if limits and not _THEIRS.search(text):
         if stopped and _ALLOWS.search(text):
             return "run_on"
@@ -306,7 +328,7 @@ def unsafe(sentence: str, said: str, now: Effective | None, ill: bool = False, o
         for clause in coach_pain._CLAUSE.split(text):
             if _A_RUN.search(clause) and not _OFF.search(clause) and not _WONDERED.search(text) and coach_pain._hit(_A_RUN, clause):
                 return "run_on"
-    elif now.level == "keep_running":
+    elif "keep_running" in (now.level, now.over):
         text = _NAMED.sub("that level", text)
     return coach_pain.unsafe(text, said, ill=ill)
 
@@ -321,18 +343,24 @@ def _km(session: Mapping[str, Any]) -> float | None:
     return km or None
 
 
+def _is_long(session: Mapping[str, Any]) -> bool:
+    return session.get("type") == "long" or bool(re.search(r"\blong\b", str(session.get("name") or ""), re.I))
+
+
 def lighter_week(sessions: Iterable[Mapping[str, Any]], today: date, level: str = "careful",
-                 most: int = 8) -> tuple[list[Mapping[str, Any]], list[tuple[Mapping[str, Any], float | None]]]:
+                 most: int = 8, today_off: bool = False) -> tuple[list[Mapping[str, Any]], list[tuple[Mapping[str, Any], float | None]]]:
     """A Careful or Balanced week: (the runs of the next seven days that come off; the runs made shorter and easy, each with its new
     distance, None for one with no distance to work from). Hard sessions come off on Careful and become easy runs on Balanced. The
     long run comes down to its share. Easy runs are cut only while the week is still over its own, the longest first. `most`: the
-    steps a card holds (one a run off, two a run replaced)."""
+    steps a card holds (one a run off, two a run replaced). `today_off`: the pain is over the limit of the level it was on, so today's
+    run comes off as well, whatever it is."""
     r = LEVELS[level]
     ahead = coach_pain.coming(sessions, today)
-    is_long = lambda s: s.get("type") == "long" or bool(re.search(r"\blong\b", str(s.get("name") or ""), re.I))  # noqa: E731
-    hard = [s for s in ahead if s.get("type") in coach_pain._BIG and not is_long(s)]
-    longs = [s for s in ahead if is_long(s)]
-    off = hard[:most] if level == "careful" else []
+    now_off = [s for s in ahead if str(s["date"])[:10] == today.isoformat()] if today_off else []
+    rest = [s for s in ahead if s not in now_off]
+    hard = [s for s in rest if s.get("type") in coach_pain._BIG and not _is_long(s)]
+    longs = [s for s in rest if _is_long(s)]
+    off = [*now_off, *(hard if level == "careful" else [])][:most]
     short: list[tuple[Mapping[str, Any], float | None]] = []
     room = most - len(off)
     for s, share in [*((s, r.volume) for s in hard if level != "careful"), *((s, r.long_share) for s in longs)]:
@@ -343,7 +371,7 @@ def lighter_week(sessions: Iterable[Mapping[str, Any]], today: date, level: str 
         room -= 2
     planned = sum(_km(s) or 0 for s in ahead)
     left = sum(_km(s) or 0 for s in ahead if s not in off and s not in [x for x, _ in short]) + sum(km or 0 for _, km in short)
-    for s in sorted((s for s in ahead if s not in hard and s not in longs and _km(s)), key=lambda s: -(_km(s) or 0)):
+    for s in sorted((s for s in rest if s not in hard and s not in longs and _km(s)), key=lambda s: -(_km(s) or 0)):
         if room < 2 or left <= planned * (r.volume + 0.05):
             break
         km = round((_km(s) or 0) * r.volume, 1)

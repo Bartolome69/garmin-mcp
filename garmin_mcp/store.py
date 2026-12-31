@@ -130,10 +130,11 @@ MIGRATIONS = (
 # without one (as watch_sends keys people). plans_made notes the first time a plan was put on
 # someone's watch through create_plan, for the day-7 email's "no plan yet".
 # Dec 29: the series is one email now (email_key welcome_app); rows of the earlier ones stay readable.
-# welcome_people is one row a person: the holdout test's group (grp "email" or "holdout"; null for someone
-# skipped before being given one), and how it ended (outcome "sent", "holdout" or a skip reason; null
-# while the email is still to go). `tries` and `next_try` are Resend's refusals. `variant` (Dec 30) is PostHog's
-# answer when its welcome-email flag chose the group; null when our own split did.
+# welcome_people is one row a person: their group in the test of it (grp "test", who are sent it, or "control",
+# who aren't; Dec 31), and how it ended (outcome "sent", "control" or a skip reason; null while the email is
+# still to go). `tries` and `next_try` are Resend's refusals. `variant` (Dec 30) is PostHog's answer when its
+# welcome-email flag chose the group; null when our own split did. A row from before Dec 31 has grp "email",
+# "holdout" or null, and is left as it is: it belongs to no test, and nothing is sent for it.
 # Dec 13 (BAR-69): fresh_links notes each fresh sign-in link emailed from a spent or expired
 # one, by the old link's hash: one fresh link per old link, and a few a day per person.
 WELCOME_SCHEMA = """
@@ -153,7 +154,7 @@ CREATE TABLE IF NOT EXISTS welcome_people (
     tries         INTEGER NOT NULL DEFAULT 0,
     next_try      INTEGER NOT NULL DEFAULT 0
 );
-CREATE INDEX IF NOT EXISTS welcome_people_waiting ON welcome_people (connected_at) WHERE grp = 'email' AND outcome IS NULL;
+CREATE INDEX IF NOT EXISTS welcome_people_to_send ON welcome_people (connected_at) WHERE grp = 'test' AND outcome IS NULL;
 CREATE TABLE IF NOT EXISTS plans_made (
     person    TEXT PRIMARY KEY,
     first_at  INTEGER NOT NULL
@@ -3346,20 +3347,20 @@ def latest_usage_week(person: str) -> str | None:
     return row[0] if row and row[0] else None
 
 
-# Dec 29: the one welcome email starts its own clock (the four-email series used welcome_v2_since, which
-# stays unread). Set by the first pass that sends for real, not by a deploy with the email off, so the
-# holdout test's days count from the launch and nobody who connected before it is written to.
-WELCOME_SINCE = "welcome_v3_since"
+# When the 50/50 test of the welcome email started (Dec 31; welcome_v3_since was the email's first version, with
+# a fifth held back, and stays unread). Set by the first pass that sends for real, not by a deploy with the email
+# off, so nobody who connected before the test is in it.
+WELCOME_SINCE = "welcome_v4_since"
 
 
 def welcome_since() -> int | None:
-    """When the welcome email launched here, or None while it hasn't. Reads only."""
+    """When the welcome email's test started here, or None while it hasn't. Reads only."""
     seen = get_setting(WELCOME_SINCE)
     return int(seen) if seen.isdigit() else None
 
 
 def start_welcome(now: float | None = None) -> int:
-    """The launch time, set to now the first time this is called."""
+    """When the test started, set to now the first time this is called."""
     seen = welcome_since()
     if seen is not None:
         return seen
@@ -3369,10 +3370,11 @@ def start_welcome(now: float | None = None) -> int:
     return welcome_since() or int(now or time.time())
 
 
-def welcome_candidates(oldest: float, newest: float, limit: int = 200) -> list[tuple[str, str, int, bool, bool]]:
+def welcome_candidates(oldest: float, newest: float, limit: int = 200,
+                       token: str | None = None) -> list[tuple[str, str, int, bool, bool]]:
     """(person, user_token, first connected at, has an address, opted out) for people who first connected
     between `oldest` and `newest` (Unix times), whose app or connector has collected its sign-in, and who
-    are not in welcome_people yet. Oldest first, one row a person.
+    are not in welcome_people yet. Oldest first, one row a person; `token` asks about that account alone.
 
     Reads only the rows in that window (users_created_at), so it costs the same however many people Daash
     has. Someone back after disconnecting isn't new: people_ever remembers when they first came.
@@ -3382,21 +3384,24 @@ def welcome_candidates(oldest: float, newest: float, limit: int = 200) -> list[t
             "SELECT COALESCE(u.email_hash, u.user_token) AS person, MAX(u.user_token), MIN(u.created_at), "
             "MAX(u.email_enc IS NOT NULL AND u.email_hash IS NOT NULL), MAX(COALESCE(u.email_opt_out, 0)) "
             "FROM users u WHERE u.created_at >= ? AND u.created_at <= ? "
+            + ("AND u.user_token = ? " if token else "") +
             "AND EXISTS (SELECT 1 FROM oauth_tokens t WHERE t.subject = u.user_token) "
-            "AND NOT EXISTS (SELECT 1 FROM welcome_people w WHERE w.person = COALESCE(u.email_hash, u.user_token)) "
+            # Under their token too: an address given after their group was must not make them someone new.
+            "AND NOT EXISTS (SELECT 1 FROM welcome_people w WHERE w.person IN (u.email_hash, u.user_token)) "
             "AND NOT EXISTS (SELECT 1 FROM users o WHERE o.email_hash = u.email_hash AND o.created_at < u.created_at) "
             "AND NOT EXISTS (SELECT 1 FROM people_ever e WHERE e.person = COALESCE(u.email_hash, u.user_token) "
             "AND e.first_at < u.created_at) "
             "GROUP BY person ORDER BY MIN(u.created_at) LIMIT ?",
-            (int(oldest), int(newest), int(limit))).fetchall()
+            (int(oldest), int(newest), *((token,) if token else ()), int(limit))).fetchall()
     return [(r[0], r[1], int(r[2]), bool(r[3]), bool(r[4])) for r in rows]
 
 
-def settle_welcome(person: str, connected_at: int, group: str | None, outcome: str | None = None,
-                   now: float | None = None, variant: str | None = None) -> bool:
-    """Record once what the welcome email does about this person: their group ("email" or "holdout", with
-    PostHog's variant when its flag chose it), or no group and why they were skipped. True the first time only; it never changes a group already given."""
+def settle_welcome(person: str, connected_at: int, group: str, now: float | None = None,
+                   variant: str | None = None) -> bool:
+    """Keep this person's group, "test" or "control", with PostHog's variant when its flag chose it. True the
+    first time only; it never changes a group already given."""
     now = int(now or time.time())
+    outcome = "control" if group == "control" else None
     with _connect() as conn:
         # Someone whose address came after their account is in people_ever under their token alone; under
         # their fingerprint too, they aren't new again if they disconnect and come back.
@@ -3407,27 +3412,34 @@ def settle_welcome(person: str, connected_at: int, group: str | None, outcome: s
             (person, group, int(connected_at), now, outcome, now if outcome else None, variant)).rowcount > 0
 
 
-def welcome_variant(person: str) -> str | None:
-    """PostHog's variant this person was given, or None when our own split chose their group."""
+def welcome_standing(person: str) -> tuple[str | None, str | None]:
+    """(group, PostHog's variant) this person was given; (None, None) for someone not in the test."""
     with _connect() as conn:
-        row = conn.execute("SELECT variant FROM welcome_people WHERE person = ?", (person,)).fetchone()
-    return row[0] if row else None
+        row = conn.execute("SELECT grp, variant FROM welcome_people WHERE person = ? AND grp IN ('test', 'control')",
+                           (person,)).fetchone()
+    return (row[0], row[1]) if row else (None, None)
+
+
+def welcome_groups() -> dict[str, str]:
+    """Everyone in the test, and their group."""
+    with _connect() as conn:
+        return dict(conn.execute("SELECT person, grp FROM welcome_people WHERE grp IN ('test', 'control')").fetchall())
 
 
 def welcome_waiting() -> list[tuple[str, int, int, int]]:
-    """(person, connected at, tries so far, next try at) for everyone in the email group still to be sent
+    """(person, connected at, tries so far, next try at) for everyone in the test group still to be sent
     it, oldest first: today's, and those the day's cap carried over."""
     with _connect() as conn:
         return [(r[0], int(r[1]), int(r[2]), int(r[3])) for r in conn.execute(
             "SELECT person, connected_at, tries, next_try FROM welcome_people "
-            "WHERE grp = 'email' AND outcome IS NULL ORDER BY connected_at")]
+            "WHERE grp = 'test' AND outcome IS NULL ORDER BY connected_at")]
 
 
 def welcome_done(person: str, outcome: str, now: float | None = None) -> bool:
-    """Record how it ended for someone in the email group: "sent", or why not. True the first time only."""
+    """Record how it ended for someone in the test group: "sent", or why not. True the first time only."""
     with _connect() as conn:
         return conn.execute("UPDATE welcome_people SET outcome = ?, outcome_at = ? "
-                            "WHERE person = ? AND grp = 'email' AND outcome IS NULL",
+                            "WHERE person = ? AND grp = 'test' AND outcome IS NULL",
                             (outcome, int(now or time.time()), person)).rowcount > 0
 
 

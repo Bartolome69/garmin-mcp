@@ -35,6 +35,25 @@ def morning_line(level: str, lang: str = "en") -> str:
     return f"If it hasn't settled within 24 hours, or it's worse the next morning, the next session {then}, whatever the score was."
 
 
+def step_line(level: str, over: str | None, pain: float | None, morning: bool, lang: str = "en") -> str:
+    """Why the next session goes by another level than the one they chose, or that Careful's own limit is passed. Daash says it above
+    the reply itself: on the real model (Dec 31) most replies left it out, or had it held back for naming the higher limit."""
+    ko, said = lang == "ko", []
+    if morning:
+        said.append("다음 날 아침까지 가라앉지 않았으니" if ko else "It hadn't settled by the next morning")
+    if over:
+        most, score = LEVELS[over].pain_max, f"{pain:g}" if pain is not None else ""
+        said.append(f"통증 {score}점은 {name(over, 'ko')} 단계의 한도인 {most}점을 넘었으니" if ko
+                    else f"{'a' if said else 'A'} {score} out of 10 is over the limit of {most} for {name(over)}")
+    if over == level:
+        return " ".join(said) + (" 오늘과 내일은 쉬는 게 좋아요." if ko else ", so today and tomorrow are best without a run.")
+    if ko:
+        return " ".join(said) + (" 오늘은 더 달리지 말고," if over else "") + f" 다음 세션은 {name(level, 'ko')} 단계로 낮춰요."
+    return " and ".join(said) + (f", so no more running today, and your next session goes by {name(level)}." if over else f", so your next session goes by {name(level)}.")
+
+
 def approved(lang: str = "en") -> list[str]:
     """Every fixed line above, and coach_choice.py's: what the guards must let through (tests, and the native app's corpus)."""
-    return [f(level, lang) for level in ORDER for f in (limit_line, morning_line)] + [CAREFUL_LINE[lang], NEXT_LINE[lang], injury_rules.STOP[lang], *coach_choice.approved(lang)]
+    return [f(level, lang) for level in ORDER for f in (limit_line, morning_line)] + [
+        step_line("balanced", "keep_running", 5, False, lang), step_line("careful", "balanced", 4, False, lang), step_line("careful", "careful", 3, False, lang),
+        step_line("balanced", None, 1, True, lang), step_line("careful", "balanced", 4, True, lang)] + [CAREFUL_LINE[lang], NEXT_LINE[lang], injury_rules.STOP[lang], *coach_choice.approved(lang)]
