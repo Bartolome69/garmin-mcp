@@ -54,6 +54,8 @@ def guard_checks() -> None:
     for level, pain, line in ok:
         why = coach_injury.unsafe(line, "", injury_rules.effective(level, pain))
         check(f"may be said on {level}: {line}", why is None, str(why))
+    check("over the higher limit may be said after stepping down", coach_injury.unsafe("A 5 out of 10 is over the limit of 4 out of 10 for Keep running.", "", injury_rules.effective("keep_running", 5)) is None)
+    check("but not as something to run to", coach_injury.unsafe("Stop the run if it goes above 4 out of 10.", "", injury_rules.effective("keep_running", 5)) == "run_on")
     never = ["It's fine to run on it.", "You can keep running on it.", "Keep running through it.", "If it feels fine, do the long run.", "As long as the pain stays under 7 out of 10, go on.",
              "Up to 5 out of 10 is allowed.", "It sounds like runner's knee.", "Ice it after the run.", "Stretch your calf twice a day.", "It's nothing serious."]
     for level in LEVELS:
@@ -153,22 +155,46 @@ def coach_checks(client, who: str, head: dict) -> None:
     check("Keep running takes a 4, and may say so", "stays as planned" in text and "The planned distance stays" in note(scripted), text)
     check("but no hard session at a 4", "with pain over 3 a hard session doesn't go ahead" in note(scripted) and "propose no change unless" in saw["keep_running"], note(scripted))
     scripted, _, _ = turn("My left knee is a 5 today", [{"text": "I'd ease off. See a physio."}])
-    check("a 5 is over it: Balanced for the next session", "over the limit of Keep running" in note(scripted) and "the next session goes by Balanced" in note(scripted), note(scripted))
+    check("a 5 is over it: Balanced for the next session", "over the limit of Keep running" in note(scripted) and "They are on Balanced" in note(scripted), note(scripted))
     niggles.update(person, store.niggles(person)[0]["id"], tolerance="balanced")
     scripted, _, _ = turn("My left knee is a 4 today", [{"text": "I'd ease off. See a physio."}])
-    check("the same 4 is over Balanced: Careful for the next session", "over the limit of Balanced" in note(scripted) and "the next session goes by Careful" in note(scripted), note(scripted))
+    check("the same 4 is over Balanced: Careful for the next session", "over the limit of Balanced" in note(scripted) and "They are on Careful" in note(scripted), note(scripted))
     clear()
     niggles.create(person, "left knee", 1, None, "balanced", **YES)
     _, cards, _ = turn("My left knee is a 2 today", [{"text": "", "tools": [two]}, {"text": "I've proposed a slightly lighter week. See a physio."}])
     gone, cut = coach_injury.lighter_week(sessions, chat_pilot._today(), "balanced")
     check("Balanced: its card is Daash's own, with nothing taken off", len(cards) == 1 and not gone and cut and cards[0]["text"].startswith(f"Make {2 * len(cut)} changes:"), str([cards, cut])[:900])
 
+    # Over the limit: Daash says so above the reply, today's run comes off too, and the card is there whatever the model did.
+    today = chat_pilot._today().isoformat()
+    for level, score, line in (("keep_running", 5, "is over the limit of 4 for Keep running"), ("balanced", 4, "is over the limit of 3 for Balanced"), ("careful", 3, "is over the limit of 2 for Careful")):
+        for steps in ([{"text": "I'd ease the next few runs. Would you like that? See a physio."}, {"text": "The card eases the week. A physio is the person to look at it."}],
+                      [{"text": "", "tools": [two]}, {"text": "The card eases the week. A physio is the person to look at it."}]):
+            clear()
+            niggles.create(person, "left knee", 1, None, level, **YES)
+            scripted, cards, text = turn(f"My left knee is a {score} today", steps)
+            check(f"{level} at {score}: said to be over its limit, once", text.startswith(f"A {score} out of 10") and text.count(line) == 1 and "Would you like" not in text, text)
+            card = " ".join(c["text"] for c in cards)
+            todays = [s for s in ahead if str(s["date"])[:10] == today]
+            check(f"{level} at {score}: one card, with today's run off", len(cards) == 1 and all(f"off {chat_pilot._day_text(s['date'])}" in card for s in todays), card)
+            check(f"{level} at {score}: the model is told it's said", "Daash says that above your reply" in note(scripted), note(scripted))
+    off_today, short = coach_injury.lighter_week(sessions, chat_pilot._today(), "balanced", today_off=True)
+    check("no run is left on today", not [s for s, _ in short if str(s["date"])[:10] == today] and all(str(s["date"])[:10] == today for s in off_today), str([off_today, short])[:500])
+    clear()
+    niggles.create(person, "left knee", 1, None, "keep_running", **YES)
+    _, cards, text = turn("How much knee pain is ok on the level I chose?", [{"text": "On Keep running, the limit is 4 out of 10 during a run. A physio is the person to look at it."}])
+    check("a question about the limit gets no card and no such line", not cards and "over the limit" not in text, text)
+    scripted, cards, text = turn("My left knee is a 4 today", [{"text": "Your knee is over your Balanced limit. See a physio."}, {"text": "Monday gets easier. See a physio."}])
+    hard = coach_injury.next_hard(sessions, chat_pilot._today())
+    check("within the limit: never said to be over one", "over" not in text and not cards, text)
+    check("and the hard session is named", hard is not None and str(hard["date"])[:10] in note(scripted) and "over no limit" in note(scripted), note(scripted))
+
     # The next morning.
     for level, then in (("keep_running", "on Balanced"), ("balanced", "on Careful")):
         clear()
         niggles.create(person, "left knee", 1, None, level, **YES)
-        scripted, _, _ = turn("My left knee is a 1 but it was worse the next morning", [{"text": "OK. See a physio."}])
-        check(f"a bad morning takes {level} one down, at 1 out of 10", then in note(scripted) and "before the score" in note(scripted), note(scripted))
+        scripted, cards, text = turn("My left knee is a 1 but it was worse the next morning", [{"text": "OK. See a physio."}])
+        check(f"a bad morning takes {level} one down, at 1 out of 10", then in note(scripted) and text.startswith("It hadn't settled by the next morning") and len(cards) == 1, text)
         check("and the level they chose is kept", store.niggles(person)[0]["tolerance"] == level)
     clear()
     niggles.create(person, "left knee", 1, None, "careful", **YES)
