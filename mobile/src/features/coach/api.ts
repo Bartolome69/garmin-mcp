@@ -1,9 +1,10 @@
 // The Coach's API client (build prompt, section 5.10), against the live chat pilot's
 // real shapes (garmin_mcp/chat_pilot.py on main):
 //
-//   GET  /app/api/chat            {messages: [{id, role, text, status, feedback?, tool?}], starters}
+//   GET  /app/api/chat            {messages: [{id, role, text, status, feedback?, tool?}], starters, allowance?} (allowance.ts)
 //   POST /app/api/chat/send       {text, starter?, context?}: a server-sent event stream (sse.ts);
-//                                 400 {code: "empty"}, 404 off
+//                                 400 {code: "empty"}, 402 {code: "pro_required", allowance}: today's free messages are
+//                                 used, 404 off
 //   POST /app/api/chat/action     {id, decision: "decline" | "applied" | "undo"} (see below)
 //   POST /app/api/chat/feedback   {id, value: "up" | "down", reason?, note?}  (only with "down": reason is one of wrong,
 //                                 too_generic, too_long, didnt_answer; note is the runner's own words, at most 1000 characters)
@@ -47,12 +48,13 @@ import { getFreshToken, recoverFrom401 } from '../../api/tokens';
 import { localToday } from '../../data/today';
 import type { MemoryKind } from './memory';
 import { MEMORY_KINDS } from './memory';
+import { allowanceOf, type Allowance } from './allowance';
 import type { ContextTag, FeelLevel, HandoffTarget, RunFeel, ServerMessage } from './model';
 import { createSseParser, toEvent, type CoachEvent } from './sse';
 
 export const CHAT = '/app/api/chat';
 
-export type ThreadAnswer = { messages: ServerMessage[]; starters: string[] };
+export type ThreadAnswer = { messages: ServerMessage[]; starters: string[]; allowance?: Allowance | null };
 /** followup: the kind of the chip tapped (Dec 18), sent with starter true; the server checks it against the words. */
 export type SendBody = { text: string; starter?: boolean; followup?: string; context?: ContextTag | null };
 export type Decision = 'decline' | 'applied' | 'undo';
@@ -125,6 +127,11 @@ export class CoachUnavailable extends ApiError {
   constructor() { super('The coach isn’t available on this account.', 404, false); }
 }
 
+/** Today's free messages are used, so the message wasn't taken. `allowance` is null when the server didn't say the count. */
+export class CoachDayUsed extends ApiError {
+  constructor(message: string, public allowance: Allowance | null) { super(message, 402, false, 'pro_required'); }
+}
+
 type StreamBody = { getReader(): { read(): Promise<{ done: boolean; value?: Uint8Array | string }> } };
 export type StreamResponse = { status: number; ok: boolean; body?: StreamBody | null; json(): Promise<unknown>; text(): Promise<string> };
 export type StreamFetch = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal }) => Promise<StreamResponse>;
@@ -156,7 +163,7 @@ export async function readStream(res: StreamResponse, onEvent: (e: CoachEvent) =
 
 export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?: StreamFetch; base?: string } = {}): CoachApi {
   return {
-    thread: () => getJson<ThreadAnswer>(CHAT),
+    thread: async () => { const a = await getJson<ThreadAnswer>(CHAT); return { ...a, allowance: allowanceOf(a.allowance) }; },
     async send(body, onEvent, signal) {
       // The same token as every other call, refreshed the same way. A 401 means the server
       // never read the message, so one more try after a refresh can't ask the model twice.
@@ -181,8 +188,9 @@ export function serverCoachApi({ fetch = expoFetch, base = API_BASE }: { fetch?:
         }
         if (res.status === 401) throw new NotSignedIn();
         if (!res.ok) {
-          const answer = await res.json().catch(() => ({})) as { error?: string; code?: string };
+          const answer = await res.json().catch(() => ({})) as { error?: string; code?: string; allowance?: unknown };
           if (res.status === 404) throw new CoachUnavailable();
+          if (res.status === 402) throw new CoachDayUsed(answer.error ?? 'You’ve used today’s Coach messages. They reset tomorrow.', allowanceOf(answer.allowance));
           throw new ApiError(answer.error ?? 'Daash didn’t answer. Try again in a moment.', res.status, false);
         }
         await readStream(res, onEvent).catch((err) => { throw controller.signal.aborted ? new TimedOut() : err instanceof Error ? err : new Offline(); });

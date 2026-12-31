@@ -403,6 +403,39 @@ describe('5. No message limit', () => {
   });
 });
 
+describe('5b. Today’s messages', () => {
+  const day = (left: number) => ({ cap: 3, used: 3 - left, left, free: true });
+  it('counts down as they’re sent, then says when they are back, with nothing for sale', async () => {
+    const fake = new FakeCoach({ allowance: day(2), followups: true });
+    await openCoach(fake);
+    expect(await screen.findByTestId('coach-left')).toHaveTextContent('2 of 3 free Coach messages left today');
+    await ask('Am I recovered?');
+    expect(screen.getByTestId('coach-left')).toHaveTextContent('1 of 3 free Coach messages left today');
+    expect(screen.queryByTestId('coach-out')).toBeNull();
+    await ask('And tomorrow?');
+    // Straight after the third reply, before another is tried; the chips under it, each a message, go.
+    expect(await screen.findByTestId('coach-out')).toHaveTextContent('You’ve used today’s 3 free Coach messages. They reset tomorrow.Your chat stays here, and Daash in ChatGPT and Claude stays free.');
+    expect(screen.queryByTestId('coach-left')).toBeNull();
+    expect(screen.queryByTestId('coach-followups')).toBeNull();
+    expect(words(screen.toJSON()).join(' ')).not.toMatch(/\bPro\b|upgrade|subscri|£/i);
+    await ask('One more');
+    expect(screen.getByTestId('composer').props.value).toBe('One more');
+    expect(screen.queryByTestId(/^not-sent-/)).toBeNull();
+    expect(screen.queryByText('One more')).toBeNull();
+    // A new day: the message goes, and the count is the server's again.
+    fake.allowance = day(3);
+    await fireEvent.press(screen.getByTestId('coach-send'));
+    await waitFor(() => expect(screen.getByTestId('coach-left')).toHaveTextContent('2 of 3 free Coach messages left today'));
+    expect(screen.queryByTestId('coach-out')).toBeNull();
+  });
+  it('an account that isn’t counted sees nothing of it', async () => {
+    await openCoach(new FakeCoach());
+    await ask('Am I recovered?');
+    expect(screen.queryByTestId('coach-left')).toBeNull();
+    expect(screen.queryByTestId('coach-out')).toBeNull();
+  });
+});
+
 describe('6. Offline', () => {
   it('the thread can’t load: the banner, and sending is off until it’s back', async () => {
     const fake = new FakeCoach({ offlineThread: true });

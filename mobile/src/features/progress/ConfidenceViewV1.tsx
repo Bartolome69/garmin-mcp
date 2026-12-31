@@ -92,17 +92,18 @@ export function ConfidenceViewV1({ answer, onSetTarget, onBuild }: { answer: Con
           ))}
         </Card>
       ) : null}
-      <Card testID="confidence-next">
+      {/* Absent when the server sends the score and the finish time alone (Dec 31). */}
+      {answer.next_step || answer.set_target || answer.build ? <Card testID="confidence-next">
         <Text variant="label">Next step</Text>
-        <Text variant="t15" weight="semibold">{answer.next_step}</Text>
+        {answer.next_step ? <Text variant="t15" weight="semibold">{answer.next_step}</Text> : null}
         {answer.set_target ? <Text variant="t12" tone="text2">{answer.set_target}</Text> : null}
         {answer.set_target && onSetTarget ? <TextLink label="Set a target" onPress={onSetTarget} /> : null}
         {answer.build && onBuild ? <Button label="Build a plan" kind="primary" onPress={onBuild} /> : null}
-      </Card>
-      <Card testID="confidence-how">
+      </Card> : null}
+      {answer.how ? <Card testID="confidence-how">
         <Text variant="label">How this is calculated</Text>
         <Text variant="t15" tone="text2">{answer.how}</Text>
-      </Card>
+      </Card> : null}
     </Screen>
   );
 }

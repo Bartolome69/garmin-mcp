@@ -15,7 +15,7 @@ import { forgetTokenCache } from '../../api/tokens';
 import { localToday } from '../../data/today';
 import { addDays } from '../../domain/format';
 import { sampleToday } from '../sample/today';
-import { CoachUnavailable, readStream, serverCoachApi, type StreamResponse, type KnownLine } from './api';
+import { CoachDayUsed, CoachUnavailable, readStream, serverCoachApi, type StreamResponse, type KnownLine } from './api';
 import { coachWorkout as coachWorkoutOf, devThread, FakeCoach, readinessChoice, scriptFor, starters, travelWords } from './fake';
 import REPLIES from '../../domain/replies.fixture.json';
 import { opensWithVerdict } from './lines';
@@ -242,6 +242,12 @@ describe('serverCoachApi against the pilot’s shapes', () => {
     mockStore.clear();
     forgetTokenCache();
     await expect(api(streamOf([])).send({ text: 'Hi' }, () => {})).rejects.toBeInstanceOf(NotSignedIn);
+  });
+  it('today’s free messages used: its own refusal, with the count the server gave', async () => {
+    const used = { cap: 3, used: 3, left: 0, free: true };
+    await expect(api(streamOf([], 402, { error: 'You’ve used today’s 3 free Coach messages.', code: 'pro_required', allowance: used })).send({ text: 'Hi' }, () => {}))
+      .rejects.toMatchObject({ status: 402, code: 'pro_required', allowance: used });
+    await expect(api(streamOf([], 402, {})).send({ text: 'Hi' }, () => {})).rejects.toEqual(expect.any(CoachDayUsed));
   });
   it('what the coach knows: listed, a line forgotten, added and saved, and memory cleared', async () => {
     const realFetch = global.fetch;

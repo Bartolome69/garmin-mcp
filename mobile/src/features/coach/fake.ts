@@ -18,7 +18,8 @@ import { sampleRace } from '../sample/race';
 import { rawRuns, sampleRunOf } from '../sample/runs';
 import { sampleToday } from '../sample/today';
 import type { SessionType } from '../today/model';
-import { type CoachApi, type KnownAnswer, type KnownLine, type PlanKnown, type ReplyFeedback, type SendBody, type ThreadAnswer } from './api';
+import { outWords, spent, type Allowance } from './allowance';
+import { CoachDayUsed, type CoachApi, type KnownAnswer, type KnownLine, type PlanKnown, type ReplyFeedback, type SendBody, type ThreadAnswer } from './api';
 import { MAX_CHARS, MAX_LINES, oneLine, personaKnown, type MemoryKind } from './memory';
 import type { FeelLevel, Followup, RunFeel, ServerMessage } from './model';
 import { ERROR_WORDS, type CoachEvent } from './sse';
@@ -182,6 +183,8 @@ export type FakeCoachOptions = {
   memoryOffline?: boolean;
   /** Follow-up chips under each reply, and "How did that feel?" under a run's, as the server sends them (Dec 18). Off: none. */
   followups?: boolean;
+  /** Today's messages, counted down as they're sent; with none left a send is refused. Absent: no count. */
+  allowance?: Allowance | null;
 };
 
 /** Midday of a calendar day on the device's own clock, in seconds. */
@@ -216,6 +219,7 @@ export class FakeCoach implements CoachApi {
   /** How runs felt (Dec 18), by run, and every save: [run, level, note, where]. */
   feels = new Map<string, RunFeel>();
   feelSaves: [string, FeelLevel, string, 'run' | 'coach'][] = [];
+  allowance: Allowance | null;
   private followups: boolean;
   private failures: Failure[];
   private nextId: number;
@@ -234,6 +238,7 @@ export class FakeCoach implements CoachApi {
     this.known = [...(o.known ?? [])];
     this.memoryOffline = !!o.memoryOffline;
     this.followups = !!o.followups;
+    this.allowance = o.allowance ?? null;
     this.nextId = 100 + this.messages.length;
   }
 
@@ -242,13 +247,15 @@ export class FakeCoach implements CoachApi {
 
   async thread(): Promise<ThreadAnswer> {
     if (this.offlineThread) throw new Offline();
-    return { messages: this.messages.map((m) => ({ ...m })), starters: this.starters };
+    return { messages: this.messages.map((m) => ({ ...m })), starters: this.starters, allowance: this.allowance };
   }
 
   async send(body: SendBody, onEvent: (e: CoachEvent) => void): Promise<void> {
     this.sent.push(body);
     const failure = this.failures.shift();
     if (failure === 'offline') throw new Offline();
+    if (this.allowance && !this.allowance.left) throw new CoachDayUsed(outWords(this.allowance), this.allowance);
+    this.allowance = spent(this.allowance);
     const s = scriptFor(body, this.found);
     const userId = String(this.nextId++);
     const id = String(this.nextId++);
