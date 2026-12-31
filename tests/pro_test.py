@@ -221,7 +221,7 @@ def main() -> int:
     check("and isn't saved", store.chat_sent_since(b_person, 0) == 9)
     hit = posted("pro_paywall_hit")
     check("pro_paywall_hit is sent with platform, route and whether Pro was offered, under the opaque id",
-          hit and hit[-1]["properties"].get("platform") == "pwa" and hit[-1]["properties"].get("route") == "intervals"
+          hit and hit[-1]["properties"].get("platform") == "web" and hit[-1]["properties"].get("trigger") == "coach_limit" and hit[-1]["properties"].get("route") == "intervals"
           and hit[-1]["properties"].get("sold") is True
           and hit[-1]["distinct_id"] == b_ref and "account" not in hit[-1]["properties"], hit[-1:] if hit else hit)
     r = send(client, bea, "native four", NATIVE)
@@ -240,7 +240,29 @@ def main() -> int:
     you = client.get("/app/api/you", headers={**bea, **WEB}).json().get("pro") or {}
     check("the You screen gets the pro object too, with none left", you.get("status") == "free" and you.get("left") == 0, you)
 
-    # -- the runner's own midnight -----------------------------------------------------------------
+    reached = posted("coach_limit_reached")
+    check("coach_limit_reached once, on the third message and not on the refusals, under the same id", len(reached) == 1
+          and reached[0]["distinct_id"] == b_ref and {k: v for k, v in reached[0]["properties"].items() if not k.startswith("$")}
+          == {"platform": "web", "trigger": "coach_limit", "route": "intervals", "cohort": "none"}, reached)
+
+    # -- Free's day is London's -------------------------------------------------------------------
+    london = lambda *at: int(datetime(*at, tzinfo=clock.LONDON).timestamp())  # noqa: E731
+    f_token, f_person, _ = person("fin@example.com", "official")
+    thread = store.chat_thread(f_person)
+    ids = [store.chat_add(thread, f_person, "user", "done", "x") for _ in range(3)]
+    with store._connect() as conn:
+        conn.executemany("UPDATE chat_messages SET created_at = ? WHERE id = ?",
+                         zip((london(2027, 6, 10, 0, 30), london(2027, 6, 10, 23, 50), london(2027, 6, 10, 23, 58)), ids))
+    for zone in (None, "Europe/London", "Pacific/Auckland", "America/Los_Angeles"):
+        held = clock.use(ZoneInfo(zone) if zone else None)
+        before, after = (pro.allowance(f_token, f_person, 30, london(*at)) for at in ((2027, 6, 10, 23, 59), (2027, 6, 11, 0, 0)))
+        check(f"three used at 23:59 in London, three left at midnight there, for someone in {zone or 'no known zone'}",
+              (before["left"], after["left"]) == (0, 3), (before, after))
+        check("and it is only said to be tomorrow where the clocks agree",
+              before.get("resets") == ("at midnight UK time" if zone and "London" not in zone else None), before)
+        clock.reset(held)
+
+    # -- the runner's own midnight, for the daily cap -----------------------------------------------------------------
     midnight = datetime(2027, 1, 5, 13, 0, tzinfo=timezone.utc) 
     for name, zone, now, start in (("Auckland", "Pacific/Auckland", midnight, datetime(2027, 1, 5, 11, 0, tzinfo=timezone.utc)),
                                    ("New York", "America/New_York", midnight, datetime(2027, 1, 5, 5, 0, tzinfo=timezone.utc)),
@@ -260,7 +282,7 @@ def main() -> int:
     started = posted("pro_checkout_started")
     check("pro_checkout_started carries the plan, what it was opened from, the route and the cohort only (an older app.js's source is feature)",
           ok.status_code == 200 and started and {k: v for k, v in started[-1]["properties"].items() if not k.startswith("$")}
-          == {"plan": "yearly", "feature": "coach", "route": "intervals", "cohort": "none"},
+          == {"plan": "annual", "feature": "coach", "trigger": "coach_limit", "platform": "web", "route": "intervals", "cohort": "none"},
           started[-1:] if started else started)
 
     # -- Stripe: a Pro checkout --------------------------------------------------------------------
@@ -272,7 +294,8 @@ def main() -> int:
     check("no supporter_payment_completed for it", not posted("supporter_payment_completed"))
     subscribed = posted("pro_subscribed")
     props = subscribed[-1]["properties"] if subscribed else {}
-    check("pro_subscribed: plan, currency and the route of the last checkout tap", props.get("plan") == "yearly"
+    check("pro_subscribed: plan, currency, and the route and paywall of the last checkout tap", props.get("plan") == "annual"
+          and props.get("trigger") == "coach_limit"
           and props.get("currency") == "gbp" and props.get("route") == "intervals" and subscribed[-1]["distinct_id"] == b_ref, props)
     text = json.dumps(SENT)
     check("no email, name or Stripe id reaches PostHog", "secret@example.com" not in text and "Secret Name" not in text
@@ -302,7 +325,7 @@ def main() -> int:
     check("and You can say the payment failed", view["status"] == "pro" and view["state"] == "past_due", view)
     changed = posted("pro_status_changed")
     check("pro_status_changed {status, plan, cohort}", changed and {k: v for k, v in changed[-1]["properties"].items()
-                                                              if not k.startswith("$")} == {"status": "past_due", "plan": "yearly", "cohort": "none"},
+                                                              if not k.startswith("$")} == {"status": "past_due", "plan": "annual", "cohort": "none"},
           changed[-1:] if changed else changed)
     r = stripe(client, sub_event("evt_old", "sub_bea", "unpaid", created=now - 80, price="price_pro_y_gbp"))
     check("an older subscription event is ignored", r.json().get("outcome") == "stale"
@@ -315,6 +338,10 @@ def main() -> int:
     check("cancelled: Pro until the day it stops", view["status"] == "pro" and view["state"] == "cancelled"
           and view["until"] == f"{last.day} {last:%B}", view)
     stripe(client, sub_event("evt_back_on", "sub_bea", "active", created=now - 44, price="price_pro_y_gbp", period_end=ends))
+    gone = posted("subscription_cancelled")
+    check("subscription_cancelled when it is asked for: the plan, the paywall and how long they had it", len(gone) == 1
+          and gone[0]["distinct_id"] == b_ref and {k: v for k, v in gone[0]["properties"].items() if not k.startswith("$")}
+          == {"plan": "annual", "trigger": "coach_limit", "days_since_start": 0, "reason": "asked", "cohort": "none"}, gone)
     check("turned back on: it renews again", chat(client, bea)["pro"]["state"] == "active")
     r = stripe(client, sub_event("evt_cx", "sub_bea", "canceled", created=now - 40, price="price_pro_y_gbp",
                                  period_end=now + 3 * 86400, kind="customer.subscription.deleted", items_period=True))
@@ -329,6 +356,22 @@ def main() -> int:
                              period_end=now + 20 * 86400, kind="customer.subscription.deleted", reason="payment_failed"))
     check("a cancellation for a failed payment leaves no paid period", not pro.has_pro(store.pro_subscription(ref=b_ref))
           and row["status"] == "canceled", store.pro_subscription(ref=b_ref))
+
+    gone = [e["properties"] for e in posted("subscription_cancelled")]
+    check("once more for the second cancellation, and not again as it ends", len(gone) == 2, gone)
+    w_ref = support.ref_for(person("wyn@example.com")[1])
+    stripe(client, checkout("evt_wyn", w_ref, plan_meta="pro_monthly", sub="sub_wyn", created=now - 40 * 86400))
+    for name, kind, status, at in (("ahead", None, "active", now - 30), ("end", "customer.subscription.deleted", "canceled", now - 10)):
+        event = sub_event(f"evt_wyn_{name}", "sub_wyn", status, created=at, period_end=now - 10, **({"kind": kind} if kind else {}))
+        event["data"]["object"].update(start_date=now - 40 * 86400, cancel_at_period_end=status == "active")
+        stripe(client, event)
+    gone = [e["properties"] for e in posted("subscription_cancelled")][2:]
+    check("cancelled ahead of time: counted then, with its days, and not when the period ends", len(gone) == 1
+          and gone[0]["days_since_start"] == 39 and gone[0]["plan"] == "monthly" and "trigger" not in gone[0], gone)
+    u_ref = support.ref_for(person("uma@example.com")[1])
+    stripe(client, checkout("evt_uma", u_ref, plan_meta="pro_monthly", sub="sub_uma", created=now - 60))
+    stripe(client, sub_event("evt_uma_x", "sub_uma", "canceled", created=now - 5, kind="customer.subscription.deleted", reason="payment_failed"))
+    check("a failed payment's cancellation says so", posted("subscription_cancelled")[-1]["properties"]["reason"] == "payment_failed")
 
     # -- Back Daash is as it was -------------------------------------------------------------------
     SENT.clear()
@@ -349,11 +392,16 @@ def main() -> int:
 
     # -- accounts that can't be sold to -----------------------------------------------------------
     said = chat(client, cal)
-    check("an account with no route has Free's day, and is shown no Pro", "pro" not in said and said["allowance"]["left"] == 3, said.get("allowance"))
+    check("an account that can't be sold to is shown no Pro and has no limit but everyone's", not {"pro", "allowance"} & set(said), said.get("allowance"))
     check("nor on You", "pro" not in client.get("/app/api/you", headers={**cal, **WEB}).json())
     spend(c_person)
-    r = send(client, cal, "a fourth")
-    check("its fourth message is refused in the same words, with nothing for sale", r.status_code == 402 and "Pro" not in r.json()["error"], r.text)
+    before = len(posted("coach_limit_reached"))
+    check("its fourth message goes through, and nothing is counted", send(client, cal, "a fourth").status_code == 200
+          and len(posted("coach_limit_reached")) == before)
+    os.environ["CHAT_DAILY_MESSAGE_CAP"] = "5"
+    codes = [send(client, cal, f"more {i}").status_code for i in range(3)]
+    check("up to the daily cap", codes[-1] == 429 and 402 not in codes, codes)
+    os.environ["CHAT_DAILY_MESSAGE_CAP"] = "1000"
     os.environ["DAASH_PRO_ROUTES"] = "official,password"
     check("and it isn't sold to when it is listed without its note", "pro" not in chat(client, cal))
     os.environ["DAASH_PRO_PRIVATE_NOTE"] = "A <b>note</b>."
@@ -365,7 +413,7 @@ def main() -> int:
     check("nobody else has the note, and they keep both plans", "note" not in chat(client, alice)["pro"] and chat(client, alice)["pro"]["links"]["yearly"])
     os.environ.pop("DAASH_PRO_PRIVATE_NOTE")
     os.environ["DAASH_PRO_ROUTES"] = "suunto"
-    check("a route left out of DAASH_PRO_ROUTES is the same", "pro" not in chat(client, alice) and chat(client, alice)["allowance"]["cap"] == 3)
+    check("a route left out of DAASH_PRO_ROUTES is the same", not {"pro", "allowance"} & set(chat(client, alice)))
     os.environ.pop("DAASH_PRO_ROUTES")
     link = os.environ.pop("DAASH_PRO_LINK_MONTHLY")
     check("with no way to pay there is no offer and no limit", send(client, cal, "no link").status_code == 200 and "allowance" not in chat(client, cal))

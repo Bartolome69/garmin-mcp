@@ -3265,15 +3265,16 @@ async function confFill() {
 
 async function showConfidence(params) {
   const from = ["you", "today", "progress", "coach"].includes(params.get("from")) ? params.get("from") : "plan";
-  let counted = false;
+  const counted = new Set();
+  const count = (name) => { if (!counted.has(name)) { counted.add(name); track(name, { feature: "confidence" }); } };
   tabs(from === "coach" ? "chat" : from);
   if (CS.proWait === "done") CS.proWait = null; // the thank-you has been read, though the Coach tab stays lit
   const draw = (d) => {
     $("screen").innerHTML = d.version ? confidenceView(d, from) : confidenceViewV1(d, from);
     if (d.locked) {
       proWire($("screen"));
-      if (!counted) track("pro_paywall_viewed", { feature: "confidence" });
-      counted = true;
+      whenSeen(document.querySelector("#screen .conf-locked"), () => count("goal_confidence_locked_viewed"));
+      whenSeen(document.querySelector("#screen .pro-card"), () => count("pro_paywall_viewed"));
     }
     const change = $("conf-target");
     if (change) change.onclick = () => confTargetSheet(d, draw);
@@ -4399,8 +4400,10 @@ async function showYou() {
     $("screen").innerHTML = page === "coach" ? youCoachPage() : page === "training" ? youTrainingPage(d) : page === "settings" ? youSettingsPage(d) : youView(d);
     if (!page && d.pro && d.pro.status === "free") {
       proWire($("screen"));
-      if (!proSeenOnYou) track("pro_paywall_viewed", { feature: "you" });
-      proSeenOnYou = true;
+      whenSeen(document.querySelector("#membership .pro-card"), () => {
+        if (!proSeenOnYou) track("pro_paywall_viewed", { feature: "you" });
+        proSeenOnYou = true;
+      });
     }
     if (!page) $("refresh").onclick = () => { cache.drop((k) => k === "you"); toast(`Checked ${SRC()} again.`); showYou(); };
     $("screen").querySelectorAll("[data-you]").forEach((b) => {
@@ -6486,8 +6489,9 @@ function proCardBody(p, feature) {
 }
 const PRO_STAYS = "Your chat stays here, and Daash in ChatGPT and Claude stays free.";
 const proUsedSaid = () => {
+  const when = (CS.allow && CS.allow.resets) || "tomorrow";   // the free day is London's, so elsewhere the server says when
   const n = (CS.allow && CS.allow.cap) || (CS.pro && CS.pro.free) || 3;
-  return `You've used today's ${n} free Coach message${n === 1 ? "" : "s"}. ${n === 1 ? "It resets" : "They reset"} tomorrow.`;
+  return `You've used today's ${n} free Coach message${n === 1 ? "" : "s"}. ${n === 1 ? "It resets" : "They reset"} ${when}.`;
 };
 
 // None left today: Pro where it can be had, and otherwise only when they are back.
@@ -6514,11 +6518,20 @@ function proWaitCard() {
   return `<div class="card pad stack-8 pro-wait" role="status"><span class="strong">${esc(said)}</span></div>`;
 }
 
+// A card further down a screen is counted when it comes into view above the tab bar, not when the screen is drawn.
+function whenSeen(el, fn) {
+  if (!el) return;
+  if (!("IntersectionObserver" in window)) { fn(); return; }
+  const io = new IntersectionObserver((seen) => { if (seen.some((s) => s.isIntersecting)) { io.disconnect(); fn(); } },
+    { threshold: 0.25, rootMargin: "0px 0px -80px 0px" });
+  io.observe(el);
+}
+
 function proWire(root) {
   root.querySelectorAll("[data-pro-plan]").forEach((a) => {
     if (a.proWired) return;   // the conversation keeps what didn't change (patchLog)
     a.proWired = true;
-    a.addEventListener("click", () => track("pro_checkout_started", { plan: a.dataset.proPlan, feature: a.dataset.proFeature }));
+    a.addEventListener("click", () => track("paywall_cta_clicked", { plan: a.dataset.proPlan, feature: a.dataset.proFeature }));
   });
 }
 

@@ -2895,6 +2895,7 @@ class Turn:
         self.failure: dict[str, Any] = {}
         # Where the message came from (ios, android, pwa), for the Coach and app baseline (Dec 5).
         self.platform: str | None = None
+        self.pro_platform: str | None = None  # the same, telling the installed web app from a browser tab
         self.queue: asyncio.Queue[bytes | None] = asyncio.Queue()
 
     def left(self) -> float:
@@ -3143,6 +3144,7 @@ class Turn:
         earlier = await store.store_async(store.chat_messages, thread, limit=max(1, cfg["context_messages"]))
         user_id = await store.store_async(store.chat_add, thread, self.person, "user", "sent", self.text, starter=self.starter)
         self.user_id = user_id
+        await store.store_async(pro.coach_sent, self.user_token, self.person, self.pro_platform)
         # For the topic count: whether the Coach's last words are recent enough for this to be an answer to them.
         self.after_reply = any(r.get("role") == "assistant" and (r.get("created_at") or 0) >= time.time() - ANSWER_WITHIN
                                for r in earlier)
@@ -4888,7 +4890,7 @@ async def api_chat_send(request: Request) -> Response:
     cfg = env()
     with contextlib.suppress(Exception):
         await store.store_async(store.chat_prune_maybe)  # conversations are kept 90 days; at most once an hour, from here
-    # The day's messages are counted from the runner's own midnight (London's where no zone is known).
+    # The daily cap counts from the runner's own midnight (London's where no zone is known); Free's messages from London's (pro.py).
     start_of_day = clock.day_start()
     # Chest pain and the like (Dec 29) is answered past the cap and without Pro: a fixed message, no model call.
     urgent = coach_pain.emergency(text)
@@ -4905,8 +4907,7 @@ async def api_chat_send(request: Request) -> Response:
     # Dec 21: Daash Pro (pro.py). Off by default; when on, an account on Free that has used today's messages and
     # without Pro is answered here, before the model is called. The daily cap above applies to Pro too.
     if refused and not floor:
-        platform = app_routes._platform(request)
-        pro.paywall_hit(person, platform, refused, "coach")
+        pro.paywall_hit(person, app_routes.pro_platform(request), refused, "coach")
         return app_routes._json({"error": pro.refused_coach(), "detail": pro.STAYS, "code": "pro_required", "feature": "coach",
                                  "allowance": await store.store_async(pro.allowance, token, person, cfg["daily_cap"])}, 402)
     busy = _take_turn(person, cfg)
@@ -4926,6 +4927,7 @@ async def api_chat_send(request: Request) -> Response:
     turn = Turn(token, person, text, starter, ask, followup=followup)
     turn.only_fixed = floor == "stop"
     turn.platform = app_routes._platform(request)
+    turn.pro_platform = app_routes.pro_platform(request)
     # The app says it can show a change made straight away and its Undo (Dec 22); one that doesn't keeps every card.
     turn.direct = body.get("direct") is True
     return StreamingResponse(_stream(turn), media_type="text/event-stream",

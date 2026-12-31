@@ -3065,7 +3065,9 @@ YOU_ROWS = ("refresh", "connections", "goal_race", "back", "pro", "feedback", "n
 PWA_EVENTS["you_row_tapped"] = {"row": YOU_ROWS}
 # Dec 21: Daash Pro (pro.py). The Pro card drawn; a checkout button tapped. Only while Pro is on, under the
 # person's opaque id alone (no masked account on them). `feature` is what the card was opened from (Dec 28).
-PRO_EVENTS = ("pro_paywall_viewed", "pro_checkout_started")
+# paywall_cta_clicked is that tap since Dec 31, and brings pro_checkout_started with it; a page from before then sends the
+# second alone. goal_confidence_locked_viewed: what Goal confidence keeps for Pro came into view, above its card.
+PRO_EVENTS = ("pro_paywall_viewed", "pro_checkout_started", "paywall_cta_clicked", "goal_confidence_locked_viewed")
 # Dec 15 (BAR-75): the native app's launch funnel. Every property is required and must be one of
 # its known words; an unknown event, a missing word or an unknown one is refused (400), never
 # trimmed into something sendable. Nothing a runner typed or picked, no workout, no health value.
@@ -3132,19 +3134,26 @@ async def _garmin_signed_in(request: Request, said: Mapping[str, Any]) -> None:
         **_said_utm(request, said), "layout": _layout(request), "home_screen": _home(request)}))
 
 
-async def _pro_event(name: str, said: Mapping[str, Any]) -> Response:
-    """pro_paywall_viewed / pro_checkout_started: known words only, and nothing at all while Pro is off. The route
-    and the pilot cohort are the server's own answer, never the page's."""
+def pro_platform(request: Request) -> str | None:
+    """_platform, with the web app in a browser tab ("web") apart from the one on the home screen ("pwa")."""
+    found = _platform(request)
+    return "web" if found == "pwa" and not _home(request) else found
+
+
+async def _pro_event(name: str, said: Mapping[str, Any], platform: str | None) -> Response:
+    """PRO_EVENTS: known words only, and nothing at all while Pro is off or from a native app, where nothing is for sale.
+    The route and the pilot cohort are the server's own answer, never the page's; `trigger` is the paywall."""
     from . import analytics, official, pro
 
     # An app.js from before Dec 28 says `source` (coach or you) for the same thing.
     keep = {"feature": said.get("feature") or said.get("source")}
-    if name == "pro_checkout_started":
+    tapped = name in ("pro_checkout_started", "paywall_cta_clicked")
+    if tapped:
         keep["plan"] = said.get("plan")
     if keep["feature"] not in pro.FEATURES or keep.get("plan", "monthly") not in pro.PLANS:
         return _json({"error": "Unknown value."}, 400)
     token = official.current()
-    if pro.mode() == "off" or not token:
+    if pro.mode() == "off" or not token or platform not in pro.WEB:
         return _json({"ok": True})
     user = await store.store_async(store.get_user, token)
     if user is None:
@@ -3155,10 +3164,15 @@ async def _pro_event(name: str, said: Mapping[str, Any]) -> Response:
     except Exception:  # noqa: BLE001 - counting never fails the tap
         log.warning("pro event not tagged", exc_info=True)
         found = None
-    if found is not None:
-        analytics.capture(name, person, {**keep, "route": found.route, **pro.tags(found.cohort)})
-    if name == "pro_checkout_started":
-        await store.store_async(pro.note_checkout, token, person, keep["plan"])
+    trigger = pro.TRIGGERS[keep["feature"]]
+    props = found and {**keep, **({"plan": pro.said_plan(keep["plan"])} if tapped else {}), "trigger": trigger, "platform": platform,
+                       "route": found.route, **pro.tags(found.cohort)}
+    if props:
+        analytics.capture(name, person, props)
+    if tapped:
+        await store.store_async(pro.note_checkout, token, person, keep["plan"], trigger)
+        if props and name == "paywall_cta_clicked":
+            analytics.capture("pro_checkout_started", person, props)
     return _json({"ok": True})
 
 
@@ -3499,7 +3513,7 @@ async def confidence_for(request: Request, answer: dict[str, Any], opened: bool 
     if stopped is not None:
         platform = _platform(request)
         if opened and request.headers.get("x-daash-ahead") != "1":
-            pro.paywall_hit(who[1], platform, stopped, "confidence")
+            pro.paywall_hit(who[1], pro_platform(request), stopped, "confidence")
         answer = pro.confidence_locked(answer, sells=stopped.sells and platform == "pwa")
     if answer.get("state") in ("no_goal", "finished") and builds_here():
         answer = {**answer, "build": True}   # Dec 30: "Set a goal race on your plan" comes with the way to do it
@@ -3731,7 +3745,7 @@ async def api_event(request: Request) -> Response:
                                                       "race": said.get("race") if said.get("race") in (*RACE_WORDS, "other", "none") else None}))
         return _json({"ok": True})
     if name in PRO_EVENTS:
-        return await _pro_event(name, said)
+        return await _pro_event(name, said, pro_platform(request))
     if name in PWA_EVENTS:
         # Nov 26 (pwa-v2): install, permission, opens and notification taps, in known words only.
         keep = {}
