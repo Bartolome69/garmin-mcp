@@ -35,7 +35,7 @@ from zoneinfo import ZoneInfo  # noqa: E402
 
 from garmin_mcp.purpose import purpose  # noqa: E402
 from garmin_mcp import plan_builder  # noqa: E402
-from garmin_mcp import coach_injury  # noqa: E402
+from garmin_mcp import injury_words  # noqa: E402
 from garmin_mcp.domain import adjust, backtoback, coach_guard, connections, dedupe, onboarding, paces, plan_frame, postrun, proposal  # noqa: E402
 from garmin_mcp.domain import workout as workout_rules  # noqa: E402
 from garmin_mcp.domain.model import Activity, finish_time, mmss  # noqa: E402
@@ -368,7 +368,7 @@ REPLIES_OK = [
     "The plan leads to race day on 14 March.",
     "When you need to move a session, ask here or use Life happened.",
     # What Coach may say about the runner's own injury tolerance, every level, both languages (coach_injury.py).
-    *coach_injury.approved("en"), *coach_injury.approved("ko"),
+    *injury_words.approved("en"), *injury_words.approved("ko"),
 ]
 REPLIES_BAD = [
     ("Because your HRV dropped, you are more tired than usual.", ["cause"]),
