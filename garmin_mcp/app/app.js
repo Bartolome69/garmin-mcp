@@ -365,13 +365,6 @@ async function apiCall(path, options = {}, retry = true) {
     const err = new Error(body.error || "Something went wrong.");
     err.status = res.status;
     err.body = body;  // what else the answer said, as Not feeling 100%'s watch_failed (Nov 21)
-    // The page didn't know this change was behind Daash Pro (a session opened from a link, an old copy): the
-    // server did. The card opens once whoever asked has closed their own sheet.
-    if (body.code === "pro_required" && body.feature === "plan_edit" && body.pro) {
-      if (!path.startsWith("build")) err.message = "";
-      PRO = body.pro;
-      setTimeout(() => proSheet(PRO, "plan_edit"), 0);
-    }
     throw err;
   }
   // A change on Garmin: what the screens showed of the plan is out of date.
@@ -790,7 +783,7 @@ function tabList() {
 }
 
 function tabs(current) {
-  if (current !== "chat") coachOpen = false;
+  if (current !== "chat") { coachOpen = false; if (CS.proWait === "done") CS.proWait = null; }
   if (desktop()) {
     $("tabs").hidden = true;
     return topbar(current);
@@ -978,7 +971,7 @@ function calendarView(d) {
       ${c.v ? `<span class="cal-v">${esc(c.v)}</span>` : ""}</a>`;
   };
   return `<div class="cal-top"><div class="stack-tight"><span class="kicker">${esc(d.kicker)}</span><h1 class="headline" style="font-size:28px">${esc(d.headline)}</h1>${credit(d)}</div>
-      <span class="meta">${proLocked("plan_edit") ? "Tap a session to open it." : `Drag a session to move it. ${esc(FOLLOWS())}`}</span></div>
+      <span class="meta">Drag a session to move it. ${esc(FOLLOWS())}</span></div>
     <div class="cal" id="cal"><div class="cal-row cal-head"><span></span>${dows.map((x) => `<span class="mono-label" style="font-size:11.5px;letter-spacing:0.06em;padding-left:4px">${x}</span>`).join("")}</div>
     ${(d.calendar || []).map((w) => `<div class="cal-row"><div class="cal-week"><span class="strong" style="font-size:13px;${w.current ? "color:var(--ink);font-weight:700" : ""}">${esc(w.label)}</span>
         ${w.km ? `<span class="meta" style="font-size:12.5px">${esc(w.km)}</span>` : ""}</div>
@@ -1045,7 +1038,6 @@ function dragToMove(cal) {
     if (!day) return;
     e.preventDefault();
     const moving = from;
-    if (proLocked("plan_edit")) return proSheet(PRO, "plan_edit");
     try {
       const r = await api(`session/${moving.date}/move`, { method: "POST", body: JSON.stringify({ to: day.dataset.date, schedule_id: Number(moving.sid) || null, via: "drag" }) });
       store.set(DRAGGED, "1");
@@ -2352,14 +2344,14 @@ function wire(root) {
     b.onclick = () => { clearFailed(b.dataset.dismiss); route(true); };
   });
   root.querySelectorAll("[data-not100]").forEach((b) => {
-    b.onclick = () => { if (proLocked("plan_edit")) return proSheet(PRO, "plan_edit"); store.set(EDIT_HINT, "used"); notSheet(b.dataset.not100, b.dataset.sid, b.dataset.from, b.dataset.prominent === "1"); };
+    b.onclick = () => { store.set(EDIT_HINT, "used"); notSheet(b.dataset.not100, b.dataset.sid, b.dataset.from, b.dataset.prominent === "1"); };
   });
 }
 
 // Plans change: once, above Move and Easier, say what they do. Gone once
 // either is used or it's dismissed (Nov 11: 4 of 25 app users had changed a session).
 function editHint() {
-  if (desktop() || store.get(EDIT_HINT) || proLocked("plan_edit")) return "";
+  if (desktop() || store.get(EDIT_HINT)) return "";
   shownOnce("edit_hint_shown");
   return `<div class="card pad stack-tight" id="edit-hint" style="gap:8px"><span class="strong">Plans change. Yours can too.</span>
     <span class="meta" style="font-size:13.5px;line-height:1.45"><b>Move</b> it to another day, or tap <b>Not feeling 100%</b> for a lighter or easier version. ${onGarmin() ? "Your watch updates." : `${esc(CAL().replace(/^y/, "Y"))} updates.`}</span>
@@ -2372,8 +2364,6 @@ function wireHint(root) {
 }
 
 async function act(action, day, sid, button) {
-  // The pilot (Dec 28): changing the plan here is Daash Pro's; putting back a change already made isn't.
-  if (["move", "easier", "skip"].includes(action) && proLocked("plan_edit")) return proSheet(PRO, "plan_edit");
   if (action === "move" || action === "easier") store.set(EDIT_HINT, "used");
   if (action === "move") return moveSheet(day, sid, button.dataset.name);
   if (action === "skip") return skipSession(day, sid, button);
@@ -2781,7 +2771,6 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest && e.target.closest("[data-match],[data-partial]");
   if (!b) return;
   e.preventDefault();
-  if (b.getAttribute("data-partial") === "add" && proLocked("plan_edit")) return proSheet(PRO, "plan_edit");
   b.disabled = true;
   const match = b.getAttribute("data-match");
   const path = match ? "match" : "partial";
@@ -2802,7 +2791,7 @@ document.addEventListener("click", async (e) => {
 // Until someone has dragged a session once, the week says it can be done (Nov 11).
 const DRAGGED = "daash.dragged";
 function dragHint(w) {
-  return !proLocked("plan_edit") && !store.get(DRAGGED) && w.days.some((day) => day.sessions.some((r) => r.movable));
+  return !store.get(DRAGGED) && w.days.some((day) => day.sessions.some((r) => r.movable));
 }
 
 // A session taken off by Not feeling 100% stays in its day for a while, struck through, saying it left the watch.
@@ -2860,7 +2849,7 @@ function weekView(d) {
     ${progress}
     ${dragHint(w) ? `<div class="drag-hint">${ICON.grip()}<span>Hold a session, then drag it to another day.</span></div>` : ""}
     <div class="card plan-list" id="plan-list">${rows}</div>
-    <div class="week-foot"><span class="meta" style="flex:1;font-size:13.5px;line-height:1.4">${proLocked("plan_edit") ? "Moving sessions here is part of Daash Pro. ChatGPT and Claude can still change your plan, free." : onGarmin() ? "Change anything here and the watch follows." : `Change anything here and ${esc(CAL())} follows.`}${dragHint(w) || proLocked("plan_edit") ? "" : " Hold a row to move it."}</span>${ask.html.replace("pill red tall", "pill red")}</div>
+    <div class="week-foot"><span class="meta" style="flex:1;font-size:13.5px;line-height:1.4">${onGarmin() ? "Change anything here and the watch follows." : `Change anything here and ${esc(CAL())} follows.`}${dragHint(w) ? "" : " Hold a row to move it."}</span>${ask.html.replace("pill red tall", "pill red")}</div>
     ${w.current && d.next_week ? nextWeekPreview(d.next_week) : ""}
     ${confSlot("plan", '<a class="take-ask" href="#/confidence?from=plan">Goal confidence</a>')}
     ${d.manage && !desktop() ? `<a class="link-plain" href="#/plan/block" style="align-self:flex-start">Change or remove this plan</a>` : ""}`;
@@ -2912,9 +2901,7 @@ function blockView(d) {
       ${ask.coach ? ask.html.replace("pill red tall", "pill tall") : ""}
       <div class="plan-manage-row">${ask.coach ? "" : `<a class="link-plain" href="${esc(ask.href)}" target="_blank" rel="noopener">Ask ${esc(ask.name)} to change it</a>`}
       <button type="button" class="link-plain" data-remove-plan>Remove this plan</button></div></div>` : "";
-  return `${proLocked("plan_edit") ? `<div class="card pad pro-line"><span class="grow"><span class="strong">Your block, read-only</span>
-      <span class="meta">Look through every week here. Changing it in the app is part of Daash Pro.</span></span>
-      <button type="button" class="mini-btn" data-pro-open="plan_edit">Daash Pro</button></div>` : ""}<div class="card block-card"><div class="section-head"><span class="section-title">${esc(b.title)}</span><span class="meta">${U()} per week</span></div>
+  return `<div class="card block-card"><div class="section-head"><span class="section-title">${esc(b.title)}</span><span class="meta">${U()} per week</span></div>
       <div class="chart">${bands}<div class="bars" style="grid-template-columns:${cols}" aria-label="Distance for each week of the block. Tap a week to see its sessions.">${bars}</div></div>
       <div class="bar-nums" style="grid-template-columns:${cols}">${b.bars.map((x) => `<span class="${x.current ? "now" : ""}">${x.show_n ? x.n : ""}</span>`).join("")}</div>
       ${phases}
@@ -3105,7 +3092,7 @@ function wireConfFeel(d) {
 }
 
 // The way back from it: the screen it was opened from.
-const confidenceBack = (from) => ({ you: ["#/you", "You"], today: ["#/today", "Today"], progress: ["#/progress", "Progress"] }[from] || ["#/plan", "Plan"]);
+const confidenceBack = (from) => ({ you: ["#/you", "You"], today: ["#/today", "Today"], progress: ["#/progress", "Progress"], coach: ["#/coach", "Coach"] }[from] || ["#/plan", "Plan"]);
 
 // With no race ahead, the way to set one (Dec 30): a goal race is part of a plan. The server says when.
 const confBuild = (d) => d.build ? `<a class="pill tall light" id="conf-build" href="#/build?from=confidence">Build a plan</a>` : "";
@@ -3127,7 +3114,7 @@ function confidenceView(d, from) {
       ${race ? `<span class="strong conf-head">${esc(d.headline)}</span>` : ""}
       ${times}
       ${d.gap ? `<span class="strong">${esc(d.gap.line)}</span>` : ""}
-      ${e ? `<span class="meta">Likely range ${esc(e.range_said)}. ${esc(e.from)}.</span>` : ""}
+      ${e ? `<span class="meta">Likely range ${esc(e.range_said)}.${e.from ? ` ${esc(e.from)}.` : ""}</span>` : ""}
       ${d.result ? `<span class="strong">${esc(d.result.line)}</span>` : ""}
       ${[goal.note, d.set_target].filter((t, i, a) => t && a.indexOf(t) === i).map((t) => `<span class="meta">${esc(t)}</span>`).join("")}
       ${d.data_note ? `<span class="meta">${esc(d.data_note)}</span>` : ""}
@@ -3136,7 +3123,7 @@ function confidenceView(d, from) {
       ${d.score_said ? `<span class="meta">${esc(d.honest)}</span>` : ""}</section>`;
   // On a computer (Dec 30): where they are on the left, and it stays there while the reasons and next steps scroll.
   const two = (side, main) => `${head}<div class="desk-conf${main ? "" : " one"}"><div class="stack conf-col">${side}</div>${main ? `<div class="stack conf-col">${main}</div>` : ""}</div>`;
-  if (d.locked) return desktop() ? two(top, confLocked(d)) : `${head}${top}${confLocked(d)}`;
+  if (d.locked) return desktop() ? two(top + confFeel(d.feel), confLocked(d)) : `${head}${top}${confFeel(d.feel)}${confLocked(d)}`;
   const c = d.change;
   const changed = c ? `<section class="stack-8" id="conf-change"><h2 class="section-title">What changed this week</h2>
       <div class="card conf-factors"><div class="conf-factor"><span class="strong">${esc(c.line)}</span>
@@ -3229,30 +3216,30 @@ function confidenceViewV1(d, from) {
       <h1 class="headline">${esc(d.headline)}</h1>
       ${raceLine ? `<span class="meta">${raceLine}</span>` : ""}</header>
     <div class="card pad stack" style="gap:10px">${score}<span class="meta">${esc(d.honest)}</span></div>
-    ${d.locked ? confLocked(d) : `${estimate}
-    ${factors}
+    ${estimate}
+    ${d.locked ? confLocked(d) : `${factors}
     ${confNext(d)}`}`;
 }
 
 function confNext(d) {
-  return `<div class="card pad stack-tight"><span class="kicker">Next step</span><span class="strong">${esc(d.next_step)}</span>
+  return `<div class="card pad stack-tight"><span class="kicker">Next step</span><span class="strong">${esc(d.next_step || "")}</span>
       ${d.set_target ? `<span class="meta">${esc(d.set_target)}</span><a class="take-ask" href="#/you">Set a target on You</a>` : ""}${confBuild(d)}</div>
     <details class="card pad confv1-how"><summary>How this is calculated</summary><p class="meta" style="margin:8px 0 0">${esc(d.how)}</p></details>`;
 }
 
-// The pilot's lock (Dec 28): the names of what the score rests on, with nothing under them. The server didn't send
+// What Pro adds to the score and the finish time (Dec 31): its names, with nothing under them. The server didn't send
 // the rest, so there is no real figure here to uncover.
 function confLocked(d) {
   const row = (title) => `<div class="conf-lock-row"><span class="strong">${esc(title)}</span><span class="conf-lock-bar" aria-hidden="true"></span></div>`;
   return `<section class="conf-locked" aria-label="Locked: part of Daash Pro"><div class="card conf-factors">
-      ${["Estimated finish time", ...(d.version ? ["What would help most"] : []), ...(d.behind || [])].slice(0, 4).map(row).join("")}</div></section>
+      ${(d.behind || []).slice(0, 4).map(row).join("")}</div></section>
     <div class="card pad stack pro-card" role="region" aria-labelledby="pro-title">${proCardBody(d.pro || PRO, "confidence")}</div>`;
 }
 
-// The score and its band on Today, Plan and You, for people in the pilot. Filled after the screen has drawn, from
+// The score and its band on Today, Plan and You, where Pro is offered or had. Filled after the screen has drawn, from
 // the summary alone; `otherwise` stands in its place until there is a score, and for good when there isn't one.
 function confSlot(from, otherwise = "") {
-  if (!PRO || !PRO.pilot || (PRO.status !== "pro" && !proLocked("confidence"))) return otherwise;
+  if (!PRO || (PRO.status !== "pro" && !proLocked("confidence"))) return otherwise;
   return `<div class="conf-slot" data-conf-slot="${from}">${otherwise}</div>`;
 }
 async function confFill() {
@@ -3277,9 +3264,10 @@ async function confFill() {
 }
 
 async function showConfidence(params) {
-  const from = ["you", "today", "progress"].includes(params.get("from")) ? params.get("from") : "plan";
+  const from = ["you", "today", "progress", "coach"].includes(params.get("from")) ? params.get("from") : "plan";
   let counted = false;
-  tabs(from);
+  tabs(from === "coach" ? "chat" : from);
+  if (CS.proWait === "done") CS.proWait = null; // the thank-you has been read, though the Coach tab stays lit
   const draw = (d) => {
     $("screen").innerHTML = d.version ? confidenceView(d, from) : confidenceViewV1(d, from);
     if (d.locked) {
@@ -3626,13 +3614,6 @@ function holdToMove(list, today) {
     if (!row || e.button > 0) return;
     start = { x: e.clientX, y: e.clientY };
     timer = setTimeout(() => {
-      // Held by someone it is locked for: the card opens, and lifting the finger isn't a tap on it.
-      if (proLocked("plan_edit")) {
-        held = { at: start, fired: true };
-        // Some phones send no tap after a long hold: the next touch is a new one.
-        document.addEventListener("pointerdown", () => { held = null; }, { once: true, capture: true });
-        return proSheet(PRO, "plan_edit");
-      }
       dragging = { row, from: row.dataset.date, target: row.dataset.date, pointer: e.pointerId,
         grab: start.y - row.getBoundingClientRect().top };
       dragging.week = readWeek();
@@ -3897,21 +3878,35 @@ document.addEventListener("click", (e) => {
   if (row && e.target.closest("a, button")) track("you_row_tapped", { row: row.dataset.row });
 }, true);
 
-// Daash Pro's row (Dec 21): the plan and Manage subscription for Pro; for an eligible free account, a row that
-// opens the Pro card. It sits in the Daash card, under Back Daash. Only when the server sent a pro object.
-function proYouRow(p, i = 0) {
-  if (!p) return "";
-  if (p.status === "pro") {
-    return `<div class="you-row ${i ? "" : "first"} pro-row" data-row="pro">
-      <span class="grow"><span style="font-size:15px;font-weight:500">Daash Pro</span>
-        <span class="meta" style="font-size:12.5px;line-height:1.4">${esc(PRO_PLAN_NAMES[p.plan] || "Active")}${p.plan ? ` · ${PRO_PRICES[p.plan] || ""}` : ""}</span></span>
-      ${p.portal ? `<a class="mini-btn" href="${esc(p.portal)}" target="_blank" rel="noopener" data-pro-manage>Manage subscription</a>` : ""}</div>`;
-  }
-  const said = p.pilot ? `${proNames(p)} · ${PRO_PRICES.monthly}` : p.status === "taste" && typeof p.left === "number"
-    ? `${p.left} free Coach message${p.left === 1 ? "" : "s"} left` : "Coach chat with no free-message limit";
-  return `<button class="you-row ${i ? "" : "first"}" data-row="pro" data-you="pro">
-      <span class="grow"><span style="font-size:15px;font-weight:500">Daash Pro</span>
-        <span class="meta" style="font-size:12.5px;line-height:1.4">${esc(said)}</span></span>${ICON.right(16, "var(--muted)")}</button>`;
+// Daash Pro on You (Dec 31), as "Membership", since "your plan" is the training plan. On Free: what each has, and the two
+// ways to pay. On Pro: what it costs, when it renews or ends, and Stripe's own page to change it. Drawn only when the
+// server says this account can have Pro; the row it replaced sat under Back Daash.
+const PRO_MANAGE = (p, label, light = false) => p.portal
+  ? `<a class="pill ${light ? "tall light" : ""}" href="${esc(p.portal)}" target="_blank" rel="noopener" data-pro-manage>${label}</a>` : "";
+function proTable(p) {
+  const rows = [["Coach messages", `${p.free} a day`, "30 a day"]];
+  if ((p.gates || []).includes("confidence")) rows.push(
+    ["Goal confidence", "Score and finish time", "Plus the reasons, your gap to goal and how to close it"],
+    ["Changing your plan", "Included", "Included"],
+    [p.source === "intervals" ? "Workouts to your calendar" : "Workouts to your watch", "Included", "Included"]);
+  return `<table class="pro-table"><thead><tr><th scope="col">What you get</th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead>
+    <tbody>${rows.map(([what, free, pro]) => `<tr><th scope="row">${what}</th><td>${esc(free)}</td><td>${esc(pro)}</td></tr>`).join("")}</tbody></table>`;
+}
+function proMembership(p) {
+  if (!p || p.status === "none") return "";
+  const head = (title, sub) => `<div class="stack-tight" style="gap:4px"><h2 class="pro-title">${esc(title)}</h2>${sub ? `<span class="meta">${esc(sub)}</span>` : ""}</div>`;
+  const price = PRO_PRICES[p.plan] || "", benefits = proBenefits(p, "you");
+  const body = p.status === "free" ? `${head("You're on Free", proLeftSaid(p.left, p.free))}${proTable(p)}${proBuy(p, "you")}
+      <span class="meta">Renews until you cancel.</span>`
+    : p.state === "cancelled" || p.state === "ended" ? `${head(p.until ? `Daash Pro until ${p.until}` : "Daash Pro, cancelled", "You won't be charged again.")}${benefits}
+      ${p.state === "cancelled" && p.portal ? PRO_MANAGE(p, "Resubscribe") : '<button type="button" class="pill" data-you="pro">Resubscribe</button>'}
+      <span class="meta">£4.99 a month or £49 a year.</span>`
+    : p.state === "past_due" ? `${head("You're on Daash Pro", `${price} · still active while we try again`)}
+      <div class="card amber pad stack pro-failed" role="status"><span><b>We couldn't take your payment.</b> Update your card to keep Pro.</span>${PRO_MANAGE(p, "Update card", true)}</div>${benefits}`
+    : `${head("You're on Daash Pro", [price, p.until && `renews ${p.until}`].filter(Boolean).join(" · "))}${benefits}
+      ${PRO_MANAGE(p, "Manage subscription")}<span class="meta">Change your card or cancel.</span>`;
+  return `<section class="stack-8" id="membership" data-row="pro"><span class="kicker" style="font-size:11.5px;letter-spacing:0.08em;padding-left:2px">MEMBERSHIP</span>
+    <div class="card pad stack pro-card">${body}</div></section>`;
 }
 
 // You is short (Dec 23): what people open most is on it, and the longer parts are pages of their own, each with
@@ -3940,7 +3935,6 @@ function youSections(d) {
   if (d.support) daash.push(`<button class="you-row first" data-row="back" data-you="back">
       <span class="grow"><span style="font-size:15px;font-weight:500">Back Daash 🍺</span>
         <span class="meta" style="font-size:12.5px;line-height:1.4">${esc(d.support.line)}</span></span>${ICON.right(16, "var(--muted)")}</button>`);
-  if (d.pro) daash.push(proYouRow(d.pro, daash.length));
   pick("feedback").forEach((r) => daash.push(youRow(r, d, daash.length)));
   const training = [
     ...(CHAT ? [{ l: "What the coach knows", sub: "Your plan and what you've told it", href: "#/you/coach", word: "coach" }] : []),
@@ -3949,6 +3943,7 @@ function youSections(d) {
   ];
   return [
     group("Connections"),
+    proMembership(d.pro),
     group("Goal race"),
     confSlot("you"),
     section("Daash", daash),
@@ -4402,6 +4397,11 @@ async function showYou() {
     const page = youPage();
     if (!page) setTimeout(confFill, 0);
     $("screen").innerHTML = page === "coach" ? youCoachPage() : page === "training" ? youTrainingPage(d) : page === "settings" ? youSettingsPage(d) : youView(d);
+    if (!page && d.pro && d.pro.status === "free") {
+      proWire($("screen"));
+      if (!proSeenOnYou) track("pro_paywall_viewed", { feature: "you" });
+      proSeenOnYou = true;
+    }
     if (!page) $("refresh").onclick = () => { cache.drop((k) => k === "you"); toast(`Checked ${SRC()} again.`); showYou(); };
     $("screen").querySelectorAll("[data-you]").forEach((b) => {
       b.onclick = () => {
@@ -5235,10 +5235,10 @@ let cameLink = null;
 let openedAi = null;
 async function handOff() {
   // The app's own links say which tab Back returns to with from=today, plan,
-  // progress or you: those stay. Nov 9: stripping them too sent Back from a session
+  // progress, you or coach: those stay. Nov 9: stripping them too sent Back from a session
   // opened in Plan to Today. Nov 15: links from outside say where they were
   // given as source= (card, ai_mention, weekly_email); from= still works.
-  const from = location.hash.match(/[?&](?:source|from)=(?!(?:today|plan|progress|you|choice_today|choice_plan)(?:&|$))([a-z_]{1,24})/);
+  const from = location.hash.match(/[?&](?:source|from)=(?!(?:today|plan|progress|you|coach|choice_today|choice_plan)(?:&|$))([a-z_]{1,24})/);
   const m = location.hash.match(/[?&]login=([\w-]+)/);
   const linked = location.hash.match(/[?&]link=([a-z_]{1,24})/);
   const ai = location.hash.match(/[?&]ai=([a-z]{1,16})(?=&|$)/);
@@ -5247,7 +5247,7 @@ async function handOff() {
   if (linked) cameLink = linked[1];
   if (ai) openedAi = ai[1];
   const clean = location.hash.replace(/[?&]login=[\w-]+/g, "").replace(/[?&]link=[a-z_]+/g, "").replace(/[?&]ai=[a-z]+(?=&|$)/g, "")
-    .replace(/[?&](?:source|from)=(?!(?:today|plan|progress|you|choice_today|choice_plan)(?:&|$))[\w-]+/g, "").replace(/^([^?&]*)&/, "$1?").replace(/\?$/, "");
+    .replace(/[?&](?:source|from)=(?!(?:today|plan|progress|you|coach|choice_today|choice_plan)(?:&|$))[\w-]+/g, "").replace(/^([^?&]*)&/, "$1?").replace(/\?$/, "");
   // The screen the link was opening stays in the address, so signing in by
   // hand after a spent or expired link still lands on it.
   history.replaceState(null, "", `/app/${clean || "#/today"}`);
@@ -5651,12 +5651,6 @@ function askAhead() {
 function go(step) { location.hash = `#/build${step && step !== "1" ? `/${step}` : ""}`; }
 
 async function showBuild(step, params = new URLSearchParams()) {
-  // Reached by an address or Coach's button rather than Plan's own (those are caught as they're tapped).
-  if (params.get("replace") === "1" && proLocked("plan_edit")) {
-    history.replaceState(null, "", "#/plan/block");
-    route();
-    return proSheet(PRO, "plan_edit");
-  }
   step = step || "1";
   const chosen = params.get("race");
   // A race added since Garmin was last read here: read it again.
@@ -6358,93 +6352,84 @@ async function askFeatures() {
 // from and what it's about, sent with it; dropped once the box is emptied. focus: put the
 // cursor in the box at the next draw (after Ask the coach).
 const CS = { loaded: false, messages: [], starters: [], busy: false, error: null, last: null, drawn: 0,
-  draft: "", ask: null, asked: false, focus: false, pro: null, paywall: false, proWait: null };
+  draft: "", ask: null, asked: false, focus: false, pro: null, allow: null, paywall: false, proWait: null };
 
 // -- Daash Pro (Dec 21) -------------------------------------------------------------------------
-// Only when the server sends a pro object (DAASH_PRO on, this account eligible, the web app): Coach's free
-// messages, then £4.99/month or £49/year through Stripe's Payment Links. The MCP connector stays free.
+// Free has 3 Coach messages a day, and Goal confidence's score and finish time; Pro has 30 a day and the rest of Goal
+// confidence, for £4.99 a month or £49 a year through Stripe's Payment Links (Dec 31). The server says who has what and
+// refuses on its own. Two things come from it: `allowance`, today's messages, for anyone who has fewer than everyone's
+// cap or pays; and `pro`, only for an account that can buy or has bought. The MCP connector stays free.
 // Stripe sends the browser back to /app/?pro=success#/coach; the webhook can land after that, so the pro
 // object is asked for again a few times over about 20 seconds.
-const PRO_PRICES = { monthly: "£4.99/month", yearly: "£49/year" };
-// The checkout buttons. £49 a year is a little over 2 months' worth less than 12 at £4.99 (£59.88).
-const PRO_LABELS = { monthly: "£4.99/month", yearly: "£49/year · 2 months free" };
-const PRO_PLAN_NAMES = { monthly: "Monthly", yearly: "Yearly" };
+const PRO_PRICES = { monthly: "£4.99 a month", yearly: "£49 a year" };
 const PRO_RECHECK_MS = [1500, 3000, 5000, 8000, 12000, 20000];
+let proPay = "yearly";      // the way to pay picked, the same on every card
+let proSeenOnYou = false;   // counted once each time the app is opened
 if (new URLSearchParams(location.search).get("pro") === "success") {
   CS.proWait = "waiting";
   history.replaceState(null, "", location.pathname + (location.hash || "#/coach"));
 }
 
+// £49 a year is a little over 2 months' worth less than 12 at £4.99 (£59.88).
+const proLeftSaid = (left, cap) => `${left} of ${cap} free Coach message${cap === 1 ? "" : "s"} left today`;
+const proSold = () => !!CS.pro && CS.pro.status === "free";
+// The line over the box: always there on Free, and on Pro only near the day's end. An account that can't buy is just
+// told what it has.
 function proLeftText() {
-  const p = CS.pro;
-  if (!p || p.status !== "taste" || typeof p.left !== "number" || (!p.pilot && p.left > 3)) return "";
-  return `${p.left} free Coach message${p.left === 1 ? "" : "s"} left`;
+  const a = CS.allow;
+  if (!a) return "";
+  if (!a.free) return a.used >= a.cap - 5 && a.left > 0 ? `${a.used} of ${a.cap} messages used today` : "";
+  if (!a.left) return "";
+  return proSold() ? proLeftSaid(a.left, a.cap) : `${a.cap} free message${a.cap === 1 ? "" : "s"} a day`;
 }
+const proLeftHtml = () => { const t = proLeftText(); return t ? `<span>${esc(t)}</span>${proSold() ? '<a href="#/you">See Pro</a>' : ""}` : ""; };
 
-// -- the app pilot (Dec 28) --
-// The pro object on the last screen that had one. Someone in the pilot has pilot: true, and gates naming what is
-// locked while they are free: confidence, plan_edit, coach. The server decides and refuses on its own; this only
-// says so before a runner has picked a day to move something to.
+// The pro object on the last screen that had one. gates names what is locked while they are free: confidence, coach.
 let PRO = null;
 const PRO_SCREENS = ["today", "plan", "you", "confidence"];
 function notePro(path, d) {
   if (d && !path.includes("summary") && PRO_SCREENS.includes(path.split(/[/?]/)[0])) PRO = d.pro || null;
 }
-function proLocked(gate) { return !!(PRO && PRO.pilot && (PRO.gates || []).includes(gate)); }
+function proLocked(gate) { return !!(PRO && (PRO.gates || []).includes(gate)); }
 
-// Every way into it that is a link or a button of its own: Change this plan, a draft of one, the block's own line.
-document.addEventListener("click", (e) => {
-  const at = e.target.closest && e.target.closest('[data-pro-open], a[href*="replace=1"]');
-  if (!at || !proLocked("plan_edit")) return;
-  e.preventDefault();
-  e.stopPropagation();
-  proSheet(PRO, at.dataset.proOpen || "plan_edit");
-}, true);
-
-const PRO_TITLES = { confidence: "See what your score rests on", plan_edit: "Change your plan here with Daash Pro",
-  today: "Get more from the app with Daash Pro", you: "Get more from the app with Daash Pro" };
-
-function proPilotTitle(p, feature) {
-  if (feature !== "coach") return PRO_TITLES[feature];
-  return p.left === 0 ? `You've used your ${p.free} free Coach message${p.free === 1 ? "" : "s"}` : "Coach with Daash Pro";
+// What Pro opens for this account. The server leaves out of `gates` what an account's connection can't do, so nothing
+// here is promised to someone who wouldn't get it; Goal confidence comes first where they were after it.
+const PRO_CONFIDENCE = "why your score is what it is, and how to close the gap to your goal";
+function proBenefits(p, feature) {
+  const coach = "Coach, up to 30 messages a day", full = `Full goal confidence: ${PRO_CONFIDENCE}`;
+  const said = p.source === "suunto" || p.source === "polar" ? [coach] : feature === "confidence" ? [full, coach] : [coach, full];
+  return `<ul class="pro-benefits">${said.map((b) => `<li>${svg('<path d="M20 6 9 17l-5-5"/>', 16)}<span>${esc(b)}</span></li>`).join("")}</ul>`;
 }
 
-// What Pro opens for this account, the thing they were after first. The server leaves out of `gates` what an
-// account's connection can't do, so nothing here is promised to someone who wouldn't get it.
-function proPilotBenefits(p, feature) {
-  const follows = p.source === "intervals" ? "your Intervals.icu calendar follows" : "your watch follows";
-  const all = {
-    confidence: "Goal confidence in full: your estimated finish time, what the score rests on and what to do next",
-    plan_edit: `Your whole training block and week, changed here in the app, and ${follows}`,
-    coach: "Coach chat with no free-message limit (up to 30 messages a day)",
-  };
-  const gates = p.gates || [];
-  return [...gates].sort((a, b) => (b === feature) - (a === feature)).map((g) => all[g]);
+// The two ways to pay, annual picked to begin with, and one button for whichever it is. Only a link that is set is offered.
+function proBuy(p, feature) {
+  const links = (p && p.links) || {}, plans = ["yearly", "monthly"].filter((plan) => links[plan]);
+  if (!plans.length) return p && p.unsellable ? `<span class="meta">Tester: no checkout button, because DAASH_PRO_LINK_MONTHLY isn't set.</span>` : "";
+  const on = plans.includes(proPay) ? proPay : plans[0];
+  const tile = (plan, name, extra) => `<label class="pro-tile"><input type="radio" name="pro-pay-${feature}" value="${plan}" ${plan === on ? "checked" : ""}/>
+      <span><b>${name}</b><span>${PRO_PRICES[plan]}</span>${extra ? `<span class="pro-save">${extra}</span>` : ""}</span></label>`;
+  return `<div class="stack pro-buy" style="gap:12px">${plans.length > 1 ? `<div class="pro-tiles" role="radiogroup" aria-label="How to pay">${tile("yearly", "Annual", "2 months free")}${tile("monthly", "Monthly")}</div>` : ""}
+    <a class="pill tall light" href="${esc(links[on])}" rel="noopener" data-pro-plan="${on}" data-pro-feature="${feature}" data-yearly="${esc(links.yearly || "")}" data-monthly="${esc(links.monthly || "")}">Get Daash Pro · ${PRO_PRICES[on]}</a></div>`;
 }
-function proNames(p) {
-  const names = { confidence: "Goal confidence", plan_edit: "plan changes", coach: "Coach" };
-  const said = (p.gates || []).map((g) => names[g]);
-  return said.length > 1 ? `${said.slice(0, -1).join(", ")} and ${said[said.length - 1]}` : "Coach with no free-message limit";
-}
-
-function proPilotBody(p, feature, id) {
-  const link = p.links && p.links.monthly;
-  const missing = p.unsellable && `Tester: no checkout button, because ${p.unsellable === "note" ? "DAASH_PRO_PRIVATE_NOTE" : "DAASH_PRO_LINK_MONTHLY"} isn't set.`;
-  return `<span class="kicker">Daash Pro</span>
-    <span class="strong" id="${id}" style="font-size:17px;font-weight:700">${esc(proPilotTitle(p, feature))}</span>
-    <ul class="pro-benefits">${proPilotBenefits(p, feature).map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
-    ${feature === "coach" ? '<span class="meta pro-quiet">Your earlier conversations stay here.</span>' : ""}
-    ${link ? `<div class="stack-8"><a class="pill tall light" href="${esc(link)}" rel="noopener" data-pro-plan="monthly" data-pro-feature="${feature}">Get Daash Pro · ${PRO_PRICES.monthly}</a></div>` : ""}
-    <span class="meta">Renews monthly at £4.99. Cancel any time. Daash in ChatGPT and Claude stays free.</span>
-    ${p.note ? `<span class="meta pro-quiet pro-note">${esc(p.note)}</span>` : ""}
-    ${missing ? `<span class="meta pro-quiet">${esc(missing)}</span>` : ""}`;
-}
+document.addEventListener("change", (e) => {
+  const pick = e.target.closest && e.target.closest(".pro-tile input");
+  if (!pick) return;
+  proPay = pick.value;
+  // The attribute goes with the choice, so a redraw of the conversation finds the card as it would draw it (patchLog).
+  document.querySelectorAll(".pro-tile input").forEach((i) => { i.toggleAttribute("checked", i.value === proPay); i.checked = i.value === proPay; });
+  document.querySelectorAll(".pro-buy [data-pro-plan]").forEach((a) => {
+    if (!a.dataset[proPay]) return;
+    a.dataset.proPlan = proPay;
+    a.setAttribute("href", a.dataset[proPay]);
+    a.textContent = `Get Daash Pro · ${PRO_PRICES[proPay]}`;
+  });
+});
 
 // Today's teaser: small, and gone for a week on every device once closed (the server keeps when).
 function proTeaser() {
-  if (!PRO || !PRO.pilot || !PRO.teaser) return "";
+  if (!PRO || !PRO.teaser) return "";
   return `<section class="card pro-teaser" id="pro-teaser" aria-label="Daash Pro"><button type="button" class="pro-teaser-go" data-teaser="open">
-      <span class="strong">Daash Pro</span><span class="meta">${esc(proNames(PRO))} · ${PRO_PRICES.monthly}</span></button>
+      <span class="strong">Daash Pro</span><span class="meta">${proLocked("confidence") ? "Full goal confidence, and more" : "More"} Coach messages · ${PRO_PRICES.monthly} or ${PRO_PRICES.yearly}</span></button>
     <button type="button" class="pro-teaser-x" data-teaser="close" aria-label="Hide for a week">${svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', 16)}</button></section>`;
 }
 function wireTeaser() {
@@ -6461,19 +6446,21 @@ function wireTeaser() {
 }
 
 // Testers only (the server sends `preview` to nobody else, and refuses the switch from anyone else).
-const PREVIEW_STATES = { real: "My real state", free: "Free, just joined", limit: "Coach limit reached", pro: "Subscribed" };
+const PREVIEW_STATES = { real: "My real state", free: "Free", limit: "Free, none left", thanks: "Just paid", pro: "Pro", near: "Pro, 28 used",
+  cancelled: "Pro, cancelled", past_due: "Pro, payment failed", unoffered: "Can't get Pro" };
 function proPreviewRow(p) {
   if (!p || !p.preview) return "";
   return `<section class="stack-8"><span class="kicker" style="font-size:11.5px;letter-spacing:0.08em;padding-left:2px">PRO PREVIEW, TESTERS ONLY</span>
     <div class="card pad stack" style="gap:12px"><div class="chips" role="group" aria-label="See the app as">${Object.entries(PREVIEW_STATES).map(([k, l]) =>
       `<button type="button" class="pill ${p.preview === k ? "light" : ""}" aria-pressed="${p.preview === k}" data-you="preview-${k}">${l}</button>`).join("")}</div>
-      <span class="meta">Then look at <a href="#/confidence?from=you">Goal confidence</a>, <a href="#/plan/block">the block</a>, <a href="#/coach">Coach</a> and <a href="#/today">Today</a>. Free also brings Today's card back and starts the free messages again.</span></div></section>`;
+      <span class="meta">Then look at <a href="#/confidence?from=you">Goal confidence</a>, <a href="#/coach">Coach</a> and <a href="#/today">Today</a>. Free also brings Today's card back and starts the free messages again.</span></div></section>`;
 }
 async function proPreview(state) {
   try {
-    PRO = (await api("pro/preview", { method: "POST", body: JSON.stringify({ state }) })).pro;
-    CS.pro = PRO; CS.paywall = false; CS.loaded = false;
+    PRO = (await api("pro/preview", { method: "POST", body: JSON.stringify({ state: state === "thanks" ? "pro" : state }) })).pro;
+    CS.pro = PRO; CS.allow = null; CS.paywall = false; CS.loaded = false; CS.proWait = state === "thanks" ? "done" : null;
     toast(`Showing: ${PREVIEW_STATES[state]}`);
+    if (state === "thanks") { location.hash = "#/coach"; return; }
   } catch (e) {
     if (e instanceof SignedOut) return route();
     toast(e.message);
@@ -6481,42 +6468,44 @@ async function proPreview(state) {
   route(true);
 }
 
-// The Pro card: on Coach in place of the refusal, and in a sheet from the You row. Only what is true of Pro.
-// What Pro gives, as three short lines, true for the account's own source (Dec 22): workouts reach a Garmin watch,
-// go on an Intervals.icu calendar, or (Suunto, Polar) can't be sent to a watch at all.
-function proBenefits(p) {
-  const src = (p && p.source) || "";
-  const reads = src === "intervals" ? "Reads your runs, sleep, HRV and training load from Intervals.icu automatically"
-    : src === "suunto" ? "Reads your live Suunto runs, sleep and training load automatically"
-    : src === "polar" ? "Reads your live Polar runs, sleep and Nightly Recharge automatically"
-    : "Reads your live Garmin runs, sleep, HRV, and training load automatically";
-  const acts = src === "intervals" ? "Adjusts your week and puts workouts on your Intervals.icu calendar"
-    : src === "suunto" || src === "polar" ? "Adjusts your week around how you're really doing"
-    : "Adjusts your week and sends workouts straight to your watch";
-  return [reads, acts, "Keeps your full coaching history in one place (up to 30 messages a day)"];
+// The Pro card: on Coach once the day's free messages are used, under what Goal confidence shows on Free, and in a sheet
+// from Today's teaser or Resubscribe.
+function proCardBody(p, feature) {
+  const out = feature === "coach";
+  const [title, sub] = out ? ["Keep the conversation going", proUsedSaid()]
+    : feature === "confidence" ? ["See what's behind your score", "Your score and finish time are free."]
+    : p.status === "pro" ? ["Daash Pro", ""] : ["Get more from Daash", proLeftSaid(p.left, p.free)];
+  return `<span class="kicker">DAASH PRO</span>
+    <div class="stack-tight" style="gap:4px"><h2 class="pro-title" id="${out || feature === "confidence" ? "pro-title" : "sheet-title"}">${esc(title)}</h2>${sub ? `<span class="meta">${esc(sub)}</span>` : ""}</div>
+    ${proBenefits(p, feature)}${proBuy(p, feature)}
+    <span class="meta">Renews until you cancel. ${out ? PRO_STAYS : "Daash in ChatGPT and Claude stays free."}</span>`;
 }
+const PRO_STAYS = "Your chat stays here, and Daash in ChatGPT and Claude stays free.";
+const proUsedSaid = () => {
+  const n = (CS.allow && CS.allow.cap) || (CS.pro && CS.pro.free) || 3;
+  return `You've used today's ${n} free Coach message${n === 1 ? "" : "s"}. ${n === 1 ? "It resets" : "They reset"} tomorrow.`;
+};
 
-function proCardBody(p, source) {
-  if (p && p.pilot) return proPilotBody(p, source, ["coach", "confidence"].includes(source) ? "pro-title" : "sheet-title");
-  const links = (p && p.links) || {};
-  const buttons = ["monthly", "yearly"].filter((plan) => links[plan]).map((plan, i) =>
-    `<a class="pill tall ${i ? "" : "light"}" href="${esc(links[plan])}" rel="noopener" data-pro-plan="${plan}" data-pro-feature="${source}">${PRO_LABELS[plan]}</a>`).join("");
-  return `<span class="kicker">Daash Pro</span>
-    <span class="strong" id="${source === "you" ? "sheet-title" : "pro-title"}" style="font-size:17px;font-weight:700">${source === "coach" ? "You've used your free Coach messages" : "Coach with Daash Pro"}</span>
-    <ul class="pro-benefits">${proBenefits(p).map((b) => `<li>${esc(b)}</li>`).join("")}</ul>
-    ${source === "coach" ? '<span class="meta pro-quiet">Your earlier conversations stay here.</span>' : ""}
-    ${buttons ? `<div class="stack-8">${buttons}</div>` : ""}
-    <span class="meta">Cancel any time.</span>`;
-}
-
+// None left today: Pro where it can be had, and otherwise only when they are back.
 function proCard() {
-  return `<div class="card pad stack pro-card" role="region" aria-labelledby="pro-title">${proCardBody(CS.pro, "coach")}</div>`;
+  return proSold() ? `<div class="card pad stack pro-card" role="region" aria-labelledby="pro-title">${proCardBody(CS.pro, "coach")}</div>`
+    : `<div class="card pad stack-8" id="coach-out" role="status"><span class="strong">${esc(proUsedSaid())}</span><span class="meta">${PRO_STAYS}</span></div>`;
 }
 
+// Just paid: once, with what is now open. It goes with Back to Coach, the next message, or leaving Coach; after that
+// only the badge beside the title says Pro.
 function proWaitCard() {
   if (!CS.proWait) return "";
+  if (CS.proWait === "done") {
+    const goal = CS.pro && !["suunto", "polar"].includes(CS.pro.source);
+    return `<div class="card pad stack pro-card pro-thanks" role="status"><span class="kicker">DAASH PRO</span>
+      <div class="stack-tight" style="gap:4px"><h2 class="pro-title">You're on Daash Pro</h2><span class="meta">Thanks for backing Daash. Here's what's now open.</span></div>
+      <div class="pro-open"><div><span class="grow"><span class="strong">Coach</span><span class="meta">Up to 30 messages a day</span></span></div>
+      ${goal ? `<a href="#/confidence?from=coach"><span class="grow"><span class="strong">Goal confidence</span><span class="meta">Why your score is what it is, and how to close the gap to your goal</span></span>${ICON.right(16, "var(--muted)")}</a>` : ""}</div>
+      <button type="button" class="pill tall light" data-act="pro-thanks">Back to Coach</button>
+      <span class="meta">Manage or cancel any time on You.</span></div>`;
+  }
   const said = CS.proWait === "waiting" ? "Thanks, setting up Pro…"
-    : CS.proWait === "done" ? "You're on Daash Pro. Thanks for backing Daash."
     : "Thanks. Your payment went through, and Pro can take a minute to show. Open Coach again shortly.";
   return `<div class="card pad stack-8 pro-wait" role="status"><span class="strong">${esc(said)}</span></div>`;
 }
@@ -6532,9 +6521,10 @@ function proWire(root) {
 // They're on Pro now: the screens' last copies still have the locks on.
 function proFresh() { PRO = CS.pro; cache.drop((k) => PRO_SCREENS.includes(k.split(/[/?]/)[0])); }
 
+const proOut = () => !!(CS.allow && CS.allow.free && !CS.allow.left);
 // The free messages are used: the card goes under the conversation, which stays as it was.
 function coachPaywall() {
-  if (!CS.paywall) track("pro_paywall_viewed", { feature: "coach" });
+  if (!CS.paywall && proSold()) track("pro_paywall_viewed", { feature: "coach" });
   CS.paywall = true;
 }
 
@@ -6546,10 +6536,11 @@ async function proRecheck() {
     let d;
     try { d = await api("chat"); } catch (e) { continue; }
     if (d.pro) CS.pro = d.pro;
+    CS.allow = d.allowance || null;
     if (d.pro && d.pro.status === "pro") {
       CS.proWait = "done"; CS.paywall = false; CS.error = null;
       proFresh();
-      drawLog(); proLeftDraw();
+      drawChat();
       return;
     }
   }
@@ -6560,8 +6551,8 @@ async function proRecheck() {
 function proLeftDraw() {
   const el = $("chat-left");
   if (!el) return;
-  const t = proLeftText();
-  el.textContent = t;
+  const t = proLeftHtml();
+  if (el.innerHTML !== t) el.innerHTML = t;
   el.hidden = !t;
 }
 
@@ -6582,14 +6573,13 @@ async function showChat() {
     const d = await api("chat");
     if (CS.busy) return;
     CS.messages = d.messages || []; CS.starters = d.starters || []; CS.loaded = true;
-    CS.pro = d.pro || null;
-    if (CS.pro && CS.pro.status !== "free") CS.paywall = false;
-    // In the pilot the card is there on opening Coach too, not only after a message is refused.
-    if (CS.pro && CS.pro.pilot && CS.pro.status === "free" && CS.proWait !== "waiting") coachPaywall();
+    CS.pro = d.pro || null; CS.allow = d.allowance || null;
+    // None left today: the card is there on opening Coach too, not only after a message is refused.
+    if (proOut() && CS.proWait !== "waiting") coachPaywall(); else CS.paywall = false;
     if (document.body.dataset.screen === "chat") drawChat();
     if (CS.proWait === "waiting" && !CS.proRechecking) {
       CS.proRechecking = true;
-      if (CS.pro && CS.pro.status === "pro") { CS.proWait = "done"; proFresh(); drawLog(); }
+      if (CS.pro && CS.pro.status === "pro") { CS.proWait = "done"; proFresh(); drawChat(); }
       else proRecheck();
     }
   } catch (e) {
@@ -6760,9 +6750,9 @@ function drawChat() {
   document.body.dataset.screen = "chat";
   const typing = document.activeElement && document.activeElement.id === "chat-input";
   $("screen").innerHTML = `<div class="chat-wrap">
-    <header class="section-head" style="align-items:center"><h1 class="headline">Coach</h1></header>
+    <header class="section-head" style="align-items:center;justify-content:flex-start;gap:10px"><h1 class="headline">Coach</h1>${CS.pro && CS.pro.status === "pro" ? '<span class="pro-badge" aria-label="Daash Pro">PRO</span>' : ""}</header>
     <div class="chat-log" id="chat-log">${chatLog()}</div>
-    <form class="chat-bar" id="chat-form" autocomplete="off"><p class="chat-left meta" id="chat-left" ${proLeftText() ? "" : "hidden"}>${esc(proLeftText())}</p><div class="chat-bar-in">
+    <form class="chat-bar" id="chat-form" autocomplete="off"><div class="chat-left meta" id="chat-left" ${proLeftText() ? "" : "hidden"}>${proLeftHtml()}</div><div class="chat-bar-in">
       <textarea id="chat-input" class="field" rows="1" maxlength="2000" placeholder="Move a session, add a one-off, or check your data" aria-label="Message to Coach"></textarea>
       <button type="submit" class="pill light" id="chat-send" ${CS.busy ? "disabled" : ""}>${CS.busy ? "…" : "Send"}</button></div></form></div>`;
   const input = $("chat-input");
@@ -6911,6 +6901,7 @@ function chatClick(e) {
   if (b.dataset.starter) return chatSend(b.dataset.starter, true);
   // A follow-up chip (Dec 18): an ordinary message, tagged starter with its kind (the server counts the kind, never the words).
   if (b.dataset.followup) return chatSend(b.dataset.text, true, null, b.dataset.followup);
+  if (b.dataset.act === "pro-thanks") { CS.proWait = null; return drawLog(); }
   if (b.dataset.act === "retry" && CS.last) return chatSend(CS.last.text, CS.last.starter, CS.last.ask, CS.last.followup);
   if (b.dataset.act === "confirm" || b.dataset.act === "decline") return chatAction(Number(b.dataset.id), b.dataset.act);
   if (b.dataset.act === "undo") return chatUndo(Number(b.dataset.id));
@@ -6992,7 +6983,7 @@ function sseEvent(raw) {
 
 async function chatSend(text, starter, ask, followup) {
   if (CS.busy) return;
-  CS.busy = true; CS.error = null; CS.paywall = false; CS.last = { text, starter, ask, followup };
+  CS.busy = true; CS.error = null; CS.paywall = false; if (CS.proWait === "done") CS.proWait = null; CS.last = { text, starter, ask, followup };
   const mine = { id: "u" + Date.now(), role: "user", text, local: true, at: nowS() };
   const live = { id: "a" + Date.now(), role: "assistant", text: "", status: "streaming", label: "Thinking", local: true, at: nowS() };
   CS.messages.push(mine, live);
@@ -7006,7 +6997,7 @@ async function chatSend(text, starter, ask, followup) {
     if (!res.ok || !(res.headers.get("content-type") || "").includes("event-stream") || !res.body) {
       const b = await res.json().catch(() => ({}));
       const err = new Error(b.error || "Daash didn't answer. Try again in a moment.");
-      err.code = b.code;
+      err.code = b.code; err.allowance = b.allowance;
       throw err;
     }
     const reader = res.body.getReader();
@@ -7022,11 +7013,8 @@ async function chatSend(text, starter, ask, followup) {
         buffer = buffer.slice(cut + 2);
         if (event === "start") {
           mine.id = data.user_id; live.id = data.id;
-          // One of the free messages used (the server counted it as it saved it).
-          if (CS.pro && CS.pro.status === "taste" && typeof CS.pro.left === "number") {
-            CS.pro.left = Math.max(0, CS.pro.left - 1);
-            if (!CS.pro.left) CS.pro.status = "free";
-          }
+          // One of today's messages used (the server counted it as it saved it).
+          if (CS.allow) CS.allow = { ...CS.allow, used: Math.min(CS.allow.cap, CS.allow.used + 1), left: Math.max(0, CS.allow.left - 1) };
         }
         else if (event === "delta") { live.text += data.text || ""; live.label = null; }
         else if (event === "tool") live.label = data.label;
@@ -7048,15 +7036,15 @@ async function chatSend(text, starter, ask, followup) {
       CS.error = CS.error || { message: "The answer stopped early. Try again?", retry: true };
     }
     live.local = false;
-    if (CS.pro && CS.pro.pilot && CS.pro.status === "free") coachPaywall();
+    if (proOut()) coachPaywall();
   } catch (e) {
     if (e instanceof SignedOut) { CS.busy = false; return route(); }
     if (e.code === "pro_required") {
       // Daash Pro (Dec 21): not sent. The message goes back in the box, and the Pro card takes the error's place.
       CS.messages = CS.messages.filter((m) => m !== mine && m !== live);
+      CS.allow = e.allowance || CS.allow;
+      if (!CS.pro) { try { CS.pro = (await api("chat")).pro || null; } catch (err) { /* the card still draws, without the offer */ } }
       coachPaywall();
-      if (CS.pro) { CS.pro.status = "free"; CS.pro.left = 0; }
-      else { try { CS.pro = (await api("chat")).pro || null; } catch (err) { /* the card still draws, without buttons */ } }
       if (!starter) {
         CS.draft = text;
         const input = $("chat-input");

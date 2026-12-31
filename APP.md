@@ -509,13 +509,17 @@ signed-in person (never a self-hosted `local` runner). Code in
   120). A stream that dies, or a phone that goes, saves what was said as
   `partial` (or `failed`) rather than leaving it hanging.
 - **Daash Pro** (`garmin_mcp/pro.py`, off by default; its switches are listed at
-  the top of that file). `DAASH_PRO=pilot` offers up to 200 people who already
-  use Daash £4.99 a month in the web app for Goal confidence's breakdown,
-  changing the plan in the app, and Coach past three messages. The server
-  enforces each one (`app.pro_gate`, `app.confidence_for`, `chat/send`) and
-  answers 402 `pro_required` with the `feature`; the page only asks sooner. The
-  chat connector's tools and the native apps' plan screens are never gated.
-  Tests: `tests/pro_pilot_test.py`, `tests/app_pro_pilot_test.js`.
+  the top of that file). Free has 3 Coach messages a day, from the runner's own
+  midnight, Goal confidence's score and estimated finish time, and every change to
+  the plan. Pro, £4.99 a month or £49 a year, has 30 messages a day and the rest
+  of Goal confidence: the reasons, the gap to the goal and what would close it.
+  The server decides it the same way for every platform (`app.confidence_for`,
+  and `chat/send`, which answers 402 `pro_required`). `allowance` on `GET chat`
+  is today's messages, for any app; `pro` (prices, links, the renewal date) goes
+  to the web app alone, and only to an account that can buy. The native apps sell
+  nothing and say nothing of a paid plan. The chat connector's tools are never
+  gated. Tests: `tests/pro_test.py`, `tests/pro_pilot_test.py`,
+  `tests/app_pro_pilot_test.js`.
 - **Memory**: the reply streams as it's written; nothing lives between
   requests but the rows, Garmin's fitness markers (an hour, per person) and, for
   run reviews, a small bounded map of earlier sessions' reps (below). Nothing

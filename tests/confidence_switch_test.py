@@ -113,7 +113,7 @@ def locked(client: TestClient, auth: dict[str, str]) -> bool:
 
 def is_locked(client: TestClient, auth: dict[str, str]) -> bool:
     got = client.get(GETS[0], headers=auth).json()
-    return bool(got.get("version") and got.get("locked")) and not {"estimate", "gap", "actions", "trend", "factors"} & set(got)
+    return bool(got.get("version") and got.get("locked")) and not {"gap", "actions", "trend", "factors"} & set(got)
 
 
 def token_of(who: str) -> str:
@@ -179,7 +179,7 @@ def main() -> None:
         check("the tester still does", is_new(client, mine))
         r = client.post("/app/api/v1/confidence/target", headers=joined, json={"target": "finish"})
         check("a member can set a goal, and the reply is locked too", r.status_code == 200 and r.json().get("version")
-              and "estimate" not in r.json(), r.text)
+              and not r.json().get("factors") and "gap" not in r.json(), r.text)
         setting(DAASH_PRO_LINK_MONTHLY=None)
         check("with no way to pay, a member is back on the old one, unlocked", is_old(client, joined))
         setting(DAASH_PRO_LINK_MONTHLY="https://buy.stripe.com/test_monthly")

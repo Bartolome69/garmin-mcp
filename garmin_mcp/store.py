@@ -117,6 +117,8 @@ MIGRATIONS = (
     "ALTER TABLE coach_notes ADD COLUMN kind TEXT",
     # Dec 29: the welcome email looks for people who connected in the last two days, every five minutes.
     "CREATE INDEX IF NOT EXISTS users_created_at ON users (created_at)",
+    # Dec 31: when a Pro subscription cancelled ahead of time stops (Stripe's cancel_at), so You can say it. NULL: set to renew.
+    "ALTER TABLE pro_subscriptions ADD COLUMN cancel_at INTEGER",
 )
 
 # Dec 3: the welcome emails (garmin_mcp/welcome.py). One row a person and email, so each email
@@ -2926,7 +2928,7 @@ def save_supporter(ref: str, kind: str, status: str, since: int, subscription: s
 
 
 _PRO_KEYS = ("ref", "stripe_customer", "subscription", "price", "plan", "status", "current_period_end",
-             "updated_at", "created_at")
+             "updated_at", "created_at", "cancel_at")
 
 
 def pro_subscription(ref: str | None = None, subscription: str | None = None) -> dict[str, Any] | None:
@@ -2948,16 +2950,17 @@ def pro_customer(customer: str) -> bool:
 
 def save_pro_subscription(ref: str, *, plan: str, status: str, subscription: str | None, customer: str | None,
                           price: str | None, current_period_end: int | None, updated_at: int,
-                          now: int | None = None) -> bool:
+                          now: int | None = None, cancel_at: int | None = None) -> bool:
     """Write a person's Pro state as of a Stripe event's time. False (nothing written) when what is kept is newer.
 
-    For the same subscription, what an event leaves out (its price, its period end) keeps what was known.
+    For the same subscription, what an event leaves out (its price, its period end) keeps what was known. cancel_at is
+    always the event's own: none means it is set to renew.
     """
     now = int(time.time()) if now is None else now
     with _connect() as conn:
         return conn.execute(
             "INSERT INTO pro_subscriptions (ref, stripe_customer, subscription, price, plan, status, current_period_end, "
-            "updated_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "updated_at, created_at, cancel_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
             "ON CONFLICT(ref) DO UPDATE SET "
             "stripe_customer = COALESCE(excluded.stripe_customer, pro_subscriptions.stripe_customer), "
             "price = CASE WHEN excluded.price IS NULL AND excluded.subscription IS pro_subscriptions.subscription "
@@ -2966,9 +2969,9 @@ def save_pro_subscription(ref: str, *, plan: str, status: str, subscription: str
             "excluded.subscription IS pro_subscriptions.subscription THEN pro_subscriptions.current_period_end "
             "ELSE excluded.current_period_end END, "
             "subscription = excluded.subscription, plan = excluded.plan, status = excluded.status, "
-            "updated_at = excluded.updated_at "
+            "updated_at = excluded.updated_at, cancel_at = excluded.cancel_at "
             "WHERE excluded.updated_at >= pro_subscriptions.updated_at",
-            (ref, customer, subscription, price, plan, status, current_period_end, updated_at, now)).rowcount > 0
+            (ref, customer, subscription, price, plan, status, current_period_end, updated_at, now, cancel_at)).rowcount > 0
 
 
 def note_pro_checkout(ref: str | None, route: str, plan: str, now: int | None = None) -> None:
