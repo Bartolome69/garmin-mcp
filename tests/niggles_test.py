@@ -26,7 +26,7 @@ os.environ["GARMIN_MCP_DB"] = str(DB)
 os.environ["GARMIN_MCP_SECRET"] = Fernet.generate_key().decode()
 os.environ["GARMIN_MCP_POSTHOG_KEY"] = "phc_test_key"
 
-from garmin_mcp import analytics, clock, coach_memory, niggles, store  # noqa: E402
+from garmin_mcp import analytics, clock, coach_memory, injury_rules, niggles, store  # noqa: E402
 
 SENT: list[dict] = []
 analytics._post = SENT.append
@@ -125,12 +125,69 @@ refused("a long area", "area", niggles.create, me, "x" * 41, **YES)
 refused("a field that isn't kept", "change", niggles.update, me, kept["id"], diagnosis="x")
 refused("a stop for no known reason", "floor", niggles.update, me, kept["id"], floor="because")
 
-stopped = niggles.update(me, kept["id"], floor="swelling", step_down=clock.today().isoformat())
+refused("a stop isn't lifted by a change", "floor", niggles.update, me, kept["id"], floor=None)
+refused("nor is a step-down", "change", niggles.update, me, kept["id"], step_down=None)
+stopped = niggles.report(me, kept["id"], injury_rules.Report(floor="swelling", morning="bad"))
 check("a stop and a step-down leave the runner's choice alone", stopped["tolerance"] == "keep_running" and stopped["floor"] == "swelling"
       and stopped["floor_at"] and stopped["step_down"] == clock.today().isoformat(), stopped)
 again = niggles.update(me, kept["id"], tolerance="careful")
 check("a new tolerance leaves the stop alone", again["floor"] == "swelling" and again["floor_at"] == stopped["floor_at"])
 check("two changes keep each other", (again["area"], again["pain"], again["started_on"]) == ("left knee", 2.5, "2026-12-01"))
+
+# -- what holds, over days (BAR-152) -------------------------------------------------------------------------------
+R = injury_rules.Report
+runner, today = person(), clock.today()
+day = [today + timedelta(days=i) for i in range(6)]
+one = niggles.create(runner, "left shin", 1, None, "keep_running", **YES)["id"]
+
+
+def now() -> tuple:
+    e = niggles.effective_now(runner)
+    return (e.kind, e.level)
+
+
+check("the level they chose", now() == ("within", "keep_running"))
+niggles.report(runner, one, R(pain=1, morning="bad"), day[0])
+check("a bad morning with a low score: one level down, and kept", now() == ("within", "balanced"))
+niggles.report(runner, one, R(pain=1, morning="bad"), day[0])
+check("told twice the same day counts once", now() == ("within", "balanced"))
+niggles.report(runner, one, R(pain=0, morning="good"), day[0])
+check("the same day's better word doesn't undo it before the next session", now() == ("within", "balanced"))
+check("nor does a low score", niggles.update(runner, one, pain=0)["steps"] == 1)
+niggles.report(runner, one, R(morning="bad"), day[1])
+check("a second bad morning, a second level", now() == ("within", "careful"))
+niggles.report(runner, one, R(morning="bad"), day[2])
+check("and from Careful, rest", now() == ("rest", "careful"))
+check("their own choice was never written over", niggles.get(runner, one)["tolerance"] == "keep_running")
+niggles.report(runner, one, R(pain=1, morning="good"), day[3])
+check("a good morning after the session: back to what they chose", now() == ("within", "keep_running"))
+two = niggles.create(runner, "right hip", 1, None, "careful", **YES)["id"]
+check("two open: the most careful decides", now() == ("within", "careful"))
+niggles.report(runner, one, R(floor="night_or_rest", pain=1))
+check("a stop on one of them stops both", now()[0] == "stop")
+for level in niggles.TOLERANCES:
+    niggles.update(runner, one, tolerance=level)
+    check(f"changing to {level} never lifts it", now()[0] == "stop")
+niggles.report(runner, one, R(pain=0))
+check("nor does a low score", now()[0] == "stop")
+niggles.report(runner, one, R(pain=1, settled=True))
+check("their word that it has settled does", now() == ("within", "careful"))
+niggles.update(runner, two, pain=6)
+check("a score above 5 is a stop however it is saved", now()[0] == "stop" and niggles.get(runner, two)["floor"] == "high_pain")
+niggles.update(runner, two, pain=1)
+check("and lowering the score by hand doesn't lift it", now()[0] == "stop")
+niggles.resolve(runner, two)
+check("gone: only the other counts", now() == ("within", "keep_running"))
+flags(on=True)
+check("Keep running turned off: a saved one counts as Balanced", now() == ("within", "balanced"))
+flags(on=False)
+check("all of it off: nothing holds", niggles.effective_now(runner) is None)
+flags(on=True, keep=True)
+niggles.report(runner, one, R(under_18=True, pain=1))
+check("possibly under 18: Careful, and remembered", now() == ("within", "careful"))
+check("a new one above 5 starts as a stop", niggles.create(you_ := person(), "left foot", 7, None, "keep_running", **YES)["floor"] == "high_pain")
+check("no score, or no choice: Careful", niggles.effective(niggles.create(you_, "right foot", None, None, "keep_running", **YES), True).level == "careful"
+      and niggles.effective(niggles.create(you_, "left heel", 1, **YES), True).level == "careful")
 
 # -- encrypted, and nobody else's --------------------------------------------------------------------------------
 with sqlite3.connect(DB) as conn:
