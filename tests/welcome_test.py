@@ -383,6 +383,24 @@ check("and never gets it, even once the test is over or switched off", not sent 
       and len(named("welcome_assigned")) == 1)
 store.set_setting(store.WELCOME_SINCE, "1")
 
+# WELCOME_HOLDOUT=flag, PostHog's answer stood in for (flags_test.py has the real thing).
+reset()
+os.environ["WELCOME_HOLDOUT"] = "flag"
+hosted.flags.wait, real_variant = (lambda *_: None), hosted.flags.get_variant
+hosted.flags.get_variant = lambda *_a, **_k: "test"
+flagged = person(2 * HOUR)
+hosted.welcome_assign(NOW, NOW - DAY)
+hosted.flags.get_variant = lambda *_a, **_k: "control"
+turned = person(2 * HOUR)
+run()
+check("flag: given the email, still gets it after the flag changes; the next person is held back",
+      state(flagged) == ("email", "sent") and state(turned) == ("holdout", "holdout") and len(sent) == 1)
+check("welcome_email_sent carries the variant", [p.get("$feature/welcome-email") for p in named("welcome_email_sent")] == ["test"])
+check("one exposure for the one sent and one for the one held", sorted(p["$feature_flag_response"] for p in named("$feature_flag_called"))
+      == ["control", "test"])
+del os.environ["WELCOME_HOLDOUT"]
+hosted.flags.get_variant = real_variant
+
 # ------------------------------------------------------------------------------------ the flag, a dry run
 print("\n== off by default, and the dry run")
 reset()
