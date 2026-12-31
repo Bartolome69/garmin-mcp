@@ -433,6 +433,9 @@ def tool_specs(user_token: str | None, direct: bool = False) -> list[dict[str, A
             # Confirm is the card's job here: the model never passes it.
             params["properties"] = {k: v for k, v in (params.get("properties") or {}).items() if k != "confirm"}
             params["required"] = [r for r in params.get("required") or [] if r != "confirm"]
+        if tool.name == "update_coach_notes":
+            # The connector's: here Daash asks about a niggle and saves it itself (coach_choice.py).
+            params["properties"] = {k: v for k, v in (params.get("properties") or {}).items() if k != "niggle"}
         description = NOTE_DESCRIPTIONS.get(tool.name) or (tool.description or "").strip()
         if tool.name == "update_workout":
             # The Coach changes one day with change_day, on a card; here it names the workout, as the card does.
