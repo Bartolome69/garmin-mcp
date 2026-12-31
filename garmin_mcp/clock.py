@@ -20,6 +20,9 @@ from datetime import date, datetime, timedelta, timezone, tzinfo
 from typing import Any
 from zoneinfo import ZoneInfo
 
+# Where someone's own zone isn't known.
+LONDON = ZoneInfo("Europe/London")
+
 _zone: ContextVar["tzinfo | None"] = ContextVar("daash_user_zone", default=None)
 
 # Real UTC offsets run from -12:00 to +14:00, in quarter hours.
@@ -49,6 +52,12 @@ def today() -> date:
     if found is None:
         return date.today()
     return datetime.now(found).date()
+
+
+def day_start(now: int | None = None) -> int:
+    """The person's last midnight, in epoch seconds: where the day's messages are counted from."""
+    here = datetime.fromtimestamp(datetime.now().timestamp() if now is None else now, _zone.get() or LONDON)
+    return int(here.replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
 
 
 def _day(value: Any) -> date | None:

@@ -119,6 +119,8 @@ MIGRATIONS = (
     "CREATE INDEX IF NOT EXISTS users_created_at ON users (created_at)",
     # Dec 30: which variant of PostHog's welcome-email flag gave someone their group.
     "ALTER TABLE welcome_people ADD COLUMN variant TEXT",
+    # Dec 31: when a Pro subscription cancelled ahead of time stops (Stripe's cancel_at), so You can say it. NULL: set to renew.
+    "ALTER TABLE pro_subscriptions ADD COLUMN cancel_at INTEGER",
 )
 
 # Dec 3: the welcome emails (garmin_mcp/welcome.py). One row a person and email, so each email
@@ -378,7 +380,8 @@ CREATE TABLE IF NOT EXISTS stripe_events (
 # pro_preview is a tester's own row instead, so testers take none of the pilot's places: which state they
 # asked to see (real, free, limit, pro) and the same two times.
 # pro_flag (Dec 30) is the same again for whoever PostHog's daash-pro flag chose while DAASH_PRO=flag, apart
-# from pro_pilot so they take none of its places. The flag is still asked every time: a row alone gates nobody.
+# from pro_pilot so they take none of its places. pro_teaser is when anyone last closed Today's teaser, for
+# DAASH_PRO=on, where nobody joins and so has none of these rows. The flag is still asked every time: a row alone gates nobody.
 PRO_SCHEMA = """
 CREATE TABLE IF NOT EXISTS pro_subscriptions (
     ref                 TEXT PRIMARY KEY,
@@ -409,6 +412,10 @@ CREATE TABLE IF NOT EXISTS pro_flag (
     route                TEXT NOT NULL,
     enrolled_at          INTEGER NOT NULL,
     teaser_dismissed_at  INTEGER
+);
+CREATE TABLE IF NOT EXISTS pro_teaser (
+    ref                  TEXT PRIMARY KEY,
+    dismissed_at         INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS pro_preview (
     ref                  TEXT PRIMARY KEY,
@@ -2959,7 +2966,7 @@ def save_supporter(ref: str, kind: str, status: str, since: int, subscription: s
 
 
 _PRO_KEYS = ("ref", "stripe_customer", "subscription", "price", "plan", "status", "current_period_end",
-             "updated_at", "created_at")
+             "updated_at", "created_at", "cancel_at")
 
 
 def pro_subscription(ref: str | None = None, subscription: str | None = None) -> dict[str, Any] | None:
@@ -2981,16 +2988,17 @@ def pro_customer(customer: str) -> bool:
 
 def save_pro_subscription(ref: str, *, plan: str, status: str, subscription: str | None, customer: str | None,
                           price: str | None, current_period_end: int | None, updated_at: int,
-                          now: int | None = None) -> bool:
+                          now: int | None = None, cancel_at: int | None = None) -> bool:
     """Write a person's Pro state as of a Stripe event's time. False (nothing written) when what is kept is newer.
 
-    For the same subscription, what an event leaves out (its price, its period end) keeps what was known.
+    For the same subscription, what an event leaves out (its price, its period end) keeps what was known. cancel_at is
+    always the event's own: none means it is set to renew.
     """
     now = int(time.time()) if now is None else now
     with _connect() as conn:
         return conn.execute(
             "INSERT INTO pro_subscriptions (ref, stripe_customer, subscription, price, plan, status, current_period_end, "
-            "updated_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "updated_at, created_at, cancel_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
             "ON CONFLICT(ref) DO UPDATE SET "
             "stripe_customer = COALESCE(excluded.stripe_customer, pro_subscriptions.stripe_customer), "
             "price = CASE WHEN excluded.price IS NULL AND excluded.subscription IS pro_subscriptions.subscription "
@@ -2999,9 +3007,9 @@ def save_pro_subscription(ref: str, *, plan: str, status: str, subscription: str
             "excluded.subscription IS pro_subscriptions.subscription THEN pro_subscriptions.current_period_end "
             "ELSE excluded.current_period_end END, "
             "subscription = excluded.subscription, plan = excluded.plan, status = excluded.status, "
-            "updated_at = excluded.updated_at "
+            "updated_at = excluded.updated_at, cancel_at = excluded.cancel_at "
             "WHERE excluded.updated_at >= pro_subscriptions.updated_at",
-            (ref, customer, subscription, price, plan, status, current_period_end, updated_at, now)).rowcount > 0
+            (ref, customer, subscription, price, plan, status, current_period_end, updated_at, now, cancel_at)).rowcount > 0
 
 
 def note_pro_checkout(ref: str | None, route: str, plan: str, now: int | None = None) -> None:
@@ -3089,6 +3097,15 @@ def dismiss_pro_teaser(ref: str, now: int | None = None) -> None:
     with _connect() as conn:
         for table in ("pro_pilot", "pro_flag", "pro_preview"):
             conn.execute(f"UPDATE {table} SET teaser_dismissed_at = ? WHERE ref = ?", (now, ref))
+        conn.execute("INSERT INTO pro_teaser (ref, dismissed_at) VALUES (?, ?) "
+                     "ON CONFLICT(ref) DO UPDATE SET dismissed_at = excluded.dismissed_at", (ref, now))
+
+
+def pro_teaser_dismissed(ref: str) -> int | None:
+    """When this person last closed Today's teaser, or None."""
+    with _connect() as conn:
+        row = conn.execute("SELECT dismissed_at FROM pro_teaser WHERE ref = ?", (ref,)).fetchone()
+    return row[0] if row else None
 
 
 # A renewed app sign-in is recorded when the old one is swept, some hours after it was used, so two of them
@@ -3251,6 +3268,7 @@ def forget_usage(user_token: str, email_hash: str | None) -> None:
         conn.execute("DELETE FROM pro_checkouts WHERE ref IN (?, ?)", refs)
         conn.execute("DELETE FROM pro_pilot WHERE ref IN (?, ?)", refs)
         conn.execute("DELETE FROM pro_flag WHERE ref IN (?, ?)", refs)
+        conn.execute("DELETE FROM pro_teaser WHERE ref IN (?, ?)", refs)
         conn.execute("DELETE FROM pro_preview WHERE ref IN (?, ?)", refs)
 
 

@@ -1129,17 +1129,36 @@ body.kb nav.tabs { display: none; }
 .chat-bar .pill { flex-shrink: 0; }
 body.desk .chat-bar { bottom: 0; padding-bottom: 16px; }
 /* Daash Pro (Dec 21): the free messages left, a quiet line over the box; and the card in the refusal's place. */
-.chat-left { max-width: 528px; margin: 0 auto 8px; font-size: 13px; text-align: center; }
+.chat-left { max-width: 528px; margin: -10px auto 0; min-height: 44px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
 .chat-left[hidden] { display: none; }
+.chat-left a { min-height: 44px; padding-left: 16px; display: flex; align-items: center; font-weight: 600; color: var(--ink); text-underline-offset: 3px; }
 body.desk .chat-left { max-width: 720px; }
-.pro-card .stack-8 > .pill { width: 100%; justify-content: center; }
-.pro-benefits { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 14.5px; line-height: 1.4; }
-.pro-quiet { font-size: 12.5px; }
-.pro-row .mini-btn { flex-shrink: 0; text-decoration: none; }
-/* The app pilot (Dec 28): the block's own line, Today's teaser, and the lock on Goal confidence. */
-.pro-line { display: flex; align-items: center; gap: 12px; }
-.pro-line .mini-btn { flex-shrink: 0; background: transparent; font-family: inherit; cursor: pointer; }
-.pro-note { border-top: 1px solid var(--hairline); padding-top: 12px; line-height: 1.45; }
+.pro-badge { font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; line-height: 1; padding: 5px 8px; border: 1px solid var(--muted); border-radius: 999px; }
+.pro-card .meta { line-height: 1.45; }
+.pro-title { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
+.pro-card .pill { justify-content: center; }
+.pro-benefits { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14.5px; line-height: 1.4; }
+.pro-benefits li { display: flex; gap: 10px; }
+.pro-benefits svg { flex-shrink: 0; margin-top: 2px; }
+/* Annual or monthly: the one picked has the light line and the radio's own dot. */
+.pro-tiles { display: flex; gap: 8px; }
+.pro-tile { flex: 1; min-width: 0; min-height: 84px; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--button); border-radius: 12px; display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.pro-tile:has(input:checked) { border-color: var(--ink); }
+.pro-tile:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.pro-tile input { margin: 2px 0 0; width: 16px; height: 16px; flex-shrink: 0; accent-color: var(--ink); outline: none; }
+.pro-tile > span { display: flex; flex-direction: column; gap: 1px; font-size: 13.5px; }
+.pro-tile b { font-size: 14.5px; font-weight: 600; }
+.pro-save { font-size: 13px; font-weight: 600; color: var(--easy); }
+.pro-table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 13.5px; line-height: 1.35; text-align: left; }
+.pro-table th, .pro-table td { padding: 8px 8px 8px 0; vertical-align: top; font-weight: 500; }
+.pro-table thead th { padding-top: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.pro-table thead th:nth-child(1) { width: 36%; } .pro-table thead th:nth-child(2) { width: 23%; } .pro-table thead th:nth-child(3) { color: var(--ink); }
+.pro-table tbody th, .pro-table tbody td { border-top: 1px solid var(--hairline); }
+.pro-table td { color: var(--muted); }
+.pro-table td:last-child { color: var(--ink); font-weight: 600; }
+.pro-failed b { color: var(--amber); font-weight: 600; }
+.pro-open > * { min-height: 56px; padding: 8px 0; box-sizing: border-box; display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--hairline); color: inherit; text-decoration: none; }
+.pro-open .grow { display: flex; flex-direction: column; gap: 1px; }
 .pro-teaser { display: flex; align-items: stretch; overflow: hidden; }
 .pro-teaser button { all: unset; box-sizing: border-box; cursor: pointer; }
 .pro-teaser .pro-teaser-go { flex: 1; min-width: 0; padding: 12px 0 12px 16px; display: flex; flex-direction: column; gap: 2px; }
@@ -1456,7 +1475,7 @@ body.desk.st-has-bar .toast { bottom: 28px; }
 .desk-conf .conf-actions .conf-factor::before { left: 18px; }
 .desk-conf .conf-est { font-size: 40px; }
 .desk-conf #conf-target, .desk-conf #conf-build, .desk-conf #conf-why-form .pill { align-self: flex-start; }
-/* The pilot's lock (pro.py) and the score's card on Today, Plan and You. */
+/* What Pro adds to Goal confidence (pro.py) and the score's card on Today, Plan and You. */
 .conf-lock-row { display: flex; flex-direction: column; gap: 9px; padding: 14px; border-top: 1px solid var(--hairline); }
 .conf-lock-row:first-child { border-top: 0; }
 .conf-lock-bar { height: 10px; border-radius: 5px; background: var(--sunken); width: 82%; }

@@ -88,7 +88,7 @@ function confidence(a) {
   return `<a class="card pad stack pg-goal" id="pg-goal" href="#/confidence?from=progress">
     <span class="section-head"><span class="kicker">Goal confidence</span>${H.ICON.right(16, "var(--muted)")}</span>
     ${race ? `<span class="meta">${esc(race)}</span>` : ""}${inside}
-    ${a.locked ? `<span class="meta" id="pg-locked">Your estimated finish time and what would help most are part of Daash Pro.</span>` : ""}</a>`;
+    ${a.locked ? `<span class="meta" id="pg-locked">What’s behind your score, and how to close the gap to your goal, are part of Daash Pro.</span>` : ""}</a>`;
 }
 
 /** Garmin's own prediction, only when goal confidence has no answer. */

@@ -34,14 +34,14 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
     if (u.pathname === "/app/api/features") return r.fulfill({ json: chat ? { chat: true } : {} });
     if (u.pathname === "/app/api/chat") {
       seen.chatGets += 1;
-      // Daash Pro (Dec 21): the pro object, fixed or by how many times the thread has been asked for.
+      // Daash Pro (Dec 21): the pro object and today's allowance, fixed or by how many times the thread has been asked for.
       const p = typeof pro === "function" ? pro(seen.chatGets) : pro;
-      return chat ? r.fulfill({ json: { messages: history, starters: STARTERS, ...(p ? { pro: p } : {}) } }) : r.fulfill({ status: 404, json: { error: "Not found" } });
+      return chat ? r.fulfill({ json: { messages: history, starters: STARTERS, ...(p || {}) } }) : r.fulfill({ status: 404, json: { error: "Not found" } });
     }
     if (u.pathname === "/app/api/chat/send") {
       seen.sends.push(JSON.parse(body));
       const n = seen.sends.length * 10;
-      if (refuse && refuse(seen.sends.length)) return r.fulfill({ status: 402, json: { error: "You've used your free Coach messages. Daash Pro gives you Coach chat with no free-message limit.", code: "pro_required" } });
+      if (refuse && refuse(seen.sends.length)) return r.fulfill({ status: 402, json: { error: "You've used today's 3 free Coach messages. They reset tomorrow.", code: "pro_required", allowance: { cap: 3, used: 3, left: 0, free: true } } });
       if (reply) return r.fulfill({ status: 200, contentType: "text/event-stream", body: sse(...reply(n)) });
       return r.fulfill({ status: 200, contentType: "text/event-stream", body: sse(
         ["start", { user_id: n + 1, id: n + 2 }], ["tool", { name: "get_plan", label: "Reading your plan" }],
@@ -497,9 +497,13 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
     await ctx.close();
   }
 
-  // Daash Pro (Dec 21): the free messages left, the Pro card on a refusal, the checkout buttons, and Stripe's return.
+  // Daash Pro (Dec 21, a day's messages from Dec 31): the count, the Pro card, and Stripe's return. The rest is in
+  // app_pro_pilot_test.js.
   const PRO_LINKS = { monthly: "https://buy.stripe.com/test_m?client_reference_id=abc", yearly: "https://buy.stripe.com/test_y?client_reference_id=abc" };
-  const taste = (left, source = "official") => ({ status: left ? "taste" : "free", left, free: 10, plan: null, links: PRO_LINKS, portal: "https://billing.stripe.com/p/login/x", source });
+  const day = (left) => ({ allowance: { cap: 3, used: 3 - left, left, free: true },
+    pro: { status: "free", left, free: 3, plan: null, state: null, until: null, links: PRO_LINKS, portal: "https://billing.stripe.com/p/login/x", source: "official", gates: ["confidence", "coach"], teaser: true } });
+  const PAID = { allowance: { cap: 30, used: 4, left: 26, free: false },
+    pro: { ...day(0).pro, status: "pro", left: null, plan: "monthly", state: "active", until: "30 January", gates: [], teaser: false } };
   const PRO_SHOTS = path.join(SHOTS, "pro");
   fs.mkdirSync(PRO_SHOTS, { recursive: true });
 
@@ -513,58 +517,33 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
     await ctx.close();
   }
 
-  console.log("Daash Pro: the taste, then the card");
+  console.log("Daash Pro: three a day, then the card");
   {
-    const { ctx, page, seen, errors } = await open(browser, { pilot: true, chat: true, device: "iPhone 13", pro: taste(4),
-      refuse: (n) => n >= 5 });
+    const { ctx, page, seen, errors } = await open(browser, { pilot: true, chat: true, device: "iPhone 13", pro: day(3), refuse: (n) => n >= 4 });
     await page.goto("http://localhost/app/#/chat");
     await page.waitForTimeout(900);
-    check("with 4 free messages left there is no line yet", await page.$eval("#chat-left", (e) => e.hidden));
-    await page.fill("#chat-input", "First one");
-    await page.press("#chat-input", "Enter");
-    await page.waitForTimeout(700);
-    const line = await page.$eval("#chat-left", (e) => (e.hidden ? "" : e.textContent.trim()));
-    check("after a message, \"3 free Coach messages left\" shows above the box", line === "3 free Coach messages left", line);
-    const above = await page.evaluate(() => document.getElementById("chat-left").getBoundingClientRect().bottom
-      <= document.getElementById("chat-input").getBoundingClientRect().top);
-    check("the line sits above the composer", above);
-    await page.screenshot({ path: path.join(PRO_SHOTS, "coach-left-line.png") });
-    for (const t of ["Two", "Three", "Four"]) { await page.fill("#chat-input", t); await page.press("#chat-input", "Enter"); await page.waitForTimeout(500); }
-    check("the last one says the singular, then nothing at 0", (await page.$eval("#chat-left", (e) => e.hidden)), await page.textContent("#chat-left"));
-    await page.fill("#chat-input", "Move my long run to Sunday please");
-    await page.press("#chat-input", "Enter");
-    await page.waitForTimeout(800);
-    check("on pro_required the Pro card shows in place of the error", (await page.$(".pro-card")) !== null && (await page.$(".chat-error")) === null);
-    const card = await page.textContent(".pro-card");
-    const bullets = await page.$$eval(".pro-card .pro-benefits li", (li) => li.map((x) => x.textContent.trim()));
-    check("three benefit lines for a Garmin account", JSON.stringify(bullets) === JSON.stringify([
-      "Reads your live Garmin runs, sleep, HRV, and training load automatically",
-      "Adjusts your week and sends workouts straight to your watch",
-      "Keeps your full coaching history in one place (up to 30 messages a day)"]), JSON.stringify(bullets));
-    check("then the quiet line that earlier conversations stay", (await page.textContent(".pro-card .pro-quiet")).trim() === "Your earlier conversations stay here.");
-    check("the card says what it is, Cancel any time under the buttons, and no free-elsewhere line",
-      card.includes("You've used your free Coach messages") && card.includes("Cancel any time")
-      && !card.includes("stays free") && !/Runna|password|endorse/i.test(card), card);
-    const buttons = await page.$$eval(".pro-card [data-pro-plan]", (as) => as.map((a) => [a.dataset.proPlan, a.textContent.trim(), a.getAttribute("href")]));
-    check("two buttons, £4.99/month and £49/year · 2 months free, each its own plan's link", JSON.stringify(buttons) === JSON.stringify([
-      ["monthly", "£4.99/month", PRO_LINKS.monthly], ["yearly", "£49/year · 2 months free", PRO_LINKS.yearly]]), JSON.stringify(buttons));
+    const line = () => page.$eval("#chat-left", (e) => (e.hidden ? "" : e.textContent.trim()));
+    check("the count shows from the first, with the way to Pro", (await line()) === "3 of 3 free Coach messages left todaySee Pro", await line());
+    const say = async (t) => { await page.fill("#chat-input", t); await page.press("#chat-input", "Enter"); await page.waitForTimeout(600); };
+    await say("First one");
+    check("a message sent is one fewer", (await line()).startsWith("2 of 3 free"), await line());
+    check("the line sits above the composer", await page.evaluate(() => document.getElementById("chat-left").getBoundingClientRect().bottom
+      <= document.getElementById("chat-input").getBoundingClientRect().top + 1));
+    await say("Two");
+    check("no card while there is one left", (await page.$(".pro-card")) === null);
+    await say("Three");
+    check("after the third the card is there, without a fourth being tried", (await page.$(".pro-card")) !== null && (await line()) === "" && seen.sends.length === 3);
+    await say("Move my long run to Sunday please");
+    check("a fourth is refused, with the card in place of an error", (await page.$(".pro-card")) !== null && (await page.$(".chat-error")) === null);
     check("the typed message stays in the composer", (await page.inputValue("#chat-input")) === "Move my long run to Sunday please", await page.inputValue("#chat-input"));
     check("and isn't drawn as sent", !(await page.textContent("#chat-log")).includes("Move my long run to Sunday please"));
-    check("pro_paywall_viewed is counted from Coach", seen.events.some((e) => e.name === "pro_paywall_viewed" && e.properties.feature === "coach"), JSON.stringify(seen.events));
-    await page.screenshot({ path: path.join(PRO_SHOTS, "coach-pro-card.png") });
-    await page.evaluate(() => document.querySelectorAll("[data-pro-plan]").forEach((a) => a.addEventListener("click", (e) => e.preventDefault())));
-    await page.click("[data-pro-plan=yearly]");
-    await page.waitForTimeout(300);
-    check("a checkout button says its plan and where", seen.events.some((e) => e.name === "pro_checkout_started"
-      && e.properties.plan === "yearly" && e.properties.feature === "coach"), JSON.stringify(seen.events));
     check("no page threw an error", !errors.length, errors);
     await ctx.close();
   }
 
   console.log("Daash Pro: back from Stripe");
   {
-    const { ctx, page, seen, errors } = await open(browser, { pilot: true, chat: true, pro: (n) => (n >= 3
-      ? { status: "pro", left: null, free: 10, plan: "monthly", links: PRO_LINKS, portal: "https://billing.stripe.com/p/login/x" } : taste(0)) });
+    const { ctx, page, seen, errors } = await open(browser, { pilot: true, chat: true, pro: (n) => (n >= 3 ? PAID : day(0)) });
     await page.goto("http://localhost/app/?pro=success#/coach");
     await page.waitForTimeout(700);
     check("\"Thanks, setting up Pro…\" shows while the webhook catches up", (await page.textContent("#chat-log")).includes("Thanks, setting up Pro…"));
@@ -572,49 +551,27 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
     await page.waitForTimeout(4200);
     check("it asks again until Pro shows", seen.chatGets >= 3, seen.chatGets);
     check("then says they're on Pro", (await page.textContent("#chat-log")).includes("You're on Daash Pro"), await page.textContent("#chat-log"));
+    check("with the badge beside the title, no count and no card asking to pay", (await page.textContent(".pro-badge")) === "PRO"
+      && await page.$eval("#chat-left", (e) => e.hidden) && !(await page.$("[data-pro-plan]")));
+    await page.click('[data-act="pro-thanks"]');
+    await page.waitForTimeout(200);
+    check("Back to Coach takes the thank-you away and leaves the badge", !(await page.$(".pro-thanks")) && (await page.$(".pro-badge")) !== null);
+    await page.evaluate(() => { location.hash = "#/you"; });
+    await page.waitForTimeout(300);
+    await page.evaluate(() => { location.hash = "#/coach"; });
+    await page.waitForTimeout(400);
+    check("and it doesn't come back", !(await page.$(".pro-thanks")));
     check("no page threw an error", !errors.length, errors);
     await ctx.close();
   }
 
   console.log("Daash Pro: back from Stripe before the webhook, for good");
   {
-    const { ctx, page, seen, errors } = await open(browser, { pilot: true, chat: true, pro: taste(0) });
+    const { ctx, page, seen, errors } = await open(browser, { pilot: true, chat: true, pro: day(0) });
     await page.goto("http://localhost/app/?pro=success#/coach");
     await page.waitForTimeout(21500);
     check("it stops after about 20 seconds", seen.chatGets <= 8, seen.chatGets);
     check("and says Pro can take a minute", (await page.textContent("#chat-log")).includes("can take a minute"), await page.textContent("#chat-log"));
-    check("no page threw an error", !errors.length, errors);
-    await ctx.close();
-  }
-
-  const youBase = { initial: "A", name: "Alex", watch: { name: "Forerunner 265", line: "Runs come from Garmin.", synced: "Synced today" },
-    groups: [], privacy: "https://daash.run/privacy", support: null };
-  for (const [label, p] of [["free", taste(0, "intervals")], ["pro", { status: "pro", left: null, free: 10, plan: "yearly", links: PRO_LINKS, portal: "https://billing.stripe.com/p/login/x" }]]) {
-    console.log(`Daash Pro: the You row, ${label}`);
-    const { ctx, page, seen, errors } = await open(browser, { pilot: true, chat: true, you: { ...youBase, pro: p } });
-    await page.goto("http://localhost/app/#/you");
-    await page.waitForTimeout(900);
-    const row = await page.$(".you-row:has-text('Daash Pro')");
-    check("a Daash Pro row", row !== null);
-    if (row) await row.evaluate((e) => e.scrollIntoView({ block: "center" }));
-    if (label === "pro") {
-      check("Pro: the plan and Manage subscription, opening the portal", (await row.textContent()).includes("Yearly")
-        && (await page.getAttribute("[data-pro-manage]", "href")) === "https://billing.stripe.com/p/login/x");
-      await page.screenshot({ path: path.join(PRO_SHOTS, "you-pro.png") });
-    } else {
-      await page.screenshot({ path: path.join(PRO_SHOTS, "you-free.png") });
-      await page.click("[data-you=pro]");
-      await page.waitForTimeout(400);
-      check("free: the row opens the Pro card", (await page.$(".sheet .pro-card [data-pro-plan=monthly]")) !== null);
-      const said = await page.$$eval(".sheet .pro-benefits li", (li) => li.map((x) => x.textContent.trim()));
-      check("an Intervals.icu account's card names Intervals.icu, not Garmin or the watch", said.length === 3
-        && said[0].includes("Intervals.icu") && said[1].includes("Intervals.icu calendar") && !said.join(" ").includes("Garmin")
-        && !said.join(" ").includes("watch"), JSON.stringify(said));
-      check("the sheet has no earlier-conversations line and no free-elsewhere line",
-        !(await page.$(".sheet .pro-quiet")) && !(await page.textContent(".sheet")).includes("stays free"));
-      check("and counts it from You", seen.events.some((e) => e.name === "pro_paywall_viewed" && e.properties.feature === "you"), JSON.stringify(seen.events));
-      await page.screenshot({ path: path.join(PRO_SHOTS, "you-free-sheet.png") });
-    }
     check("no page threw an error", !errors.length, errors);
     await ctx.close();
   }

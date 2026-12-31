@@ -1,5 +1,5 @@
-// Daash Pro's app pilot on the web app (DAASH_PRO=pilot): what someone in it sees while they are free, that every
-// way of changing the plan asks first, and that someone outside it sees the app as it was.
+// Daash Pro in the web app: what Free and Pro each see on Coach, Goal confidence, You, Today and Progress, that changing
+// the plan is free, and that someone the offer doesn't reach, or can't be sold to, isn't shown any of it.
 // The screens' answers are the demo runner's (tests/fixtures/pro_pilot_screens.json); the pro object is set per case.
 // Run: node tests/app_pro_pilot_test.js  (needs playwright and Chromium; SHOTS=dir to save screenshots)
 
@@ -12,27 +12,31 @@ const SCREENS = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "pro
 const SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".webmanifest": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
 const DAY = "2026-12-28";
-const LINK = "https://buy.stripe.com/test_monthly?client_reference_id=abc";
-const NOTE = "A private line for this account.";
+const LINK = "https://buy.stripe.com/test_monthly?client_reference_id=abc", YEARLY = "https://buy.stripe.com/test_yearly?client_reference_id=abc";
 let failed = 0;
 function check(name, ok, detail) {
   console.log(`  ${ok ? "PASS" : "FAIL"}  ${name}${!ok && detail !== undefined ? " — " + String(detail).slice(0, 400) : ""}`);
   if (!ok) failed += 1;
 }
 
-const free = (more = {}) => ({ status: "taste", left: 3, free: 3, plan: null, links: { monthly: LINK, yearly: null }, portal: null, source: "official",
-  pilot: true, gates: ["confidence", "plan_edit", "coach"], teaser: true, note: null, ...more });
-const spent = (more = {}) => free({ status: "free", left: 0, ...more });
-const paid = (more = {}) => free({ status: "pro", left: null, plan: "monthly", gates: [], teaser: false, portal: "https://billing.stripe.com/p/login/x", ...more });
+const free = (more = {}) => ({ status: "free", left: 2, free: 3, plan: null, state: null, until: null, links: { monthly: LINK, yearly: YEARLY }, portal: null,
+  source: "official", gates: ["confidence", "coach"], teaser: true, ...more });
+const spent = (more = {}) => free({ left: 0, ...more });
+const paid = (more = {}) => free({ status: "pro", left: null, plan: "monthly", state: "active", until: "30 January", gates: [], teaser: false, portal: "https://billing.stripe.com/p/login/x", ...more });
+// Today's messages, as the server counts them beside the pro object.
+const dayOf = (p) => (!p ? null : p.status === "pro" ? { cap: 30, used: 6, left: 24, free: false } : p.status === "free" ? { cap: 3, used: 3 - p.left, left: p.left, free: true } : null);
 
 const SUMMARY = { state: "ok", race: { name: "London Marathon", date_said: "20 Jun", distance: "Marathon", target: "3:00" }, score: 74, score_said: "74",
   band: "building", band_said: "Building", headline: "Training is building towards your 3:00 goal for London Marathon.",
-  honest: "This is a readiness score from your recent training, not a chance of hitting the time.", finish_only: false };
-const LOCKED = { ...SUMMARY, locked: true, behind: ["Race pace", "Endurance", "Volume", "Consistency"] };
+  honest: "This is a readiness score from your recent training, not a chance of hitting the time.", estimate: { said: "3:04", range_said: "2:59–3:11" }, finish_only: false };
+const LOCKED = { ...SUMMARY, locked: true, behind: ["Your gap to your goal", "What would help most", "Race pace", "Endurance", "Volume", "Consistency"] };
 // The rebuilt answer (it has a version) as the server locks it (pro.confidence_locked, checked in pro_pilot_test.py).
 const NEW = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "confidence.json"), "utf8"))["marathon-330"];
-const LOCKED_NEW = { ...Object.fromEntries(["state", "version", "race", "goal", "score", "score_said", "band", "band_said", "honest", "today", "units"].map((k) => [k, NEW[k]])),
-  can_target: true, headline: `You're building toward your ${NEW.goal.said} goal for ${NEW.race.phrase}.`, locked: true, behind: NEW.factors.map((f) => f.title) };
+const LOCKED_NEW = { ...Object.fromEntries(["state", "version", "race", "goal", "score", "score_said", "band", "band_said", "honest", "today", "units", "feel"].map((k) => [k, NEW[k]])),
+  can_target: true, headline: `You're building toward your ${NEW.goal.said} goal for ${NEW.race.phrase}.`, locked: true,
+  estimate: { said: NEW.estimate.said, range_said: NEW.estimate.range_said }, behind: ["Your gap to your goal", "What would help most", ...NEW.factors.map((f) => f.title)] };
+// The same for an account nothing can be sold to: no lock, and no names of what is behind one.
+const BARE = (({ locked, behind, ...rest }) => ({ ...rest, factors: [], how: NEW.how }))(LOCKED_NEW);
 const PROGRESS = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "progress_answers.json"), "utf8"))["plan and history"];
 const WHOLE = { ...SUMMARY, estimate: { said: "3:04", range_said: "2:59–3:11" }, garmin: null, factors: [{ title: "Race pace", tone: "warn", line: "Recent efforts convert to about 3:04." }],
   next_step: "Keep Sunday's long run.", how: "How.", set_target: null };
@@ -41,8 +45,8 @@ const TALK = [["user", "How did last week go?"], ["assistant", "You ran 52 km of
   ["user", "What pace for the long run?"], ["assistant", "Keep Sunday between 5:10 and 5:35 /km. If it feels hard to talk, slow down."]]
   .map(([role, text], i) => ({ id: i + 1, role, text, status: "done", at: 1798450000 + i * 60 }));
 
-async function open(browser, hash, { pro = null, dark = true, wide = false, server = {}, messages = TALK, locked = LOCKED } = {}) {
-  const state = { pro };
+async function open(browser, hash, { pro = null, dark = true, wide = false, server = {}, messages = TALK, locked = LOCKED, allowance = dayOf(pro) } = {}) {
+  const state = { pro, allowance };
   const seen = { posts: [], events: [] };
   const ctx = await browser.newContext({ viewport: wide ? { width: 1280, height: 860 } : { width: 390, height: 844 }, serviceWorkers: "block",
     colorScheme: dark ? "dark" : "light", deviceScaleFactor: 2, hasTouch: !wide, timezoneId: "Europe/London", locale: "en-GB" });
@@ -59,17 +63,17 @@ async function open(browser, hash, { pro = null, dark = true, wide = false, serv
     if (api === "confidence/target") return r.fulfill({ json: withPro(locked) });
     if (api !== null && r.request().method() === "POST") {
       seen.posts.push(api);
-      if (api === "pro/preview") { state.pro = { ...paid(), preview: JSON.parse(r.request().postData()).state }; return r.fulfill({ json: { pro: state.pro } }); }
+      if (api === "pro/preview") { state.pro = { ...paid(), preview: JSON.parse(r.request().postData()).state }; state.allowance = dayOf(state.pro); return r.fulfill({ json: { pro: state.pro } }); }
       if (server[api]) return r.fulfill(server[api]);
       return r.fulfill({ json: { ok: true, message: "Done." } });
     }
     if (api === "features") return r.fulfill({ json: { chat: true, coach_enabled: true, coach: { text: "How is training going?" } } });
     if (api === "today" || api === "plan" || api === "you") return r.fulfill({ json: withPro(SCREENS[api]) });
     if (api === `session/${DAY}`) return r.fulfill({ json: SCREENS.session });
-    if (api === "chat") return r.fulfill({ json: withPro({ messages, starters: [] }) });
+    if (api === "chat") return r.fulfill({ json: withPro({ messages, starters: [], ...(state.allowance ? { allowance: state.allowance } : {}) }) });
     if (api === "confidence") {
       if (u.searchParams.get("summary")) return r.fulfill({ json: SUMMARY });
-      return r.fulfill({ json: withPro(state.pro && state.pro.gates.includes("confidence") ? locked : WHOLE) });
+      return r.fulfill({ json: withPro(locked === BARE || (state.pro && (state.pro.gates || []).includes("confidence")) ? locked : WHOLE) });
     }
     if (api !== null) return r.fulfill({ json: { error: "not in this test" } });
     const fp = path.join(DIR, u.pathname.replace(/^\/app\/?/, "") || "index.html");
@@ -94,187 +98,200 @@ const closeSheet = async (page) => { await page.click(".sheet [data-close]"); aw
 (async () => {
   const browser = await chromium.launch();
   try {
-    console.log("outside the pilot");
+    console.log("where the offer doesn't reach");
     {
       const o = await open(browser, "#/today");
       check("Today has no teaser, score or lock", !(await o.page.$("#pro-teaser, .conf-teaser")));
-      await o.page.click('[data-act="move"]');
-      check("Move opens the days, as before", (await o.page.$(".days-grid")) !== null);
-      await o.page.click("#sheet-cancel");
       await o.go("#/confidence?from=plan");
-      check("Goal confidence is whole", (await o.page.textContent("#screen")).includes("3:04") && !(await o.page.$(".pro-card")));
-      await o.go("#/plan/block");
-      check("the block has no read-only line", !(await o.page.$(".pro-line")));
+      check("Goal confidence is whole", (await o.page.textContent("#screen")).includes("Next step") && !(await o.page.$(".pro-card")));
+      await o.go("#/you");
+      check("You has no Membership", !(await o.page.$("#membership")));
+      await o.go("#/coach");
+      check("Coach has no count and no badge", await o.page.$eval("#chat-left", (e) => e.hidden) && !(await o.page.$(".pro-badge")));
       check("no Pro event is sent", !o.seen.events.some((e) => e.name.startsWith("pro_")));
       await o.end("outside");
     }
 
-    console.log("in the pilot, free: Today");
+    console.log("an account that can't be sold to");
+    {
+      const o = await open(browser, "#/coach", { allowance: { cap: 3, used: 1, left: 2, free: true }, locked: BARE });
+      check("Coach says what it has, with no way to Pro", (await o.page.textContent("#chat-left")).trim() === "3 free messages a day" && !(await o.page.$("#chat-left a")));
+      await o.go("#/confidence?from=you");
+      const text = await o.page.textContent("#screen");
+      check("Goal confidence is the score and the finish time, with nothing said to be missing", text.includes(NEW.estimate.said) && !text.includes("Pro") && !text.includes("undefined")
+        && !(await o.page.$(".conf-locked, .pro-card")), text);
+      await o.go("#/you");
+      check("and no Membership on You", !(await o.page.$("#membership")));
+      await o.end("no offer");
+      const l = await open(browser, "#/coach", { allowance: { cap: 3, used: 3, left: 0, free: true } });
+      const card = await l.page.textContent("#coach-out");
+      check("none left: when they are back, and nothing for sale", card.includes("You've used today's 3 free Coach messages. They reset tomorrow.") && !card.includes("Pro") && !(await l.page.$("[data-pro-plan]")), card);
+      check("and no paywall is counted", l.viewed("coach") === 0);
+      await l.end("no offer, none left");
+    }
+
+    console.log("Free: Today and the card");
     {
       const o = await open(browser, "#/today", { pro: free() });
-      check("the teaser and the score are on Today", (await o.page.$("#pro-teaser")) !== null && (await o.page.textContent(".conf-teaser")).includes("74 of 100"));
-      check("the session and its link are still there", (await o.page.$(`a[href*="#/session/${DAY}"]`)) !== null);
+      const teaser = await o.page.textContent("#pro-teaser");
+      check("the teaser names both prices and no plan changes", teaser.includes("£4.99 a month or £49 a year") && !/plan change/i.test(teaser), teaser);
+      check("the score is on Today", (await o.page.textContent(".conf-teaser")).includes("74 of 100"));
       await o.page.click('[data-teaser="open"]');
       const said = await sheetText(o.page);
-      check("the card: what it opens, what stays free, the terms", said.includes("Goal confidence in full") && said.includes("your watch follows")
-        && said.includes("no free-message limit") && said.includes("Daash in ChatGPT and Claude stays free") && said.includes("Renews monthly at £4.99. Cancel any time."), said);
-      const buttons = await o.page.$$eval(".sheet [data-pro-plan]", (a) => a.map((x) => [x.dataset.proPlan, x.getAttribute("href"), x.textContent]));
-      check("one button, monthly, with the person's link", JSON.stringify(buttons) === JSON.stringify([["monthly", LINK, "Get Daash Pro · £4.99/month"]]), JSON.stringify(buttons));
-      check("no yearly and no private line", !said.includes("49/year") && !(await o.page.$(".sheet .pro-note")));
+      check("the card: what Pro adds, what stays free, the terms", said.includes("Coach, up to 30 messages a day") && said.includes("why your score is what it is, and how to close the gap to your goal")
+        && said.includes("Daash in ChatGPT and Claude stays free") && said.includes("Renews until you cancel"), said);
+      check("and never sells changing the plan", !/chang/i.test(said), said);
+      const button = () => o.page.$eval(".sheet [data-pro-plan]", (x) => [x.dataset.proPlan, x.getAttribute("href"), x.textContent.trim()].join(" | "));
+      check("annual is picked, 2 months free", (await o.page.$eval(".sheet .pro-tile input:checked", (i) => i.value)) === "yearly" && said.includes("2 months free")
+        && (await button()) === `yearly | ${YEARLY} | Get Daash Pro · £49 a year`, await button());
+      await o.page.click('.sheet .pro-tile:has-text("Monthly")');
+      check("picking monthly changes the price and the link", (await button()) === `monthly | ${LINK} | Get Daash Pro · £4.99 a month`, await button());
+      await o.page.keyboard.press("ArrowLeft");
+      check("and the arrow keys pick too", (await button()).startsWith("yearly"));
+      await o.page.click('.sheet .pro-tile:has-text("Monthly")');
       check("counted as opened from Today", o.viewed("today") === 1);
       await o.page.evaluate(() => document.querySelector(".sheet [data-pro-plan]").addEventListener("click", (e) => e.preventDefault()));
       await o.page.click(".sheet [data-pro-plan]");
       await o.page.waitForTimeout(100);
-      check("the checkout tap says plan and feature", o.seen.events.some((e) => e.name === "pro_checkout_started" && e.properties.plan === "monthly" && e.properties.feature === "today"));
+      check("the checkout tap says the plan picked and where", o.seen.events.some((e) => e.name === "pro_checkout_started" && e.properties.plan === "monthly" && e.properties.feature === "today"));
       await closeSheet(o.page);
-      for (const [what, sel] of [["Move", '[data-act="move"]'], ["Not feeling 100%", "[data-not100]"]]) {
-        await o.page.click(sel);
-        check(`${what} asks first`, (await sheetText(o.page)).startsWith("DAASH PRO") && !(await o.page.$(".days-grid, #n100")));
-        await closeSheet(o.page);
-      }
-      check("each counted as plan_edit, and nothing was sent", o.viewed("plan_edit") === 2 && !o.seen.posts.length, JSON.stringify(o.seen.posts));
+      await o.page.click('[data-act="move"]');
+      check("Move opens the days", (await o.page.$(".days-grid")) !== null);
+      await o.page.click("#sheet-cancel");
       await o.page.click('[data-teaser="close"]');
       await o.page.waitForTimeout(150);
       check("closing the teaser hides it and tells the server", !(await o.page.$("#pro-teaser")) && o.seen.posts.includes("pro/teaser"));
       await o.end("Today");
     }
 
-    console.log("in the pilot, free: Goal confidence");
-    {
-      const o = await open(browser, "#/confidence?from=today", { pro: free({ source: "password", note: NOTE }) });
-      const text = await o.page.textContent("#screen");
-      check("the score, band and headline show", text.includes("74") && text.includes("Building") && text.includes(LOCKED.headline));
-      check("what's behind it is named and not shown", text.includes("Race pace") && text.includes("Estimated finish time") && !text.includes("Next step") && !text.includes("undefined"));
-      check("the card is under it, with this account's private line", (await o.page.textContent(".pro-card")).includes(NOTE));
-      check("counted once", o.viewed("confidence") === 1, o.viewed("confidence"));
-      check("back goes to Today", (await o.page.getAttribute("a.back", "href")) === "#/today");
-      await o.end("Goal confidence");
-    }
-
-    console.log("in the pilot, free: the rebuilt Goal confidence");
-    {
-      const o = await open(browser, "#/confidence?from=progress", { pro: free(), locked: LOCKED_NEW });
-      const text = await o.page.textContent("#screen");
-      check("where they are and their goal show", text.includes(LOCKED_NEW.band_said) && text.includes(LOCKED_NEW.goal.said) && text.includes(LOCKED_NEW.headline));
-      check("what's behind it is named and not shown", text.includes("Estimated finish time") && text.includes("What would help most")
-        && !text.includes("Estimate now") && !(await o.page.$("#conf-feel, #conf-change, .conf-trend, .conf-actions")) && !text.includes("undefined"), text);
-      check("the card is under it, counted once", (await o.page.$(".pro-card [data-pro-plan]")) !== null && o.viewed("confidence") === 1, o.viewed("confidence"));
-      check("the goal can still be changed", (await o.page.$("#conf-target")) !== null);
-      await o.page.click("#conf-target");
-      await o.page.fill("#conf-time", "3:25");
-      await o.page.click("#conf-form button[type=submit]");
-      await o.page.waitForSelector("#conf-form", { state: "detached" });
-      check("and the screen stays locked after it", (await o.page.$(".conf-locked")) !== null && o.viewed("confidence") === 1);
-      check("back goes to Progress", (await o.page.getAttribute("a.back", "href")) === "#/progress");
-      await o.end("the rebuilt Goal confidence");
-    }
-
-    console.log("in the pilot, free: Progress");
-    for (const [which, locked] of [["the old answer", LOCKED], ["the rebuilt one", LOCKED_NEW]]) {
-      const o = await open(browser, "#/progress", { pro: free(), locked });
-      await o.page.waitForSelector("#pg-goal");
-      const said = await o.page.textContent("#pg-goal");
-      check(`${which}: the score, and where the finish time is`, said.includes(locked.score_said) && said.includes("part of Daash Pro") && !said.includes("Estimate now") && !said.includes("undefined"), said);
-      check(`${which}: reading it there isn't opening the lock`, o.viewed("confidence") === 0);
-      await o.end(`Progress, ${which}`);
-    }
-
-    console.log("in the pilot, free: Plan");
+    console.log("Free: changing the plan is free");
     {
       const o = await open(browser, "#/plan", { pro: free() });
-      check("the week reads, with the score", (await o.page.$$(".plan-row")).length >= 7 && (await o.page.$(".conf-teaser")) !== null);
-      check("and no longer says to hold a row", !(await o.page.textContent("#screen")).includes("Hold a"));
-      const row = await o.page.locator(".plan-row[data-movable]").first().boundingBox();
-      await o.page.mouse.move(row.x + 60, row.y + 20);
-      await o.page.mouse.down();
-      await o.page.waitForTimeout(700);
-      await o.page.mouse.up();
-      await o.page.waitForTimeout(200);
-      check("holding one asks first, and the card stays when the finger lifts", (await sheetText(o.page)).includes("Change your plan here") && o.page.url().endsWith("#/plan"));
-      await closeSheet(o.page);
+      const text = await o.page.textContent("#screen");
+      check("the week says to hold a row, and nothing of Pro", text.includes("Hold a") && !text.includes("Daash Pro"));
       await o.go("#/plan/block");
-      check("the block is there to read, and says it is read-only", (await o.page.$(".bars")) !== null && (await o.page.textContent(".pro-line")).includes("read-only"));
-      await o.page.click(".plan-manage a.pill");
-      await o.page.waitForTimeout(150);
-      check("Change this plan asks first", (await sheetText(o.page)).includes("Change your plan here") && o.page.url().endsWith("#/plan/block"));
-      await closeSheet(o.page);
-      check("Remove this plan is still theirs", (await o.page.$("[data-remove-plan]")) !== null);
+      check("the block isn't read-only", !(await o.page.textContent("#screen")).includes("read-only"));
       await o.go("#/build?replace=1&from=coach");
-      check("and so does the builder's own address", (await sheetText(o.page)).includes("Change your plan here") && o.page.url().endsWith("#/plan/block"), o.page.url());
-      await closeSheet(o.page);
-      await o.page.click("[data-new-workout]");
-      await o.page.click('[data-st="run"]');
-      await o.page.waitForTimeout(150);
-      check("New workout is free: a run to build", (await o.page.$("#wb-send")) !== null);
-      await o.go("#/today");
-      await o.go("#/plan");
-      await o.page.click("[data-new-workout]");
-      await o.page.click('[data-st="log"]');
-      await o.page.waitForTimeout(300);
-      check("and strength to log", o.page.url().includes("#/strength") && !(await o.page.$(".pro-card, .sheet [data-pro-plan]")));
+      check("Change this plan opens the builder", o.page.url().includes("#/build") && !(await o.page.$(".pro-card")));
       await o.end("Plan");
+      const w = await open(browser, "#/today", { pro: free(), wide: true });
+      await w.page.locator('.cal-chip[draggable="true"]').first().dragTo(w.page.locator(".cal-day:not([data-past])").last());
+      await w.page.waitForTimeout(200);
+      check("dragging a session on a computer moves it", w.seen.posts.some((p) => p.endsWith("/move")) && !(await w.page.$(".pro-card")), JSON.stringify(w.seen.posts));
+      await w.end("computer");
     }
 
-    console.log("a session opened before the page knows");
-    {
-      const o = await open(browser, `#/session/${DAY}`, { server: { [`session/${DAY}/move`]: { status: 402, json: { error: "Part of Daash Pro.", code: "pro_required", feature: "plan_edit", pro: free() } } } });
-      await o.page.click('[data-act="move"]');
-      await o.page.click(".days-grid [data-to]");
-      await o.page.waitForTimeout(300);
-      check("the server's refusal opens the card, with no error beside it", (await sheetText(o.page)).includes("Change your plan here")
-        && await o.page.$eval("#toast", (t) => t.hidden));
-      await o.end("session");
+    console.log("Free: Goal confidence");
+    for (const [which, locked] of [["the old answer", LOCKED], ["the rebuilt one", LOCKED_NEW]]) {
+      const o = await open(browser, "#/confidence?from=progress", { pro: free(), locked });
+      const text = await o.page.textContent("#screen");
+      check(`${which}: the score and the finish time show`, text.includes(locked.score_said) && text.includes(locked.estimate.said) && text.includes(locked.headline) && !text.includes("undefined"), text);
+      check(`${which}: what Pro adds is named and not shown`, text.includes("Your gap to your goal") && text.includes("What would help most")
+        && !(await o.page.$("#conf-change, .conf-trend, .conf-actions")) && !text.includes("Next step"));
+      check(`${which}: the card is under it, counted once`, (await o.page.$(".pro-card [data-pro-plan]")) !== null && o.viewed("confidence") === 1, o.viewed("confidence"));
+      check("back goes to Progress", (await o.page.getAttribute("a.back", "href")) === "#/progress");
+      if (locked === LOCKED_NEW) {
+        await o.page.click("#conf-target");
+        await o.page.fill("#conf-time", "3:25");
+        await o.page.click("#conf-form button[type=submit]");
+        await o.page.waitForSelector("#conf-form", { state: "detached" });
+        check("a new goal keeps the split", (await o.page.$(".conf-locked")) !== null && o.viewed("confidence") === 1);
+      }
+      await o.go("#/progress");
+      await o.page.waitForSelector("#pg-goal");
+      const said = await o.page.textContent("#pg-goal");
+      check(`${which}: Progress has both too, and says where the rest is`, said.includes(locked.estimate.said) && said.includes("part of Daash Pro") && !said.includes("undefined"), said);
+      await o.end(`Goal confidence, ${which}`);
     }
 
-    console.log("in the pilot: Coach");
+    console.log("Coach");
     {
-      const o = await open(browser, "#/coach", { pro: free({ left: 2 }) });
-      check("the count shows from the first message", (await o.page.textContent("#chat-left")) === "2 free Coach messages left");
+      const o = await open(browser, "#/coach", { pro: free() });
+      check("Free: the count and See Pro", (await o.page.textContent("#chat-left")) === "2 of 3 free Coach messages left todaySee Pro");
       check("and no card yet", !(await o.page.$(".pro-card")));
+      await o.page.click("#chat-left a");
+      await o.page.waitForSelector("#membership");
+      check("See Pro goes to Membership on You", o.page.url().endsWith("#/you"));
       await o.end("Coach, two left");
       const l = await open(browser, "#/coach", { pro: spent() });
-      check("used up: the card is there on opening", (await l.page.textContent(".pro-card")).includes("You've used your 3 free Coach messages"));
-      check("every earlier message still reads", (await l.page.$$(".msg")).length === TALK.length);
-      check("Coach is first among what it opens, and it is counted once", (await l.page.textContent(".pro-benefits li")).startsWith("Coach chat") && l.viewed("coach") === 1);
-      await l.end("Coach, used up");
+      const card = await l.page.textContent(".pro-card");
+      check("none left: the card is there on opening", card.includes("Keep the conversation going") && card.includes("You've used today's 3 free Coach messages. They reset tomorrow.")
+        && card.includes("Your chat stays here, and Daash in ChatGPT and Claude stays free."), card);
+      check("every earlier message still reads, and it is counted once", (await l.page.$$(".msg")).length === TALK.length && l.viewed("coach") === 1);
+      await l.end("Coach, none left");
+      const p = await open(browser, "#/coach", { pro: paid() });
+      check("Pro: the badge, no count and no thank-you", (await p.page.textContent(".pro-badge")) === "PRO" && await p.page.$eval("#chat-left", (e) => e.hidden) && !(await p.page.$(".pro-thanks")));
+      await p.end("Coach, Pro");
+      for (const [used, line] of [[24, ""], [25, "25 of 30 messages used today"], [28, "28 of 30 messages used today"]]) {
+        const n = await open(browser, "#/coach", { pro: paid(), allowance: { cap: 30, used, left: 30 - used, free: false } });
+        check(`Pro, ${used} used: ${line || "nothing said"}`, (await n.page.$eval("#chat-left", (e) => (e.hidden ? "" : e.textContent))) === line);
+        await n.page.context().close();
+      }
+      const t = await open(browser, "?pro=success#/coach", { pro: paid() });
+      const thanks = await t.page.textContent(".pro-thanks");
+      check("just paid: what is now open, and where to cancel", thanks.includes("You're on Daash Pro") && thanks.includes("Up to 30 messages a day") && thanks.includes("Manage or cancel any time on You."), thanks);
+      await t.page.click(".pro-thanks a");
+      await t.page.waitForTimeout(400);
+      check("its Goal confidence row opens it whole, and Back is to Coach", (await t.page.getAttribute("a.back", "href")) === "#/coach" && !(await t.page.$(".conf-locked")));
+      await t.go("#/coach");
+      check("and the thank-you is shown once", !(await t.page.$(".pro-thanks")) && (await t.page.$(".pro-badge")) !== null);
+      await t.end("Coach, just paid");
     }
 
-    console.log("You, subscribers and testers");
+    console.log("You: Membership");
     {
-      const o = await open(browser, "#/you", { pro: free({ source: "suunto", gates: ["coach"] }) });
-      await o.page.click('[data-you="pro"]');
-      const said = await o.page.$$eval(".sheet .pro-benefits li", (li) => li.map((x) => x.textContent));
-      check("an account Pro only gives Coach is only told of Coach", said.length === 1 && said[0].startsWith("Coach"), JSON.stringify(said));
-      check("counted from You", o.viewed("you") === 1);
+      const text = (page) => page.evaluate(() => document.getElementById("membership").innerText);
+      const o = await open(browser, "#/you", { pro: free() });
+      const rows = await o.page.$$eval(".pro-table tbody tr", (t) => t.map((x) => [...x.children].map((c) => c.textContent).join(" | ")));
+      check("Free: the table", JSON.stringify(rows) === JSON.stringify(["Coach messages | 3 a day | 30 a day",
+        "Goal confidence | Score and finish time | Plus the reasons, your gap to goal and how to close it", "Changing your plan | Included | Included", "Workouts to your watch | Included | Included"]), JSON.stringify(rows));
+      check("where they are today, and annual picked", (await text(o.page)).includes("2 of 3 free Coach messages left today") && (await o.page.$eval("#membership .pro-tile input:checked", (i) => i.value)) === "yearly");
+      await o.go("#/today");
+      await o.go("#/you");
+      check("counted once from You, however often it's opened", o.viewed("you") === 1, o.viewed("you"));
       check("no preview controls", !(await o.page.$('[data-you^="preview-"]')));
-      await o.end("You");
-      const p = await open(browser, "#/you", { pro: paid({ plan: "yearly" }) });
-      check("a yearly subscriber: their plan and Manage subscription", (await p.page.textContent(".pro-row")).includes("£49/year") && (await p.page.$("[data-pro-manage]")) !== null);
+      await o.end("You, Free");
+      const s = await open(browser, "#/you", { pro: free({ source: "suunto", gates: ["coach"] }) });
+      check("an account Pro only gives Coach is only told of Coach", (await s.page.$$(".pro-table tbody tr")).length === 1);
+      await s.end("You, Coach only");
+      const p = await open(browser, "#/you", { pro: paid({ plan: "yearly", until: "30 December 2027" }) });
+      const said = await text(p.page);
+      check("Pro: the price, when it renews, and Manage subscription", said.includes("£49 a year · renews 30 December 2027") && said.includes("Change your card or cancel.")
+        && (await p.page.getAttribute("[data-pro-manage]", "href")) === "https://billing.stripe.com/p/login/x" && !(await p.page.$("#membership [data-pro-plan]")), said);
       await p.go("#/confidence?from=you");
-      check("Goal confidence is whole", (await p.page.textContent("#screen")).includes("3:04") && !(await p.page.$(".pro-card")));
-      await p.go("#/today");
-      await p.page.click('[data-act="move"]');
-      check("and Move moves", (await p.page.$(".days-grid")) !== null);
-      await p.end("subscriber");
+      check("Goal confidence is whole", (await p.page.textContent("#screen")).includes("Next step") && !(await p.page.$(".pro-card")));
+      await p.end("You, Pro");
+      const u = await open(browser, "#/you", { pro: paid({ until: null }) });
+      check("no date known: the price alone", (await text(u.page)).includes("£4.99 a month\n") && !(await text(u.page)).includes("renews"), await text(u.page));
+      await u.end("You, no date");
+      const c = await open(browser, "#/you", { pro: paid({ state: "cancelled" }) });
+      const gone = await text(c.page);
+      check("cancelled: until when, and Resubscribe on Stripe's page, where it is only turned back on", gone.includes("Daash Pro until 30 January") && gone.includes("You won't be charged again.")
+        && (await c.page.textContent("[data-pro-manage]")) === "Resubscribe" && gone.includes("£4.99 a month or £49 a year."), gone);
+      await c.end("You, cancelled");
+      const e = await open(browser, "#/you", { pro: paid({ state: "ended" }) });
+      await e.page.click('#membership [data-you="pro"]');
+      check("already stopped at Stripe: Resubscribe opens the two ways to pay", (await e.page.$(".sheet [data-pro-plan]")) !== null);
+      await closeSheet(e.page);
+      await e.end("You, ended");
+      const f = await open(browser, "#/you", { pro: paid({ state: "past_due" }) });
+      const failedPay = await text(f.page);
+      check("payment failed: still active, with the one thing to do", failedPay.includes("still active while we try again") && failedPay.includes("We couldn't take your payment. Update your card to keep Pro.")
+        && (await f.page.textContent("[data-pro-manage]")) === "Update card", failedPay);
+      await f.end("You, payment failed");
       const t = await open(browser, "#/you", { pro: free({ preview: "real", unsellable: "link", links: { monthly: null, yearly: null } }) });
-      check("a tester has the switch", (await t.page.$$('[data-you^="preview-"]')).length === 4);
-      await t.page.click('[data-you="pro"]');
-      check("and is told why there's no checkout button", (await sheetText(t.page)).includes("DAASH_PRO_LINK_MONTHLY") && !(await t.page.$(".sheet [data-pro-plan]")));
-      await closeSheet(t.page);
+      check("a tester has the switch, and is told why there's no checkout button", (await t.page.$$('[data-you^="preview-"]')).length === 9
+        && (await text(t.page)).includes("DAASH_PRO_LINK_MONTHLY") && !(await t.page.$("[data-pro-plan]")));
       await t.page.click('[data-you="preview-pro"]');
       await t.page.waitForTimeout(400);
-      check("switching redraws You in that state", (await t.page.$(".pro-row")) !== null && (await t.page.getAttribute('[data-you="preview-pro"]', "aria-pressed")) === "true");
+      check("switching redraws You in that state", (await text(t.page)).includes("You're on Daash Pro") && (await t.page.getAttribute('[data-you="preview-pro"]', "aria-pressed")) === "true");
+      await t.page.click('[data-you="preview-thanks"]');
+      await t.page.waitForTimeout(500);
+      check("Just paid goes to Coach's thank-you", (await t.page.$(".pro-thanks")) !== null);
       await t.end("tester");
-    }
-
-    console.log("a computer");
-    {
-      const o = await open(browser, "#/today", { pro: free(), wide: true });
-      const from = o.page.locator('.cal-chip[draggable="true"]').first();
-      await from.dragTo(o.page.locator(".cal-day:not([data-past])").last());
-      await o.page.waitForTimeout(200);
-      check("dragging a session asks first and moves nothing", (await sheetText(o.page)).includes("Change your plan here") && !o.seen.posts.some((p) => p.endsWith("/move")));
-      await o.end("computer");
+      const x = await open(browser, "#/you", { pro: { status: "none", preview: "unoffered", unsellable: null } });
+      check("can't get Pro, as a tester: no Membership, and the switch is still there", !(await x.page.$("#membership")) && (await x.page.$$('[data-you^="preview-"]')).length === 9);
+      await x.end("tester, can't get Pro");
     }
 
     if (SHOTS) {
@@ -286,15 +303,19 @@ const closeSheet = async (page) => { await page.click(".sheet [data-close]"); aw
           await o.page.screenshot({ path: path.join(SHOTS, `${name}-${dark ? "dark" : "light"}.png`) });
           await o.page.context().close();
         };
-        await shot("confidence-locked", "#/confidence?from=plan", { pro: free(), locked: LOCKED_NEW }, (o) => o.page.setViewportSize({ width: 390, height: 1240 }));
-        await shot("plan-block-preview", "#/plan/block", { pro: free() });
-        await shot("plan-edit-gate", "#/plan", { pro: free() }, async (o) => {
-          const b = await o.page.locator(".plan-row[data-movable]").first().boundingBox();
-          await o.page.mouse.move(b.x + 60, b.y + 20); await o.page.mouse.down(); await o.page.waitForTimeout(700); await o.page.mouse.up();
-        });
+        const pulled = (sel) => (o) => o.page.evaluate((q) => document.querySelector(q).scrollIntoView({ block: "center" }), sel);
+        await shot("coach-free", "#/coach", { pro: free() });
         await shot("coach-limit", "#/coach", { pro: spent() });
-        await shot("today-teaser", "#/today", { pro: free() }, (o) => o.page.evaluate(() => document.querySelector("#pro-teaser").scrollIntoView({ block: "center" })));
-        await shot("you-row", "#/you", { pro: free() });
+        await shot("coach-limit-no-offer", "#/coach", { allowance: { cap: 3, used: 3, left: 0, free: true } });
+        await shot("coach-pro", "#/coach", { pro: paid() });
+        await shot("coach-pro-near", "#/coach", { pro: paid(), allowance: { cap: 30, used: 28, left: 2, free: false } });
+        await shot("coach-just-paid", "?pro=success#/coach", { pro: paid() });
+        await shot("you-free", "#/you", { pro: free() }, pulled("#membership"));
+        await shot("you-pro", "#/you", { pro: paid() }, pulled("#membership"));
+        await shot("you-cancelled", "#/you", { pro: paid({ state: "cancelled" }) }, pulled("#membership"));
+        await shot("you-payment-failed", "#/you", { pro: paid({ state: "past_due" }) }, pulled("#membership"));
+        await shot("confidence-free", "#/confidence?from=plan", { pro: free(), locked: LOCKED_NEW }, (o) => o.page.setViewportSize({ width: 390, height: 1500 }));
+        await shot("today-teaser", "#/today", { pro: free() }, pulled("#pro-teaser"));
       }
     }
   } finally {
