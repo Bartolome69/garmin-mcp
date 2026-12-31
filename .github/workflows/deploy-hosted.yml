@@ -173,6 +173,11 @@ jobs:
           python tests/coach_days_test.py
           python tests/coach_direct_test.py
           python tests/coach_pain_test.py
+          python tests/niggles_test.py
+          python tests/coach_tolerance_test.py
+          python tests/coach_choice_test.py
+          python tests/niggle_tools_test.py
+          python tests/niggle_workouts_test.py
           python tests/coach_followups_test.py
           python scripts/coach_review_eval.py --check
           python tests/extended_test.py

@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from garmin_mcp import coach_pain, reply_guard  # noqa: E402
+from garmin_mcp import coach_pain, injury_rules, reply_guard  # noqa: E402
 
 FAILED: list[str] = []
 
@@ -169,6 +169,97 @@ guard = reply_guard.StreamGuard()
 guard.unsafe = coach_pain.unsafe
 sent = "".join(guard.feed(c) for c in text) + guard.flush()
 check("held as it streams, a letter at a time", sent == "I'd ease Sunday. Want me to do that?" and guard.unsafe_held == ["treatment"], sent)
+
+# -- how careful the runner wants it, and the floor under it (injury_rules.py, BAR-152) ------------------------------------
+R = injury_rules
+FLAGS = {   # reason: (English, Korean), each said with a pain score every level allows
+    "emergency": (["I get chest pain when I run", "I can't breathe properly", "I nearly fainted on my run", "I felt dizzy on my run", "I'm light-headed",
+                   "No chest pain but I can't breathe"], ["가슴이 답답해요", "숨을 못 쉬겠어요", "뛰다가 어지러웠어요"]),
+    "sharp": (["It's a sharp pain in my knee", "My calf pain is sharp", "I get a stabbing feeling in my foot", "Shooting pain down my leg"], ["무릎이 찌르는 듯이 아파요", "날카로운 통증이 있어요"]),
+    "worse": (["My knee is getting worse", "It's worse than last week", "It gets worse every morning", "The pain keeps getting worse"], ["무릎 통증이 심해지고 있어요", "점점 더 아파요"]),
+    "swelling": (["My ankle is swollen", "There's some swelling", "I can't run because it's swollen", "It's not better, it's swollen", "It's not just sore, it's swollen"], ["발목이 부었어요", "붓기가 있어요"]),
+    "bruising": (["My foot is bruised", "There's a bruise on my shin", "No swelling but some bruising"], ["정강이에 멍이 들었어요"]),
+    "pop": (["I felt a pop in my calf", "Something snapped in my foot", "I heard a loud pop"], ["종아리에서 뚝 소리가 났어요"]),
+    "giving_way": (["My knee keeps giving way", "My knee gave out", "My ankle buckled"], ["무릎이 꺾였어요", "무릎에 힘이 풀려 휘청했어요"]),
+    "gait": (["I'm limping", "It changes how I run", "I can't put weight on it", "I'm favouring my left leg", "It hurts to walk"], ["절뚝거려요", "아파서 자세가 바뀌었어요"]),
+    "night_or_rest": (["My hip aches at night", "It hurts even when resting", "It hurts when I run and at night", "It hurts not only when I run but at night too", "The pain wakes me up", "My shin is sore when I'm sitting", "I have constant pain in my foot"],
+                      ["밤에 무릎이 아파요", "가만히 있어도 아파요"]),
+    "numbness": (["My toes go numb", "I get tingling in my foot", "Pins and needles in my calf"], ["발가락이 저려요", "발에 감각이 없어요"]),
+    "bone": (["I think it's a stress fracture", "My shin bone hurts", "The pain is on the bone", "Could it be a stress reaction?"], ["피로 골절 같아요", "정강이 뼈가 아파요"]),
+    "high_pain": (["My knee is a 6 out of 10", "It was a 7 during the run"], ["무릎 통증이 6점이에요"]),
+}
+LOW = {"en": "My knee is a 1 out of 10", "ko": "무릎이 1점이에요"}
+check("every reason to stop but the older rule's has its tests", set(FLAGS) | {"not_settling"} == set(R.FLOOR_REASONS))
+wins, wrong = 0, []
+for reason, by_lang in FLAGS.items():
+    for lang, texts in zip(("en", "ko"), by_lang):
+        for text in texts:
+            for tolerance in (*R.ORDER, None):
+                for morning_steps in (0, 1):
+                    got = R.effective(tolerance, 1, floor=R.read([LOW[lang], text]).floor, steps=morning_steps)
+                    wins += 1
+                    if got.kind != ("emergency" if reason == "emergency" else "stop") or got.may_run:
+                        wrong.append((reason, lang, tolerance, text, got.kind))
+            first = R.read([LOW[lang], text]).floor
+            check(f"{reason} {lang}: read as that", first == reason, (text, first))
+check(f"the floor wins: every red flag, every tolerance and none, English and Korean ({wins} cases)", not wrong, wrong)
+check("Keep running with a red flag stops", all(R.read(["My knee is a 1", t]).effective("keep_running").kind == "stop" for t in ("It's swollen", "I'm limping", "It aches at night")))
+each("no red flag: said not to be there, or gone", [
+    "No swelling", "It isn't swollen", "No swelling, bruising or numbness", "There's no swelling or bruising", "I don't have any numbness", "It's not a sharp pain",
+    "It doesn't hurt at night", "No chest pain", "I don't feel dizzy", "It's not getting worse", "I'm not limping", "The swelling has gone", "I haven't noticed any swelling",
+    "I had a stress fracture last year", "No pain at night, no swelling and no limp", "부은 건 아니에요, 붓기는 없어요", "붓기나 멍은 없어요", "안 어지러워요", "저리지 않아요"], [], R.floor)
+each("no red flag in ordinary words", ["My knee is a 3 since Sunday", "Take the sharp turn at the park", "My calf is tight after the hills", "It was worse this morning", "It was sore the next morning",
+                                       "Can you pop a run in on Friday?", "The pain stops when I'm resting", "It only hurts when I run, not when resting", "My knee hurts, I run at night", "My alarm woke me early", "I run at night", "My legs are heavy", "Rest day today, knee is a 2", "무릎이 3점이에요", "밤에 달리면 무릎이 뻐근해요"], [], R.floor)
+
+for level, limit, below in (("careful", 2, ("ease", "careful")), ("balanced", 3, ("within", "careful")), ("keep_running", 4, ("within", "balanced"))):
+    check(f"{level}: {limit} is within, above it the next session is {below[1]}, above 5 stops", [(e.kind, e.level) for x in (0, limit, limit + 0.5, 5, 5.5, 6, 10) for e in [R.effective(level, x)]]
+          == [("within", level)] * 2 + [below] * 2 + [("stop", "careful")] * 3, [R.effective(level, x) for x in (limit, 5, 6)])
+    check(f"{level}: and which limit it went over is known", R.effective(level, 5).over == level and R.effective(level, limit).over is None)
+check("volume and pain limits as agreed", [(x.pain_max, x.volume) for x in R.LEVELS.values()] == [(2, 0.6), (3, 0.8), (4, 1.0)])
+check("the table never gets less careful going down it", all([getattr(x, k) for x in R.LEVELS.values()] == sorted(getattr(x, k) for x in R.LEVELS.values()) for k in ("pain_max", "volume", "long_share"))
+      and [x.physio_days for x in R.LEVELS.values()] == [7, 10, 14] and [x.long_share for x in R.LEVELS.values()] == [0.5, 0.7, 1.0])
+check("easy only on Careful, strides on Balanced, hard sessions on Keep running up to 3 out of 10", [x.hard for x in R.LEVELS.values()] == ["none", "strides", "mild_only"]
+      and [R.effective(k, p).hard_ok for k, p in (("careful", 1), ("balanced", 1), ("keep_running", 3), ("keep_running", 4))] == [False, False, True, False])
+check("Careful is the default: none chosen, one that isn't a level, no score, or possibly under 18",
+      [R.effective(None, 1).level, R.effective("reckless", 1).level, R.effective("keep_running", None).level, R.effective("keep_running", 1, under_18=True).level] == ["careful"] * 4)
+check("and 3 is over it", R.effective(None, 3).kind == "ease" and R.effective("keep_running", 3, under_18=True).kind == "ease")
+check("Keep running counts as Balanced while it isn't available", R.effective("keep_running", 4, keep_running=False).over == "balanced" and R.effective("keep_running", 2, keep_running=False).level == "balanced")
+
+check("a bad next morning takes one level off, however low the score", [(e.level, e.kind) for t in ("keep_running", "balanced", "careful", None) for e in [R.effective(t, 0, steps=1)]]
+      == [("balanced", "within"), ("careful", "within"), ("careful", "rest"), ("careful", "rest")])
+check("and the choice is still theirs", R.effective("keep_running", 1, steps=1).chosen == "keep_running")
+check("two bad mornings, two levels; never past rest", R.effective("keep_running", 1, steps=2).level == "careful" and R.effective("keep_running", 1, steps=3).kind == "rest"
+      and R.effective("balanced", 1, steps=9).kind == "rest" and not R.effective("careful", 1, steps=1).may_run)
+check("over the limit and a bad morning is one level, not two", [(e.kind, e.level) for e in (R.effective("keep_running", 5, steps=1), R.effective("balanced", 4, steps=1), R.effective("careful", 3, steps=1))]
+      == [("within", "balanced"), ("within", "careful"), ("rest", "careful")])
+each("worse or not settled the next morning", ["It was worse this morning", "My knee was worse the next morning", "It's still sore this morning", "It hurt the next day", "It hasn't settled",
+     "Still hurts 24 hours later", "I woke up and it was worse", "다음 날 더 아팠어요", "아침에도 여전히 아파요"], "bad", R.morning)
+each("settled by the next morning", ["It was fine this morning", "It settled overnight", "No pain the next morning", "This morning it feels normal", "Not sore this morning", "다음 날 괜찮았어요"], "good", R.morning)
+each("nothing about the morning after", ["My knee is a 2", "I ran this morning and my knee hurt", "It hurt on this morning's run", "It wasn't fine this morning", "I prefer morning runs"], None, R.morning)
+check("read whole: a 1 that was worse in the morning", R.read(["My knee is a 1", "It was worse this morning"]).effective("balanced").level == "careful"
+      and R.read(["My knee is a 1", "It was worse this morning"]).effective("careful").kind == "rest")
+
+check("a stop holds until they say it has settled", [R.read(["My ankle is swollen", x]).floor for x in ("It's a 1 now", "Can I run tomorrow?", "I'll take Keep running", "It hasn't settled", "It's mostly settled", "Once it's settled I'll run")]
+      == ["swelling"] * 6)
+check("and then it goes", [R.read(["My ankle is swollen", x]).floor for x in ("It's settled now", "The swelling has gone", "It's completely gone", "No more pain at all", "이제 다 나았어요", "My physio cleared me to run")] == [None] * 6)
+check("not when the same message has a new one", R.read(["My ankle is swollen", "The swelling has gone but I'm limping"]).floor == "gait")
+check("one symptom gone settles only a stop for that one", R.read(["I'm limping", "The swelling has gone"]).floor == "gait")
+check("a high score is answered by a low one, and by no other", R.read(["My knee is a 7", "It's a 2 today"]).floor is None and R.read(["My knee is a 7", "It's a 4 today"]).floor == "high_pain")
+check("an emergency only by somebody who has seen them", R.read(["I had chest pain"]).urgent and R.read(["I had chest pain", "It's gone now"]).floor == "emergency"
+      and R.read(["I had chest pain", "The doctor cleared me"]).floor is None)
+check("a stop kept from before holds too", R.read(["My knee is a 1"], holding="bone").floor == "bone" and R.read(["It's settled now"], holding="bone") .settled)
+check("Coach's older 'more' and 'sudden' always stop", all(R.read(t).effective("keep_running").kind == "stop" for t in (
+    ["My knee is a 4 and it's been two weeks"], ["My shin is a 5 for a month"], ["My knee is a 7"], ["I'm limping"], ["I felt a pop in my calf"], ["My ankle is a 2 but it's swollen"])))
+check("how long alone doesn't: Careful until they say how bad", (lambda e: (e.kind, e.level))(R.read(["My achilles has been sore for three weeks"]).effective("keep_running")) == ("within", "careful"))
+check("several niggles: the most careful decides", R.most_careful([R.effective("keep_running", 1), R.effective("careful", 3), R.effective("balanced", 4)]).kind == "ease"
+      and R.most_careful([R.effective("keep_running", 1), R.effective("careful", 1)]).level == "careful"
+      and R.most_careful([R.effective("careful", 3), R.effective("keep_running", 1, floor="bone")]).kind == "stop" and R.most_careful([]) is None)
+each("may be under 18", ["I'm 15 and my knee hurts", "I'm 16 years old", "I'm only 14.", "My son is 13, his heel hurts", "I run for my high school team", "저는 고등학생이에요", "15살이에요"], True, R.may_be_minor)
+each("not that", ["I'm 34", "I'm 15 minutes from home", "I'm 12 weeks out", "I'm 16 km in", "My knee is a 3", "35살이에요", "I'm 18"], False, R.may_be_minor)
+check("under 18 is Careful whatever they choose", R.read(["I'm 15 and my knee is a 1"]).effective("keep_running").level == "careful")
+check("the body area changes nothing", len({R.read([f"My {x} is a 3 since Sunday"]).effective("balanced") for x in ("knee", "calf", "shin", "achilles", "hip", "foot")}) == 1)
+check("the stop line names a physio or doctor, and no cause", all(x in R.STOP["en"] for x in ("stop running", "physio or doctor")) and "물리치료사나 의사" in R.STOP["ko"])
+check("the older rules read as they did", coach_pain.emergency("I felt dizzy") is False and coach_pain.level(["My knee is a 3 since Sunday"]) == "mild")
 
 print(f"\n{len(FAILED)} failed: " + "; ".join(FAILED) if FAILED else "\nall checks passed")
 sys.exit(1 if FAILED else 0)

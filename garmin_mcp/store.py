@@ -220,6 +220,28 @@ CREATE TABLE IF NOT EXISTS run_feel (
 );
 """
 
+# One row a niggle (Dec 31, niggles.py): `data_enc` is everything about the runner's health in one encrypted
+# line of JSON (area, start date, pain score, tolerance, step-down, safety stop), so nothing about it can be
+# read or searched here. What stays plain is bookkeeping: which coach note it belongs to (`note_id`), where it
+# was saved from, what was agreed to and when, and the times. Keyed like coach_notes and deleted with the
+# account (forget_chat).
+NIGGLES_SCHEMA = """
+CREATE TABLE IF NOT EXISTS niggles (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    person          TEXT NOT NULL,
+    data_enc        BLOB NOT NULL,
+    note_id         INTEGER,
+    source          TEXT NOT NULL,
+    consent_version TEXT NOT NULL,
+    consent_at      INTEGER NOT NULL,
+    checked_at      INTEGER NOT NULL,
+    created_at      INTEGER NOT NULL,
+    updated_at      INTEGER NOT NULL,
+    resolved_at     INTEGER
+);
+CREATE INDEX IF NOT EXISTS niggles_person ON niggles (person, id);
+"""
+
 # Bart's friends using Daash, named from a chat (garmin_official's friends
 # actions): their PostHog profile is marked friend, so a cohort of them fills
 # itself. Fingerprints only, the way sign-in recognises a returning person,
@@ -898,7 +920,7 @@ def _make_schema(conn: sqlite3.Connection) -> None:
                    RACE_PROMPT_SCHEMA, PUSH_SCHEMA, WATCH_SCHEMA, APP_PUSH_SCHEMA, SUPPORT_SCHEMA, SUPPORTER_SCHEMA, PRO_SCHEMA,
                    PLAN_CHOICE_SCHEMA, EMAIL_SENDS_SCHEMA, USAGE_WEEKS_SCHEMA, WEEKLY_SKIPS_SCHEMA,
                    OAUTH_RETIRED_SCHEMA, CUT_OFF_SCHEMA, PROVIDER_SCHEMA, CHAT_SCHEMA, NATIVE_SCHEMA,
-                   HEARD_SCHEMA, WELCOME_SCHEMA, FEEDBACK_SCHEMA, COACH_NOTES_SCHEMA, RUN_FEEL_SCHEMA,
+                   HEARD_SCHEMA, WELCOME_SCHEMA, FEEDBACK_SCHEMA, COACH_NOTES_SCHEMA, RUN_FEEL_SCHEMA, NIGGLES_SCHEMA,
                    STRENGTH_SCHEMA, CONFIDENCE_SCHEMA, INSTALL_SCHEMA, PLAN_HISTORY_SCHEMA):
         conn.executescript(script)
     for statement in MIGRATIONS:
@@ -4109,6 +4131,7 @@ def forget_chat(*people: str | None) -> None:
         conn.execute(f"DELETE FROM feedback WHERE person IN ({marks})", people_)
         conn.execute(f"DELETE FROM coach_notes WHERE person IN ({marks})", people_)
         conn.execute(f"DELETE FROM run_feel WHERE person IN ({marks})", people_)
+        conn.execute(f"DELETE FROM niggles WHERE person IN ({marks})", people_)
 
 
 # -- how a run felt (Dec 18, run_feel.py) -------------------------------------------
@@ -4178,14 +4201,88 @@ def change_coach_note(person: str, note_id: int, text: str, source: str, kind: s
 
 
 def delete_coach_note(person: str, note_id: int) -> bool:
+    """One line gone. A niggle it was linked to stays, without the link."""
     with _connect() as conn:
+        conn.execute("UPDATE niggles SET note_id = NULL WHERE note_id = ? AND person = ?", (note_id, person))
         return conn.execute("DELETE FROM coach_notes WHERE id = ? AND person = ?", (note_id, person)).rowcount > 0
 
 
 def clear_coach_notes(person: str) -> int:
-    """Every line the person has (the app's Clear memory); how many went."""
+    """Every line the person has (the app's Clear memory); how many went. Their niggles go too: until You lists them
+    (BAR-158) this is the only place to have them forgotten."""
     with _connect() as conn:
+        conn.execute("DELETE FROM niggles WHERE person = ?", (person,))
         return conn.execute("DELETE FROM coach_notes WHERE person = ?", (person,)).rowcount
+
+
+# -- niggles (Dec 31, niggles.py) ----------------------------------------------------
+
+_NIGGLE_SELECT = ("SELECT id, data_enc, note_id, source, consent_version, consent_at, checked_at, created_at, updated_at, "
+                  "resolved_at FROM niggles ")
+_NIGGLE_PLAIN = ("note_id", "source", "consent_version", "consent_at", "checked_at", "resolved_at")
+
+
+def _niggle_row(row: tuple) -> dict[str, Any] | None:
+    raw = _open(row[1])
+    try:
+        data = json.loads(raw) if raw else None
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        return None
+    return {**data, "id": row[0], "note_id": row[2], "source": row[3], "consent_version": row[4], "consent_at": row[5],
+            "checked_at": row[6], "created_at": row[7], "updated_at": row[8], "resolved_at": row[9]}
+
+
+def niggles(person: str, resolved: bool = False) -> list[dict[str, Any]]:
+    """The person's open niggles, oldest first; with `resolved`, the ones that have gone too. One the key can't open is left out."""
+    with _connect() as conn:
+        rows = conn.execute(_NIGGLE_SELECT + "WHERE person = ?" + ("" if resolved else " AND resolved_at IS NULL")
+                            + " ORDER BY id", (person,)).fetchall()
+    return [x for x in map(_niggle_row, rows) if x is not None]
+
+
+def niggle(person: str, niggle_id: int) -> dict[str, Any] | None:
+    """One niggle of this person's, open or not; None for anybody else's."""
+    with _connect() as conn:
+        row = conn.execute(_NIGGLE_SELECT + "WHERE id = ? AND person = ?", (niggle_id, person)).fetchone()
+    return _niggle_row(row) if row else None
+
+
+def add_niggle(person: str, data: dict[str, Any], *, note_id: int | None, source: str, consent_version: str,
+               cap: int, now: float | None = None) -> int | None:
+    """Keep one niggle and return its id, or None when the person has `cap` open already (counted in the same transaction)."""
+    at = int(now if now is not None else time.time())
+    with _connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if conn.execute("SELECT COUNT(*) FROM niggles WHERE person = ? AND resolved_at IS NULL", (person,)).fetchone()[0] >= cap:
+            return None
+        return int(conn.execute(
+            "INSERT INTO niggles (person, data_enc, note_id, source, consent_version, consent_at, checked_at, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (person, _seal(data), note_id, source, consent_version, at, at, at, at)).lastrowid)
+
+
+def change_niggle(person: str, niggle_id: int, data: dict[str, Any], now: float | None = None, **plain: Any) -> bool:
+    """Lay `data` over what is kept for an open niggle, and set any plain columns. Read and written in one transaction, so
+    two changes at once can't undo each other (a pain score from the app, a safety stop from a chat)."""
+    at = int(now if now is not None else time.time())
+    columns = {k: v for k, v in plain.items() if k in _NIGGLE_PLAIN}
+    with _connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(_NIGGLE_SELECT + "WHERE id = ? AND person = ? AND resolved_at IS NULL", (niggle_id, person)).fetchone()
+        kept = _niggle_row(row) if row else None
+        if kept is None:
+            return False
+        held = {k: v for k, v in kept.items() if k not in (*_NIGGLE_PLAIN, "id", "created_at", "updated_at")}
+        sets = "".join(f", {k} = ?" for k in columns)
+        conn.execute(f"UPDATE niggles SET data_enc = ?, updated_at = ?{sets} WHERE id = ? AND person = ?",
+                     (_seal({**held, **data}), at, *columns.values(), niggle_id, person))
+    return True
+
+
+def delete_niggle(person: str, niggle_id: int) -> bool:
+    with _connect() as conn:
+        return conn.execute("DELETE FROM niggles WHERE id = ? AND person = ?", (niggle_id, person)).rowcount > 0
 
 
 # -- the native app (native.py) -------------------------------------------------

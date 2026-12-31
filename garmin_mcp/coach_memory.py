@@ -102,6 +102,24 @@ def about_injury(line: Mapping[str, Any]) -> bool:
     return kind == "injury" or (kind in (None, "", "note") and bool(_INJURY.search(str(line.get("text") or ""))))
 
 
+def injury_line(person: str, area: str, taken: Sequence[int] = ()) -> dict[str, Any] | None:
+    """The runner's own injury line about this place, for a niggle to be linked to rather than said twice (Dec 31): the
+    newest that names it and isn't in `taken`. The side counts when both name one: a left knee isn't the right one's line."""
+    def words(text: str) -> set[str]:
+        return {re.sub(r"(?<=[a-z]{3})(?:es|s)$", "", w) for w in re.findall(r"[a-z]+|[가-힣]+", text.lower())}
+
+    sides = {"left", "right", "왼쪽", "오른쪽"}
+    wanted = words(area)
+    for line in sorted(lines(person), key=lambda x: x["updated_at"], reverse=True):
+        said = words(line["text"])
+        place = wanted - sides
+        # Korean joins a particle to the word ("무릎이"), so a word there may only start with the place.
+        named = place and all(w in said or (re.match(r"[가-힣]", w) and any(x.startswith(w) for x in said)) for w in place)
+        if about_injury(line) and line["id"] not in taken and named and (not wanted & sides or not said & sides or wanted & said & sides):
+            return line
+    return None
+
+
 def needs_check(line: Mapping[str, Any], now: float | None = None) -> bool:
     """An injury line last saved over CHECK_AFTER_DAYS ago: worth asking whether it still holds."""
     return about_injury(line) and (now or time.time()) - (line.get("updated_at") or 0) > CHECK_AFTER_DAYS * 86400
