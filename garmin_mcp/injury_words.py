@@ -5,7 +5,7 @@ Apart from coach_injury.py so the native app's corpus (scripts/domain_fixtures.p
 
 from __future__ import annotations
 
-from . import injury_rules
+from . import coach_choice, injury_rules
 from .injury_rules import LEVELS, ORDER
 
 CAREFUL_LINE = {"en": "I've proposed a lighter week. Tell me how it feels before we plan anything harder. A physio is the person to look at it.",
@@ -36,5 +36,5 @@ def morning_line(level: str, lang: str = "en") -> str:
 
 
 def approved(lang: str = "en") -> list[str]:
-    """Every fixed line above: what the guards must let through (tests, and the native app's corpus)."""
-    return [f(level, lang) for level in ORDER for f in (limit_line, morning_line)] + [CAREFUL_LINE[lang], NEXT_LINE[lang], injury_rules.STOP[lang]]
+    """Every fixed line above, and coach_choice.py's: what the guards must let through (tests, and the native app's corpus)."""
+    return [f(level, lang) for level in ORDER for f in (limit_line, morning_line)] + [CAREFUL_LINE[lang], NEXT_LINE[lang], injury_rules.STOP[lang], *coach_choice.approved(lang)]

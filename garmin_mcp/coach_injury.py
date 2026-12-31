@@ -19,39 +19,19 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from . import coach_pain, injury_rules, niggles
+from . import coach_choice, coach_pain, injury_rules, niggles
 from .injury_rules import FLOOR_PAIN, LEVELS, ORDER, Effective
 from .injury_words import CAREFUL_LINE, NEXT_LINE, approved, limit_line, morning_line, name  # noqa: F401  (Coach's and the tests' too)
 
 # -- what is kept, and what holds for this message ------------------------------------------------------------
 
-_KO_PLACES = {"무릎": "knee", "종아리": "calf", "발목": "ankle", "발바닥": "foot", "발": "foot", "정강이": "shin", "허벅지": "quad", "햄스트링": "hamstring",
-              "허리": "back", "고관절": "hip", "엉덩이": "glute", "아킬레스": "achilles"}
-_WHERE = re.compile(r"\b(?:" + coach_pain._PLACE + r"|back)\b|" + "|".join(_KO_PLACES), re.I)
-_ONE = {"calves": "calf", "feet": "foot", "arches": "arch", "arche": "arch", "sciatic": "sciatica"}
-_SIDE = re.compile(r"\b(left|right)\b|(왼|오른)", re.I)
-
-
-def _places(text: str) -> set[str]:
-    out = set()
-    for m in _WHERE.finditer(coach_pain._plain(text)):
-        word = m.group(0).lower()
-        out.add(_KO_PLACES.get(word) or _ONE.get(word) or (word[:-1] if word.endswith("s") and word != "achilles" else word))
-    return out
-
-
-def _side(text: str) -> str | None:
-    found = {("left" if (m.group(1) or "").lower() == "left" or m.group(2) == "왼" else "right") for m in _SIDE.finditer(text)}
-    return found.pop() if len(found) == 1 else None
-
-
 # Red flags that are about a body by themselves. "Worse", "sharp", "a pop" and "gave way" need a place beside them.
 _ALONE = frozenset(("emergency", "swelling", "bruising", "gait", "night_or_rest", "numbness", "bone"))
-_PLACED = re.compile(r"\b(?:" + coach_pain._PLACE + r")\b|" + "|".join(_KO_PLACES), re.I)
+_PLACED = re.compile(r"\b(?:" + coach_pain._PLACE + r")\b|" + "|".join(coach_choice._KO_PLACES), re.I)
 
 
 def about(message: str) -> bool:
@@ -75,13 +55,23 @@ class State:
     person: str
     records: list[dict[str, Any]]
     keep_running: bool
+    # What they chose in this conversation for a place nothing is kept about (coach_choice.chosen): it holds here and nowhere else.
+    chosen: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def levels(self) -> tuple[str, ...]:
+        return ORDER if self.keep_running else ORDER[:-1]
+
+    def level_here(self, messages: Sequence[str]) -> str | None:
+        where = next((x for x in reversed(messages) if coach_choice.places(x)), None)
+        level = next((v for k, v in self.chosen.items() if where and coach_choice.same(k, where)), None)
+        return level if level in self.levels else None
 
     def about(self, messages: Sequence[str]) -> dict[str, Any] | None:
         """The niggle they are talking about: the last place they named, or the only one there is when they name none."""
         for text in reversed(messages):
-            if places := _places(text):
-                side = _side(text)
-                found = [r for r in self.records if places & _places(r["area"]) and not (side and _side(r["area"]) not in (None, side))]
+            if coach_choice.places(text):
+                found = [r for r in self.records if coach_choice.same(r["area"], text)]
                 return found[0] if len(found) == 1 else None
         return self.records[0] if len(self.records) == 1 else None
 
@@ -95,7 +85,7 @@ class State:
             kept = record or {}
             steps = kept.get("steps", 0) or (1 if said.morning == "bad" else 0)
             pain = said.pain if said.pain is not None else kept.get("pain")
-            found.append(injury_rules.effective(kept.get("tolerance"), pain, urgent=said.urgent, floor=said.floor, steps=steps,
+            found.append(injury_rules.effective(kept.get("tolerance") if record else self.level_here(messages), pain, urgent=said.urgent, floor=said.floor, steps=steps,
                                                 under_18=said.under_18 or bool(kept.get("under_18")), keep_running=self.keep_running))
         return injury_rules.most_careful(found)
 
@@ -159,7 +149,7 @@ def rule(keep_running: bool) -> str:
         f"Three, the level the runner chose for that niggle, which is theirs to choose. {levels} None chosen, or the runner may be under 18: Careful. More pain than their "
         "level allows: today's and tomorrow's runs off, the week's other hard and long runs cut to 30 easy minutes, and they tell you how it feels before anything longer. "
         "Work out the next few changes within that, as a running coach would, and offer them as one change they can say yes to. Never tell them which level to choose, "
-        "and never suggest a less careful one. A change they ask for themselves, within the floor and the next morning, is theirs: propose exactly that. "
+        "and never suggest a less careful one." + coach_choice.RULE + " A change they ask for themselves, within the floor and the next morning, is theirs: propose exactly that. "
         "You may say what their level's limit is, with its number, and what the next morning changes, in one or two short sentences. Never put a limit in other words "
         '("if it feels fine", "as long as it\'s mild"). A test run that went well is no proof that it has healed. Go by what they report, never by what the injury '
         "might be. Never recite all the levels. You can take runs off or change them yourself, on a card: never say you can't from here. Never say it is safe or fine to run, "

@@ -128,8 +128,9 @@ def coach_checks(client, who: str, head: dict) -> None:
     check("flag off: no fixed stop", injury_rules.STOP["en"] not in text, text)
 
     flags()
-    # No level chosen.
-    scripted, cards, text = turn("My knee is a 2 since yesterday", [{"text": "", "tools": [two]}, {"text": "I've proposed a lighter week. See a physio."}])
+    # No level chosen: asked once (tests/coach_choice_test.py), then Careful.
+    turn("My knee is a 2 since yesterday", [{"text": "Got it. See a physio."}])
+    scripted, cards, text = turn("skip that", [{"text": "", "tools": [two]}, {"text": "I've proposed a lighter week. See a physio."}], new=False)
     gone, cut = coach_injury.careful_week(sessions, chat_pilot._today())
     check("no level chosen is Careful", "They are on Careful" in note(scripted) and "Three, the level" in scripted.system, note(scripted))
     check("its card is Daash's own: hard sessions off, the long run shorter", len(cards) == 1 and cards[0]["text"].startswith(f"Make {len(gone) + 2 * len(cut)} changes:")
@@ -212,7 +213,8 @@ def coach_checks(client, who: str, head: dict) -> None:
 
     # A second niggle doesn't borrow the first one's level.
     niggles.create(person, "left knee", 1, None, "keep_running", **YES)
-    scripted, _, _ = turn("My right calf is a 2 since Monday", [{"text": "OK. See a physio."}])
+    turn("My right calf is a 2 since Monday", [{"text": "OK. See a physio."}])
+    scripted, _, _ = turn("whatever you think", [{"text": "OK. See a physio."}], new=False)
     check("another place is Careful until they choose", "They are on Careful" in note(scripted) and store.niggles(person)[0]["pain"] == 1, note(scripted))
     flags(keep=False)
     scripted, _, _ = turn("My left knee is a 2 today", [{"text": "OK. See a physio."}])

@@ -60,8 +60,8 @@ from starlette.responses import Response, StreamingResponse
 
 from . import app as app_routes
 from . import clock
-from . import coach_days, coach_direct, coach_followups, coach_injury, coach_memory, coach_offers, coach_pain, coach_repeats, coach_review, coach_scope, coach_several, coach_topics, coach_week, crews
-from . import exercise_names, injury_rules, pro, reply_guard, run_feel
+from . import coach_choice, coach_days, coach_direct, coach_followups, coach_injury, coach_memory, coach_offers, coach_pain, coach_repeats, coach_review, coach_scope, coach_several, coach_topics, coach_week, crews
+from . import exercise_names, injury_rules, niggles, pro, reply_guard, run_feel
 from . import server as server_mod
 from . import share as share_mod
 from . import store
@@ -2535,6 +2535,7 @@ NEAR_MESSAGES, REPEAT_DAYS = 20, 7
 
 LOOKED_UP = "looked_up"
 LOOKUPS_KEPT = 8
+OFFERED_FOR = "injury_offered"   # on a reply that offered to keep a niggle: the place (coach_choice.py)
 
 
 def _lookup_text(entry: Mapping[str, Any]) -> str:
@@ -2836,6 +2837,10 @@ class Turn:
         self.injury: coach_injury.State | None = None
         self.now: injury_rules.Effective | None = None
         self.lead = ""   # the fixed words a stop opens with, whatever the model writes
+        self.tail = ""   # Daash's own question or offer, under the reply (coach_choice.py), and what it was about, kept with the reply
+        self.tail_args: dict[str, Any] = {}
+        self.level_changed = False   # a kept niggle's level, by this message
+        self.waits = ""   # what their runs wait for: the change comes after they have answered
         self.only_fixed = False   # past the cap or without Pro: a stop is still answered, with the fixed words alone
         self.rested = 0   # runs the app added to a card that takes runs off for pain (_rest_week)
         self.after_emergency = False   # the last reply was its fixed emergency one
@@ -2965,6 +2970,12 @@ class Turn:
         if self.lead:
             # Even when the model failed: the stop is Daash's own, and nothing of the reply is out yet.
             self.answer = f"{self.lead}\n\n{self.answer.strip()}".strip()
+        asked = bool(self.tail) and status == "done" and bool(self.answer.strip())
+        if asked:
+            if offered := self.tail_args.get(coach_choice.OFFER):
+                # A plain yes is a yes to this only when the reply put nothing else to them.
+                offered["yes"] = "?" not in self.answer and not self.proposed_tools
+            self.answer = f"{self.answer.strip()}\n\n{self.tail}"
         self._show()
         latency = int((time.monotonic() - self.started) * 1000)
         total_in = self.input_tokens + self.cache_read + self.cache_write
@@ -2972,6 +2983,8 @@ class Turn:
         kept: dict[str, Any] = {}
         if self.looked_up:
             kept[LOOKED_UP] = self.looked_up[:LOOKUPS_KEPT]
+        if status == "done" and (asked or not self.tail):
+            kept.update(self.tail_args)
         if status == "done" and self.followups:
             # The chips' kinds only (coach_followups.py): drawn again under this reply while it's the latest.
             kept["followups"] = list(self.followups)
@@ -3159,12 +3172,18 @@ class Turn:
             return
         self.words = " ".join([*[str(r.get("content") or "") for r in earlier if r.get("role") == "user"][-1:], self.text])
         self._pain_talk(earlier)
+        if self.injury and not self.only_fixed and (fixed := await self._own_answer(earlier)):
+            # What to keep, and what to forget, is answered in Daash's own words, with no model call.
+            self._put(fixed)
+            self.close("done")
+            await self.emit("done", {"id": self.assistant_id, "status": "done", "usage": self.usage})
+            return
         if self.injury and self.hurts:
             await store.store_async(coach_injury.keep, self.injury, self.text, self._reported(earlier))
             self._pain_talk(earlier)
         if self.now and self.now.kind in ("emergency", "stop") and not self.after_emergency \
                 and (self.only_fixed or coach_injury.stops(self.injury, self.text, self._reported(earlier)) or not self._told_to_stop(earlier)):
-            self.lead = injury_rules.STOP[self.lang]
+            self.lead = f"{self.lead}\n\n{injury_rules.STOP[self.lang]}".strip()
         if self.only_fixed:
             self._put(self.lead or injury_rules.STOP[self.lang])
             self.lead = ""
@@ -3229,6 +3248,9 @@ class Turn:
         said_pain = "unwell_injury" if coach_pain.about(self.text) else self.topic
         sore = said_pain == "unwell_injury" or answers_pain or self.hurts
         self._watch_pain(earlier, system if reviewing or self.weekly else "")
+        if self.injury and self.hurts and not (reviewing or self.weekly or self.handoff):
+            self._ask_level(earlier)
+        self.unshown = self.unshown or bool(self.lead or self.tail)
         await self._drop_outdated(plan)
         if (reviewing or self.weekly) and any(coach_pain.emergency(x) for x in _FELT.findall(system)):
             system += coach_pain.EMERGENCY_NOTE
@@ -3236,6 +3258,8 @@ class Turn:
                                         (coach_pain.advice(self.pain_said, self.own_change) if not self.injury else self._advice(plan))
                                         if self.hurts and not (reviewing or self.weekly) else "",
                                         (self.now,) if self.injury else None)
+        if self.level_changed:
+            said += coach_choice.CHANGED_NOTE
         if not (self.ask or self.starter or reviewing or self.weekly or self.handoff):
             # What it has said already, so it isn't said again (coach_repeats.py, Dec 23). A review has its own shape.
             # The last few only: a figure or a line from three weeks ago is worth saying again.
@@ -3417,7 +3441,8 @@ class Turn:
             # Counts by kind only: how often it still repeats itself before the rule steps in.
             _track("coach_repeat_cut", {**self.trimmer.cut, "remark": self.trimmer.remark})
         self._count_ungrounded()
-        self._choose_followups(status)
+        if not self.tail:   # chips under a question of Daash's own would answer something else
+            self._choose_followups(status)
         self.close(status)
         await self.emit("done", {"id": self.assistant_id, "status": status, "usage": self.usage,
                                  **(await self._done_extras(status))})
@@ -3463,6 +3488,7 @@ class Turn:
     def _judge(self, reported: list[str], near: list[dict[str, Any]]) -> None:
         """What holds with their own tolerance (coach_injury.py), laid over what _pain_talk found. A stop that is kept holds in every
         conversation; a stop or a bad morning comes before a change they ask for."""
+        self.injury.chosen = coach_choice.chosen(near, self.text)
         self.now = now = self.injury.judge(reported)
         if now is None:
             return
@@ -3481,8 +3507,106 @@ class Turn:
                    and any(x in str(r.get("content") or "") for x in injury_rules.STOP.values()) for r in earlier)
 
     def _advice(self, plan: Any) -> str:
+        if self.waits:
+            return coach_choice.WAIT.format(what=f": {self.waits}")
         ahead = coach_pain.coming(coach_offers.sessions(plan), _today())
-        return coach_injury.advice(self.now, self.pain_said, self.own_change, ahead[0] if ahead else None)
+        said = coach_injury.advice(self.now, self.pain_said, self.own_change, ahead[0] if ahead else None)
+        return said + (coach_choice.ALSO if self.tail and said else "")
+
+    async def _own_answer(self, earlier: list[dict[str, Any]]) -> str:
+        """The whole reply to "save", "no" and "forget my left knee" (coach_choice.py), or "". A new level for a niggle that is kept is
+        saved here too, and said above the reply. Nothing is kept without "save" to the offer that says what is."""
+        state, lang = self.injury, self.lang
+        near = [r for r in earlier if (r.get("created_at") or 0) >= time.time() - ANSWER_WITHIN]
+        last = coach_choice.last_reply(near) or {}
+        made = [(r, r["args"][coach_choice.OFFER]) for r in near if isinstance(r.get("args"), Mapping) and r["args"].get(coach_choice.OFFER)]
+        if made:
+            row, offer = made[-1]
+            said = coach_choice.answer(self.text, offer, row is last)
+            if said == "no":
+                return coach_choice.FIXED["no"][lang]
+            if said == "save" and not any(coach_choice.same(r["area"], offer["area"]) for r in state.records):
+                return await store.store_async(self._keep_niggle, offer, earlier)
+        if (where := coach_choice.forgets(self.text)) and state.records:
+            named = [r for r in state.records if coach_choice.same(r["area"], where)]
+            if len(named) == 1:
+                await store.store_async(store.delete_niggle, self.person, named[0]["id"])
+                return coach_choice.forgotten(named[0]["area"], lang)
+        just = bool(isinstance(last.get("args"), Mapping) and last["args"].get(coach_choice.ASKED))
+        level = coach_choice.choice(self.text, just)
+        if level is None:
+            return ""
+        where = coach_choice.answered(near, self.text)
+        if where and not any(coach_choice.same(r["area"], where) for r in state.records):
+            if level not in state.levels:   # asked again, so the next word is the answer
+                self.lead, self.tail_args = coach_choice.FIXED["not_open"][lang], {coach_choice.ASKED: where}
+            return ""
+        if not state.records:
+            return ""
+        record = state.about([self.text]) if coach_choice.places(self.text) else state.about([*self.pain_said, self.text])
+        if record is None:
+            return "" if coach_choice.places(self.text) else coach_choice.which(state.records, level, lang)
+        if level not in state.levels:
+            return coach_choice.FIXED["not_open_kept"][lang]
+        try:
+            await store.store_async(niggles.update, self.person, record["id"], tolerance=level)
+        except niggles.NiggleError:
+            return coach_choice.FIXED["failed"][lang]
+        state.records = await store.store_async(niggles.open_ones, self.person)
+        self._pain_talk(earlier)
+        self.level_changed = True
+        self.lead = coach_choice.changed(record["area"], level, bool(self.now and self.now.kind in ("emergency", "stop")), lang)
+        return ""
+
+    def _keep_niggle(self, offer: Mapping[str, Any], earlier: list[dict[str, Any]]) -> str:
+        """Keep the niggle they said "save" to, as it stands now: a score, a bad morning or a stop told since the offer goes with it."""
+        reported = self._reported(earlier)
+        said = injury_rules.read(reported)
+        level = next((v for k, v in self.injury.chosen.items() if v in self.injury.levels and coach_choice.same(k, offer["area"])), offer["tolerance"])
+        try:
+            made = niggles.create(self.person, offer["area"], offer["pain"] if said.pain is None else said.pain, offer["started_on"], level,
+                                  consent=offer["consent"], source="coach", under_18=said.under_18)
+            niggles.report(self.person, made["id"], said)
+        except niggles.NiggleError as exc:
+            log.info("niggle not kept: %s", exc.code)
+            return coach_choice.FIXED["failed"][self.lang]
+        return coach_choice.saved(made["area"], level, self.lang)
+
+    def _ask_level(self, earlier: list[dict[str, Any]]) -> None:
+        """Daash's own question under this reply (coach_choice.py): since when, then which level, each once for a place; and after a
+        level was chosen, the offer to keep it. Never with a red flag, for somebody who may be under 18, or for a niggle that is kept."""
+        state, now, said = self.injury, self.now, self._reported(earlier)
+        # "Balanced" reports nothing, and is what the offer follows.
+        talk = said or self.pain_said
+        where = coach_choice.area(talk, self.lang)
+        if now is None or not now.may_run or now.kind == "rest" or where is None or injury_rules.read(talk).under_18 \
+                or any(coach_choice.same(r["area"], where) for r in state.records) or len(state.records) >= niggles.MAX_OPEN or coach_pain.asks_test(self.pain_said):
+            return
+        talk = coach_choice.about(talk, where)
+        pain = injury_rules.read(talk).pain
+        if pain is None:
+            return   # the model asks how bad it is
+        at = next((i for i in range(len(earlier) - 1, -1, -1) if coach_choice.asked(earlier[i:i + 1], where, coach_choice.WHEN)), None)
+        after = None if at is None else next((str(r.get("content") or "") for r in earlier[at + 1:] if r.get("role") == "user"), self.text)
+        since = coach_choice.started(talk, _today(), after)
+        if coach_choice.asked(earlier, where):
+            level = state.level_here(talk)
+            if level and not coach_choice.asked(earlier, where, OFFERED_FOR) and not coach_choice.dont_save(self.text):
+                day = since.isoformat() if since else None
+                self.tail = coach_choice.offer(where, pain, day, level, self.lang)
+                self.tail_args = {OFFERED_FOR: where, coach_choice.OFFER: {"area": where, "pain": pain, "started_on": day, "tolerance": level,
+                                                                          "consent": niggles.CONSENT_VERSION, "yes": True}}
+            return
+        if (not said or said[-1] != self.text) and not (at is not None and after == self.text):
+            return   # this message is about something else: it isn't the moment
+        if since is None and not coach_choice.asked(earlier, where, coach_choice.WHEN):
+            self.tail, self.tail_args = coach_choice.when(where, self.lang), {coach_choice.WHEN: where}
+            what = "when it started"
+        else:
+            self.tail, self.tail_args = coach_choice.question(where, state.levels, self.lang), {coach_choice.ASKED: where}
+            what = "how careful they want to be"
+        if not self.own_change and pain <= coach_choice.highest(state.levels):
+            self.waits = what
 
     def _watch_pain(self, earlier: list[dict[str, Any]], reviewed: str) -> None:
         """Check this reply for what can't be said about pain or illness (coach_pain.py): when the message is about it, when one of
@@ -3586,6 +3710,9 @@ class Turn:
             # Over the safety floor, or the next session is to be a rest: no run goes on, whoever asks for it.
             _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "pain"})
             return t["id"], json.dumps({"error": NO_RUN if self.now.kind != "rest" else NO_RUN_NEXT}), True
+        if self.waits and (name in RESTS or _adds_run(name, args)):
+            _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "pain"})
+            return t["id"], json.dumps({"error": coach_choice.NOT_YET.format(what=self.waits)}), True
         if self.hurts and name in RESTS and (not self._offering() or (self.now and not self.now.may_run)):
             week, why = self._rest_week(name, args, plan)
             if why:
