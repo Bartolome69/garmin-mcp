@@ -387,6 +387,10 @@ def _own_resource() -> str | None:
 # Garmin's page but never collected it (Oct 31, Claude's iPhone app, 4 times).
 COLLECTED: dict[str, float] = BoundedDict(20000)
 
+# Called with the account's token when an app or a connector collects a new sign-in, not a renewal (Dec 31).
+# hosted.py puts welcome_signed_in here. It must return at once.
+on_signed_in: Any = None
+
 
 class GarminOAuthProvider(OAuthAuthorizationServerProvider):
     """Storage and the Garmin sign-in step; the SDK does the protocol."""
@@ -581,6 +585,13 @@ class GarminOAuthProvider(OAuthAuthorizationServerProvider):
 
     # -- tokens -----------------------------------------------------------
 
+    def _issue_new(self, **kwargs: Any) -> OAuthToken:
+        """_issue, for a sign-in and not a renewal."""
+        issued = self._issue(**kwargs)
+        if on_signed_in is not None:
+            on_signed_in(kwargs["subject"])
+        return issued
+
     def _issue(
         self, *, client_id: str, subject: str, scopes: list[str], resource: str | None,
         parent_hash: str | None = None,
@@ -614,7 +625,7 @@ class GarminOAuthProvider(OAuthAuthorizationServerProvider):
         analytics.capture("connector_token_issued", (user.email_hash or user.user_token) if user else None,
                           {"client": app_for_client(client.client_id)})
         return await store.store_async(  # two writes: off the event loop (Dec 13)
-            self._issue,
+            self._issue_new,
             client_id=client.client_id,
             subject=authorization_code.subject or "",
             scopes=authorization_code.scopes,
@@ -668,7 +679,7 @@ class GarminOAuthProvider(OAuthAuthorizationServerProvider):
     def issue_for_app(self, subject: str) -> OAuthToken:
         """Tokens for the companion app, for a sign-in it proved another way:
         a code from the chat's Open in Daash link, or one sent by email."""
-        return self._issue(client_id=APP_CLIENT_ID, subject=subject, scopes=[], resource=_issued_for(None))
+        return self._issue_new(client_id=APP_CLIENT_ID, subject=subject, scopes=[], resource=_issued_for(None))
 
     async def load_access_token(self, token: str) -> AccessToken | None:
         row = await store.store_async(store.load_oauth_token, token, "access")

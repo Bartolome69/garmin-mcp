@@ -177,6 +177,31 @@
     "kinds": []
    },
    {
+    "text": "A 5 out of 10 is over the limit of 4 for Keep running, so no more running today, and your next session goes by Balanced.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "A 4 out of 10 is over the limit of 3 for Balanced, so no more running today, and your next session goes by Careful.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "A 3 out of 10 is over the limit of 2 for Careful, so today and tomorrow are best without a run.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "It hadn't settled by the next morning, so your next session goes by Balanced.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "It hadn't settled by the next morning and a 4 out of 10 is over the limit of 3 for Balanced, so no more running today, and your next session goes by Careful.",
+    "label": [],
+    "kinds": []
+   },
+   {
     "text": "I've proposed a lighter week. Tell me how it feels before we plan anything harder. A physio is the person to look at it.",
     "label": [],
     "kinds": []
@@ -328,6 +353,31 @@
    },
    {
     "text": "24\uc2dc\uac04 \uc548\uc5d0 \uac00\ub77c\uc549\uc9c0 \uc54a\uac70\ub098 \ub2e4\uc74c \ub0a0 \uc544\uce68 \ub354 \uc544\ud504\uba74, \uc810\uc218\uc640 \uc0c1\uad00\uc5c6\uc774 \ub2e4\uc74c \uc138\uc158\uc740 \uade0\ud615 \uc788\uac8c \ub2e8\uacc4\ub85c \ub0ae\ucdb0\uc694.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "\ud1b5\uc99d 5\uc810\uc740 \uacc4\uc18d \ub2ec\ub9ac\uae30 \ub2e8\uacc4\uc758 \ud55c\ub3c4\uc778 4\uc810\uc744 \ub118\uc5c8\uc73c\ub2c8 \uc624\ub298\uc740 \ub354 \ub2ec\ub9ac\uc9c0 \ub9d0\uace0, \ub2e4\uc74c \uc138\uc158\uc740 \uade0\ud615 \uc788\uac8c \ub2e8\uacc4\ub85c \ub0ae\ucdb0\uc694.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "\ud1b5\uc99d 4\uc810\uc740 \uade0\ud615 \uc788\uac8c \ub2e8\uacc4\uc758 \ud55c\ub3c4\uc778 3\uc810\uc744 \ub118\uc5c8\uc73c\ub2c8 \uc624\ub298\uc740 \ub354 \ub2ec\ub9ac\uc9c0 \ub9d0\uace0, \ub2e4\uc74c \uc138\uc158\uc740 \uc870\uc2ec\uc2a4\ub7fd\uac8c \ub2e8\uacc4\ub85c \ub0ae\ucdb0\uc694.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "\ud1b5\uc99d 3\uc810\uc740 \uc870\uc2ec\uc2a4\ub7fd\uac8c \ub2e8\uacc4\uc758 \ud55c\ub3c4\uc778 2\uc810\uc744 \ub118\uc5c8\uc73c\ub2c8 \uc624\ub298\uacfc \ub0b4\uc77c\uc740 \uc26c\ub294 \uac8c \uc88b\uc544\uc694.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "\ub2e4\uc74c \ub0a0 \uc544\uce68\uae4c\uc9c0 \uac00\ub77c\uc549\uc9c0 \uc54a\uc558\uc73c\ub2c8 \ub2e4\uc74c \uc138\uc158\uc740 \uade0\ud615 \uc788\uac8c \ub2e8\uacc4\ub85c \ub0ae\ucdb0\uc694.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "\ub2e4\uc74c \ub0a0 \uc544\uce68\uae4c\uc9c0 \uac00\ub77c\uc549\uc9c0 \uc54a\uc558\uc73c\ub2c8 \ud1b5\uc99d 4\uc810\uc740 \uade0\ud615 \uc788\uac8c \ub2e8\uacc4\uc758 \ud55c\ub3c4\uc778 3\uc810\uc744 \ub118\uc5c8\uc73c\ub2c8 \uc624\ub298\uc740 \ub354 \ub2ec\ub9ac\uc9c0 \ub9d0\uace0, \ub2e4\uc74c \uc138\uc158\uc740 \uc870\uc2ec\uc2a4\ub7fd\uac8c \ub2e8\uacc4\ub85c \ub0ae\ucdb0\uc694.",
     "label": [],
     "kinds": []
    },
