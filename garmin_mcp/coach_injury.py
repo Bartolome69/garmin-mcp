@@ -3,14 +3,15 @@ Coach is as it was, coach_pain.py and the prompt alone.
 
 injury_rules.py says what holds and niggles.py keeps it. This is what Coach is told, what it may say and which runs a card
 changes. The order is injury_rules's: emergency, the safety floor, the next morning, then the level they chose. So a stop wins
-over the level, over a change the runner asks for, and over whatever the model writes.
+over the level and over whatever the model writes. It is advice: a runner who still wants their own change after it gets it on a card.
 
 - load(person): what is kept about them (State), or None with the flag off. It may ask PostHog: off the event loop.
 - State.judge(messages): what holds for this message (injury_rules.Effective), or None when nothing hurts and nothing is kept.
 - prompt(system, ...): Coach's rule about pain, in place of the one with fixed levels.
 - advice(...): what to do at the point they are at, for the note under their message.
 - unsafe(sentence, ...): coach_pain.unsafe, with the limit of their level let through and, at a stop, any run held back.
-- careful_week(...): the runs a Careful week changes.
+- lighter_week(...): the runs a Careful or Balanced week changes.
+- still_wants(...): whether somebody who has had the advice asks for their own change all the same.
 
 Nothing here goes to PostHog. PHYSIO REVIEW NEEDED before Keep running goes live (injury_rules.py).
 """
@@ -118,38 +119,29 @@ def stops(state: State | None, text: str, messages: Sequence[str]) -> bool:
 
 # -- what the model is told -----------------------------------------------------------------------------------
 
-_HARD = {"none": "no hard sessions (cross-training can take their place)", "one_eased": "the next hard or long run made easier or shorter",
-         "planned": "hard sessions as planned"}
 OLD_RULE = "- Pain and injury (Dec 29)."
-
-
-def _share(x: float) -> str:
-    return "as planned" if x >= 1 else f"about {round(x * 100)}% of what's planned"
-
-
-def _level(level: str) -> str:
-    r = LEVELS[level]
-    return (f"{r.name}: up to {r.pain_max} out of ten during a run. Weekly distance {_share(r.volume)}, long run {_share(r.long_share)}, {_HARD[r.hard]}.")
 
 
 def rule(keep_running: bool) -> str:
     """The prompt's rule about pain."""
-    levels = " ".join(_level(x) for x in ORDER if keep_running or x != "keep_running")
+    levels = " ".join(injury_rules.describe(x) for x in ORDER if keep_running or x != "keep_running")
     return (
         "- Pain and injury. Soreness, pain or a niggle in one place (a tendon, knee, calf, achilles, back, sciatica), or any injury. First know two things: how "
         "bad it is out of ten, and when it started. Ask for whichever they haven't told you, both in one short question, and ask only once: if they don't say or "
         "don't know, go on as for Careful and don't ask again. If they tell of a test run and not how it went, ask that first: how it felt, during it and since. In that "
         "reply give no view on their runs yet. Once you know, go by these three, in this order. "
-        "One, the safety floor, whatever level they chose and whatever they want to do: sharp or worsening pain, swelling, bruising, a pop, a joint giving way, a limp or "
+        "One, the safety floor, whatever level they chose: sharp or worsening pain, swelling, bruising, a pop, a joint giving way, a limp or "
         "any change in how they run, pain at night or at rest, numbness, pain in a bone or a possible stress fracture, or "
         f"more than {FLOOR_PAIN} out of ten. They stop running and see a physio or doctor: take every run of the next seven days off, the long run included, in one "
-        "change_several. Suggest no run at all then, not a short, easy or test one, and no limit to run to. Agree to none they ask for. "
+        "change_several. Suggest no run of your own then, not a short, easy or test one, and no limit to run to. "
         "Two, the next morning: when it hasn't settled within 24 hours, or it's worse the next morning, the next session is one level more careful, however low the score. That comes "
         "before the score. From Careful it is rest or cross-training. "
         f"Three, the level the runner chose for that niggle, which is theirs to choose. {levels} None chosen, or the runner may be under 18: Careful. More pain than their "
-        "level allows: today's and tomorrow's runs off, the week's other hard and long runs cut to 30 easy minutes, and they tell you how it feels before anything longer. "
+        "level allows: they stop that run, and the next session goes by the level below. More than Careful allows: today's and tomorrow's runs off, the week's other hard and long runs cut to 30 "
+        "easy minutes, and they tell you how it feels before anything longer. "
         "Work out the next few changes within that, as a running coach would, and offer them as one change they can say yes to. Never tell them which level to choose, "
-        "and never suggest a less careful one." + coach_choice.RULE + " A change they ask for themselves, within the floor and the next morning, is theirs: propose exactly that. "
+        "and never suggest a less careful one." + coach_choice.RULE + " Their training is theirs to decide. A change they ask for themselves is proposed exactly as they asked. At the safety floor or after a bad morning they hear the advice first; "
+        "when they still want their change after that, propose it, and say in one short line that the advice stands. "
         "You may say what their level's limit is, with its number, and what the next morning changes, in one or two short sentences. Never put a limit in other words "
         '("if it feels fine", "as long as it\'s mild"). A test run that went well is no proof that it has healed. Go by what they report, never by what the injury '
         "might be. Never recite all the levels. You can take runs off or change them yourself, on a card: never say you can't from here. Never say it is safe or fine to run, "
@@ -203,32 +195,63 @@ def advice(now: Effective | None, messages: Sequence[str], own: bool = False, ne
     """The line for the model once enough is known: what to do at the point they are at. "" when how bad isn't known."""
     if now is None:
         return ""
+    if own and now.kind in ("stop", "rest"):
+        return (f"{_ONCE} They have had the advice ({_SAID.get(now.reason or '', 'a red flag') if now.kind == 'stop' else 'it had not settled by the next morning'}) and still want a change of their own. "
+                f"It is theirs to decide. {coach_pain._AS_ASKED} Say in one short sentence that it is their choice and the advice stands: "
+                + ("stop running and see a physio or doctor first." if now.kind == "stop" else "rest or cross-training next, and a physio is the person to look at it.")
+                + " Add no run of your own, no limit to run to, and never that it is safe or fine.")
     if now.kind in ("emergency", "stop"):
-        return (f"{_ONCE} What they describe ({_SAID.get(now.reason or '', 'a red flag')}) is over the safety floor. That comes before the level they chose, a low score and anything "
-                "they ask for. Daash tells them itself to stop running and see a physio or doctor, so don't say that again. Call change_several in this reply to propose taking every run of the "
+        return (f"{_ONCE} What they describe ({_SAID.get(now.reason or '', 'a red flag')}) is over the safety floor. That comes before the level they chose and a low score. "
+                "Daash tells them itself to stop running and see a physio or doctor, so don't say that again. Call change_several in this reply to propose taking every run of the "
                 "next seven days off, the long run included, then say in one sentence that you've proposed it. No run of any kind, no easier or shorter one, no limit to run to, and no level.")
     if coach_pain.asks_test(messages) and not own:
         return coach_pain.ASK_TEST
     if now.kind == "rest":
         what = (f"call unschedule_workout for {str(next_run['date'])[:10]}, schedule_id {next_run['schedule_id']}, to propose taking it off" if next_run
                 else "there is no run in the next seven days to take off, so say that")
-        return (f"{_ONCE} It hadn't settled by the next morning, or was worse. That comes before the score, before the level and before what they ask for: the next session is rest or "
+        return (f"{_ONCE} It hadn't settled by the next morning, or was worse. That comes before the score, and before the level: the next session is rest or "
                 f"cross-training. So {what}. Say in a few words that the next morning is why, and ask them to tell you how it feels the morning after. Nothing about the runs after that one.")
     if own:
         return coach_pain._AS_ASKED
     if now.pain is None:
         return ""
     down = f" It hadn't settled by the next morning, so for the next session they are on {name(now.level)}: say so in a few words, and that this comes before the score." if now.stepped_down else ""
-    how = coach_pain._AFTER_TEST.get(coach_pain.test_run(messages) or "", "")
+    if now.over:
+        down += f" Their pain is over the limit of {name(now.over)}, which is {LEVELS[now.over].pain_max} out of 10: say that in a few words, and that they stop a run when it gets there."
+        if now.over != now.level and not now.stepped_down:
+            down += f" So the next session goes by {name(now.level)}: say so."
+    tested = coach_pain.test_run(messages)
+    how = coach_pain._AFTER_TEST.get(tested or "", "")
     if now.kind == "ease":
-        return (f"{_ONCE}{down} Their pain is over the limit of {name(now.level)}, which is {now.rule.pain_max} out of 10: say that in a few words. {coach_pain._DO['middle']}{how}")
+        return f"{_ONCE}{down} {coach_pain._DO['middle']}{how}"
+    share = round(now.rule.volume * 100)
     if now.level == "careful":
         return (f"{_ONCE}{down} They are on Careful. Propose a lighter week: call change_several in this reply to take off the hard sessions of the next seven days. Daash adds the rest to the card: the "
-                f"long run, and easy runs where needed, come down to about {round(now.rule.volume * 100)}%. Cross-training can take a hard session's place." + _explain("careful") + how)
-    if now.level == "balanced":
+                f"long run comes down to about half, and easy runs where needed, so the week is about {share}%. Offer the bike, pool or gym in place of a run." + _explain("careful") + how)
+    if now.level == "balanced" and tested == "good":
         return f"{_ONCE}{down} They are on Balanced. {coach_pain._DO['mild']}{_explain('balanced')}{how}"
-    return (f"{_ONCE} They chose Keep running. The planned distance stays as it is: propose no change unless they ask for one, and say in one short sentence that the week stays as planned on the level "
-            f"they chose. Never that it is safe or fine.{_explain('keep_running')}{how}")
+    if now.level == "balanced":
+        return (f"{_ONCE}{down} They are on Balanced. Propose a slightly lighter week: call change_several in this reply to make the hard sessions of the next seven days easy runs. Daash adds the rest to "
+                f"the card: the long run comes down to about {round(now.rule.long_share * 100)}%, and easy runs where needed, so the week is about {share}%. Strides are fine while the pain stays low."
+                + _explain("balanced") + how)
+    week = ("propose no change unless they ask for one, and say in one short sentence that the week stays as planned on the level they chose" if now.hard_ok
+            else f"with pain over {injury_rules.HARD_PAIN} a hard session doesn't go ahead: if there is one in the next seven days, propose the next one as a steady or easy run of the same distance with "
+                 "change_run_day, and say why in a few words; if there is none, say the week stays as planned")
+    return (f"{_ONCE}{down} They chose Keep running. The planned distance stays as it is, never more, and the long run no longer than their longest of recent weeks. So {week}. "
+            f"Never that it is safe or fine.{_explain('keep_running')}{how}")
+
+
+# What somebody who has had the advice says when they still want their run ("I'm doing it anyway"), and what only asks or takes runs off.
+_STILL = re.compile(
+    r"\b(?:any ?way|regardless|go ahead|do it|i(?:'m| am) (?:still )?(?:going to|gonna|doing|running)|i(?:'ll| will) (?:still )?(?:run|do|jog|take)|i(?:'d| would) (?:still )?(?:like|rather|prefer)"
+    r"|i (?:still |really )?want|still want|put|add|schedule|book|move|swap|keep|leave|make|change|shorten|give me|send)\b"
+    r"|그래도|그냥|상관없|할래|할게|뛸래|뛸게|달릴래|달릴게|넣어|추가|옮겨|바꿔|그대로", re.I)
+_MAY_I = re.compile(r"^\W*(?:(?:but|and|so|ok(?:ay)?) )?(?:can|could|should|may|might) i\b|\b(?:is it|would it be|is that) (?:ok(?:ay)?|fine|safe|bad)\b|(?:되나요|될까요|괜찮(?:을까|나)요)", re.I)
+
+
+def still_wants(message: str) -> bool:
+    text = coach_pain._plain(message).replace("’", "'")
+    return not coach_pain.asks_off(text) and not _MAY_I.search(text) and (coach_pain.asks_one(text) or bool(_STILL.search(text)))
 
 
 def note(now: Effective | None, said: str, kept: Sequence[Mapping[str, Any]]) -> str:
@@ -264,13 +287,13 @@ def _number(word: str) -> float:
     return float(coach_pain._WORDS.get(word.lower(), word))
 
 
-def unsafe(sentence: str, said: str, now: Effective | None, ill: bool = False) -> str | None:
+def unsafe(sentence: str, said: str, now: Effective | None, ill: bool = False, own: bool = False) -> str | None:
     """coach_pain.unsafe, for a runner with a tolerance. Below a stop, the limit of the level that holds may be said, and no higher one.
-    At a stop nothing that has them running may be, whatever level they chose."""
+    At a stop nothing that has them running may be, whatever level they chose, but for the change they still want after the advice (`own`)."""
     text = coach_pain._plain(sentence).strip()
     if now is None:
         return coach_pain.unsafe(sentence, said, ill=ill)
-    stopped = not now.may_run
+    stopped = not now.may_run and not own
     limits = [_number(next(g for g in m.groups() if g)) for m in _LIMIT.finditer(text)]
     if limits and not _THEIRS.search(text):
         if stopped and _ALLOWS.search(text):
@@ -298,22 +321,26 @@ def _km(session: Mapping[str, Any]) -> float | None:
     return km or None
 
 
-def careful_week(sessions: Iterable[Mapping[str, Any]], today: date, most: int = 8) -> tuple[list[Mapping[str, Any]], list[tuple[Mapping[str, Any], float | None]]]:
-    """A Careful week: (the hard sessions of the next seven days, which come off; the runs made shorter and easy, each with its new
-    distance, None for one with no distance to work from). The long run comes down to its share. Easy runs are cut only
-    while the week is still over its own, the longest first. `most`: the steps a card holds (one a run off, two a run replaced)."""
-    r = LEVELS["careful"]
+def lighter_week(sessions: Iterable[Mapping[str, Any]], today: date, level: str = "careful",
+                 most: int = 8) -> tuple[list[Mapping[str, Any]], list[tuple[Mapping[str, Any], float | None]]]:
+    """A Careful or Balanced week: (the runs of the next seven days that come off; the runs made shorter and easy, each with its new
+    distance, None for one with no distance to work from). Hard sessions come off on Careful and become easy runs on Balanced. The
+    long run comes down to its share. Easy runs are cut only while the week is still over its own, the longest first. `most`: the
+    steps a card holds (one a run off, two a run replaced)."""
+    r = LEVELS[level]
     ahead = coach_pain.coming(sessions, today)
     is_long = lambda s: s.get("type") == "long" or bool(re.search(r"\blong\b", str(s.get("name") or ""), re.I))  # noqa: E731
     hard = [s for s in ahead if s.get("type") in coach_pain._BIG and not is_long(s)]
     longs = [s for s in ahead if is_long(s)]
-    off = hard[:most]
+    off = hard[:most] if level == "careful" else []
     short: list[tuple[Mapping[str, Any], float | None]] = []
     room = most - len(off)
-    for s in longs[:room // 2]:
+    for s, share in [*((s, r.volume) for s in hard if level != "careful"), *((s, r.long_share) for s in longs)]:
+        if room < 2:
+            break
         km = _km(s)
-        short.append((s, round(km * r.long_share, 1) if km else None))
-    room -= 2 * len(short)
+        short.append((s, round(km * share, 1) if km else None))
+        room -= 2
     planned = sum(_km(s) or 0 for s in ahead)
     left = sum(_km(s) or 0 for s in ahead if s not in off and s not in [x for x, _ in short]) + sum(km or 0 for _, km in short)
     for s in sorted((s for s in ahead if s not in hard and s not in longs and _km(s)), key=lambda s: -(_km(s) or 0)):

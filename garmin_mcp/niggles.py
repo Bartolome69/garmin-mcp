@@ -33,7 +33,7 @@ TOLERANCES = injury_rules.ORDER
 FLOOR_REASONS = injury_rules.FLOOR_REASONS
 SOURCES = ("coach", "assistant", "app")
 # The wording the runner agrees to before anything is kept. A new wording is a new version.
-CONSENT_VERSION = "2026-12-31"
+CONSENT_VERSION = "2026-12-31.2"
 AREA_MAX = 40
 MAX_OPEN = 6
 

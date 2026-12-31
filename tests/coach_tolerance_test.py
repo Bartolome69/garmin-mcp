@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from tests import chat_pilot_test as t  # noqa: E402  (its database, demo account and scripted model)
-from garmin_mcp import analytics, chat_pilot, coach_injury, coach_offers, coach_pain, injury_rules, niggles, pro, server, store  # noqa: E402
+from garmin_mcp import analytics, chat_pilot, coach_choice, coach_injury, coach_offers, coach_pain, injury_rules, niggles, pro, server, store  # noqa: E402
 from garmin_mcp.domain import coach_guard  # noqa: E402
 from garmin_mcp.reply_guard import split_sentences  # noqa: E402
 
@@ -76,9 +76,9 @@ def prompt_checks() -> None:
     said = coach_injury.prompt(base, coach_injury.State("p", [], True))
     check("it takes the old one's place", coach_injury.OLD_RULE not in said and "prescribe training through pain" not in said and "Three, the level the runner chose" in said)
     for words in ("Never diagnose", "no stretches, exercises, treatment", "Never say it is safe or fine to run", "Never make up a distance", "comes before the score",
-                  "Up to 2 out of ten".lower(), "up to 3 out of ten", "up to 4 out of ten", "None chosen, or the runner may be under 18: Careful"):
+                  "up to 2 out of 10", "up to 3 out of 10", "up to 4 out of 10", "Their training is theirs to decide", "None chosen, or the runner may be under 18: Careful"):
         check(f"it says: {words}", words in said)
-    check("the numbers are the table's", all(f"up to {x.pain_max} out of ten" in said for x in injury_rules.LEVELS.values()))
+    check("the numbers are the table's", all(f"up to {x.pain_max} out of 10" in said for x in injury_rules.LEVELS.values()))
     check("without its flag Keep running isn't mentioned", "Keep running" not in coach_injury.rule(False))
     check("the rest of the prompt stays", len(said.splitlines()) == len(base.splitlines()))
 
@@ -131,14 +131,14 @@ def coach_checks(client, who: str, head: dict) -> None:
     # No level chosen: asked once (tests/coach_choice_test.py), then Careful.
     turn("My knee is a 2 since yesterday", [{"text": "Got it. See a physio."}])
     scripted, cards, text = turn("skip that", [{"text": "", "tools": [two]}, {"text": "I've proposed a lighter week. See a physio."}], new=False)
-    gone, cut = coach_injury.careful_week(sessions, chat_pilot._today())
+    gone, cut = coach_injury.lighter_week(sessions, chat_pilot._today())
     check("no level chosen is Careful", "They are on Careful" in note(scripted) and "Three, the level" in scripted.system, note(scripted))
     check("its card is Daash's own: hard sessions off, the long run shorter", len(cards) == 1 and cards[0]["text"].startswith(f"Make {len(gone) + 2 * len(cut)} changes:")
           and "long" in cards[0]["text"].lower(), str([cards, gone, cut])[:900])
     check("nothing is kept without their yes", store.niggles(person) == [])
     # Each level its own.
     saw = {}
-    for level, line in (("careful", "They are on Careful"), ("balanced", "Make one coming hard or long run easier"), ("keep_running", "The planned distance stays as it is")):
+    for level, line in (("careful", "They are on Careful"), ("balanced", "make the hard sessions of the next seven days easy runs"), ("keep_running", "The planned distance stays as it is")):
         clear()
         niggles.create(person, "left knee", 1, None, level, **YES)
         scripted, _, _ = turn("My left knee is a 2 today", [{"text": "Noted. See a physio."}])
@@ -151,9 +151,17 @@ def coach_checks(client, who: str, head: dict) -> None:
     check("Keep running: a card isn't made into a lighter week", len(cards) == 1 and not cards[0]["text"].startswith("Make"), str(cards))
     scripted, _, text = turn("My left knee is a 4 today", [{"text": "You chose Keep running, so the week stays as planned. See a physio."}])
     check("Keep running takes a 4, and may say so", "stays as planned" in text and "The planned distance stays" in note(scripted), text)
+    check("but no hard session at a 4", "with pain over 3 a hard session doesn't go ahead" in note(scripted) and "propose no change unless" in saw["keep_running"], note(scripted))
+    scripted, _, _ = turn("My left knee is a 5 today", [{"text": "I'd ease off. See a physio."}])
+    check("a 5 is over it: Balanced for the next session", "over the limit of Keep running" in note(scripted) and "the next session goes by Balanced" in note(scripted), note(scripted))
     niggles.update(person, store.niggles(person)[0]["id"], tolerance="balanced")
     scripted, _, _ = turn("My left knee is a 4 today", [{"text": "I'd ease off. See a physio."}])
-    check("the same 4 is over Balanced", "over the limit of Balanced" in note(scripted), note(scripted))
+    check("the same 4 is over Balanced: Careful for the next session", "over the limit of Balanced" in note(scripted) and "the next session goes by Careful" in note(scripted), note(scripted))
+    clear()
+    niggles.create(person, "left knee", 1, None, "balanced", **YES)
+    _, cards, _ = turn("My left knee is a 2 today", [{"text": "", "tools": [two]}, {"text": "I've proposed a slightly lighter week. See a physio."}])
+    gone, cut = coach_injury.lighter_week(sessions, chat_pilot._today(), "balanced")
+    check("Balanced: its card is Daash's own, with nothing taken off", len(cards) == 1 and not gone and cut and cards[0]["text"].startswith(f"Make {2 * len(cut)} changes:"), str([cards, cut])[:900])
 
     # The next morning.
     for level, then in (("keep_running", "on Balanced"), ("balanced", "on Careful")):
@@ -194,7 +202,9 @@ def coach_checks(client, who: str, head: dict) -> None:
     make = ("create_workout", {"name": "Easy 3 km", "date": str(ahead[0]["date"])[:10], "steps": [{"type": "interval", "distance_meters": 3000, "open": True}]})
     for tool in (move, easier, make, ("schedule_workout", {"workout_id": 1, "date": str(ahead[0]["date"])[:10]})):
         scripted, cards, text = turn(own, [{"text": "", "tools": [tool]}, {"text": "See a physio."}])
-        check(f"a change they ask for doesn't get past the floor: {tool[0]}", not cards and scripted.results[0][0][2] is True, str(cards)[:300])
+        check(f"a change they ask for with the red flag gets the advice first: {tool[0]}", not cards and scripted.results[0][0][2] is True and text.startswith(injury_rules.STOP["en"]), str(cards)[:300])
+        if tool is make:
+            check("and they are told they can still have it", text.endswith(coach_choice.FIXED["still"]["en"]), text)
     _, cards, text = turn(own, [{"text": "", "tools": [two]}, {"text": "I've proposed taking those runs off."}])
     check("runs taken off become the whole week", len(cards) == 1 and cards[0]["text"].startswith(every) and text.startswith(injury_rules.STOP["en"]), str(cards)[:300])
     # The stop is kept: the next conversation, with no word of pain.
@@ -202,6 +212,23 @@ def coach_checks(client, who: str, head: dict) -> None:
     check("a kept stop holds in another conversation", not cards and text.startswith(injury_rules.STOP["en"]) and "short run" not in text and "STOPPED for swelling" in scripted.system, text)
     scripted, _, text = turn("ok, what about Friday", [{"text": "That stays off until somebody has looked at it."}], new=False)
     check("and isn't said word for word every time", injury_rules.STOP["en"] not in text and text, text)
+    # The advice given, what they still ask for is theirs: on a card, with the advice said again and nothing about it being safe.
+    turn("My left knee is swollen", [{"text": "I've noted it."}])
+    for tool, said in ((make, "I hear you, but put an easy 3k on tomorrow anyway"), (easier, "I still want to run, make it 3 km"), (make, "그래도 내일 3km 넣어 주세요")):
+        ko = "그래도" in said
+        say = "가벼운 3km를 카드로 제안했어요. 먼저 물리치료사나 의사에게 진료를 받으라는 조언은 그대로예요." if ko else "I've put an easy 3 km run on a card. The advice stands: see a physio or doctor first."
+        scripted, cards, text = turn(said, [{"text": "", "tools": [tool]}, {"text": say}], new=False)
+        check(f"after the advice their own change goes on a card: {said}", len(cards) == 1 and ("3km" if ko else "easy 3 km") in text and injury_rules.STOP["en"] not in text and "theirs to decide" in note(scripted), str([cards, text])[:500])
+    _, cards, text = turn("put an easy 3k on tomorrow anyway", [{"text": "", "tools": [make]}, {"text": "It's fine to run on it."}, {"text": "On a card now. See a physio or doctor first."}], new=False)
+    check("still never that it is fine", "fine to run" not in text, text)
+    for said in ("Can I run tomorrow?", "Is it ok to do a short one?", "what should I do then"):
+        _, cards, text = turn(said, [{"text": "", "tools": [make]}, {"text": "Stop for now and see a physio or doctor."}], new=False)
+        check(f"a question isn't asking for a run: {said}", not cards, str(cards)[:300])
+    check("the offer to have it after all is there", text.endswith(coach_choice.FIXED["still"]["en"]), text)
+    _, cards, _ = turn("yes", [{"text": "", "tools": [make]}, {"text": "On a card now. See a physio or doctor first."}], new=False)
+    check("and a yes to that is one", len(cards) == 1, str(cards)[:300])
+    _, cards, text = turn("It's numb too, put an easy 3k on anyway", [{"text": "", "tools": [make]}, {"text": "See a physio or doctor."}], new=False)
+    check("a new red flag gets the advice again first", not cards and text.startswith(injury_rules.STOP["en"]), text)
     gym = ("create_workout", {"name": "Bike", "sport": "cardio", "date": str(ahead[0]["date"])[:10], "steps": [{"type": "interval", "duration_seconds": 1800}]})
     _, cards, _ = turn("Put a 30 min bike on tomorrow", [{"text": "", "tools": [gym]}, {"text": "I've proposed the bike."}])
     check("cross-training can still go on", len(cards) == 1, str(cards))
@@ -218,9 +245,12 @@ def coach_checks(client, who: str, head: dict) -> None:
     check("another place is Careful until they choose", "They are on Careful" in note(scripted) and store.niggles(person)[0]["pain"] == 1, note(scripted))
     flags(keep=False)
     scripted, _, _ = turn("My left knee is a 2 today", [{"text": "OK. See a physio."}])
-    check("Keep running with its flag off counts as Balanced", "They are on Balanced" in note(scripted) and "up to 4 out of ten" not in scripted.system, note(scripted))
+    check("Keep running with its flag off counts as Balanced", "They are on Balanced" in note(scripted) and "up to 4 out of 10" not in scripted.system, note(scripted))
     flags()
     scripted, _, _ = turn("I'm 15 and my left knee is a 1", [{"text": "OK. See a physio."}])
+    turn("My left knee is a 1 but it was worse the next morning", [{"text": "Rest next. See a physio."}]) if niggles.update(person, store.niggles(person)[0]["id"], tolerance="careful") else None
+    _, cards, _ = turn("I still want to run, put an easy 3k on tomorrow", [{"text": "", "tools": [make]}, {"text": "On a card now. A physio is the person to look at it."}], new=False)
+    check("after a bad morning too: the advice, then their own change", len(cards) == 1, str(cards)[:300])
     check("possibly under 18 is Careful, whatever is chosen", "They are on Careful" in note(scripted), note(scripted))
     clear()
     scripted, _, text = turn("무릎이 부었어요", [{"text": "이번 주 러닝을 모두 빼는 게 좋겠어요."}])

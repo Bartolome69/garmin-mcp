@@ -11,8 +11,8 @@ The order, for a niggle nothing is kept about:
 A red flag stops all of it. A kept niggle's level is changed, or the niggle forgotten, by telling Coach.
 
 What was asked is on the reply itself (chat_pilot, ASKED and OFFER in its args, sealed like its words), so it is found again
-whatever the language. The words are this file's own and wait for the PRD's (its sections 4 and 8): change them here, and
-niggles.CONSENT_VERSION with offer().
+whatever the language. The words are the PRD's (its sections 4 and 8), but for where to change or delete it, which is this chat until
+the You screen has it. Change them here, and niggles.CONSENT_VERSION with question() or offer().
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from . import coach_pain
-from .injury_rules import FLOOR_PAIN, LEVELS, ORDER
+from .injury_rules import LEVELS, ORDER
 
 ASKED, WHEN, OFFER = "injury_asked", "injury_when", "injury_offer"   # on a reply: the place it asked about, or what it offered to keep
 
@@ -305,33 +305,47 @@ def _its(where: str, lang: str) -> str:
     return where if lang == "ko" else f"your {where}"
 
 
-def _share(x: float, lang: str) -> str:
-    if lang == "ko":
-        return "주간 거리는 계획대로" if x >= 1 else f"주간 거리는 계획의 약 {round(x * 100)}%"
-    return "your planned week" if x >= 1 else f"about {round(x * 100)}% of your planned week"
-
-
 def when(where: str, lang: str = "en") -> str:
     return f"{where} 통증은 언제 시작됐나요?" if lang == "ko" else f"When did {_its(where, lang)} start hurting?"
 
 
+_WORDS = {   # the PRD's own (its section 4)
+    "careful": {"en": "I'll cut back more and keep runs easy. You lose a bit of fitness, but there's less chance it gets worse. Best if you're happy to wait it out.",
+                "ko": "더 많이 줄이고 가볍게만 달리도록 할게요. 체력은 조금 떨어지지만 더 나빠질 가능성은 낮아요. 나을 때까지 기다릴 수 있다면 가장 잘 맞아요."},
+    "balanced": {"en": "I'll ease off a bit and keep most of your easy running. A middle ground between resting and pushing on.",
+                 "ko": "조금 줄이고 가벼운 러닝은 대부분 유지할게요. 쉬는 것과 계속 밀고 나가는 것의 중간이에요."},
+    "keep_running": {"en": f"I'll keep most of your running, as long as pain stays at {LEVELS['keep_running'].pain_max} out of 10 or less and settles by the next day. You keep more fitness, but there's more "
+                           "chance it drags on or gets worse.",
+                     "ko": f"달릴 때 통증이 10점 만점에 {LEVELS['keep_running'].pain_max}점 이하이고 다음 날까지 가라앉는다면 러닝을 대부분 유지할게요. 체력은 더 지킬 수 있지만 오래가거나 더 나빠질 가능성이 커요."},
+}
+_WHATEVER = {"en": ("Whatever you pick, if it gets sharp, swells, changes how you run or hurts at rest, I'll tell you to stop and see a physio. How it feels the next morning matters most. If it "
+                    "hasn't settled within a day or feels worse, I'll ease off your next session."),
+             "ko": ("무엇을 고르든 통증이 날카로워지거나, 붓거나, 달리는 자세가 바뀌거나, 쉴 때도 아프면 멈추고 물리치료사에게 진료를 받으라고 말씀드릴게요. 다음 날 아침 상태가 가장 중요해요. "
+                    "하루 안에 가라앉지 않거나 더 아프면 다음 세션을 가볍게 할게요.")}
+DISCLAIMER = {"en": "Daash isn't a physio or doctor. This is about how your plan changes, not a diagnosis.",
+              "ko": "Daash는 물리치료사나 의사가 아니에요. 진단이 아니라 훈련 계획을 어떻게 바꿀지에 대한 내용이에요."}
+
+
 def question(where: str, levels: Sequence[str], lang: str = "en") -> str:
-    """The question itself, with what each level allows and its risk. `levels`: the ones they may choose (niggles.offered)."""
-    lines = []
-    for level in (x for x in ORDER if x in levels):
-        r = LEVELS[level]
-        if lang == "ko":
-            lines.append(f"- {r.ko}: 달릴 때 통증 10점 만점에 {r.pain_max}점까지, {_share(r.volume, lang)}." + (" 더 나빠질 위험이 가장 커요." if level == "keep_running" else
-                         " 나빠질 위험이 가장 낮아요." if level == "careful" else " 위험은 조심스럽게보다 조금 커요."))
-        else:
-            lines.append(f"- {r.name}: pain up to {r.pain_max} out of 10 during a run, and {_share(r.volume, lang)}." + (" The most risk of it getting worse." if level == "keep_running" else
-                         " The least risk of it getting worse." if level == "careful" else " A little more risk than Careful."))
-    if lang == "ko":
-        return (f"{where}, 얼마나 조심할까요?\n" + "\n".join(lines) + f"\n\n무엇을 고르든 날카롭거나 심해지는 통증, 붓기, 절뚝거림, {FLOOR_PAIN}점이 넘는 통증이 있으면 멈추고 물리치료사나 의사에게 "
-                "진료를 받으세요. 이것은 의학적 조언이 아니고, 위험이 없는 단계는 없어요.\n\n하나를 골라 답해 주세요. 고르지 않으면 조심스럽게로 진행해요. 직접 저장하겠다고 하기 전에는 아무것도 저장하지 않아요.")
-    return (f"How careful do you want to be with {_its(where, lang)}?\n" + "\n".join(lines) + "\n\nWhichever you choose, sharp or worsening pain, swelling, a limp or more than "
-            f"{FLOOR_PAIN} out of 10 always means stop and see a physio or doctor. This isn't medical advice, and no level is without risk.\n\n"
-            "Reply with one of them. If you don't choose, Daash goes with Careful. Nothing is saved unless you say so.")
+    """The question itself, with what they gain and risk at each level. `levels`: the ones they may choose (niggles.offered)."""
+    lang = "ko" if lang == "ko" else "en"
+    lines = "\n".join(f"- {LEVELS[x].ko if lang == 'ko' else LEVELS[x].name}: {_WORDS[x][lang]}" for x in ORDER if x in levels)
+    first, last = ((f"{where} 통증을 어떻게 다룰까요? 맞는 것을 하나 골라 주세요. 언제든 말씀하시면 바꿀 수 있어요.", "고르지 않으면 조심스럽게로 진행해요.") if lang == "ko" else
+                   (f"How do you want me to handle {_its(where, lang)} niggle? Pick the one that fits. You can change it any time by telling me.", "If you don't pick one, I'll go with Careful."))
+    return f"{first}\n{lines}\n\n{_WHATEVER[lang]}\n\n{DISCLAIMER[lang]} {last}"
+
+
+CHOICES = "injury_choices"   # on the reply that asked: the levels put to them, drawn as buttons under it
+
+
+def chips(args: Any, lang: str = "en") -> list[dict[str, str]]:
+    """The buttons under the question, and under the offer to save. A tap sends the button's words as a typed message would be, so
+    nothing says to PostHog that it was one of these (they aren't in coach_followups.TEXTS)."""
+    args = args if isinstance(args, Mapping) else {}
+    ko = lang == "ko"
+    if args.get(OFFER):
+        return [{"kind": "niggle_save", "text": "저장" if ko else "Save"}, {"kind": "niggle_no", "text": "저장하지 않기" if ko else "Don't save"}]
+    return [{"kind": f"niggle_{n}", "text": LEVELS[x].ko if ko else LEVELS[x].name} for n, x in enumerate(ORDER, 1) if x in (args.get(CHOICES) or ())]
 
 
 def _day(day: str | None, lang: str) -> str:
@@ -349,13 +363,12 @@ def offer(where: str, pain: float | None, started_on: str | None, level: str, la
     """What would be kept, what it is used for, and how to undo it: the consent line, niggles.CONSENT_VERSION."""
     if lang == "ko":
         what = ", ".join(x for x in (where, f"10점 만점에 {_score(pain)}점" if pain is not None else "", _day(started_on, lang), LEVELS[level].ko) if x)
-        return (f"지금은 이 대화에서만 {LEVELS[level].ko} 단계를 써요. 다음에도 쓰도록 저장할까요?\n- 저장할 내용: {what}. 이후 알려 주시는 통증 점수와 다음 날 아침 상태도 함께 저장해요.\n"
-                "- 건강 정보라서 암호화해 보관하고, 여기와 Daash에 연결한 AI 앱에서 훈련을 조절하는 데만 써요.\n"
-                f"- 언제든 Coach에게 단계를 바꿔 달라고 하거나 “{where} 삭제”라고 말해 지울 수 있어요.\n\n의학적 조언이 아니에요. 동의하면 “저장”이라고 답해 주세요. 아니면 아무것도 저장하지 않아요.")
+        return (f"지금은 이 대화에서만 {LEVELS[level].ko} 단계를 써요. 저장할까요? 저장하면 이 통증 기록과 선택을 Coach와 연결한 AI 채팅에서 쓸 수 있어요. 언제든 여기에서 바꾸거나 “{where} 삭제”라고 말해 지울 수 있어요.\n"
+                f"- 저장할 내용: {what}. 이후 알려 주시는 통증 점수와 다음 날 아침 상태도 함께 저장해요.\n- 건강 정보라서 암호화해 보관해요.\n\n{DISCLAIMER['ko']} 동의하면 “저장”이라고 답해 주세요. 아니면 아무것도 저장하지 않아요.")
     what = ", ".join(x for x in (where, f"{_score(pain)} out of 10" if pain is not None else "", _day(started_on, lang), LEVELS[level].name) if x)
-    return (f"For now {LEVELS[level].name} is for this conversation only. Save it for next time?\n- What is kept: {what}, and the pain scores and next mornings you tell Coach about later.\n"
-            "- It's health information: kept encrypted, and used only to adjust your training here and in the AI apps you connect to Daash.\n"
-            f"- Change the level, or say “forget my {where}” to delete it, any time in this chat.\n\nThis isn't medical advice. Reply “save” to agree. Otherwise nothing is saved.")
+    return (f"For now {LEVELS[level].name} is for this conversation only. Shall I save this niggle and your choice, so Coach and your AI chats can use them? You can change or delete it any time by telling me here: "
+            f"“forget my {where}” deletes it.\n- What is kept: {what}, and the pain scores and next mornings you tell me about later.\n- It's health information, so it's kept encrypted.\n\n"
+            f"{DISCLAIMER['en']} Reply “save” to agree. Otherwise nothing is saved.")
 
 
 def saved(where: str, level: str, lang: str = "en") -> str:
@@ -366,8 +379,8 @@ def saved(where: str, level: str, lang: str = "en") -> str:
 
 def changed(where: str, level: str, stopped: bool, lang: str = "en") -> str:
     if lang == "ko":
-        return f"저장했어요: {where}, {LEVELS[level].ko}." + (" 하지만 멈춤은 그대로예요. 증상이 가라앉고 전문가가 볼 때까지 달리지 마세요." if stopped else "")
-    return f"Saved: {LEVELS[level].name} for {_its(where, lang)}." + (" The stop still holds: no running until it has settled and a physio or doctor has looked at it." if stopped else "")
+        return f"저장했어요: {where}, {LEVELS[level].ko}." + (" 하지만 증상이 가라앉고 전문가가 볼 때까지 멈추라는 조언은 그대로예요." if stopped else "")
+    return f"Saved: {LEVELS[level].name} for {_its(where, lang)}." + (" The advice to stop still holds until it has settled and a physio or doctor has looked at it." if stopped else "")
 
 
 FIXED = {
@@ -376,6 +389,9 @@ FIXED = {
                  "ko": "계속 달리기는 아직 쓸 수 없어요. 조심스럽게나 균형 있게 중에서 골라 주세요. 그때까지는 조심스럽게로 진행해요."},
     "not_open_kept": {"en": "Keep running isn't available yet, so nothing changed. You can choose Careful or Balanced.",
                       "ko": "계속 달리기는 아직 쓸 수 없어서 아무것도 바꾸지 않았어요. 조심스럽게나 균형 있게 중에서 고를 수 있어요."},
+    # Under a reply that gave the advice in place of a change they asked for (chat_pilot.HELD).
+    "still": {"en": "If you still want that change after this, say so and it goes on a card for you to confirm.",
+              "ko": "그래도 그 변경을 원하시면 말씀해 주세요. 확인하실 수 있게 카드로 보여 드릴게요."},
     "failed": {"en": "That couldn't be saved, so nothing is kept. Try again in a minute.", "ko": "저장하지 못했어요. 잠시 후 다시 시도해 주세요."},
 }
 

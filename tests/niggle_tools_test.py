@@ -84,7 +84,7 @@ def checks(who: str) -> None:
         got = save(**{**NEW, **missing})
         check(f"{name}: nothing is saved, and the words to show come back", got.get("saved") is False and got["needs"] == "consent" and store.niggles(person) == [], str(got))
     words = got["show_the_user"]
-    for part in ("Careful", "Balanced", "Keep running", "2 out of 10", "3 out of 10", "4 out of 10", "getting worse", "physio or doctor", "isn't medical advice", "kept encrypted", "delete it any time", "nothing is saved"):
+    for part in ("Careful", "Balanced", "Keep running", "4 out of 10", "drags on or gets worse", "physio or doctor", "not a diagnosis", "kept encrypted", "delete it any time", "nothing is saved"):
         check(f"they have: {part}", part in words)
 
     # Saved, read, by Coach too.

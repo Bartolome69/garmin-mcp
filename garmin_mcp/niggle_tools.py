@@ -9,7 +9,7 @@ are the in-app Coach's (niggles.py) and the rules are the same table (injury_rul
 - A stop is lifted only by the runner saying it has settled, never by a lower score.
 - Free for everyone, like the rest of the safety rules. Nothing here goes to PostHog, and no error repeats what was sent.
 
-The wording waits for the PRD's (its sections 4 and 8), as coach_choice.py's does.
+The wording is coach_choice.py's, which is the PRD's.
 """
 
 from __future__ import annotations
@@ -60,23 +60,17 @@ def _do(now: injury_rules.Effective) -> str:
     """What holds for their runs, in a line for the assistant."""
     if now.kind in ("emergency", "stop"):
         return (("Tell them to stop and get medical help now. " if now.kind == "emergency" else "") + injury_rules.STOP["en"]
-                + " Every run of the next seven days comes off. Suggest and send no run of any kind.")
+                + " Offer to take the runs of the next seven days off. Suggest no run yourself.")
     if now.kind == "rest":
         return "It hadn't settled by the next morning: the next session is rest or cross-training, whatever the score."
     down = f"It hadn't settled by the next morning, so {now.rule.name} holds for the next session. " if now.stepped_down else ""
+    if now.over:
+        down += f"Pain is over the limit of {LEVELS[now.over].name} ({LEVELS[now.over].pain_max} out of 10): stop a run when it gets there. "
+        if now.over != now.level and not now.stepped_down:
+            down += f"{now.rule.name} holds for the next session. "
     if now.kind == "ease":
-        return (f"{down}Pain is over the limit of {now.rule.name} ({now.rule.pain_max} out of 10): today's and tomorrow's runs off, the week's other hard and long runs cut to 30 easy minutes, "
-                "then ask how it feels before anything longer.")
-    return f"{down}{_level(now.level)} Over {now.rule.pain_max} out of 10 during a run: stop the run."
-
-
-_HARD = {"none": "no hard sessions (cross-training can replace them)", "one_eased": "the next hard or long run made easier or shorter", "planned": "hard sessions as planned"}
-
-
-def _level(level: str) -> str:
-    r = LEVELS[level]
-    share = lambda x: "as planned" if x >= 1 else f"about {round(x * 100)}% of the plan's"  # noqa: E731
-    return f"{r.name}: pain up to {r.pain_max} out of 10 during a run, weekly distance {share(r.volume)}, long run {share(r.long_share)}, {_HARD[r.hard]}."
+        return f"{down}Today's and tomorrow's runs off, the week's other hard and long runs cut to 30 easy minutes, then ask how it feels before anything longer."
+    return f"{down}{injury_rules.describe(now.level)}"
 
 
 def view(record: Mapping[str, Any], keep_running: bool) -> dict[str, Any]:
@@ -89,13 +83,14 @@ def view(record: Mapping[str, Any], keep_running: bool) -> dict[str, Any]:
 
 def rules(levels: Sequence[str]) -> dict[str, Any]:
     return {
-        "first": (f"The safety floor wins at every level and over what the user asks for: chest pain, trouble breathing, fainting or dizziness (get medical help now), sharp or worsening pain, swelling, "
+        "first": (f"The safety floor wins at every level: chest pain, trouble breathing, fainting or dizziness (get medical help now), sharp or worsening pain, swelling, "
                   f"bruising, a pop, a joint giving way, a limp or any change in how they run, pain at night or at rest, numbness, pain in a bone or a possible stress fracture, or more than {FLOOR_PAIN} out "
-                  "of 10. Tell them to stop running and see a physio or doctor, and suggest no run at all."),
+                  "of 10. Tell them to stop running and see a physio or doctor, offer to take runs off, and suggest no run yourself."),
         "second": f"The next morning: not settled within {injury_rules.SETTLE_HOURS} hours, or worse, takes one level off for the next session, however low the score. From Careful that is rest or cross-training.",
         "third": "Then the tolerance the user chose for that niggle. None chosen, or they may be under 18: Careful.",
-        "levels": {x: _level(x) for x in levels},
+        "levels": {x: injury_rules.describe(x) for x in levels},
         "always": ("Never diagnose, treat, say it is safe or fine to run, or say which level to choose. Ask about the tolerance once for a niggle; if they don't choose, use Careful and don't ask again."),
+        "their_call": "This is advice, given first and plainly. The user decides: if they still want a run after hearing it, do as they ask and say once that the advice stands.",
     }
 
 
@@ -111,10 +106,8 @@ def read(person: str) -> dict[str, Any]:
 
 def _show(area: str, levels: Sequence[str]) -> str:
     """The levels with their risks, the consent line and the disclaimer: niggles.CONSENT_VERSION covers it, as it does coach_choice.offer."""
-    lines = coach_choice.question(area, levels).split("\n\nReply with one of them.")[0]
-    return (f"{lines}\n\nIf you agree, Daash saves this to your account: where it hurts, how bad, when it started, the level you chose, and the pain scores and next mornings you report later. "
-            "It's health information: kept encrypted, and used only to adjust your training in Daash and in the AI apps you connect to it. You can change the level or delete it any time, here or in Coach. "
-            "If you don't agree, nothing is saved and Careful applies.")
+    return (f"{coach_choice.question(area, levels)}\n\nIf you agree, Daash saves this niggle and your choice so Coach and your AI chats can use them: where it hurts, how bad, when it started, the level you chose, and the "
+            "pain scores and next mornings you report later. It's health information, so it's kept encrypted. You can change or delete it any time, here or in Coach. If you don't agree, nothing is saved and Careful applies.")
 
 
 def _needs(person: str, area: str) -> dict[str, Any]:

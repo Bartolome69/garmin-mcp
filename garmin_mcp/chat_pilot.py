@@ -2253,9 +2253,10 @@ MILD_OFF = 2
 
 
 # Told to the model when a run would go on while they are to stop (coach_injury.py).
-NO_RUN = ("Not proposed: what they describe is over the safety floor, so no run is added, moved or made easier until it has settled and somebody has looked at it. "
-          "Don't offer another one.")
-NO_RUN_NEXT = "Not proposed: it hadn't settled by the next morning, so the next session is rest or cross-training, not a run. Cross-training is fine to propose."
+NO_RUN = ("Not proposed yet: what they describe is over the safety floor, so the advice comes first. Don't offer a run of your own. Daash says under your words that they can still have this "
+          "change if they want it after that, so don't say it yourself.")
+NO_RUN_NEXT = ("Not proposed yet: it hadn't settled by the next morning, so the advice comes first: the next session is rest or cross-training, not a run. Cross-training is fine to propose. "
+               "Daash says under your words that they can still have this change if they want it, so don't say it yourself.")
 
 
 def _adds_run(name: str, args: Mapping[str, Any]) -> bool:
@@ -2538,6 +2539,7 @@ NEAR_MESSAGES, REPEAT_DAYS = 20, 7
 
 LOOKED_UP = "looked_up"
 LOOKUPS_KEPT = 8
+TOLD, HELD = "injury_told", "injury_held"   # on a reply that gave the advice at a stop or after a bad morning: which, and that a change waits for their word
 OFFERED_FOR = "injury_offered"   # on a reply that offered to keep a niggle: the place (coach_choice.py)
 
 
@@ -2832,7 +2834,7 @@ class Turn:
         self.pain_said: list[str] = []   # their messages about it, oldest first
         self.week_off = False   # the card that takes every run of the week off was made (_propose_rest)
         self.before_card = ""   # what was written before a card for one easier run, for a reply that then says nothing
-        self.careful = False   # and it was a Careful week (coach_injury.careful_week)
+        self.careful = False   # and it was a Careful week (coach_injury.lighter_week)
         self.eased = False   # the app made the card for a lighter few days (_propose_ease)
         self.own_change = False   # they said which run to change, or are answering the lighter days Daash put to them (_pain_talk)
         self.card_by = "own"   # who chose the runs on the card being made (PAIN_KEY)
@@ -2842,6 +2844,7 @@ class Turn:
         self.lead = ""   # the fixed words a stop opens with, whatever the model writes
         self.tail = ""   # Daash's own question or offer, under the reply (coach_choice.py), and what it was about, kept with the reply
         self.tail_args: dict[str, Any] = {}
+        self.told: str | None = None   # "stop" or "rest" when this reply gives that advice (coach_injury.py)
         self.level_changed = False   # a kept niggle's level, by this message
         self.waits = ""   # what their runs wait for: the change comes after they have answered
         self.only_fixed = False   # past the cap or without Pro: a stop is still answered, with the fixed words alone
@@ -2978,6 +2981,8 @@ class Turn:
             if offered := self.tail_args.get(coach_choice.OFFER):
                 # A plain yes is a yes to this only when the reply put nothing else to them.
                 offered["yes"] = "?" not in self.answer and not self.proposed_tools
+            if HELD in self.tail_args:
+                self.tail_args[HELD] = not self.proposed_tools   # with a card there, a plain yes is about the card
             self.answer = f"{self.answer.strip()}\n\n{self.tail}"
         self._show()
         latency = int((time.monotonic() - self.started) * 1000)
@@ -2988,6 +2993,8 @@ class Turn:
             kept[LOOKED_UP] = self.looked_up[:LOOKUPS_KEPT]
         if status == "done" and (asked or not self.tail):
             kept.update(self.tail_args)
+        if status == "done" and self.told:
+            kept[TOLD] = self.told
         if status == "done" and self.followups:
             # The chips' kinds only (coach_followups.py): drawn again under this reply while it's the latest.
             kept["followups"] = list(self.followups)
@@ -3085,6 +3092,8 @@ class Turn:
             kinds = coach_followups.for_day(self.followups, _today(), last_was_week=self.weekly)
             if kinds:
                 out["followups"] = coach_followups.chips(kinds, lang)
+            if choices := coach_choice.chips(self.tail_args, self.lang):
+                out["followups"] = choices   # its own question's answers, in the language it asked in
             if self.review is not None and self.review.applies and isinstance(self.review.activity_id, int):
                 # How it felt is kept for Garmin runs only (run_feel.activity_of); an Intervals.icu run has no card.
                 out["feel_for"] = await store.store_async(feel_view, self.person, self.review.activity_id)
@@ -3502,7 +3511,16 @@ class Turn:
             return
         self.pain = {"emergency": "more", "stop": "more", "rest": "next", "ease": "middle"}.get(now.kind) or ("mild" if now.pain is not None else None)
         put = {(r.get("args") or {}).get(PAIN_KEY) for r in near if r.get("role") == "action"}
-        self.own_change = now.may_run and (coach_pain.asks_one(self.text) or bool(put & {"middle", "careful"}))
+        if now.may_run:
+            self.own_change = coach_pain.asks_one(self.text) or bool(put & {"middle", "careful"})
+            return
+        # The advice first, once in a conversation. After it a change they still ask for is theirs, on a card like any other. Not in
+        # the message that reports something new, and not after chest pain and the like.
+        self.told = now.kind
+        told = [r["args"] for r in near if r.get("role") == "assistant" and isinstance(r.get("args"), Mapping) and r["args"].get(TOLD) == now.kind]
+        new = coach_injury.stops(self.injury, self.text, reported) or (now.kind == "rest" and injury_rules.morning(self.text) == "bad")
+        self.own_change = now.kind != "emergency" and bool(told) and not new and (
+            coach_injury.still_wants(self.text) or (bool(told[-1].get(HELD)) and coach_repeats.is_yes(self.text)))
 
     def _told_to_stop(self, earlier: list[dict[str, Any]]) -> bool:
         since = time.time() - ANSWER_WITHIN
@@ -3542,7 +3560,7 @@ class Turn:
         where = coach_choice.answered(near, self.text)
         if where and not any(coach_choice.same(r["area"], where) for r in state.records):
             if level not in state.levels:   # asked again, so the next word is the answer
-                self.lead, self.tail_args = coach_choice.FIXED["not_open"][lang], {coach_choice.ASKED: where}
+                self.lead, self.tail_args = coach_choice.FIXED["not_open"][lang], {coach_choice.ASKED: where, coach_choice.CHOICES: list(state.levels)}
             return ""
         if not state.records:
             return ""
@@ -3606,7 +3624,7 @@ class Turn:
             self.tail, self.tail_args = coach_choice.when(where, self.lang), {coach_choice.WHEN: where}
             what = "when it started"
         else:
-            self.tail, self.tail_args = coach_choice.question(where, state.levels, self.lang), {coach_choice.ASKED: where}
+            self.tail, self.tail_args = coach_choice.question(where, state.levels, self.lang), {coach_choice.ASKED: where, coach_choice.CHOICES: list(state.levels)}
             what = "how careful they want to be"
         if not self.own_change and pain <= coach_choice.highest(state.levels):
             self.waits = what
@@ -3618,7 +3636,7 @@ class Turn:
         if self.after_emergency or self.hurts or self.ill:
             self.unshown = True
             light = self.hurts and self.pain in ("mild", "middle", "next") and not coach_pain.asks_off(self.guard.asked)
-            check = (lambda sentence: coach_injury.unsafe(sentence, theirs, self.now, self.ill)) if self.injury else (
+            check = (lambda sentence: coach_injury.unsafe(sentence, theirs, self.now, self.ill, self.own_change)) if self.injury else (
                 lambda sentence: coach_pain.unsafe(sentence, theirs, ill=self.ill))
             self.guard.unsafe = lambda sentence: check(sentence) or (
                 "too_much" if light and coach_pain.too_much(sentence) else None)
@@ -3709,8 +3727,10 @@ class Turn:
         if name in ONE_OFFS and self.proposed_tools & set(ONE_OFFS):
             _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "one_off"})
             return t["id"], json.dumps({"error": ONE_OFF_LIMIT}), True
-        if self.now and self.hurts and not self.now.may_run and _adds_run(name, args):
-            # Over the safety floor, or the next session is to be a rest: no run goes on, whoever asks for it.
+        if self.now and self.hurts and not self.now.may_run and not self.own_change and _adds_run(name, args):
+            # Over the safety floor, or the next session is to be a rest: the advice comes before any run (_judge).
+            if self.now.kind != "emergency":
+                self.tail, self.tail_args = coach_choice.FIXED["still"][self.lang], {HELD: True}
             _track("chat_tool_called", {"tool": name, "ok": False, "blocked": "pain"})
             return t["id"], json.dumps({"error": NO_RUN if self.now.kind != "rest" else NO_RUN_NEXT}), True
         if self.waits and (name in RESTS or _adds_run(name, args)):
@@ -3832,7 +3852,7 @@ class Turn:
         if not (self.now and not self.now.may_run) and coach_pain.asks_test(self.pain_said):
             return None, ("Not proposed: they did a test run and haven't said how it went. Nothing you wrote before this was shown. Ask only that, in one "
                           "short question: how it felt, during it and since, and how bad it is out of ten now. Say a physio is the person to look at it.")
-        if self.pain == "mild" and self.now and self.now.level == "careful":
+        if self.pain == "mild" and self._level_week():
             return None, None   # _propose_ease makes the week
         if self.pain == "mild":
             if _takes_off(name, args) > MILD_OFF and not coach_pain.asks_off(self.guard.asked):
@@ -3905,10 +3925,18 @@ class Turn:
             "short sentences: that you've proposed taking all of those runs off, and that a physio comes before they run again. Don't list them." + ASKED_ELSE)},
             ensure_ascii=False), False
 
+    def _level_week(self) -> str | None:
+        """The level whose lighter week Daash makes the card for (coach_injury.lighter_week), or None. After a test run that went
+        well, Balanced eases one run only, as Coach did."""
+        now = self.now
+        if now is None or now.kind != "within" or now.level == "keep_running" or (now.level == "balanced" and coach_pain.test_run(self.pain_said) == "good"):
+            return None
+        return now.level
+
     def _eases(self, name: str, args: Mapping[str, Any]) -> bool:
         """Whether this change becomes the card for a lighter few days (_propose_ease): at "middle", or when they can't say how
         bad it is and several runs would change. One run off or shorter is then careful enough as it is."""
-        careful = bool(self.now and self.now.kind == "within" and self.now.level == "careful")
+        careful = bool(self._level_week())
         if not (careful or self.pain in ("middle", None)) or coach_pain.asks_one(self.text) or coach_pain.asks_off(self.guard.asked):
             return False
         if self.own_change and _takes_off(name, args) <= MILD_OFF:
@@ -3919,9 +3947,9 @@ class Turn:
     async def _propose_ease(self, thread: int, tid: str, plan: Any) -> tuple[str, str, bool] | None:
         """One card for "middle" (Dec 30), made by Daash whatever the model listed: today's and tomorrow's runs off, the other hard
         and long runs of the week short and easy. None when there is no such run ahead."""
-        careful = bool(self.now and self.now.kind == "within" and self.now.level == "careful")
+        careful = bool(self._level_week())
         if careful:
-            off, cut = coach_injury.careful_week(coach_offers.sessions(plan), _today(), coach_several.MAX)
+            off, cut = coach_injury.lighter_week(coach_offers.sessions(plan), _today(), self.now.level, coach_several.MAX)
         else:
             off, short = coach_pain.ease(coach_offers.sessions(plan), _today())
             cut = [(s, None) for s in short]
@@ -3991,8 +4019,8 @@ class Turn:
         if self.now and self.now.kind == "rest":
             ahead = coach_pain.coming(sessions, _today())
             return bool(ahead) and str(ahead[0]["schedule_id"]) not in {str(x) for x in ids}
-        if self.now and self.now.kind == "within" and self.now.level == "careful":
-            off, cut = coach_injury.careful_week(sessions, _today(), coach_several.MAX)
+        if level := self._level_week():
+            off, cut = coach_injury.lighter_week(sessions, _today(), level, coach_several.MAX)
             return {str(x) for x in ids} != {str(s["schedule_id"]) for s in [*off, *(s for s, _ in cut)]}
         return coach_pain.out_of_date(self.pain, ids, sessions, _today())
 
@@ -4348,9 +4376,9 @@ async def _stream(turn: Turn) -> AsyncIterator[bytes]:
 async def execute(name: str, args: Mapping[str, Any]) -> dict[str, Any]:
     """Run one stored change exactly as it was proposed. Raises nothing: an error is an answer.
 
-    A stop saved since the card was drawn still holds it (server.NIGGLE_CHECK, Dec 31)."""
+    Not checked against a niggle here (server.NIGGLE_CHECK, Dec 31): they heard the advice before the card, and confirmed it."""
     args = _stored(args)
-    check = server_mod.NIGGLE_CHECK.set("stops")
+    check = server_mod.NIGGLE_CHECK.set("none")
     try:
         if name == "move_session":
             return await app_routes.move(str(args["date"]), str(args["to"]), args.get("schedule_id"))
@@ -4815,23 +4843,30 @@ async def _latest_extras(rows: list[dict[str, Any]], views: list[dict[str, Any]]
                                         last_was_week=args.get("reply_kind") == "weekly_review")
         if kinds:
             view["followups"] = coach_followups.chips(kinds, lang)
+        if choices := coach_choice.chips(args, coach_pain.lang_of(str(row.get("content") or ""), lang)):
+            view["followups"] = choices
         if str(args.get("review_of") or "").isdigit():
             with contextlib.suppress(Exception):
                 view["feel_for"] = await store.store_async(feel_view, person, args["review_of"])
         return
 
 
-async def _stops(token: str, person: str, text: str, cfg: Mapping[str, Any]) -> bool:
-    """Whether this message is over the safety floor for a runner with a tolerance (coach_injury.py), read with what they said before it."""
+async def _stops(token: str, person: str, text: str, cfg: Mapping[str, Any]) -> str | None:
+    """Why a message is answered past the cap and without Pro, for a runner with a tolerance (coach_injury.py): "stop" when it is over
+    the safety floor, read with what they said before it, or "answer" when it only says whether to keep a niggle. Neither calls a model."""
     state = await store.store_async(coach_injury.load, person)
     if state is None:
-        return False
+        return None
     thread = await store.store_async(store.chat_thread, person)
     earlier = await store.store_async(store.chat_messages, thread, limit=max(1, cfg["context_messages"]))
     turn = Turn(token, person, text, False)
     turn.injury = state
     turn._pain_talk(earlier)
-    return coach_injury.stops(state, text, turn._reported(earlier))
+    if coach_injury.stops(state, text, turn._reported(earlier)):
+        return "stop"
+    last = coach_choice.last_reply([r for r in earlier if (r.get("created_at") or 0) >= time.time() - ANSWER_WITHIN]) or {}
+    offered = last["args"].get(coach_choice.OFFER) if isinstance(last.get("args"), Mapping) else None
+    return "answer" if offered and coach_choice.answer(text, offered, True) else None
 
 
 @mcp.custom_route(PREFIX + "/send", methods=["POST"])
@@ -4884,7 +4919,7 @@ async def api_chat_send(request: Request) -> Response:
     elif not starter:
         ask = native_ask(body.get("context"), text)
     turn = Turn(token, person, text, starter, ask, followup=followup)
-    turn.only_fixed = bool(floor)
+    turn.only_fixed = floor == "stop"
     turn.platform = app_routes._platform(request)
     # The app says it can show a change made straight away and its Undo (Dec 22); one that doesn't keeps every card.
     turn.direct = body.get("direct") is True

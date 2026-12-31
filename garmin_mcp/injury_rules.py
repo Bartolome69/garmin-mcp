@@ -7,7 +7,7 @@ nothing later can undo something earlier:
 2. stop        the safety floor (FLOOR_REASONS, or a pain above FLOOR_PAIN): no running until it has settled, and a
                physio or doctor
 3. step-down   it hadn't settled by the next morning, or was worse: one level more careful for the next session, however
-               low the score is. From Careful that is rest or cross-training
+               low the score is. From Careful that is rest or cross-training. More pain than the level allows takes one off too
 4. tolerance   the level the runner chose. None chosen, no pain score, or possibly under 18: Careful
 
 LEVELS is the one place for what each level allows. read() takes a runner's messages about it and says what they report;
@@ -36,25 +36,39 @@ class Level:
     ko: str
     pain_max: int           # out of ten, during a run
     volume: float           # share of the week's planned distance
-    hard: str               # hard sessions: "none", "one_eased" (the next hard or long run made easier) or "planned"
+    hard: str               # hard sessions: "none" (easy only), "strides" (easy, and strides while the pain stays low) or "mild_only" (as planned up to HARD_PAIN)
     long_share: float       # share of the planned long run
-    cross_training: str     # "replaces_hard", "optional"
-    rest_days: int          # days without a run a week, at least
-    physio_days: int        # days open after which a physio is asked for whatever the score
+    cross_training: str     # "replaces_runs", "for_runs_off", "optional"
+    physio_days: int        # not improving after this many days: a physio, whatever the score
 
 
-# pain_max and volume are Bart's. The other columns are scaled from what Coach did for everyone until now (Balanced), as the
-# PRD's own table wasn't to hand when this was written: check them against it before the flag goes on.
+# The PRD's table (its section 3), row for row.
 LEVELS: dict[str, Level] = {
-    "careful": Level("Careful", "조심스럽게", 2, 0.6, "none", 0.6, "replaces_hard", 2, 7),
-    "balanced": Level("Balanced", "균형 있게", 3, 0.8, "one_eased", 0.8, "optional", 1, 7),
-    "keep_running": Level("Keep running", "계속 달리기", 4, 1.0, "planned", 1.0, "optional", 1, 7),
+    "careful": Level("Careful", "조심스럽게", 2, 0.6, "none", 0.5, "replaces_runs", 7),
+    "balanced": Level("Balanced", "균형 있게", 3, 0.8, "strides", 0.7, "for_runs_off", 10),
+    "keep_running": Level("Keep running", "계속 달리기", 4, 1.0, "mild_only", 1.0, "optional", 14),
 }
 ORDER = tuple(LEVELS)   # most careful first
 DEFAULT = "careful"
 # Above this, stop at every level.
 FLOOR_PAIN = 5
+# Keep running: a hard session goes ahead only with pain at or under this. Over it, that session is a steady or easy run.
+HARD_PAIN = 3
 SETTLE_HOURS = 24
+
+_HARD = {"none": "easy runs only", "strides": "easy runs only, plus strides while the pain stays low",
+         "mild_only": f"easy and steady runs as planned, and a hard session only with pain at {HARD_PAIN} or under (a steady or easy run in its place otherwise)"}
+_CROSS = {"replaces_runs": "bike, pool or gym offered in place of runs", "for_runs_off": "bike, pool or gym offered for the runs taken off", "optional": "cross-training optional"}
+
+
+def describe(level: str) -> str:
+    """A row of the table in words, for Coach's prompt and the connector's rules."""
+    r = LEVELS[level]
+    kept = r.volume >= 1
+    return (f"{r.name}: up to {r.pain_max} out of 10 during a run. Weekly distance {'as planned, never more' if kept else f'about {round(r.volume * 100)}% of the plan'}; "
+            f"long run {'as planned, but no longer than their longest in recent weeks' if kept else 'cut to about half, or swapped' if r.long_share == 0.5 else f'cut to about {round(r.long_share * 100)}%'}; "
+            f"{_HARD[r.hard]}; {_CROSS[r.cross_training]}. Not improving after {r.physio_days} days: a physio needs to see it.")
+
 
 FLOOR_REASONS = ("emergency", "sharp", "worse", "swelling", "bruising", "pop", "giving_way", "gait", "night_or_rest", "numbness",
                  "bone", "high_pain", "not_settling")
@@ -78,10 +92,11 @@ class Effective:
 
     emergency, stop   no running (see the module's list)
     rest              the next session is rest or cross-training: stepped down from Careful
-    ease              more pain than the level allows: today and tomorrow off, the week's hard and long runs short and easy
+    ease              more pain than Careful allows: today and tomorrow off, the week's hard and long runs short and easy
                       (coach_pain.ease)
     within            running goes on, as LEVELS[level] has it
-    `level`: the one that counts now, which the runner's own choice (`chosen`) may be above."""
+    `level`: the one that counts now, which the runner's own choice (`chosen`) may be above. `over`: the level whose limit the
+    pain went over, which is why the next session is on the one below."""
 
     kind: str
     level: str
@@ -89,6 +104,7 @@ class Effective:
     reason: str | None = None
     pain: float | None = None
     stepped_down: bool = False
+    over: str | None = None
 
     @property
     def rule(self) -> Level:
@@ -98,6 +114,11 @@ class Effective:
     def may_run(self) -> bool:
         """Whether a run may go to the watch at all before the next check-in."""
         return self.kind in ("ease", "within")
+
+    @property
+    def hard_ok(self) -> bool:
+        """Whether a hard session may stay as planned: on Keep running alone, with pain at or under HARD_PAIN."""
+        return self.kind == "within" and self.rule.hard == "mild_only" and (self.pain is None or self.pain <= HARD_PAIN)
 
 
 def effective(tolerance: str | None = None, pain: float | None = None, *, urgent: bool = False, floor: str | None = None,
@@ -114,13 +135,14 @@ def effective(tolerance: str | None = None, pain: float | None = None, *, urgent
         return Effective("emergency", DEFAULT, chosen, "emergency", pain)
     if floor or (pain is not None and pain > FLOOR_PAIN):
         return Effective("stop", DEFAULT, chosen, floor or "high_pain", pain)
-    if steps > 0:
-        at = ORDER.index(level) - steps
-        if at < 0:
-            return Effective("rest", DEFAULT, chosen, "next_morning", pain, True)
-        level = ORDER[at]
-    over = pain is not None and pain > LEVELS[level].pain_max
-    return Effective("ease" if over else "within", level, chosen, "over_limit" if over else None, pain, steps > 0)
+    over = level if pain is not None and pain > LEVELS[level].pain_max else None
+    if steps > 0 and ORDER.index(level) < steps:
+        return Effective("rest", DEFAULT, chosen, "next_morning", pain, True, over)
+    if over == DEFAULT:
+        return Effective("ease", level, chosen, "over_limit", pain, False, over)
+    # One level for the next session, whether the morning, the score or both ask for it.
+    level = ORDER[ORDER.index(level) - max(steps, 1 if over else 0)]
+    return Effective("within", level, chosen, "over_limit" if over else None, pain, steps > 0, over)
 
 
 def most_careful(found: Iterable[Effective]) -> Effective | None:
