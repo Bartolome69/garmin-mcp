@@ -1908,6 +1908,25 @@ async def main() -> int:
         check("the offer rides on a plan answer once, and is counted",
               first.get("crew_offer") == hosted.CREW_OFFER and "crew_offer" not in second and "crew_offer" not in other
               and [e["event"] for e in SENT[before:]].count("crew_offer_shown") == 1, str(first)[:200])
+        # Dec 31: the pain rules reach a real client's instructions, for the person with the flag on and nobody else.
+        async def told(user_token: str) -> str:
+            async with streamable_http_client(f"{base}/u/{user_token}/mcp") as (r, w):
+                async with ClientSession(r, w) as sess:
+                    got = await sess.initialize()
+                    return got.instructions or ""
+
+        from garmin_mcp import niggles as _niggles
+        real_enabled, real_keep = _niggles.enabled, _niggles.keep_running_on
+        as_before = await told(alice)
+        hers = store.get_user(alice).email_hash or alice
+        _niggles.enabled, _niggles.keep_running_on = (lambda p: p == hers), (lambda p: p == hers)
+        try:
+            on, other_one = await told(alice), await told(news_user)
+        finally:
+            _niggles.enabled, _niggles.keep_running_on = real_enabled, real_keep
+        check("injury tolerance on: the instructions have the floor and the levels, for that person alone",
+              all(x in on for x in ("The safety floor", "2/10", "3/10", "4/10")) and "The safety floor" not in other_one
+              and "The safety floor" not in as_before and "keep the plan conservative" in as_before, on[-300:])
         # A general question gets the plan card alone: reads sent at the same
         # time as get_plan answer with a note, and the same read asked again
         # answers in full.

@@ -157,6 +157,18 @@ a pattern, say so rather than producing a diagnosis.
 
 ## Limits
 
-This is a training methodology, not medical advice. Pain that changes gait,
-persistent elevated resting heart rate, or anything that sounds like an injury
-is a conversation for a physio, not a plan adjustment. Say so and stop.
+This is a training methodology, not medical advice. Never diagnose. Pain comes
+before the plan:
+
+- **Stop and see a physio or doctor**, with no run suggested: sharp or
+  worsening pain, swelling, bruising, a pop, a joint giving way, pain that
+  changes gait, pain at night or at rest, numbness, bone pain, or more than
+  5/10 on a run. Chest pain, trouble breathing, fainting or dizziness needs
+  medical help now. A resting heart rate that stays raised is also one for a
+  doctor.
+- **A milder niggle**: if Daash gives limits with the plan or notes, follow
+  them over this methodology's sessions and mileage. If it gives none, stay
+  careful: stop above 2/10 on a run, no hard sessions, less distance.
+- **The next morning**: not settled within 24 hours, or worse, makes the next
+  session rest or cross-training, or one level more careful than the limits
+  Daash gives.
