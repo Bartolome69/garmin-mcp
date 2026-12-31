@@ -149,6 +149,7 @@ def reset() -> None:
 
 
 APP = {"value": None}  # what oauth.app_for_user answers, per test
+real_assistant = hosted.oauth.assistant_for_user
 hosted.oauth.assistant_for_user = lambda token: APP["value"]
 LOGIN = re.compile(r"login=([\w-]+)")
 
@@ -897,14 +898,17 @@ for lang in ("en", "ko"):
                       and bool(HANGUL.search(subject + text)) is (lang == "ko"), text)
 en, en_page = welcome.compose("Claude", unsub, link)[1:]
 check("Bart's words", all(line in en for line in (
-    "Kia ora,", "I'm Bart. I built Daash on my own, so thanks for joining.",
+    "Kia ora,", "I'm Bart, and I build Daash on my own. Thanks for joining.",
     "You've connected Daash to Claude. That's one part of it. The rest lives in the Daash app, where you can:",
     "- See today's run and your whole week\n- Build or adjust a plan for your next race\n- Ask Coach about your training",
-    "The button signs you straight in. It works once, in the next 3 days.",
+    "The button signs you straight in. It works once, in the next 3 days. After that, sign in at daash.run/app with this email address.",
     "Got feedback, good or bad? Just reply. It comes straight to me.", "Cheers,\nBart")), en)
 check("without Coach: sending a workout to the watch", "- Send a workout to your watch" in welcome.compose("Claude", unsub, link, coach=False)[1]
       and "- 워치로 워크아웃 보내기" in welcome.compose("Claude", unsub, link, "ko", coach=False)[1])
-check("the Korean says 3 days, once, too", "3일 안에 한 번" in welcome.compose("Claude", unsub, link, "ko")[1])
+check("the Korean says 3 days, once, too, and where to sign in after", all(
+    said in welcome.compose("Claude", unsub, link, "ko")[1] for said in ("3일 안에 한 번", "daash.run/app에서")))
+check("another watch: its brand, not Garmin", "not made or endorsed by your watch brand." in welcome.compose("Claude", unsub, link, garmin=False)[1]
+      and "워치 브랜드가" in welcome.compose("Claude", unsub, link, "ko", garmin=False)[1])
 bare = welcome.compose(None, unsub, None)
 check("without a link, no button and nothing said about it", "Open the Daash app" not in bare[1] and "button" not in bare[1] and 'href=""' not in bare[2])
 check("the html escapes what it shows", "<script>" not in welcome.compose(None, unsub, "x\"><script>")[2])
@@ -929,6 +933,24 @@ check("on another watch, with Coach off for them: no Garmin, no Coach", "Garmin"
       and "Send a workout to your watch" in sent[0]["text"] and "connected Daash to Gemini" in sent[0]["text"], sent[0]["text"])
 check("in Korean, on a Garmin", "Gemini에 Daash를 연결" in sent[1]["text"] and "Coach에게" in sent[1]["text"]
       and "Garmin이 만들거나" in sent[1]["text"], sent[1]["text"])
+
+# Dec 31: the AI app named is the one they really connected, read from where its sign-in goes.
+reset()
+hosted.oauth.assistant_for_user = real_assistant
+CONNECTED = {"https://claude.ai/api/mcp/auth_callback": "Claude", "https://chatgpt.com/connector/oauth/abc": "ChatGPT",
+             "https://gemini.google.com/callback": "Gemini", "https://grok.com/callback": "Grok",
+             "https://another.example/callback": "your AI app", "http://localhost:3118/callback": "your AI app"}
+connected_with = {}
+for i, (goes_to, named) in enumerate(CONNECTED.items()):
+    theirs = person(2 * HOUR + i)
+    store.save_oauth_client(f"ai-{i}", json.dumps({"redirect_uris": [goes_to]}))
+    with store._connect() as conn:
+        conn.execute("UPDATE oauth_tokens SET client_id = ? WHERE subject = ?", (f"ai-{i}", store.tokens_for(theirs)[-1]))
+    connected_with[theirs] = named
+run()
+named_in = {store.email_fingerprint(m["to"]): re.search(r"connected Daash to (.+?)\. That", m["text"]).group(1) for m in sent}
+check("each email names the AI app that person connected, and no other", named_in == connected_with, named_in)
+check("the address it went to has an account to sign in to afterwards", all(store.tokens_for(p) for p in named_in))
 hosted.oauth.assistant_for_user = lambda token: APP["value"]
 
 # ---------------------------------------------------------------------------------------- the mailer
