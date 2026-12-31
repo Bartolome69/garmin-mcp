@@ -100,6 +100,29 @@ def is_friend(subject: str | None) -> bool:
     return bool(subject) and subject in _friends()
 
 
+# Who is in the welcome email's test, and their group (Dec 31), read from the store each minute like the friends.
+# On the events themselves: Daash's events carry no person profile, so PostHog can't break one down by a person
+# property, welcome_group on the profile included.
+_WELCOME: dict[str, Any] = {"at": None, "groups": {}}
+
+
+def _welcome_group(subject: str | None) -> str | None:
+    now = time.monotonic()
+    if _WELCOME["at"] is None or now - _WELCOME["at"] > _FRIENDS_TTL:
+        _WELCOME["at"] = now
+        try:
+            from . import store
+            _WELCOME["groups"] = store.welcome_groups()
+        except Exception:  # noqa: BLE001 - analytics must never fail what it reports on
+            log.debug("welcome groups unreadable", exc_info=True)
+    return _WELCOME["groups"].get(subject) if subject else None
+
+
+def in_welcome_group(subject: str, group: str) -> None:
+    """Someone just given a group: on their events from the next one, not from the next read."""
+    _WELCOME["groups"][subject] = group
+
+
 def internal_ids() -> frozenset[str]:
     """PostHog ids of Daash's own accounts (Bart's, test ones), from ANALYTICS_INTERNAL_IDS.
 
@@ -278,6 +301,8 @@ def capture_many(subject: str | None, events: list[tuple[str, dict[str, Any], fl
 def _payload(event: str, subject: str | None, who: str, properties: dict[str, Any] | None,
              when: float | None = None) -> dict[str, Any]:
     friend = bool(subject) and subject in _friends()
+    if group := _welcome_group(subject):
+        properties = {"welcome_group": group, **(properties or {})}
     if who in internal_ids():
         properties = {**(properties or {}), "internal": True}
     if when is None:

@@ -324,19 +324,19 @@ def the_welcome() -> None:
         return {r[0]: (r[1], r[2]) for r in rows if r[0] in who}
 
     def arrive(who: list[str]) -> None:
-        hosted.welcome_new = lambda *_a, **_k: [(p, p, int(now) - 7200, None) for p in who if not groups([p])]
+        store.welcome_candidates = lambda *_a, **_k: [(p, p, int(now) - 60, True, False) for p in who if not groups([p])]
         hosted.welcome_assign(now, now - 86400)
 
-    real, code = hosted.welcome_new, {p: hosted.welcome_group(p, now, now - 86400) for p in names}
+    real, code = store.welcome_candidates, {p: hosted.welcome_group(p) for p in names}
     define(flag("welcome-email", EVERYONE, variants={"control": 100, "test": 0}))
     for value in (None, "", "code", "on"):
         switch(WELCOME_HOLDOUT=value)
         check(f"WELCOME_HOLDOUT={value}: our own split, whatever the flag says",
-              all(hosted.welcome_split(p, p, now, now - 86400) == (code[p], None) for p in names))
+              all(hosted.welcome_split(p, p) == (code[p], None) for p in names))
     switch(WELCOME_HOLDOUT="flag")
     base.SENT.clear()
     arrive(names[:20])
-    check("flag: control is held back", set(groups(names[:20]).values()) == {("holdout", "control")}, groups(names[:20]))
+    check("flag: control is held back", set(groups(names[:20]).values()) == {("control", "control")}, groups(names[:20]))
     shown = posted("$feature_flag_called")
     check("one exposure each, with the variant", len(shown) == 20 and {e["properties"]["$feature_flag_response"] for e in shown} == {"control"}
           and {e["distinct_id"] for e in shown} == {analytics.distinct_id(p) for p in names[:20]}, len(shown))
@@ -345,12 +345,12 @@ def the_welcome() -> None:
     define(flag("welcome-email", EVERYONE, variants={"control": 0, "test": 100}))
     arrive(names[:40])
     check("the flag changed mid-test: nobody moves, the next people get the new answer",
-          set(groups(names[:20]).values()) == {("holdout", "control")} and set(groups(names[20:40]).values()) == {("email", "test")})
-    check("and nobody is given a second group", not store.settle_welcome(names[0], int(now), "email", None, now, "test")
-          and store.welcome_variant(names[0]) == "control")
+          set(groups(names[:20]).values()) == {("control", "control")} and set(groups(names[20:40]).values()) == {("test", "test")})
+    check("and nobody is given a second group", not store.settle_welcome(names[0], int(now), "test", now, "test")
+          and store.welcome_standing(names[0]) == ("control", "control"))
     base.SENT.clear()
     define(flag("welcome-email", NOBODY, variants={"control": 50, "test": 50}))
-    check("not in the flag's release: our own split", all(hosted.welcome_split(p, p, now, now - 86400) == (code[p], None) for p in names))
+    check("not in the flag's release: our own split", all(hosted.welcome_split(p, p) == (code[p], None) for p in names))
     PostHog.status = 500
     fresh()
     arrive(names)
@@ -358,7 +358,7 @@ def the_welcome() -> None:
     check("with no exposure", not posted("$feature_flag_called"))
     PostHog.status = 200
     switch(WELCOME_HOLDOUT=None)
-    hosted.welcome_new = real
+    store.welcome_candidates = real
 
 
 def main() -> int:

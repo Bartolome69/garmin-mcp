@@ -69,12 +69,11 @@ phone notifications carry on.
 
 | Setting | Default | |
 |---|---|---|
-| `WELCOME_EMAILS_ENABLED` | off | `on` sends it. The first pass with it on is the launch: nobody who connected before gets it, and the holdout test's days count from there. |
+| `WELCOME_EMAILS_ENABLED` | off | `on` sends it. The first pass with it on starts the 50/50 test: only people who connect after that are in it. Off, nobody is sent it or given a group. |
 | `WELCOME_EMAILS_DRY_RUN` | off | `on` (with the one above) only logs who would get it. Sends, records and starts nothing. |
 | `WELCOME_EMAIL_CAP` | 80 | The most a day. `EMAIL_RESERVE` (20) of `RESEND_DAILY_CAP` (100) always stay for sign-in codes, and `RESEND_MONTHLY_CAP` (3,000) is kept to. |
-| `WELCOME_HOLDOUT` | unset | `flag` lets PostHog's `welcome-email` flag choose the group (`control` is held back, `test` gets it) while it runs. Anything else, or no answer from the flag, is the split below. A group, once given, never changes. |
-| `WELCOME_HOLDOUT_SHARE` | 0.2 | The share of new people held back, to see whether the email helps. |
-| `WELCOME_HOLDOUT_DAYS` | 14 | For how long after the launch. Whoever is held back never gets it. |
+| `WELCOME_HOLDOUT` | unset | `flag` lets PostHog's `welcome-email` flag choose the group: `control` is never sent it, `test` is. Anything else, or no answer from the flag, is the split below. Everyone is given a group as they connect, before anything that could skip them is looked at, and it never changes. |
+| `WELCOME_HOLDOUT_PCT` | 50 | How many new people in a hundred are in `control`. 0 sends it to everyone new. The test has no end date: it runs until this, the flag or the first switch changes. |
 
 See it without sending: `python scripts/welcome_preview.py` writes the English and Korean emails as HTML.
 
