@@ -53,7 +53,6 @@ import traceback
 import uuid
 from datetime import date, datetime, timedelta
 from typing import Any, AsyncIterator, Iterable, Mapping, Sequence
-from zoneinfo import ZoneInfo
 
 from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
@@ -79,7 +78,7 @@ except ImportError:  # pragma: no cover
 
 log = logging.getLogger(__name__)
 
-LONDON = ZoneInfo("Europe/London")
+LONDON = clock.LONDON
 PREFIX = app_routes.API_PREFIX + "chat"
 
 # -- configuration ---------------------------------------------------------------
@@ -4820,6 +4819,10 @@ async def api_chat(request: Request) -> Response:
         found = await store.store_async(pro.opened, token, person)
         if found:
             answer["pro"] = found
+    # Today's messages (Dec 31), for every platform, where the day has fewer than everyone's cap or they are on Pro.
+    allowance = await store.store_async(pro.allowance, token, person, env()["daily_cap"])
+    if allowance:
+        answer["allowance"] = allowance
     return app_routes._json(answer)
 
 
@@ -4886,7 +4889,7 @@ async def api_chat_send(request: Request) -> Response:
     with contextlib.suppress(Exception):
         await store.store_async(store.chat_prune_maybe)  # conversations are kept 90 days; at most once an hour, from here
     # The day's messages are counted from the runner's own midnight (London's where no zone is known).
-    start_of_day = int(datetime.now(clock.zone() or LONDON).replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
+    start_of_day = clock.day_start()
     # Chest pain and the like (Dec 29) is answered past the cap and without Pro: a fixed message, no model call.
     urgent = coach_pain.emergency(text)
     capped = not urgent and (await store.store_async(store.chat_sent_since, person, start_of_day)) >= cfg["daily_cap"]
@@ -4899,13 +4902,13 @@ async def api_chat_send(request: Request) -> Response:
                                 "lang": (await store.store_async(store.language_of, token))})
         return app_routes._json({"error": f"That's today's limit of {cfg['daily_cap']} messages. "
                                           "It resets at midnight.", "code": "cap"}, 429)
-    # Dec 21: Daash Pro (pro.py). Off by default; when on, an eligible account past its free messages and
+    # Dec 21: Daash Pro (pro.py). Off by default; when on, an account on Free that has used today's messages and
     # without Pro is answered here, before the model is called. The daily cap above applies to Pro too.
     if refused and not floor:
         platform = app_routes._platform(request)
         pro.paywall_hit(person, platform, refused, "coach")
-        return app_routes._json({"error": pro.REFUSED_WEB if platform == "pwa" else pro.REFUSED_NATIVE,
-                                 "code": "pro_required", "feature": "coach"}, 402)
+        return app_routes._json({"error": pro.refused_coach(), "detail": pro.STAYS, "code": "pro_required", "feature": "coach",
+                                 "allowance": await store.store_async(pro.allowance, token, person, cfg["daily_cap"])}, 402)
     busy = _take_turn(person, cfg)
     if busy:
         _track("chat_busy", {"reason": busy})

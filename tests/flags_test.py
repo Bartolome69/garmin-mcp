@@ -217,15 +217,15 @@ def the_matrix(client: TestClient) -> None:
     print("\n== DAASH_PRO x the flag x the route")
 
     def offered(who: dict, headers: dict = WEB) -> tuple[bool, bool, bool]:
-        """(a pro object on Today, Goal confidence locked, a plan change refused)"""
+        """(a pro object on Today, Goal confidence locked, a plan change refused: that never is, Dec 31)"""
         today = client.get("/app/api/today", headers={**who, **headers}).json()
         conf = client.get("/app/api/confidence", headers={**who, **headers}).json()
         moved = client.post("/app/api/session/2027-01-05/skip", headers={**who, **headers}, json={})
         return "pro" in today, conf.get("locked") is True, moved.status_code == 402
 
-    nothing, whole, coach_only = (False, False, False), (True, True, True), (True, False, False)
+    nothing, whole = (False, False, False), (True, True, False)
     want = {("off", True): nothing, ("off", False): nothing, ("test", True): nothing, ("test", False): nothing,
-            ("on", True): coach_only, ("on", False): coach_only, ("flag", True): whole, ("flag", False): nothing}
+            ("on", True): whole, ("on", False): whole, ("flag", True): whole, ("flag", False): nothing}
     for (mode, answer), allowed in want.items():
         define(flag("daash-pro", EVERYONE if answer else NOBODY))
         for route, listed in (("official", True), ("intervals", True), (None, False)):
@@ -239,11 +239,11 @@ def the_matrix(client: TestClient) -> None:
     switch(DAASH_PRO="flag", DAASH_PRO_ROUTES="suunto")
     _, _, left_out = person("left-out@example.com", "official")
     check("DAASH_PRO_ROUTES narrows who the flag can reach", offered(left_out) == nothing)
-    switch(DAASH_PRO_ROUTES="official,password", DAASH_PRO_PRIVATE_NOTE="A private line.")
+    switch(DAASH_PRO_ROUTES="official,password")
     _, _, unlisted = person("password@example.com", None)
     check("the password route is out of the flag even when listed", offered(unlisted) == nothing
           and [send(client, unlisted, f"m{i}").status_code for i in range(5)] == [200] * 5)
-    switch(DAASH_PRO_ROUTES=None, DAASH_PRO_PRIVATE_NOTE=None)
+    switch(DAASH_PRO_ROUTES=None)
 
     print("\n== one person, in and out of the flag")
     _, a_person, ann = person("ann@example.com")
@@ -252,10 +252,10 @@ def the_matrix(client: TestClient) -> None:
     _, _, bea = person("bea@example.com")  # not ann: a message in the second she joins would count as one of her three
     check("Coach is open until they open the web app", [send(client, bea, f"m{i}").status_code for i in range(5)] == [200] * 5)
     check("the native app is offered nothing", offered(ann, NATIVE) == nothing and store.pro_flag(support.ref_for(a_person)) is None)
-    check("the web app: the pilot's three gates", offered(ann) == whole)
+    check("the web app: what the pilot offers", offered(ann) == whole)
     seen = client.get("/app/api/today", headers={**ann, **WEB}).json()["pro"]
-    check("in the shape the app already reads, monthly only", seen["pilot"] is True and seen["gates"] == ["confidence", "plan_edit", "coach"]
-          and seen["left"] == 3 and seen["links"]["yearly"] is None, seen)
+    check("in the shape the app reads", seen["status"] == "free" and seen["gates"] == ["confidence", "coach"]
+          and seen["left"] == 3 and seen["free"] == 3, seen)
     check("none of the pilot's places taken", store.pro_pilot_size() == 0)
     check("three Coach messages, then the card", [send(client, ann, f"m{i}").status_code for i in range(4)] == [200, 200, 200, 402])
     client.post("/app/api/event", headers={**ann, **WEB}, json={"name": "pro_paywall_viewed", "properties": {"feature": "coach"}})

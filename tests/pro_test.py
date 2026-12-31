@@ -1,15 +1,16 @@
-"""Daash Pro (pro.py, Dec 21): the in-app Coach's free taste, then Pro through Stripe. Off until switched on.
+"""Daash Pro (pro.py, Dec 21): Free's daily Coach messages, then Pro through Stripe. Off until switched on.
 
 What has to hold:
 - DAASH_PRO off: nothing changes for anyone (no gate, no pro object, no Pro events);
-- the taste counts every Coach message a person has sent (not just today's), and the one after the
-  free messages is refused with 402 pro_required before the model is called, with words the native
-  app can show as a plain error (no price, no link) and no pro object for the native app;
+- Free has 3 messages a day, from the runner's own midnight, on every platform; the next is refused with
+  402 pro_required before the model is called, in words the native apps can show as they are (no price, no
+  link), and the native apps get today's count but no pro object;
 - Pro lets messages through, past_due keeps it, a cancelled subscription keeps it until the period
   paid for ends, and the daily cap still applies to Pro;
 - a Pro checkout is never a supporter, and a Back Daash monthly still is;
 - an older subscription event changes nothing; a failing Pro check lets the message through;
-- routes not listed (the Garmin password route by default) are never gated;
+- an account that can't be sold to has the same Free, and is shown nothing of Pro;
+- when it renews or ends, a failed card and a cancellation are said as Stripe last told them;
 - deleting the account deletes the Pro row; DAASH_PRO=test reaches only the testers.
 
 No model is called: chat_pilot.make_provider is replaced by a script.
@@ -26,7 +27,9 @@ import os
 import secrets
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -45,7 +48,7 @@ os.environ["CHAT_API_KEY"] = "test-key"
 SECRET = "whsec_test_" + "pro0123456789"
 os.environ["STRIPE_WEBHOOK_SECRET"] = SECRET
 for name in ("CHAT_PILOT_USER_IDS", "CHAT_PROVIDER", "CHAT_MODEL", "CHAT_PILOT_OPEN", "CHAT_MAX_CONCURRENT_TURNS",
-             "DAASH_PRO", "DAASH_PRO_ROUTES", "DAASH_PRO_FREE_MESSAGES", "DAASH_PRO_TESTERS", "STRIPE_WEBHOOK_SECRET_TEST"):
+             "DAASH_PRO", "DAASH_PRO_ROUTES", "DAASH_PRO_FREE_DAILY", "DAASH_PRO_TESTERS", "STRIPE_WEBHOOK_SECRET_TEST"):
     os.environ.pop(name, None)
 os.environ["CHAT_DAILY_MESSAGE_CAP"] = "1000"
 os.environ["DAASH_PRO_LINK_MONTHLY"] = "https://buy.stripe.com/test_monthly"
@@ -61,7 +64,7 @@ DEMO = DemoGarmin()
 session_mod.build_client = lambda **_: DEMO
 
 import garmin_mcp.hosted as hosted  # noqa: E402
-from garmin_mcp import analytics, chat_pilot, pro, store, support  # noqa: E402
+from garmin_mcp import analytics, chat_pilot, clock, pro, store, support  # noqa: E402
 from starlette.testclient import TestClient  # noqa: E402
 
 SENT: list[dict] = []
@@ -118,7 +121,7 @@ def person(email: str, route: str | None = "official") -> tuple[str, str, dict]:
 
 
 def earlier_messages(person_id: str, n: int, days_ago: int = 40) -> None:
-    """Coach messages sent on earlier days: the taste counts them too."""
+    """Coach messages sent on earlier days, or today's with days_ago=0."""
     thread = store.chat_thread(person_id)
     ids = [store.chat_add(thread, person_id, "user", "done", f"old {i}") for i in range(n)]
     with store._connect() as conn:
@@ -128,6 +131,11 @@ def earlier_messages(person_id: str, n: int, days_ago: int = 40) -> None:
 
 def send(client: TestClient, headers: dict, text: str = "How's my week?", extra: dict | None = None):
     return client.post("/app/api/chat/send", headers={**headers, **(extra or WEB)}, json={"text": text})
+
+
+def spend(person_id: str) -> None:
+    """The day's free messages, used."""
+    earlier_messages(person_id, 3, days_ago=0)
 
 
 def chat(client: TestClient, headers: dict, extra: dict | None = None) -> dict:
@@ -173,52 +181,55 @@ def main() -> int:
     a_ref = support.ref_for(a_person)
 
     # -- off: nothing changes ------------------------------------------------------------------
-    os.environ["DAASH_PRO_FREE_MESSAGES"] = "2"
+    os.environ["DAASH_PRO_FREE_DAILY"] = "2"
     earlier_messages(a_person, 5)
     r = send(client, alice)
     check("off: a send past the free messages goes through", r.status_code == 200 and "event: done" in r.text, r.text[:200])
-    check("off: GET chat has no pro object", "pro" not in chat(client, alice))
+    check("off: GET chat has no pro object and no count", not {"pro", "allowance"} & set(chat(client, alice)))
     check("off: the You screen has no Pro row", "pro" not in client.get("/app/api/you", headers={**alice, **WEB}).json())
     ev = client.post("/app/api/event", headers=alice, json={"name": "pro_paywall_viewed", "properties": {"source": "coach"}})
     check("off: the app's Pro events are accepted and dropped", ev.status_code == 200 and not posted("pro_paywall_viewed"))
     check("off: no Pro events at all", not [e for e in SENT if e["event"].startswith("pro_")])
     check("off: the send's check doesn't even look", pro.locked(a_token, a_person, "coach") is None)
-    os.environ.pop("DAASH_PRO_FREE_MESSAGES")
+    os.environ.pop("DAASH_PRO_FREE_DAILY")
 
-    # -- on: the taste ---------------------------------------------------------------------------
+    # -- on: three a day ---------------------------------------------------------------------------
     os.environ["DAASH_PRO"] = "on"
     b_token, b_person, bea = person("bea@example.com", "intervals")
     b_ref = support.ref_for(b_person)
-    earlier_messages(b_person, 6)  # last month: the taste is lifetime, not daily
-    view = chat(client, bea).get("pro") or {}
-    check("on: GET chat carries the pro object, counting messages from earlier days",
-          view.get("status") == "taste" and view.get("left") == 4 and view.get("free") == 10, view)
+    earlier_messages(b_person, 6, days_ago=1)
+    said = chat(client, bea)
+    view = said.get("pro") or {}
+    check("on: a new day has three, whatever was sent before it", view.get("status") == "free" and view.get("left") == 3 and view.get("free") == 3
+          and said.get("allowance") == {"cap": 3, "used": 0, "left": 3, "free": True}, said)
     check("the checkout links carry the person's client_reference_id",
           view.get("links", {}).get("monthly") == f"https://buy.stripe.com/test_monthly?client_reference_id={b_ref}"
-          and view["links"]["yearly"].endswith(f"client_reference_id={b_ref}") and view.get("portal"), view)
+          and view["links"]["yearly"] == f"https://buy.stripe.com/test_yearly?client_reference_id={b_ref}" and view.get("portal"), view)
     check("and names the account's source, so the card's benefits are true for it", view.get("source") == "intervals", view)
-    check("the native app gets no pro object (no prices or links there)", "pro" not in chat(client, bea, NATIVE))
-    for i in range(4):
-        r = send(client, bea, f"message {i}")
-        if r.status_code != 200:
-            break
-    check("messages 7 to 10 go through", r.status_code == 200, r.status_code)
-    check("and the pro object says the taste is used", (chat(client, bea).get("pro") or {}).get("status") == "free")
+    phone = chat(client, bea, NATIVE)
+    check("the native app gets the count alone (no prices or links there)", "pro" not in phone and phone["allowance"]["left"] == 3
+          and "stripe" not in json.dumps(phone).lower(), phone.get("allowance"))
+    codes = [send(client, bea, "one").status_code, send(client, bea, "two", NATIVE).status_code, send(client, bea, "three").status_code]
+    check("three go through, wherever they are sent from", codes == [200, 200, 200], codes)
+    check("and the count says none are left", chat(client, bea)["allowance"] == {"cap": 3, "used": 3, "left": 0, "free": True})
     calls = MODEL_CALLS[0]
-    r = send(client, bea, "message 11")
+    r = send(client, bea, "four")
     body = r.json()
-    check("the 11th message gets 402 pro_required", r.status_code == 402 and body.get("code") == "pro_required", r.text)
+    check("the fourth gets 402 pro_required", r.status_code == 402 and body.get("code") == "pro_required"
+          and body["error"] == "You've used today's 3 free Coach messages. They reset tomorrow." and body["allowance"]["left"] == 0, r.text)
     check("without calling the model", MODEL_CALLS[0] == calls)
-    check("and isn't saved", store.chat_sent_since(b_person, 0) == 10)
-    check("its words name no price or link", "£" not in body["error"] and "http" not in body["error"], body)
+    check("and isn't saved", store.chat_sent_since(b_person, 0) == 9)
     hit = posted("pro_paywall_hit")
-    check("pro_paywall_hit is sent with platform and route, under the opaque id",
+    check("pro_paywall_hit is sent with platform, route and whether Pro was offered, under the opaque id",
           hit and hit[-1]["properties"].get("platform") == "pwa" and hit[-1]["properties"].get("route") == "intervals"
+          and hit[-1]["properties"].get("sold") is True
           and hit[-1]["distinct_id"] == b_ref and "account" not in hit[-1]["properties"], hit[-1:] if hit else hit)
-    r = send(client, bea, "native 11", NATIVE)
-    check("the native app's refusal reads as a plain error: no Pro, no price, no link",
-          r.status_code == 402 and "Pro" not in r.json()["error"] and "£" not in r.json()["error"], r.text)
-    check("earlier messages stay readable", len([m for m in chat(client, bea)["messages"] if m["role"] == "user"]) == 10)
+    r = send(client, bea, "native four", NATIVE)
+    check("the native app is refused the same, in words with no Pro, price or link",
+          r.status_code == 402 and not any(w in r.text for w in ("Daash Pro", "£", "http"))
+          and r.json()["detail"] == "Your chat stays here, and Daash in ChatGPT and Claude stays free."
+          and posted("pro_paywall_hit")[-1]["properties"].get("sold") is False, r.text)
+    check("earlier messages stay readable", len([m for m in chat(client, bea)["messages"] if m["role"] == "user"]) == 9)
     r = send(client, bea, "I have chest pain")
     check("chest pain is answered without Pro, and without the model",
           r.status_code == 200 and "medical help" in r.text and MODEL_CALLS[0] == calls, r.text)
@@ -227,7 +238,19 @@ def main() -> int:
     r = client.post("/app/api/chat/action", headers={**bea, **WEB}, json={"id": action, "decision": "decline"})
     check("declining a change already proposed still works", r.status_code == 200 and r.json().get("status") == "declined", r.text)
     you = client.get("/app/api/you", headers={**bea, **WEB}).json().get("pro") or {}
-    check("the You screen gets the pro object too", you.get("status") == "free", you)
+    check("the You screen gets the pro object too, with none left", you.get("status") == "free" and you.get("left") == 0, you)
+
+    # -- the runner's own midnight -----------------------------------------------------------------
+    midnight = datetime(2027, 1, 5, 13, 0, tzinfo=timezone.utc) 
+    for name, zone, now, start in (("Auckland", "Pacific/Auckland", midnight, datetime(2027, 1, 5, 11, 0, tzinfo=timezone.utc)),
+                                   ("New York", "America/New_York", midnight, datetime(2027, 1, 5, 5, 0, tzinfo=timezone.utc)),
+                                   ("nowhere known: London", None, midnight, datetime(2027, 1, 5, 0, 0, tzinfo=timezone.utc))):
+        held = clock.use(ZoneInfo(zone) if zone else None)
+        check(f"a day starts at midnight in {name}", clock.day_start(int(now.timestamp())) == int(start.timestamp()))
+        clock.reset(held)
+    os.environ["DAASH_PRO_FREE_DAILY"] = "5"
+    check("DAASH_PRO_FREE_DAILY moves it", chat(client, bea)["allowance"]["cap"] == 5 and "5 free" in pro.refused_coach())
+    os.environ.pop("DAASH_PRO_FREE_DAILY")
 
     # -- the app's events -------------------------------------------------------------------------
     SENT.clear()
@@ -256,9 +279,18 @@ def main() -> int:
           and "sub_bea" not in text and "cus_" not in text and "buy.stripe.com" not in text)
     r = send(client, bea, "now with Pro")
     check("Pro active lets messages through", r.status_code == 200 and "event: done" in r.text, r.text[:200])
-    view = chat(client, bea).get("pro") or {}
+    said = chat(client, bea)
+    view = said.get("pro") or {}
     check("the pro object says pro, with the plan and the portal", view.get("status") == "pro" and view.get("plan") == "yearly"
-          and view.get("portal", "").startswith("https://billing.stripe.com"), view)
+          and view.get("state") == "active" and view.get("portal", "").startswith("https://billing.stripe.com"), view)
+    check("the day is everyone's cap, and says it isn't the free one", said["allowance"]["cap"] == 1000 and said["allowance"]["free"] is False
+          and said["allowance"]["used"] == store.chat_sent_since(b_person, clock.day_start()), said["allowance"])
+    bought = datetime.fromtimestamp(now - 100, timezone.utc)
+    check("it renews in a year, said with the year, before Stripe has told us the date",
+          view["until"] == f"{bought.day} {bought:%B} {bought.year + 1}" or (bought.month, bought.day) == (2, 29), view)
+    leap = lambda *day: datetime.fromtimestamp(pro._renews(int(datetime(*day, 12, tzinfo=timezone.utc).timestamp()), "monthly"), timezone.utc)  # noqa: E731
+    check("a month on from the 31st is that month's last day, and December goes to January",
+          (leap(2027, 1, 31).month, leap(2027, 1, 31).day) == (2, 28) and (leap(2026, 12, 30).year, leap(2026, 12, 30).month) == (2027, 1))
     check("a repeat delivery is a duplicate", stripe(client, checkout("evt_pro_1", b_ref, plan_meta="pro_yearly", sub="sub_bea")).json().get("outcome") == "duplicate")
 
     # -- Stripe: subscription changes --------------------------------------------------------------
@@ -266,6 +298,8 @@ def main() -> int:
     r = stripe(client, sub_event("evt_pd", "sub_bea", "past_due", created=now - 50, price="price_pro_y_gbp", period_end=now + 86400))
     check("past_due is recorded", r.json().get("outcome") == "past_due", r.text)
     check("past_due keeps access (Stripe is retrying the card)", send(client, bea, "still?").status_code == 200)
+    view = chat(client, bea)["pro"]
+    check("and You can say the payment failed", view["status"] == "pro" and view["state"] == "past_due", view)
     changed = posted("pro_status_changed")
     check("pro_status_changed {status, plan, cohort}", changed and {k: v for k, v in changed[-1]["properties"].items()
                                                               if not k.startswith("$")} == {"status": "past_due", "plan": "yearly", "cohort": "none"},
@@ -273,10 +307,20 @@ def main() -> int:
     r = stripe(client, sub_event("evt_old", "sub_bea", "unpaid", created=now - 80, price="price_pro_y_gbp"))
     check("an older subscription event is ignored", r.json().get("outcome") == "stale"
           and store.pro_subscription(ref=b_ref)["status"] == "past_due", r.text)
+    ends = now + 3 * 86400
+    event = sub_event("evt_sched", "sub_bea", "active", created=now - 45, price="price_pro_y_gbp", period_end=ends)
+    event["data"]["object"]["cancel_at_period_end"] = True
+    stripe(client, event)
+    view, last = chat(client, bea)["pro"], datetime.fromtimestamp(ends, clock.LONDON)
+    check("cancelled: Pro until the day it stops", view["status"] == "pro" and view["state"] == "cancelled"
+          and view["until"] == f"{last.day} {last:%B}", view)
+    stripe(client, sub_event("evt_back_on", "sub_bea", "active", created=now - 44, price="price_pro_y_gbp", period_end=ends))
+    check("turned back on: it renews again", chat(client, bea)["pro"]["state"] == "active")
     r = stripe(client, sub_event("evt_cx", "sub_bea", "canceled", created=now - 40, price="price_pro_y_gbp",
                                  period_end=now + 3 * 86400, kind="customer.subscription.deleted", items_period=True))
     check("a cancelled subscription keeps Pro until the period paid for ends",
           r.json().get("outcome") == "canceled" and send(client, bea, "after cancel").status_code == 200, r.text)
+    check("and that is said too", chat(client, bea)["pro"]["state"] == "ended")
     r = stripe(client, sub_event("evt_cx2", "sub_bea", "canceled", created=now - 30, price="price_pro_y_gbp",
                                  period_end=now - 10, kind="customer.subscription.deleted"))
     check("after current_period_end it gates again", send(client, bea, "after the end").status_code == 402, r.text)
@@ -303,16 +347,21 @@ def main() -> int:
     check("a Pro-priced subscription with no checkout seen never touches supporters", r.json().get("outcome") == "unknown"
           and store.supporter(subscription="sub_unseen") is None, r.text)
 
-    # -- routes ----------------------------------------------------------------------------------
-    earlier_messages(c_person, 12)
-    r = send(client, cal, "password route")
-    check("the Garmin password route is never gated by default", r.status_code == 200, r.status_code)
-    check("and is shown no Pro", "pro" not in chat(client, cal))
-    os.environ["DAASH_PRO_ROUTES"] = "suunto"
-    check("a route left out of DAASH_PRO_ROUTES isn't gated", send(client, alice, "official, not listed").status_code == 200)
+    # -- accounts that can't be sold to -----------------------------------------------------------
+    said = chat(client, cal)
+    check("an account with no route has Free's day, and is shown no Pro", "pro" not in said and said["allowance"]["left"] == 3, said.get("allowance"))
+    check("nor on You", "pro" not in client.get("/app/api/you", headers={**cal, **WEB}).json())
+    spend(c_person)
+    r = send(client, cal, "a fourth")
+    check("its fourth message is refused in the same words, with nothing for sale", r.status_code == 402 and "Pro" not in r.json()["error"], r.text)
     os.environ["DAASH_PRO_ROUTES"] = "official,password"
-    check("the password route can be added by name", send(client, cal, "now listed").status_code == 402)
+    check("and it isn't sold to even when it is listed", "pro" not in chat(client, cal))
+    os.environ["DAASH_PRO_ROUTES"] = "suunto"
+    check("a route left out of DAASH_PRO_ROUTES is the same", "pro" not in chat(client, alice) and chat(client, alice)["allowance"]["cap"] == 3)
     os.environ.pop("DAASH_PRO_ROUTES")
+    link = os.environ.pop("DAASH_PRO_LINK_MONTHLY")
+    check("with no way to pay there is no offer and no limit", send(client, cal, "no link").status_code == 200 and "allowance" not in chat(client, cal))
+    os.environ["DAASH_PRO_LINK_MONTHLY"] = link
 
     # -- the daily cap still applies to Pro -------------------------------------------------------
     d_token, d_person, dee = person("dee@example.com", "polar")
@@ -334,7 +383,7 @@ def main() -> int:
     try:
         r = send(client, bea, "while the check fails")
         check("a failed Pro check lets the message through", r.status_code == 200 and "event: done" in r.text, r.text[:200])
-        check("and GET chat still answers, without a pro object", "pro" not in chat(client, bea))
+        check("and GET chat still answers, without a pro object", not {"pro", "allowance"} & set(chat(client, bea)))
     finally:
         store.pro_subscription = real
 
@@ -342,7 +391,7 @@ def main() -> int:
     os.environ["DAASH_PRO"] = "test"
     os.environ["DAASH_PRO_TESTERS"] = analytics.distinct_id(a_person)
     chat(client, alice)  # opening the app starts a tester's free messages; more in tests/pro_pilot_test.py
-    earlier_messages(a_person, 10, days_ago=0)
+    spend(a_person)
     check("test: someone not a tester is never gated", send(client, bea, "test mode").status_code == 200)
     check("test: a tester is", send(client, alice, "tester").status_code == 402)
     os.environ.pop("DAASH_PRO_TESTERS")

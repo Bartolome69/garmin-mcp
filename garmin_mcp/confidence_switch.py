@@ -1,8 +1,8 @@
 """Who gets the new Goal confidence (goal_confidence.py), and who keeps the one before it (goal_confidence_v1.py).
 
 DAASH_CONFIDENCE: test (the default) | on (everyone) | off (nobody). In test it is the accounts in DAASH_PRO_TESTERS,
-and whoever Daash Pro sells it to (pro.sells_confidence): the pilot's members while DAASH_PRO=pilot,
-whoever the daash-pro flag chose while DAASH_PRO=flag, and subscribers.
+and whoever Daash Pro's offer covers (pro.sells_confidence): the pilot's members while DAASH_PRO=pilot,
+whoever the daash-pro flag chose while DAASH_PRO=flag, everyone while it is on, and subscribers.
 Nobody else is shown the new one free and then asked to pay for it (Bart, Dec 29). So opening the pilot needs no change
 here, and DAASH_PRO=off puts members who don't pay back on the old one. Read on every answer, so changing it needs no deploy.
 
