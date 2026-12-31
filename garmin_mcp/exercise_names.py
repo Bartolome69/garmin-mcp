@@ -17,7 +17,10 @@ The rules, in the order they're tried:
 5. A dumbbell, barbell or kettlebell version Garmin doesn't have: the weighted
    one, or else the plain one, with the weight kept beside it. "DB RDL" is
    Romanian Deadlift, done with a dumbbell.
-6. Garmin's only version, when all it adds is the kind of movement:
+6. The same movement done a certain way that Garmin has no name for ("eccentric",
+   "paused", "seated" for the one leg curl): the plain one, with that kept
+   beside it the same way (Dec 31).
+7. Garmin's only version, when all it adds is the kind of movement:
    "clapping" is Clapping Push-up.
 
 Anything else is a question. Every word asked for has to be in the answer, so
@@ -42,7 +45,8 @@ class Match(NamedTuple):
     entry: Entry
     # Garmin's name uses other words than the ones asked for, so the answer says which was used.
     renamed: bool
-    # The weight asked for, when Garmin's name leaves it out ("dumbbell"): the result and the step's note say it.
+    # What was asked for that Garmin's name leaves out, a weight or a way of doing it ("dumbbell", "eccentric"):
+    # the result and the step's note say it.
     kit: str | None = None
 
 
@@ -102,7 +106,7 @@ _SPELLINGS: dict[str, str] = {
     "pullover": "pull over", "rollout": "roll out", "facepull": "face pull", "goodmorning": "good morning",
     "dead lift": "deadlift", "dl": "deadlift", "rdl": "romanian deadlift", "slrdl": "single_leg romanian deadlift",
     "ohp": "overhead press", "bss": "bulgarian split squat", "rfess": "back_foot elevated split squat",
-    "deadbug": "dead bug", "birddog": "bird dog", "clam shell": "clamshell",
+    "hyper": "hyperextension", "tib": "tibialis", "deadbug": "dead bug", "birddog": "bird dog", "clam shell": "clamshell",
     "wood chop": "woodchop", "wood chopper": "woodchop", "woodchopper": "woodchop",
     "stiff legged": "straight leg", "stiff leg": "straight leg", "straight legged": "straight leg",
     "jump rope": "jump_rope", "skipping rope": "jump_rope", "skip rope": "jump_rope",
@@ -187,6 +191,7 @@ ALIASES: dict[str, str] = {
     "high plank shoulder tap": "Straight-arm Plank with Shoulder Touch",
     "bird dog": "Opposite Arm and Leg Balance",
     "superman": "Superman from Floor",
+    "superman hold": "Superman from Floor",
     "reverse plank": "Lying Reverse Plank",
     "ab wheel rollout": "Kneeling Ab Wheel",
     "ab rollout": "Kneeling Ab Wheel",
@@ -199,6 +204,8 @@ ALIASES: dict[str, str] = {
     "push up on knees": "Kneeling Push-up",
     "straight leg raise": "Lying Straight-leg Raise",
     "lying leg raise": "Leg Raise",
+    "child pose": "Child's Pose Stretch",
+    "pigeon pose": "Pigeon Pose Stretch",
     "hip flexor stretch": "Lunging Hip Flexor Stretch",
     "pull down": "Lat Pull-down",
     "dumbbell curl": "Dumbbell Biceps Curl",
@@ -213,6 +220,8 @@ IMPLIED_EQUIPMENT: dict[str, str] = {
     "clamshell": "Banded Clam Shells", "side lying clamshell": "Banded Clam Shells",
     "barbell hip thrust": "Barbell Hip Thrust with Bench",
     "dumbbell chest press": "Dumbbell Bench Press",
+    "incline dumbbell press": "Incline Dumbbell Bench Press",
+    "incline barbell press": "Incline Barbell Bench Press",
     "pull apart": "Banded Pull Apart",
     "pull through": "Cable Pull-through",
     # The connector's own example until Dec 27, and never a name Garmin had.
@@ -220,6 +229,7 @@ IMPLIED_EQUIPMENT: dict[str, str] = {
     "power clean": "Barbell Power Clean", "hang power clean": "Barbell Hang Power Clean",
     "power snatch": "Barbell Power Snatch", "hang power snatch": "Barbell Hang Power Snatch",
     "hack squat": "Barbell Hack Squat",
+    "leg press machine": "Leg Press", "leg curl machine": "Leg Curl", "leg extension machine": "Leg Extensions",
 }
 
 # Part of a name: whatever else was asked for stays and still has to match, so
@@ -237,6 +247,8 @@ SWAPS: tuple[tuple[str, str], ...] = (
     ("hamstring curl", "leg curl"),
     ("front plank", "plank"), ("forearm plank", "plank"), ("elbow plank", "plank"), ("low plank", "plank"),
     ("high plank", "straight arm plank"),
+    ("straight knee calf raise", "calf raise"),
+    ("skull crusher", "lying tricep extension"), ("rear delt fly", "reverse fly"),
     ("chest fly", "fly"), ("bicep curl", "curl"),
 )
 
@@ -273,6 +285,40 @@ NEAR: dict[str, tuple[str, ...]] = {
     "skater jump": ("Lateral Leap and Hop", "Side-to-Side Shuffle Jump"),
     "hollow hold": ("Hollow, Hold, and Roll", "Hollow Rock"),
     "hollow body hold": ("Hollow, Hold, and Roll", "Hollow Rock"),
+    # Dec 31: what runners' sessions ask for that Garmin doesn't have, or only near enough to offer.
+    "copenhagen plank": ("Side Plank with Leg Lift", "Side Plank", "Standing Adduction"),
+    "copenhagen adduction": ("Side Plank with Leg Lift", "Standing Adduction", "Side Plank"),
+    "wall tibialis raise": ("Seated Dumbbell Toe Raise",),
+    "heel drop": ("Standing Calf Raise", "Single-leg Standing Calf Raise"),
+    "single leg soleus raise": ("Single-leg Bent-knee Calf Raise", "Seated Calf Raise"),
+    "pogo": ("Jump Rope", "Jumping Jacks"),
+    "pogo jump": ("Jump Rope", "Jumping Jacks"),
+    "pogo hop": ("Jump Rope", "Jumping Jacks"),
+    "ankle hop": ("Jump Rope", "Jumping Jacks"),
+    "skipping": ("Jump Rope", "Walking High Knees"),
+    "single leg hop": ("Lateral Leap and Hop",),
+    "skater": ("Lateral Leap and Hop", "Side-to-Side Shuffle Jump"),
+    "skater hop": ("Lateral Leap and Hop", "Side-to-Side Shuffle Jump"),
+    "lateral bound": ("Lateral Leap and Hop", "Side-to-Side Shuffle Jump"),
+    "bounding": ("Lateral Leap and Hop", "Box Jump"),
+    "broad jump": ("Box Jump", "Jump Squat"),
+    "drop jump": ("Depth Jump", "Box Jump"),
+    "high step up": ("Step-up", "Weighted Step-up"),
+    "step up with knee drive": ("Step-up", "Weighted Step-up"),
+    "reverse lunge with knee drive": ("Dumbbell Reverse Lunge", "Barbell Reverse Lunge"),
+    "lateral step down": ("Step-up", "Partial Single-leg Squat"),
+    "single leg balance": ("Runner's Lunge to Balance", "Standing T-rotation Balance"),
+    "hip hike": ("Standing Hip Abduction", "Side-lying Leg Raise"),
+    "hip adduction": ("Standing Adduction", "Banded Leg Adduction", "Sliding Hip Adduction"),
+    "world greatest stretch": ("Elbow-to-Foot Lunge", "Lunge with Spinal Twist Stretch"),
+}
+
+# How a movement is done, not which one it is. A hold isn't here: held for time, it's another exercise.
+_MANNER = frozenset({"eccentric", "paused", "pause", "tempo", "slow"})
+# Garmin has one leg curl. Which machine it's done on is a note beside it.
+_POSITIONS: dict[frozenset[str], str] = {
+    frozenset({"seated", "leg", "curl"}): "seated", frozenset({"lying", "leg", "curl"}): "lying",
+    frozenset({"prone", "leg", "curl"}): "lying",
 }
 
 # A version with one of these isn't the plain exercise.
@@ -397,6 +443,15 @@ def match(asked: str) -> Match | None:
                 # "Clamshell" alone is Garmin's banded one, which isn't a dumbbell clamshell.
                 if found and bare and _key(found["name"]) & EQUIPMENT <= bare | extra:
                     return Match(found, True, held[0])
+    # The same movement done slowly, with a pause or on another leg curl machine: Garmin's plain one, and how it's done.
+    for way in ways:
+        if way in _POSITIONS:
+            return Match(_garmin("Leg Curl"), True, _POSITIONS[way])
+    how = [w for w in words(asked, asked=True) if w in _MANNER]
+    if how:
+        plain_one = match(" ".join(w for w in words(asked, asked=True) if w not in _MANNER))
+        if plain_one:
+            return Match(plain_one.entry, True, ", ".join(filter(None, [plain_one.kit, *dict.fromkeys(how)])))
     # Garmin's only version, give or take a weighted copy of it.
     fits = [n for n in _catalogue() if key < n.key and "weighted" not in n.key - key]
     if not key & _KINDS and len({n.key for n in fits}) == 1 and fits[0].key - key <= _KINDS and len(fits[0].key - key) == 1:
@@ -448,6 +503,7 @@ def _vocabulary() -> dict[str, float]:
 def suggest(asked: str, limit: int = 5) -> Unresolved:
     """The close names for one that has no safe match."""
     key = _key(asked, asked=True)
+    key = key - _MANNER or key
     near = _near_names(key)
     versions = [n.entry["name"] for way in _other_words(key) if way
                 for n in _ranked(way, (n for n in _catalogue() if way <= n.key))]
