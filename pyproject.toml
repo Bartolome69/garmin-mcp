@@ -31,6 +31,7 @@ hosted = [
     "cryptography>=42",
     "uvicorn>=0.30",
     "fitdecode>=0.11",
+    "posthog>=8.21",
 ]
 # Only the tests need these: app_test sets the clock to this week's Monday.
 test = [
