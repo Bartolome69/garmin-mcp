@@ -2469,6 +2469,14 @@ async def move(day: str, to: str, schedule_id: int | None = None) -> dict[str, A
     target = date.fromisoformat(to)
     if target < clock.today():
         raise EditError("Sessions move to today or later.")
+    token = server_mod.NIGGLE_CHECK.set("none")   # the runner's own hand (Dec 31): a move never loses its session to a niggle
+    try:
+        return await _moved(chosen, day, target)
+    finally:
+        server_mod.NIGGLE_CHECK.reset(token)
+
+
+async def _moved(chosen: Mapping[str, Any], day: str, target: date) -> dict[str, Any]:
     gone = await server_mod.unschedule_workout(schedule_id=chosen["schedule_id"])
     if _error(gone):
         raise EditError(_error(gone))
@@ -5146,6 +5154,7 @@ def _free_label(goal: str, taken: set[str]) -> str:
 async def _send(who: str, args: dict[str, Any], resume: bool) -> None:
     job = _SENDS[who]
     done_before = job.get("created") or []
+    server_mod.NIGGLE_CHECK.set("none")   # this task's own: the runner built it, and the builder asks what hurts itself (Dec 31)
     # In place of the plan running now: its sessions from the new plan's start
     # come off first, the weeks already run stay. Asked again on a retry, it
     # only finds what's left.

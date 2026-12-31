@@ -124,6 +124,7 @@ def summary(data: bytes) -> dict[str, Any]:
     zone_tops: list[int] = []
     power_tops: list[int] = []
     beats: list[tuple[float, int]] = []  # (seconds, heart rate) from the records
+    laps: list[dict[str, float]] = []  # only laps that carry step speed loss
     try:
         reader = fitdecode.FitReader(io.BytesIO(data), check_crc=fitdecode.CrcCheck.WARN,
                                      error_handling=fitdecode.ErrorHandling.WARN)
@@ -140,6 +141,10 @@ def summary(data: bytes) -> dict[str, Any]:
                     power_tops.append(int(top))
             elif frame.name == "session":
                 out.update(_session(frame))
+            elif frame.name == "lap" and len(laps) < MAX_LAPS:
+                lap = _lap(frame)
+                if lap:
+                    laps.append(lap)
             elif frame.name == "record" and frame.has_field("heart_rate") and frame.has_field("timestamp"):
                 hr, at = _number(frame.get_value("heart_rate")), frame.get_value("timestamp")
                 # A real file's timestamps come back as datetimes; a device's
@@ -160,6 +165,8 @@ def summary(data: bytes) -> dict[str, Any]:
     for n in range(1, 6):
         if f"hrTimeInZone_{n}" in out and 0 <= n - below < len(zone_tops):
             out[f"hrZoneLow_{n}"] = zone_tops[n - below]
+    if laps:
+        out[SPEED_LOSS_LAPS] = laps
     return out
 
 
@@ -194,8 +201,44 @@ _FIELDS = {
 }
 
 
+# Dec 31 (BAR-149): step speed loss, how much a runner slows as each foot lands. Garmin's FIT
+# profile doesn't list these fields (checked in SDK 21.225.0), so they are read by number, each
+# stored as 100 times its value: hundredths of a cm/s, and of a percent of running speed. The
+# session and lap averages are enough, so the second-by-second ones (record 146/147) aren't read.
+# Named apart from Garmin Connect's avgStepSpeedLoss, so it's plain which route a figure came by.
+SPEED_LOSS, SPEED_LOSS_PCT = "fitStepSpeedLoss", "fitStepSpeedLossPercent"
+SPEED_LOSS_LAPS = "fitStepSpeedLossLaps"
+_SESSION_SPEED_LOSS = ((222, SPEED_LOSS), (223, SPEED_LOSS_PCT))
+_LAP_SPEED_LOSS = ((164, SPEED_LOSS), (165, SPEED_LOSS_PCT))
+MAX_LAPS = 500
+
+
+def _speed_loss(frame: Any, fields: tuple[tuple[int, str], ...]) -> dict[str, float]:
+    """A session's or lap's step speed loss; empty when the device didn't record it.
+
+    The fields are undocumented, so anything that can't be a reading is left out:
+    FIT's "no value" markers, zero, negatives, lists, and over 100 cm/s or percent.
+    """
+    found: dict[str, float] = {}
+    for number, name in fields:
+        raw = _number(frame.get_raw_value(number, fallback=None))
+        if raw is not None and 0 < raw <= 10_000:
+            found[name] = round(raw / 100, 2)
+    return found
+
+
+def _lap(frame: Any) -> dict[str, float]:
+    """A lap's step speed loss with the second it started, to match it to Garmin's own laps."""
+    found = _speed_loss(frame, _LAP_SPEED_LOSS)
+    if not found:
+        return {}
+    at = frame.get_value("start_time", fallback=None)
+    start = at.timestamp() if hasattr(at, "timestamp") else _number(at)
+    return {"at": start, **found} if start is not None else {}
+
+
 def _session(frame: Any) -> dict[str, Any]:
-    found: dict[str, Any] = {}
+    found: dict[str, Any] = dict(_speed_loss(frame, _SESSION_SPEED_LOSS))
     for name, (connect, scale) in _FIELDS.items():
         if frame.has_field(name):
             value = _number(frame.get_value(name))

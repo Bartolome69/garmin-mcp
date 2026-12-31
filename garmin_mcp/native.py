@@ -2452,6 +2452,17 @@ def _write_failed(result: Mapping[str, Any]) -> Exception:
     return Refused(text or "Garmin didn't take that.")
 
 
+@contextlib.contextmanager
+def _own_hand():
+    """The runner's own change in the app (Dec 31): not held for a niggle. A move here is a remove and then an add, so refusing
+    the add would lose the session."""
+    token = server_mod.NIGGLE_CHECK.set("none")
+    try:
+        yield
+    finally:
+        server_mod.NIGGLE_CHECK.reset(token)
+
+
 async def _make(op_id: str, name: str, steps: list, description: str | None, day: str,
                 person: str, made: Mapping[str, Any]) -> tuple[Any, Any]:
     """A new workout on the day: (workout id, schedule id).
@@ -2465,7 +2476,8 @@ async def _make(op_id: str, name: str, steps: list, description: str | None, day
     if made.get("workout_id"):
         return made["workout_id"], await _schedule(op_id, made["workout_id"], day, person)
     steps = _final_steps(name, steps)
-    created = await server_mod.create_workout(name=name[:80], steps=steps, sport="running", description=description, date=day)
+    with _own_hand():
+        created = await server_mod.create_workout(name=name[:80], steps=steps, sport="running", description=description, date=day)
     if not isinstance(created, dict) or created.get("error"):
         raise _write_failed(created if isinstance(created, dict) else {})
     schedule_id = None if created.get("schedule_error") else (created.get("scheduled") or {}).get("schedule_id")
@@ -2477,7 +2489,8 @@ async def _make(op_id: str, name: str, steps: list, description: str | None, day
 
 async def _schedule(op_id: str, workout_id: Any, day: str, person: str) -> Any:
     """A workout that exists put on the day, kept on the operation's row at once."""
-    scheduled = await server_mod.schedule_workout(workout_id, day)
+    with _own_hand():
+        scheduled = await server_mod.schedule_workout(workout_id, day)
     if not isinstance(scheduled, dict) or scheduled.get("error"):
         raise _write_failed(scheduled if isinstance(scheduled, dict) else {})
     await store.store_async(store.native_op_made, person, op_id, workout_id, scheduled.get("schedule_id"))

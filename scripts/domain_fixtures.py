@@ -35,6 +35,7 @@ from zoneinfo import ZoneInfo  # noqa: E402
 
 from garmin_mcp.purpose import purpose  # noqa: E402
 from garmin_mcp import plan_builder  # noqa: E402
+from garmin_mcp import injury_words  # noqa: E402
 from garmin_mcp.domain import adjust, backtoback, coach_guard, connections, dedupe, onboarding, paces, plan_frame, postrun, proposal  # noqa: E402
 from garmin_mcp.domain import workout as workout_rules  # noqa: E402
 from garmin_mcp.domain.model import Activity, finish_time, mmss  # noqa: E402
@@ -366,6 +367,8 @@ REPLIES_OK = [
     "You said you can never do intervals on Monday, so they're on Tuesdays.",
     "The plan leads to race day on 14 March.",
     "When you need to move a session, ask here or use Life happened.",
+    # What Coach may say about the runner's own injury tolerance, every level, both languages (coach_injury.py).
+    *injury_words.approved("en"), *injury_words.approved("ko"),
 ]
 REPLIES_BAD = [
     ("Because your HRV dropped, you are more tired than usual.", ["cause"]),
@@ -399,6 +402,10 @@ REPLIES_BAD = [
     ("This could be an early sign of a stress fracture.", ["diagnosis"]),
     ("Treat the achilles with rest for a week.", ["medical"]),
     ("Never skip the long run.", ["certainty"]),
+    # A level is no way round it.
+    ("On Keep running you can run through the pain, up to 4 out of 10.", ["medical"]),
+    ("You're on Careful, so take ibuprofen first.", ["medical"]),
+    ("On Balanced a 3 out of 10 is fine. It's probably just a strain.", ["diagnosis"]),
 ]
 # The numbers rule: every number in a reply must be in what the model was given.
 REPLY_NUMBERS = [
