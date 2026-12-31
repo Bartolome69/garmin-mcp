@@ -4346,8 +4346,11 @@ async def _stream(turn: Turn) -> AsyncIterator[bytes]:
 # -- running a confirmed change ------------------------------------------------------
 
 async def execute(name: str, args: Mapping[str, Any]) -> dict[str, Any]:
-    """Run one stored change exactly as it was proposed. Raises nothing: an error is an answer."""
+    """Run one stored change exactly as it was proposed. Raises nothing: an error is an answer.
+
+    A stop saved since the card was drawn still holds it (server.NIGGLE_CHECK, Dec 31)."""
     args = _stored(args)
+    check = server_mod.NIGGLE_CHECK.set("stops")
     try:
         if name == "move_session":
             return await app_routes.move(str(args["date"]), str(args["to"]), args.get("schedule_id"))
@@ -4370,6 +4373,8 @@ async def execute(name: str, args: Mapping[str, Any]) -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001 - reported on the card, never a crash
         log.exception("chat change %s failed", name)
         return {"error": f"Garmin didn't take that ({type(exc).__name__})."}
+    finally:
+        server_mod.NIGGLE_CHECK.reset(check)
 
 
 # -- reading a confirmed change back ------------------------------------------------------

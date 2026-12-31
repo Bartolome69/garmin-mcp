@@ -7287,6 +7287,7 @@ class SessionBinding:
         official_token = official.use(user_token)
         alone_token = server_mod.use_alone(alone)
         listed_token = server_mod.use_listed(named == oauth.LISTED_PATH)
+        niggle_token = await server_mod.use_niggle_guide(None if for_app else user.email_hash or user_token)
         # Gemini, the Gemini CLI and Grok draw no cards: their answers ask for words instead.
         cards_token = server_mod.use_cards(app not in NO_CARDS)
         # Which chat app this is, for the links into the app it's given; the app's own screens aren't one.
@@ -7323,6 +7324,7 @@ class SessionBinding:
                 clock.reset(zone_token)
             server_mod.reset_ai_client(ai_token)
             server_mod.reset_cards(cards_token)
+            server_mod.reset_niggle_guide(niggle_token)
             server_mod.reset_listed(listed_token)
             server_mod.reset_alone(alone_token)
             official.reset(official_token)

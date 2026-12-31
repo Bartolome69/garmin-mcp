@@ -55,7 +55,7 @@ from . import analytics, calibrated, conditions, crews, easy_check, strength, cy
 from . import garmin_cache
 from . import plan_builder
 from . import matching, plan_history, purpose_count
-from . import clock, coach_memory, day_ranges, niggle_tools, niggles, support, tools_v2, units
+from . import clock, coach_memory, day_ranges, injury_workouts, niggle_tools, niggles, support, tools_v2, units
 from . import gate as gate_mod
 from . import session as session_mod
 from .session import GarminError, GarminNotFound, mask_email, session
@@ -390,6 +390,22 @@ def reset_listed(token) -> None:
     _LISTED.reset(token)
 
 
+# Set per request by the hosted server (Dec 31): the injury tolerances this person may choose, () with that flag off. The
+# instructions are read in one go, with no chance to ask PostHog, so it is asked before.
+_NIGGLE_LEVELS: ContextVar[tuple[str, ...]] = ContextVar("daash_niggle_levels", default=())
+
+
+async def use_niggle_guide(person: str | None):
+    levels: tuple[str, ...] = ()
+    if person and crews.available():
+        levels = await anyio.to_thread.run_sync(lambda: niggles.offered(person) if niggles.enabled(person) else ())
+    return _NIGGLE_LEVELS.set(levels)
+
+
+def reset_niggle_guide(token) -> None:
+    _NIGGLE_LEVELS.reset(token)
+
+
 class _Instructions:
     """The instructions a client is given, chosen for whoever is asking."""
 
@@ -397,9 +413,12 @@ class _Instructions:
         if obj is None:
             return self
         only = _PROVIDER_ONLY.get(providers.current_name())
-        if only:
-            return only[0]()
-        return _OFFICIAL_INSTRUCTIONS if _ALONE.get() else obj.__dict__.get("_daash_instructions")
+        text = only[0]() if only else _OFFICIAL_INSTRUCTIONS if _ALONE.get() else obj.__dict__.get("_daash_instructions")
+        levels = _NIGGLE_LEVELS.get()
+        if not levels or not text:
+            return text
+        guide = injury_workouts.guide(levels, notes=not only and not _LISTED.get())
+        return text.replace(_HEALTH_GUIDE, guide) if _HEALTH_GUIDE in text else text + guide
 
     def __set__(self, obj: Any, value: Any) -> None:
         obj.__dict__["_daash_instructions"] = value
@@ -1076,6 +1095,42 @@ def _plain_schema(schema: Any) -> Any:
         else:
             out["anyOf"] = _plain_schema(union)
     return out
+
+
+# How much of the check on workouts (injury_workouts.py) a call gets. "all": from an assistant. "stops": Coach, whose own rules
+# go through the levels with the runner before a card is confirmed, and the plan builder. "none": the app's own move of a
+# session, checked before anything comes off the calendar, so a refusal never loses it.
+NIGGLE_CHECK: ContextVar[str] = ContextVar("daash_niggle_check", default="all")
+
+
+async def niggle_now():
+    """What holds for this person's open niggles (injury_rules.Effective), or None: none open, or the flag off."""
+    if not crews.available() or not (person := _note_person()):
+        return None
+    return await anyio.to_thread.run_sync(lambda: niggles.effective_now(person) if niggles.enabled(person) else None)
+
+
+async def _niggle_gate(sessions: Callable[[], Any]) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    """(the refusal, or None when these workouts may go; what to add to the answer). `sessions` gives injury_workouts.Session
+    rows, and is only called with a niggle open, so nobody else pays for a read."""
+    how = NIGGLE_CHECK.get()
+    now = await niggle_now() if how != "none" else None
+    if now is None:
+        return None, {}
+    rows = sessions()
+    rows = await rows if inspect.isawaitable(rows) else rows
+    if how == "stops" and now.kind not in ("emergency", "stop"):
+        return None, {}
+    held = injury_workouts.check(now, rows, clock.today())
+    return held, {} if how == "stops" else {"niggle_now": injury_workouts.brief(now)}
+
+
+def _niggle_session(workout: Any, seconds: Any = None, day: Any = None, **more: Any):
+    """A workout about to be written, or as Garmin has it, for _niggle_gate."""
+    payload = workout if isinstance(workout, dict) else workout.to_dict()
+    if seconds is not None:
+        payload = {**payload, "estimatedDurationInSecs": seconds}
+    return injury_workouts.saved(payload, day if day is None or isinstance(day, date_cls) else date_cls.fromisoformat(day), **more)
 
 
 async def _niggle_levels() -> tuple[str, ...]:
@@ -4201,6 +4256,9 @@ async def create_workout(
     async with _steps_in_miles():
         workout, summary, estimated = await _built(name, sport, steps, description, pool_length_meters)
     payload = workout.to_dict()
+    held, niggle = await _niggle_gate(lambda: [_niggle_session(payload, estimated, parse_date(date) if date else None)])
+    if held:
+        return held
 
     result = await _call(lambda c: c.upload_workout(payload)) or {}
     workout_id = first_present(result, "workoutId", "id")
@@ -4216,6 +4274,7 @@ async def create_workout(
         "sport": (payload.get("sportType") or {}).get("sportTypeKey") or canonical_sport(sport),
         "estimated_duration": duration(estimated),
         "summary": summary,
+        **niggle,
     }
     if not date:
         return {**made, "next_step": (
@@ -4229,7 +4288,7 @@ async def create_workout(
     if isinstance(scheduled, dict) and "error" in scheduled:
         return {**made, "schedule_error": scheduled["error"],
                 "next_step": "The workout is saved but not on the calendar: say so, and offer schedule_workout."}
-    return {**made, "scheduled": {k: v for k, v in scheduled.items() if k != "note"}, "note": scheduled.get("note")}
+    return {**made, "scheduled": {k: v for k, v in scheduled.items() if k not in ("note", "niggle_now")}, "note": scheduled.get("note")}
 
 
 @mcp.tool()
@@ -4300,7 +4359,7 @@ async def update_workout(
 
     # One workout on several days: asked for by its day, only that day changes.
     others = await _other_days(workout_id, day) if day else []
-    summary = None
+    summary, niggle = None, {}
     if steps is not None:
         new_name = (name or current_name).strip()
         new_sport = sport or current_sport
@@ -4317,6 +4376,9 @@ async def update_workout(
                 pool,
             )
         payload = workout.to_dict()
+        held, niggle = await _niggle_gate(lambda: [_niggle_session(payload, estimated, day or (parse_date(date) if date else None))])
+        if held:
+            return held
         if others:
             return await _replace_on_day(day, entry, payload, others, existing, summary, estimated)
     elif others:
@@ -4350,6 +4412,7 @@ async def update_workout(
             "show_the_change": _show_session(day or "its date"),
             # What was there before, so the change can be said exactly.
             "replaced_steps": replaced,
+            **niggle,
             "changed": [
                 k for k, v in (("name", name), ("steps", steps), ("description", description))
                 if v is not None
@@ -4582,6 +4645,13 @@ async def schedule_workout(workout_id: int | str, date: str) -> dict[str, Any]:
         return {"error": f"workout_id must be numeric, got {workout_id!r}."}
 
     day = parse_date(date)
+
+    async def this() -> list[Any]:
+        return [_niggle_session(await _call(lambda c: c.get_workout_by_id(workout_id)) or {}, None, day)]
+
+    held, niggle = await _niggle_gate(this)
+    if held:
+        return held
     result = await _call(lambda c: c.schedule_workout(workout_id, day)) or {}
     # Its sport from Garmin's answer, or a read of it already in hand: never
     # another request just to count it.
@@ -4593,6 +4663,7 @@ async def schedule_workout(workout_id: int | str, date: str) -> dict[str, Any]:
         "workout_id": workout_id,
         "scheduled_for": day,
         "schedule_id": first_present(result, "workoutScheduleId", "id"),
+        **niggle,
         "note": (await _intervals_send_note(result) if _on_intervals() else ON_WATCH_NOTE) + " " + _after_day(day),
     }
 
@@ -4852,6 +4923,17 @@ async def move_workouts(changes: list[dict[str, Any]]) -> dict[str, Any]:
     if problems:
         return _nothing_moved(problems)
 
+    async def going() -> list[Any]:
+        moving = {str(o["workout_id"]) for o in leaving.values()}
+        details = await _together([functools.partial(_call, lambda c, w=n["workout_id"]: c.get_workout_by_id(w)) for n in placing])
+        return [_niggle_session(d if isinstance(d, dict) else {}, None, n["to"], moved=str(n["workout_id"]) in moving, name=n.get("name") or "", sport=n.get("sport"))
+                for n, d in zip(placing, details)]
+
+    # Only taking workouts off is always fine.
+    held, niggle = await _niggle_gate(going) if placing else (None, {})
+    if held:
+        return held
+
     # Each new date goes on before the old one comes off, so a failure part way never loses a session.
     steps: list[tuple[dict[str, Any] | None, dict[str, Any] | None]] = []
     for new in placing:
@@ -4922,7 +5004,7 @@ async def move_workouts(changes: list[dict[str, Any]]) -> dict[str, Any]:
         note = (await _intervals_send_note(next((p for p in pushed if isinstance(p, dict) and p.get("pushErrors")), pushed[0]))
                 if _on_intervals() else ON_WATCH_NOTE) + " "
     answer = drop_empty({
-        "changed": len(done), "changes": done, "already_done": already or None,
+        **niggle, "changed": len(done), "changes": done, "already_done": already or None,
         "first_day": min((r["to"] for r in landed), default=None),
         "failed": failed or None,
         "note": note + _after_move(),
@@ -5513,6 +5595,9 @@ async def create_plan(
         goal, sessions, label, today, name=name, method=method, milestones=milestones, ftp=ftp,
     )
     first, last = prepared[0]["date"], prepared[-1]["date"]
+    held, niggle = await _niggle_gate(lambda: [_niggle_session(p["workout"], p["estimated"], p["date"], name=p["name"]) for p in prepared])
+    if held:
+        return held
     # Notes on the plan's shape, for whoever is trying them; the plan is
     # written whatever they say.
     checked = await _plan_checks(prepared, goal, method, milestones, today) if preview.enabled() else None
@@ -5622,6 +5707,7 @@ async def create_plan(
     # later read as 8 weeks in the chat and 11 in the app). Said to the model, so the chat says so too.
     stops_short = _stops_short(milestones, last)
     summary = {
+        **niggle,
         "label": code,
         "goal": goal.strip(),
         **training_plan.block_from_description(prepared[0]["workout"].description),
@@ -5742,6 +5828,12 @@ async def get_plan(label: str | None = None) -> dict[str, Any]:
             result = {**result, **_checked(plan_checks.check_answer(result, clock.today()))}
         except Exception:  # noqa: BLE001 - the plan stands without its notes
             log.warning("plan checks failed", exc_info=True)
+    try:
+        now = await niggle_now() if isinstance(result, dict) else None
+        if now:
+            result = {**result, "niggle_now": injury_workouts.brief(now)}
+    except Exception:  # noqa: BLE001 - the plan stands; a write asks again, and stops if it can't be read
+        log.warning("get_plan: what holds for a niggle wasn't read", exc_info=True)
     return result if label else await _with_situation(result)
 
 

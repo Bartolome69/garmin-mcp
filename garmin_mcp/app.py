@@ -2465,10 +2465,24 @@ async def _forget_planned(chosen: Mapping[str, Any], day: str) -> None:
 
 async def move(day: str, to: str, schedule_id: int | None = None) -> dict[str, Any]:
     """unschedule_workout then schedule_workout, as the plan's how_to_adapt says."""
-    chosen, _ = await _chosen(day, schedule_id)
+    chosen, workout = await _chosen(day, schedule_id)
     target = date.fromisoformat(to)
     if target < clock.today():
         raise EditError("Sessions move to today or later.")
+    if server_mod.NIGGLE_CHECK.get() == "stops":
+        # Coach's move (Dec 31): asked before the session comes off its day. The app's own Move is the runner's hand.
+        held, _ = await server_mod._niggle_gate(lambda: [server_mod._niggle_session(
+            workout or {}, None, target, moved=True, name=str(chosen.get("name") or ""), sport=chosen.get("sport"))])
+        if held:
+            raise EditError(held["error"])
+    token = server_mod.NIGGLE_CHECK.set("none")
+    try:
+        return await _moved(chosen, day, target)
+    finally:
+        server_mod.NIGGLE_CHECK.reset(token)
+
+
+async def _moved(chosen: Mapping[str, Any], day: str, target: date) -> dict[str, Any]:
     gone = await server_mod.unschedule_workout(schedule_id=chosen["schedule_id"])
     if _error(gone):
         raise EditError(_error(gone))
@@ -5135,9 +5149,22 @@ def _free_label(goal: str, taken: set[str]) -> str:
     return base
 
 
+async def _held_for_niggle(args: Mapping[str, Any]) -> str | None:
+    """Why no running plan is sent just now, for the page: a niggle with a stop on it. None otherwise."""
+    held, _ = await server_mod._niggle_gate(lambda: [server_mod._niggle_session({}, None, str(s["date"])[:10], name=str(s.get("name") or ""), sport=s.get("sport") or "running")
+                                                     for s in args.get("sessions") or []])
+    return held["error"] if held else None
+
+
 async def _send(who: str, args: dict[str, Any], resume: bool) -> None:
     job = _SENDS[who]
     done_before = job.get("created") or []
+    # An injury stop is said before the plan it replaces comes off (Dec 31).
+    server_mod.NIGGLE_CHECK.set("stops")   # this task's own
+    if held := await _held_for_niggle(args):
+        job.update(state="error", said=held)
+        _track_built(who, job, resume, "other")
+        return
     # In place of the plan running now: its sessions from the new plan's start
     # come off first, the weeks already run stay. Asked again on a retry, it
     # only finds what's left.
