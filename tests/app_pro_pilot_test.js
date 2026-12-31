@@ -21,6 +21,9 @@ function check(name, ok, detail) {
 
 const free = (more = {}) => ({ status: "free", left: 2, free: 3, plan: null, state: null, until: null, links: { monthly: LINK, yearly: YEARLY }, portal: null,
   source: "official", gates: ["confidence", "coach"], teaser: true, ...more });
+// An account that can only pay by the month, with a line above the button.
+const NOTE = "A line <b>of text</b> above the button, long enough to wrap on a phone screen.";
+const noted = (more = {}) => free({ links: { monthly: LINK, yearly: null }, note: NOTE, ...more });
 const spent = (more = {}) => free({ left: 0, ...more });
 const paid = (more = {}) => free({ status: "pro", left: null, plan: "monthly", state: "active", until: "30 January", gates: [], teaser: false, portal: "https://billing.stripe.com/p/login/x", ...more });
 // Today's messages, as the server counts them beside the pro object.
@@ -294,6 +297,26 @@ const closeSheet = async (page) => { await page.click(".sheet [data-close]"); aw
       await x.end("tester, can't get Pro");
     }
 
+    {
+      const text = (page) => page.textContent("#screen");
+      const n = await open(browser, "#/you", { pro: noted() });
+      const card = await text(n.page);
+      check("monthly alone, with a note: one price, the note before the button, as text", !(await n.page.$(".pro-tiles")) && !card.includes("£49")
+        && (await n.page.$eval("[data-pro-plan]", (a) => `${a.dataset.proPlan} | ${a.getAttribute("href")} | ${a.textContent}`)) === `monthly | ${LINK} | Get Daash Pro · £4.99 a month`
+        && (await n.page.$eval("#membership .pro-buy", (b) => b.firstElementChild.textContent)) === NOTE, card);
+      await n.end("You, monthly alone");
+      const m = await open(browser, "#/coach", { pro: noted({ left: 0 }) });
+      check("and on Coach's card", (await m.page.textContent(".pro-buy .pro-note")) === NOTE);
+      await m.end("Coach, monthly alone");
+      const o = await open(browser, "#/today", { pro: noted() });
+      const small = await o.page.textContent("#pro-teaser");
+      check("Today's teaser names the monthly price alone", small.includes("£4.99 a month") && !small.includes("£49"), small);
+      await o.end("Today, monthly alone");
+      const c = await open(browser, "#/you", { pro: paid({ ...noted(), status: "pro", state: "cancelled", left: null }) });
+      check("cancelled: the price to come back at is the monthly one", (await text(c.page)).includes("£4.99 a month.") && !(await text(c.page)).includes("£49"));
+      await c.end("You, cancelled, monthly alone");
+    }
+
     if (SHOTS) {
       fs.mkdirSync(SHOTS, { recursive: true });
       for (const dark of [true, false]) {
@@ -311,6 +334,8 @@ const closeSheet = async (page) => { await page.click(".sheet [data-close]"); aw
         await shot("coach-pro-near", "#/coach", { pro: paid(), allowance: { cap: 30, used: 28, left: 2, free: false } });
         await shot("coach-just-paid", "?pro=success#/coach", { pro: paid() });
         await shot("you-free", "#/you", { pro: free() }, pulled("#membership"));
+        await shot("you-monthly-note", "#/you", { pro: noted({ note: process.env.NOTE || NOTE }) }, pulled("#membership"));
+        await shot("coach-monthly-note", "#/coach", { pro: noted({ left: 0, note: process.env.NOTE || NOTE }) });
         await shot("you-pro", "#/you", { pro: paid() }, pulled("#membership"));
         await shot("you-cancelled", "#/you", { pro: paid({ state: "cancelled" }) }, pulled("#membership"));
         await shot("you-payment-failed", "#/you", { pro: paid({ state: "past_due" }) }, pulled("#membership"));

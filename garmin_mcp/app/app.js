@@ -3900,7 +3900,7 @@ function proMembership(p) {
       <span class="meta">Renews until you cancel.</span>`
     : p.state === "cancelled" || p.state === "ended" ? `${head(p.until ? `Daash Pro until ${p.until}` : "Daash Pro, cancelled", "You won't be charged again.")}${benefits}
       ${p.state === "cancelled" && p.portal ? PRO_MANAGE(p, "Resubscribe") : '<button type="button" class="pill" data-you="pro">Resubscribe</button>'}
-      <span class="meta">£4.99 a month or £49 a year.</span>`
+      ${proPrices(p) ? `<span class="meta">${proPrices(p)}.</span>` : ""}`
     : p.state === "past_due" ? `${head("You're on Daash Pro", `${price} · still active while we try again`)}
       <div class="card amber pad stack pro-failed" role="status"><span><b>We couldn't take your payment.</b> Update your card to keep Pro.</span>${PRO_MANAGE(p, "Update card", true)}</div>${benefits}`
     : `${head("You're on Daash Pro", [price, p.until && `renews ${p.until}`].filter(Boolean).join(" · "))}${benefits}
@@ -6370,6 +6370,8 @@ if (new URLSearchParams(location.search).get("pro") === "success") {
   history.replaceState(null, "", location.pathname + (location.hash || "#/coach"));
 }
 
+// What this account can pay, in words: some have only the monthly plan.
+const proPrices = (p) => ["monthly", "yearly"].filter((plan) => ((p && p.links) || {})[plan]).map((plan) => PRO_PRICES[plan]).join(" or ");
 // £49 a year is a little over 2 months' worth less than 12 at £4.99 (£59.88).
 const proLeftSaid = (left, cap) => `${left} of ${cap} free Coach message${cap === 1 ? "" : "s"} left today`;
 const proSold = () => !!CS.pro && CS.pro.status === "free";
@@ -6401,7 +6403,8 @@ function proBenefits(p, feature) {
   return `<ul class="pro-benefits">${said.map((b) => `<li>${svg('<path d="M20 6 9 17l-5-5"/>', 16)}<span>${esc(b)}</span></li>`).join("")}</ul>`;
 }
 
-// The two ways to pay, annual picked to begin with, and one button for whichever it is. Only a link that is set is offered.
+// The two ways to pay, annual picked to begin with, and one button for whichever it is. Only a link that is set is
+// offered. Some accounts have a line above the button (the server's note).
 function proBuy(p, feature) {
   const links = (p && p.links) || {}, plans = ["yearly", "monthly"].filter((plan) => links[plan]);
   if (!plans.length) return p && p.unsellable ? `<span class="meta">Tester: no checkout button, because DAASH_PRO_LINK_MONTHLY isn't set.</span>` : "";
@@ -6409,6 +6412,7 @@ function proBuy(p, feature) {
   const tile = (plan, name, extra) => `<label class="pro-tile"><input type="radio" name="pro-pay-${feature}" value="${plan}" ${plan === on ? "checked" : ""}/>
       <span><b>${name}</b><span>${PRO_PRICES[plan]}</span>${extra ? `<span class="pro-save">${extra}</span>` : ""}</span></label>`;
   return `<div class="stack pro-buy" style="gap:12px">${plans.length > 1 ? `<div class="pro-tiles" role="radiogroup" aria-label="How to pay">${tile("yearly", "Annual", "2 months free")}${tile("monthly", "Monthly")}</div>` : ""}
+    ${p.note ? `<span class="meta pro-note">${esc(p.note)}</span>` : ""}
     <a class="pill tall light" href="${esc(links[on])}" rel="noopener" data-pro-plan="${on}" data-pro-feature="${feature}" data-yearly="${esc(links.yearly || "")}" data-monthly="${esc(links.monthly || "")}">Get Daash Pro · ${PRO_PRICES[on]}</a></div>`;
 }
 document.addEventListener("change", (e) => {
@@ -6429,7 +6433,7 @@ document.addEventListener("change", (e) => {
 function proTeaser() {
   if (!PRO || !PRO.teaser) return "";
   return `<section class="card pro-teaser" id="pro-teaser" aria-label="Daash Pro"><button type="button" class="pro-teaser-go" data-teaser="open">
-      <span class="strong">Daash Pro</span><span class="meta">${proLocked("confidence") ? "Full goal confidence, and more" : "More"} Coach messages · ${PRO_PRICES.monthly} or ${PRO_PRICES.yearly}</span></button>
+      <span class="strong">Daash Pro</span><span class="meta">${proLocked("confidence") ? "Full goal confidence, and more" : "More"} Coach messages${proPrices(PRO) ? ` · ${proPrices(PRO)}` : ""}</span></button>
     <button type="button" class="pro-teaser-x" data-teaser="close" aria-label="Hide for a week">${svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', 16)}</button></section>`;
 }
 function wireTeaser() {

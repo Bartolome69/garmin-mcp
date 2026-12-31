@@ -355,7 +355,15 @@ def main() -> int:
     r = send(client, cal, "a fourth")
     check("its fourth message is refused in the same words, with nothing for sale", r.status_code == 402 and "Pro" not in r.json()["error"], r.text)
     os.environ["DAASH_PRO_ROUTES"] = "official,password"
-    check("and it isn't sold to even when it is listed", "pro" not in chat(client, cal))
+    check("and it isn't sold to when it is listed without its note", "pro" not in chat(client, cal))
+    os.environ["DAASH_PRO_PRIVATE_NOTE"] = "A <b>note</b>."
+    mine = chat(client, cal).get("pro") or {}
+    check("listed, with its note: the monthly plan alone, and the note", mine.get("status") == "free" and mine["links"]["yearly"] is None
+          and mine["links"]["monthly"].endswith(f"client_reference_id={c_ref}") and mine["note"] == "A <b>note</b>.", mine)
+    check("on every screen that sells", all(client.get(f"/app/api/{p}", headers={**cal, **WEB}).json()["pro"]["note"] for p in ("you", "today", "plan")))
+    check("the native app is told none of it", "pro" not in chat(client, cal, NATIVE))
+    check("nobody else has the note, and they keep both plans", "note" not in chat(client, alice)["pro"] and chat(client, alice)["pro"]["links"]["yearly"])
+    os.environ.pop("DAASH_PRO_PRIVATE_NOTE")
     os.environ["DAASH_PRO_ROUTES"] = "suunto"
     check("a route left out of DAASH_PRO_ROUTES is the same", "pro" not in chat(client, alice) and chat(client, alice)["allowance"]["cap"] == 3)
     os.environ.pop("DAASH_PRO_ROUTES")

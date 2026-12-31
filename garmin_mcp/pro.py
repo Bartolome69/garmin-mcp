@@ -33,7 +33,10 @@ Switches, all read on every call so a Fly secret change needs only a restart:
 - DAASH_PRO_FREE_DAILY: free Coach messages a day, default 3. Counted from chat_messages
   (role 'user'), as the daily cap is, so nothing per person is held in memory.
 - DAASH_PRO_ROUTES: which sign-in routes (users.route) may be asked to pay. The flag only narrows it.
-  Default "official,intervals,suunto,polar". An account with no route is never asked, listed or not.
+  Default "official,intervals,suunto,polar". Some accounts are only asked when they are listed here and
+  DAASH_PRO_PRIVATE_NOTE is set, and then for the monthly plan alone (plans_for).
+- DAASH_PRO_PRIVATE_NOTE: a line shown above the button to pay, on the accounts sold the monthly plan alone
+  (note_for). Until it is set they are not asked to pay.
 - DAASH_PRO_LINK_MONTHLY, DAASH_PRO_LINK_YEARLY: the Payment Link URLs. Each
   carries client_reference_id = support.ref_for(person), as Back Daash does.
   Without the monthly one nothing is offered or gated.
@@ -113,8 +116,23 @@ def routes() -> frozenset[str]:
 
 
 def flag_routes() -> frozenset[str]:
-    """The routes the flag may choose from: DAASH_PRO_ROUTES, never the password one even when it is listed there."""
-    return routes() - {PASSWORD}
+    """The routes the flag may choose from: DAASH_PRO_ROUTES, less the ones waiting for their note."""
+    return frozenset(r for r in routes() if _ready(r))
+
+
+def note_for(route: str) -> str | None:
+    """The line above the button to pay, for an account that has one."""
+    return _env("DAASH_PRO_PRIVATE_NOTE") or None if route == PASSWORD else None
+
+
+def _ready(route: str) -> bool:
+    """An account that has a note isn't asked to pay until the note is set."""
+    return route != PASSWORD or bool(note_for(route))
+
+
+def plans_for(route: str) -> tuple[str, ...]:
+    """What an account may buy: both plans, or the monthly one alone."""
+    return ("monthly",) if route == PASSWORD else PLANS
 
 
 def _flagged(token: str, person: str, route: str) -> flags.Value | None:
@@ -188,7 +206,7 @@ def for_sale() -> bool:
 
 def sellable(route: str) -> bool:
     """Whether this account may be asked to pay. One that can't has Free, and is shown no price, table or card."""
-    return for_sale() and route in routes() and route != PASSWORD
+    return for_sale() and route in routes() and _ready(route)
 
 
 def gates_for(route: str) -> tuple[str, ...]:
@@ -344,8 +362,9 @@ def view(token: str, person: str, now: int | None = None) -> dict[str, Any] | No
     """The web app's pro object, or None when this account is shown nothing of Pro (and on any failure).
 
     {status: free | pro, plan, state: active | past_due | cancelled | ended, until, left, free, links: {monthly, yearly}, portal,
-     source, gates, teaser}
+     source, gates, teaser, note}
 
+    A link is None for a plan this account can't buy. note, for the accounts that have one, goes above the button to pay.
     until is the day it renews or ends, in words. gates is what is locked while they are free, teaser whether Today may
     show it. source is the sign-in route's word, so the card names only what that account gets. A tester has preview, the
     state they asked for, and unsellable ("link") when there is no checkout link set; as an account that can't be sold to
@@ -363,9 +382,10 @@ def view(token: str, person: str, now: int | None = None) -> dict[str, Any] | No
         return {
             "status": "pro" if s.pro else "free", "plan": s.plan, "state": s.state, "until": _day_said(s.until, now),
             "left": None if s.pro else s.left(person), "free": free_daily(),
-            "links": {plan: checkout_link(plan, s.ref) if for_sale() else None for plan in PLANS},
+            "links": {plan: checkout_link(plan, s.ref) if for_sale() and plan in plans_for(s.route) else None for plan in PLANS},
             "portal": _env("DAASH_PRO_PORTAL_URL") or None, "source": s.route,
-            "gates": [] if s.pro else list(gates_for(s.route)), "teaser": not s.pro and not quiet, **tester}
+            "gates": [] if s.pro else list(gates_for(s.route)), "teaser": not s.pro and not quiet,
+            **({"note": note_for(s.route)} if note_for(s.route) else {}), **tester}
     except Exception:  # noqa: BLE001 - never stop a screen for this
         log.warning("pro view failed", exc_info=True)
         return None
