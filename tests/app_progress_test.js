@@ -81,6 +81,8 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     check("goal confidence, the plan, the tiles and recap, volume, fitness, load, records, in that order",
       order.join() === "stack-tight,pg-goal,pg-plan,pg-tiles,pg-recap,pg-volume,pg-fitness,pg-load,pg-records", order);
     check("the label is the plan's week and race", (await text(page, "#screen header")).toLowerCase().includes("week 4 of 12 · half marathon 14 feb"), await text(page, "#screen header"));
+    const card = await page.evaluate(() => { const c = document.querySelector("#pg-goal"); return { h: c.clientHeight, needs: c.scrollHeight, inside: c.lastElementChild.getBoundingClientRect().bottom <= c.getBoundingClientRect().bottom }; });
+    check("the confidence card is as tall as what it holds", card.inside && card.needs <= card.h, card);
     check("the summary has the score, its word and the range", /74 of 100\s*Building/.test(await text(page, "#pg-goal")) && (await text(page, "#pg-goal")).includes("3:14 (3:08–3:20)"));
     check("goal confidence is the estimate: Garmin's isn't drawn beside it", await page.locator("#pg-garmin").count() === 0);
     check("one Progress read, and the confidence one says it is ahead, not that screen opened", asked.filter((n) => n === "progress").length === 1 && ahead.confidence === "1" && !ahead.progress, { asked, ahead });
@@ -122,7 +124,7 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     const longest = await text(page, "#pg-tile-longest");
     const href = await page.getAttribute("#pg-tile-longest", "href");
     check("the longest run says its time and pace, and how far the plan builds", /\d+:\d\d(:\d\d)? · \d:\d\d\s\/km/.test(longest)
-      && longest.includes(`Plan builds to ${FULL.plan.longRun.km} km in week ${FULL.plan.longRun.week}`) && await page.locator("#pg-tile-longest .pg-goal").count() === 1, longest);
+      && longest.includes(`Plan builds to ${FULL.plan.longRun.km} km in week ${FULL.plan.longRun.week}`) && await page.locator("#pg-tile-longest .pg-reach").count() === 1, longest);
     check("and opens its run, which goes back to Progress", /^#\/run\/\d+\?from=progress$/.test(href || ""), href);
     await page.click("#pg-tile-longest");
     await page.waitForFunction(() => location.hash.startsWith("#/run/"));
