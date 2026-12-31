@@ -51,7 +51,7 @@ from .formatting import (
     parse_date,
     rounded,
 )
-from . import analytics, calibrated, conditions, crews, easy_check, strength, cycling, official, official_data, fitness_trends, gear, heart, hooks, metrics, wellness, zones, plan, plan_checks, preview, progress, recovery, share, store, stream, swimming, terrain, tracing, training_plan
+from . import analytics, calibrated, conditions, crews, easy_check, strength, cycling, official, official_data, official_fit, fitness_trends, gear, heart, hooks, metrics, wellness, zones, plan, plan_checks, preview, progress, recovery, share, store, stream, swimming, terrain, tracing, training_plan
 from . import garmin_cache
 from . import plan_builder
 from . import matching, plan_history, purpose_count
@@ -226,7 +226,11 @@ _OFFICIAL_INSTRUCTIONS = (
     "can't see: their usual weekly distance, longest recent run, and a recent "
     "race or time trial (or how long they've been running), then set paces "
     "from that. Reads activities with their laps and "
-    "splits, the day (steps, stress, Body Battery), and sleep. Writes to the "
+    "splits, the day (steps, stress, Body Battery), and sleep. A run's running_dynamics, "
+    "and each lap's, can include step speed loss: how much the runner slows as each foot "
+    "lands, in cm/s and as a percent of running speed. It needs a compatible Garmin watch "
+    "with an HRM 600 strap; when it's absent, say it wasn't recorded or sent rather than "
+    "estimate it. Writes to the "
     "workout library: create, update, schedule, unschedule and delete structured "
     "workouts; scheduling is what sends one to the watch. A whole training block "
     "is create_plan, read back with get_plan. For any general question about how "
@@ -240,7 +244,7 @@ _OFFICIAL_INSTRUCTIONS = (
     "planned sessions got done to get_progress, whether to go hard today to "
     "get_readiness, which is Daash's own recovery check rather than Garmin's "
     "readiness score. Answer those in writing. Race predictions, fitness trends, "
-    "shoes and all-day heart rate aren't shared through Garmin's official API: if "
+    "running economy, shoes and all-day heart rate aren't shared through Garmin's official API: if "
     "asked, say so in a sentence and answer from the activities and sleep. For workout targets use paces, "
     "heart rate in bpm or watts, not zones or a share of FTP. A Daash crew "
     "(friends who see each other's easy and long runs) has its own card, "
@@ -2591,6 +2595,9 @@ def _running_dynamics(data: Mapping[str, Any]) -> dict[str, Any]:
             "stride_length_cm": rounded(
                 first_present(data, "avgStrideLength", "strideLength"), 1
             ),
+            # Only from the FIT file Garmin's official API sends (official_fit.py).
+            "step_speed_loss_cm_per_s": rounded(data.get(official_fit.SPEED_LOSS), 1),
+            "step_speed_loss_pct": rounded(data.get(official_fit.SPEED_LOSS_PCT), 1),
         }
     )
 
@@ -2742,14 +2749,12 @@ async def get_activities(
 ) -> dict[str, Any]:
     """List recent runs, rides, swims and workouts with distance, duration, pace and HR zones.
 
-    Swims come with pace per 100 m, pool length, SWOLF and stroke rate instead
-    of pace per km.
+    Swims have pace per 100 m, pool length, SWOLF and stroke rate.
 
     Args:
-        limit: Maximum activities to return (1-50). Defaults to 10.
-        start_date: First day of a range, YYYY-MM-DD: one call for a period, not one a day.
-        end_date: Optional last day of a date range. Defaults to today when
-            start_date is given.
+        limit: How many (1-50).
+        start_date: First day, YYYY-MM-DD: one call for a period, not one a day.
+        end_date: Last day of the range. Defaults to today.
     """
     limit = max(1, min(int(limit or 10), MAX_ACTIVITIES))
 
@@ -3150,6 +3155,9 @@ async def _intervals_activity(activity_id: str) -> dict[str, Any] | None:
 @tool_errors
 async def get_activity_details(activity_id: int | str) -> dict[str, Any]:
     """Splits, reps and heart rate for one activity; for a gym session, its sets and weights.
+
+    Step speed loss (slowing at each footfall) needs an HRM 600, a compatible
+    watch and Garmin's official connection.
 
     Args:
         activity_id: The activityId from get_activities.

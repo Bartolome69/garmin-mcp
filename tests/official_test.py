@@ -309,9 +309,34 @@ def main() -> int:
     check("zones counted from the records when the session doesn't say",
           counted.get("hrTimeInZone_1") == 5 and counted.get("hrTimeInZone_2") == 10 and counted.get("hrTimeInZone_3") == 4
           and counted.get("hrTimeInZone_5") == 1, str(counted))
+
+    print("\nstep speed loss, from the fields Garmin's FIT profile doesn't list (BAR-149)")
+    s16 = lambda v: struct.pack("<h", v)
+    speed_loss_session = (18, session[1] + [(222, 0x84, u16(879)), (223, 0x84, u16(299))])
+    # Record 146/147 are in the file too; the averages are enough, so they aren't read.
+    speed_loss_laps = [(19, [(2, 0x86, u32(run_start - fit_epoch + after)), (164, 0x84, u16(loss)), (165, 0x84, u16(pct))])
+                       for after, loss, pct in ((0, 842, 281), (400, 916, 0xFFFF))]
+    ssl_records = [(20, [(253, 0x86, u32(run_start - fit_epoch + i)), (3, 0x02, u8(140)), (146, 0x84, u16(900))]) for i in range(3)]
+    ssl_bytes = fit_file([speed_loss_session] + zones_msgs + speed_loss_laps + ssl_records)
+    found = official_fit.summary(ssl_bytes)
+    check("the session's step speed loss comes out in cm/s and percent",
+          found.get("fitStepSpeedLoss") == 8.79 and found.get("fitStepSpeedLossPercent") == 2.99, str(found))
+    check("and each lap's, with its start; a lap's missing half is left out",
+          found.get("fitStepSpeedLossLaps") == [{"at": run_start, "fitStepSpeedLoss": 8.42, "fitStepSpeedLossPercent": 2.81},
+                                                {"at": run_start + 400, "fitStepSpeedLoss": 9.16}], str(found))
+    check("an older device's file has none of it, and everything else as before",
+          not any(k.startswith("fitStep") for k in figures) and {k: v for k, v in found.items() if not k.startswith("fitStep")} == figures,
+          str(figures))
+    for what, fields in (("FIT's no-value marker", [(222, 0x84, u16(0xFFFF)), (223, 0x84, u16(0xFFFF))]),
+                         ("the marker in a plain byte field", [(222, 0x0D, b"\xff\xff"), (223, 0x0D, b"\xff\xff")]),
+                         ("a signed no-value marker or a negative", [(222, 0x83, s16(0x7FFF)), (223, 0x83, s16(-5))]),
+                         ("zero, or more than could be", [(222, 0x84, u16(0)), (223, 0x84, u16(20000))]),
+                         ("text where a number should be", [(222, 0x07, b"abc\0"), (223, 0x07, b"x\0")])):
+        odd = official_fit.summary(fit_file([(18, session[1] + fields)] + zones_msgs))
+        check(f"{what} is no reading, and the activity keeps the rest", odd == figures, str(odd))
     fetched = []
     real_fetch = official.fetch_file
-    official.fetch_file = lambda token, url: (fetched.append(url), fit_bytes)[1]
+    official.fetch_file = lambda token, url: (fetched.append(url), ssl_bytes)[1]
     try:
         kept = official.handle_push(json.dumps({"activityFiles": [
             {"userId": "garmin-user-1", "summaryId": "77-file", "activityId": 77, "fileType": "FIT",
@@ -407,6 +432,23 @@ def main() -> int:
           detail_answer.get("hr_zones", [{}])[0].get("percent") == 91.7 and detail_answer["summary"]["running_dynamics"]["ground_contact_ms"] == 247
           and detail_answer["summary"]["training_effect"] == {"aerobic": 2.5, "anaerobic": 0.4}
           and detail_answer["summary"]["power"]["average_w"] == 403, str(detail_answer)[:600])
+    dynamics = detail_answer["summary"]["running_dynamics"]
+    check("with step speed loss for the run, and for each lap that has it",
+          dynamics.get("step_speed_loss_cm_per_s") == 8.8 and dynamics.get("step_speed_loss_pct") == 3.0
+          and [x.get("running_dynamics") for x in detail_answer["splits"]]
+          == [{"step_speed_loss_cm_per_s": 8.4, "step_speed_loss_pct": 2.8}, {"step_speed_loss_cm_per_s": 9.2}],
+          str(detail_answer["splits"])[:600])
+    check("the list has the run's, without the laps' or any raw field name",
+          listed["activities"][0]["running_dynamics"].get("step_speed_loss_cm_per_s") == 8.8 and "fitStep" not in json.dumps([listed, detail_answer]),
+          str(listed)[:600])
+    check("a run without it says nothing of it", "step_speed_loss" not in json.dumps(listed["activities"][1]), str(listed["activities"][1]))
+    check("Garmin Connect's own field isn't read: only the official file's is",
+          server._running_dynamics({"avgStepSpeedLoss": 8.79, "avgStepSpeedLossPercent": 2.99}) == {})
+    laps_kept = [{"m": 1000, "s": 300, "at": 100}, {"m": 1000, "s": 300, "at": 400}, {"m": 1000, "s": 300}]
+    matched = official_data._with_speed_loss(official_data.connect_laps(laps_kept), laps_kept,
+                                             [{"at": 402, "fitStepSpeedLoss": 9.0}, {"at": 90, "fitStepSpeedLoss": 7.0}])
+    check("a lap is matched by when it started, never given its neighbour's figure",
+          [x.get("fitStepSpeedLoss") for x in matched] == [None, 9.0, None], str(matched))
     check("and the list shows them too", listed["activities"][0].get("hr_zones") and listed["activities"][0].get("training_effect"), str(listed)[:300])
     check("moving time, the hills and the same loop run before come with it",
           detail_answer["summary"].get("moving_time") == "13m 12s" and isinstance(detail_answer.get("terrain"), dict)
