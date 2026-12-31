@@ -2807,13 +2807,18 @@ def _weekly_email_forever() -> None:
 
 # ------------------------------------------------- the welcome email (Dec 29; BAR-69's series before it)
 # One email from Bart, about an hour after someone first connects, that brings them into the Daash app
-# (garmin_mcp/welcome.py). Not to anyone who has opened the app already. Off until
+# (garmin_mcp/welcome.py). Dec 31: a 50/50 test. Everyone new is given a group as they connect, before anything
+# that could skip them is looked at, so the two groups stay alike; "test" is sent it, "control" never is. Not
+# sent to anyone who has opened the app by then. Off until
 # WELCOME_EMAILS_ENABLED=on; WELCOME_EMAILS_DRY_RUN=on logs who would get it, and sends and records
 # nothing. Everything read is Daash's own database. Runs in the worker (or its own thread), never on
 # the event loop, every 5 minutes; a pass with nothing to do is a few indexed queries.
 WELCOME_EVERY = 5 * 60
 # At most this many new people decided on per pass, so a pass never holds everyone in memory.
 WELCOME_BATCH = 200
+# How long after connecting someone can still be given a group. It happens as they connect; the pass picks up
+# whoever that missed.
+WELCOME_ASSIGN_WITHIN = 3600
 # Its own allowance a day, inside what Resend's day and month leave after the reserve (email_room).
 WELCOME_CAP = int(os.environ.get("WELCOME_EMAIL_CAP") or 80)
 # The sign-in link: random, single use, kept only as a hash, bound to the person (store.new_handoff /
@@ -2856,37 +2861,39 @@ def _setting(name: str, default: float) -> float:
         return default
 
 
-def welcome_group(person: str, now: float, launched: float) -> str:
-    """The holdout test's group for someone eligible now: "holdout" for WELCOME_HOLDOUT_SHARE of people in
-    the first WELCOME_HOLDOUT_DAYS after launch, else "email". The same person always hashes the same.
-    Our own split: welcome_split asks PostHog instead when WELCOME_HOLDOUT=flag."""
-    if now >= launched + _setting("WELCOME_HOLDOUT_DAYS", 14) * 86400:
-        return "email"
-    point = int(hashlib.sha256(f"welcome-holdout:{person}".encode()).hexdigest()[:13], 16) / 16 ** 13
-    return "holdout" if point < _setting("WELCOME_HOLDOUT_SHARE", 0.2) else "email"
+def welcome_live() -> bool:
+    """On, for real, and able to send: only then is anyone given a group."""
+    return welcome_enabled() and not welcome_dry_run() and support_mail.can_send()
+
+
+def welcome_group(person: str) -> str:
+    """Our own split: "control" for WELCOME_HOLDOUT_PCT in a hundred people (50 unless set), else "test". The
+    same person always hashes the same. welcome_split asks PostHog instead when WELCOME_HOLDOUT=flag."""
+    point = int(hashlib.sha256(f"welcome-test:{person}".encode()).hexdigest()[:13], 16) / 16 ** 13
+    return "control" if point * 100 < _setting("WELCOME_HOLDOUT_PCT", 50) else "test"
 
 
 WELCOME_FLAG = "welcome-email"
-# The flag's variants, and the group each one is.
-WELCOME_VARIANTS = {"control": "holdout", "test": "email"}
+# The two groups, by the names the flag's variants have.
+WELCOME_GROUPS = ("control", "test")
 
 
 def welcome_by_flag() -> bool:
     return os.environ.get("WELCOME_HOLDOUT", "").strip().lower() == "flag"
 
 
-def welcome_split(person: str, token: str, now: float, launched: float) -> tuple[str, str | None]:
-    """(group, PostHog's variant or None) for someone eligible now.
+def welcome_split(person: str, token: str) -> tuple[str, str | None]:
+    """(group, PostHog's variant or None) for someone new.
 
-    WELCOME_HOLDOUT=flag: the welcome-email flag chooses, for as long as it runs (WELCOME_HOLDOUT_DAYS and _SHARE
-    don't apply). Anything but control or test, PostHog out of reach included, is our own split, as is any other
-    value of WELCOME_HOLDOUT. Whoever is given a group keeps it: settle_welcome writes it once."""
+    WELCOME_HOLDOUT=flag: the welcome-email flag chooses (WELCOME_HOLDOUT_PCT doesn't apply). Anything but control
+    or test, PostHog out of reach included, is our own split, as is any other value of WELCOME_HOLDOUT. Whoever
+    is given a group keeps it: settle_welcome writes it once."""
     if welcome_by_flag():
         told = flags.properties(person, store.route_of(token) or "password", account_provider(store.get_user(token)))
         variant = flags.get_variant(WELCOME_FLAG, analytics.distinct_id(person), told)
-        if variant in WELCOME_VARIANTS:
-            return WELCOME_VARIANTS[variant], variant
-    return welcome_group(person, now, launched), None
+        if variant in WELCOME_GROUPS:
+            return variant, variant
+    return welcome_group(person), None
 
 
 def _welcome_tag(variant: str | None) -> dict[str, Any]:
@@ -2909,10 +2916,25 @@ def welcome_link(user_token: str, route: str, name: str, source: str = "welcome_
     return f"{target}/{utm}#/{route}?login={code}&source={source}&link={name}"
 
 
-def _welcome_skipped(person: str, reason: str, assigned: bool) -> None:
-    analytics.capture("welcome_email_skipped", person, {
-        "reason": reason, "assigned": assigned, **_welcome_tag(store.welcome_variant(person)),
-        "$process_person_profile": False})
+def _welcome_event(event: str, person: str, properties: Mapping[str, Any] | None = None) -> None:
+    """One of the test's events, with the person's group, under the id app_viewed uses."""
+    group, variant = store.welcome_standing(person)
+    analytics.capture(event, person, {**(properties or {}), "group": group, **_welcome_tag(variant),
+                                      "$process_person_profile": False})
+
+
+def _welcome_skipped(person: str, why: str) -> None:
+    """`reason` is one of three words to chart; `detail` is which one it was."""
+    reason = {"opened_app": "opened_app", "cap_expired": "cap"}.get(why, "other")
+    _welcome_event("welcome_email_skipped", person, {"reason": reason, "detail": why})
+
+
+def welcome_link_clicked(user_token: str | None, result: str) -> None:
+    """The welcome email's button was opened by someone in the test, whatever then came of the sign-in."""
+    user = store.get_user(user_token) if user_token else None
+    person = (user.email_hash or user_token) if user else None
+    if person and store.welcome_standing(person)[0]:
+        _welcome_event("welcome_link_clicked", person, {"result": result})
 
 
 def _opened_app(token: str) -> bool:
@@ -2923,8 +2945,8 @@ def _opened_app(token: str) -> bool:
 
 
 def welcome_new(now: float, since: float, limit: int = WELCOME_BATCH) -> list[tuple[str, str, int, str | None]]:
-    """(person, user_token, connected at, why they're skipped or None) for everyone who connected an hour
-    or more ago, after `since`, and hasn't been decided on. Reads only."""
+    """(person, user_token, connected at, why they wouldn't be sent it or None) for everyone who connected an
+    hour or more ago, after `since`, and has no group. For a dry run. Reads only."""
     out = []
     for person, token, connected_at, address, opted_out in store.welcome_candidates(
             max(since, now - welcome.GIVE_UP), now - welcome.AFTER, limit):
@@ -2934,28 +2956,49 @@ def welcome_new(now: float, since: float, limit: int = WELCOME_BATCH) -> list[tu
     return out
 
 
-def welcome_assign(now: float, since: float) -> int:
-    """Decide, once each, on everyone new: skipped, or in a group. Apart from sending, so a day whose cap
-    is used up still gives both groups the same kind of people. Returns how many were given a group."""
+def welcome_assign(now: float, since: float, token: str | None = None) -> int:
+    """Give everyone who has just connected their group, once: before their email would go, and whether or not
+    it could. Nothing about them is asked first (have they opened the app, is there an address, is there room
+    today), so the two groups hold the same kind of people. `token` does it for one person.
+
+    Only within WELCOME_ASSIGN_WITHIN of connecting: someone who came while the test was switched off is left
+    out of it, not given a group days later. Returns how many were given one."""
+    if welcome_by_flag() and not token:
+        flags.wait()  # a pass just after a start gives the definitions a moment to land; a sign-in never waits
     assigned = 0
-    if welcome_by_flag():
-        flags.wait()  # a pass just after a start gives the definitions a moment to land
-    for person, token, connected_at, why in welcome_new(now, since):
-        if why:
-            if store.settle_welcome(person, connected_at, None, why, now):
-                _welcome_skipped(person, why, assigned=False)
+    for person, theirs, connected_at, _address, _opted_out in store.welcome_candidates(
+            max(since, now - WELCOME_ASSIGN_WITHIN), now, WELCOME_BATCH, token):
+        group, variant = welcome_split(person, theirs)
+        if not store.settle_welcome(person, connected_at, group, now, variant):
             continue
-        group, variant = welcome_split(person, token, now, since)
-        if store.settle_welcome(person, connected_at, group, "holdout" if group == "holdout" else None, now, variant):
-            assigned += 1
-            if variant:  # held or to be sent: counted now for both, so the two groups are counted alike
-                flags.exposed(WELCOME_FLAG, person, variant)
-            analytics.capture("welcome_assigned", person, {
-                "group": group, "lang": store.language_of(token),
-                # Who chose, while the flag is asked: "code" is our own split, because the flag couldn't say.
-                **({"split": "flag" if variant else "code"} if welcome_by_flag() else {}), **_welcome_tag(variant),
-                "assistant": analytics.ai_client(oauth.assistant_for_user(token)), "$process_person_profile": False})
+        assigned += 1
+        analytics.in_welcome_group(person, group)
+        if variant:
+            flags.exposed(WELCOME_FLAG, person, variant)
+        analytics.capture_person("welcome_assigned", analytics.distinct_id(person), {
+            "group": group, "route": store.route_of(theirs) or "password", "lang": store.language_of(theirs),
+            # Who chose, while the flag is asked: "code" is our own split, because the flag couldn't say.
+            **({"split": "flag" if variant else "code"} if welcome_by_flag() else {}), **_welcome_tag(variant),
+            "assistant": analytics.ai_client(oauth.assistant_for_user(theirs))}, {"welcome_group": group})
     return assigned
+
+
+def _welcome_signed_in(token: str) -> None:
+    try:
+        if welcome_live() and (since := store.welcome_since()) is not None:
+            welcome_assign(time.time(), since, token)
+    except Exception:  # noqa: BLE001 - the next pass gives them their group
+        log.exception("Welcome email: no group given at sign-in")
+
+
+def welcome_signed_in(token: str) -> None:
+    """An app or a connector has just collected its sign-in: if this person is new, they get their group now.
+    On its own thread, so connecting never waits for it."""
+    if welcome_enabled() and not welcome_dry_run():
+        threading.Thread(target=_welcome_signed_in, args=(token,), name="welcome-group", daemon=True).start()
+
+
+oauth.on_signed_in = welcome_signed_in
 
 
 def _welcome_blocked(person: str, token: str | None) -> str | None:
@@ -2982,9 +3025,10 @@ def welcome_message(token: str, fingerprint: str) -> tuple[str, str, str]:
 
 def welcome_email_once(now: float | None = None, send: Callable[..., None] | None = None,
                        dry_run: bool | None = None, spacing: float = 0.6) -> dict[str, int]:
-    """One pass: decide on whoever is new, then send to the email group, oldest first, within the room.
+    """One pass: a group for anyone new without one, then send to the test group, an hour after each connected,
+    oldest first, within the room.
 
-    Idempotent: each person is decided on once (welcome_people), and the email is claimed in
+    Idempotent: each person is given a group once (welcome_people), and the email is claimed in
     welcome_emails before it goes, so a re-run, a restart, a deploy or two passes at once send it once.
     Whoever doesn't fit in today's room waits for a later day's, until 48 hours after they connected.
     Never logs an address or a link: only an 8-character prefix of the fingerprint. Returns counts."""
@@ -2996,10 +3040,10 @@ def welcome_email_once(now: float | None = None, send: Callable[..., None] | Non
         if welcome_by_flag():
             flags.wait()
         for person, token, _connected, why in welcome_new(now, since):
-            group = None if why else welcome_split(person, token, now, since)[0]
-            log.info("welcome email (dry run): %s %s", person[:8], f"skipped, {why}" if why else
-                     "would be held back" if group == "holdout" else "would get it")
-            counts["skipped" if why else "would_hold_back" if group == "holdout" else "would_send"] += 1
+            held = welcome_split(person, token)[0] == "control"  # the group comes first, as it does for real
+            log.info("welcome email (dry run): %s %s", person[:8], "would be held back" if held else
+                     f"skipped, {why}" if why else "would get it")
+            counts["would_hold_back" if held else "skipped" if why else "would_send"] += 1
         return counts
     send = send or functools.partial(support_mail.send_weekly, kind="welcome", sender=support_mail.WELCOME_FROM)
     welcome_assign(now, store.start_welcome(now))
@@ -3010,9 +3054,11 @@ def welcome_email_once(now: float | None = None, send: Callable[..., None] | Non
     def skip(person: str, reason: str) -> None:
         if store.welcome_done(person, reason, now):
             counts["skipped"] += 1
-            _welcome_skipped(person, reason, assigned=True)
+            _welcome_skipped(person, reason)
 
     for person, connected_at, tries, next_try in store.welcome_waiting():
+        if now - connected_at < welcome.AFTER:
+            break  # oldest first: everyone after them is newer still
         claimed_at = store.welcome_claimed_at(person, welcome.KEY)
         if claimed_at is not None:  # another pass has it, or had it when the process stopped
             if now - claimed_at > WELCOME_CLAIM_STALE:
@@ -3037,7 +3083,7 @@ def welcome_email_once(now: float | None = None, send: Callable[..., None] | Non
             send(email, subject, text, page_html, unsubscribe_url(base, fingerprint), email_key=welcome.KEY)
         except support_mail.Unanswered:  # it may have reached them: the claim stays, so it's never sent twice
             store.welcome_done(person, "failed", now)
-            _welcome_skipped(person, "failed", assigned=True)
+            _welcome_skipped(person, "failed")
             counts["failed"] += 1
             failures += 1
             continue
@@ -3050,8 +3096,7 @@ def welcome_email_once(now: float | None = None, send: Callable[..., None] | Non
         failures = 0
         counts["sent"] += 1
         store.welcome_done(person, "sent", now)
-        analytics.capture("welcome_email_sent", person, {
-            **_welcome_tag(store.welcome_variant(person)), "$process_person_profile": False})
+        _welcome_event("welcome_email_sent", person)
         time.sleep(spacing)
     return counts
 
@@ -7974,7 +8019,7 @@ def main() -> None:
     # GARMIN_MCP_WEB_BUSY_MS (5 s) for a lock the worker holds; the worker keeps 30 s.
     startup_step("tables", lambda: store.init_db(web=separate_worker()))
     from . import pro
-    if pro.mode() == "flag":
+    if pro.mode() == "flag" or (welcome_enabled() and welcome_by_flag()):
         flags.warm()  # on its own thread: start-up doesn't wait for PostHog
     note_start()
     log.info("start-up: ready to serve after %.1f s", time.monotonic() - began)

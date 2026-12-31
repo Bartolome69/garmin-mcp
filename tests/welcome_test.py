@@ -1,6 +1,6 @@
 """The welcome email (Dec 29): one email about an hour after connecting, to the right people, within the
-caps, with a fifth held back for the first two weeks; and nothing at all with the flag off or in a dry
-run. Its sign-in link works once, for 3 days, and a spent or expired one offers a fresh link, good for a
+caps, as a 50/50 test whose groups are given as people connect and never change; and nothing at all with
+the flag off or in a dry run. Its sign-in link works once, for 3 days, and a spent or expired one offers a fresh link, good for a
 day. Turning the weekly email off leaves the stuck-connection email and Garmin's activity pushes alone.
 
 Run: .venv/bin/python tests/welcome_test.py
@@ -33,7 +33,7 @@ os.environ["GARMIN_MCP_BASE_URL"] = "http://127.0.0.1:8999"
 os.environ.pop("WELCOME_EMAILS_ENABLED", None)
 os.environ.pop("WELCOME_EMAILS_DRY_RUN", None)
 os.environ.pop("WELCOME_APP_URL", None)
-os.environ["WELCOME_HOLDOUT_SHARE"] = "0"  # its own section below turns the holdout on
+os.environ["WELCOME_HOLDOUT_PCT"] = "0"  # everyone in "test"; the section on the two groups below sets its own
 from cryptography.fernet import Fernet  # noqa: E402
 os.environ.setdefault("GARMIN_MCP_SECRET", Fernet.generate_key().decode())
 
@@ -55,10 +55,19 @@ def check(name: str, ok: bool, detail: object = "") -> None:
 
 MIN, HOUR, DAY = 60, 3600, 86400
 NOW = 2_000_000_000
-store.set_setting(store.WELCOME_SINCE, "1")  # launched long ago, in this world, so the holdout test is over
+store.set_setting(store.WELCOME_SINCE, "1")  # started long ago, in this world
 sent: list[dict] = []
 events: list[tuple[str, str, dict]] = []
 hosted.analytics.capture = lambda event, who, props=None, **k: events.append((event, who, props or {}))
+profiles: dict[str, dict] = {}  # what was set on each PostHog person, by their distinct id
+
+
+def capture_person(event: str, who: str, props=None, person=None) -> None:
+    events.append((event, who, props or {}))
+    profiles.setdefault(who, {}).update(person or {})
+
+
+hosted.analytics.capture_person = capture_person
 n = 0
 
 
@@ -70,8 +79,10 @@ def connect(fingerprint: str, client: str, token: str | None = None) -> None:
 
 
 def person(age: float, *, opted_out: bool = False, address: bool = True, token_count: int = 1,  # noqa: PLR0913
-           client: str | None = "claude-client", app_too: bool = False, keep_ever: bool = False) -> str:
-    """Someone who connected `age` seconds before NOW, with `client`; returns who they are to Daash."""
+           client: str | None = "claude-client", app_too: bool = False, keep_ever: bool = False,
+           assign: bool = True) -> str:
+    """Someone who connected `age` seconds before NOW, with `client`, and was given their
+    group then, as a sign-in does it; returns who they are to Daash."""
     global n
     n += 1
     email = f"p{n}@example.com"
@@ -93,6 +104,8 @@ def person(age: float, *, opted_out: bool = False, address: bool = True, token_c
         for each in (client, store.APP_CLIENT_ID if app_too else None):
             if each:
                 connect(who, each, f"tok{n}-{i}")
+    if assign and (since := store.welcome_since()) is not None:
+        hosted.welcome_assign(NOW - age, since)
     return who
 
 
@@ -145,8 +158,8 @@ print("\n== one email, about an hour after connecting")
 reset()
 fresh_in, hour_in = person(59 * MIN), person(61 * MIN)
 counts = run()
-check("nothing before the hour", state(fresh_in) is None and got(fresh_in) == [], state(fresh_in))
-check("sent once an hour has passed", got(hour_in) == [welcome.KEY] and state(hour_in) == ("email", "sent") and counts["sent"] == 1, counts)
+check("nothing before the hour, though the group is there from the start", state(fresh_in) == ("test", None) and got(fresh_in) == [], state(fresh_in))
+check("sent once an hour has passed", got(hour_in) == [welcome.KEY] and state(hour_in) == ("test", "sent") and counts["sent"] == 1, counts)
 check("one only, however many passes, now or weeks later",
       run()["sent"] == 0 and [run(NOW + d * DAY)["sent"] for d in (1, 3, 7, 30)] == [1, 0, 0, 0]  # the 1: fresh_in's own
       and got(hour_in) == [welcome.KEY] and got(fresh_in) == [welcome.KEY])
@@ -173,7 +186,7 @@ with store._connect() as conn:
     conn.execute("DELETE FROM settings WHERE name = ?", (store.WELCOME_SINCE,))
 earlier = person(2 * HOUR)
 run(dry_run=True)
-check("a dry run doesn't launch it", store.welcome_since() is None)
+check("a dry run doesn't start it", store.welcome_since() is None)
 run()
 check("the first real pass does, and nobody who connected before gets anything",
       store.welcome_since() == NOW and state(earlier) is None and not sent, store.welcome_since())
@@ -183,7 +196,7 @@ check("someone who connects after does", got(later) == [welcome.KEY] and store.w
 store.set_setting(store.WELCOME_SINCE, "1")
 
 reset()
-back = person(2 * HOUR)
+back = person(30 * MIN, assign=False)
 with store._connect() as conn:
     conn.execute("UPDATE people_ever SET first_at = ? WHERE person = ?", (NOW - 60 * DAY, back))
 run()
@@ -208,22 +221,25 @@ stopped = person(2 * HOUR, opted_out=True)
 nowhere = person(2 * HOUR, address=False)
 unfinished = person(2 * HOUR, client=None)
 run()
-check("someone who has opened the app", state(opened) == (None, "opened_app"), state(opened))
-check("someone who joined through the app itself", state(joined_in_app) == (None, "opened_app"), state(joined_in_app))
-check("someone who unsubscribed", state(stopped) == (None, "opted_out"), state(stopped))
-check("someone with no address", state(nowhere) == (None, "no_address"), state(nowhere))
-check("someone whose AI app never finished connecting waits: nothing is decided yet", state(unfinished) is None)
-check("none of them got an email or a group", not sent and not named("welcome_assigned"))
-check("each skip is recorded once, with its reason", (run(), sorted(p["reason"] for p in named("welcome_email_skipped")))[1]
-      == ["no_address", "opened_app", "opened_app", "opted_out"], named("welcome_email_skipped"))
+check("someone who has opened the app", state(opened) == ("test", "opened_app"), state(opened))
+check("someone who joined through the app itself", state(joined_in_app) == ("test", "opened_app"), state(joined_in_app))
+check("someone who unsubscribed", state(stopped) == ("test", "opted_out"), state(stopped))
+check("someone with no address", state(nowhere) == ("test", "no_address"), state(nowhere))
+check("someone whose AI app never finished connecting isn't in the test", state(unfinished) is None)
+check("none of them got an email, all of them were given a group first", not sent and len(named("welcome_assigned")) == 4
+      and [e[0] for e in events[:4]] == ["welcome_assigned"] * 4, [e[0] for e in events])
+check("each skip is recorded once, with its reason and its group",
+      (run(), sorted((p["reason"], p["detail"], p["group"]) for p in named("welcome_email_skipped")))[1]
+      == [("opened_app", "opened_app", "test"), ("opened_app", "opened_app", "test"),
+          ("other", "no_address", "test"), ("other", "opted_out", "test")], named("welcome_email_skipped"))
 connect(unfinished, "claude-client")
 run()
-check("and goes out once it has", got(unfinished) == [welcome.KEY])
+check("nor if it finishes hours later", state(unfinished) is None and not sent)
 
 reset()
 for _ in range(5):
     person(3 * HOUR, client=None)
-behind = person(2 * HOUR)
+behind = person(2 * HOUR, assign=False)
 hosted_batch = store.welcome_candidates(NOW - 2 * DAY, NOW - HOUR, 1)
 check("unfinished connections never crowd out the people behind them", [c[0] for c in hosted_batch] == [behind])
 
@@ -264,13 +280,14 @@ used("welcome", 78)
 counts = run()
 check("the day's cap holds back whoever doesn't fit, oldest sent first",
       [got(p) for p in line] == [[welcome.KEY], [welcome.KEY], []] and counts["sent"] == 2 and counts["held"] == 1, counts)
-check("everyone has their group already, sent or not", [state(p)[0] for p in line] == ["email"] * 3
+check("everyone has their group already, sent or not", [state(p)[0] for p in line] == ["test"] * 3
       and len(named("welcome_assigned")) == 3)
 newer = person(-20 * HOUR)
 used("welcome", 79, NOW + DAY)
 run(NOW + DAY)
 check("the next day the carried-over one goes first", got(line[2]) == [welcome.KEY] and got(newer) == [], (got(line[2]), got(newer)))
-check("still one assignment each", sorted(e[1] for e in events if e[0] == "welcome_assigned") == sorted([*line, newer]))
+check("still one assignment each", sorted(e[1] for e in events if e[0] == "welcome_assigned")
+      == sorted(hosted.analytics.distinct_id(p) for p in (*line, newer)))
 
 reset()
 used("welcome", 80)
@@ -279,17 +296,17 @@ run()
 connect(looked, store.APP_CLIENT_ID)
 used("welcome", 80, NOW + DAY)
 run(NOW + DAY)
-check("held for two days running, still waiting inside 48 hours", state(waits) == ("email", None))
+check("held for two days running, still waiting inside 48 hours", state(waits) == ("test", None))
 run(NOW + 46 * HOUR - MIN)
-check("someone who opened the app while waiting isn't sent it", state(looked) == ("email", "opened_app") and got(looked) == [], state(looked))
+check("someone who opened the app while waiting isn't sent it", state(looked) == ("test", "opened_app") and got(looked) == [], state(looked))
 check("and 48 hours, less a minute, still sends", got(waits) == [welcome.KEY])
 reset()
 used("welcome", 80)
 late = person(2 * HOUR)
 run()
 run(NOW + 46 * HOUR + MIN)
-check("past 48 hours it's dropped, and says why", state(late) == ("email", "cap_expired") and got(late) == []
-      and [p["reason"] for p in named("welcome_email_skipped")] == ["cap_expired"], state(late))
+check("past 48 hours it's dropped, and says why", state(late) == ("test", "cap_expired") and got(late) == []
+      and [(p["reason"], p["group"]) for p in named("welcome_email_skipped")] == [("cap", "test")], state(late))
 check("for good", run(NOW + 3 * DAY)["sent"] == 0)
 
 reset()
@@ -300,8 +317,8 @@ store.opt_out_of_email(quits)
 store.delete_user(store.tokens_for(gone)[-1])
 used("welcome", 0)
 run()
-check("unsubscribed while waiting", state(quits) == ("email", "opted_out") and got(quits) == [])
-check("account gone while waiting", state(gone) == ("email", "no_address") and not sent)
+check("unsubscribed while waiting", state(quits) == ("test", "opted_out") and got(quits) == [])
+check("account gone while waiting", state(gone) == ("test", "no_address") and not sent)
 
 # ------------------------------------------------------------------------------------- Resend's refusals
 print("\n== when Resend says no, or nothing")
@@ -321,7 +338,7 @@ tried: list[str] = []
 reset()
 failing = person(2 * HOUR)
 hosted.welcome_email_once(NOW, send=refuse, spacing=0)
-check("a refusal gives the claim back", got(failing) == [] and state(failing) == ("email", None))
+check("a refusal gives the claim back", got(failing) == [] and state(failing) == ("test", None))
 hosted.welcome_email_once(NOW + 5 * MIN, send=refuse, spacing=0)
 check("it isn't tried again on every pass", len(tried) == 1)
 run(NOW + 16 * MIN)
@@ -331,57 +348,87 @@ tried.clear()
 never = person(2 * HOUR)
 for h in range(0, 48):
     hosted.welcome_email_once(NOW + h * HOUR, send=refuse, spacing=0)
-check("refused for two days: failed, after a handful of tries", state(never) == ("email", "failed") and 3 <= len(tried) <= 8, (state(never), len(tried)))
+check("refused for two days: failed, after a handful of tries", state(never) == ("test", "failed") and 3 <= len(tried) <= 8, (state(never), len(tried)))
 reset()
 maybe = person(2 * HOUR)
 hosted.welcome_email_once(NOW, send=silent, spacing=0)
-check("no answer: it may have gone, so it's never sent again", state(maybe) == ("email", "failed")
+check("no answer: it may have gone, so it's never sent again", state(maybe) == ("test", "failed")
       and got(maybe) == [welcome.KEY] and run(NOW + HOUR)["sent"] == 0)
 reset()
 cut_off = person(2 * HOUR)
-store.settle_welcome(cut_off, NOW - 2 * HOUR, "email", None, NOW)
 store.claim_welcome(cut_off, welcome.KEY, NOW)
 run(NOW + 5 * MIN)
-check("claimed a moment ago by another pass: left to it", state(cut_off) == ("email", None) and not sent)
+check("claimed a moment ago by another pass: left to it", state(cut_off) == ("test", None) and not sent)
 run(NOW + 2 * HOUR)
-check("claimed by a pass that died: failed, not sent twice", state(cut_off) == ("email", "failed") and not sent)
+check("claimed by a pass that died: failed, not sent twice", state(cut_off) == ("test", "failed") and not sent)
 
-# ------------------------------------------------------------------------------------------- the holdout
-print("\n== the holdout test")
-os.environ.pop("WELCOME_HOLDOUT_SHARE", None)
+# ----------------------------------------------------------------------------------------- the two groups
+print("\n== the two groups")
+os.environ.pop("WELCOME_HOLDOUT_PCT", None)
 names = [store.email_fingerprint(f"h{i}@example.com") for i in range(4000)]
-groups = [hosted.welcome_group(p, NOW, NOW - DAY) for p in names]
-check("a fifth by default", 0.18 < groups.count("holdout") / 4000 < 0.22, groups.count("holdout"))
-check("the same person, the same group", groups == [hosted.welcome_group(p, NOW + DAY, NOW - DAY) for p in names])
-check("14 days by default: its last minute still holds back, then everyone gets the email",
-      "holdout" in {hosted.welcome_group(p, NOW, NOW - 14 * DAY + 1) for p in names}
-      and {hosted.welcome_group(p, NOW, NOW - 14 * DAY) for p in names} == {"email"})
-os.environ["WELCOME_HOLDOUT_SHARE"], os.environ["WELCOME_HOLDOUT_DAYS"] = "0.5", "3"
-check("both can be set", 0.46 < [hosted.welcome_group(p, NOW, NOW - DAY) for p in names].count("holdout") / 4000 < 0.54
-      and {hosted.welcome_group(p, NOW, NOW - 3 * DAY) for p in names} == {"email"})
-os.environ["WELCOME_HOLDOUT_SHARE"] = "0"
-check("0 turns it off", {hosted.welcome_group(p, NOW, NOW) for p in names} == {"email"})
-os.environ["WELCOME_HOLDOUT_SHARE"] = "a fifth"
+
+
+def control_share() -> float:
+    return [hosted.welcome_group(p) for p in names].count("control") / len(names)
+
+
+check("half and half by default", 0.46 < control_share() < 0.54, control_share())
+check("the same person, the same group", [hosted.welcome_group(p) for p in names] == [hosted.welcome_group(p) for p in names])
+os.environ["WELCOME_HOLDOUT_PCT"] = "20"
+check("WELCOME_HOLDOUT_PCT sets it", 0.17 < control_share() < 0.23, control_share())
+os.environ["WELCOME_HOLDOUT_PCT"] = "0"
+check("0: everyone is sent it", control_share() == 0)
+os.environ["WELCOME_HOLDOUT_PCT"] = "100"
+check("100: nobody is", control_share() == 1)
+os.environ["WELCOME_HOLDOUT_PCT"] = "half"
 logging.disable(logging.CRITICAL)
-check("a value that isn't a number is the default", 0.18 < [hosted.welcome_group(p, NOW, NOW) for p in names].count("holdout") / 4000 < 0.22)
+check("a value that isn't a number is the default", 0.46 < control_share() < 0.54)
 logging.disable(logging.NOTSET)
-os.environ.pop("WELCOME_HOLDOUT_DAYS", None)
 
 reset()
-store.set_setting(store.WELCOME_SINCE, str(NOW - DAY))
-os.environ["WELCOME_HOLDOUT_SHARE"] = "1"
-held_back, skipped_one = person(2 * HOUR), person(2 * HOUR, app_too=True)
+os.environ["WELCOME_HOLDOUT_PCT"] = "100"
+kinds = {"plain": {}, "opened the app": {"app_too": True}, "joined in the app": {"client": store.APP_CLIENT_ID},
+         "unsubscribed": {"opted_out": True}, "no address": {"address": False}}
+used("welcome", 80)
+held = {kind: person(2 * HOUR, **how) for kind, how in kinds.items()}
+check("control, whatever would have skipped them and with no room left: the group comes first",
+      {state(p) for p in held.values()} == {("control", "control")} and len(named("welcome_assigned")) == len(kinds))
+used("welcome", 0)
+for later in (0, 30 * HOUR, 20 * DAY):
+    run(NOW + later)
+os.environ["WELCOME_HOLDOUT_PCT"] = "0"
+hosted.welcome_assign(NOW, 1)
+for later in (0, 30 * HOUR, 20 * DAY):
+    run(NOW + later)
+check("control never gets it, nor once the split is turned to everyone", not sent and rows("welcome_emails") == 0
+      and {state(p) for p in held.values()} == {("control", "control")} and len(named("welcome_assigned")) == len(kinds))
+check("and has no skip counted: there was nothing to skip", not named("welcome_email_skipped"))
+check("a group can't be written over", store.settle_welcome(held["plain"], NOW, "test", NOW) is False
+      and state(held["plain"]) == ("control", "control"))
+
+reset()
+moved = person(30 * MIN, address=False)
+tok = f"tok{n}-0"
+os.environ["WELCOME_HOLDOUT_PCT"] = "100"
+store.set_user_email(tok, "later@example.com", "l***@example.com")
+hosted.welcome_assign(NOW, 1)
+check("an address given afterwards doesn't make them someone new", rows("welcome_people") == 1 and state(moved) == ("test", None))
+os.environ["WELCOME_HOLDOUT_PCT"] = "0"
+
+reset()
+missed = person(3 * HOUR, assign=False)
+just_missed = person(50 * MIN, assign=False)
 run()
-check("held back: no email, and the group is kept", state(held_back) == ("holdout", "holdout") and not sent)
-check("someone skipped is in neither group", state(skipped_one) == (None, "opened_app"))
-check("recorded once, with the group", [p["group"] for p in named("welcome_assigned")] == ["holdout"])
-os.environ["WELCOME_HOLDOUT_SHARE"] = "0"
+check("the pass gives a group to whoever a sign-in missed, for an hour", state(just_missed) == ("test", None))
+check("someone who came while the test was off is left out of it", state(missed) is None and not sent)
+
+reset()
+with store._connect() as conn:
+    for grp, outcome in (("email", None), ("holdout", "holdout"), (None, "opened_app")):
+        conn.execute("INSERT INTO welcome_people (person, grp, connected_at, assigned_at, outcome) VALUES (?, ?, ?, ?, ?)",
+                     (f"old-{grp}", grp, NOW - 2 * HOUR, NOW - HOUR, outcome))
 run()
-run(NOW + 30 * HOUR)
-run(NOW + 20 * DAY)
-check("and never gets it, even once the test is over or switched off", not sent and got(held_back) == []
-      and len(named("welcome_assigned")) == 1)
-store.set_setting(store.WELCOME_SINCE, "1")
+check("rows from the version before belong to no test", not sent and not events and store.welcome_groups() == {})
 
 # WELCOME_HOLDOUT=flag, PostHog's answer stood in for (flags_test.py has the real thing).
 reset()
@@ -389,17 +436,98 @@ os.environ["WELCOME_HOLDOUT"] = "flag"
 hosted.flags.wait, real_variant = (lambda *_: None), hosted.flags.get_variant
 hosted.flags.get_variant = lambda *_a, **_k: "test"
 flagged = person(2 * HOUR)
-hosted.welcome_assign(NOW, NOW - DAY)
 hosted.flags.get_variant = lambda *_a, **_k: "control"
 turned = person(2 * HOUR)
 run()
 check("flag: given the email, still gets it after the flag changes; the next person is held back",
-      state(flagged) == ("email", "sent") and state(turned) == ("holdout", "holdout") and len(sent) == 1)
-check("welcome_email_sent carries the variant", [p.get("$feature/welcome-email") for p in named("welcome_email_sent")] == ["test"])
+      state(flagged) == ("test", "sent") and state(turned) == ("control", "control") and len(sent) == 1)
+check("welcome_email_sent carries the group and the variant", [(p["group"], p.get("$feature/welcome-email"))
+      for p in named("welcome_email_sent")] == [("test", "test")])
 check("one exposure for the one sent and one for the one held", sorted(p["$feature_flag_response"] for p in named("$feature_flag_called"))
       == ["control", "test"])
+reset()
+os.environ.pop("WELCOME_HOLDOUT_PCT", None)
+hosted.flags.get_variant = real_variant  # no key here: PostHog can't be asked
+logging.disable(logging.CRITICAL)
+unasked = [person(2 * HOUR) for _ in range(40)]
+logging.disable(logging.NOTSET)
+check("PostHog out of reach: our own split, said to be ours", [state(p)[0] for p in unasked] == [hosted.welcome_group(p) for p in unasked]
+      and {p["split"] for p in named("welcome_assigned")} == {"code"} and not named("$feature_flag_called"))
 del os.environ["WELCOME_HOLDOUT"]
-hosted.flags.get_variant = real_variant
+
+print("\n== the day's room, at half")
+reset()
+crowd = [person((23 - i * 21 / 64) * HOUR) for i in range(64)]  # a day like December's: about 64 new people
+half = [p for p in crowd if state(p)[0] == "test"]
+counts = run()
+check("64 new people in a day: about half are sent it, well inside 80", len(sent) == len(half) and 12 <= len(half) <= 52
+      and counts["held"] == 0, (len(sent), len(half)))
+reset()
+rush = [person(2 * HOUR) for _ in range(260)]
+used("code", 5)
+run()
+first = len(sent)
+used("welcome", first)
+run()
+check("260 at once: never more than leaves 20 for sign-in codes", first == 100 - 20 - 5 and not sent, first)
+os.environ["WELCOME_HOLDOUT_PCT"] = "0"
+
+print("\n== given as they connect")
+reset()
+store.set_setting(store.WELCOME_SINCE, str(int(time.time()) - DAY))
+threads: list = []
+real_thread, real_can = hosted.threading.Thread, support_mail.can_send
+support_mail.can_send = lambda: True
+
+
+class Now:
+    """A thread that runs at once, so the test sees what it did."""
+    def __init__(self, target, args=(), **_k):
+        self.go = lambda: target(*args)
+
+    def start(self):
+        threads.append(1)
+        self.go()
+
+
+def sign_in(email: str, app: bool = False) -> str:
+    token = store.save_user("s***@example.com", '{"di_token": "x"}', email_hash=store.email_fingerprint(email), email=email)
+    provider = hosted.oauth.GarminOAuthProvider()
+    if app:
+        provider.issue_for_app(token)
+    else:
+        provider._issue_new(client_id="claude-client", subject=token, scopes=[], resource=None)
+    return store.email_fingerprint(email)
+
+
+hosted.threading.Thread = Now
+try:
+    off = sign_in("off@example.com")
+    check("switched off: nobody is given a group, and no thread is started", state(off) is None and not threads)
+    os.environ["WELCOME_EMAILS_ENABLED"] = os.environ["WELCOME_EMAILS_DRY_RUN"] = "on"
+    dry = sign_in("dry@example.com")
+    check("nor in a dry run", state(dry) is None and not threads)
+    del os.environ["WELCOME_EMAILS_DRY_RUN"]
+    chat, native = sign_in("chat@example.com"), sign_in("native@example.com", app=True)
+    check("on: a new connection and a new app sign-in both have their group at once",
+          state(chat) == ("test", None) and state(native) == ("test", None), (state(chat), state(native)))
+    hosted.oauth.GarminOAuthProvider()._issue_new(client_id="chatgpt-client", subject=store.tokens_for(chat)[-1], scopes=[], resource=None)
+    check("a second app adds nothing", len([e for e in events if e[0] == "welcome_assigned"]) == 2)
+    before_threads = len(threads)
+    hosted.oauth.GarminOAuthProvider()._issue(client_id="claude-client", subject=store.tokens_for(chat)[-1], scopes=[], resource=None)
+    check("a renewal doesn't ask", len(threads) == before_threads)
+    real_split = hosted.welcome_split
+    hosted.welcome_split = lambda *_a: 1 / 0
+    logging.disable(logging.CRITICAL)
+    broken = sign_in("broken@example.com")
+    logging.disable(logging.NOTSET)
+    hosted.welcome_split = real_split
+    check("a fault never fails the sign-in", state(broken) is None and store.tokens_for(broken))
+finally:
+    hosted.threading.Thread, support_mail.can_send = real_thread, real_can
+    os.environ.pop("WELCOME_EMAILS_ENABLED", None)
+    os.environ.pop("WELCOME_EMAILS_DRY_RUN", None)
+store.set_setting(store.WELCOME_SINCE, "1")
 
 # ------------------------------------------------------------------------------------ the flag, a dry run
 print("\n== off by default, and the dry run")
@@ -412,7 +540,7 @@ support_mail.can_send = lambda: True
 support_mail.send_weekly = lambda *a, **k: mailed.append((a, k))
 try:
     hosted.welcome_email_pass()
-    check("with the flag off, a pass sends and records nothing", not mailed and rows("welcome_people") == 0)
+    check("with the flag off, a pass sends and records nothing", not mailed and rows("welcome_emails") == 0)
     os.environ["WELCOME_EMAILS_ENABLED"] = "on"
     check("on, WELCOME_EMAILS_ENABLED reads on", hosted.welcome_enabled() is True)
     hosted.welcome_email_once(NOW, spacing=0)
@@ -422,7 +550,7 @@ finally:
     support_mail.can_send, support_mail.send_weekly = real_can, real_send
     os.environ.pop("WELCOME_EMAILS_ENABLED", None)
 reset()
-person(2 * HOUR), person(3 * HOUR), person(2 * HOUR, opted_out=True)
+person(2 * HOUR, assign=False), person(3 * HOUR, assign=False), person(2 * HOUR, opted_out=True, assign=False)
 counts = run(dry_run=True)
 check("a dry run sends, records and links nothing, and counts what it would do",
       not sent and not events and rows("welcome_people") + rows("welcome_emails") + rows("app_handoffs") == 0
@@ -439,24 +567,50 @@ logging.getLogger().addHandler(handler)
 logging.getLogger().setLevel(logging.DEBUG)
 run()
 code = LOGIN.search(sent[0]["text"]).group(1)
-person(2 * HOUR)
+person(2 * HOUR, assign=False)
 run(dry_run=True)
 logging.getLogger().removeHandler(handler)
 logging.getLogger().setLevel(logging.WARNING)
 APP["value"] = None
-check("welcome_assigned: the group, the language and the AI app", named("welcome_assigned")
-      == [{"group": "email", "lang": "en", "assistant": "chatgpt", "$process_person_profile": False}], named("welcome_assigned"))
-check("welcome_email_sent, once", len(named("welcome_email_sent")) == 1)
+pid = hosted.analytics.distinct_id(who)
+check("welcome_assigned: the group, the route, the language and the AI app", named("welcome_assigned")
+      == [{"group": "test", "route": "password", "lang": "en", "assistant": "chatgpt"}], named("welcome_assigned"))
+check("welcome_group is set on the person", profiles[pid] == {"welcome_group": "test"}, profiles.get(pid))
+check("welcome_email_sent, once, with the group", [p["group"] for p in named("welcome_email_sent")] == ["test"])
+real_key, hosted.analytics.KEY = hosted.analytics.KEY, "phc_test"
+hosted.analytics._WELCOME["at"] = None
+as_sent = hosted.analytics._payload("app_viewed", who, pid, {"screen": "today"})
+hosted.analytics.KEY = real_key
+check("and is on their other events, for a breakdown", as_sent["properties"].get("welcome_group") == "test"
+      and as_sent["distinct_id"] == pid, as_sent["properties"])
+check("but not on anyone else's", "welcome_group" not in hosted.analytics._payload("app_viewed", "nobody", "x", {})["properties"])
 opened_events: list[tuple] = []
 real_capture = hosted.analytics.capture
 hosted.analytics.capture = lambda event, subject=None, props=None, **k: opened_events.append((event, subject))
 app_mod._track("app_opened", {}, store.tokens_for(who)[-1])
 hosted.analytics.capture = real_capture
-check("under the same PostHog person as app_opened", {e[1] for e in events if e[0].startswith("welcome_")} == {who}
+check("under the same PostHog person as app_opened", {e[1] if e[0] == "welcome_assigned" else hosted.analytics.distinct_id(e[1])
+      for e in events if e[0].startswith("welcome_")} == {pid}
       and opened_events == [("app_opened", who)], opened_events)
 check("no address and no link code in an event", "@" not in str(events) and code not in str(events) and "login=" not in str(events))
 check("no address and no link code in the logs", "@" not in logged.getvalue() and code not in logged.getvalue()
       and "would get it" in logged.getvalue(), logged.getvalue()[-300:])
+
+print("\n== no address a spam list knows, in either language")
+said_by = [welcome.compose(app, "https://x.example/stop", "https://x.example/app", lang=lang, coach=coach, garmin=garmin)
+           for lang in welcome.WORDS for app in (*welcome.ASSISTANTS, None) for coach in (True, False) for garmin in (True, False)]
+said_by += [welcome.fresh_link_email("https://x.example/app", lang) for lang in welcome.WORDS]
+reset()
+for lang in welcome.WORDS:
+    for provider in ("garmin", "intervals"):
+        reader = person(2 * HOUR)
+        store.set_language(store.tokens_for(reader)[-1], lang, chosen=True)
+        if provider != "garmin":
+            store.set_default_provider(store.tokens_for(reader)[-1], provider)
+run()
+said_by += [(m["subject"], m["text"], m["html"], m["unsub"]) for m in sent]
+check("no welcome or fresh-link email says intervals.icu, links included", len(sent) == 4
+      and not any("intervals.icu" in part.lower() for parts in said_by for part in parts))
 
 # ------------------------------------------------------------------------------------------ the query
 print("\n== looking for new people stays cheap")
@@ -532,7 +686,21 @@ with store._connect() as conn:
 status, said = post(app_mod.sign_in_handoff, {"code": expired_code, "source": "welcome_email"})
 check("an expired one says so, with the fresh offer", said["result"] == "expired" and said["fresh"] is True and "3 days" in said["error"], said)
 status, said = post(app_mod.sign_in_handoff, {"code": expired_code, "source": "fresh_email"})
+check("each open of the welcome email's button is welcome_link_clicked, with the group",
+      [(p["result"], p["group"]) for p in named("welcome_link_clicked")] == [("used", "test"), ("expired", "test")],
+      named("welcome_link_clicked"))
 check("an expired fresh link says 24 hours", "24 hours" in said["error"], said)
+hosted.OAUTH_PROVIDER, no_provider = hosted.oauth.GarminOAuthProvider(), hosted.OAUTH_PROVIDER
+events.clear()
+good_code = LOGIN.search(hosted.welcome_link(token, "today", "open")).group(1)
+status, said = post(app_mod.sign_in_handoff, {"code": good_code, "source": "welcome_email", "link": "open"})
+chat_only = store.new_handoff(token)
+post(app_mod.sign_in_handoff, {"code": chat_only, "source": "chat"})
+hosted.OAUTH_PROVIDER = no_provider
+check("so is the one that signs them in, and a chat's link isn't", status == 200
+      and [(p["result"], p["group"]) for p in named("welcome_link_clicked")] == [("success", "test")]
+      and {e[1] for e in events if e[0] == "welcome_link_clicked"} == {e[1] for e in events if e[0] == "app_signed_in"},
+      (status, said.keys(), named("welcome_link_clicked")))
 status, said = post(app_mod.sign_in_handoff, {"code": "x" * 32, "source": "welcome_email"})
 check("one nobody knows offers no fresh link (the app shows the usual sign-in instead)", said["fresh"] is False, said)
 # Dec 18: a chat card's link (15 minutes, once) offers the same fresh email when it's spent or late.
@@ -619,7 +787,7 @@ hosted.WEEKLY_EMAIL = False
 support_mail.can_send = lambda: True
 support_mail.send_weekly = lambda *a, **k: mailed.append(k)
 arrived: list = []
-hosted.first_run_email = lambda who, acts: arrived.append(("email", who))
+hosted.first_run_email = lambda who, acts: arrived.append(("test", who))
 hosted.run_arrived = lambda who: arrived.append(("phone", who))
 try:
     check("the stuck-connection email still goes", hosted.stuck_connection_email(store.tokens_for(stuck)[-1], time.time(), "Claude", "phone")
@@ -630,7 +798,7 @@ try:
     job = jobs.claim(time.time() + 1)
     every = worker.recurring()
     worker.run_job(job, every)
-    check("a run Garmin pushes still reaches the first-run email and the phone", arrived == [("email", "garmin-1"), ("phone", "garmin-1")], arrived)
+    check("a run Garmin pushes still reaches the first-run email and the phone", arrived == [("test", "garmin-1"), ("phone", "garmin-1")], arrived)
     check("the worker runs no weekly email, and still sends notifications", "weekly_email" not in every and "notify" in every)
     support_mail.can_send = lambda: False
     hosted.official.on_activities = None

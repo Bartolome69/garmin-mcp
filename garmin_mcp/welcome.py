@@ -2,7 +2,7 @@
 Daash to their AI app, that brings them into the Daash app.
 
 Plain functions, no I/O: when it goes and what it says. hosted.py runs the job (welcome_email_pass);
-the store keeps who has had it (welcome_emails) and who is in the holdout test (welcome_people).
+the store keeps who has had it (welcome_emails) and who is in the test of it, and in which group (welcome_people).
 
 It replaces the four-email series of Dec 13 (d0_open, d1_watch, d3_prompts, d7_plan, BAR-69), which
 replaced the one of Dec 3 (welcome, nudge, day7, day21). Their rows in welcome_emails stay, readable
