@@ -6,6 +6,7 @@
 import { Platform } from 'react-native';
 
 import { webSearch } from '../../ui/simInsets';
+import type { Allowance } from './allowance';
 import type { KnownLine } from './api';
 import { personaKnown, type MemoryItem } from './memory';
 
@@ -20,6 +21,13 @@ export const simulatedMemoryFull = (sample: boolean, os: string = Platform.OS): 
 /** Whether this launch asks for a Coach with nothing said yet: the same limits, with `?coach=empty`. */
 export const simulatedCoachEmpty = (sample: boolean, os: string = Platform.OS): boolean =>
   os === 'web' && sample && new URLSearchParams(webSearch()).get('coach') === 'empty';
+
+/** The day's messages to show: the same limits, with `?coach=left` (two of three), `out` (none) or `near` (28 of 30). */
+export function simulatedAllowance(sample: boolean, os: string = Platform.OS): Allowance | null {
+  const asked = os === 'web' && sample ? new URLSearchParams(webSearch()).get('coach') : null;
+  return asked === 'left' ? { cap: 3, used: 1, left: 2, free: true } : asked === 'out' ? { cap: 3, used: 3, left: 0, free: true }
+    : asked === 'near' ? { cap: 30, used: 28, left: 2, free: false } : null;
+}
 
 /** Twelve lines: the persona's, then a few the coach saved. */
 export function fullKnown(): KnownLine[] {

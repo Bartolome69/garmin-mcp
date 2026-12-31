@@ -46,6 +46,7 @@ export default function CoachScreen() {
     const t = setTimeout(coach.dismissToast, COACH_TOAST_MS);
     return () => clearTimeout(t);
   }, [coach.toast, screenReader]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (focused) coach.seen(); }, [focused]); // eslint-disable-line react-hooks/exhaustive-deps
   // Leaving the Coach takes the toast with it.
   useEffect(() => { if (!focused && coach.toast) coach.dismissToast(); }, [focused]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -128,6 +129,8 @@ export default function CoachScreen() {
         cards={cards}
         brand={focused}
         draft={params.draft ?? null}
+        allowance={coach.allowance}
+        returned={coach.returned}
         loadFailed={coach.loaded && coach.failure === 'server' ? coach.error ?? 'Daash didn’t answer. Try again in a moment.' : null}
         authFailure={coach.failure === 'signedOut' || coach.failure === 'reconnect' ? coach.failure : null}
         authProvider={coach.provider}

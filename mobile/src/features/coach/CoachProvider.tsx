@@ -12,8 +12,10 @@ import { guardKinds } from '../../domain/replyGuard';
 import { kv } from '../../db/kv';
 import { planChanged } from '../../data/planChanged';
 import { failureKind, failureProvider, type FailureKind } from '../../data/resource';
+import { localToday } from '../../data/today';
 import { useFlags } from '../../flags/FlagsProvider';
-import { CoachUnavailable, type CoachApi, type ReplyFeedback } from './api';
+import { isOut, spent, type Allowance } from './allowance';
+import { CoachDayUsed, CoachUnavailable, type CoachApi, type ReplyFeedback } from './api';
 import { useMemory } from './MemoryProvider';
 import { MEMORY_KINDS, type MemoryKind } from './memory';
 import { mergeThread, type CoachMessage, type ContextTag, type FeelLevel, type HandoffTarget } from './model';
@@ -37,6 +39,12 @@ export type CoachContext = {
   provider: string | null;
   error: string | null;
   streaming: boolean;
+  /** Today's messages, when this account's are counted for it (allowance.ts). */
+  allowance: Allowance | null;
+  /** The Coach came into view: a count read on an earlier day is read again. */
+  seen: () => void;
+  /** Words the server didn't take because the day's messages are used, for the composer to have back. */
+  returned: { text: string } | null;
   /** The tag the next message carries ("About · Wed 25 · 6 × 800 m"), until sent or removed. */
   context: ContextTag | null;
   setContext: (c: ContextTag | null) => void;
@@ -91,6 +99,9 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
   const [provider, setProvider] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [streaming, setStreaming] = useState(false);
+  const [allowance, setAllowance] = useState<Allowance | null>(null);
+  const day = useRef('');   // the runner's day the count was read on
+  const [returned, setReturned] = useState<{ text: string } | null>(null);
   const [context, setContext] = useState<ContextTag | null>(null);
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
@@ -111,6 +122,8 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
       setFailure(null);
       setProvider(null);
       setError(null);
+      setAllowance(answer.allowance ?? null);
+      day.current = localToday();
       if (answer.starters?.length) setStarters(answer.starters);
       const merged = mergeThread(ref.current, answer.messages ?? []);
       ref.current = merged;
@@ -166,13 +179,14 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
     const stopped = new Promise<never>((_, reject) => controller.signal.addEventListener('abort', () => reject(new Error('stopped'))));
     stopped.catch(() => {});
     let started = false;
+    const wasOut = isOut(allowance);
     try {
       await Promise.race([api.send({ text: words, starter: !!opts?.starter, ...(opts?.followup ? { followup: opts.followup } : {}), context: tag }, (e) => {
         if (controller.signal.aborted) return;
         const r = applyEvent(ref.current, turn, e, clock());
         turn = r.turn;
         commit(r.thread, false);
-        if (e.type === 'start') started = true;
+        if (e.type === 'start') { started = true; setAllowance(spent); }
         // The Coach moved something: Plan and Today ask for the plan again.
         if (e.type === 'made' && e.status === 'done') planChanged();
         if (e.type === 'memory') memory.add(MEMORY_KINDS.includes(e.kind as MemoryKind) ? e.kind as MemoryKind : 'note', e.text).catch(() => {});
@@ -198,6 +212,12 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
           ? { ...m, status: m.text ? 'partial' : 'failed', working: null, error: why, text: m.text.trim(), flags: guardKinds(m.text) }
           : m)));
         if (err instanceof Offline) setFailure('offline');
+      } else if (err instanceof CoachDayUsed) {
+        // Not an error: the card says when they are back, and what was typed goes back in the composer.
+        commit(ref.current.filter((m) => m.id !== turn.replyId && m.id !== turn.userId));
+        if (err.allowance) setAllowance(err.allowance); else setAllowance((a) => a && { ...a, used: a.cap, left: 0 });
+        setContext(tag);
+        if (!opts?.starter) setReturned({ text: words });
       } else {
         // Nothing reached the Coach (or it said no): the question stays, marked, with Send again. No retry here.
         const why = kind === 'offline' ? 'No connection.' : err instanceof Error ? err.message : '';
@@ -208,12 +228,15 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
     } finally {
       setStreaming(false);
       abort.current = null;
+      // Answered with none left: a new day, or a message the Coach always answers. The server says which.
+      if (started && wasOut) refresh().catch(() => {});
       if (ref.current.some((m) => m.direct && m.status === 'running')) setTimeout(() => { refresh().then(planChanged).catch(() => {}); }, SETTLE_MS);
     }
-  }, [api, clock, commit, context, failure, memory, streaming, refresh]);
+  }, [allowance, api, clock, commit, context, failure, memory, streaming, refresh]);
 
   const value = useMemo<CoachContext>(() => ({
-    messages, starters, loaded, failure, provider, error, streaming, context, setContext, refresh,
+    messages, starters, loaded, failure, provider, error, streaming, allowance, returned, context, setContext, refresh,
+    seen: () => { if (allowance && !streaming && day.current !== localToday()) refresh().catch(() => {}); },
     send: (text, opts) => send(text, opts),
     saveFeel: async (replyId, level, note) => {
       const m = ref.current.find((x) => x.id === replyId);
@@ -281,7 +304,7 @@ export function CoachProvider({ children, clock = Date.now }: { children: ReactN
       commit(ref.current.map((m) => (m.id === messageId ? { ...m, proposalId } : m)));
     },
     searching, setSearching, query, setQuery, filter, setFilter,
-  }), [messages, starters, loaded, failure, provider, error, streaming, context, refresh, send, commit, api, searching, query, filter, toast]);
+  }), [messages, starters, loaded, failure, provider, error, streaming, allowance, returned, context, refresh, send, commit, api, searching, query, filter, toast]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

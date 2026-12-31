@@ -53,6 +53,19 @@ describe('goal confidence', () => {
     expect(screen.queryByTestId('confidence-change')).toBeNull();
   });
 
+  it('the score and the finish time alone (Dec 31): no empty card, and nothing said to be missing', async () => {
+    const part = ({ estimate, ...d }: ConfidenceAnswer) => ({ ...Object.fromEntries((['version', 'state', 'race', 'headline', 'score', 'score_said', 'band', 'band_said', 'honest',
+      'weeks_left', 'days_left', 'finish_only', 'taper', 'today', 'units', 'goal', 'feel', 'how'] as (keyof ConfidenceAnswer)[]).filter((k) => k in d).map((k) => [k, (d as ConfidenceAnswer)[k]])),
+      factors: [], estimate: estimate && { said: estimate.said, range_said: estimate.range_said } }) as unknown as ConfidenceAnswer;
+    for (const [View, whole] of [[ConfidenceView, Object.values(SAID).find((d) => d.state === 'ok' && d.estimate)!], [ConfidenceViewV1, saidV1 as unknown as ConfidenceAnswer]] as const) {
+      const { toJSON, unmount } = await render(<ThemeProvider><View answer={part(whole)} /></ThemeProvider>);
+      const text = JSON.stringify(toJSON());
+      expect([whole.score_said, whole.estimate!.said, whole.headline].filter((t) => !text.includes(t as string))).toEqual([]);
+      expect(text).not.toMatch(/undefined|Next step|What this rests on|What would help|What to do next|\bPro\b/);
+      await unmount();
+    }
+  });
+
   it('an answer without a version, for an account the new one is not on for, is drawn as it was', async () => {
     const old = saidV1 as unknown as ConfidenceAnswer;
     const setTarget = jest.fn();

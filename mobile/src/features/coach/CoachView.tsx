@@ -24,6 +24,7 @@ import type { GuardKind } from '../../domain/replyGuard';
 import { layout, tones } from '../../theme/calm';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Button, MIN_TOUCH } from '../../ui/Button';
+import { Card } from '../../ui/Card';
 import { Icon } from '../../ui/Icon';
 import { IconButton } from '../../ui/IconButton';
 import { keyboardOverlap, useKeyboard } from '../../ui/keyboard';
@@ -39,6 +40,7 @@ import type { WatchState } from '../today/model';
 import type { DiffSession, Proposal } from '../watch/model';
 import { MEDICAL } from '../watch/proposals';
 import { askingReply, inPlanFor, isNoteTool, type CoachLink, type CoachMessage, type ContextTag, type DiffDays, type FeelLevel, type Followup, type HandoffTarget, type RunFeel, type ThreadRow } from './model';
+import { isOut, leftWords, OUT_STAYS, outWords, type Allowance } from './allowance';
 import { FeelInput } from './FeelInput';
 import { composerHeight, composerMaxHeight } from './composer';
 import { replyRuns, replyWords } from './words';
@@ -410,7 +412,8 @@ function Header({ actions, top }: { actions: CoachActions; top: number }) {
 }
 
 export function CoachView({ rows, empty, starters, offline, streaming, context, searching, query, onQuery, filter, cards,
-  brand, actions: given, loadFailed, authFailure = null, authProvider = null, draft = null, latest = null }: {
+  brand, actions: given, loadFailed, authFailure = null, authProvider = null, draft = null, latest = null,
+  allowance = null, returned = null }: {
   rows: ThreadRow[];
   /** The latest reply's follow-up chips and run feel (model.latestChips), drawn under it; null: none. */
   latest?: { id: string; followups: Followup[]; feelFor: RunFeel | null } | null;
@@ -436,12 +439,17 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
   authProvider?: string | null;
   /** Opened from "Ask the coach" in the workout editor: words put in the composer, not sent until the runner sends them. */
   draft?: string | null;
+  /** Today's messages: the line over the composer, or the card once the free ones are used. */
+  allowance?: Allowance | null;
+  /** Words that weren't taken because the day's messages are used: back in the composer. */
+  returned?: { text: string } | null;
 }) {
   const { colors } = useTheme();
   const insets = useContext(SafeAreaInsetsContext);
   const bar = useBottomBar();
   const [text, setText] = useState(draft ?? '');
   useEffect(() => { if (draft) setText(draft); }, [draft]);
+  useEffect(() => { if (returned) setText((t) => t || returned.text); }, [returned]);
   const list = useRef<ComponentRef<typeof FlatList<ThreadRow>>>(null);
   const actions = useStableActions(given);
   const blocked = offline || !!authFailure;
@@ -533,24 +541,33 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
   // Under the latest reply only (Dec 18): its follow-up chips, then "How did that feel?" for a run review. Not while
   // searching or filtered (the latest reply may not be the one shown last), and nothing tappable while one streams.
   const under = latest && !searching && !filter && !streaming ? latest : null;
-  const footer = under ? (
+  const out = isOut(allowance) && !streaming && !searching && !filter && !loadFailed;
+  const left = streaming && isOut(allowance) ? null : leftWords(allowance);
+  const chipsUnder = under && !out ? under.followups : [];   // each is a message, and there are none left
+  const footer = under || out ? (
     <View testID="coach-followups-under" style={{ gap: 12 }} onLayout={(e: LayoutChangeEvent) => { footerH.current = e.nativeEvent.layout.height; }}>
-      {under.feelFor && actions.saveFeel ? (
+      {under?.feelFor && actions.saveFeel ? (
         <FeelInput testID="coach-feel" feel={under.feelFor} onSave={(level, note) => actions.saveFeel!(under.id, level, note)} />
       ) : null}
-      {under.followups.length && actions.followup ? (
+      {chipsUnder.length && actions.followup ? (
         <View testID="coach-followups" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: CHIP_GAP }}>
-          {under.followups.slice(0, 3).map((f) => (
+          {chipsUnder.slice(0, 3).map((f) => (
             <Chip key={f.kind} label={f.text} testID={`followup-${f.kind}`} disabled={blocked} onPress={() => { fromHere(); actions.followup?.(f); }} />
           ))}
         </View>
+      ) : null}
+      {out ? (
+        <Card testID="coach-out">
+          <Text variant="t15" weight="semibold">{outWords(allowance)}</Text>
+          <Text variant="t12" tone="text2">{OUT_STAYS}</Text>
+        </Card>
       ) : null}
     </View>
   ) : null;
 
   const pad = { paddingHorizontal: layout.screenMargin };
   // Starters are for an empty conversation only (design N08), and step aside while the keyboard is up or words are typed.
-  const chips = empty && starters.length > 0 && !searching && !keyboard.visible && !text.trim();
+  const chips = empty && !out && starters.length > 0 && !searching && !keyboard.visible && !text.trim();
 
   return (
     <View ref={root} testID="coach" onLayout={measure} style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -619,6 +636,7 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
             </Pressable>
           </View>
         ) : null}
+        {left ? <Text testID="coach-left" variant="t12" tone="text2" numeric style={{ ...READABLE, ...pad }}>{left}</Text> : null}
         <View style={{ ...READABLE, flexDirection: 'row', alignItems: 'flex-end', gap: 8, ...pad }}>
           <View style={{ flex: 1 }}>
             {/* The placeholder laid out unseen at the box's width, only to measure how tall it wraps. */}
