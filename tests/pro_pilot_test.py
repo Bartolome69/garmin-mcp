@@ -120,7 +120,8 @@ def main() -> int:
     check("on: everyone has the offer, and nobody joins the pilot", mine.get("status") == "free" and not joined(a_person), mine)
     check("Goal confidence is split and the plan still changes", get("confidence", ann).json().get("locked") is True
           and post("session/2027-01-05/move", ann, {"to": "2027-01-06"}).status_code == 200)
-    check("closing the teaser without a place in the pilot does no harm", post("pro/teaser", ann, {}).status_code == 200)
+    check("closing Today's teaser is remembered without a place in the pilot", mine["teaser"] is True
+          and post("pro/teaser", ann, {}).status_code == 200 and get("today", ann).json()["pro"]["teaser"] is False)
 
     # -- joining ----------------------------------------------------------------------------------
     switch(DAASH_PRO="pilot")

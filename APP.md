@@ -518,7 +518,9 @@ signed-in person (never a self-hosted `local` runner). Code in
   is today's messages, for any app; `pro` (prices, links, the renewal date) goes
   to the web app alone, and only to an account that can buy. The native apps sell
   nothing and say nothing of a paid plan. The chat connector's tools are never
-  gated. Tests: `tests/pro_test.py`, `tests/pro_pilot_test.py`,
+  gated. `DAASH_PRO=flag` makes the offer to whoever PostHog's `daash-pro` flag is on
+  for, decided on the server (`garmin_mcp/flags.py`); the apps ask PostHog nothing.
+  Tests: `tests/pro_test.py`, `tests/pro_pilot_test.py`, `tests/flags_test.py`,
   `tests/app_pro_pilot_test.js`.
 - **Memory**: the reply streams as it's written; nothing lives between
   requests but the rows, Garmin's fitness markers (an hour, per person) and, for
@@ -965,6 +967,6 @@ numbers, run `python scripts/confidence_eval.py --fixtures`.
 
 `confidence_switch.py` says who gets it. `DAASH_CONFIDENCE=test` (the default)
 is the accounts in `DAASH_PRO_TESTERS`, the Pro pilot's members while
-`DAASH_PRO=pilot`, and Pro subscribers; `on` is everyone; `off` is nobody. The rest keep the screen and score from before
+`DAASH_PRO=pilot`, whoever the `daash-pro` flag is on for while `DAASH_PRO=flag`, and Pro subscribers; `on` is everyone; `off` is nobody. The rest keep the screen and score from before
 (`goal_confidence_v1.py`), with nothing kept or counted for them. The local
 server starts with it on: `DAASH_CONFIDENCE=off` shows the old one.

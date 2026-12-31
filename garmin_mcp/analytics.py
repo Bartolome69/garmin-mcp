@@ -95,6 +95,11 @@ def forget_friends() -> None:
     _FRIENDS["at"] = None
 
 
+def is_friend(subject: str | None) -> bool:
+    """Whether this person is on the friends list, which is what sets friend = true on their profile."""
+    return bool(subject) and subject in _friends()
+
+
 def internal_ids() -> frozenset[str]:
     """PostHog ids of Daash's own accounts (Bart's, test ones), from ANALYTICS_INTERNAL_IDS.
 

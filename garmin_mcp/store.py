@@ -117,6 +117,8 @@ MIGRATIONS = (
     "ALTER TABLE coach_notes ADD COLUMN kind TEXT",
     # Dec 29: the welcome email looks for people who connected in the last two days, every five minutes.
     "CREATE INDEX IF NOT EXISTS users_created_at ON users (created_at)",
+    # Dec 30: which variant of PostHog's welcome-email flag gave someone their group.
+    "ALTER TABLE welcome_people ADD COLUMN variant TEXT",
     # Dec 31: when a Pro subscription cancelled ahead of time stops (Stripe's cancel_at), so You can say it. NULL: set to renew.
     "ALTER TABLE pro_subscriptions ADD COLUMN cancel_at INTEGER",
 )
@@ -128,7 +130,8 @@ MIGRATIONS = (
 # Dec 29: the series is one email now (email_key welcome_app); rows of the earlier ones stay readable.
 # welcome_people is one row a person: the holdout test's group (grp "email" or "holdout"; null for someone
 # skipped before being given one), and how it ended (outcome "sent", "holdout" or a skip reason; null
-# while the email is still to go). `tries` and `next_try` are Resend's refusals.
+# while the email is still to go). `tries` and `next_try` are Resend's refusals. `variant` (Dec 30) is PostHog's
+# answer when its welcome-email flag chose the group; null when our own split did.
 # Dec 13 (BAR-69): fresh_links notes each fresh sign-in link emailed from a spent or expired
 # one, by the old link's hash: one fresh link per old link, and a few a day per person.
 WELCOME_SCHEMA = """
@@ -354,6 +357,9 @@ CREATE TABLE IF NOT EXISTS stripe_events (
 # they joined (Coach's free messages count from then) and when they last closed Today's teaser.
 # pro_preview is a tester's own row instead, so testers take none of the pilot's places: which state they
 # asked to see (real, free, limit, pro) and the same two times.
+# pro_flag (Dec 30) is the same again for whoever PostHog's daash-pro flag chose while DAASH_PRO=flag, apart
+# from pro_pilot so they take none of its places. pro_teaser is when anyone last closed Today's teaser, for
+# DAASH_PRO=on, where nobody joins and so has none of these rows. The flag is still asked every time: a row alone gates nobody.
 PRO_SCHEMA = """
 CREATE TABLE IF NOT EXISTS pro_subscriptions (
     ref                 TEXT PRIMARY KEY,
@@ -378,6 +384,16 @@ CREATE TABLE IF NOT EXISTS pro_pilot (
     route                TEXT NOT NULL,
     enrolled_at          INTEGER NOT NULL,
     teaser_dismissed_at  INTEGER
+);
+CREATE TABLE IF NOT EXISTS pro_flag (
+    ref                  TEXT PRIMARY KEY,
+    route                TEXT NOT NULL,
+    enrolled_at          INTEGER NOT NULL,
+    teaser_dismissed_at  INTEGER
+);
+CREATE TABLE IF NOT EXISTS pro_teaser (
+    ref                  TEXT PRIMARY KEY,
+    dismissed_at         INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS pro_preview (
     ref                  TEXT PRIMARY KEY,
@@ -3014,6 +3030,23 @@ def join_pro_pilot(ref: str, route: str, cap: int, now: int | None = None) -> bo
                             (ref, route, now)).rowcount > 0
 
 
+def pro_flag(ref: str) -> dict[str, Any] | None:
+    """When this person was first offered Pro by the daash-pro flag, or None."""
+    with _connect() as conn:
+        row = conn.execute("SELECT route, enrolled_at, teaser_dismissed_at FROM pro_flag WHERE ref = ?", (ref,)).fetchone()
+    return dict(zip(("route", "enrolled_at", "teaser_dismissed_at"), row)) if row else None
+
+
+def join_pro_flag(ref: str, route: str, now: int | None = None) -> bool:
+    """Keep that the flag chose this person. Someone from the pilot keeps the day they joined it, so their free
+    messages don't start again. True only when this call wrote it."""
+    now = int(time.time()) if now is None else now
+    with _connect() as conn:
+        return conn.execute("INSERT OR IGNORE INTO pro_flag (ref, route, enrolled_at) VALUES (?, ?, "
+                            "COALESCE((SELECT enrolled_at FROM pro_pilot WHERE ref = ?), ?))",
+                            (ref, route, ref, now)).rowcount > 0
+
+
 def pro_preview(ref: str) -> dict[str, Any] | None:
     """What a tester asked to see (pro.py), or None before they first open the app."""
     with _connect() as conn:
@@ -3040,8 +3073,17 @@ def end_pro_preview(ref: str) -> None:
 def dismiss_pro_teaser(ref: str, now: int | None = None) -> None:
     now = int(time.time()) if now is None else now
     with _connect() as conn:
-        for table in ("pro_pilot", "pro_preview"):
+        for table in ("pro_pilot", "pro_flag", "pro_preview"):
             conn.execute(f"UPDATE {table} SET teaser_dismissed_at = ? WHERE ref = ?", (now, ref))
+        conn.execute("INSERT INTO pro_teaser (ref, dismissed_at) VALUES (?, ?) "
+                     "ON CONFLICT(ref) DO UPDATE SET dismissed_at = excluded.dismissed_at", (ref, now))
+
+
+def pro_teaser_dismissed(ref: str) -> int | None:
+    """When this person last closed Today's teaser, or None."""
+    with _connect() as conn:
+        row = conn.execute("SELECT dismissed_at FROM pro_teaser WHERE ref = ?", (ref,)).fetchone()
+    return row[0] if row else None
 
 
 # A renewed app sign-in is recorded when the old one is swept, some hours after it was used, so two of them
@@ -3203,6 +3245,8 @@ def forget_usage(user_token: str, email_hash: str | None) -> None:
         conn.execute("DELETE FROM pro_subscriptions WHERE ref IN (?, ?)", refs)
         conn.execute("DELETE FROM pro_checkouts WHERE ref IN (?, ?)", refs)
         conn.execute("DELETE FROM pro_pilot WHERE ref IN (?, ?)", refs)
+        conn.execute("DELETE FROM pro_flag WHERE ref IN (?, ?)", refs)
+        conn.execute("DELETE FROM pro_teaser WHERE ref IN (?, ?)", refs)
         conn.execute("DELETE FROM pro_preview WHERE ref IN (?, ?)", refs)
 
 
@@ -3318,18 +3362,25 @@ def welcome_candidates(oldest: float, newest: float, limit: int = 200) -> list[t
 
 
 def settle_welcome(person: str, connected_at: int, group: str | None, outcome: str | None = None,
-                   now: float | None = None) -> bool:
-    """Record once what the welcome email does about this person: their group ("email" or "holdout"), or
-    no group and why they were skipped. True the first time only; it never changes a group already given."""
+                   now: float | None = None, variant: str | None = None) -> bool:
+    """Record once what the welcome email does about this person: their group ("email" or "holdout", with
+    PostHog's variant when its flag chose it), or no group and why they were skipped. True the first time only; it never changes a group already given."""
     now = int(now or time.time())
     with _connect() as conn:
         # Someone whose address came after their account is in people_ever under their token alone; under
         # their fingerprint too, they aren't new again if they disconnect and come back.
         conn.execute("INSERT OR IGNORE INTO people_ever (person, first_at) VALUES (?, ?)", (person, int(connected_at)))
         return conn.execute(
-            "INSERT OR IGNORE INTO welcome_people (person, grp, connected_at, assigned_at, outcome, outcome_at) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (person, group, int(connected_at), now, outcome, now if outcome else None)).rowcount > 0
+            "INSERT OR IGNORE INTO welcome_people (person, grp, connected_at, assigned_at, outcome, outcome_at, variant) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (person, group, int(connected_at), now, outcome, now if outcome else None, variant)).rowcount > 0
+
+
+def welcome_variant(person: str) -> str | None:
+    """PostHog's variant this person was given, or None when our own split chose their group."""
+    with _connect() as conn:
+        row = conn.execute("SELECT variant FROM welcome_people WHERE person = ?", (person,)).fetchone()
+    return row[0] if row else None
 
 
 def welcome_waiting() -> list[tuple[str, int, int, int]]:

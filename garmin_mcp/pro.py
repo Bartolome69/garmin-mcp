@@ -23,13 +23,16 @@ Switches, all read on every call so a Fly secret change needs only a restart:
   DAASH_PRO_TESTERS, who can switch between the states, for a run with Stripe's
   test-mode links and cards) | pilot (up to DAASH_PRO_PILOT_CAP people who have already
   got something out of Daash, store.got_value; they join when they open the web app, and
-  everyone else's app is as it was) | on (everyone, those who can't be sold to included:
-  they have Free, and see no offer).
+  everyone else's app is as it was) | flag (whoever PostHog's `daash-pro` flag is on for,
+  flags.py, read in this process so who gets it changes without a restart; it stands in for
+  the pilot's cap and its rule, and they join on opening the web app too) | on (everyone, those who can't be sold to included:
+  they have Free, and see no offer). A forced value always wins: PostHog is asked only when
+  this is `flag`, and if it can't answer nobody is offered or locked out of anything.
 - DAASH_PRO_PILOT_CAP: how many people can join the pilot, default 200.
   Testers take no place. Lowering it removes nobody who has joined.
 - DAASH_PRO_FREE_DAILY: free Coach messages a day, default 3. Counted from chat_messages
   (role 'user'), as the daily cap is, so nothing per person is held in memory.
-- DAASH_PRO_ROUTES: which sign-in routes (users.route) may be asked to pay.
+- DAASH_PRO_ROUTES: which sign-in routes (users.route) may be asked to pay. The flag only narrows it.
   Default "official,intervals,suunto,polar". An account with no route is never asked, listed or not.
 - DAASH_PRO_LINK_MONTHLY, DAASH_PRO_LINK_YEARLY: the Payment Link URLs. Each
   carries client_reference_id = support.ref_for(person), as Back Daash does.
@@ -56,11 +59,12 @@ from datetime import datetime, timezone
 from typing import Any, Mapping
 from urllib.parse import urlencode
 
-from . import analytics, clock, store, support
+from . import analytics, clock, flags, store, support
 
 log = logging.getLogger(__name__)
 
-MODES = ("off", "test", "pilot", "on")
+MODES = ("off", "test", "pilot", "flag", "on")
+FLAG = "daash-pro"  # PostHog's flag, for DAASH_PRO=flag
 DEFAULT_ROUTES = "official,intervals,suunto,polar"
 # users.route NULL (a Garmin password sign-in), as DAASH_PRO_ROUTES and analytics name it.
 PASSWORD = "password"
@@ -106,6 +110,25 @@ def routes() -> frozenset[str]:
     raw = os.environ.get("DAASH_PRO_ROUTES")
     words = (DEFAULT_ROUTES if raw is None or not raw.strip() else raw).split(",")
     return frozenset(w.strip().lower() for w in words if w.strip().lower() in ROUTE_WORDS)
+
+
+def flag_routes() -> frozenset[str]:
+    """The routes the flag may choose from: DAASH_PRO_ROUTES, never the password one even when it is listed there."""
+    return routes() - {PASSWORD}
+
+
+def _flagged(token: str, person: str, route: str) -> flags.Value | None:
+    """The daash-pro flag's answer for this person. None when it wasn't asked (their route) or couldn't say."""
+    if route not in flag_routes():
+        return None
+    user = store.get_user(token)
+    provider = str((user.default_provider if user else None) or "garmin")
+    return flags.decide(FLAG, analytics.distinct_id(person), flags.properties(person, route, provider))
+
+
+def tags(cohort: str) -> dict[str, Any]:
+    """The cohort as Pro's events carry it, with the flag's answer for someone the flag chose."""
+    return {"cohort": cohort, **(flags.stamp(FLAG, True) if cohort == "flag" else {})}
 
 
 def _count(name: str, default: int) -> int:
@@ -199,7 +222,7 @@ class Standing:
     plan: str | None = None
     offered: bool = False     # Free's limits apply while they aren't on Pro
     sells: bool = False       # and they may be shown Pro and asked to pay
-    cohort: str = "none"      # "pilot", "tester" or "none"
+    cohort: str = "none"      # "pilot", "flag", "tester" or "none"
     since: int = 0            # today's free Coach messages count from here
     free: int = 0
     dismissed: int | None = None
@@ -249,18 +272,16 @@ def standing(token: str, person: str, now: int | None = None) -> Standing | None
                         shown != "unoffered" and (shown != "real" or not for_sale() or sellable(route)), "tester",
                         max(today, 0 if paid else seat["enrolled_at"]), free_daily(), seat["teaser_dismissed_at"], shown,
                         state if paid else None, until if paid else None)
-    seat = store.pro_pilot(ref) if current == "pilot" else None
-    cohort = "pilot" if seat else "none"
+    seat = store.pro_pilot(ref) if current == "pilot" else store.pro_flag(ref) if current == "flag" else None
+    cohort = current if seat else "none"
     if paid:
         return Standing(ref, route, True, plan, bool(seat) or current == "on", True, cohort, today, state=state, until=until)
-    if seat and sellable(route):
+    if seat and sellable(route) and (current == "pilot" or flags.is_on(_flagged(token, person, route))):
         # The day they joined, what they had sent before it doesn't count.
         return Standing(ref, route, False, None, True, True, cohort, max(today, seat["enrolled_at"]), free_daily(),
                         seat["teaser_dismissed_at"])
     if current == "on" and for_sale():
-        seat = store.pro_pilot(ref)
-        return Standing(ref, route, False, None, True, sellable(route), cohort, today, free_daily(),
-                        seat["teaser_dismissed_at"] if seat else None)
+        return Standing(ref, route, False, None, True, sellable(route), cohort, today, free_daily(), store.pro_teaser_dismissed(ref))
     return None
 
 
@@ -274,6 +295,9 @@ def _join(token: str, person: str, now: int) -> None:
         if not store.pro_preview(ref):
             store.set_pro_preview(ref, "real", restart=True, now=now)
         return
+    if current == "flag":
+        _join_flag(token, person, ref, now)
+        return
     if current != "pilot" or store.pro_pilot(ref):
         return
     route, cap = route_word(store.route_of(token)), pilot_cap()
@@ -282,6 +306,20 @@ def _join(token: str, person: str, now: int) -> None:
     reason = store.got_value(token, person)
     if reason and store.join_pro_pilot(ref, route, cap, now):
         analytics.capture("pro_pilot_enrolled", person, {"route": route, "cohort": "pilot", "reason": reason})
+
+
+def _join_flag(token: str, person: str, ref: str, now: int) -> None:
+    """DAASH_PRO=flag: this is where the flag's answer starts to change someone's app, so it is counted here, for
+    those it is off for too: an experiment needs both."""
+    route = route_word(store.route_of(token))
+    if not sellable(route) or has_pro(store.pro_subscription(ref=ref), now):
+        return
+    answer = _flagged(token, person, route)
+    if answer is None:
+        return
+    flags.exposed(FLAG, person, answer)
+    if flags.is_on(answer) and not store.pro_flag(ref):
+        store.join_pro_flag(ref, route, now)
 
 
 def opened(token: str, person: str, now: int | None = None) -> dict[str, Any] | None:
@@ -421,7 +459,7 @@ def confidence_locked(answer: Mapping[str, Any], sells: bool = True) -> dict[str
 def paywall_hit(person: str, platform: str | None, s: Standing, feature: str) -> None:
     """Someone on Free was stopped where Pro would have carried on. `sold`: whether they were offered it there."""
     analytics.capture("pro_paywall_hit", person, {k: v for k, v in {
-        "platform": platform, "feature": feature, "route": s.route, "cohort": s.cohort,
+        "platform": platform, "feature": feature, "route": s.route, **tags(s.cohort),
         "sold": s.sells and platform == "pwa"}.items() if v is not None})
 
 
@@ -431,7 +469,7 @@ def dismiss_teaser(token: str, person: str, now: int | None = None) -> None:
     if s is None or not s.sells or s.pro:
         return
     store.dismiss_pro_teaser(s.ref, now)
-    analytics.capture("pro_teaser_dismissed", person, {"feature": "today", "route": s.route, "cohort": s.cohort})
+    analytics.capture("pro_teaser_dismissed", person, {"feature": "today", "route": s.route, **tags(s.cohort)})
 
 
 def preview(person: str, state: str, now: int | None = None) -> bool:
@@ -504,7 +542,14 @@ def _renews(start: int, plan: str) -> int:
 
 
 def cohort_of(ref: str) -> str:
-    return "tester" if _tester_ref(ref) else "pilot" if store.pro_pilot(ref) else "none"
+    if _tester_ref(ref):
+        return "tester"
+    seats = {"pilot": store.pro_pilot, "flag": store.pro_flag}
+    # In both: whichever offer is running now.
+    for cohort in sorted(seats, key=lambda c: c != mode()):
+        if seats[cohort](ref):
+            return cohort
+    return "none"
 
 
 def _person_props(status: str, plan: str) -> dict[str, Any]:
@@ -531,7 +576,7 @@ def paid(session: Mapping[str, Any], plan: str, created: int, now: int) -> str:
     store.end_pro_preview(ref)  # a tester who paid with a test card wants to see what that bought
     route = store.pro_checkout_route(ref) or "unknown"
     analytics.capture_person("pro_subscribed", ref, {k: v for k, v in
-                             {"plan": plan, "currency": currency, "route": route, "cohort": cohort_of(ref)}.items() if v},
+                             {"plan": plan, "currency": currency, "route": route, **tags(cohort_of(ref))}.items() if v},
                              _person_props("active", plan))
     return "pro"
 
@@ -564,9 +609,9 @@ def subscription_changed(kind_of: str, sub: Mapping[str, Any], row: Mapping[str,
     if not saved:
         return "stale"
     if status != row["status"] or plan != row["plan"]:
-        analytics.capture_person("pro_status_changed", row["ref"], {"status": status, "plan": plan, "cohort": cohort_of(row["ref"])},
+        analytics.capture_person("pro_status_changed", row["ref"], {"status": status, "plan": plan, **tags(cohort_of(row["ref"]))},
                                  _person_props(status, plan))
     elif status in ACTIVE and (word := _ending(sub, before)):
         # Pro carries on until the period ends; without this a pilot shorter than a month would see no cancellations.
-        analytics.capture_person("pro_status_changed", row["ref"], {"status": word, "plan": plan, "cohort": cohort_of(row["ref"])})
+        analytics.capture_person("pro_status_changed", row["ref"], {"status": word, "plan": plan, **tags(cohort_of(row["ref"]))})
     return status
