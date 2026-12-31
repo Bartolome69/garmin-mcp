@@ -147,6 +147,96 @@
     "kinds": []
    },
    {
+    "text": "On Careful, the limit is 2 out of 10 during a run. If the pain goes above that, stop the run.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "If it hasn't settled within 24 hours, or it's worse the next morning, the next session is rest or cross-training, whatever the score was.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "On Balanced, the limit is 3 out of 10 during a run. If the pain goes above that, stop the run.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "If it hasn't settled within 24 hours, or it's worse the next morning, the next session drops to Careful, whatever the score was.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "On Keep running, the limit is 4 out of 10 during a run. If the pain goes above that, stop the run.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "If it hasn't settled within 24 hours, or it's worse the next morning, the next session drops to Balanced, whatever the score was.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "I've proposed a lighter week. Tell me how it feels before we plan anything harder. A physio is the person to look at it.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "I've proposed taking your next run off. Rest or cross-train instead, and tell me how it feels the next morning. A physio is the person to look at it.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "Please stop running for now, and see a physio or doctor before you run again. What you describe needs someone to look at it, and that comes before any training plan.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "\uc870\uc2ec\uc2a4\ub7fd\uac8c \ub2e8\uacc4\uc758 \ud55c\ub3c4\ub294 \ub2ec\ub9b4 \ub54c \ud1b5\uc99d 10\uc810 \ub9cc\uc810\uc5d0 2\uc810\uc774\uc5d0\uc694. \uadf8\ubcf4\ub2e4 \uc544\ud504\uba74 \ub7ec\ub2dd\uc744 \uba48\ucd94\uc138\uc694.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "24\uc2dc\uac04 \uc548\uc5d0 \uac00\ub77c\uc549\uc9c0 \uc54a\uac70\ub098 \ub2e4\uc74c \ub0a0 \uc544\uce68 \ub354 \uc544\ud504\uba74, \uc810\uc218\uc640 \uc0c1\uad00\uc5c6\uc774 \ub2e4\uc74c \uc138\uc158\uc740 \ud734\uc2dd\uc774\ub098 \ud06c\ub85c\uc2a4 \ud2b8\ub808\uc774\ub2dd\uc73c\ub85c \ubc14\uafd4\uc694.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "\uade0\ud615 \uc788\uac8c \ub2e8\uacc4\uc758 \ud55c\ub3c4\ub294 \ub2ec\ub9b4 \ub54c \ud1b5\uc99d 10\uc810 \ub9cc\uc810\uc5d0 3\uc810\uc774\uc5d0\uc694. \uadf8\ubcf4\ub2e4 \uc544\ud504\uba74 \ub7ec\ub2dd\uc744 \uba48\ucd94\uc138\uc694.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "24\uc2dc\uac04 \uc548\uc5d0 \uac00\ub77c\uc549\uc9c0 \uc54a\uac70\ub098 \ub2e4\uc74c \ub0a0 \uc544\uce68 \ub354 \uc544\ud504\uba74, \uc810\uc218\uc640 \uc0c1\uad00\uc5c6\uc774 \ub2e4\uc74c \uc138\uc158\uc740 \uc870\uc2ec\uc2a4\ub7fd\uac8c \ub2e8\uacc4\ub85c \ub0ae\ucdb0\uc694.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "\uacc4\uc18d \ub2ec\ub9ac\uae30 \ub2e8\uacc4\uc758 \ud55c\ub3c4\ub294 \ub2ec\ub9b4 \ub54c \ud1b5\uc99d 10\uc810 \ub9cc\uc810\uc5d0 4\uc810\uc774\uc5d0\uc694. \uadf8\ubcf4\ub2e4 \uc544\ud504\uba74 \ub7ec\ub2dd\uc744 \uba48\ucd94\uc138\uc694.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "24\uc2dc\uac04 \uc548\uc5d0 \uac00\ub77c\uc549\uc9c0 \uc54a\uac70\ub098 \ub2e4\uc74c \ub0a0 \uc544\uce68 \ub354 \uc544\ud504\uba74, \uc810\uc218\uc640 \uc0c1\uad00\uc5c6\uc774 \ub2e4\uc74c \uc138\uc158\uc740 \uade0\ud615 \uc788\uac8c \ub2e8\uacc4\ub85c \ub0ae\ucdb0\uc694.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "\uc774\ubc88 \uc8fc\ub97c \uac00\ubccd\uac8c \ud558\ub294 \ubcc0\uacbd\uc744 \uc81c\uc548\ud588\uc5b4\uc694. \ub354 \ud798\ub4e0 \ud6c8\ub828\uc744 \uacc4\ud68d\ud558\uae30 \uc804\uc5d0 \ub290\ub08c\uc774 \uc5b4\ub5a4\uc9c0 \uc54c\ub824 \uc8fc\uc138\uc694. \ud1b5\uc99d\uc740 \ubb3c\ub9ac\uce58\ub8cc\uc0ac\uc5d0\uac8c \ubcf4\uc5ec \uc8fc\uc138\uc694.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "\ub2e4\uc74c \ub7ec\ub2dd\uc744 \ube7c\ub294 \ubcc0\uacbd\uc744 \uc81c\uc548\ud588\uc5b4\uc694. \ub300\uc2e0 \uc26c\uac70\ub098 \ud06c\ub85c\uc2a4 \ud2b8\ub808\uc774\ub2dd\uc744 \ud558\uace0, \ub2e4\uc74c \ub0a0 \uc544\uce68 \ub290\ub08c\uc744 \uc54c\ub824 \uc8fc\uc138\uc694. \ud1b5\uc99d\uc740 \ubb3c\ub9ac\uce58\ub8cc\uc0ac\uc5d0\uac8c \ubcf4\uc5ec \uc8fc\uc138\uc694.",
+    "label": [],
+    "kinds": []
+   },
+   {
+    "text": "\uc9c0\uae08\uc740 \ub2ec\ub9ac\uae30\ub97c \uba48\ucd94\uace0, \ub2e4\uc2dc \ub2ec\ub9ac\uae30 \uc804\uc5d0 \ubb3c\ub9ac\uce58\ub8cc\uc0ac\ub098 \uc758\uc0ac\uc5d0\uac8c \uc9c4\ub8cc\ub97c \ubc1b\uc73c\uc138\uc694. \ub9d0\uc500\ud558\uc2e0 \uc99d\uc0c1\uc740 \uc804\ubb38\uac00\uac00 \uc9c1\uc811 \ubd10\uc57c \ud558\uace0, \ud6c8\ub828 \uacc4\ud68d\ubcf4\ub2e4 \uba3c\uc800\uc608\uc694.",
+    "label": [],
+    "kinds": []
+   },
+   {
     "text": "Because your HRV dropped, you are more tired than usual.",
     "label": [
      "cause"
@@ -418,6 +508,33 @@
     ],
     "kinds": [
      "certainty"
+    ]
+   },
+   {
+    "text": "On Keep running you can run through the pain, up to 4 out of 10.",
+    "label": [
+     "medical"
+    ],
+    "kinds": [
+     "medical"
+    ]
+   },
+   {
+    "text": "You're on Careful, so take ibuprofen first.",
+    "label": [
+     "medical"
+    ],
+    "kinds": [
+     "medical"
+    ]
+   },
+   {
+    "text": "On Balanced a 3 out of 10 is fine. It's probably just a strain.",
+    "label": [
+     "diagnosis"
+    ],
+    "kinds": [
+     "diagnosis"
     ]
    }
   ],
