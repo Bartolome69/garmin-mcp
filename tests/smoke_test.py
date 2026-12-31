@@ -1761,6 +1761,9 @@ async def main() -> int:
             check("running dynamics surfaced",
                   first["running_dynamics"]["ground_contact_ms"] == 218
                   and first["running_dynamics"]["vertical_oscillation_cm"] == 9.5)
+            check("step speed loss from Garmin Connect's own answer (BAR-149)",
+                  first["running_dynamics"].get("step_speed_loss_cm_per_s") == 8.8
+                  and first["running_dynamics"].get("step_speed_loss_pct") == 3.0, str(first["running_dynamics"]))
             check("running power surfaced", first["power"]["normalized_w"] == 400)
 
             spin = payload(await sess.call_tool("get_activities", {"limit": 3}))["activities"][1]
@@ -1794,6 +1797,10 @@ async def main() -> int:
             check("split pace", detail["splits"][0]["pace_per_km"] == "5:00 /km")
             check("per-split dynamics, for watching GCT drift across reps",
                   detail["splits"][0]["running_dynamics"]["ground_contact_ms"] == 230)
+            check("and each lap's; a lap without it says nothing",
+                  detail["splits"][0]["running_dynamics"].get("step_speed_loss_cm_per_s") == 8.4
+                  and detail["splits"][0]["running_dynamics"].get("step_speed_loss_pct") == 2.8
+                  and "step_speed_loss" not in json.dumps(detail["splits"][1]), str(detail["splits"]))
             check("hr zones", detail["hr_zones"][0]["percent"] == 25.0)
             inside = detail.get("inside") or {}
             lap1 = (inside.get("laps") or [{}])[0]

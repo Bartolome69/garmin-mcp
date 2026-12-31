@@ -442,8 +442,12 @@ def main() -> int:
           listed["activities"][0]["running_dynamics"].get("step_speed_loss_cm_per_s") == 8.8 and "fitStep" not in json.dumps([listed, detail_answer]),
           str(listed)[:600])
     check("a run without it says nothing of it", "step_speed_loss" not in json.dumps(listed["activities"][1]), str(listed["activities"][1]))
-    check("Garmin Connect's own field isn't read: only the official file's is",
-          server._running_dynamics({"avgStepSpeedLoss": 8.79, "avgStepSpeedLossPercent": 2.99}) == {})
+    check("Garmin Connect's own field is read when there's no file's, the file's first",
+          server._running_dynamics({"avgStepSpeedLoss": 8.79, "avgStepSpeedLossPercent": 2.99})
+          == {"step_speed_loss_cm_per_s": 8.8, "step_speed_loss_pct": 3.0}
+          and server._running_dynamics({"avgStepSpeedLoss": 5.0, "fitStepSpeedLoss": 8.79}) == {"step_speed_loss_cm_per_s": 8.8})
+    check("and an odd value there is left out", all(
+        server._running_dynamics({"avgStepSpeedLoss": odd, "avgStepSpeedLossPercent": odd}) == {} for odd in (0, -1, 655.35, "x", True, None)))
     laps_kept = [{"m": 1000, "s": 300, "at": 100}, {"m": 1000, "s": 300, "at": 400}, {"m": 1000, "s": 300}]
     matched = official_data._with_speed_loss(official_data.connect_laps(laps_kept), laps_kept,
                                              [{"at": 402, "fitStepSpeedLoss": 9.0}, {"at": 90, "fitStepSpeedLoss": 7.0}])

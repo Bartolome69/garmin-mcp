@@ -205,8 +205,7 @@ _FIELDS = {
 # profile doesn't list these fields (checked in SDK 21.225.0), so they are read by number, each
 # stored as 100 times its value: hundredths of a cm/s, and of a percent of running speed. The
 # session and lap averages are enough, so the second-by-second ones (record 146/147) aren't read.
-# Named apart from Garmin Connect's avgStepSpeedLoss on purpose: these come only from the file
-# Garmin's official API sends.
+# Named apart from Garmin Connect's avgStepSpeedLoss, so it's plain which route a figure came by.
 SPEED_LOSS, SPEED_LOSS_PCT = "fitStepSpeedLoss", "fitStepSpeedLossPercent"
 SPEED_LOSS_LAPS = "fitStepSpeedLossLaps"
 _SESSION_SPEED_LOSS = ((222, SPEED_LOSS), (223, SPEED_LOSS_PCT))

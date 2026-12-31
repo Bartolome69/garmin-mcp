@@ -2567,6 +2567,13 @@ def _sleep_shape(day: str, raw: dict[str, Any], spo2: dict[str, Any]) -> dict[st
 # --------------------------------------------------------------------------
 
 
+def _speed_loss(data: Mapping[str, Any], *keys: str) -> float | None:
+    """Step speed loss to one decimal; None for zero or anything that can't be a reading."""
+    value = first_present(data, *keys)
+    good = isinstance(value, (int, float)) and not isinstance(value, bool) and 0 < value <= 100
+    return rounded(value, 1) if good else None
+
+
 def _running_dynamics(data: Mapping[str, Any]) -> dict[str, Any]:
     """Strap and watch dynamics, if the device recorded them.
 
@@ -2595,9 +2602,10 @@ def _running_dynamics(data: Mapping[str, Any]) -> dict[str, Any]:
             "stride_length_cm": rounded(
                 first_present(data, "avgStrideLength", "strideLength"), 1
             ),
-            # Only from the FIT file Garmin's official API sends (official_fit.py).
-            "step_speed_loss_cm_per_s": rounded(data.get(official_fit.SPEED_LOSS), 1),
-            "step_speed_loss_pct": rounded(data.get(official_fit.SPEED_LOSS_PCT), 1),
+            # From the FIT file on Garmin's official API (official_fit.py), else from the answer
+            # Garmin Connect already gives a password account (Bart's choice, Dec 31): no extra call.
+            "step_speed_loss_cm_per_s": _speed_loss(data, official_fit.SPEED_LOSS, "avgStepSpeedLoss", "stepSpeedLoss"),
+            "step_speed_loss_pct": _speed_loss(data, official_fit.SPEED_LOSS_PCT, "avgStepSpeedLossPercent", "stepSpeedLossPercent"),
         }
     )
 
@@ -3156,8 +3164,8 @@ async def _intervals_activity(activity_id: str) -> dict[str, Any] | None:
 async def get_activity_details(activity_id: int | str) -> dict[str, Any]:
     """Splits, reps and heart rate for one activity; for a gym session, its sets and weights.
 
-    Step speed loss (slowing at each footfall) needs an HRM 600, a compatible
-    watch and Garmin's official connection.
+    Step speed loss (slowing at each footfall) needs an HRM 600 strap and a
+    compatible watch. If absent, say so.
 
     Args:
         activity_id: The activityId from get_activities.
