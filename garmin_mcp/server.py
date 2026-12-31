@@ -55,7 +55,7 @@ from . import analytics, calibrated, conditions, crews, easy_check, strength, cy
 from . import garmin_cache
 from . import plan_builder
 from . import matching, plan_history, purpose_count
-from . import clock, coach_memory, day_ranges, support, tools_v2, units
+from . import clock, coach_memory, day_ranges, niggle_tools, niggles, support, tools_v2, units
 from . import gate as gate_mod
 from . import session as session_mod
 from .session import GarminError, GarminNotFound, mask_email, session
@@ -425,8 +425,9 @@ class _Server(MCPServer):
         only = _PROVIDER_ONLY.get(providers.current_name())
         if only:
             return [tool for tool in tools if tool.name in only[1]]
+        levels = await _niggle_levels()
         return [
-            _with_description(tool, preview_on=on, alone=alone, cards=cards)
+            _with_niggles(_with_description(tool, preview_on=on, alone=alone, cards=cards), levels)
             for tool in tools
             if tool.name not in _REPLACED_BY_VIEWS and (on or tool.name not in _PREVIEW_ONLY)
             and (crew_on or tool.name not in CREW_TOOLS)
@@ -461,7 +462,7 @@ class _Server(MCPServer):
         result = _stamped(result)
         result = await _with_units(result)
         try:
-            await _refresh_tool_list(context, _listing())
+            await _refresh_tool_list(context, _listing() + (f" niggles={len(levels)}" if (levels := await _niggle_levels()) else ""))
         except Exception:  # noqa: BLE001 - the hint is extra; the answer must still arrive
             log.debug("could not work out the tool listing", exc_info=True)
         return _for_model(result)
@@ -1081,6 +1082,27 @@ def _plain_schema(schema: Any) -> Any:
         else:
             out["anyOf"] = _plain_schema(union)
     return out
+
+
+async def _niggle_levels() -> tuple[str, ...]:
+    """The injury tolerances this person may choose (niggles.py), () with it off. Asked off the event loop: it may ask PostHog."""
+    if not crews.available() or not (person := _note_person()):
+        return ()
+    return await anyio.to_thread.run_sync(lambda: niggles.offered(person) if niggles.enabled(person) else ())
+
+
+def _with_niggles(tool, levels: tuple[str, ...]):
+    """The two notes tools with a runner's niggles in them (niggle_tools.py), or, with that off, as they were before it."""
+    if tool.name == "get_coach_notes" and levels:
+        return tool.model_copy(update={"description": (tool.description or "") + niggle_tools.READ_DOC})
+    if tool.name != "update_coach_notes":
+        return tool
+    update: dict[str, Any] = {"description": (tool.description or "") + niggle_tools.WRITE_DOC} if levels else {}
+    for field in ("input_schema", "inputSchema"):
+        if isinstance(got := getattr(tool, field, None), dict) and "niggle" in (got.get("properties") or {}):
+            rest = {k: v for k, v in got["properties"].items() if k != "niggle"}
+            update[field] = {**got, "properties": {**rest, **({"niggle": niggle_tools.schema(levels)} if levels else {})}}
+    return tool.model_copy(update=update)
 
 
 def _with_description(tool, *, preview_on: bool, alone: bool = False, cards: bool = True):
@@ -7674,12 +7696,13 @@ async def get_coach_notes() -> dict[str, Any]:
         return dict(NOTE_NEED)
     kept = coach_memory.lines(person)
     return {"lines": [{"line": x["id"], "text": x["text"]} for x in kept], "max_lines": coach_memory.MAX_LINES,
-            "max_chars": coach_memory.MAX_CHARS}
+            "max_chars": coach_memory.MAX_CHARS, **(await store.store_async(niggle_tools.read, person))}
 
 
 @mcp.tool()
 @tool_errors
-async def update_coach_notes(note: str | None = None, line: int | None = None, forget: bool = False) -> dict[str, Any]:
+async def update_coach_notes(note: str | None = None, line: int | None = None, forget: bool = False,
+                             niggle: dict[str, Any] | None = None) -> dict[str, Any]:
     """Save, change or forget one line of what the Daash coach knows about the user, so the in-app
     coach uses what was agreed here ("my half pace is 1:21 to 1:22"). Ask the user first and save
     only what they agree to, in their words; one fact a line. Up to 12 lines of 140 characters.
@@ -7692,6 +7715,11 @@ async def update_coach_notes(note: str | None = None, line: int | None = None, f
     person = _note_person()
     if not person:
         return dict(NOTE_NEED)
+    if niggle is not None:
+        # Listed only where it is on (_with_niggles); its own fields are in niggle_tools.schema.
+        if note is not None or line is not None or forget:
+            return {"error": "Send a note or a niggle, one at a time."}
+        return await store.store_async(niggle_tools.change, person, niggle)
     try:
         return coach_memory.apply_change(person, note, line, forget, source="assistant")
     except coach_memory.NoteError as exc:
