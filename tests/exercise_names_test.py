@@ -91,9 +91,32 @@ NAMES = {
     # body weight is Garmin's plain name; several versions with one usual meaning
     "bodyweight walking lunge": "Walking Lunge", "bodyweight glute bridge": "Hip Raise",
     "barbell squat": "Barbell Back Squat", "barbell hip thrust": "Barbell Hip Thrust with Bench",
+    # Dec 31, from trying what runners' gym sessions usually hold
+    "superman hold": "Superman from Floor", "child's pose": "Child's Pose Stretch", "pigeon pose": "Pigeon Pose Stretch",
+    "incline dumbbell press": "Incline Dumbbell Bench Press", "leg press machine": "Leg Press",
+    "standing calf raise (straight knee)": "Standing Calf Raise", "dumbbell skull crushers": "Dumbbell Lying Triceps Extension",
 }
 for typed, garmin in NAMES.items():
     check(f"{typed!r} is {garmin}", used(typed) == garmin, used(typed))
+
+print("\nhow it's done (Dec 31)")
+for typed, garmin, note in (("eccentric calf raises", "Calf Raise", "eccentric"), ("paused back squat", "Back Squats", "paused"),
+                            ("single leg eccentric calf raise", "Single-leg Standing Calf Raise", "eccentric"),
+                            ("seated leg curl", "Leg Curl", "seated"), ("lying hamstring curls", "Leg Curl", "lying"),
+                            ("tempo DB RDL", "Romanian Deadlift", "dumbbell, tempo")):
+    found = exercise_names.match(typed)
+    check(f"{typed!r} is {garmin}, {note} kept beside it",
+          found is not None and (found.entry["name"], found.kit, found.renamed) == (garmin, note, True), found)
+for typed in ("eccentric split squat", "isometric calf raise", "calf raise hold", "plank 45s", "slow", "single leg lying leg curl",
+              "copenhagen plank", "pogo hops", "step up with knee drive", "tibialis raise", "single leg press", "heel drops"):
+    check(f"{typed!r} is asked, not picked", used(typed) is None, used(typed))
+check("a tempo doesn't hide the versions there are",
+      "matches several exercises: Dumbbell Split Squat, Barbell" in refused("eccentric split squat"), refused("eccentric split squat"))
+check("what Garmin lacks is offered the nearest thing first", "Closest names: Step-up" in refused("step up with knee drive")
+      and "Closest names: Side Plank with Leg Lift" in refused("copenhagen plank"), refused("copenhagen plank"))
+check("a plan says which exercises need their equipment, as a strength workout does",
+      all("split squats" in " ".join(d.split()) and "hip thrusts" in " ".join(d.split())
+          for d in (server.OFFICIAL_DESCRIPTIONS["create_plan"], server.create_plan.__doc__ or "")))
 
 print("\nequipment")
 KIT = exercise_names.EQUIPMENT
@@ -145,7 +168,7 @@ said = refused("split squats")
 check("ambiguous: the versions, dumbbell first", said.startswith("'split squats' matches several exercises: Dumbbell Split Squat, Barbell"),
       said)
 said = refused("copenhagen plank")
-check("unknown: the closest names", "has nothing called 'copenhagen plank'. Closest names: Plank" in said, said)
+check("unknown: the closest names", "has nothing called 'copenhagen plank'. Closest names: Side Plank with Leg Lift" in said, said)
 check("unknown and nothing close: says to search", "Call find_exercises to search" in refused("zzqx"), refused("zzqx"))
 said = refused("Squats", "reverse lunges", "copenhagen plank", "split squat", "RDL", "Split Squat")
 check("several in one workout come back in one answer, once each",

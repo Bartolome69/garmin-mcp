@@ -51,7 +51,7 @@ from .formatting import (
     parse_date,
     rounded,
 )
-from . import analytics, calibrated, conditions, crews, easy_check, strength, cycling, official, official_data, fitness_trends, gear, heart, hooks, metrics, wellness, zones, plan, plan_checks, preview, progress, recovery, share, store, stream, swimming, terrain, tracing, training_plan
+from . import analytics, calibrated, conditions, crews, easy_check, strength, cycling, official, official_data, official_fit, fitness_trends, gear, heart, hooks, metrics, wellness, zones, plan, plan_checks, preview, progress, recovery, share, store, stream, swimming, terrain, tracing, training_plan
 from . import garmin_cache
 from . import plan_builder
 from . import matching, plan_history, purpose_count
@@ -226,7 +226,11 @@ _OFFICIAL_INSTRUCTIONS = (
     "can't see: their usual weekly distance, longest recent run, and a recent "
     "race or time trial (or how long they've been running), then set paces "
     "from that. Reads activities with their laps and "
-    "splits, the day (steps, stress, Body Battery), and sleep. Writes to the "
+    "splits, the day (steps, stress, Body Battery), and sleep. A run's running_dynamics, "
+    "and each lap's, can include step speed loss: how much the runner slows as each foot "
+    "lands, in cm/s and as a percent of running speed. It needs a compatible Garmin watch "
+    "with an HRM 600 strap; when it's absent, say it wasn't recorded or sent rather than "
+    "estimate it. Writes to the "
     "workout library: create, update, schedule, unschedule and delete structured "
     "workouts; scheduling is what sends one to the watch. A whole training block "
     "is create_plan, read back with get_plan. For any general question about how "
@@ -240,7 +244,7 @@ _OFFICIAL_INSTRUCTIONS = (
     "planned sessions got done to get_progress, whether to go hard today to "
     "get_readiness, which is Daash's own recovery check rather than Garmin's "
     "readiness score. Answer those in writing. Race predictions, fitness trends, "
-    "shoes and all-day heart rate aren't shared through Garmin's official API: if "
+    "running economy, shoes and all-day heart rate aren't shared through Garmin's official API: if "
     "asked, say so in a sentence and answer from the activities and sleep. For workout targets use paces, "
     "heart rate in bpm or watts, not zones or a share of FTP. A Daash crew "
     "(friends who see each other's easy and long runs) has its own card, "
@@ -907,7 +911,9 @@ OFFICIAL_DESCRIPTIONS = {
         "or \"strength\" too, for a triathlon block or a runner's gym days), \"description\", "
         "\"pool_length_meters\" (25 by default) and \"phase\" (one short word such as \"Base\", "
         "\"Build\", \"Peak\" or \"Taper\", the taper included; the card bands the weeks by it). "
-        "A strength session has \"exercises\" (as for a strength workout) instead of \"steps\". "
+        "A strength session has \"exercises\" (as for a strength workout) instead of \"steps\"; name the "
+        "equipment for split squats, reverse lunges, hip thrusts and single-leg deadlifts or RDLs, as "
+        "Garmin only has them with it. "
         "Days without a session are rest days.\n"
         "  label: 2 or 3 letters or digits for the plan code, e.g. \"HM\", \"10K\", \"MAR\". "
         "From the goal when omitted.\n"
@@ -2650,6 +2656,13 @@ def _sleep_shape(day: str, raw: dict[str, Any], spo2: dict[str, Any]) -> dict[st
 # --------------------------------------------------------------------------
 
 
+def _speed_loss(data: Mapping[str, Any], *keys: str) -> float | None:
+    """Step speed loss to one decimal; None for zero or anything that can't be a reading."""
+    value = first_present(data, *keys)
+    good = isinstance(value, (int, float)) and not isinstance(value, bool) and 0 < value <= 100
+    return rounded(value, 1) if good else None
+
+
 def _running_dynamics(data: Mapping[str, Any]) -> dict[str, Any]:
     """Strap and watch dynamics, if the device recorded them.
 
@@ -2678,6 +2691,10 @@ def _running_dynamics(data: Mapping[str, Any]) -> dict[str, Any]:
             "stride_length_cm": rounded(
                 first_present(data, "avgStrideLength", "strideLength"), 1
             ),
+            # From the FIT file on Garmin's official API (official_fit.py), else from the answer
+            # Garmin Connect already gives a password account (Bart's choice, Dec 31): no extra call.
+            "step_speed_loss_cm_per_s": _speed_loss(data, official_fit.SPEED_LOSS, "avgStepSpeedLoss", "stepSpeedLoss"),
+            "step_speed_loss_pct": _speed_loss(data, official_fit.SPEED_LOSS_PCT, "avgStepSpeedLossPercent", "stepSpeedLossPercent"),
         }
     )
 
@@ -2829,14 +2846,12 @@ async def get_activities(
 ) -> dict[str, Any]:
     """List recent runs, rides, swims and workouts with distance, duration, pace and HR zones.
 
-    Swims come with pace per 100 m, pool length, SWOLF and stroke rate instead
-    of pace per km.
+    Swims have pace per 100 m, pool length, SWOLF and stroke rate.
 
     Args:
-        limit: Maximum activities to return (1-50). Defaults to 10.
-        start_date: First day of a range, YYYY-MM-DD: one call for a period, not one a day.
-        end_date: Optional last day of a date range. Defaults to today when
-            start_date is given.
+        limit: How many (1-50).
+        start_date: First day, YYYY-MM-DD: one call for a period, not one a day.
+        end_date: Last day of the range. Defaults to today.
     """
     limit = max(1, min(int(limit or 10), MAX_ACTIVITIES))
 
@@ -3237,6 +3252,9 @@ async def _intervals_activity(activity_id: str) -> dict[str, Any] | None:
 @tool_errors
 async def get_activity_details(activity_id: int | str) -> dict[str, Any]:
     """Splits, reps and heart rate for one activity; for a gym session, its sets and weights.
+
+    Step speed loss (slowing at each footfall) needs an HRM 600 strap and a
+    compatible watch. If absent, say so.
 
     Args:
         activity_id: The activityId from get_activities.
@@ -4512,7 +4530,7 @@ def _exercises_used(exercises: Any) -> dict[str, Any]:
     used = renamed_exercises(exercises)
     return {"exercises_used": used,
             "about_exercises_used": "Garmin has these under another name. Tell the user which was used. "
-                                    "\"with\" is a weight Garmin's name leaves out; the step's note has it."} if used else {}
+                                    "\"with\" is a weight, or a way of doing it, that Garmin's name leaves out; the step's note has it."} if used else {}
 
 
 @mcp.tool()
@@ -5568,24 +5586,25 @@ async def create_plan(
             "steps" (as for create_workout), and optional "sport" (running by
             default; "cycling", "swimming" or "strength" too, for triathlon
             or gym days), "description", "pool_length_meters" for a swim (25
-            by default) and "phase": one short word such as "Base", "Build",
-            "Peak" or "Taper", the same for every session in that phase; the
-            card bands the weeks by it. A strength session has "exercises"
-            (as for create_strength_workout), not "steps"; "optional": true
-            if skipping it isn't missing it. Rest days are days with no
+            by default) and "phase": one short word ("Base", "Build",
+            "Peak", "Taper"), the same for every session in it; the card
+            bands the weeks by it. A strength session has "exercises" (as
+            for create_strength_workout: name the equipment for split squats,
+            reverse lunges, hip thrusts), not "steps"; "optional": true if
+            skipping it isn't missing it. Rest days are days with no
             session. At most 170.
-        label: 2 or 3 letters or digits for the plan code, short because it
-            ends every workout name: "HM", "10K", "MAR", "B1" for a base
-            block. From the goal when omitted.
+        label: 2 or 3 letters or digits for the plan code, which ends
+            every workout name: "HM", "10K", "B1" for a base block.
+            From the goal when omitted.
         name: A short name for the block, as the card's title: "Base block",
-            "Marathon build". Two or three words, not the goal.
+            "Marathon build". Two or three words.
         method: The methodology in a few words, shown under the name:
-            "Norwegian singles", "80/20", "Pfitzinger 18/55".
+            "Norwegian singles", "80/20".
         milestones: Up to 4 points on the way to the goal, drawn as a
             timeline: {"label": "Half check", "date": "2026-11-29", "target":
             "1:22"}, date and target optional, and "tier": goal, key, tune or
             other. The goal race is usually last. A date that isn't a race (a
-            wedding, a holiday, a trip, a birthday) is tier "event", labelled
+            wedding, a holiday, a trip) is tier "event", labelled
             as the user says it ("Wedding"), with no target: the plan counts
             down to it but never calls it a race or race day, and has no taper
             unless the user wants one. Plan sessions up to it, not weeks short.

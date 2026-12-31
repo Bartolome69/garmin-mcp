@@ -3156,7 +3156,7 @@ async def _pro_event(name: str, said: Mapping[str, Any]) -> Response:
         log.warning("pro event not tagged", exc_info=True)
         found = None
     if found is not None:
-        analytics.capture(name, person, {**keep, "route": found.route, "cohort": found.cohort})
+        analytics.capture(name, person, {**keep, "route": found.route, **pro.tags(found.cohort)})
     if name == "pro_checkout_started":
         await store.store_async(pro.note_checkout, token, person, keep["plan"])
     return _json({"ok": True})
@@ -3228,6 +3228,13 @@ def _platform(request: Request) -> str | None:
     return None if _layout(request) == "native" else "pwa"
 
 
+def about_request(request: Request) -> None:
+    """What this request can tell a feature flag's conditions (flags.properties): the platform and the country."""
+    from . import flags, geo, hosted
+
+    flags.about_request(_platform(request), lambda: geo.country(hosted._client_address(request)))
+
+
 def _app_version(request: Request) -> str | None:
     found = request.headers.get("x-daash-app-version", "").strip()
     return found[:20] if re.fullmatch(r"[0-9A-Za-z.+_-]{1,20}", found) else None
@@ -3282,6 +3289,7 @@ def _safe(handler):
         screen = (path[len("v1/"):] if path.startswith("v1/") else path).split("/")[0]
         started = time.monotonic()
         timed = timing.start()
+        about_request(request)
         if request.headers.get("x-daash-ahead") == "1":
             gate_mod.BEHIND.set(True)  # a tab fetched ahead: the screen on view goes first
         pulled = request.method == "GET" and request.headers.get("x-daash-fresh") == "1"

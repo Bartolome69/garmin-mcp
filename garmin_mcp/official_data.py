@@ -16,7 +16,7 @@ import io
 import time
 from typing import Any, Iterable
 
-from . import store, stream, terrain, wellness
+from . import official_fit, store, stream, terrain, wellness
 from .formatting import drop_empty, duration, pace_per_km
 
 # The kinds Daash keeps, by the key Garmin pushes them under.
@@ -104,7 +104,7 @@ def _splits(samples: list[dict], laps: list[dict], summary: dict | None = None) 
                       and (end is None or (p.get("startTimeInSeconds") or 0) < end)]
             before = [p for p in points if (p.get("startTimeInSeconds") or 0) < begin]
             if inside:
-                out_laps.append(stretch(inside, before[-1] if before else inside[0]))
+                out_laps.append({**stretch(inside, before[-1] if before else inside[0]), "at": begin})
     total_up = summary.get("totalElevationGainInMeters")
     for group in (kms, out_laps):
         raw_up = sum(x.get("up") or 0 for x in group)
@@ -134,6 +134,23 @@ def connect_laps(splits: Any) -> list[dict]:
     return [{"lapIndex": i, "distance": x["m"], "duration": x["s"], "averageHR": x.get("hr"), "maxHR": x.get("mhr"),
              "averageRunCadence": x.get("cad"), "elevationGain": x.get("up"), "avgPower": x.get("pw")}
             for i, x in enumerate(raw_splits(splits), start=1)]
+
+
+def _with_speed_loss(rows: list[dict], kept: Any, from_file: Any) -> list[dict]:
+    """Garmin's laps (connect_laps' rows for `kept`) with the step speed loss the FIT file gives each.
+
+    Matched by when the lap started, to two seconds: a lap neither side can
+    place gets nothing rather than its neighbour's figure.
+    """
+    found = [f for f in from_file if isinstance(f, dict) and isinstance(f.get("at"), (int, float))] \
+        if isinstance(from_file, list) else []
+    for row, lap in zip(rows, raw_splits(kept)):
+        if not found or not isinstance(lap.get("at"), (int, float)):
+            continue
+        near = min(found, key=lambda f: abs(f["at"] - lap["at"]))
+        if abs(near["at"] - lap["at"]) <= 2:
+            row.update({k: v for k, v in near.items() if k != "at"})
+    return rows
 
 
 def _iso(seconds: Any) -> str | None:
@@ -759,15 +776,17 @@ def _details(garmin_user_id: str) -> dict[str, dict]:
             if d.get("activityId") is not None}
 
 
-def connect_activities(garmin_user_id: str, rows: list[dict], details: dict[str, dict] | None = None) -> list[dict]:
-    """Activity rows as Connect's, each with the figures its FIT file and details gave."""
+def connect_activities(garmin_user_id: str, rows: list[dict], details: dict[str, dict] | None = None,
+                       by_lap: bool = False) -> list[dict]:
+    """Activity rows as Connect's, each with the figures its FIT file and details gave (its per-lap ones only when asked)."""
+    left_out = {"activityId"} if by_lap else {"activityId", official_fit.SPEED_LOSS_LAPS}
     fits = fit_figures(garmin_user_id)
     details = _details(garmin_user_id) if details is None else details
     out = []
     for a in rows:
         row = connect_activity(a)
         detail = details.get(str(row.get("activityId")), {})
-        row.update({k: v for k, v in fits.get(str(row.get("activityId")), {}).items() if k != "activityId"})
+        row.update({k: v for k, v in fits.get(str(row.get("activityId")), {}).items() if k not in left_out})
         row.update(drop_empty({"movingDuration": detail.get("movingDurationInSeconds"),
                                "endLatitude": detail.get("endLatitude"), "endLongitude": detail.get("endLongitude")}))
         for key in ("startLatitude", "startLongitude"):
@@ -788,9 +807,13 @@ def activity(garmin_user_id: str, activity_id: Any) -> dict | None:
         found = {**detail["summary"], "activityId": detail.get("activityId")}
     if found is None:
         return None
-    flat = connect_activities(garmin_user_id, [found], details)[0]
+    flat = connect_activities(garmin_user_id, [found], details, by_lap=True)[0]
     # The watch's own laps when it lapped, else the kilometre splits.
-    laps = connect_laps(detail.get("laps")) if len(raw_splits(detail.get("laps"))) > 1 else connect_laps(detail.get("splits"))
+    loss_by_lap = flat.pop(official_fit.SPEED_LOSS_LAPS, None)
+    if len(raw_splits(detail.get("laps"))) > 1:
+        laps = _with_speed_loss(connect_laps(detail["laps"]), detail["laps"], loss_by_lap)
+    else:
+        laps = connect_laps(detail.get("splits"))
     zones = [{"zoneNumber": n, "secsInZone": flat[f"hrTimeInZone_{n}"], "zoneLowBoundary": flat.get(f"hrZoneLow_{n}")}
              for n in range(1, 6) if isinstance(flat.get(f"hrTimeInZone_{n}"), (int, float))]
     day = str(flat.get("startTimeLocal") or "")[:10]
