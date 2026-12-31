@@ -22,16 +22,15 @@ import time
 from datetime import date
 from typing import Any
 
-from . import analytics, clock, coach_memory, store
+from . import analytics, clock, coach_memory, injury_rules, store
 
 FLAG = "injury-tolerance"
 KEEP_RUNNING_FLAG = "injury-tolerance-keep-running"
 
 # Most careful first.
-TOLERANCES = ("careful", "balanced", "keep_running")
+TOLERANCES = injury_rules.ORDER
 # Why a runner was told to stop (the safety floor). A word for the record, never a diagnosis.
-FLOOR_REASONS = ("emergency", "sharp", "worse", "swelling", "bruising", "pop", "giving_way", "gait", "night_or_rest", "numbness",
-                 "bone", "high_pain")
+FLOOR_REASONS = injury_rules.FLOOR_REASONS
 SOURCES = ("coach", "assistant", "app")
 # The wording the runner agrees to before anything is kept. A new wording is a new version.
 CONSENT_VERSION = "2026-12-31"
@@ -142,8 +141,9 @@ def create(person: str, area: Any, pain: Any = None, started_on: Any = None, tol
         raise NiggleError("That isn't somewhere a niggle is saved from.")
     data = {"area": clean_area(area), "pain": None if pain is None else clean_pain(pain),
             "started_on": None if started_on is None else clean_day(started_on),
-            "tolerance": clean_tolerance(person, tolerance), "step_down": None, "floor": None, "floor_at": None,
+            "tolerance": clean_tolerance(person, tolerance), "step_down": None, "steps": 0, "floor": None, "floor_at": None,
             "under_18": bool(under_18)}
+    data.update(_high(data["pain"], None))
     kept = store.niggles(person)
     if any(x["area"].lower() == data["area"].lower() for x in kept):
         raise NiggleError("That niggle is kept already. Change it instead.", "duplicate")
@@ -159,26 +159,81 @@ def create(person: str, area: Any, pain: Any = None, started_on: Any = None, tol
 
 
 def update(person: str, niggle_id: Any, **changes: Any) -> dict[str, Any]:
-    """Change an open niggle: area, pain, started_on, tolerance, step_down (the day it was set, or None), floor (a word of
-    FLOOR_REASONS, or None), under_18. A new pain score counts as a check-in."""
+    """Change an open niggle: area, pain, started_on, tolerance, floor (a word of FLOOR_REASONS), under_18. A new pain score
+    counts as a check-in, and one above the floor's is a stop. Nothing here lifts a stop or a step-down: report() does,
+    when the runner says it has settled."""
     kept = _open_one(person, niggle_id)
-    clean = {"area": clean_area, "pain": clean_pain, "started_on": clean_day, "step_down": lambda x: None if x is None else clean_day(x),
-             "tolerance": lambda x: clean_tolerance(person, x), "under_18": bool, "floor": _clean_floor}
+    clean = {"area": clean_area, "pain": clean_pain, "started_on": clean_day, "tolerance": lambda x: clean_tolerance(person, x),
+             "under_18": bool, "floor": _clean_floor}
     if not changes or set(changes) - set(clean):
         raise NiggleError(f"Nothing to change there: {', '.join(sorted(set(changes) - set(clean))) or 'say what to change'}.")
     data = {k: clean[k](v) for k, v in changes.items()}
-    now = int(time.time())
     if "floor" in data:
-        data["floor_at"] = None if data["floor"] is None else kept["floor_at"] if kept["floor"] else now
-    if not store.change_niggle(person, kept["id"], data, **({"checked_at": now} if "pain" in data else {})):
+        data.update(_stop(data["floor"], kept))
+    elif "pain" in data:
+        data.update(_high(data["pain"], kept))
+    return _keep(person, kept["id"], data, "pain" in data)
+
+
+def report(person: str, niggle_id: Any, said: injury_rules.Report, today: date | None = None) -> dict[str, Any]:
+    """What the runner reported (injury_rules.read), laid on the record: the score, a stop or its end, and the next morning.
+    The tolerance they chose is never touched.
+
+    A bad morning takes one level off, and another on a later day one more; the same day told twice counts once. It holds
+    until a morning after the day it was set is a good one, so the session in between is the one it applies to."""
+    kept, day = _open_one(person, niggle_id), (today or clock.today()).isoformat()
+    data: dict[str, Any] = {}
+    if said.pain is not None:
+        data["pain"] = clean_pain(said.pain)
+    if said.under_18:
+        data["under_18"] = True
+    if said.floor:
+        data.update(_stop(said.floor, kept))
+    elif kept["floor"] and said.settled:
+        data.update(floor=None, floor_at=None)
+    elif said.pain is not None:
+        data.update(_high(data["pain"], kept))
+    if said.morning == "bad" and kept["step_down"] != day:
+        data.update(step_down=day, steps=min(len(TOLERANCES), kept.get("steps", 0) + 1))
+    elif said.morning == "good" and kept["step_down"] and day > kept["step_down"]:
+        data.update(step_down=None, steps=0)
+    return _keep(person, kept["id"], data, True)
+
+
+def effective(record: dict[str, Any], keep_running: bool) -> injury_rules.Effective:
+    """What one record comes to now. `keep_running`: whether that level is available to this person (keep_running_on)."""
+    return injury_rules.effective(record.get("tolerance"), record.get("pain"), floor=record.get("floor"), steps=record.get("steps", 0),
+                                  under_18=bool(record.get("under_18")), keep_running=keep_running)
+
+
+def effective_now(person: str | None) -> injury_rules.Effective | None:
+    """What holds for this person: the most careful of their open niggles. None with none open, or the flag off."""
+    found = open_ones(person)
+    allowed = keep_running_on(person) if found else False
+    return injury_rules.most_careful(effective(x, allowed) for x in found)
+
+
+def _stop(reason: str, kept: dict[str, Any] | None) -> dict[str, Any]:
+    """A stop, from when it first held. An emergency isn't made less of by a later one."""
+    held = (kept or {}).get("floor")
+    return {"floor": "emergency" if held == "emergency" else reason, "floor_at": kept["floor_at"] if held else int(time.time())}
+
+
+def _high(pain: Any, kept: dict[str, Any] | None) -> dict[str, Any]:
+    high = pain is not None and pain > injury_rules.FLOOR_PAIN and not (kept or {}).get("floor")
+    return _stop("high_pain", kept) if high else {}
+
+
+def _keep(person: str, niggle_id: int, data: dict[str, Any], checked: bool) -> dict[str, Any]:
+    if not store.change_niggle(person, niggle_id, data, **({"checked_at": int(time.time())} if checked else {})):
         raise NiggleError("That niggle isn't there.", "missing")
-    return get(person, kept["id"])
+    return get(person, niggle_id)
 
 
 def resolve(person: str, niggle_id: Any) -> dict[str, Any]:
     """The runner says it has gone: closed, and any stop or step-down with it."""
     kept = _open_one(person, niggle_id)
-    if not store.change_niggle(person, kept["id"], {"step_down": None, "floor": None, "floor_at": None}, resolved_at=int(time.time())):
+    if not store.change_niggle(person, kept["id"], {"step_down": None, "steps": 0, "floor": None, "floor_at": None}, resolved_at=int(time.time())):
         raise NiggleError("That niggle isn't there.", "missing")
     return get(person, kept["id"])
 
@@ -190,7 +245,7 @@ def _open_one(person: str, niggle_id: Any) -> dict[str, Any]:
     return kept
 
 
-def _clean_floor(reason: Any) -> str | None:
-    if reason is not None and reason not in FLOOR_REASONS:
+def _clean_floor(reason: Any) -> str:
+    if reason not in FLOOR_REASONS:
         raise NiggleError("That isn't a reason to stop that Daash keeps.", "floor")
     return reason
