@@ -151,7 +151,8 @@ SPLITS = {
             "elevationGain": 4.0,
             "averageRunCadence": 176.0,
             "groundContactTime": 229.8,
-            "stepSpeedLoss": 8.42,
+            # Connect's lap figure is m/s (BAR-167); 0.0842 m/s is 8.42 cm/s.
+            "stepSpeedLoss": 0.0842,
             "stepSpeedLossPercent": 2.81,
             "verticalOscillation": 9.66,
             "averagePower": 367.0,
@@ -539,6 +540,8 @@ class FakeGarmin:
                 "maxHR": 171,
                 "calories": 720,
                 "elevationGain": 45.2,
+                "avgStepSpeedLoss": 8.79,
+                "avgStepSpeedLossPercent": 2.99,
             },
         }
 

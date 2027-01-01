@@ -1801,6 +1801,10 @@ async def main() -> int:
                   detail["splits"][0]["running_dynamics"].get("step_speed_loss_cm_per_s") == 8.4
                   and detail["splits"][0]["running_dynamics"].get("step_speed_loss_pct") == 2.8
                   and "step_speed_loss" not in json.dumps(detail["splits"][1]), str(detail["splits"]))
+            check("a lap's Connect figure is m/s, so it lands on the activity's cm/s scale (BAR-167)",
+                  detail["summary"]["running_dynamics"].get("step_speed_loss_cm_per_s") == 8.8
+                  and 4 <= detail["splits"][0]["running_dynamics"]["step_speed_loss_cm_per_s"] <= 12,
+                  str({"summary": detail["summary"].get("running_dynamics"), "lap": detail["splits"][0].get("running_dynamics")}))
             check("hr zones", detail["hr_zones"][0]["percent"] == 25.0)
             inside = detail.get("inside") or {}
             lap1 = (inside.get("laps") or [{}])[0]

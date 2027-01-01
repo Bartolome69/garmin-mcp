@@ -2663,6 +2663,30 @@ def _speed_loss(data: Mapping[str, Any], *keys: str) -> float | None:
     return rounded(value, 1) if good else None
 
 
+def _speed_loss_cm_per_s(data: Mapping[str, Any]) -> float | None:
+    """Step speed loss in cm/s, from whichever source the activity or lap carries.
+
+    Garmin Connect's activity summary (`avgStepSpeedLoss`) and the FIT file's
+    figures are already cm/s. Each lap's `stepSpeedLoss` from Connect is m/s
+    (Jan 1, BAR-167): 0.086 at a 5:27/km pace is 8.6 cm/s, and rounding it
+    first as if it were cm/s gave 0.1. Convert before rounding. SSL % is the
+    same unit on both, so that path is unchanged.
+    """
+    for key, scale in (
+        (official_fit.SPEED_LOSS, 1.0),
+        ("avgStepSpeedLoss", 1.0),
+        ("stepSpeedLoss", 100.0),
+    ):
+        value = data.get(key)
+        if value is None:
+            continue
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            value = value * scale
+        good = isinstance(value, (int, float)) and not isinstance(value, bool) and 0 < value <= 100
+        return rounded(value, 1) if good else None
+    return None
+
+
 def _running_dynamics(data: Mapping[str, Any]) -> dict[str, Any]:
     """Strap and watch dynamics, if the device recorded them.
 
@@ -2693,7 +2717,7 @@ def _running_dynamics(data: Mapping[str, Any]) -> dict[str, Any]:
             ),
             # From the FIT file on Garmin's official API (official_fit.py), else from the answer
             # Garmin Connect already gives a password account (Bart's choice, Dec 31): no extra call.
-            "step_speed_loss_cm_per_s": _speed_loss(data, official_fit.SPEED_LOSS, "avgStepSpeedLoss", "stepSpeedLoss"),
+            "step_speed_loss_cm_per_s": _speed_loss_cm_per_s(data),
             "step_speed_loss_pct": _speed_loss(data, official_fit.SPEED_LOSS_PCT, "avgStepSpeedLossPercent", "stepSpeedLossPercent"),
         }
     )

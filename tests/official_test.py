@@ -324,6 +324,15 @@ def main() -> int:
     check("and each lap's, with its start; a lap's missing half is left out",
           found.get("fitStepSpeedLossLaps") == [{"at": run_start, "fitStepSpeedLoss": 8.42, "fitStepSpeedLossPercent": 2.81},
                                                 {"at": run_start + 400, "fitStepSpeedLoss": 9.16}], str(found))
+    # Same /100 scale on session 222 and lap 164: 550 → 5.5 cm/s, 857 → 8.57 cm/s (BAR-167).
+    realistic = official_fit.summary(fit_file([
+        (18, session[1] + [(222, 0x84, u16(550)), (223, 0x84, u16(180))]),
+        (19, [(2, 0x86, u32(run_start - fit_epoch)), (164, 0x84, u16(857)), (165, 0x84, u16(280))]),
+    ] + zones_msgs))
+    check("FIT session and lap SSL share one scale, in the few-cm/s range of a real run",
+          realistic.get("fitStepSpeedLoss") == 5.5 and realistic.get("fitStepSpeedLossPercent") == 1.8
+          and realistic.get("fitStepSpeedLossLaps") == [{"at": run_start, "fitStepSpeedLoss": 8.57, "fitStepSpeedLossPercent": 2.8}],
+          str(realistic))
     check("an older device's file has none of it, and everything else as before",
           not any(k.startswith("fitStep") for k in figures) and {k: v for k, v in found.items() if not k.startswith("fitStep")} == figures,
           str(figures))
@@ -446,8 +455,21 @@ def main() -> int:
           server._running_dynamics({"avgStepSpeedLoss": 8.79, "avgStepSpeedLossPercent": 2.99})
           == {"step_speed_loss_cm_per_s": 8.8, "step_speed_loss_pct": 3.0}
           and server._running_dynamics({"avgStepSpeedLoss": 5.0, "fitStepSpeedLoss": 8.79}) == {"step_speed_loss_cm_per_s": 8.8})
+    # BAR-167: a 5:27/km run whose activity average is 5.5 cm/s and 1.8%. Connect's lap
+    # stepSpeedLoss is m/s, so 0.0857 is 8.6 cm/s, not 0.1 after rounding. SSL % stays as given.
+    check("Connect's activity SSL stays in cm/s, and a lap's m/s figure is scaled to match",
+          server._running_dynamics({"avgStepSpeedLoss": 5.5, "avgStepSpeedLossPercent": 1.8})
+          == {"step_speed_loss_cm_per_s": 5.5, "step_speed_loss_pct": 1.8}
+          and server._running_dynamics({"stepSpeedLoss": 0.0857, "stepSpeedLossPercent": 2.8})
+          == {"step_speed_loss_cm_per_s": 8.6, "step_speed_loss_pct": 2.8}
+          and server._running_dynamics({"stepSpeedLoss": 0.049, "stepSpeedLossPercent": 1.6})
+          == {"step_speed_loss_cm_per_s": 4.9, "step_speed_loss_pct": 1.6}
+          and server._running_dynamics({"avgStepSpeedLoss": 5.5, "stepSpeedLoss": 0.0857})
+          == {"step_speed_loss_cm_per_s": 5.5})
     check("and an odd value there is left out", all(
-        server._running_dynamics({"avgStepSpeedLoss": odd, "avgStepSpeedLossPercent": odd}) == {} for odd in (0, -1, 655.35, "x", True, None)))
+        server._running_dynamics({"avgStepSpeedLoss": odd, "avgStepSpeedLossPercent": odd}) == {} for odd in (0, -1, 655.35, "x", True, None))
+        and server._running_dynamics({"stepSpeedLoss": 0, "stepSpeedLossPercent": 0}) == {}
+        and server._running_dynamics({"stepSpeedLoss": 1.01, "stepSpeedLossPercent": 2.8}) == {"step_speed_loss_pct": 2.8})
     laps_kept = [{"m": 1000, "s": 300, "at": 100}, {"m": 1000, "s": 300, "at": 400}, {"m": 1000, "s": 300}]
     matched = official_data._with_speed_loss(official_data.connect_laps(laps_kept), laps_kept,
                                              [{"at": 402, "fitStepSpeedLoss": 9.0}, {"at": 90, "fitStepSpeedLoss": 7.0}])
