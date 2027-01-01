@@ -1869,6 +1869,10 @@ def _fitness_lines(found: Any) -> list[str]:
         v = found.get(key)
         if isinstance(v, Mapping) and isinstance(v.get("score"), (int, float)):
             bits.append(f"{label} {v['score']:g}" + (f" ({str(v['class']).lower()})" if v.get("class") else ""))
+    economy = found.get("running_economy")
+    if isinstance(economy, Mapping) and isinstance(economy.get("ml_per_kg_per_km"), (int, float)):
+        bits.append(f"running economy {economy['ml_per_kg_per_km']:g} ml/kg/km, lower is better"
+                    + (f" ({str(economy['class']).lower()})" if economy.get("class") else ""))
     hr = ((found.get("zones") or {}).get("heart_rate") or {})
     if hr.get("zones"):
         bits.append("heart rate zones " + ", ".join(f"Z{z.get('zone')} {z['bpm'][0]}-{z['bpm'][1]}"
@@ -1931,7 +1935,7 @@ async def _quietly(coro: Any, seconds: float) -> Any:
         return {"error": type(exc).__name__}
 
 
-# Garmin's fitness markers move once a day at most, and reading them is ten calls: kept an hour
+# Garmin's fitness markers move once a day at most, and reading them is eleven calls: kept an hour
 # per person (Nov 28), read after the plan so they never crowd it out of its time.
 FITNESS_TTL = 3600
 _FITNESS: dict[str, tuple[float, Any]] = {}

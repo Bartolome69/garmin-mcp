@@ -2418,6 +2418,10 @@ async def main() -> int:
                   fit["running_tolerance"].get("toleranceLimit") == 61.0
                   and "userProfilePK" not in fit["running_tolerance"], str(fit.get("running_tolerance")))
             check("vo2max on fitness too", fit.get("vo2max") == 60.9)
+            eco = fit.get("running_economy") or {}
+            check("running economy: the newest scored day, in Garmin's units, blank days passed over",
+                  eco.get("ml_per_kg_per_km") == 202 and eco.get("class") == "Well trained"
+                  and "Lower is better" in str(eco.get("note")), str(eco))
             from garmin_mcp import metrics as _metrics
             tenth = _metrics.shape_fitness(None, None, {"speed_and_heart_rate": {"speed": 0.43, "heartRate": 170}},
                                            None, None, None)
@@ -2454,6 +2458,9 @@ async def main() -> int:
                   str(trend.get("endurance_score")))
             check("an unchanged score reads as steady",
                   trend["hill_score"]["direction"] == "steady", str(trend.get("hill_score")))
+            eco = trend.get("running_economy_ml_per_kg_per_km") or {}
+            check("running economy coming down reads as improving",
+                  eco.get("now") == 202 and eco.get("change") == -10 and eco.get("direction") == "improving", str(eco))
             check("FTP falling reads as declining",
                   trend["cycling_ftp_watts"]["change"] == -12
                   and trend["cycling_ftp_watts"]["direction"] == "declining", str(trend.get("cycling_ftp_watts")))
@@ -2497,6 +2504,8 @@ async def main() -> int:
             quarters_w = {q["quarter"]: q for q in years.get("weight", {}).get("by_quarter", [])}
             check("weight by quarter averages its weigh-ins, each counted once across the yearly reads",
                   quarters_w.get("2026-Q2", {}).get("weigh_ins") == 3, str(quarters_w))
+            check("running economy still comes back over three years",
+                  (years.get("running_economy_ml_per_kg_per_km") or {}).get("now") == 202, str(years.get("warnings")))
             check("the long read says it's quarterly", "per quarter" in years["how_to_read"])
             whole = payload(await sess.call_tool("get_fitness_trends", {"months": 999}))
             check("asking for everything looks back ten years",

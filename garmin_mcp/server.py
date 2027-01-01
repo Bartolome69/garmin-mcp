@@ -52,7 +52,7 @@ from .formatting import (
     rounded,
 )
 from . import analytics, calibrated, conditions, crews, easy_check, strength, cycling, official, official_data, official_fit, fitness_trends, gear, heart, hooks, metrics, wellness, zones, plan, plan_checks, preview, progress, recovery, share, store, stream, swimming, terrain, tracing, training_plan
-from . import garmin_cache
+from . import garmin_cache, running_economy
 from . import plan_builder
 from . import matching, plan_history, purpose_count
 from . import clock, coach_memory, day_ranges, injury_workouts, niggle_tools, niggles, support, tools_v2, units
@@ -6833,10 +6833,10 @@ async def get_fitness() -> dict[str, Any]:
     """Garmin's read on the user's current fitness, as markers rather than history.
 
     VO2 max and fitness age, predicted race times for 5k to marathon, lactate
-    threshold heart rate and pace, endurance score, hill score and running
-    tolerance, each with its own classification where Garmin gives one. Use it
+    threshold heart rate and pace, endurance score, hill score, running
+    economy (HRM 600 only) and running tolerance, each classified where Garmin does. Use it
     to set goals and training paces from evidence: "Garmin thinks you are a
-    1:42 half today" is a better starting point than asking. Also the heart
+    1:42 half today" beats asking. Also the heart
     rate and power zones set in Garmin, which workouts can target as "z2".
     """
     today = parse_date("today")
@@ -6851,12 +6851,14 @@ async def get_fitness() -> dict[str, Any]:
             ("running tolerance", lambda c: c.get_running_tolerance(month_ago, today)),
         ]
     )
-    (ftp_raw, profile, hr_raw, power_raw), more = await _gather(
+    economy_from = parse_date(f"-{running_economy.CURRENT_DAYS}")
+    (ftp_raw, profile, hr_raw, power_raw, economy_raw), more = await _gather(
         [
             ("cycling ftp", lambda c: c.get_cycling_ftp()),
             ("weight", lambda c: c.get_user_profile()),
             ("heart rate zones", lambda c: c.get_heart_rate_zones()),
             ("power zones", lambda c: c.get_power_zones()),
+            ("running economy", lambda c: running_economy.read(c, economy_from, today)),
         ]
     )
     ftp = cycling.shape_ftp(ftp_raw, cycling.weight_kg(profile))
@@ -6868,10 +6870,12 @@ async def get_fitness() -> dict[str, Any]:
         "power": zones.power(power_raw, "cycling"),
     })
     warnings = warnings + [w for w in more if not w.startswith(("weight", "power zones"))]
-    if all(x is None for x in (vo2, race, lactate, endurance, hill, tolerance)) and not ride and not own:
+    economy = running_economy.latest(economy_raw)
+    if all(x is None for x in (vo2, race, lactate, endurance, hill, tolerance)) and not ride and not own and not economy:
         return {"error": "Garmin returned no fitness data.", "warnings": warnings}
     return {
         **metrics.shape_fitness(vo2, race, lactate, endurance, hill, tolerance, warnings),
+        **({"running_economy": economy} if economy else {}),
         **(ride or {}),
         **({"zones": own} if own else {}),
     }
@@ -6894,9 +6898,9 @@ async def get_fitness_trends(months: int = FITNESS_TREND_MONTHS) -> dict[str, An
     """Whether the user is getting fitter: Garmin's fitness markers month by month.
 
     VO2 max, predicted 5k, 10k, half and marathon times, lactate threshold
-    pace and heart rate, endurance and hill score, and cycling FTP, each as a
-    value per month with the change from the first month to now and whether
-    that is improving, steady or declining. Alongside them, weight by month
+    pace and heart rate, endurance and hill score, running economy and cycling
+    FTP, each a value per month with the change from first to now and whether
+    it's improving, steady or declining. Alongside them, weight by month
     from the weigh-ins logged in Garmin Connect, with body fat and muscle
     where a scale records them. Use it for "am I getting fitter", "how's my
     fitness trending", "is my VO2 max going up", "has my half prediction come
@@ -6916,7 +6920,9 @@ async def get_fitness_trends(months: int = FITNESS_TREND_MONTHS) -> dict[str, An
     start_day = end_day - timedelta(days=months * 30)
     start = start_day.isoformat()
     yearly = functools.partial(_by_year, start=start_day, end=end_day)
-    (vo2, race, lactate, endurance, hill, ftp, weight), warnings = await _gather(
+    economy_reads = _by_year(running_economy.read, start=max(start_day, running_economy.FIRST_DAY), end=end_day,
+                             merge=lambda pieces: [row for piece in pieces for row in piece])
+    (vo2, race, lactate, endurance, hill, ftp, weight, economy), warnings = await _gather(
         [
             ("vo2 max", _vo2_reads(start_day, end_day)),
             ("race predictions", yearly(lambda c, lo, hi: c.get_race_predictions(lo, hi, "monthly"))),
@@ -6927,10 +6933,12 @@ async def get_fitness_trends(months: int = FITNESS_TREND_MONTHS) -> dict[str, An
             ("cycling ftp", yearly(lambda c, lo, hi: c.get_functional_threshold_power_range(
                 lo, hi, sport="CYCLING", aggregation="monthly"))),
             ("weight", yearly(lambda c, lo, hi: c.get_body_composition(lo, hi), merge=_merge_weigh_ins)),
+            ("running economy", economy_reads),
         ]
     )
     shaped = fitness_trends.shape(
         vo2=vo2, race=race, lactate=lactate, endurance=endurance, hill=hill, ftp=ftp, weight=weight,
+        economy=economy,
         start=start, end=end, warnings=warnings, quarterly=months > QUARTERLY_AFTER_MONTHS,
     )
     if not set(shaped) - {"period", "how_to_read", "warnings"}:
