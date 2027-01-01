@@ -370,6 +370,26 @@ async function tapAll(page) {
     await member.ctx.close();
   }
 
+  {
+    // Jan 1, on a Pixel: Progress drawn edge to edge under a lit Coach tab. Its answer came after Coach was tapped.
+    let answer;
+    const held = new Promise((ok) => { answer = ok; });
+    const { ctx, page, errors } = await open(browser, "#/progress", { chat: true, api: {
+      progress: async () => { await held; return FULL; }, chat: { messages: [], starters: ["Review my week"] } } });
+    await page.waitForSelector("#screen .skeleton");
+    await page.click("#tabs a[href='#/chat']");
+    await page.waitForSelector("#chat-input");
+    answer();
+    await page.waitForTimeout(600);
+    check("Coach tapped while Progress loads: Progress's late answer isn't drawn over it", await page.locator("#chat-input").count() === 1
+      && (await text(page, "#screen h1")) === "Coach" && (await text(page, '#tabs a[aria-current="page"]')) === "Coach" && !errors.length, await text(page, "#screen"));
+    await page.click("#tabs a[href='#/progress']");
+    await page.waitForFunction(() => document.querySelector("#screen h1")?.innerText === "Progress");
+    const left = await page.evaluate(() => document.querySelector("#screen h1").getBoundingClientRect().left);   // in one step: a redraw may replace it
+    check("and back on Progress it's there, with its margins", left >= 16, String(left));
+    await ctx.close();
+  }
+
   await browser.close();
   console.log(failed ? `\n${failed} check(s) failed` : "\nall checks passed");
   process.exit(failed ? 1 : 0);

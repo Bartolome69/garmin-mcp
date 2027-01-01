@@ -32,11 +32,15 @@ const WEEK = { week: { title: "Week 4", range: "23–29 Nov", current: true, sta
   ...[27, 28, 29].map((n) => ({ date: `2026-11-${n}`, dow: "X", n, sessions: [] }))] },
   block: null, assistant: "Claude", ask: { claude: "https://claude.ai/new?q=x" } };
 
+const CHAT = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, role: i % 2 ? "assistant" : "user", status: "done", at: "2026-11-26T09:00:00Z",
+  text: i % 2 ? "Keep tomorrow easy. Your long run stays on Sunday, and the week's distance is about the same as last week's." : "What should I do tomorrow?" }));
+
 async function open(browser, hash, o = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block",
     userAgent: o.ua || ANDROID, deviceScaleFactor: o.scale || 1, hasTouch: true, isMobile: true });
   await ctx.addInitScript((o) => {
     localStorage.setItem("daash.access", "x"); localStorage.setItem("daash.refresh", "y");
+    if (o.chat) localStorage.setItem("daash.pilot", "1");
     if (o.opens) localStorage.setItem("daash.open.count", String(o.opens));
     Object.entries(o.stored || {}).forEach(([k, v]) => localStorage.setItem(k, v));
     if (o.standalone) {
@@ -63,6 +67,8 @@ async function open(browser, hash, o = {}) {
       const key = `${method} ${u.pathname.replace("/app/api/", "")}`;
       heads.push({ key, ...r.request().headers() });
       if (method === "POST") posts.push({ key, body: JSON.parse(r.request().postData() || "{}") });
+      if (o.chat && key === "GET features") return r.fulfill({ json: { chat: true } });
+      if (o.chat && key === "GET chat") return r.fulfill({ json: { messages: CHAT, starters: [] } });
       if (key === "GET today") return r.fulfill({ json: TODAY_SCREEN });
       if (key === "GET plan") return r.fulfill({ json: WEEK });
       if (key.startsWith("GET session/")) return r.fulfill({ json: { date: TODAY, kicker: "TODAY", name: "Easy 12 km", type: "easy", colour: "easy",
@@ -259,6 +265,20 @@ async function planTwice(p) {
     await p.page.click("#home-hint button");
     check("Got it closes it", !(await p.page.$("#home-hint")) && await p.page.evaluate(() => localStorage.getItem("daash.home_hint")) === "1");
     check("no page threw an error", p.errors.length === 0, p.errors.join("; "));
+    await p.ctx.close();
+    // Jan 1, on a Pixel: on Coach the hint, the title and the messages lay on top of each other.
+    p = await open(browser, "/chat?source=chat", { opens: 3, scale: 2, installed: true, chat: true });
+    await p.page.waitForSelector("#home-hint");
+    await p.page.waitForTimeout(300);
+    const box = (sel) => p.page.$eval(sel, (e) => { const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom }; });
+    const rows = [];
+    for (const sel of ["#home-hint", ".chat-wrap > .section-head", "#chat-log", "#chat-form", "#tabs"]) rows.push(await box(sel));
+    check("on Coach the hint has its own row: hint, title, messages, box and tabs, none over another",
+      rows[0].top >= 0 && rows.every((b, i) => b.bottom > b.top && (!i || b.top >= rows[i - 1].bottom - 1)), JSON.stringify(rows));
+    check("the newest message is still in view", (await box("#chat-log > .msg:last-of-type")).bottom <= rows[2].bottom + 1);
+    await p.page.screenshot({ path: path.join(SHOTS, "pwa-home-hint-coach.png") });
+    await p.page.click("#home-hint button");
+    check("closed, the title goes back to the top", (await box(".chat-wrap > .section-head")).top === 0 && !p.errors.length, p.errors.join("; "));
     await p.ctx.close();
     for (const [why, hash, o] of [["closed before", "/plan?source=chat", { stored: { "daash.home_hint": "1" } }], ["not installed", "/plan?source=chat", { installed: false }],
       ["not from a link", "/plan", {}], ["in the home-screen app", "/plan?source=chat", { standalone: true }]]) {
