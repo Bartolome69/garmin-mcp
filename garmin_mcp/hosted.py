@@ -45,7 +45,7 @@ from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Re
 from . import analytics, clock, backfill, crews, flags, geo, hooks, i18n, oauth, official, official_data, preview, push, signup_guard, store, support_mail, telemetry, tracing, weekly, welcome
 from . import backupwatch, garmin_cache, drain, gate as _gate_mod, memwatch, providers, stackwatch, uptime
 from . import heard as heard_mod
-from . import day_ranges, support, tools_v2
+from . import day_ranges, event_budget, support, tools_v2
 from . import app as app_routes
 from . import server as server_mod
 from .bounded import BoundedDict, BoundedSet
@@ -1301,9 +1301,11 @@ def _within_loop_guard(user_token: str, name: str, user: store.User | None = Non
     recent = [t for t in _SAME_TOOL.get(key, ()) if now - t < LOOP_WINDOW]
     if len(recent) >= limit:
         _SAME_TOOL[key] = recent
-        analytics.capture("tool_loop_blocked", (user.email_hash if user else None) or user_token, drop_empty({
-            "tool": name, "count": len(recent) + 1, "limit": limit, "client": client,
-            "ai_client": client, "window_s": int(LOOP_WINDOW)}))
+        person = (user.email_hash if user else None) or user_token
+        if event_budget.first_this_hour("tool_loop_blocked", person, name):
+            analytics.capture("tool_loop_blocked", person, drop_empty({
+                "tool": name, "count": len(recent) + 1, "limit": limit, "client": client,
+                "ai_client": client, "window_s": int(LOOP_WINDOW)}))
         raise hooks.Paused(_loop_note(name, len(recent) + 1, limit, ranged))
     recent.append(now)
     _SAME_TOOL[key] = recent
@@ -1337,9 +1339,11 @@ def _within_burst_guard(user_token: str, name: str, user: store.User | None = No
     recent = [t for t in _BURSTS.get(key, ()) if now - t < BURST_WINDOW]
     if len(recent) >= limit:
         _BURSTS[key] = recent
-        analytics.capture("tool_burst_blocked", (user.email_hash if user else None) or user_token, drop_empty({
-            "tool": name, "count": len(recent) + 1, "limit": limit, "client": client,
-            "ai_client": client, "window_s": int(BURST_WINDOW)}))
+        person = (user.email_hash if user else None) or user_token
+        if event_budget.first_this_hour("tool_burst_blocked", person, name):
+            analytics.capture("tool_burst_blocked", person, drop_empty({
+                "tool": name, "count": len(recent) + 1, "limit": limit, "client": client,
+                "ai_client": client, "window_s": int(BURST_WINDOW)}))
         raise hooks.Paused(_burst_note(name, len(recent) + 1))
     recent.append(now)
     _BURSTS[key] = recent
@@ -1383,9 +1387,11 @@ def _within_day_budget(user_token: str, name: str, user: store.User | None = Non
     used = sum(c for _, c in recent)
     if recent and used + cost > DAY_BURST_BUDGET:
         _DAY_BURSTS[user_token] = recent
-        analytics.capture("tool_burst_blocked", (user.email_hash if user else None) or user_token, drop_empty({
-            "tool": name, "count": len(recent) + 1, "days": used + cost, "limit": DAY_BURST_BUDGET,
-            "client": client, "ai_client": client, "window_s": int(BURST_WINDOW)}))
+        person = (user.email_hash if user else None) or user_token
+        if event_budget.first_this_hour("tool_burst_blocked", person, name):
+            analytics.capture("tool_burst_blocked", person, drop_empty({
+                "tool": name, "count": len(recent) + 1, "days": used + cost, "limit": DAY_BURST_BUDGET,
+                "client": client, "ai_client": client, "window_s": int(BURST_WINDOW)}))
         raise hooks.Paused(_day_burst_note(name, used + cost))
     recent.append((now, cost))
     _DAY_BURSTS[user_token] = recent
@@ -1490,6 +1496,13 @@ def _send_timings(hour: str) -> None:
 _UNEXPECTED = re.compile(r"Garmin request failed \((\w+)[:)]")
 
 
+drain.state.flush_hooks.append(event_budget.flush)
+# The cards, by the name each gives itself when it opens (ui/*.html).
+CARD_NAMES = {"plan", "plan2", "run", "session"}
+# Tools that change something: each call is a tool_called of its own (event_budget.py).
+CHANGES = server_mod.WRITES | server_mod.CREW_WRITES | server_mod.NOTE_WRITES
+
+
 def _with_card_check(name: str, result: Any, user: store.User) -> Any:
     """A card's answer with the link it reports back to, and the sending counted.
 
@@ -1506,7 +1519,10 @@ def _with_card_check(name: str, result: Any, user: store.User) -> Any:
     if not isinstance(result, dict) or "error" in result:
         return result
     view = secrets.token_urlsafe(6)
-    analytics.capture("card_sent", user.email_hash, {"tool": name, "view": view, "account": user.email_masked})
+    if event_budget.full():
+        analytics.capture("card_sent", user.email_hash, {"tool": name, "view": view, "account": user.email_masked})
+    else:
+        event_budget.count("card_sent", tool=name)
     return {**result, "_card": card_seen_url(base, user.email_hash, view)}
 
 
@@ -1538,9 +1554,12 @@ def _plan_card_event(name: str, result: Any, person: str, user: store.User) -> N
     # get_plan with nothing scheduled answers with the training log, which is not a plan asked for.
     if name == "get_plan" and not returned:
         return
+    plan_type = plan_type_of(result) if returned else None
+    if not event_budget.full():
+        event_budget.count("plan_card_returned", tool=name, returned=returned, plan_type=plan_type)
+        return
     analytics.capture("plan_card_returned", person, drop_empty({
-        "returned": returned, "tool": name, "plan_type": plan_type_of(result) if returned else None,
-        "account": user.email_masked}))
+        "returned": returned, "tool": name, "plan_type": plan_type, "account": user.email_masked}))
 
 
 def app_links_in(result: Any) -> list[str]:
@@ -1559,6 +1578,10 @@ def app_links_in(result: Any) -> list[str]:
 
 def _app_link_event(name: str, result: Any, person: str, user: store.User) -> None:
     for screen in dict.fromkeys(app_links_in(result)):
+        if not event_budget.full():
+            # Who was given a link is app_link_issued (server.link_issued), one for each link made.
+            event_budget.count("app_link_shown", tool=name, screen=screen, ai_client=analytics.ai_client(server_mod.ai_client()))
+            continue
         analytics.capture("app_link_shown", person, {"tool": name, "screen": screen, "account": user.email_masked,
                                                      "ai_client": server_mod.ai_client()})
 
@@ -2036,8 +2059,9 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
             if called:
                 # Whether the answer carried the app's line: a flag, never the link or its words.
                 line = isinstance(answer, dict) and bool(answer.get("app_line"))
-                analytics.capture("tool_called", person, {
-                    **called, **({"app_line": True, "app_line_variant": app_line_variant(name)} if line else {})})
+                if event_budget.one_by_one(name, called.get("ok") is not False, called.get("seconds"), CHANGES):
+                    analytics.capture("tool_called", person, {
+                        **called, **({"app_line": True, "app_line_variant": app_line_variant(name)} if line else {})})
 
     def _after(name: str, result: Any, called: dict[str, Any]) -> Any:
         if name == "get_plan" and user_token in _PLAN_CALLS and not _card_refresh():
@@ -2090,7 +2114,8 @@ def _after_tool_for(user_token: str, user: store.User, alone: bool = False, clie
             analytics.capture(
                 "tool_used",
                 user.email_hash or user_token,
-                {"tool": name, "account": user.email_masked, **timing,
+                # What tool_called says of the call too (Jan 1): an ordinary read is no longer one of its own.
+                {**({} if event_budget.full() else called), "tool": name, "account": user.email_masked, **timing,
                  },
             )
         _plan_card_event(name, result, user.email_hash or user_token, user)
@@ -2726,6 +2751,8 @@ def weekly_email_once(today: date | None = None, send: Callable[..., None] | Non
         told.add(fingerprint)
         if fingerprint not in fresh:
             continue
+        if not event_budget.full():
+            continue  # weekly_email_held says how many, in one event
         analytics.capture("weekly_email_skipped", fingerprint, {
             "reason": "daily_cap", "week": monday, "day": today.isoformat(),
             "priority": "new" if rank[0] == 0 else "active",
@@ -5958,6 +5985,9 @@ def _note_view_read(name: str, version: str | None) -> None:
     """A chat app fetching a card's view: when, which, and whether it asked by
     an older address (a chat holding an earlier tool list). For no one: set
     beside card_sent and card_opened, it shows how long an app takes to ask."""
+    if not event_budget.full():
+        event_budget.count("card_view_read", card=name, older_address=True if version else None)
+        return
     analytics.capture("card_view_read", None, drop_empty({"card": name, "older_address": True if version else None}))
 
 
@@ -5982,6 +6012,11 @@ async def card_opened(request: Request) -> Response:
     if stage not in ("opened", "waiting"):
         return Response(status_code=204)
     ms = said.get("ms")
+    if stage == "opened" and not event_budget.full():
+        # What a card says it is comes from the browser: one of ours, or "other".
+        card = _clip(said.get("card"), 20)
+        event_budget.count("card_opened", card=card if card in CARD_NAMES else "other")
+        return Response(status_code=204)
     analytics.capture("card_opened" if stage == "opened" else "card_waiting", None, drop_empty({
         "card": _clip(said.get("card"), 20),
         "seconds": round(ms / 1000, 1) if isinstance(ms, (int, float)) else None,
@@ -7105,6 +7140,16 @@ def connect_client(user_agent: str) -> str:
     return re.sub(r"[^a-z0-9._-]", "", low.split("/", 1)[0].split(" ", 1)[0])[:30] or "other"
 
 
+# The programs that connect most, by the name connect_client gives them. Anything else is "other" in an
+# hourly count, which would otherwise have a row for every name a crawler makes up.
+_CLIENTS_COUNTED = {"ChatGPT", "Claude", "browser", "none", "python-httpx", "openauth", "codex-mcp-client", "google", "undici",
+                    "grok", "python", "node", "glama", "muse", "antigravity-client", "perplexity-mcp"}
+
+
+def _known_client(client: str) -> str:
+    return client if client in _CLIENTS_COUNTED else "other"
+
+
 # The calling app's User-Agent for the request being answered (Dec 1), read in the middleware.
 _REQUEST_AGENT: ContextVar[str] = ContextVar("daash_request_agent", default="")
 
@@ -7168,6 +7213,10 @@ class ConnectSteps:
             return
         from urllib.parse import parse_qs
 
+        if event_budget.routine_step(step, status):
+            event_budget.count("connect_step", step=step, status=status,
+                               client=_known_client(connect_client(headers.get(b"user-agent", b"").decode("latin-1"))))
+            return
         props: dict[str, Any] = {
             "step": step, "status": status, "method": scope.get("method", ""),
             "client": connect_client(headers.get(b"user-agent", b"").decode("latin-1")),

@@ -22,6 +22,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+# Every event one by one, to check what each says; which go as a count is event_budget_test.py.
+os.environ["GARMIN_MCP_EVENTS"] = "full"
 
 SCRATCH = Path(os.environ.get("TMPDIR", "/tmp")) / "garmin-hosted-test"
 SCRATCH.mkdir(parents=True, exist_ok=True)
