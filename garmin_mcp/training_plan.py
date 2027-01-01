@@ -246,7 +246,7 @@ def km_from_name(name: str | None) -> float | None:
     text = strip_tag(name or "")
     found = _NAME_KM_RE.search(text)
     if found:
-        km = float(found.group(1)) * (1.609 if found.group(2).lower().startswith("mi") else 1)
+        km = float(found.group(1)) * (1.609344 if found.group(2).lower().startswith("mi") else 1)
         return round(km, 1) if 0 < km <= 100 else None
     low = text.lower()
     if re.search(r"\bhalf\b", low):

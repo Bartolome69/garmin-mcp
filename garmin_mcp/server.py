@@ -1517,7 +1517,7 @@ def _app_tool(view: str, note: str = VIEW_NOTE):
 MILES_NOTE = (
     "The user's Garmin is set to miles: the card shows miles and paces per mile, so say "
     "distances and paces in miles too. A workout's steps (each step's distance and pace) "
-    "are already in miles. Other numbers here are in km; a pace given to a workout may "
+    "are already in miles. Other numbers here are metric (km, metres, cm); a pace given to a workout may "
     "be per mile, as \"8:00/mi\"."
 )
 

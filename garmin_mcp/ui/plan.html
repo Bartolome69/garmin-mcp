@@ -1293,7 +1293,7 @@
       fact("", sum.moving_time || sum.duration || s.actual || null),
       fact("", units(sum.pace_per_km || s.actual_pace) || null),
       fact("bpm" + (hr.max_bpm ? ", " + hr.max_bpm + " max" : ""), hr.average_bpm || s.actual_bpm || null),
-      fact("m climb", sum.elevation_gain_m),
+      fact(MI ? "ft climb" : "m climb", MI && sum.elevation_gain_m != null ? Math.round(sum.elevation_gain_m / 0.3048) : sum.elevation_gain_m),
       fact("spm", sum.avg_cadence_spm),
       fact("aerobic effect", sum.training_effect && sum.training_effect.aerobic),
     ].filter(Boolean));

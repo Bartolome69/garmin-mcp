@@ -854,6 +854,12 @@ def _notable(w: Mapping[str, Any]) -> bool:
                 or (wind is not None and wind >= 20))
 
 
+def _temp(w: Mapping[str, Any], what: str) -> str:
+    """A weather temperature as the runner reads it: F when the account's weather carries F (conditions.py), else C."""
+    c = w[f"{what}_c"]
+    return f"{round(c * 9 / 5 + 32)} F" if _num(w.get("temperature_f")) is not None else f"{c:g} C"
+
+
 class _Block:
     """One review's sections, each a list of lines, so a budget can drop them from the bottom."""
 
@@ -1217,17 +1223,17 @@ class _Block:
             return "Conditions: mild, nothing notable."
         self.parts["conditions"] = True
         if self.brief and w.get("effect"):
-            temp = f"{w['temperature_c']:g} C, " if _num(w.get("temperature_c")) is not None else ""
+            temp = f"{_temp(w, 'temperature')}, " if _num(w.get("temperature_c")) is not None else ""
             return f"Conditions: {temp}{str(w['effect']).rstrip('.').lower()}."
         bits = []
         if _num(w.get("temperature_c")) is not None:
-            bits.append(f"{w['temperature_c']:g} C" + (f", feels {w['feels_like_c']:g}" if _num(w.get("feels_like_c")) is not None else ""))
+            bits.append(_temp(w, "temperature") + (f", feels {_temp(w, 'feels_like')}" if _num(w.get("feels_like_c")) is not None else ""))
         if _num(w.get("dew_point_c")) is not None:
-            bits.append(f"dew point {w['dew_point_c']:g}")
+            bits.append(f"dew point {_temp(w, 'dew_point')}")
         if _num(w.get("humidity_pct")) is not None:
             bits.append(f"humidity {w['humidity_pct']:g}%")
         if _num(w.get("wind_kmh")) is not None:
-            bits.append(f"wind {w['wind_kmh']:g} km/h")
+            bits.append(f"wind {w['wind_mph']:g} mph" if _num(w.get("wind_mph")) is not None else f"wind {w['wind_kmh']:g} km/h")
         line = "Conditions: " + ", ".join(bits) + "."
         if w.get("effect"):
             line += f" Daash's note on them: {str(w['effect']).rstrip('.').lower()}."

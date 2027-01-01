@@ -2783,7 +2783,7 @@ async def main() -> int:
             weather = hilly.get("weather") or {}
             check("weather comes in Celsius from Garmin's Fahrenheit",
                   weather.get("temperature_c") == 23.9 and weather.get("dew_point_c") == 17.2, str(weather))
-            check("a metric account's wind is already km/h", weather.get("wind_kmh") == 10 and "wind_mph" not in weather,
+            check("a metric account's wind is put in km/h from Garmin's mph", weather.get("wind_kmh") == 16 and "wind_mph" not in weather,
                   str(weather))
             check("weather says what it did to the run", "humid" in (weather.get("effect") or ""), str(weather))
             check("the shoes worn are named", hilly.get("shoes") == "Pegasus", str(hilly.get("shoes")))

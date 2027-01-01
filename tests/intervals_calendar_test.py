@@ -236,8 +236,9 @@ def app_checks(who: str) -> None:
         check("the run opens by its Intervals.icu id, with its distance and time (no laps: the whole run)",
               r.get("activity_id") == "i1001" and r.get("km") == 9.2 and not r.get("error"), json.dumps(r)[:400])
         laps = as_account(who, lambda: server._call(lambda c: c.get_activity_splits("i1002")))
-        check("a run with intervals: one lap each, Garmin-shaped",
-              len(laps.get("lapDTOs") or []) == 3 and all("distance" in l for l in laps["lapDTOs"]), json.dumps(laps)[:300])
+        check("a run with intervals: one lap each, Garmin-shaped, cadence in steps a minute",
+              len(laps.get("lapDTOs") or []) == 3 and all("distance" in l for l in laps["lapDTOs"])
+              and laps["lapDTOs"][1].get("averageRunCadence") == 181, json.dumps(laps)[:300])
         native_checks(who, today)
         check("activity ids: Garmin's numbers stay numbers, Intervals.icu's stay text",
               app.activity_key("123") == 123 and app.activity_key("i1001") == "i1001")
