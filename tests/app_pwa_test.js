@@ -76,6 +76,7 @@ async function open(browser, hash, o = {}) {
       }
       return r.fulfill({ json: { error: "not in this test" } });
     }
+    if (u.pathname === "/open-app") return r.fulfill({ body: fs.readFileSync(path.join(DIR, "open.html")), contentType: "text/html" });
     const fp = path.join(DIR, u.pathname.replace(/^\/app\/?/, "") || "index.html");
     if (fs.existsSync(fp) && fs.statSync(fp).isFile()) return r.fulfill({ body: fs.readFileSync(fp), contentType: TYPES[path.extname(fp)] || "application/octet-stream" });
     return r.fulfill({ status: 404, body: "" });
@@ -264,6 +265,46 @@ async function planTwice(p) {
       ["not from a link", "/plan", {}], ["in the home-screen app", "/plan?source=chat", { standalone: true }]]) {
       p = await open(browser, hash, { ua: IPHONE, opens: 3, installed: true, ...o });
       check(`${why}: no hint`, !(await p.page.$("#home-hint")));
+      await p.ctx.close();
+    }
+
+    console.log("\na chat's link opened in a Chrome tab on Android by someone who has the app (Jan 1)");
+    const PIXEL = ANDROID.replace("Chrome/131", "Chrome/160");
+    p = await open(browser, "/plan?source=chat", { ua: PIXEL, opens: 3, scale: 2, installed: true });
+    await p.page.waitForTimeout(600);
+    const bar = await p.page.textContent("#home-hint").catch(() => "");
+    check("Open in app and Not now, and no pairing code", bar.includes("You have the Daash app on this phone.") && bar.includes("Open in app")
+      && bar.includes("Not now") && !bar.includes("pairing"), bar);
+    check("counted as shown", named(p, "open_in_app_shown").length === 1);
+    await p.page.screenshot({ path: path.join(SHOTS, "pwa-open-in-app.png") });
+    await go(p, "#/today", 600);
+    await p.page.evaluate(() => document.getElementById("open-app").addEventListener("click", (e) => { window.__to = e.currentTarget.getAttribute("href"); e.preventDefault(); }));
+    await p.page.click("#open-app");
+    check("the tap goes outside /app/, carrying the screen they're on now", (await p.page.evaluate(() => window.__to)) === "/open-app#/today"
+      && named(p, "open_in_app_tapped").length === 1, await p.page.evaluate(() => window.__to));
+    await p.page.goto("http://localhost/open-app#/plan");
+    await p.page.waitForTimeout(1500);
+    check("where Chrome doesn't hand it over, the browser still lands on the screen", p.page.url() === "http://localhost/app/#/plan", p.page.url());
+    const missed = await p.page.textContent("#home-hint").catch(() => "");
+    check("and it says where the icon is, with no button that just failed", missed.includes("Open the Daash icon there.") && !missed.includes("Open in app")
+      && named(p, "open_in_app_missed").length === 1, missed);
+    await p.page.goto("http://localhost/open-app#//evil.example/<b>");
+    await p.page.waitForTimeout(900);
+    check("anything but a screen of the app opens Today", p.page.url() === "http://localhost/app/#/today", p.page.url());
+    check("no page threw an error", p.errors.length === 0, p.errors.join("; "));
+    await p.ctx.close();
+    p = await open(browser, "/plan?source=chat", { ua: PIXEL, opens: 3, installed: true });
+    await p.page.click("#home-hint button");
+    check("Not now closes it and keeps it quiet for two weeks", !(await p.page.$("#home-hint"))
+      && Number(await p.page.evaluate(() => localStorage.getItem("daash.open_app.later"))) > 0);
+    await p.ctx.close();
+    for (const [why, ua, o, want] of [["an older Chrome", ANDROID, {}, "Open the Daash icon there."],
+      ["Not now a day ago", PIXEL, { stored: { "daash.open_app.later": String(Date.now() - 86400000) } }, ""],
+      ["Not now three weeks ago", PIXEL, { stored: { "daash.open_app.later": String(Date.now() - 21 * 86400000) } }, "Open in app"],
+      ["the app isn't installed", PIXEL, { installed: false }, ""], ["already in the app", PIXEL, { standalone: true }, ""]]) {
+      p = await open(browser, "/plan?source=chat", { ua, opens: 3, installed: true, ...o });
+      const t = await p.page.textContent("#home-hint", { timeout: 500 }).catch(() => "");
+      check(`${why}: ${want || "nothing"}`, want ? t.includes(want) : !t, t);
       await p.ctx.close();
     }
 

@@ -4768,7 +4768,7 @@ async function pwaOpen() {
   pwaKnown();
   if (pushInfo && pushInfo.installed) {
     installAsked = true;  // they have it: nothing to ask
-    if (openedFrom && source !== "push") homeHint();
+    if (openAppMissed || (openedFrom && source !== "push")) homeHint();
   }
   if (!PWA) return;
   document.getElementById("nudge")?.remove();
@@ -4790,14 +4790,40 @@ async function pwaOpen() {
 // Dec 28: a link from a chat or an email opens in the browser, even for someone who uses the
 // home-screen app; on an iPhone the two share no sign-in. The server knows they have it (GET push).
 // Above the screen they opened, which it never holds up, and gone for good once closed.
+// Jan 1: on Android a tap can open the app itself, by way of /open-app (see open.html), from Chrome 159.
+// An app that opens its links in a Chrome tab, as Claude does, can't be made to open ours instead.
 const HOME_HINT = "daash.home_hint";
+const OPEN_APP_LATER = "daash.open_app.later";
+const OPEN_APP_FROM = 159;
+// Set by /open-app, and still there only when the browser opened the app's page after all.
+const openAppMissed = (() => {
+  try {
+    const tried = sessionStorage.getItem("daash.open_app.tried") === "1";
+    sessionStorage.removeItem("daash.open_app.tried");
+    return tried;
+  } catch { return false; }
+})();
+const canOpenApp = () => !openAppMissed && phoneKind() === "android"
+  && Number((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1]) >= OPEN_APP_FROM;
 function homeHint() {
-  if (homeScreen() || !phoneKind() || store.get(HOME_HINT) || document.getElementById("home-hint") || !token.access) return;
+  const tap = canOpenApp();
+  const closed = tap ? quiet(OPEN_APP_LATER) : !openAppMissed && store.get(HOME_HINT);
+  if (homeScreen() || !phoneKind() || closed || document.getElementById("home-hint") || !token.access) return;
+  // Android's home-screen app shares the browser's sign-in, so it needs no pairing code.
+  const said = tap ? "You have the Daash app on this phone."
+    : phoneKind() === "android" ? "Use Daash on your home screen? Open the Daash icon there."
+    : "Use Daash on your home screen? Open the Daash icon there. If it asks you to sign in, get a pairing code here under You → Account → Home screen app.";
   $("screen").insertAdjacentHTML("beforebegin", `<aside class="card pad home-hint" id="home-hint">
-    <span class="meta">Use Daash on your home screen? Open the Daash icon there. If it asks you to sign in, get a pairing code here under You → Account → Home screen app.</span>
-    <button type="button" class="link-plain">Got it</button></aside>`);
+    <span class="meta">${said}</span>
+    ${tap ? `<a class="pill light" id="open-app" href="/open-app">Open in app</a>` : ""}
+    <button type="button" class="link-plain">${tap ? "Not now" : "Got it"}</button></aside>`);
+  if (tap) {
+    track("open_in_app_shown");
+    // The screen they're on by now, not the one the link opened.
+    $("open-app").onclick = (e) => { e.currentTarget.href = `/open-app${location.hash}`; track("open_in_app_tapped"); };
+  } else if (openAppMissed) track("open_in_app_missed");
   document.querySelector("#home-hint button").onclick = () => {
-    store.set(HOME_HINT, "1");
+    store.set(tap ? OPEN_APP_LATER : HOME_HINT, tap ? String(Date.now()) : "1");
     document.getElementById("home-hint").remove();
   };
 }

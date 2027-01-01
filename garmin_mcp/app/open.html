@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Daash</title>
+<link rel="icon" href="/app/icons/favicon.svg" type="image/svg+xml">
+<!-- Jan 1: served at /open-app, for the "Open in app" button (homeHint in app.js).
+     Chrome on Android (159 and later) opens the installed web app when a tap leads from a page
+     outside the app's scope (/app/) to one inside it. A link from /app/ to /app/ never does, and
+     neither does another app's own link into a Chrome tab. So the button comes through here. -->
+<style>
+  :root { color-scheme: dark light; --ground: #161614; --ink: #F5F4F0; --muted: #A5A39B; --line: #4A4945; }
+  @media (prefers-color-scheme: light) { :root { --ground: #F5F4F0; --ink: #161614; --muted: #66645D; --line: #C9C7BF; } }
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; box-sizing: border-box;
+    background: var(--ground); color: var(--ink); font: 16px/1.45 system-ui, sans-serif; text-align: center; }
+  p { margin: 0; color: var(--muted); }
+  button { height: 48px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; }
+</style>
+</head>
+<body>
+<p id="said" role="status">Opening Daash…</p>
+<button type="button" id="back" hidden>Carry on in the browser</button>
+<script>
+  (function () {
+    // Only ever a screen of the app: what follows # and nothing else of the address.
+    var hash = /^#\/\w[\w\/?=&%.-]*$/.test(location.hash) ? location.hash : "#/today";
+    var TRIED = "daash.open_app.tried";
+    var note = function (on) { try { on ? sessionStorage.setItem(TRIED, "1") : sessionStorage.removeItem(TRIED); } catch (e) { /* storage blocked */ } };
+    // Read by the app if it's the browser that opens it after all, so it says where the icon is instead.
+    note(true);
+    // Still here after a few seconds: the installed app took the link, and this page stayed behind it.
+    setTimeout(function () {
+      note(false);
+      document.getElementById("said").textContent = "Daash is open in the app.";
+      document.getElementById("back").hidden = history.length < 2;
+    }, 4000);
+    // Back, never a link: a tap from here into /app/ would open the installed app again.
+    document.getElementById("back").onclick = function () { note(false); history.back(); };
+    location.replace("/app/" + hash);
+  })();
+</script>
+</body>
+</html>

@@ -1044,6 +1044,8 @@ html, body { overscroll-behavior-y: contain; }
 .home-hint { margin: calc(12px + env(safe-area-inset-top)) 16px -8px; display: flex; align-items: center; gap: 14px; }
 .home-hint .meta { font-size: 13px; line-height: 1.45; }
 .home-hint .link-plain { flex: 0 0 auto; font-size: 13px; font-weight: 600; color: var(--ink); }
+.home-hint .meta { flex: 1; }
+.home-hint .pill { flex: 0 0 auto; text-decoration: none; }
 .push-landing { font-size: 13px; text-align: center; padding: 18px 8px 6px; }
 .push-landing .link-plain { font-size: 13px; }
 
