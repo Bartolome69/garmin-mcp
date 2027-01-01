@@ -94,9 +94,12 @@ def sources():
     print("\nfigures whose source sends another unit")
     raw = {"temp": 75, "apparentTemp": 77, "dewPoint": 63, "windSpeed": 13, "windGust": 20}
     metric, us = conditions.shape_weather(raw, "metric"), conditions.shape_weather(raw, "statute_us")
-    check("wind is mph from Garmin whatever the account's units",
-          metric["wind_kmh"] == us["wind_kmh"] == 21 and metric["gusts_kmh"] == 32 and us["wind_mph"] == 13
+    check("wind is knots from Garmin whatever the account's units",
+          metric["wind_kmh"] == us["wind_kmh"] == 24 and metric["gusts_kmh"] == 37 and us["wind_mph"] == 15
           and "wind_mph" not in metric, (metric, us))
+
+    check("a wind of 7 is the 13 km/h Garmin Connect shows",
+          conditions.shape_weather({"temp": 43, "windSpeed": 7}, "metric")["wind_kmh"] == 13)
 
     def line(weather):
         block = object.__new__(_Block)
@@ -104,8 +107,8 @@ def sources():
         return block.conditions_line()
 
     check("Coach gives the weather in the runner's units",
-          "23.9 C, feels 25 C, dew point 17.2 C" in line(metric) and "wind 21 km/h" in line(metric)
-          and "75 F, feels 77 F, dew point 63 F" in line(us) and "wind 13 mph" in line(us), (line(metric), line(us)))
+          "23.9 C, feels 25 C, dew point 17.2 C" in line(metric) and "wind 24 km/h" in line(metric)
+          and "75 F, feels 77 F, dew point 63 F" in line(us) and "wind 15 mph" in line(us), (line(metric), line(us)))
 
     lap = {"distance": 1000, "moving_time": 250, "average_speed": 4.0, "average_cadence": 90.5}
     check("Intervals.icu's one-leg cadence is steps a minute on a run, and rpm on a ride",

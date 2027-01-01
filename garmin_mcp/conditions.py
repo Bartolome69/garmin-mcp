@@ -1,11 +1,11 @@
 """The weather a run was done in, as Garmin recorded it from the nearest station.
 
-Garmin's weather endpoint gives temperatures in Fahrenheit and wind in mph
+Garmin's weather endpoint gives temperatures in Fahrenheit and wind in knots
 whatever the account's units, with nothing in the payload to say so. The wind
-was taken as km/h for metric accounts until Jan 1: Garmin's own "feels like",
-on cold runs from a metric account, is the wind chill of the figure read as
-mph, not as km/h or knots. Both are put into Celsius and km/h here, with
-Fahrenheit and mph alongside for accounts that read them.
+was taken as km/h for metric accounts and mph for statute ones until Jan 1:
+on a metric account Garmin Connect shows a wind of 7 as 13 km/h, which is 7
+knots. A statute account hasn't been compared. Both are put into Celsius and
+km/h here, with Fahrenheit and mph alongside for accounts that read them.
 """
 
 from __future__ import annotations
@@ -14,7 +14,8 @@ from typing import Any, Mapping
 
 from .formatting import drop_empty, rounded
 
-MPH_TO_KMH = 1.609344
+KNOT_TO_KMH = 1.852
+KNOT_TO_MPH = KNOT_TO_KMH / 1.609344
 
 
 def _celsius(f: Any) -> float | None:
@@ -44,8 +45,8 @@ def shape_weather(raw: Any, unit_system: str | None) -> dict[str, Any] | None:
     temp_c, feels_c, dew_c = _celsius(raw.get("temp")), _celsius(raw.get("apparentTemp")), _celsius(raw.get("dewPoint"))
     wind = raw.get("windSpeed")
     gust = raw.get("windGust")
-    wind_kmh = round(float(wind) * MPH_TO_KMH) if isinstance(wind, (int, float)) else None
-    gust_kmh = round(float(gust) * MPH_TO_KMH) if isinstance(gust, (int, float)) else None
+    wind_kmh = round(float(wind) * KNOT_TO_KMH) if isinstance(wind, (int, float)) else None
+    gust_kmh = round(float(gust) * KNOT_TO_KMH) if isinstance(gust, (int, float)) else None
 
     return drop_empty({
         "conditions": ((raw.get("weatherTypeDTO") or {}).get("desc")),
@@ -56,7 +57,7 @@ def shape_weather(raw: Any, unit_system: str | None) -> dict[str, Any] | None:
         "feels_like_f": rounded(raw.get("apparentTemp"), 0) if us else None,
         "humidity_pct": rounded(raw.get("relativeHumidity"), 0),
         "wind_kmh": wind_kmh,
-        "wind_mph": rounded(wind, 0) if statute else None,
+        "wind_mph": round(float(wind) * KNOT_TO_MPH) if statute and isinstance(wind, (int, float)) else None,
         "gusts_kmh": gust_kmh,
         "wind_from": (raw.get("windDirectionCompassPoint") or "").upper() or None,
         "station": ((raw.get("weatherStationDTO") or {}).get("name")),

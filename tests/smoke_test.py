@@ -252,10 +252,10 @@ def check_conditions(check) -> None:
     us = conditions.shape_weather({"temp": 50, "apparentTemp": 48, "dewPoint": 40, "windSpeed": 20}, "statute_us")
     check("a US account gets Fahrenheit and mph beside Celsius and km/h",
           us.get("temperature_c") == 10.0 and us.get("temperature_f") == 50
-          and us.get("wind_mph") == 20 and us.get("wind_kmh") == 32, str(us))
+          and us.get("wind_mph") == 23 and us.get("wind_kmh") == 37, str(us))
     uk = conditions.shape_weather({"temp": 50, "windSpeed": 20}, "statute_uk")
     check("a UK account's wind is mph, its temperature Celsius only",
-          uk.get("wind_kmh") == 32 and "temperature_f" not in uk, str(uk))
+          uk.get("wind_kmh") == 37 and "temperature_f" not in uk, str(uk))
     check("mild still weather says nothing", conditions.effect(12, 6, 8) is None)
     check("no weather is no block", conditions.shape_weather({}, "metric") is None)
 
@@ -2783,7 +2783,7 @@ async def main() -> int:
             weather = hilly.get("weather") or {}
             check("weather comes in Celsius from Garmin's Fahrenheit",
                   weather.get("temperature_c") == 23.9 and weather.get("dew_point_c") == 17.2, str(weather))
-            check("a metric account's wind is put in km/h from Garmin's mph", weather.get("wind_kmh") == 16 and "wind_mph" not in weather,
+            check("a metric account's wind is put in km/h from Garmin's knots", weather.get("wind_kmh") == 19 and "wind_mph" not in weather,
                   str(weather))
             check("weather says what it did to the run", "humid" in (weather.get("effect") or ""), str(weather))
             check("the shoes worn are named", hilly.get("shoes") == "Pegasus", str(hilly.get("shoes")))
