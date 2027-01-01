@@ -100,7 +100,21 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     check("Quality is reps, by kind, and says where they come from", (await text(page, "#pg-fitness")).includes("Threshold reps got") && await page.evaluate(() => document.activeElement.dataset.key) === "quality", await text(page, "#pg-fitness"));
     await page.click('#pg-fitness [data-pg="more"]');
     check("open, it says which sessions are there", (await text(page, "#pg-more-fitness")).includes("Your latest sessions are here, and older ones you have opened"));
+    check("Quality says its dots can be tapped", (await text(page, "#pg-quality-read")) === "Tap a dot to see that session");
+    const tapOn = async (name, at) => { const c = page.locator(`#pg-fitness .pg-chart[data-chart="${name}"]`), b = await c.boundingBox(); await c.click({ position: { x: at(b.width), y: 60 } }); };
+    await tapOn("quality", (w) => w - 4);
+    check("a tapped dot says its day, pace and heart rate", /^\d+ Dec · \d:\d\d \/km at \d+ bpm$/.test(await text(page, "#pg-quality-read")) && await page.locator("#pg-fitness .pg-picked-dot").count() === 1, await text(page, "#pg-quality-read"));
+    if (SHOTS) await page.locator("#pg-fitness").screenshot({ path: path.join(SHOTS, "quality-tapped.png") });
+    await tapOn("quality", (w) => w - 4);
+    check("and tapped again clears it", (await text(page, "#pg-quality-read")).startsWith("Tap a dot"));
     await page.click('#pg-fitness [data-key="long"]');
+    const longWords = () => page.locator('#pg-fitness .pg-chart[data-chart="long"] text').allTextContents();
+    check("Long runs names both axes", (await longWords()).includes("Longest run each week, km") && (await longWords()).includes("Week of your plan"), await longWords());
+    await tapOn("long", (w) => 24 + (w - 24) * 1.5 / 12);
+    check("a tapped long run bar says its week and km, run of planned", /^Week 2, 30 Nov · 13\.9 km run of 13 planned$/.test(await text(page, "#pg-long-read")) && await page.textContent("#pg-fitness .pg-picked") === "13.9", await text(page, "#pg-long-read"));
+    await tapOn("long", (w) => w - 4);
+    check("the race week is a bar of its own, not a gap", /^Week 12, 8 Feb · Half marathon, 21\.1 km$/.test(await text(page, "#pg-long-read")) && await page.locator("#pg-fitness .pg-plan.race").count() === 1, await text(page, "#pg-long-read"));
+    if (SHOTS) await page.locator("#pg-fitness").screenshot({ path: path.join(SHOTS, "long-tapped.png") });
     check("Long runs: the plan's weeks, and the drift on steady ones", /Long runs are on plan: 14 km so far/.test(await text(page, "#pg-fitness")) && (await text(page, "#pg-drift")).startsWith("Cardiac drift: +4 bpm"), await text(page, "#pg-fitness"));
     // Clicked through the locator, which brings the chart into view first: the Fitness card below it was just in use.
     const bars = page.locator('.pg-chart[data-chart="volume"]');

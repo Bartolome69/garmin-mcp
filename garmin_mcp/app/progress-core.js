@@ -918,7 +918,7 @@ function distanceWords(km) {
 
 // -- mobile/src/features/progress/model.ts
 "features/progress/model"(exports) {
-exports.addWeeks = exports.weekStartLabel = exports.recordWhen = exports.RECORDS_TITLE = exports.volumeKey = exports.LOAD_NOTE = exports.volumeNote = exports.CONSISTENCY = exports.RAMP = exports.VOLUME_WEEKS = exports.peakKmWords = exports.lastWeekLabel = exports.DRIFT_NOTE = exports.QUALITY_NOTE = exports.EASY_SHARE_TARGET = exports.fitnessTabs = exports.FITNESS_TABS = exports.plausibleFinish = exports.comingSpoken = exports.COMING_NOTE = exports.COMING_TITLE = exports.paceText = exports.km1 = exports.monthOf = exports.NOT_ENOUGH = exports.PROBLEMS = exports.EMPTY_WORDS = exports.raceKmOf = exports.distanceWords = void 0;
+exports.addWeeks = exports.weekStartLabel = exports.recordWhen = exports.RECORDS_TITLE = exports.volumeKey = exports.LOAD_NOTE = exports.volumeNote = exports.CONSISTENCY = exports.RAMP = exports.VOLUME_WEEKS = exports.peakKmWords = exports.repPointText = exports.longKey = exports.longAxes = exports.lastWeekLabel = exports.DRIFT_NOTE = exports.QUALITY_NOTE = exports.EASY_SHARE_TARGET = exports.fitnessTabs = exports.FITNESS_TABS = exports.plausibleFinish = exports.comingSpoken = exports.COMING_NOTE = exports.COMING_TITLE = exports.paceText = exports.km1 = exports.monthOf = exports.NOT_ENOUGH = exports.PROBLEMS = exports.EMPTY_WORDS = exports.raceKmOf = exports.distanceWords = void 0;
 exports.buildProgress = buildProgress;
 exports.askAgainIn = askAgainIn;
 exports.sectionsSeen = sectionsSeen;
@@ -933,6 +933,9 @@ exports.paceGrid = paceGrid;
 exports.hrGrid = hrGrid;
 exports.alongDates = alongDates;
 exports.longTicks = longTicks;
+exports.longBar = longBar;
+exports.longWeekText = longWeekText;
+exports.nearestPoint = nearestPoint;
 exports.longHeadline = longHeadline;
 exports.longSpoken = longSpoken;
 exports.driftLine = driftLine;
@@ -1343,6 +1346,39 @@ function longTicks(l) {
         return l.weeks.filter((w, i) => w.start && i % 4 === 0).map((w) => ({ n: w.n, label: (0, format_1.shortDate)(w.start) }));
     return l.weeks.filter((w) => w.n === 1 || w.n % 5 === 0 || (w.n === last && last % 5 > 1)).map((w) => ({ n: w.n, label: String(w.n) }));
 }
+/** A week of the long runs chart: how long its bar is and what it stands for. Null when nothing was run or is planned. */
+function longBar(w) {
+    const race = !!w.race && w.plannedKm == null; // a week with a long run planned too is that long run's
+    const km = w.km ?? w.plannedKm ?? w.race?.km ?? null;
+    return km == null ? null : { km, run: w.km != null, race };
+}
+const shortUnit = () => ((0, units_1.unitWord)() === 'km' ? 'km' : 'mi');
+/** What the long runs chart's two axes are, written on it. */
+const longAxes = (l) => ({ y: `Longest run each week, ${shortUnit()}`, x: l.byDate ? 'Week starting' : 'Week of your plan' });
+exports.longAxes = longAxes;
+/** A week of it, to remember which one was tapped. */
+const longKey = (w) => w.start ?? String(w.n);
+exports.longKey = longKey;
+/** The tapped bar's readout: "Week 5, 30 Nov · 21.3 km run of 22 planned", "Week 10, 4 Jan · 22 km planned", "Week 20, 15 Mar · City Half, 21.1 km". */
+function longWeekText(l, w) {
+    const u = (n) => (0, exports.km1)((0, units_1.distance)(n));
+    const when = l.byDate && w.start ? `Week of ${(0, format_1.shortDate)(w.start)}` : `Week ${w.n}${w.start ? `, ${(0, format_1.shortDate)(w.start)}` : ''}`;
+    const bar = longBar(w);
+    if (!bar)
+        return `${when} · ${w.race ? w.race.title ?? 'Race' : 'no long run'}`;
+    // Kept to one line on a phone, so the chart under it stays put: a race to come is named, not also called planned.
+    const km = `${u(bar.km)} ${shortUnit()}`;
+    if (bar.race)
+        return `${when} · ${w.race.title ?? 'Race'}, ${km}${bar.run ? ' run' : ''}`;
+    return `${when} · ${km} ${bar.run ? 'run' : 'planned'}${bar.run && w.plannedKm != null ? ` of ${u(w.plannedKm)} planned` : ''}`;
+}
+/** The tapped session's readout: "24 Dec · 4:05 /km at 162 bpm". */
+const repPointText = (p) => `${(0, format_1.shortDate)(p.date)} · ${(0, format_1.mmss)((0, units_1.paceSeconds)(p.paceSeconds))} ${(0, units_1.paceUnit)()} at ${p.hr} bpm`;
+exports.repPointText = repPointText;
+/** The point nearest a tap, both 0 to 1 along the chart (alongDates). */
+function nearestPoint(along, at) {
+    return along.reduce((best, x, i) => (Math.abs(x - at) < Math.abs(along[best] - at) ? i : best), 0);
+}
 const range = (a, b, unit = '') => (a === b ? `${a}${unit}` : `${a} to ${b}${unit}`);
 /** The peak long run's distance in words: "30 to 33 km", or "33 km". */
 const peakKmWords = (p) => range(p.low, p.high, ' km');
@@ -1361,7 +1397,8 @@ function longHeadline(l) {
 }
 function longSpoken(l) {
     const u = (n) => (0, exports.km1)((0, units_1.distance)(n)); // bare figures: in the runner's unit, with the unit said in words
-    const rows = l.weeks.filter((w) => w.km != null || w.plannedKm != null).map((w) => `${l.byDate && w.start ? `week of ${(0, format_1.shortDate)(w.start)}` : `week ${w.n}`} ${w.km != null ? `${u(w.km)} run` : ''}${w.plannedKm != null ? `${w.km != null ? ', ' : ''}${u(w.plannedKm)} planned` : ''}`.trim());
+    const race = (w) => (longBar(w)?.race ? `${w.km != null ? ', ' : ''}race${w.km == null ? `, ${u(w.race.km)} planned` : ''}` : '');
+    const rows = l.weeks.filter((w) => longBar(w)).map((w) => `${l.byDate && w.start ? `week of ${(0, format_1.shortDate)(w.start)}` : `week ${w.n}`} ${w.km != null ? `${u(w.km)} run` : ''}${w.plannedKm != null ? `${w.km != null ? ', ' : ''}${u(w.plannedKm)} planned` : ''}${race(w)}`.trim());
     return `Longest run each week${l.weeks.some((w) => w.plannedKm != null) ? ' against the plan' : ''}: ${rows.join('; ')}.` + (l.peak ? ` Peak ${range(Math.round((0, units_1.distance)(l.peak.low)), Math.round((0, units_1.distance)(l.peak.high)))} ${(0, units_1.unitWord)() === 'km' ? 'kilometres' : 'miles'} in ${l.peak.from === l.peak.to ? 'week' : 'weeks'} ${range(l.peak.from, l.peak.to)}.` : '');
 }
 /** "Cardiac drift: +4 bpm on the last long run, falling from +7." (rows newest first) */
@@ -1870,16 +1907,21 @@ export const labelWidth = use("features/plan/blockModel").labelWidth;
 export const lastMondays = use("features/progress/volume").lastMondays;
 export const lastWeekLabel = use("features/progress/model").lastWeekLabel;
 export const LOAD_NOTE = use("features/progress/model").LOAD_NOTE;
+export const longAxes = use("features/progress/model").longAxes;
+export const longBar = use("features/progress/model").longBar;
 export const longDate = use("domain/format").longDate;
 export const longHeadline = use("features/progress/model").longHeadline;
+export const longKey = use("features/progress/model").longKey;
 export const longShare = use("features/progress/tiles").longShare;
 export const longSpoken = use("features/progress/model").longSpoken;
 export const longTicks = use("features/progress/model").longTicks;
+export const longWeekText = use("features/progress/model").longWeekText;
 export const MILE_M = use("domain/units").MILE_M;
 export const milesText = use("domain/units").milesText;
 export const MIN_RUNS = use("features/progress/tiles").MIN_RUNS;
 export const mmss = use("domain/format").mmss;
 export const monthOf = use("features/progress/model").monthOf;
+export const nearestPoint = use("features/progress/model").nearestPoint;
 export const NOT_ENOUGH = use("features/progress/model").NOT_ENOUGH;
 export const paceGrid = use("features/progress/model").paceGrid;
 export const paceSeconds = use("domain/units").paceSeconds;
@@ -1897,6 +1939,7 @@ export const raceFlags = use("features/plan/blockModel").raceFlags;
 export const RAMP = use("features/progress/model").RAMP;
 export const RECORDS_TITLE = use("features/progress/model").RECORDS_TITLE;
 export const recordWhen = use("features/progress/model").recordWhen;
+export const repPointText = use("features/progress/model").repPointText;
 export const roundHalfUp = use("domain/format").roundHalfUp;
 export const sectionsSeen = use("features/progress/model").sectionsSeen;
 export const setUnits = use("domain/units").setUnits;

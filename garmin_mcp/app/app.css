@@ -1568,13 +1568,13 @@ a.pg-tile-link:hover { background-image: linear-gradient(var(--hover), var(--hov
 .pg-soon .pg-dots > span[aria-hidden] { display: flex; gap: 6px; }
 .pg-record:last-child { padding-bottom: 0; } .pg-record:first-child { padding-top: 0; }
 .pg-chart { width: 100%; min-width: 0; overflow: hidden; }
-.pg-chart[data-chart="volume"] { cursor: pointer; }
+.pg-chart[data-chart="volume"], .pg-chart[data-chart="long"], .pg-chart[data-chart="quality"] { cursor: pointer; }
 .pg-chart svg { display: block; }
 .pg-chart text { font-family: var(--sans); font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
 .pg-chart text.warn { fill: var(--hard); } .pg-chart text.pg-on { fill: var(--ink-2); } .pg-chart text.pg-picked { fill: var(--ink); }
 .pg-rule { stroke: var(--hairline); stroke-width: 1; }
 .pg-done { fill: var(--ink); } .pg-now { fill: var(--red-text); } .pg-band { fill: var(--swatch-1); } .pg-line-fill { fill: var(--hairline); }
-.pg-plan { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.pg-plan { fill: none; stroke: var(--muted); stroke-width: 1.5; } .pg-plan.race { stroke: var(--red-text); }
 .pg-dash { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 3; } .pg-dash.warn { stroke: var(--hard); }
 .pg-ring { fill: none; stroke: var(--ink); stroke-width: 1.5; }
 .pg-path { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
@@ -1582,7 +1582,7 @@ a.pg-tile-link:hover { background-image: linear-gradient(var(--hover), var(--hov
 .pg-base { fill: var(--easy); opacity: 0.2; } .pg-base-line { stroke: var(--easy); stroke-width: 1; stroke-dasharray: 3 3; }
 .legend .pg-k { background: var(--ink); }
 .legend .pg-k.now { background: var(--red-text); } .legend .pg-k.band { background: var(--swatch-1); } .legend .pg-k.dot { border-radius: 999px; }
-.legend .pg-k.plan { background: none; border: 1.5px solid var(--muted); } .legend .pg-k.ring { background: none; border: 1.5px solid var(--ink); border-radius: 999px; }
+.legend .pg-k.plan { background: none; border: 1.5px solid var(--muted); } .legend .pg-k.race { background: none; border: 1.5px solid var(--red-text); } .legend .pg-k.ring { background: none; border: 1.5px solid var(--ink); border-radius: 999px; }
 .legend .pg-k.base { width: 14px; background: var(--easy); opacity: 0.45; }
 /* A very narrow window, or text made much larger: one tile a row. */
 @media (max-width: 319px) { .pg-tiles { grid-template-columns: 1fr; } }

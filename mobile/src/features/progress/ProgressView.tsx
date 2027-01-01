@@ -34,7 +34,7 @@ import { GoalBar } from './GoalBar';
 import { LoadChart, LoadLegend } from './LoadChart';
 import { PlanStrip } from './PlanStrip';
 import {
-  COMING_NOTE, COMING_TITLE, comingSpoken, DRIFT_NOTE, driftLine, easyHeadline, peakKmWords, EMPTY_WORDS, FITNESS_TABS, fitnessTabs, hitWords, LOAD_NOTE, longHeadline, QUALITY_NOTE, qualityHeadline,
+  COMING_NOTE, COMING_TITLE, comingSpoken, DRIFT_NOTE, driftLine, easyHeadline, peakKmWords, longBar, EMPTY_WORDS, FITNESS_TABS, fitnessTabs, hitWords, LOAD_NOTE, longHeadline, QUALITY_NOTE, qualityHeadline,
   RECORDS_TITLE, recordWhen, tileFigures, volumeNote, volumeStats,
   type ComingVM, type EstimateVM, type Fitness, type FitnessTab, type GarminEstimateVM, type LoadVM, type ProgressVM, type RecordRow, type Tile, type TileViz as TileVizVM, type VolumeVM,
 } from './model';
@@ -349,7 +349,7 @@ function FitnessCard({ f, first, open, onTab }: { f: Fitness; first: boolean; op
               {quality.map((q, i) => <Chip key={q.key} label={q.label} on={q.key === k.key} onPress={() => setKind(i)} testID={`quality-kind-${q.key}`} />)}
             </View>
           ) : null}
-          <QualityChart k={k} />
+          <QualityChart key={k.key} k={k} />
           <ChartKey items={[{ shape: 'dot', word: 'Rep pace' }, { shape: 'ring', word: 'Rep heart rate' }]} />
         </>
       ) : null}
@@ -358,7 +358,7 @@ function FitnessCard({ f, first, open, onTab }: { f: Fitness; first: boolean; op
           <Text variant="t20" accessibilityRole="header" numeric>{longHeadline(f.long)}</Text>
           <LongChart l={f.long} />
           {drift ? <Text testID="drift" variant="t15" numeric>{drift}</Text> : null}
-          <ChartKey items={[{ shape: 'done', word: 'Longest run' }, ...(f.long.weeks.some((w) => w.plannedKm != null) ? [{ shape: 'planned' as const, word: 'Planned' }] : []), ...(f.long.peak ? [{ shape: 'band' as const, word: `Peak ${peakKmWords(f.long.peak)}` }] : [])]} />
+          <ChartKey items={[{ shape: 'done', word: 'Longest run' }, ...(f.long.weeks.some((w) => w.plannedKm != null) ? [{ shape: 'planned' as const, word: 'Planned' }] : []), ...(f.long.weeks.some((w) => longBar(w)?.race) ? [{ shape: 'race' as const, word: 'Race' }] : []), ...(f.long.peak ? [{ shape: 'band' as const, word: `Peak ${peakKmWords(f.long.peak)}` }] : [])]} />
         </>
       ) : null}
     </Card>

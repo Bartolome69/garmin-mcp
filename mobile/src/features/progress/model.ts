@@ -7,7 +7,7 @@
 // The web app runs this same file, bundled by scripts/progress-web.js (garmin_mcp/app/progress-core.js):
 // run that after a change here. No React and no Expo in it or in what it imports.
 import { addDays, dayDate, finishTime, mmss, parseDate, shortDate } from '../../domain/format';
-import { distance, isMiles, paceSeconds, unitWord } from '../../domain/units';
+import { distance, isMiles, paceSeconds, paceUnit, unitWord } from '../../domain/units';
 import { daysBetween, mondayOf } from '../../data/today';
 import { stripSegments, type StripSegment } from '../plan/blockModel';
 import { trimWeek, type LoadWeek, type PlanVM } from '../plan/model';
@@ -50,8 +50,8 @@ export type PacePoint = { date: string; paceSeconds: number };
 export type RepPoint = { date: string; paceSeconds: number; hr: number };
 export type EasyFitness = { hr: number; points: PacePoint[]; /** Share of easy-day time in the easy zone this week, 0 to 100. */ easyShare?: number | null };
 export type QualityKind = { key: string; label: string; points: RepPoint[] };
-/** start: the week's Monday, which a server's rows carry and the sample's don't. */
-export type LongWeek = { n: number; start?: string | null; km: number | null; plannedKm: number | null };
+/** start: the week's Monday, which a server's rows carry and the sample's don't. race: the week's race, run or still to come. */
+export type LongWeek = { n: number; start?: string | null; km: number | null; plannedKm: number | null; race?: { title: string | null; km: number | null } | null };
 export type DriftRow = { date: string; km: number; bpm: number };
 /** byDate: these are the last weeks by date, not the plan's weeks (no plan running, or one that has only begun). */
 export type LongFitness = { weeks: LongWeek[]; byDate?: boolean; peak?: { low: number; high: number; from: number; to: number } | null; drift?: DriftRow[] | null };
@@ -594,6 +594,39 @@ export function longTicks(l: LongFitness): { n: number; label: string }[] {
   return l.weeks.filter((w) => w.n === 1 || w.n % 5 === 0 || (w.n === last && last % 5 > 1)).map((w) => ({ n: w.n, label: String(w.n) }));
 }
 
+/** A week of the long runs chart: how long its bar is and what it stands for. Null when nothing was run or is planned. */
+export function longBar(w: LongWeek): { km: number; run: boolean; race: boolean } | null {
+  const race = !!w.race && w.plannedKm == null;  // a week with a long run planned too is that long run's
+  const km = w.km ?? w.plannedKm ?? w.race?.km ?? null;
+  return km == null ? null : { km, run: w.km != null, race };
+}
+
+const shortUnit = () => (unitWord() === 'km' ? 'km' : 'mi');
+/** What the long runs chart's two axes are, written on it. */
+export const longAxes = (l: LongFitness): { y: string; x: string } => ({ y: `Longest run each week, ${shortUnit()}`, x: l.byDate ? 'Week starting' : 'Week of your plan' });
+/** A week of it, to remember which one was tapped. */
+export const longKey = (w: LongWeek): string => w.start ?? String(w.n);
+
+/** The tapped bar's readout: "Week 5, 30 Nov · 21.3 km run of 22 planned", "Week 10, 4 Jan · 22 km planned", "Week 20, 15 Mar · City Half, 21.1 km". */
+export function longWeekText(l: LongFitness, w: LongWeek): string {
+  const u = (n: number) => km1(distance(n));
+  const when = l.byDate && w.start ? `Week of ${shortDate(w.start)}` : `Week ${w.n}${w.start ? `, ${shortDate(w.start)}` : ''}`;
+  const bar = longBar(w);
+  if (!bar) return `${when} · ${w.race ? w.race.title ?? 'Race' : 'no long run'}`;
+  // Kept to one line on a phone, so the chart under it stays put: a race to come is named, not also called planned.
+  const km = `${u(bar.km)} ${shortUnit()}`;
+  if (bar.race) return `${when} · ${w.race!.title ?? 'Race'}, ${km}${bar.run ? ' run' : ''}`;
+  return `${when} · ${km} ${bar.run ? 'run' : 'planned'}${bar.run && w.plannedKm != null ? ` of ${u(w.plannedKm)} planned` : ''}`;
+}
+
+/** The tapped session's readout: "24 Dec · 4:05 /km at 162 bpm". */
+export const repPointText = (p: RepPoint): string => `${shortDate(p.date)} · ${mmss(paceSeconds(p.paceSeconds))} ${paceUnit()} at ${p.hr} bpm`;
+
+/** The point nearest a tap, both 0 to 1 along the chart (alongDates). */
+export function nearestPoint(along: readonly number[], at: number): number {
+  return along.reduce((best, x, i) => (Math.abs(x - at) < Math.abs(along[best] - at) ? i : best), 0);
+}
+
 const range = (a: number, b: number, unit = '') => (a === b ? `${a}${unit}` : `${a} to ${b}${unit}`);
 /** The peak long run's distance in words: "30 to 33 km", or "33 km". */
 export const peakKmWords = (p: { low: number; high: number }): string => range(p.low, p.high, ' km');
@@ -612,7 +645,8 @@ export function longHeadline(l: LongFitness): string {
 
 export function longSpoken(l: LongFitness): string {
   const u = (n: number) => km1(distance(n));  // bare figures: in the runner's unit, with the unit said in words
-  const rows = l.weeks.filter((w) => w.km != null || w.plannedKm != null).map((w) => `${l.byDate && w.start ? `week of ${shortDate(w.start)}` : `week ${w.n}`} ${w.km != null ? `${u(w.km)} run` : ''}${w.plannedKm != null ? `${w.km != null ? ', ' : ''}${u(w.plannedKm)} planned` : ''}`.trim());
+  const race = (w: LongWeek) => (longBar(w)?.race ? `${w.km != null ? ', ' : ''}race${w.km == null ? `, ${u(w.race!.km!)} planned` : ''}` : '');
+  const rows = l.weeks.filter((w) => longBar(w)).map((w) => `${l.byDate && w.start ? `week of ${shortDate(w.start)}` : `week ${w.n}`} ${w.km != null ? `${u(w.km)} run` : ''}${w.plannedKm != null ? `${w.km != null ? ', ' : ''}${u(w.plannedKm)} planned` : ''}${race(w)}`.trim());
   return `Longest run each week${l.weeks.some((w) => w.plannedKm != null) ? ' against the plan' : ''}: ${rows.join('; ')}.` + (l.peak ? ` Peak ${range(Math.round(distance(l.peak.low)), Math.round(distance(l.peak.high)))} ${unitWord() === 'km' ? 'kilometres' : 'miles'} in ${l.peak.from === l.peak.to ? 'week' : 'weeks'} ${range(l.peak.from, l.peak.to)}.` : '');
 }
 

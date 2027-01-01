@@ -21,7 +21,7 @@ import { PERSONA_PLAN } from '../../testing/persona/plan';
 import { samplePlanVM } from '../sample/planVM';
 import {
   against, buildProgress, insightLine, judgeWeek, weekLine, type VolumeWeek, consistencyLine, distanceWords, driftLine, easyHeadline, longHeadline, plausibleFinish, qualityHeadline, raceKmOf,
-  volumeWeekText, type PlanWithProgress, type ProgressVM, type RaceEstimate,
+  longSpoken, longWeekText, repPointText, volumeWeekText, type PlanWithProgress, type ProgressVM, type RaceEstimate,
 } from './model';
 import { ProgressView } from './ProgressView';
 import { sampleHistory, sampleProgress } from './source';
@@ -523,6 +523,42 @@ describe('weekly volume consistency, the plan strip and training load', () => {
     expect(onChart()).toEqual(before);
     await tap(now);
     expect(screen.getByTestId('volume-readout', { includeHiddenElements: true })).toHaveTextContent('Tap a bar to see that week');
+  });
+  it('long runs: names its axes, a tapped bar says its week, and a race week is a bar, not a gap', async () => {
+    const long = { weeks: [
+      { n: 1, start: '2026-11-30', km: 21.3, plannedKm: 22 }, { n: 2, start: '2026-12-07', km: null, plannedKm: 24 },
+      { n: 3, start: '2026-12-14', km: null, plannedKm: null, race: { title: 'City Half', km: 21.1 } }, { n: 4, start: '2026-12-21', km: null, plannedKm: null },
+      { n: 5, start: '2026-12-28', km: 42.4, plannedKm: null, race: { title: null, km: 42.2 } },
+    ] };
+    expect(long.weeks.map((w) => longWeekText(long, w))).toEqual([
+      'Week 1, 30 Nov · 21.3 km run of 22 planned', 'Week 2, 7 Dec · 24 km planned', 'Week 3, 14 Dec · City Half, 21.1 km',
+      'Week 4, 21 Dec · no long run', 'Week 5, 28 Dec · Race, 42.4 km run']);
+    expect(longSpoken(long)).toContain('week 3 race, 21.1 planned; week 5 42.4 run, race.');
+    await draw({ ...sample(), fitness: { long } }, 'long');
+    const words = () => drawn(screen.toJSON(), 'long-chart');
+    expect(words()).toEqual(expect.arrayContaining(['Longest run each week, km', 'Week of your plan']));
+    const slot = (CHART_FALLBACK_WIDTH - 24) / 5, readout = () => screen.getByTestId('long-readout', { includeHiddenElements: true });
+    const tap = (i: number) => fireEvent.press(screen.getByTestId('long-weeks'), { nativeEvent: { locationX: 24 + slot * (i + 0.5) } });
+    expect(readout()).toHaveTextContent('Tap a bar to see that week');
+    await tap(2);
+    expect(readout()).toHaveTextContent('Week 3, 14 Dec · City Half, 21.1 km');
+    expect(words()).toContain('21.1');
+    await tap(2);
+    expect(readout()).toHaveTextContent('Tap a bar to see that week');
+  });
+  it('quality: a tap picks the nearest session and says its pace and heart rate', async () => {
+    const vm = sample();
+    await draw(vm, 'quality');
+    const points = vm.fitness!.quality!.kinds[0].points;
+    const readout = () => screen.getByTestId('quality-readout', { includeHiddenElements: true });
+    const tap = (x: number) => fireEvent.press(screen.getByTestId('quality-points'), { nativeEvent: { locationX: x } });
+    await tap(CHART_FALLBACK_WIDTH - 2);
+    expect(readout()).toHaveTextContent(repPointText(points[points.length - 1]));
+    await tap(44);
+    expect(readout()).toHaveTextContent(repPointText(points[0]));
+    expect(repPointText(points[0])).toMatch(/^\d+ [A-Z][a-z]{2} · \d:\d\d \/km at \d+ bpm$/);
+    await fireEvent.press(screen.getByTestId('quality-kind-intervals'));
+    expect(readout()).toHaveTextContent('Tap a dot to see that session');
   });
   it('for a runner on miles, the numbers on top of the bars are miles', async () => {
     setUnits('mi');
