@@ -3691,7 +3691,7 @@ class Turn:
             check = (lambda sentence: coach_injury.unsafe(sentence, theirs, self.now, self.ill, self.own_change)) if self.injury else (
                 lambda sentence: coach_pain.unsafe(sentence, theirs, ill=self.ill))
             self.guard.unsafe = lambda sentence: check(sentence) or (
-                "too_much" if light and coach_pain.too_much(sentence) else None)
+                "too_much" if light and (coach_injury if self.injury else coach_pain).too_much(sentence) else None)
 
     def _count_ungrounded(self) -> None:
         """How many numbers in the reply appear nowhere the model was given them (Dec 16): the system prompt,

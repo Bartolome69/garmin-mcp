@@ -317,6 +317,14 @@ NO_SCORE = ("They haven't said how bad it is today. What they said about pain on
             "because of it. Answer what they asked, and ask how bad it is out of ten today and when it started, unless you have asked already.")
 
 
+_UNTIL = re.compile(r"\b(?:keep|leave|take) (?:all |your |the |any )*(?:runs?|running) off\b[^.!?]{0,15}\buntil\b", re.I)
+
+
+def too_much(sentence: str) -> bool:
+    """coach_pain.too_much, and "I'd keep runs off until a physio has seen it"."""
+    return coach_pain.too_much(sentence) or bool(_UNTIL.search(coach_pain._plain(sentence)))
+
+
 def asks_loading(message: str) -> bool:
     """A question about tendon loading as a method."""
     text = coach_pain._plain(message)
