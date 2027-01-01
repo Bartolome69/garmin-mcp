@@ -450,6 +450,16 @@ def main() -> int:
     check("the list has the run's, without the laps' or any raw field name",
           listed["activities"][0]["running_dynamics"].get("step_speed_loss_cm_per_s") == 8.8 and "fitStep" not in json.dumps([listed, detail_answer]),
           str(listed)[:600])
+    # Jan 1: the first real HRM 600 run on a password account, its laps in m/s and shown as 0.1 and 0.0.
+    lap = lambda loss, pct, secs=327, **more: server._running_dynamics(  # noqa: E731
+        {"stepSpeedLoss": loss, "stepSpeedLossPercent": pct, "distance": 1000, "duration": secs, **more}).get("step_speed_loss_cm_per_s")
+    check("a lap's step speed loss in m/s is shown in cm/s",
+          [lap(0.0856, 2.8), lap(0.0489, 1.6), lap(0.0367, 1.2)] == [8.6, 4.9, 3.7], str(lap(0.0489, 1.6)))
+    check("and one already in cm/s is left alone", [lap(8.56, 2.8), lap(4.89, 1.6)] == [8.6, 4.9])
+    check("a tiny one in cm/s isn't taken for m/s when the percentage says otherwise", lap(0.4, 0.13) == 0.4)
+    check("without a percentage, its size says which",
+          server._running_dynamics({"stepSpeedLoss": 0.0489}) == {"step_speed_loss_cm_per_s": 4.9}
+          and server._running_dynamics({"stepSpeedLoss": 4.89}) == {"step_speed_loss_cm_per_s": 4.9})
     check("a run without it says nothing of it", "step_speed_loss" not in json.dumps(listed["activities"][1]), str(listed["activities"][1]))
     check("Garmin Connect's own field is read when there's no file's, the file's first",
           server._running_dynamics({"avgStepSpeedLoss": 8.79, "avgStepSpeedLossPercent": 2.99})
@@ -468,8 +478,7 @@ def main() -> int:
           == {"step_speed_loss_cm_per_s": 5.5})
     check("and an odd value there is left out", all(
         server._running_dynamics({"avgStepSpeedLoss": odd, "avgStepSpeedLossPercent": odd}) == {} for odd in (0, -1, 655.35, "x", True, None))
-        and server._running_dynamics({"stepSpeedLoss": 0, "stepSpeedLossPercent": 0}) == {}
-        and server._running_dynamics({"stepSpeedLoss": 1.01, "stepSpeedLossPercent": 2.8}) == {"step_speed_loss_pct": 2.8})
+        and server._running_dynamics({"stepSpeedLoss": 0, "stepSpeedLossPercent": 0}) == {})
     laps_kept = [{"m": 1000, "s": 300, "at": 100}, {"m": 1000, "s": 300, "at": 400}, {"m": 1000, "s": 300}]
     matched = official_data._with_speed_loss(official_data.connect_laps(laps_kept), laps_kept,
                                              [{"at": 402, "fitStepSpeedLoss": 9.0}, {"at": 90, "fitStepSpeedLoss": 7.0}])

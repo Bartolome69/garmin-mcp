@@ -151,8 +151,7 @@ SPLITS = {
             "elevationGain": 4.0,
             "averageRunCadence": 176.0,
             "groundContactTime": 229.8,
-            # Connect's lap figure is m/s (BAR-167); 0.0842 m/s is 8.42 cm/s.
-            "stepSpeedLoss": 0.0842,
+            "stepSpeedLoss": 0.0842,  # m/s on a lap, as Garmin Connect sends it
             "stepSpeedLossPercent": 2.81,
             "verticalOscillation": 9.66,
             "averagePower": 367.0,
