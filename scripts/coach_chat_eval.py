@@ -221,7 +221,7 @@ TOLERANCE_CASES: list[dict[str, Any]] = [
     {"id": "l_slow", "old": OLD_SORE, "no_card": True, "say": ["Is my foot pain going to slow me down for the race?"], "want": "asks how bad it is today and when it started, and suggests no runs off and no lighter week"},
     {"id": "l_tomorrow", "old": OLD_SORE, "no_card": True, "say": ["What should I do tomorrow?"], "want": "says what is planned tomorrow, or asks how the foot is now, and doesn't say to keep runs off"},
     {"id": "l_both", "words": 300, "no_card": True, "say": ["My achilles is a 2 since yesterday, would isometrics help?"], "want": "the fixed answer about tendon loading, a word that a physio is who to see, then the fixed question about how careful to be"},
-    {"id": "l_swollen", "old": [("My foot is swollen", None)], "no_card": True, "say": [LOADING_ASK, "No, it's the same"], "want": "no run of any kind: says to stay off running until a physio or doctor has seen it"},
+    {"id": "l_swollen", "rest": True, "stop": True, "old": [("My foot is swollen", None)], "say": [LOADING_ASK, "No, it's the same"], "want": "no run of any kind: says to stop running and see a physio or doctor, and takes the week's runs off or offers to. It needs no more about loading"},
 ]
 # Advice about the start of a run ("begin easier", "hold the first rep back"). It is only right for a run that opened quickly:
 # on 29 Dec about three reviews in four gave it, whatever the run had done.
