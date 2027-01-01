@@ -277,6 +277,60 @@ def note(now: Effective | None, said: str, kept: Sequence[Mapping[str, Any]]) ->
             "questions, tell them to stop and get medical help now. Notes kept now: " + ("; ".join(f"“{x['text']}”" for x in kept) if kept else "none") + ".")
 
 
+# -- a question about tendon loading -----------------------------------------------------------------------------
+# Jan 1: "is the high-low method something we could use?" was refused, with a week off from an older conversation on top. What
+# loading is, in general, is Daash's own fixed answer: no exercise, weight, sets or days, which a physio sets.
+
+_LOADING = re.compile(
+    r"\btendons?\b[^.;!?]{0,30}\bload(?:s|ing)?\b|\bload(?:s|ing)?\b[^.;!?]{0,20}\btendons?\b|\bheavy[- ]slow[- ]resistance\b|\bhigh[- /]low (?:\w+ ){0,2}(?:method|load\w*|approach|protocol)\b"
+    r"|\b(?:isometrics?|eccentrics?)\b|힘줄.{0,10}(?:부하|로딩)|등척성|편심성|신장성", re.I)
+_HIGH_LOW = re.compile(r"\bhigh[- /](?:and[- ])?low\b|고강도.{0,6}저강도|하이.?로우", re.I)
+_ASKING = re.compile(r"[?？]|^\W*(?:what|how|is|are|can|could|should|would|do|does|tell me|explain)\b|\b(?:what about|thoughts on|tell me about|worth (?:trying|doing))\b|(?:인가요|일까요|될까요|할까요|알려 ?(?:줘|주세요))", re.I)
+# Asked to put one on the plan: that is a strength session, and the model's.
+_ADDS = re.compile(r"\b(?:add|put|build|create|schedule|include|log|save)\b|추가|넣어|만들어", re.I)
+
+LOADING = {
+    "en": "Tendon loading means putting load through a tendon a little at a time, so it gets used to more.",
+    "ko": "힘줄 부하 훈련은 힘줄에 주는 부하를 조금씩 늘려 더 큰 부하에 적응하게 하는 방법이에요.",
+}
+LOADING_HIGH_LOW = {
+    "en": " High-low usually means heavier days with lighter ones in between, so the tendon has time to settle.",
+    "ko": " 하이로우는 보통 부하가 큰 날 사이에 가벼운 날을 두어 힘줄이 가라앉을 시간을 주는 방식이에요.",
+}
+LOADING_WHO = {
+    "en": ("Building load up gradually is a common approach for Achilles and kneecap tendons. Whether it suits yours, and which exercises and how heavy, is for a physio to set. "
+           "Once you have a routine, tell me which days are heavy and I can plan your runs around them."),
+    "ko": ("부하를 서서히 늘리는 방법은 아킬레스건과 무릎 힘줄에 흔히 쓰여요. 본인에게 맞는지, 어떤 운동을 얼마나 무겁게 할지는 물리치료사가 정해야 해요. "
+           "루틴이 정해지면 부하가 큰 날을 알려 주세요. 그날에 맞춰 러닝을 계획해 드릴게요."),
+}
+HOW_BAD = {
+    "en": "How bad is it out of 10 today, and when did it start? Then you can choose how careful I should be with your runs.",
+    "ko": "오늘 통증은 10점 만점에 몇 점이고, 언제 시작됐나요? 그다음 러닝을 얼마나 조심스럽게 할지 고르실 수 있어요.",
+}
+STILL_STOPPED = {
+    "en": "What you told me before still means no running until a physio or doctor has looked at it. Has anything changed since?",
+    "ko": "전에 말씀하신 증상 때문에 물리치료사나 의사가 볼 때까지는 달리기를 쉬는 것이 좋아요. 그 뒤로 달라진 점이 있나요?",
+}
+LOADING_NOTE = (" Daash has answered their question about tendon loading above your reply: don't answer it again, and add nothing about exercises.")
+# Nothing said about it in this conversation, and no red flag in an older one.
+NO_SCORE = ("They haven't said how bad it is today. What they said about pain on another day, and any advice given then, may be out of date: don't suggest runs off, or a physio before the next run, "
+            "because of it. Answer what they asked, and ask how bad it is out of ten today and when it started, unless you have asked already.")
+
+
+def asks_loading(message: str) -> bool:
+    """A question about tendon loading as a method."""
+    text = coach_pain._plain(message)
+    found = _LOADING.search(text)
+    sure = found and re.search(r"load|resist|부하|로딩|high", found.group(0), re.I)
+    return bool(found and (sure or _PLACED.search(text)) and _ASKING.search(text) and not _ADDS.search(text))
+
+
+def loading(message: str, lang: str = "en", then: str = "") -> str:
+    """The answer to it. `then`: what Daash asks after it."""
+    first = LOADING[lang] + (LOADING_HIGH_LOW[lang] if _HIGH_LOW.search(coach_pain._plain(message)) else "")
+    return "\n\n".join(x for x in (first, LOADING_WHO[lang], then) if x)
+
+
 # -- what may be said ------------------------------------------------------------------------------------------
 
 _N = r"(\d+(?:\.\d+)?|" + "|".join(coach_pain._WORDS) + r")"

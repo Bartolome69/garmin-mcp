@@ -207,7 +207,8 @@ def unsafe(sentence: str, said: str = "", ill: bool = False) -> str | None:
 
 _WEEK_OFF = re.compile(r"\b(?:seven days|(?:whole|full|entire) week|week's runs|every run|all (?:of )?(?:your|the) runs)\b[^.!?]{0,60}\b(?:off|out)\b"
                        r"|\ba week (?:completely |fully )?(?:off|out)\b"
-                       r"|\b(?:off|no running)\b[^.!?]{0,30}\b(?:for )?(?:the )?(?:next |whole |full )+(?:seven days|week)\b", re.I)
+                       r"|\b(?:off|no running)\b[^.!?]{0,30}\b(?:for )?(?:the )?(?:next |whole |full )+(?:seven days|week)\b"
+                       r"|\b(?:keep|leave|take) (?:all |your |the |any )*(?:runs?|running) off\b[^.!?]{0,15}\buntil\b", re.I)
 _NOT_WEEK = re.compile(r"\b(?:today's|tomorrow's|not|n't|rather than|instead of|no need|replac\w+|earlier|first|why)\b", re.I)
 
 
