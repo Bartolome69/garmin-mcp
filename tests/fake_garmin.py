@@ -369,7 +369,7 @@ def _hilly(step: float = 10.0) -> dict[str, Any]:
 HILLY = _hilly()
 HILLY_ID = 4444
 
-# Garmin sends Fahrenheit whatever the account's units, and wind in the account's units.
+# Garmin sends Fahrenheit and knots whatever the account's units.
 WEATHER = {"temp": 75, "apparentTemp": 77, "dewPoint": 63, "relativeHumidity": 66,
            "windDirection": 225, "windDirectionCompassPoint": "sw", "windSpeed": 10,
            "windGust": None, "weatherStationDTO": {"id": "EGLC", "name": "London City"},

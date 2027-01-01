@@ -553,7 +553,10 @@ class IntervalsCalendar:
 
     def get_activity_splits(self, activity_id: Any) -> dict[str, Any]:
         """Its laps (or Intervals.icu's detected intervals) as Garmin's lapDTOs; the run screen's main read."""
+        from .intervals import RIDES, steps_per_minute, summarise_activity
+
         row = self._one(activity_id)
+        ride = summarise_activity(row).get("type") in RIDES
         laps = []
         # No laps or detected intervals: the whole run as one lap, so the screen still has its figures.
         for lap in row.get("icu_intervals") or [row]:
@@ -565,7 +568,8 @@ class IntervalsCalendar:
                 "distance": distance, "duration": lap.get("elapsed_time") or moving, "movingDuration": moving,
                 "averageSpeed": (distance / moving) if isinstance(distance, (int, float)) and moving else None,
                 "averageHR": lap.get("average_heartrate"), "maxHR": lap.get("max_heartrate"),
-                "averageRunCadence": lap.get("average_cadence"),
+                "averageRunCadence": None if ride else steps_per_minute(lap.get("average_cadence")),
+                "averageBikingCadenceInRevPerMinute": lap.get("average_cadence") if ride else None,
                 "intensityType": {"WORK": "ACTIVE", "RECOVERY": "RECOVERY"}.get(str(lap.get("type") or "").upper(), "ACTIVE"),
             }.items() if v is not None})
         return {"lapDTOs": laps}

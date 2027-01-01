@@ -918,6 +918,11 @@ LAP_KINDS = {"WORK": "interval", "RECOVERY": "recovery"}
 RIDES = {"cycling", "virtual_ride", "gravel_cycling", "mountain_biking"}
 
 
+def steps_per_minute(cadence: Any) -> float | None:
+    """On foot, Intervals.icu's cadence counts one leg (90 is 180 steps a minute). A ride's is rpm already."""
+    return cadence * 2 if isinstance(cadence, (int, float)) else None
+
+
 def summarise_lap(lap: Mapping[str, Any], index: int, ride: bool = False) -> dict[str, Any]:
     """One of Intervals.icu's intervals in get_activity_details' split shape."""
     distance = lap.get("distance")
@@ -939,7 +944,7 @@ def summarise_lap(lap: Mapping[str, Any], index: int, ride: bool = False) -> dic
         out["avg_power_w"] = _round(lap.get("average_watts"))
     else:
         out["pace_per_km"] = _pace(distance, secs, 1000.0)
-        out["avg_cadence_spm"] = _round(lap.get("average_cadence"))
+        out["avg_cadence_spm"] = _round(steps_per_minute(lap.get("average_cadence")))
     return {k: v for k, v in out.items() if v not in (None, "", {}, [])}
 
 

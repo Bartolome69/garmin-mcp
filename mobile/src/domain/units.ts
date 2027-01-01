@@ -57,31 +57,44 @@ export const perUnit = (): number => (current === 'mi' ? KM_PER_MI : 1);
 /** Seconds per km as seconds per unit. */
 export const paceSeconds = (secPerKm: number): number => (current === 'mi' ? secPerKm * KM_PER_MI : secPerKm);
 
-const NUM = '\\d+(?:\\.\\d+)?';
-const KM_WORD = '(?:km|kilometres)';
-const mi = (v: string): string => one(Number(v) / KM_PER_MI);
-const clock = (m: string, s: string): string => {
+// The same patterns as the server's miles_text (share.py); tests/units_test.py holds the two together.
+const NUM = '(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?';
+const START = '(?<![\\w/])(?<!\\d[.,:])'; // not inside a word, a decimal or a clock
+const KM_UNIT = '(km|kilometres?)(/week\\b)?(?![\\w/])';
+const S_PER_KM = '( ?(?:s|secs?|seconds))(/km| per km)\\b';
+const CLOCK = '\\d{1,2}:\\d{2}';
+const mi = (v: string): string => {
+  const miles = one(Number(v.replace(/,/g, '')) / KM_PER_MI);
+  return v.includes(',') ? miles.replace(/\B(?=(?:\d{3})+(?:\.|$))/g, ',') : miles;
+};
+const clock = (c: string): string => {
+  const [m, s] = c.split(':');
   const secs = Math.round((Number(m) * 60 + Number(s)) * KM_PER_MI);
   return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
 };
-const word = (w: string): string => (w === 'km' ? 'mi' : 'miles');
 
-const OF = new RegExp(`(?<![\\w/])(${NUM}) of (${NUM}) ${KM_WORD}(?![\\w/])`, 'g');
-const TO = new RegExp(`(?<![\\w/])(${NUM}) to (${NUM}) (${KM_WORD})(?![\\w/])`, 'g');
-const RANGE = new RegExp(`(?<![\\w/])(${NUM})([\\u2013-])(${NUM}) (${KM_WORD})(?![\\w/])`, 'g');
-const TO_WEEK = new RegExp(`(?<![\\w/])(${NUM}) to (${NUM}) km/week\\b`, 'g');
-const WEEK = new RegExp(`(?<![\\w/])(${NUM}) km/week\\b`, 'g');
-const KM = new RegExp(`(?<![\\w/])(${NUM}) (${KM_WORD})(?![\\w/])`, 'g');
-const SECS = new RegExp(`(?<![\\w/])(${NUM}) s/km\\b`, 'g');
-const PACE_RANGE = /\b(\d{1,2}):(\d{2})([–-])(\d{1,2}):(\d{2}) ?\/km\b/g;
-const PACE = /\b(\d{1,2}):(\d{2}) ?\/km\b/g;
-const PACE_PER = /\b(\d{1,2}):(\d{2}) per km\b/g;
+// The unit is often said once, after the last figure ("49 of 66 km", "14, 16 and 18 km"): every figure it covers is
+// converted. A bare "and" isn't enough ("week 3 and 5 km").
+const KM = new RegExp(`${START}(${NUM}(?:(?:, ${NUM})+,? (?:and|or) ${NUM}|(?: to | or | of |[\\u2013-])${NUM})?) ${KM_UNIT}`, 'g');
+const KM_BETWEEN = new RegExp(`\\b(between ${NUM} and ${NUM}) ${KM_UNIT}`, 'g');
+const SECS = new RegExp(`${START}(${NUM}(?:(?: to | or |[\\u2013-])${NUM})?)${S_PER_KM}`, 'g');
+const SECS_LIST = new RegExp(`\\b((?:by|between) ${NUM}(?:, ${NUM})* and ${NUM})${S_PER_KM}`, 'g');
+const PACE = new RegExp(`(?<![\\w:])((?:between ${CLOCK} and |${CLOCK}(?: to | or |[\\u2013-]))?${CLOCK}) ?(/km|per km)\\b`, 'g');
+const NUMS = new RegExp(NUM, 'g');
+const CLOCKS = new RegExp(CLOCK, 'g');
+
+const kmOut = (_m: string, figures: string, unit: string, week?: string): string =>
+  `${figures.replace(NUMS, mi)} ${unit === 'km' ? 'mi' : 'miles'}${week ?? ''}`;
+const secsOut = (_m: string, figures: string, unit: string, per: string): string =>
+  `${figures.replace(NUMS, (n) => String(Math.round(Number(n.replace(/,/g, '')) * KM_PER_MI)))}${unit}${per === '/km' ? '/mi' : ' per mile'}`;
+const paceOut = (_m: string, clocks: string, per: string): string =>
+  `${clocks.replace(CLOCKS, clock)} ${per === '/km' ? '/mi' : 'per mile'}`;
 
 /**
  * A sentence written in km, in miles: "6.9 km easy" is "4.3 mi easy", "20 to 32 km a week" is "12.4 to 19.9 mi a week",
  * "4:05–4:15 /km" is "6:34–6:50 /mi", "24 s/km" is "39 s/mi", and "per km" and "kilometres" are "per mile" and
  * "miles", and a lone "/km" is "/mi". The server's miles_text (share.py), for the strings this app writes itself. Anything it doesn't
- * recognise, and km/h, is left alone.
+ * recognise, km/h, and a figure per kg per km (running economy) are left alone.
  */
 export function milesText(text: string): string {
   if (!/km|kilomet/.test(text)) return text;
@@ -89,17 +102,10 @@ export function milesText(text: string): string {
   // space as a normal one while converting, then glue the miles figure back the same way.
   const tied = text.includes('\u00a0');
   let out = tied ? text.replace(/\u00a0/g, ' ') : text;
-  out = out.replace(OF, (_m, a: string, b: string) => `${mi(a)} of ${mi(b)} ${/kilomet/.test(_m) ? 'miles' : 'mi'}`);
-  out = out.replace(TO_WEEK, (_m, a: string, b: string) => `${mi(a)} to ${mi(b)} mi/week`);
-  out = out.replace(WEEK, (_m, a: string) => `${mi(a)} mi/week`);
-  out = out.replace(TO, (_m, a: string, b: string, w: string) => `${mi(a)} to ${mi(b)} ${word(w)}`);
-  out = out.replace(RANGE, (_m, a: string, dash: string, b: string, w: string) => `${mi(a)}${dash}${mi(b)} ${word(w)}`);
-  out = out.replace(KM, (_m, a: string, w: string) => `${mi(a)} ${word(w)}`);
-  out = out.replace(SECS, (_m, a: string) => `${Math.round(Number(a) * KM_PER_MI)} s/mi`);
-  out = out.replace(PACE_RANGE, (_m, m1: string, s1: string, dash: string, m2: string, s2: string) => `${clock(m1, s1)}${dash}${clock(m2, s2)} /mi`);
-  out = out.replace(PACE_PER, (_m, m1: string, s1: string) => `${clock(m1, s1)} per mile`);
-  out = out.replace(PACE, (_m, m1: string, s1: string) => `${clock(m1, s1)} /mi`);
-  out = out.replace(/\bper (?:km|kilometre)\b/g, 'per mile').replace(/\b(planned|Weekly|weekly) km\b/g, (_m, w: string) => `${w} miles`).replace(/\/km\b/g, '/mi');  // a pace unit on its own ("Rep pace /km")
+  out = out.replace(KM_BETWEEN, kmOut).replace(KM, kmOut);
+  out = out.replace(SECS_LIST, secsOut).replace(SECS, secsOut);
+  out = out.replace(PACE, paceOut);
+  out = out.replace(/(?<!kg )\bper (?:km|kilometre)\b/g, 'per mile').replace(/\b(planned|Weekly|weekly) km\b/g, (_m, w: string) => `${w} miles`).replace(/(?<!kg)\/km\b/g, '/mi');  // a pace unit on its own ("Rep pace /km")
   // Put the glue back on whatever unit the figure ended on, including a km figure this left alone (km/h).
   return tied ? out.replace(/ (?=(?:mi|miles|km|kilometres)\b)/g, '\u00a0').replace(/\bof (?=\d)/g, 'of\u00a0') : out;
 }
