@@ -98,6 +98,10 @@
   .mini i.me { outline: 1.5px solid var(--red); outline-offset: 2px; }
   .mini { flex-shrink: 0; }
   .foot-t { flex: 1 1 0; min-width: 0; color: var(--muted); font-size: 13px; }
+  /* The card's one main action: the brand red, filled, and nothing else on the card is. */
+  .open { width: 100%; max-width: 420px; height: 48px; border: 0; border-radius: 12px; background: #DD2C25; color: #FFFFFF;
+    font-size: 15px; font-weight: 600; }
+  .open:hover { background: #C8261F; }
   .see { flex-shrink: 0; border: 0; background: none; font-weight: 600; padding: 8px 0; }
 
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
@@ -393,9 +397,8 @@
     app.appendChild(watchLine(c));
     app.appendChild(actions(c, name, whenText));
     if (c.app_url) {
-      // The wording is a PostHog experiment (Nov 15): the card says which it drew.
-      button = { variant: c.app_variant || "control" };
-      app.appendChild(el("button", { class: "see", style: "align-self:flex-start", onclick: function (e) { openUrl(c.app_url, e.currentTarget, "open_in_daash"); } }, [c.app_label || "Open in Daash app"]));
+      button = true;
+      app.appendChild(el("button", { class: "open", onclick: function (e) { openUrl(c.app_url, e.currentTarget, "open_in_daash"); } }, ["Open in Daash app"]));
     }
     var f = foot(c); if (f) app.appendChild(f);
     reportSize();
@@ -475,13 +478,13 @@
   }
   // Once, when the card has drawn or has failed to: tells Daash which, on the
   // link the answer carried. Nothing else leaves the frame.
-  var started = Date.now(), told = false, hostName = "", seenLink = null, button = null;
+  var started = Date.now(), told = false, hostName = "", seenLink = null, button = false;
   // A tap on Open in Daash, and whether the chat app opened the link.
   function tapped(what, opened) {
     if (typeof seenLink !== "string" || !window.fetch) return;
     try {
       fetch(seenLink, { method: "POST", mode: "no-cors", keepalive: true, body: JSON.stringify({
-        card: "session", tap: what, opened: opened, host: hostName, variant: button ? button.variant : undefined }) }).catch(function () {});
+        card: "session", tap: what, opened: opened, host: hostName }) }).catch(function () {});
     } catch (e) {}
   }
   function tell(link, error) {
@@ -490,7 +493,7 @@
     try {
       fetch(link, { method: "POST", mode: "no-cors", keepalive: true, body: JSON.stringify({
         card: "session", ok: !error, ms: Date.now() - started, host: hostName, error: error || "",
-        button: !!button, variant: button ? button.variant : undefined }) }).catch(function () {});
+        button: button }) }).catch(function () {});
     } catch (e) {}
   }
   // Before the session arrives: that the card opened, and if it's still
