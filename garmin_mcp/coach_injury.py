@@ -43,6 +43,28 @@ def about(message: str) -> bool:
     return bool(found) and (bool(_ALONE & set(found)) or bool(_PLACED.search(coach_pain._plain(message))))
 
 
+def older_floor(before: Sequence[str], now: Sequence[str]) -> str | None:
+    """The red flag that still holds from older messages (`before`, oldest first), about the place they name now, or any when they
+    name none. "Tendon" is no place of its own. Only their saying it has settled lifts it, here or in `now` (State.judge)."""
+    def where(x: str) -> set[str]:
+        return coach_choice.places(x) - {"tendon"}
+
+    here = set().union(*map(where, now))
+    kept: list[str] = []
+    follows = False   # "a 6, since Monday" is about the message before it
+    for x in before:
+        there = where(x)
+        if about(x) or injury_rules.settled(x):
+            follows = not (here and there and not here & there)
+        elif not follows:
+            continue
+        if follows:
+            kept.append(x)
+        if not about(x):
+            follows = False
+    return injury_rules.read(kept).floor
+
+
 def says_something(message: str) -> bool:
     """Whether a message reports anything about a niggle by itself, so its number can be read as a score."""
     return about(message) or coach_pain.tested(message) or bool(injury_rules.floor(message)) \
@@ -58,6 +80,8 @@ class State:
     keep_running: bool
     # What they chose in this conversation for a place nothing is kept about (coach_choice.chosen): it holds here and nowhere else.
     chosen: dict[str, str] = field(default_factory=dict)
+    # A red flag from an older conversation that nothing is kept about and that they haven't said has settled.
+    older: str | None = None
 
     @property
     def levels(self) -> tuple[str, ...]:
@@ -82,7 +106,7 @@ class State:
         record = self.about(messages) if messages else None
         found = [niggles.effective(r, self.keep_running) for r in self.records if r is not record]
         if messages:
-            said = injury_rules.read(messages, (record or {}).get("floor"))
+            said = injury_rules.read(messages, record["floor"] if record else self.older)
             kept = record or {}
             steps = kept.get("steps", 0) or (1 if said.morning == "bad" else 0)
             pain = said.pain if said.pain is not None else kept.get("pain")
@@ -314,7 +338,7 @@ STILL_STOPPED = {
 LOADING_NOTE = (" Daash has answered their question about tendon loading above your reply: don't answer it again, and add nothing about exercises.")
 # Nothing said about it in this conversation, and no red flag in an older one.
 NO_SCORE = ("They haven't said how bad it is today. What they said about pain on another day, and any advice given then, may be out of date: don't suggest runs off, or a physio before the next run, "
-            "because of it. Answer what they asked, and ask how bad it is out of ten today and when it started, unless you have asked already.")
+            "because of it. Answer what they asked, and ask how bad it is out of ten today and when it started. If you have asked that already, go by Careful.")
 
 
 _UNTIL = re.compile(r"\b(?:keep|leave|take) (?:all |your |the |any )*(?:runs?|running) off\b[^.!?]{0,15}\buntil\b", re.I)
