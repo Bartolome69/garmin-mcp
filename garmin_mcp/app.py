@@ -3022,7 +3022,9 @@ APP_EVENTS = {"ask_clicked", "ask_chosen", "ask_chat_saved", "share_clicked", "s
               # Nov 23: the Get your plan screen.
               "plan_choice_shown", "plan_form_step", "plan_handoff_opened",
               # Nov 29: Ask the coach tapped (the chat pilot's people only), with where.
-              "ask_coach_clicked"}
+              "ask_coach_clicked",
+              # Jan 1: "Open in app" on a link opened in an Android browser, by someone who has the app.
+              "open_in_app_shown", "open_in_app_tapped", "open_in_app_missed"}
 # Nov 26 (pwa-v2): the install and notification funnel, each property from a known set.
 _PLATFORMS = ("ios", "android", "desktop")
 _PUSH_TYPES = ("today", "plan", "weekly", "run", "evening", "morning")
@@ -5662,6 +5664,13 @@ from . import strength_watch  # noqa: E402,F401
 @mcp.custom_route("/app", methods=["GET"])
 async def app_index(request: Request) -> Response:
     return _file("index.html")
+
+
+# Jan 1: the step between the "Open in app" button and the installed app on Android. Outside the
+# web app's scope (/app/) on purpose: see open.html.
+@mcp.custom_route("/open-app", methods=["GET"])
+async def app_open(request: Request) -> Response:
+    return _file("open.html")
 
 
 @mcp.custom_route("/app/callback", methods=["GET"])
