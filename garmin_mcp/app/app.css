@@ -1533,7 +1533,11 @@ body.desk.st-has-bar .toast { bottom: 28px; }
 a.pg-tile-link { display: block; color: inherit; text-decoration: none; }
 a.pg-tile-link:hover { background-image: linear-gradient(var(--hover), var(--hover)); }
 .pg-tile-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.pg-bars { display: flex; align-items: flex-end; gap: 4px; height: 30px; }
+.pg-room { display: grid; } .pg-room > * { grid-area: 1 / 1; } .pg-room > .off { visibility: hidden; }
+.pg-bars { display: flex; gap: 4px; margin-top: -14px; }
+.pg-bars > span { flex: 1; height: 44px; display: flex; align-items: flex-end; cursor: pointer; }
+.pg-bars i.dim { opacity: 0.35; }
+.pg-week { align-self: flex-start; margin: -8px 0 -12px; }
 .pg-bars i { flex: 1; border-radius: 2px; background: var(--hairline); }
 .pg-bars .long { background: var(--long); } .pg-bars .over, .pg-bars .hard { background: var(--hard); } .pg-bars .race { background: var(--button); }
 .pg-toggle { all: unset; box-sizing: border-box; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; font-size: 14.5px; font-weight: 500; }
@@ -1544,7 +1548,8 @@ a.pg-tile-link:hover { background-image: linear-gradient(var(--hover), var(--hov
 .pg-more { border-top: 1px solid var(--hairline); margin-bottom: -10px; }
 .pg-detail { padding-bottom: 12px; }
 .pg-recap { margin: -8px 0; padding: 0 2px; }
-.pg-read { min-height: 22px; }
+.pg-read { min-height: 3em; line-height: 1.5; font-size: 15px; display: flex; align-items: flex-end; }
+.pg-read.short { min-height: 1.5em; } .pg-read > span { line-height: 1.5; }
 .pg-line { display: flex; gap: 10px; align-items: flex-start; }
 .pg-line .grow { min-width: 0; }
 .pg-line .take-ask { display: flex; }
@@ -1568,13 +1573,13 @@ a.pg-tile-link:hover { background-image: linear-gradient(var(--hover), var(--hov
 .pg-soon .pg-dots > span[aria-hidden] { display: flex; gap: 6px; }
 .pg-record:last-child { padding-bottom: 0; } .pg-record:first-child { padding-top: 0; }
 .pg-chart { width: 100%; min-width: 0; overflow: hidden; }
-.pg-chart[data-chart="volume"] { cursor: pointer; }
+.pg-chart:not([data-chart="share"]) { cursor: pointer; }
 .pg-chart svg { display: block; }
 .pg-chart text { font-family: var(--sans); font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
 .pg-chart text.warn { fill: var(--hard); } .pg-chart text.pg-on { fill: var(--ink-2); } .pg-chart text.pg-picked { fill: var(--ink); }
 .pg-rule { stroke: var(--hairline); stroke-width: 1; }
 .pg-done { fill: var(--ink); } .pg-now { fill: var(--red-text); } .pg-band { fill: var(--swatch-1); } .pg-line-fill { fill: var(--hairline); }
-.pg-plan { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.pg-plan { fill: none; stroke: var(--muted); stroke-width: 1.5; } .pg-plan.race { stroke: var(--red-text); }
 .pg-dash { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 3; } .pg-dash.warn { stroke: var(--hard); }
 .pg-ring { fill: none; stroke: var(--ink); stroke-width: 1.5; }
 .pg-path { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
@@ -1582,7 +1587,7 @@ a.pg-tile-link:hover { background-image: linear-gradient(var(--hover), var(--hov
 .pg-base { fill: var(--easy); opacity: 0.2; } .pg-base-line { stroke: var(--easy); stroke-width: 1; stroke-dasharray: 3 3; }
 .legend .pg-k { background: var(--ink); }
 .legend .pg-k.now { background: var(--red-text); } .legend .pg-k.band { background: var(--swatch-1); } .legend .pg-k.dot { border-radius: 999px; }
-.legend .pg-k.plan { background: none; border: 1.5px solid var(--muted); } .legend .pg-k.ring { background: none; border: 1.5px solid var(--ink); border-radius: 999px; }
+.legend .pg-k.plan { background: none; border: 1.5px solid var(--muted); } .legend .pg-k.race { background: none; border: 1.5px solid var(--red-text); } .legend .pg-k.ring { background: none; border: 1.5px solid var(--ink); border-radius: 999px; }
 .legend .pg-k.base { width: 14px; background: var(--easy); opacity: 0.45; }
 /* A very narrow window, or text made much larger: one tile a row. */
 @media (max-width: 319px) { .pg-tiles { grid-template-columns: 1fr; } }

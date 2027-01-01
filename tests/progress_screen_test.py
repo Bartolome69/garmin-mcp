@@ -115,7 +115,7 @@ class APlan:
         kms = [20, 22, 24, 18, 26, 28, 30, 32, 31, 20, 14, 42]
         self.frame = plan_frame.build_frame(start=start, phases=["Base"] * 4 + ["Build"] * 4 + ["Taper"] * 4, km=[60.0] * 12,
                                             race_date=start + timedelta(weeks=12, days=-1))
-        self.sessions = [{"type": "race" if i == 11 else "long", "date": start + timedelta(weeks=i, days=6), "km": km, "done": i < 4,
+        self.sessions = [{"type": "race" if i == 11 else "long", "date": start + timedelta(weeks=i, days=6), "km": km, "done": i < 4, "title": "City Marathon" if i == 11 else "Long run",
                           "garmin": {"planned_km": km}} for i, km in enumerate(kms[:written])]
 
 
@@ -150,6 +150,17 @@ def full_history() -> None:
     check("this week's long run, still to come, is drawn as planned, not as Monday's easy run",
           by_n[5]["km"] is None and by_n[5]["plannedKm"] == 26.0, by_n[5])
     check("the race isn't a planned long run", by_n[12]["plannedKm"] is None, by_n[12])
+    check("its week says the race instead, so the chart has no hole", by_n[12]["race"] == {"title": "City Marathon", "km": 42.0}
+          and all("race" not in w for n, w in by_n.items() if n != 12), by_n[12])
+    gone, run = APlan(), APlan()
+    for plan, done in ((gone, False), (run, True)):
+        plan.sessions[2].update(type="race", done=done)
+    week3 = lambda plan: next(w for w in sections(rows, plan)["fitness"]["long"]["weeks"] if w["n"] == 3)  # noqa: E731
+    check("a race gone by counts only once it has been run", "race" not in week3(gone) and week3(run)["race"]["km"] == 24.0 and week3(run)["km"], week3(run))
+    today = APlan()
+    today.sessions[4].update(type="race")
+    now = next(w for w in sections(rows, today)["fitness"]["long"]["weeks"] if w["n"] == 5)
+    check("this week's race, still to come, isn't taken for Monday's easy run", now["km"] is None and now["race"]["km"] == 26.0, now)
     check("the peak is the plan's own longest long runs", l["peak"] == {"low": 30.0, "high": 32.0, "from": 7, "to": 9}, l["peak"])
     check("a plan not written to the end has no peak to promise", sections(rows, APlan(8))["fitness"]["long"]["peak"] is None)
     check("drift is newest first, only for long runs whose laps are held", len(l["drift"]) == 2 and l["drift"][0]["bpm"] < l["drift"][1]["bpm"]

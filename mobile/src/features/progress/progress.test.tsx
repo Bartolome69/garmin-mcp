@@ -4,9 +4,9 @@
 // (synthetic extras) every section draws, the first connect says what was imported, and the cards open.
 // Rendered on iOS and on Android (this suite runs once per platform).
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { setUnits } from '../../domain/units';
-import { processColor } from 'react-native';
+import { processColor, StyleSheet } from 'react-native';
 
 import { setTodayForTests } from '../../data/today';
 import { addDays } from '../../domain/format';
@@ -21,7 +21,7 @@ import { PERSONA_PLAN } from '../../testing/persona/plan';
 import { samplePlanVM } from '../sample/planVM';
 import {
   against, buildProgress, insightLine, judgeWeek, weekLine, type VolumeWeek, consistencyLine, distanceWords, driftLine, easyHeadline, longHeadline, plausibleFinish, qualityHeadline, raceKmOf,
-  volumeWeekText, type PlanWithProgress, type ProgressVM, type RaceEstimate,
+  easyPointText, loadWeekText, longSpoken, longWeekText, planWeekText, repPointText, volumeWeekText, type PlanWithProgress, type ProgressVM, type RaceEstimate,
 } from './model';
 import { ProgressView } from './ProgressView';
 import { sampleHistory, sampleProgress } from './source';
@@ -524,6 +524,42 @@ describe('weekly volume consistency, the plan strip and training load', () => {
     await tap(now);
     expect(screen.getByTestId('volume-readout', { includeHiddenElements: true })).toHaveTextContent('Tap a bar to see that week');
   });
+  it('long runs: names its axes, a tapped bar says its week, and a race week is a bar, not a gap', async () => {
+    const long = { weeks: [
+      { n: 1, start: '2026-11-30', km: 21.3, plannedKm: 22 }, { n: 2, start: '2026-12-07', km: null, plannedKm: 24 },
+      { n: 3, start: '2026-12-14', km: null, plannedKm: null, race: { title: 'City Half', km: 21.1 } }, { n: 4, start: '2026-12-21', km: null, plannedKm: null },
+      { n: 5, start: '2026-12-28', km: 42.4, plannedKm: null, race: { title: null, km: 42.2 } },
+    ] };
+    expect(long.weeks.map((w) => longWeekText(long, w))).toEqual([
+      'Week 1, 30 Nov · 21.3 km run of 22 planned', 'Week 2, 7 Dec · 24 km planned', 'Week 3, 14 Dec · City Half, 21.1 km',
+      'Week 4, 21 Dec · no long run', 'Week 5, 28 Dec · Race, 42.4 km run']);
+    expect(longSpoken(long)).toContain('week 3 race, 21.1 planned; week 5 42.4 run, race.');
+    await draw({ ...sample(), fitness: { long } }, 'long');
+    const words = () => drawn(screen.toJSON(), 'long-chart');
+    expect(words()).toEqual(expect.arrayContaining(['Longest run each week, km', 'Week of your plan']));
+    const slot = (CHART_FALLBACK_WIDTH - 24) / 5, readout = () => screen.getByTestId('long-readout', { includeHiddenElements: true });
+    const tap = (i: number) => fireEvent.press(screen.getByTestId('long-weeks'), { nativeEvent: { locationX: 24 + slot * (i + 0.5) } });
+    expect(readout()).toHaveTextContent('Tap a bar to see that week');
+    await tap(2);
+    expect(readout()).toHaveTextContent('Week 3, 14 Dec · City Half, 21.1 km');
+    expect(words()).toContain('21.1');
+    await tap(2);
+    expect(readout()).toHaveTextContent('Tap a bar to see that week');
+  });
+  it('quality: a tap picks the nearest session and says its pace and heart rate', async () => {
+    const vm = sample();
+    await draw(vm, 'quality');
+    const points = vm.fitness!.quality!.kinds[0].points;
+    const readout = () => screen.getByTestId('quality-readout', { includeHiddenElements: true });
+    const tap = (x: number) => fireEvent.press(screen.getByTestId('quality-points'), { nativeEvent: { locationX: x } });
+    await tap(CHART_FALLBACK_WIDTH - 2);
+    expect(readout()).toHaveTextContent(repPointText(points[points.length - 1]));
+    await tap(44);
+    expect(readout()).toHaveTextContent(repPointText(points[0]));
+    expect(repPointText(points[0])).toMatch(/^\d+ [A-Z][a-z]{2} · \d:\d\d \/km at \d+ bpm$/);
+    await fireEvent.press(screen.getByTestId('quality-kind-intervals'));
+    expect(readout()).toHaveTextContent('Tap a dot to see that session');
+  });
   it('for a runner on miles, the numbers on top of the bars are miles', async () => {
     setUnits('mi');
     try {
@@ -556,6 +592,50 @@ describe('weekly volume consistency, the plan strip and training load', () => {
     await draw(sample());
     expect(screen.getByTestId('plan-strip').props.accessibilityLabel).toBe(p.spoken);
     expect(p.spoken).toContain(`Base weeks 1 to ${p.segments[0].to}`);
+  });
+  it('the plan strip: a bar a week of planned km; a tapped week says its km and longest run, and the link opens it in Plan', async () => {
+    const openWeek = jest.fn(), vm = sample(), bars = vm.plan!.bars!;
+    expect(bars).toHaveLength(vm.plan!.weeks);
+    await draw(vm, null, { openWeek });
+    await fireEvent.press(screen.getByTestId('plan-open-week'));
+    expect(openWeek).toHaveBeenLastCalledWith(bars[vm.plan!.current - 1].start);
+    const i = bars.length - 3;
+    await fireEvent.press(screen.getByTestId('plan-weeks'), { nativeEvent: { locationX: (CHART_FALLBACK_WIDTH / bars.length) * (i + 0.5) } });
+    expect(screen.getByTestId('plan-readout', { includeHiddenElements: true })).toHaveTextContent(planWeekText(bars[i]));
+    expect(screen.getByText(`See week ${i + 1} in Plan`)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('plan-open-week'));
+    expect(openWeek).toHaveBeenLastCalledWith(bars[i].start);
+    expect(planWeekText({ n: 18, start: '2027-03-01', km: 84, long: { km: 32, race: false } })).toBe('Week 18, 1 Mar · 84 km, longest 32 km');
+    expect(planWeekText({ n: 20, start: '2027-03-15', km: 74, long: { km: 21.1, race: true } })).toBe('Week 20, 15 Mar · 74 km, race 21.1 km');
+    expect(planWeekText({ n: 21, start: '2027-03-22', km: null, long: null })).toBe('Week 21, 22 Mar · nothing planned yet');
+  });
+  it('every line above a chart keeps its room, picked or not, so the bars never move', async () => {
+    await draw(sample());
+    const room = (id: string) => StyleSheet.flatten(screen.getByTestId(`${id}-room`, { includeHiddenElements: true }).props.style).minHeight;
+    for (const id of ['plan-readout', 'volume-readout', 'load-readout']) expect(room(id)).toBeGreaterThanOrEqual(42);
+    expect(room('easy-readout')).toBeGreaterThanOrEqual(21);
+  });
+  it('training load, easy pace: a tapped week in words', async () => {
+    const vm = sample(), l = vm.load!, e = vm.fitness!.easy!;
+    await draw(vm);
+    const i = l.weeks.findIndex((w) => w.state === 'planned');
+    await fireEvent.press(screen.getByTestId('load-weeks'), { nativeEvent: { locationX: 30 + ((CHART_FALLBACK_WIDTH - 30) / l.weeks.length) * (i + 0.5) } });
+    expect(screen.getByTestId('load-readout', { includeHiddenElements: true })).toHaveTextContent(loadWeekText(l.weeks[i]));
+    const w = { starts: '2026-12-07', number: 3, load: 333, low: 300, high: 366, state: 'done' as const, over: false, trim: null };
+    expect([w, { ...w, load: 380 }, { ...w, load: 200, state: 'planned' as const }, { ...w, number: null, low: null }].map(loadWeekText)).toEqual([
+      'Week 3, 7 Dec · load 333, in band 300 to 366', 'Week 3, 7 Dec · load 380, over band 300 to 366', 'Week 3, 7 Dec · plan 200, under band 300 to 366', 'Week of 7 Dec · load 333']);
+    await fireEvent.press(screen.getByTestId('easy-points'), { nativeEvent: { locationX: CHART_FALLBACK_WIDTH } });
+    expect(screen.getByTestId('easy-readout', { includeHiddenElements: true })).toHaveTextContent(easyPointText(e.points[e.points.length - 1]));
+  });
+  it('long run share: a tapped bar turns the tile into that week, and again back', async () => {
+    const vm = sample(), t = vm.tiles.find((x) => x.key === 'share')!;
+    const bars = t.viz?.kind === 'bars' ? t.viz.bars : [];
+    await draw(vm);
+    await fireEvent.press(within(screen.getByTestId('tile-share')).getByTestId('tile-bar-1'));
+    expect(screen.getByTestId('tile-share-sub')).toHaveTextContent(bars[1].week.sub);
+    expect(bars[1].week.sub).toMatch(/^[\d.]+ km of [\d.]+ km, week of \d+ [A-Z][a-z]{2}$/);
+    await fireEvent.press(within(screen.getByTestId('tile-share')).getByTestId('tile-bar-1'));
+    expect(screen.getByTestId('tile-share-sub')).toHaveTextContent('of the week, last 4 weeks');
   });
   it('training load: each week against its band, the count said in words', async () => {
     const vm = sample();
