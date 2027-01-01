@@ -125,7 +125,7 @@ function tile(x) {
 /** A tile's small picture: decoration, its words say what it shows. */
 function picture(v) {
   if (v.kind === "split") return `<span class="pg-split"><i class="bg-easy" style="flex:${v.easy}"></i><i class="bg-rec" style="flex:${v.mid}"></i><i class="bg-hard" style="flex:${v.hard}"></i></span>`;
-  if (v.kind === "goal") return `<span class="pg-goal"><i style="width:${Math.round(v.done * 100)}%"></i></span>`;
+  if (v.kind === "goal") return `<span class="pg-reach"><i style="width:${Math.round(v.done * 100)}%"></i></span>`;
   if (v.kind === "bars") return `<span class="pg-bars">${v.bars.map((b) => `<i class="${esc(b.is)}" style="height:${Math.max(3, Math.round(b.h * 30))}px"></i>`).join("")}</span>`;
   const w = 140, h = 28, lo = Math.min(...v.points), span = Math.max(...v.points) - lo || 1;
   const pts = v.points.map((p, i) => [2 + (i * (w - 4)) / Math.max(1, v.points.length - 1), h - 3 - ((p - lo) / span) * (h - 6)]);

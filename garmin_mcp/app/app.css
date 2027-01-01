@@ -1528,8 +1528,8 @@ body.desk.st-has-bar .toast { bottom: 28px; }
 .pg-note { font-size: 13px; line-height: 1.4; color: var(--ink-2); }
 .pg-note.good { color: var(--easy); } .pg-note.warn { color: var(--hard); }
 .pg-split { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--hairline); }
-.pg-goal { display: block; height: 8px; border-radius: 4px; overflow: hidden; background: var(--hairline); }
-.pg-goal i { display: block; height: 100%; background: var(--long); }
+.pg-reach { display: block; height: 8px; border-radius: 4px; overflow: hidden; background: var(--hairline); }
+.pg-reach i { display: block; height: 100%; background: var(--long); }
 a.pg-tile-link { display: block; color: inherit; text-decoration: none; }
 a.pg-tile-link:hover { background-image: linear-gradient(var(--hover), var(--hover)); }
 .pg-tile-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
