@@ -4793,9 +4793,12 @@ async function pwaOpen() {
 const HOME_HINT = "daash.home_hint";
 function homeHint() {
   if (homeScreen() || !phoneKind() || store.get(HOME_HINT) || document.getElementById("home-hint") || !token.access) return;
+  // On Coach the hint takes its room from the messages: the newest stays in view.
+  const near = document.body.dataset.screen === "chat" && $("chat-log") && chatNear();
   $("screen").insertAdjacentHTML("beforebegin", `<aside class="card pad home-hint" id="home-hint">
     <span class="meta">Use Daash on your home screen? Open the Daash icon there. If it asks you to sign in, get a pairing code here under You → Account → Home screen app.</span>
     <button type="button" class="link-plain">Got it</button></aside>`);
+  if (near) scrollChat(true);
   document.querySelector("#home-hint button").onclick = () => {
     store.set(HOME_HINT, "1");
     document.getElementById("home-hint").remove();
@@ -6540,7 +6543,7 @@ async function proRecheck() {
     if (d.pro && d.pro.status === "pro") {
       CS.proWait = "done"; CS.paywall = false; CS.error = null;
       proFresh();
-      drawChat();
+      if (document.body.dataset.screen === "chat") drawChat();
       return;
     }
   }
@@ -6579,12 +6582,12 @@ async function showChat() {
     if (document.body.dataset.screen === "chat") drawChat();
     if (CS.proWait === "waiting" && !CS.proRechecking) {
       CS.proRechecking = true;
-      if (CS.pro && CS.pro.status === "pro") { CS.proWait = "done"; proFresh(); drawChat(); }
+      if (CS.pro && CS.pro.status === "pro") { CS.proWait = "done"; proFresh(); if (document.body.dataset.screen === "chat") drawChat(); }
       else proRecheck();
     }
   } catch (e) {
     if (e instanceof SignedOut) return route();
-    if (!CS.loaded) failed(e.message, showChat);
+    if (!CS.loaded && document.body.dataset.screen === "chat") failed(e.message, showChat);
   }
 }
 
@@ -7501,6 +7504,9 @@ async function route(stay) {
   document.body.classList.toggle("desk", wide);
   document.body.dataset.screen = screen || "today";
   const panelled = wide && (screen === "session" || screen === "run");
+  // The screen being left stops drawing (Jan 1): Coach never said it had taken over, so Progress's answer, arriving
+  // after the tap, was drawn on Coach. Not for a desktop panel, which opens beside a screen that stays.
+  if (!panelled) showing += 1;
   if (!panelled) { $("panel").hidden = true; $("panel").innerHTML = ""; if (!calm) window.scrollTo(0, 0); }
   if (screen === "strength") {
     if (!stRoute) {
