@@ -23,7 +23,7 @@ from cryptography.fernet import Fernet  # noqa: E402
 os.environ["GARMIN_MCP_SECRET"] = Fernet.generate_key().decode()
 
 from garmin_mcp import garmin_cache as cache  # noqa: E402
-from garmin_mcp import store, telemetry  # noqa: E402
+from garmin_mcp import running_economy, store, telemetry  # noqa: E402
 
 store.DB_PATH = Path(os.environ["GARMIN_MCP_DB"])
 
@@ -94,6 +94,48 @@ check("California's evening still counts the 25th as today, though UTC is on the
       cache.ttl_for(date(2026, 11, 25), late) == 15 * 60)
 check("from 12:00 UTC on the 26th the 25th is yesterday everywhere",
       cache.ttl_for(date(2026, 11, 25), ts("2026-11-26T12:30:00")) == 6 * 3600)
+
+print("\nrunning economy (Jan 1)")
+
+
+class Economy:
+    def __init__(self, answer):
+        self.answer, self.asked = answer, []
+
+    def connectapi(self, path, **kwargs):
+        self.asked.append(kwargs["params"])
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
+
+
+scored = [{"calendarDate": "2026-12-20", "score": 202, "classification": "WELL_TRAINED"},
+          {"calendarDate": "2026-12-27", "score": None, "classification": None}]
+e = Economy(scored)
+ec = cache.view(e, "economy-a")
+got = [running_economy.read(ec, "2026-10-01", "2026-12-31") for _ in range(2)]
+check("scored days only, and the second read comes from the cache",
+      got[0] == got[1] == scored[:1] and len(e.asked) == 1, str((got, e.asked)))
+check("shown with Garmin's rating and date", running_economy.latest(got[0]).items() >= {
+    "ml_per_kg_per_km": 202, "class": "Well trained", "as_of": "2026-12-20"}.items())
+for name, nothing in (("no strap", []), ("no content", None), ("blank days", scored[1:]),
+                      ("not found", RuntimeError("API Error 404"))):
+    e = Economy(nothing)
+    ec = cache.view(e, f"economy-{name}")
+    got = [running_economy.read(ec, "2026-10-01", "2026-12-31") for _ in range(2)]
+    check(f"{name}: nothing shown, and not asked again straight away",
+          got == [[], []] and len(e.asked) == 1 and running_economy.latest(got[0]) is None, str(got))
+odd = [{"calendarDate": "2026-12-20", "score": s} for s in (0, 7, 9000, True, "202")] + ["x", {"score": 200}]
+check("a score outside what these units can be isn't shown", running_economy.read(Economy(odd), "a", "b") == [])
+e = Economy(RuntimeError("429 Too Many Requests"))
+ec = cache.view(e, "economy-busy")
+failed = 0
+for _ in range(2):
+    try:
+        running_economy.read(ec, "2026-10-01", "2026-12-31")
+    except RuntimeError:
+        failed += 1
+check("a failed read says so and isn't kept as empty", failed == 2 and len(e.asked) == 2)
 
 print("\nreads through a person's client")
 g = Garmin()

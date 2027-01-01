@@ -255,6 +255,10 @@ LACTATE_HISTORY = {
 }
 ENDURANCE_HISTORY = {"groupMap": {d: {"groupAverage": v} for d, v in
                                   zip(FITNESS_MONTHS, [6100, 6200, 6300, 6400, 6480, 6512])}}
+# A row a day, blank on days without a qualifying run.
+ECONOMY_HISTORY = [row for d, s in zip(FITNESS_MONTHS, [212, 210, 208, 206, 204, 202]) for row in (
+    {"calendarDate": d, "score": s, "classification": "WELL_TRAINED" if s < 205 else "TRAINED"},
+    {"calendarDate": d[:8] + "28", "score": None, "classification": None})]
 HILL_HISTORY = {"hillScoreDTOList": [{"calendarDate": d, "overallScore": 46} for d in FITNESS_MONTHS]}
 FTP_HISTORY = [{"calendarDate": d, "functionalThresholdPower": w}
                for d, w in zip(FITNESS_MONTHS, [262, 260, 255, 252, 250, 250])]
@@ -705,6 +709,14 @@ class FakeGarmin:
 
     def get_hill_score(self, start: str, end: str | None = None) -> dict[str, Any]:
         return dict(HILL_HISTORY if end else HILL)
+
+    def connectapi(self, path: str, **kwargs: Any) -> Any:
+        if path == "/metrics-service/metrics/runningeconomy/daily":
+            asked = kwargs["params"]
+            if (date.fromisoformat(asked["endDate"]) - date.fromisoformat(asked["startDate"])).days > 366:
+                raise RuntimeError("400 Bad Request: running economy over more than a year")
+            return [dict(r) for r in ECONOMY_HISTORY]
+        raise RuntimeError(f"404 Not Found: {path}")
 
     def get_functional_threshold_power_range(self, start: str, end: str, **kwargs: Any) -> list[dict[str, Any]]:
         return [dict(r) for r in FTP_HISTORY]

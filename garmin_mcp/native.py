@@ -1741,7 +1741,7 @@ async def _garmin_prediction(km: float) -> int | None:
         return None
     try:
         if server_mod._saves():
-            # Only the predictions, not get_fitness's ten reads (Dec 22): Today and Plan wait on this.
+            # Only the predictions, not get_fitness's eleven reads (Dec 22): Today and Plan wait on this.
             raw = await server_mod._read(("race_predictions",), PREDICTION_MEMORY, lambda c: c.get_race_predictions())
             fitness = metrics.shape_fitness(None, raw, None, None, None, None, [])
         else:
@@ -3117,7 +3117,7 @@ TRAINING_MEMORY = 3600
 
 async def _you_training() -> dict[str, Any]:
     """You's Training settings from Garmin: each zone's lower bound, and threshold pace with the day Garmin set it.
-    Two reads, not get_fitness's ten. What Garmin doesn't have is left out, and the app then says "From Garmin"."""
+    Two reads, not get_fitness's eleven. What Garmin doesn't have is left out, and the app then says "From Garmin"."""
     hr, lactate = await asyncio.gather(
         server_mod._read(("you_hr_zones",), TRAINING_MEMORY, lambda c: c.get_heart_rate_zones()),
         server_mod._read(("you_lactate",), TRAINING_MEMORY, lambda c: c.get_lactate_threshold(latest=True)),
