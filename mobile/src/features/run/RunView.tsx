@@ -8,7 +8,7 @@
 // against the target band, or a run without reps km by km with its heart rate, and the step table; "Km by km" alone
 // for a run with no plan), "Last time" (the same kind of session before,
 // as a table), the splits (closed). Share is the small icon in the header (RunScreen). Every word and number
-// is the server's (model.ts). A section whose data the server left out is not drawn, and a value the run
+// is the server's (model.ts). A ride has the same top and stats, then its own cards (RideCards.tsx). A section whose data the server left out is not drawn, and a value the run
 // lacks is "—".
 import { useEffect, useRef } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
@@ -30,6 +30,7 @@ import { CompareCard } from './Insights';
 import { KmChart, kmsOf } from './KmChart';
 import { chipType, runStatus, type RunDetail, type RunResponse, type Stat } from './model';
 import { PlannedChart } from './PlannedChart';
+import { RideChart, RideSplits, ZonesCard } from './RideCards';
 import { Splits } from './Splits';
 import { StepTable } from './StepTable';
 import { distance, unitName } from '../../domain/units';
@@ -171,13 +172,15 @@ function Detail({ d, coach, onAsk, feel, onOpen }: { d: RunDetail; coach: boolea
         </Card>
       ) : kms ? (
         <Card testID="km-by-km">
-          <SectionLabel>{miles ? 'Mile by mile' : 'Km by km'}</SectionLabel>
+          <SectionLabel>{d.chart_title ?? (miles ? 'Mile by mile' : 'Km by km')}</SectionLabel>
           <KmChart chart={kms} colour={d.colour} miles={miles} />
         </Card>
       ) : null}
+      {d.ride ? <RideChart d={d} /> : null}
+      {d.ride ? <ZonesCard zones={d.zones} /> : null}
       {!rows && d.alignment?.note ? <Text testID="alignment-note" variant="t12" tone="muted">{d.alignment.note}</Text> : null}
       <CompareCard compare={d.compare} unit={d.pace_unit ?? '/km'} />
-      {d.splits?.length ? <Splits d={d} rows={d.splits} /> : null}
+      {d.splits?.length ? d.ride ? <RideSplits d={d} rows={d.splits} /> : <Splits d={d} rows={d.splits} /> : null}
     </>
   );
 }

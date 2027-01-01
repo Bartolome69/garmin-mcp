@@ -44,6 +44,8 @@ export type Part = {
   y: number;                          // where the bar's top edge sits, 0..1 down from the top
   pace?: string;
   hr_text?: string;
+  /** A ride's lap: its watts. */
+  v?: string;
   /** A km chart's own (fractions, 0..1 up from the floor): the bar's height, its heart-rate point's. */
   h?: number;
   hy?: number;
@@ -55,7 +57,8 @@ export type Part = {
 export type Band = { kind: 'pace' | 'hr'; lo: number; hi: number; text: string; top?: number; bottom?: number; ylo?: number; yhi?: number };
 
 export type Chart = {
-  mode: 'steps' | 'km';
+  /** time and laps are a ride's own (RideCards.tsx). */
+  mode: 'steps' | 'km' | 'time' | 'laps';
   parts?: Part[];
   band?: Band;
   caption?: string;
@@ -64,6 +67,17 @@ export type Chart = {
   total_km?: number;
   plan_ends?: number;
   strides?: string;
+  /** What a ride's bars are, in place of pace: "Speed". */
+  bar_label?: string;
+  /** A ride over time: its power and heart rate at equal steps, each 0..1 up from the floor, null where nothing was recorded. */
+  power?: (number | null)[];
+  hr?: (number | null)[];
+  hr_peak?: { i: number; h: number; label: string };
+  grid?: { h: number; label: string }[];
+  ticks?: { x: number; label: string }[];
+  end?: string;
+  /** What a screen reader hears of a ride's chart. */
+  words?: string;
 };
 
 export type RepInsight = { kind: 'opening' | 'fade' | 'drift' | 'evenness'; head: string; text: string; tone: 'note' | 'good'; value: number };
@@ -92,6 +106,13 @@ export type EasyTrend = { head: string; text: string; direction: 'better' | 'wor
 
 /** A km split; rest is the recovery jogs as one row ("6:00 for 0.8 km"), strides the strides as one, partial the last part-km. */
 export type Split = { km: string; time: string; pace: string; hr?: number; rest?: true; partial?: true; strides?: true };
+
+/** Time in zones on an indoor ride, up to the highest one reached; w is the bar's length, 0..1. */
+export type Zones = {
+  title: string;
+  rows: { zone: number; name?: string; range?: string; time: string; percent: string; w: number }[];
+  note?: string;
+};
 
 export type Effect = {
   head: string; sub: string; next?: { date: string; name: string; when: string };
@@ -162,6 +183,12 @@ export type RunDetail = {
   easy_trend?: EasyTrend;
   easy_check?: { head: string; sub: string };
   splits?: Split[];
+  /** A ride (asked for with &ride=1): its chart's own title, its zones, and its table's title and columns. */
+  ride?: boolean;
+  chart_title?: string;
+  zones?: Zones;
+  splits_title?: string;
+  split_cols?: string[];
   km?: number;                        // the total, in the person's unit
   alignment?: Alignment;
   completion?: Completion;
@@ -219,10 +246,11 @@ export function chipType(detail: Pick<RunDetail, 'type' | 'colour'>): SessionTyp
  * run, else the same question in the app's words from the run's own day and name, so the way in is
  * there for everyone with the Coach on (a server that keeps the run's question for some people).
  */
-export function runQuestion(d: Pick<RunDetail, 'coach' | 'when' | 'name' | 'race'>): string {
+export function runQuestion(d: Pick<RunDetail, 'coach' | 'when' | 'name' | 'race' | 'ride'>): string {
   if (d.coach?.text) return d.coach.text;
   if (d.race) return `How did my ${d.race.name ?? 'race'} go? What should I take from it, and how should I recover?`;
   const day = (d.when ?? '').split(' · ')[0];
+  if (d.ride) return day ? `How did my ride on ${day} (${d.name}) go?` : `How did my ride (${d.name}) go?`;
   return day ? `How did my run on ${day} (${d.name}) go against the plan?` : `How did my run (${d.name}) go against the plan?`;
 }
 
