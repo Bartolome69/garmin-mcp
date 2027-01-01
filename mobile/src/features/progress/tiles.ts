@@ -37,9 +37,10 @@ export type AvgRunVM = {
 
 export type SplitVM =
   | { kind: 'zones'; easy: number; mid: number; hard: number; tone: TileTone; note: string }
-  | { kind: 'sessions'; perWeek: number; weeks: number[]; note: string };
+  | { kind: 'sessions'; perWeek: number; weeks: number[]; /** Their Mondays. */ starts: string[]; note: string };
 
-export type ShareWeek = { share: number | null; race: boolean };
+/** start: its Monday. longKm of km: the longest run and the whole week. */
+export type ShareWeek = { start: string; share: number | null; race: boolean; longKm: number; km: number };
 export type ShareVM = { pct: number; perWeek: number; limit: number; weeks: ShareWeek[]; tone: TileTone; note: string };
 
 export const WEEKS = 4;
@@ -119,7 +120,7 @@ export function easyHard(runs: readonly EffortRun[], today: string): SplitVM | n
   }
   if (!rs.some((r) => r.type)) return null;
   const per = weeks.map((m) => inWeeks(rs, [m]).filter((r) => HARD_TYPES.has(String(r.type))).length);
-  return { kind: 'sessions', perWeek: Math.round((per.reduce((a, b) => a + b, 0) / WEEKS) * 2) / 2, weeks: per,
+  return { kind: 'sessions', perWeek: Math.round((per.reduce((a, b) => a + b, 0) / WEEKS) * 2) / 2, weeks: per, starts: weeks,
     note: total > 0 ? 'Zones on too few runs for an 80 / 20 split' : 'No heart rate zones, so no 80 / 20 split' };
 }
 
@@ -130,9 +131,9 @@ export function longShare(runs: readonly EffortRun[], today: string): ShareVM | 
   const rows = weeks.map((m) => {
     const rs = inWeeks(runs, [m]);
     const km = rs.reduce((a, r) => a + r.totalKm, 0);
-    if (!rs.length || km <= 0) return { share: null, race: false, runs: 0 };
+    if (!rs.length || km <= 0) return { start: m, share: null, race: false, runs: 0, longKm: 0, km: 0 };
     const longest = rs.reduce((a, r) => (r.totalKm > a.totalKm ? r : a));
-    return { share: longest.totalKm / km, race: longest.type === 'race', runs: rs.filter((r) => r.totalKm >= SHORT_KM).length };
+    return { start: m, longKm: longest.totalKm, km, share: longest.totalKm / km, race: longest.type === 'race', runs: rs.filter((r) => r.totalKm >= SHORT_KM).length };
   });
   const kept = rows.filter((w) => w.share != null && !w.race);
   if (kept.length < 2) return null;
@@ -145,7 +146,7 @@ export function longShare(runs: readonly EffortRun[], today: string): ShareVM | 
   const raced = rows.some((w) => w.race);
   const note = [high ? `High for ${runsWord}. Above ${limit}% one run carries too much of the week.` : `In range for ${runsWord}`,
     raced ? 'Race week left out.' : null].filter(Boolean).join('. ').replace('..', '.');
-  return { pct, perWeek, limit, weeks: rows.map(({ share: s, race }) => ({ share: s, race })), tone: high ? 'warn' : 'text', note };
+  return { pct, perWeek, limit, weeks: rows.map(({ start, share: s, race, longKm, km }) => ({ start, share: s, race, longKm, km })), tone: high ? 'warn' : 'text', note };
 }
 
 /** "vs the 4 weeks before: 2 s/km quicker, 1 bpm lower", in the runner's unit (perUnit: seconds per km -> per mile). */

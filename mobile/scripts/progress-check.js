@@ -3,6 +3,7 @@
 // (the sample before week 1, 12 weeks imported), and every section open with the Long runs and the
 // Quality tab. Nothing cut, broken mid-word or ending off the screen, no sideways scroll, every button
 // and tab at least 44 pt (the recap's small share icon has a 44 pt hit slop), and each section drawn.
+// Every chart that can be tapped is, week by week, and nothing under it may move.
 // With a screenshots directory: one full-length shot per state and width at 100% text (2x).
 //
 //   node scripts/progress-check.js <web-export-dir> [screenshots-dir]
@@ -19,10 +20,11 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const SMALL = new Set(['recap-share']);
 
 const STATES = [
-  { name: 'N07-progress', url: '/progress', day: MID_PLAN, want: ['goal-confidence', 'snapshot', 'fitness', 'volume', 'records'] },
+  { name: 'N07-progress', url: '/progress', day: MID_PLAN, want: ['goal-confidence', 'snapshot', 'fitness', 'volume', 'records'],
+    still: [['plan-weeks', 20], ['tile-viz-bars', 4], ['volume-weeks', 12], ['easy-points', 12], ['load-weeks', 16]] },
   { name: 'N07-progress-first', url: '/progress', day: PLAN_STARTS_LATER, want: ['progress-sync', 'snapshot', 'fitness', 'volume', 'records'] },
-  { name: 'N07-progress-long-open', url: '/progress?open=long', day: MID_PLAN, want: ['long-chart', 'long-detail', 'volume-detail'] },
-  { name: 'N07-progress-quality-open', url: '/progress?open=quality', day: MID_PLAN, want: ['quality-chart-threshold', 'quality-detail', 'volume-detail'] },
+  { name: 'N07-progress-long-open', url: '/progress?open=long', day: MID_PLAN, want: ['long-chart', 'long-detail', 'volume-detail'], still: [['long-weeks', 20]] },
+  { name: 'N07-progress-quality-open', url: '/progress?open=quality', day: MID_PLAN, want: ['quality-chart-threshold', 'quality-detail', 'volume-detail'], still: [['quality-points', 8]] },
 ];
 
 function serve() {
@@ -93,6 +95,24 @@ function serve() {
             return Math.ceil(inner.getBoundingClientRect().bottom) + 90;
           });
           await page.screenshot({ path: path.join(SHOTS, `${s.name}-${width}.png`), clip: { x: 0, y: 0, width, height: Math.min(content, 5200) } });
+        }
+        if (s.still && size === 1) {
+          // Every week of every chart that can be tapped: nothing under it moves, however long the line above it is.
+          const tops = () => page.evaluate(() => ['plan-open-week', 'tile-viz-bars', 'volume', 'volume-chart', 'fitness', 'easy-chart', 'long-chart', 'quality-chart-threshold', 'load-chart', 'records'].map((id) => {
+            const el = [...document.querySelectorAll(`[data-testid="${id}"]`)].find((e) => e.getBoundingClientRect().width > 0);
+            return `${id} ${el ? Math.round(el.getBoundingClientRect().top + window.scrollY) : 'gone'}`; }).join());
+          const was = await tops(), moved = [];
+          let taps = 0;
+          for (const [id, n] of s.still) {
+            const b = await page.locator(`[data-testid="${id}"]:visible`).first().boundingBox();
+            for (let i = 0; i < n; i++) {
+              await page.mouse.click(b.x + ((i + 0.5) / n) * b.width, b.y + b.height / 2);
+              taps++;
+              const now = await tops();
+              if (now !== was) moved.push(`${id} ${i + 1}: ${now}`);
+            }
+          }
+          check(!moved.length, `${where}: nothing moves over ${taps} taps${moved.length ? `: was ${was}; ${moved.slice(0, 3).join(' | ')}` : ''}`);
         }
         await page.close();
       }

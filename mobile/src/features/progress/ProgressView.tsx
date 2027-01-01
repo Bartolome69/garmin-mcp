@@ -34,9 +34,9 @@ import { GoalBar } from './GoalBar';
 import { LoadChart, LoadLegend } from './LoadChart';
 import { PlanStrip } from './PlanStrip';
 import {
-  COMING_NOTE, COMING_TITLE, comingSpoken, DRIFT_NOTE, driftLine, easyHeadline, peakKmWords, longBar, EMPTY_WORDS, FITNESS_TABS, fitnessTabs, hitWords, LOAD_NOTE, longHeadline, QUALITY_NOTE, qualityHeadline,
+  COMING_NOTE, COMING_TITLE, comingSpoken, DRIFT_NOTE, driftLine, easyHeadline, longBar, peakKmWords, TILE_HINT, EMPTY_WORDS, FITNESS_TABS, fitnessTabs, hitWords, LOAD_NOTE, longHeadline, QUALITY_NOTE, qualityHeadline,
   RECORDS_TITLE, recordWhen, tileFigures, volumeNote, volumeStats,
-  type ComingVM, type EstimateVM, type Fitness, type FitnessTab, type GarminEstimateVM, type LoadVM, type ProgressVM, type RecordRow, type Tile, type TileViz as TileVizVM, type VolumeVM,
+  type ComingVM, type EstimateVM, type Fitness, type FitnessTab, type GarminEstimateVM, type LoadVM, type ProgressVM, type TileBar, type RecordRow, type Tile, type TileViz as TileVizVM, type VolumeVM,
 } from './model';
 import { ConfidenceSummary } from './ConfidenceView';
 import type { ConfidenceAnswer } from './confidence';
@@ -55,6 +55,8 @@ export type ProgressActions = {
   shareRecap?: (text: string) => void;
   /** A tile about one run (Longest run): opens that run's page. */
   openRun?: (id: string) => void;
+  /** The plan strip's link: opens that week in Plan. */
+  openWeek?: (monday: string) => void;
   /** A Fitness tab was opened (counted, by its word). */
   fitnessTab?: (tab: FitnessTab) => void;
   /** Opens the goal confidence screen, when the server has answered. */
@@ -95,7 +97,7 @@ export function ProgressView({ vm, open = null, actions = {}, confidence = null,
       {!confidence && vm.estimate?.kind === 'estimate' ? <EstimateCard e={vm.estimate} label={vm.raceLabel} open={!!open} /> : null}
       {!confidence && vm.estimate?.kind === 'garmin' ? <GarminEstimateCard g={vm.estimate} label={vm.raceLabel} /> : null}
 
-      {vm.plan ? <Card testID="progress-plan"><SectionLabel>Your plan</SectionLabel><PlanStrip p={vm.plan} /></Card> : null}
+      {vm.plan ? <Card testID="progress-plan"><SectionLabel>Your plan</SectionLabel><PlanStrip p={vm.plan} onOpenWeek={actions.openWeek} /></Card> : null}
 
       {vm.tiles.length ? <Tiles tiles={vm.tiles} onOpenRun={actions.openRun} /> : null}
       {vm.recap ? <RecapRow recap={vm.recap} onShare={actions.shareRecap} /> : null}
@@ -196,54 +198,94 @@ function GarminEstimateCard({ g, label }: { g: GarminEstimateVM; label: string }
 // -- snapshot -------------------------------------------------------------------------------------------------------
 
 function Tiles({ tiles, onOpenRun }: { tiles: Tile[]; onOpenRun?: (id: string) => void }) {
-  const miles = useUnits() === 'mi';
-  const { colors, derived } = useTheme();
   return (
     <View testID="snapshot" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-      {tiles.map((t) => {
-        const f = tileFigures(t);
-        const opens = !!(t.runId && onOpenRun);
-        const body = (
-          <View style={{ gap: 6 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <Text variant="t12" tone="text2" style={{ flexShrink: 1 }}>{t.label}</Text>
-              {opens ? <Icon name="chevronRight" size={16} tone="muted" /> : null}
-            </View>
-            <Text variant="t28" tone={t.tone === 'warn' ? 'warn' : 'text'} numeric>
-              {f.value}
-              {f.of || f.unit ? <Text variant="t15" tone="text2" numeric>{` ${[f.of, f.unit].filter(Boolean).join(' ')}`}</Text> : null}
-            </Text>
-            {t.sub ? <Text testID={`tile-${t.key}-sub`} variant="t12" tone="text2" numeric>{t.sub}</Text> : null}
-            {t.diff ? <Text testID={`tile-${t.key}-diff`} variant="t12" tone="muted" numeric own>{diffWords(t.diff, miles)}</Text> : null}
-            {t.viz ? <TileViz v={t.viz} /> : null}
-            {t.note ? <Text testID={`tile-${t.key}-note`} variant="t12" tone={t.note.tone === 'good' ? 'good' : t.note.tone === 'warn' ? 'warn' : 'text'}>{t.note.text}</Text> : null}
-          </View>
-        );
-        const style = { flexGrow: 1, flexBasis: '40%', minWidth: 140 } as const;
-        if (opens) {
-          const id = t.runId!;
-          // The whole tile is the button (well over 44 pt tall); pressed, it takes the card's pressed tint.
-          return (
-            <Pressable key={t.key} testID={`tile-${t.key}`} onPress={() => onOpenRun?.(id)} accessibilityRole="button"
-              accessibilityLabel={unitText(t.spoken)} accessibilityHint="Opens the run"
-              style={({ pressed }) => [{ ...style, backgroundColor: pressed ? derived.pressed : colors.surface, borderRadius: layout.cardRadius,
-                borderWidth: layout.cardBorder, borderColor: colors.line, padding: layout.cardPadding, minHeight: MIN_TOUCH }]}>
-              {body}
-            </Pressable>
-          );
-        }
-        return (
-          <Card key={t.key} testID={`tile-${t.key}`} style={{ ...style, gap: 6 }}>
-            <View accessible accessibilityLabel={unitText(t.spoken)}>{body}</View>
-          </Card>
-        );
-      })}
+      {tiles.map((t) => <TileCard key={t.key} t={t} onOpenRun={onOpenRun} />)}
+    </View>
+  );
+}
+
+function TileCard({ t, onOpenRun }: { t: Tile; onOpenRun?: (id: string) => void }) {
+  const miles = useUnits() === 'mi';
+  const { colors, derived } = useTheme();
+  // A tile with a bar a week: a tapped one turns the figure and the line under it into that week's, so nothing moves.
+  const [picked, setPicked] = useState<string | null>(null);
+  const bars = t.viz?.kind === 'bars' ? t.viz.bars : null;
+  const on = bars?.find((b) => b.start === picked) ?? null;
+  const f = on ? { value: on.week.value, of: undefined, unit: on.week.unit } : tileFigures(t);
+  const sub = on ? on.week.sub : t.sub;
+  const opens = !!(t.runId && onOpenRun);
+  const body = (
+    <View style={{ gap: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <Text variant="t12" tone="text2" style={{ flexShrink: 1 }}>{t.label}</Text>
+        {opens ? <Icon name="chevronRight" size={16} tone="muted" /> : null}
+      </View>
+      <Text variant="t28" tone={(on ? on.is === 'over' : t.tone === 'warn') ? 'warn' : 'text'} numeric>
+        {f.value}
+        {f.of || f.unit ? <Text variant="t15" tone="text2" numeric>{` ${[f.of, f.unit].filter(Boolean).join(' ')}`}</Text> : null}
+      </Text>
+      {bars ? <RoomFor testID={`tile-${t.key}-sub`} tone="text2" lines={[t.sub, ...bars.map((b) => b.week.sub)]} now={sub} />
+        : sub ? <Text testID={`tile-${t.key}-sub`} variant="t12" tone="text2" numeric>{sub}</Text> : null}
+      {t.diff ? <Text testID={`tile-${t.key}-diff`} variant="t12" tone="muted" numeric own>{diffWords(t.diff, miles)}</Text> : null}
+      {bars ? <TileBars bars={bars} on={on} onPick={(b) => setPicked(picked === b.start ? null : b.start)} /> : t.viz && t.viz.kind !== 'bars' ? <TileViz v={t.viz} /> : null}
+      {bars ? <RoomFor testID={`tile-${t.key}-hint`} tone="muted" lines={[TILE_HINT.all, TILE_HINT.one]} now={on ? TILE_HINT.one : TILE_HINT.all} /> : null}
+      {t.note ? <Text testID={`tile-${t.key}-note`} variant="t12" tone={t.note.tone === 'good' ? 'good' : t.note.tone === 'warn' ? 'warn' : 'text'}>{t.note.text}</Text> : null}
+    </View>
+  );
+  const style = { flexGrow: 1, flexBasis: '40%', minWidth: 140 } as const;
+  if (opens) {
+    const id = t.runId!;
+    // The whole tile is the button (well over 44 pt tall); pressed, it takes the card's pressed tint.
+    return (
+      <Pressable testID={`tile-${t.key}`} onPress={() => onOpenRun?.(id)} accessibilityRole="button"
+        accessibilityLabel={unitText(t.spoken)} accessibilityHint="Opens the run"
+        style={({ pressed }) => [{ ...style, backgroundColor: pressed ? derived.pressed : colors.surface, borderRadius: layout.cardRadius,
+          borderWidth: layout.cardBorder, borderColor: colors.line, padding: layout.cardPadding, minHeight: MIN_TOUCH }]}>
+        {body}
+      </Pressable>
+    );
+  }
+  return (
+    <Card testID={`tile-${t.key}`} style={{ ...style, gap: 6 }}>
+      <View accessible accessibilityLabel={unitText(t.spoken)}>{body}</View>
+    </Card>
+  );
+}
+
+/** One of several lines, in the room the tallest of them needs: swapping them never moves what is under it. */
+function RoomFor({ testID, lines, now, tone }: { testID: string; lines: (string | null | undefined)[]; now?: string | null; tone: 'text2' | 'muted' }) {
+  // Side by side in one row, each pulled back over the last, so the row is as tall as the tallest.
+  return (
+    <View style={{ flexDirection: 'row' }}>
+      {[...new Set(lines)].map((l) => l ? (
+        <View key={l} style={{ width: '100%', marginRight: '-100%', opacity: l === now ? 1 : 0 }}
+          {...(l === now ? null : { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const })}>
+          <Text testID={l === now ? testID : undefined} variant="t12" tone={tone} numeric>{l}</Text>
+        </View>
+      ) : null)}
+    </View>
+  );
+}
+
+/** A tile's bar a week, each in a column tall enough to tap. */
+function TileBars({ bars, on, onPick }: { bars: TileBar[]; on: TileBar | null; onPick: (b: TileBar) => void }) {
+  const t = useTheme();
+  const fill = { long: t.sessionType.long, over: t.colors.warn, race: t.colors.button, hard: t.sessionType.quality, none: t.colors.line };
+  return (
+    <View testID="tile-viz-bars" style={{ flexDirection: 'row', gap: 4, marginTop: 30 - MIN_TOUCH }}>
+      {bars.map((b, i) => (
+        <Pressable key={b.start} testID={`tile-bar-${i}`} accessibilityLabel={unitText(b.week.sub)} onPress={() => onPick(b)}
+          style={{ flex: 1, height: MIN_TOUCH, justifyContent: 'flex-end' }}>
+          <View style={{ height: Math.max(3, Math.round(b.h * 30)), borderRadius: 2, backgroundColor: fill[b.is], opacity: on && on !== b ? 0.35 : 1 }} />
+        </Pressable>
+      ))}
     </View>
   );
 }
 
 /** A tile's small picture: decoration, the tile's words say what it shows. */
-function TileViz({ v }: { v: TileVizVM }) {
+function TileViz({ v }: { v: Exclude<TileVizVM, { kind: 'bars' }> }) {
   const t = useTheme();
   if (v.kind === 'split') {
     return (
@@ -259,16 +301,6 @@ function TileViz({ v }: { v: TileVizVM }) {
     return (
       <View testID="tile-viz-goal" style={{ height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: t.colors.line }}>
         <View style={{ width: `${Math.round(v.done * 100)}%`, height: 8, backgroundColor: t.sessionType.long }} />
-      </View>
-    );
-  }
-  if (v.kind === 'bars') {
-    const fill = { long: t.sessionType.long, over: t.colors.warn, race: t.colors.button, hard: t.sessionType.quality, none: t.colors.line };
-    return (
-      <View testID="tile-viz-bars" style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 30 }}>
-        {v.bars.map((b, i) => (
-          <View key={i} style={{ flex: 1, height: Math.max(3, Math.round(b.h * 30)), borderRadius: 2, backgroundColor: fill[b.is] }} />
-        ))}
       </View>
     );
   }

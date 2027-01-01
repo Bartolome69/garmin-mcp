@@ -3,7 +3,7 @@
 //   - Quality: rep pace (filled dots, quicker higher) over rep heart rate (hollow dots), one kind at a time;
 //   - Long runs: the longest run each week (filled) against the plan (outlined), the peak weeks shaded and race
 //     weeks in the race colour; with no plan running, the last weeks by date.
-// Quality and Long runs can be tapped: see Readout.
+// Each can be tapped: see Readout.
 // Each is one image for a screen reader, labelled with its numbers.
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -17,7 +17,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { AxisText, Bar, ChartFrame, chartTop, Dot, Gridlines, gridSteps } from '../../ui/chart';
 import { Text } from '../../ui/Text';
 import {
-  alongDates, EASY_SHARE_TARGET, easyShareSpoken, easySpoken, hrGrid, km1, lastWeekLabel, longAxes, longBar, longKey, longSpoken,
+  alongDates, EASY_SHARE_TARGET, easyPointText, easyShareSpoken, easySpoken, hrGrid, km1, lastWeekLabel, longAxes, longBar, longKey, longSpoken,
   longTicks, longWeekText, nearestPoint, paceGrid, qualitySpoken, repPointText,
   type EasyFitness, type LongFitness, type QualityKind,
 } from './model';
@@ -26,31 +26,47 @@ import { Readout } from './Readout';
 const LEFT = 40;
 const DIM = 0.35;     // the rest while one bar or dot is picked
 
+/** Tapping anywhere picks the week nearest along the line; again clears it. */
 export function EasyChart({ e }: { e: EasyFitness }) {
   const { colors } = useTheme();
+  useUnits();
+  const [picked, setPicked] = useState<string | null>(null);
+  const sel = e.points.findIndex((p) => p.date === picked);
   const paces = e.points.map((p) => p.paceSeconds);
   const [lo, hi] = paceGrid(paces);
   const at = alongDates(e.points);
   const H = 110, TOP = 14, BOTTOM = 76;
   return (
-    <ChartFrame testID="easy-chart" label={easySpoken(e)} height={H}>
-      {(w) => {
-        const x = (i: number) => LEFT + at[i] * (w - LEFT - 8);
-        const y = (s: number) => TOP + ((s - lo) / (hi - lo)) * (BOTTOM - TOP);   // quicker (smaller) is higher
-        const last = e.points.length - 1;
-        return (
-          <>
-            <Gridlines ys={[y(lo), y(hi)]} x0={LEFT} x1={w} />
-            <AxisText x={0} y={y(lo) + 4} anchor="start">{mmss(paceSeconds(lo))}</AxisText>
-            <AxisText x={0} y={y(hi) + 4} anchor="start">{mmss(paceSeconds(hi))}</AxisText>
-            <Polyline points={paces.map((p, i) => `${x(i)},${y(p)}`).join(' ')} fill="none" stroke={colors.text} strokeWidth={2} strokeLinejoin="round" />
-            <Dot x={x(last)} y={y(paces[last])} r={5} kind="now" />
-            <AxisText x={LEFT} y={H - 4} anchor="start">{shortDate(e.points[0].date)}</AxisText>
-            <AxisText x={w} y={H - 4} anchor="end">{lastWeekLabel(e.points[last].date, localToday())}</AxisText>
-          </>
-        );
-      }}
-    </ChartFrame>
+    <View style={{ gap: 8 }}>
+      <Readout testID="easy-readout" picked={sel >= 0 ? easyPointText(e.points[sel]) : null} hint="Tap the line to see that week" lines={1} />
+      <ChartFrame testID="easy-chart" label={easySpoken(e)} height={H}
+        overlay={(w) => (
+          <Pressable testID="easy-points" accessibilityLabel="Pick a week" style={{ position: 'absolute', left: 0, top: 0, width: w, height: H }}
+            onPress={(ev) => {
+              const { date } = e.points[nearestPoint(at, (ev.nativeEvent.locationX - LEFT) / (w - LEFT - 8))];
+              setPicked(picked === date ? null : date);
+            }} />
+        )}>
+        {(w) => {
+          const x = (i: number) => LEFT + at[i] * (w - LEFT - 8);
+          const y = (s: number) => TOP + ((s - lo) / (hi - lo)) * (BOTTOM - TOP);   // quicker (smaller) is higher
+          const last = e.points.length - 1;
+          return (
+            <>
+              {sel >= 0 ? <Bar x={x(sel) - 8} y={TOP - 8} width={16} height={BOTTOM - TOP + 16} kind="band" /> : null}
+              <Gridlines ys={[y(lo), y(hi)]} x0={LEFT} x1={w} />
+              <AxisText x={0} y={y(lo) + 4} anchor="start">{mmss(paceSeconds(lo))}</AxisText>
+              <AxisText x={0} y={y(hi) + 4} anchor="start">{mmss(paceSeconds(hi))}</AxisText>
+              <Polyline points={paces.map((p, i) => `${x(i)},${y(p)}`).join(' ')} fill="none" stroke={colors.text} strokeWidth={2} strokeLinejoin="round" />
+              <Dot x={x(last)} y={y(paces[last])} r={5} kind="now" />
+              {sel >= 0 && sel !== last ? <Dot x={x(sel)} y={y(paces[sel])} r={5} /> : null}
+              <AxisText x={LEFT} y={H - 4} anchor="start">{shortDate(e.points[0].date)}</AxisText>
+              <AxisText x={w} y={H - 4} anchor="end">{lastWeekLabel(e.points[last].date, localToday())}</AxisText>
+            </>
+          );
+        }}
+      </ChartFrame>
+    </View>
   );
 }
 
@@ -95,7 +111,7 @@ export function QualityChart({ k }: { k: QualityKind }) {
   const H = 170, X0 = LEFT + 8;
   return (
     <View style={{ gap: 8 }}>
-      <Readout testID="quality-readout" picked={sel != null ? repPointText(k.points[sel]) : null} hint="Tap a dot to see that session" />
+      <Readout testID="quality-readout" picked={sel != null ? repPointText(k.points[sel]) : null} hint="Tap a dot to see that session" lines={1} />
       <ChartFrame testID={`quality-chart-${k.key}`} label={qualitySpoken(k)} height={H}
         overlay={(w) => (
           <Pressable testID="quality-points" accessibilityLabel="Pick a session" style={{ position: 'absolute', left: 0, top: 0, width: w, height: H }}

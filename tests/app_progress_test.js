@@ -68,8 +68,60 @@ const text = (page, sel) => page.locator(sel).innerText();
 const shot = async (page, name) => { if (SHOTS) await page.addStyleTag({ content: "#tabs { position: static !important; }" }).then(() => page.evaluate(() => scrollTo(0, 0))); if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true }); };
 const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
 
+/** Every week of every chart that can be tapped, one after another: what each says, and how far anything under it moved. */
+async function tapAll(page) {
+  const said = {}, moved = [];
+  const top = (sel) => page.locator(sel).evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  const run = async (name, card, sel, left, n, y) => {
+    said[name] = [];
+    const was = await top(sel), foot = await top(`${card} > :last-child`), width = await page.locator(sel).evaluate((el) => el.clientWidth);
+    for (let i = 0; i < n; i += 1) {
+      await page.locator(sel).click({ position: { x: left + ((width - left) / n) * (i + 0.5), y } });
+      said[name].push(await text(page, `#pg-${name}-read`));
+      if (Math.abs(await top(sel) - was) > 0.5 || Math.abs(await top(`${card} > :last-child`) - foot) > 0.5) moved.push(`${name}: ${said[name][i]}`);
+    }
+  };
+  const chart = (name) => `#screen .pg-chart[data-chart="${name}"]`;
+  const plan = FULL.plan.plan.weeks;
+  await run("plan", "#pg-plan", chart("plan"), 0, plan, 60);
+  await run("volume", "#pg-volume", chart("volume"), 26, 12, 60);
+  await run("load", "#pg-load", chart("load"), 30, FULL.plan.trends.load.weeks.length, 60);
+  await run("easy", "#pg-fitness", chart("easy"), 40, 12, 40);
+  await page.click('#pg-fitness [data-key="quality"]');
+  await run("quality", "#pg-fitness", chart("quality"), 40, 8, 40);
+  await page.click('#pg-fitness [data-key="long"]');
+  await run("long", "#pg-fitness", chart("long"), 24, plan, 60);
+  said.share = [];
+  const tile = "#pg-tile-share", was = await top(`${tile} .pg-bars`), next = await top("#pg-volume");
+  for (const col of await page.locator(`${tile} [data-pg="tile"]`).elementHandles().then((els) => els.map((_, i) => i))) {
+    await page.locator(`${tile} [data-pg="tile"]`).nth(col).click();
+    said.share.push((await page.locator(`${tile} > [aria-hidden]`).innerText()).replace(/\n+/g, " | "));
+    if (Math.abs(await top(`${tile} .pg-bars`) - was) > 0.5 || Math.abs(await top("#pg-volume") - next) > 0.5) moved.push(`share: ${said.share[col]}`);
+  }
+  return { said, moved };
+}
+
 (async () => {
   const browser = await chromium.launch();
+
+  for (const at of ["phone", "small"]) {
+    const { ctx, page, errors } = await open(browser, "#/progress", { at });
+    await page.waitForSelector("#pg-records");
+    await page.waitForSelector("#pg-goal .confv1-n");
+    const { said, moved } = await tapAll(page);
+    check(`${at}: nothing moves under a tapped chart, whatever the line above it says`, !moved.length && !errors.length, [...moved, ...errors]);
+    if (at === "phone") {
+      check("the plan strip says each week's planned km and its longest run, weeks ahead too", said.plan[6] === "Week 7, 4 Jan · 58 km, longest 18 km" && said.plan[11] === "Week 12, 8 Feb · 47 km, race 21.1 km", said.plan);
+      check("training load says the week's load and its band", said.load[1] === "Week 1, 23 Nov · load 322, in band 290 to 354" && said.load.some((x) => x.startsWith("This week · load ")) && said.load.at(-1).includes(" · plan "), said.load);
+      check("the easy line says the week's pace", said.easy.every((x) => /^Week of \d+ \w+ · \d:\d\d \/km$/.test(x)), said.easy);
+      check("the long run share tile becomes the tapped week", said.share.length === 4 && said.share.every((x) => /^Long run share \| \d+ % \| [\d.]+ km of [\d.]+ km, (race )?week of \d+ \w+ \| Tap again to clear/.test(x)), said.share);
+      const href = () => page.locator("#pg-plan-open").getAttribute("href");
+      check("the strip's link opens the tapped week in Plan", (await href()) === "#/plan?week=2027-02-08" && (await text(page, "#pg-plan-open")).trim() === "See week 12 in Plan", await href());
+      await page.locator('#screen .pg-chart[data-chart="plan"]').click({ position: { x: 310, y: 60 } });
+      check("tapped again, the link is this week's", (await text(page, "#pg-plan-open")).trim() === "See this week in Plan" && (await href()) === "#/plan?week=2026-12-14", await text(page, "#pg-plan-open"));
+    }
+    await ctx.close();
+  }
 
   {
     const { ctx, page, asked, events, errors, ahead } = await open(browser, "#/progress");
