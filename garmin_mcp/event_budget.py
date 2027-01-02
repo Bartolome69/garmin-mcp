@@ -1,8 +1,7 @@
 """Which of the busiest product events go out one by one, and which as an hourly count (Jan 1).
 
-PostHog's free plan is 1,000,000 events a month. Daash passed it on Jan 1 and every event after
-that was dropped, heartbeats and sign-ins included. Most of the volume answered no question anyone
-asked: token refreshes that worked, and the same person reading the same tool again the same day.
+PostHog's free plan is 1,000,000 events a month. Past a plan's limit every event is dropped,
+heartbeats and sign-ins included. Much of the volume answered no question anyone asked: token refreshes that worked, and the same person reading the same tool again the same day.
 
 So:
 
@@ -81,7 +80,7 @@ def flush() -> None:
 
 
 def routine_step(step: str, status: int) -> bool:
-    """Whether a connect_step is one of the thousands a day that say nothing went wrong."""
+    """Whether a connect_step is a routine one, which says nothing went wrong."""
     return not full() and status in _ROUTINE_STEPS.get(step, ())
 
 
