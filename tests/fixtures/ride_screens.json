@@ -1,0 +1,1049 @@
+{
+ "indoor_power": {
+  "activity_id": 9001,
+  "kicker": "TUE 24 NOV · 18:30 · RIDE",
+  "name": "Evening trainer ride",
+  "type": "ride",
+  "type_label": "Ride",
+  "colour": "easy",
+  "ride": true,
+  "verdict": "20.1 km in 48:00 at 25.1 km/h, 142 W average.",
+  "stats": [
+   {
+    "v": "20.1",
+    "l": "km"
+   },
+   {
+    "v": "48:00",
+    "l": "time"
+   },
+   {
+    "v": "25.1",
+    "l": "km/h avg"
+   },
+   {
+    "v": "142",
+    "l": "W avg"
+   },
+   {
+    "v": "133",
+    "l": "bpm avg"
+   },
+   {
+    "v": "168",
+    "l": "W normalised"
+   }
+  ],
+  "chart": {
+   "mode": "time",
+   "unit": "w",
+   "seconds": 2880,
+   "end": "48:00",
+   "ticks": [
+    {
+     "x": 0.2083,
+     "label": "10 min"
+    },
+    {
+     "x": 0.4167,
+     "label": "20 min"
+    },
+    {
+     "x": 0.625,
+     "label": "30 min"
+    }
+   ],
+   "power": [
+    0.317,
+    0.317,
+    0.297,
+    0.291,
+    0.309,
+    0.321,
+    0.307,
+    0.29,
+    0.299,
+    0.318,
+    0.316,
+    0.296,
+    0.368,
+    0.464,
+    0.473,
+    0.457,
+    0.443,
+    0.454,
+    0.472,
+    0.467,
+    0.447,
+    0.447,
+    0.466,
+    0.473,
+    0.455,
+    0.442,
+    0.456,
+    0.472,
+    0.464,
+    0.445,
+    0.447,
+    0.467,
+    0.472,
+    0.454,
+    0.443,
+    0.458,
+    0.473,
+    0.498,
+    0.514,
+    0.518,
+    0.538,
+    0.54,
+    0.521,
+    0.513,
+    0.53,
+    0.543,
+    0.531,
+    0.513,
+    0.52,
+    0.54,
+    0.538,
+    0.519,
+    0.514,
+    0.531,
+    0.543,
+    0.528,
+    0.512,
+    0.585,
+    0.666,
+    0.662,
+    0.642,
+    0.639,
+    0.659,
+    0.667,
+    0.651,
+    0.637,
+    0.649,
+    0.332,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.217,
+    0.429,
+    0.445,
+    0.46,
+    0.448,
+    0.43,
+    0.436,
+    0.455,
+    0.456,
+    0.437,
+    0.43,
+    0.447,
+    0.46,
+    0.446,
+    0.43,
+    0.438,
+    0.457,
+    0.455,
+    0.434,
+    0.431,
+    0.449,
+    0.46,
+    0.444,
+    0.318,
+    0.329,
+    0.347,
+    0.342,
+    0.322,
+    0.321,
+    0.34,
+    0.347,
+    0.331,
+    0.318,
+    0.331,
+    0.348,
+    0.34,
+    0.321,
+    0.323
+   ],
+   "grid": [
+    {
+     "h": 0.2776,
+     "label": "100 W"
+    },
+    {
+     "h": 0.5553,
+     "label": "200 W"
+    }
+   ],
+   "hr": [
+    0.524,
+    0.577,
+    0.616,
+    0.641,
+    0.658,
+    0.667,
+    0.675,
+    0.681,
+    0.689,
+    0.696,
+    0.705,
+    0.714,
+    0.724,
+    0.749,
+    0.766,
+    0.777,
+    0.783,
+    0.787,
+    0.792,
+    0.798,
+    0.805,
+    0.814,
+    0.821,
+    0.825,
+    0.825,
+    0.825,
+    0.82,
+    0.816,
+    0.812,
+    0.812,
+    0.812,
+    0.818,
+    0.824,
+    0.829,
+    0.831,
+    0.831,
+    0.827,
+    0.825,
+    0.829,
+    0.834,
+    0.84,
+    0.847,
+    0.855,
+    0.864,
+    0.869,
+    0.875,
+    0.874,
+    0.869,
+    0.865,
+    0.861,
+    0.856,
+    0.858,
+    0.863,
+    0.868,
+    0.874,
+    0.875,
+    0.875,
+    0.879,
+    0.892,
+    0.903,
+    0.91,
+    0.916,
+    0.924,
+    0.934,
+    0.941,
+    0.95,
+    0.956,
+    0.935,
+    0.841,
+    0.759,
+    0.695,
+    0.646,
+    0.609,
+    0.586,
+    0.571,
+    0.561,
+    0.555,
+    0.548,
+    0.541,
+    0.534,
+    0.524,
+    0.515,
+    0.525,
+    0.585,
+    0.642,
+    0.686,
+    0.723,
+    0.748,
+    0.766,
+    0.779,
+    0.784,
+    0.787,
+    0.787,
+    0.788,
+    0.794,
+    0.799,
+    0.807,
+    0.813,
+    0.819,
+    0.819,
+    0.818,
+    0.812,
+    0.808,
+    0.805,
+    0.8,
+    0.793,
+    0.782,
+    0.775,
+    0.771,
+    0.769,
+    0.762,
+    0.756,
+    0.747,
+    0.74,
+    0.735,
+    0.731,
+    0.732,
+    0.738,
+    0.743,
+    0.745
+   ],
+   "hr_peak": {
+    "i": 66,
+    "h": 0.956,
+    "label": "163 bpm"
+   },
+   "words": "Power over 48:00, 142 W on average. Heart rate from 92 to 163 bpm."
+  },
+  "chart_title": "Power and heart rate",
+  "km": 20.1,
+  "split_cols": [
+   "KM",
+   "SPEED",
+   "HR"
+  ],
+  "zones": {
+   "title": "Time in power zones",
+   "rows": [
+    {
+     "zone": 1,
+     "name": "Recovery",
+     "range": "under 138 W",
+     "time": "17:00",
+     "percent": "35%",
+     "w": 0.7669
+    },
+    {
+     "zone": 2,
+     "name": "Endurance",
+     "range": "138–187 W",
+     "time": "22:10",
+     "percent": "46%",
+     "w": 1.0
+    },
+    {
+     "zone": 3,
+     "name": "Tempo",
+     "range": "188–224 W",
+     "time": "4:50",
+     "percent": "10%",
+     "w": 0.218
+    },
+    {
+     "zone": 4,
+     "name": "Threshold",
+     "range": "225–262 W",
+     "time": "4:00",
+     "percent": "8%",
+     "w": 0.1805
+    }
+   ],
+   "note": "Zone 1 includes 6:00 without pedalling."
+  },
+  "when": "Tue 24 Nov · 18:30",
+  "unit": "km",
+  "effect": {
+   "head": "Not on the plan",
+   "sub": "Rides don't count toward your running km. Nothing on the plan changes."
+  },
+  "credit": "Garmin Forerunner 265",
+  "assistant": "Claude",
+  "ask": {
+   "claude": "https://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20ride%209001%20%28Evening%20trainer%20ride%29.%20How%20did%20it%20go%3F",
+   "chatgpt": "https://chatgpt.com/?q=Use%20Daash%20to%20look%20at%20my%20ride%209001%20%28Evening%20trainer%20ride%29.%20How%20did%20it%20go%3F",
+   "claude_app": "claude://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20ride%209001%20%28Evening%20trainer%20ride%29.%20How%20did%20it%20go%3F"
+  }
+ },
+ "indoor_hr": {
+  "activity_id": 9002,
+  "kicker": "TUE 24 NOV · 18:30 · RIDE",
+  "name": "Spin class",
+  "type": "ride",
+  "type_label": "Ride",
+  "colour": "easy",
+  "ride": true,
+  "verdict": "20.1 km in 48:00 at 25.1 km/h, heart rate averaging 133.",
+  "stats": [
+   {
+    "v": "20.1",
+    "l": "km"
+   },
+   {
+    "v": "48:00",
+    "l": "time"
+   },
+   {
+    "v": "25.1",
+    "l": "km/h avg"
+   },
+   {
+    "v": "133",
+    "l": "bpm avg"
+   }
+  ],
+  "chart": {
+   "mode": "time",
+   "unit": "bpm",
+   "seconds": 2880,
+   "end": "48:00",
+   "ticks": [
+    {
+     "x": 0.2083,
+     "label": "10 min"
+    },
+    {
+     "x": 0.4167,
+     "label": "20 min"
+    },
+    {
+     "x": 0.625,
+     "label": "30 min"
+    }
+   ],
+   "hr": [
+    0.048,
+    0.154,
+    0.231,
+    0.282,
+    0.316,
+    0.335,
+    0.349,
+    0.362,
+    0.378,
+    0.393,
+    0.41,
+    0.429,
+    0.448,
+    0.498,
+    0.533,
+    0.555,
+    0.567,
+    0.575,
+    0.583,
+    0.595,
+    0.61,
+    0.629,
+    0.641,
+    0.65,
+    0.65,
+    0.65,
+    0.641,
+    0.631,
+    0.625,
+    0.625,
+    0.625,
+    0.637,
+    0.649,
+    0.658,
+    0.662,
+    0.662,
+    0.653,
+    0.65,
+    0.658,
+    0.668,
+    0.68,
+    0.694,
+    0.71,
+    0.728,
+    0.738,
+    0.75,
+    0.748,
+    0.738,
+    0.729,
+    0.722,
+    0.713,
+    0.717,
+    0.725,
+    0.736,
+    0.748,
+    0.75,
+    0.75,
+    0.757,
+    0.784,
+    0.805,
+    0.82,
+    0.832,
+    0.847,
+    0.868,
+    0.883,
+    0.9,
+    0.912,
+    0.87,
+    0.681,
+    0.517,
+    0.39,
+    0.293,
+    0.219,
+    0.173,
+    0.142,
+    0.123,
+    0.111,
+    0.096,
+    0.082,
+    0.067,
+    0.048,
+    0.031,
+    0.051,
+    0.17,
+    0.284,
+    0.371,
+    0.446,
+    0.496,
+    0.532,
+    0.558,
+    0.567,
+    0.575,
+    0.575,
+    0.576,
+    0.588,
+    0.597,
+    0.614,
+    0.626,
+    0.637,
+    0.637,
+    0.635,
+    0.625,
+    0.616,
+    0.609,
+    0.6,
+    0.585,
+    0.564,
+    0.55,
+    0.542,
+    0.537,
+    0.525,
+    0.511,
+    0.494,
+    0.479,
+    0.47,
+    0.463,
+    0.464,
+    0.475,
+    0.486,
+    0.49
+   ],
+   "hr_peak": {
+    "i": 66,
+    "h": 0.912,
+    "label": "163 bpm"
+   },
+   "grid": [
+    {
+     "h": 0.0,
+     "label": "90"
+    },
+    {
+     "h": 0.25,
+     "label": "110"
+    },
+    {
+     "h": 0.5,
+     "label": "130"
+    },
+    {
+     "h": 0.75,
+     "label": "150"
+    },
+    {
+     "h": 1.0,
+     "label": "170"
+    }
+   ],
+   "words": "Heart rate from 92 to 163 bpm."
+  },
+  "chart_title": "Heart rate",
+  "km": 20.1,
+  "split_cols": [
+   "KM",
+   "SPEED",
+   "HR"
+  ],
+  "zones": {
+   "title": "Time in heart rate zones",
+   "rows": [
+    {
+     "zone": 1,
+     "range": "95–113 bpm",
+     "time": "5:25",
+     "percent": "12%",
+     "w": 0.2038
+    },
+    {
+     "zone": 2,
+     "range": "114–132 bpm",
+     "time": "10:35",
+     "percent": "23%",
+     "w": 0.3981
+    },
+    {
+     "zone": 3,
+     "range": "133–151 bpm",
+     "time": "26:35",
+     "percent": "57%",
+     "w": 1.0
+    },
+    {
+     "zone": 4,
+     "range": "152–170 bpm",
+     "time": "4:05",
+     "percent": "9%",
+     "w": 0.1536
+    }
+   ]
+  },
+  "when": "Tue 24 Nov · 18:30",
+  "unit": "km",
+  "effect": {
+   "head": "Not on the plan",
+   "sub": "Rides don't count toward your running km. Nothing on the plan changes."
+  },
+  "credit": "Garmin Forerunner 265",
+  "assistant": "Claude",
+  "ask": {
+   "claude": "https://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20ride%209002%20%28Spin%20class%29.%20How%20did%20it%20go%3F",
+   "chatgpt": "https://chatgpt.com/?q=Use%20Daash%20to%20look%20at%20my%20ride%209002%20%28Spin%20class%29.%20How%20did%20it%20go%3F",
+   "claude_app": "claude://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20ride%209002%20%28Spin%20class%29.%20How%20did%20it%20go%3F"
+  }
+ },
+ "intervals": {
+  "activity_id": 9003,
+  "kicker": "TUE 24 NOV · 18:30 · RIDE",
+  "name": "5 × 4 min",
+  "type": "ride",
+  "type_label": "Ride",
+  "colour": "easy",
+  "ride": true,
+  "verdict": "24.9 km in 53:00 at 28.2 km/h, 168 W average.",
+  "stats": [
+   {
+    "v": "24.9",
+    "l": "km"
+   },
+   {
+    "v": "53:00",
+    "l": "time"
+   },
+   {
+    "v": "28.2",
+    "l": "km/h avg"
+   },
+   {
+    "v": "168",
+    "l": "W avg"
+   },
+   {
+    "v": "141",
+    "l": "bpm avg"
+   },
+   {
+    "v": "196",
+    "l": "W normalised"
+   }
+  ],
+  "chart": {
+   "mode": "laps",
+   "parts": [
+    {
+     "k": "rec",
+     "w": 0.1887,
+     "h": 0.531,
+     "v": "130"
+    },
+    {
+     "k": "work",
+     "w": 0.0755,
+     "h": 1.0,
+     "v": "245"
+    },
+    {
+     "k": "rec",
+     "w": 0.0566,
+     "h": 0.49,
+     "v": "120"
+    },
+    {
+     "k": "work",
+     "w": 0.0755,
+     "h": 1.0,
+     "v": "245"
+    },
+    {
+     "k": "rec",
+     "w": 0.0566,
+     "h": 0.49,
+     "v": "120"
+    },
+    {
+     "k": "work",
+     "w": 0.0755,
+     "h": 1.0,
+     "v": "245"
+    },
+    {
+     "k": "rec",
+     "w": 0.0566,
+     "h": 0.49,
+     "v": "120"
+    },
+    {
+     "k": "work",
+     "w": 0.0755,
+     "h": 1.0,
+     "v": "245"
+    },
+    {
+     "k": "rec",
+     "w": 0.0566,
+     "h": 0.49,
+     "v": "120"
+    },
+    {
+     "k": "work",
+     "w": 0.0755,
+     "h": 1.0,
+     "v": "245"
+    },
+    {
+     "k": "rec",
+     "w": 0.0566,
+     "h": 0.49,
+     "v": "120"
+    },
+    {
+     "k": "rec",
+     "w": 0.1509,
+     "h": 0.449,
+     "v": "110"
+    }
+   ],
+   "words": "Watts for each interval: 245, 245, 245, 245, 245."
+  },
+  "chart_title": "Intervals",
+  "splits": [
+   {
+    "km": "Warm-up · 10:00",
+    "pace": "130 W",
+    "hr": 126.0
+   },
+   {
+    "km": "Interval 1 · 4:00",
+    "pace": "245 W",
+    "hr": 140.0
+   },
+   {
+    "km": "Recovery · 3:00",
+    "pace": "120 W",
+    "hr": 125.0
+   },
+   {
+    "km": "Interval 2 · 4:00",
+    "pace": "245 W",
+    "hr": 140.0
+   },
+   {
+    "km": "Recovery · 3:00",
+    "pace": "120 W",
+    "hr": 125.0
+   },
+   {
+    "km": "Interval 3 · 4:00",
+    "pace": "245 W",
+    "hr": 140.0
+   },
+   {
+    "km": "Recovery · 3:00",
+    "pace": "120 W",
+    "hr": 125.0
+   },
+   {
+    "km": "Interval 4 · 4:00",
+    "pace": "245 W",
+    "hr": 140.0
+   },
+   {
+    "km": "Recovery · 3:00",
+    "pace": "120 W",
+    "hr": 125.0
+   },
+   {
+    "km": "Interval 5 · 4:00",
+    "pace": "245 W",
+    "hr": 140.0
+   },
+   {
+    "km": "Recovery · 3:00",
+    "pace": "120 W",
+    "hr": 125.0
+   },
+   {
+    "km": "Cool-down · 8:00",
+    "pace": "110 W",
+    "hr": 123.0
+   }
+  ],
+  "km": 24.9,
+  "split_cols": [
+   "LAP",
+   "POWER",
+   "HR"
+  ],
+  "splits_title": "Laps",
+  "zones": {
+   "title": "Time in power zones",
+   "rows": [
+    {
+     "zone": 1,
+     "name": "Recovery",
+     "range": "under 138 W",
+     "time": "33:00",
+     "percent": "62%",
+     "w": 1.0
+    },
+    {
+     "zone": 2,
+     "name": "Endurance",
+     "range": "138–187 W",
+     "time": "0:00",
+     "percent": "0%",
+     "w": 0.0
+    },
+    {
+     "zone": 3,
+     "name": "Tempo",
+     "range": "188–224 W",
+     "time": "0:00",
+     "percent": "0%",
+     "w": 0.0
+    },
+    {
+     "zone": 4,
+     "name": "Threshold",
+     "range": "225–262 W",
+     "time": "20:00",
+     "percent": "38%",
+     "w": 0.6061
+    }
+   ]
+  },
+  "when": "Tue 24 Nov · 18:30",
+  "unit": "km",
+  "effect": {
+   "head": "Not on the plan",
+   "sub": "Rides don't count toward your running km. Nothing on the plan changes."
+  },
+  "credit": "Garmin Forerunner 265",
+  "assistant": "Claude",
+  "ask": {
+   "claude": "https://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20ride%209003%20%285%20%C3%97%204%20min%29.%20How%20did%20it%20go%3F",
+   "chatgpt": "https://chatgpt.com/?q=Use%20Daash%20to%20look%20at%20my%20ride%209003%20%285%20%C3%97%204%20min%29.%20How%20did%20it%20go%3F",
+   "claude_app": "claude://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20ride%209003%20%285%20%C3%97%204%20min%29.%20How%20did%20it%20go%3F"
+  }
+ },
+ "outdoor": {
+  "activity_id": 9004,
+  "kicker": "TUE 24 NOV · 18:30 · RIDE",
+  "name": "Sunday ride",
+  "type": "ride",
+  "type_label": "Ride",
+  "colour": "easy",
+  "ride": true,
+  "verdict": "41.4 km in 1:26:00 at 28.9 km/h, heart rate averaging 136 and 310 m climbed.",
+  "stats": [
+   {
+    "v": "41.4",
+    "l": "km"
+   },
+   {
+    "v": "1:26:00",
+    "l": "time"
+   },
+   {
+    "v": "28.9",
+    "l": "km/h avg"
+   },
+   {
+    "v": "136",
+    "l": "bpm avg"
+   },
+   {
+    "v": "310",
+    "l": "m climbed"
+   }
+  ],
+  "chart": {
+   "mode": "km",
+   "unit": "kmh",
+   "bar_label": "Speed",
+   "parts": [
+    {
+     "k": "km",
+     "p": 130.9,
+     "pace": "27.5",
+     "hr": 131,
+     "label": "5",
+     "h": 0.5223,
+     "hy": 0.375
+    },
+    {
+     "k": "km",
+     "p": 130.9,
+     "pace": "27.5",
+     "hr": 137,
+     "label": "10",
+     "h": 0.5223,
+     "hy": 0.75
+    },
+    {
+     "k": "km",
+     "p": 120.4,
+     "pace": "29.9",
+     "hr": 137,
+     "label": "15",
+     "h": 0.6423,
+     "hy": 0.75
+    },
+    {
+     "k": "km",
+     "p": 116.1,
+     "pace": "31.0",
+     "hr": 137,
+     "label": "20",
+     "h": 0.6914,
+     "hy": 0.75
+    },
+    {
+     "k": "km",
+     "p": 146.6,
+     "pace": "24.6",
+     "hr": 137,
+     "label": "25",
+     "h": 0.3429,
+     "hy": 0.75
+    },
+    {
+     "k": "km",
+     "p": 122.1,
+     "pace": "29.5",
+     "hr": 137,
+     "label": "30",
+     "h": 0.6229,
+     "hy": 0.75
+    },
+    {
+     "k": "km",
+     "p": 109.1,
+     "pace": "33.0",
+     "hr": 137,
+     "label": "35",
+     "h": 0.7714,
+     "hy": 0.75
+    },
+    {
+     "k": "km",
+     "p": 120.9,
+     "pace": "29.8",
+     "hr": 137,
+     "label": "40",
+     "h": 0.6366,
+     "hy": 0.75
+    },
+    {
+     "k": "km",
+     "p": 124.1,
+     "pace": "29.0",
+     "hr": 137,
+     "label": "41.4",
+     "h": 0.6,
+     "hy": 0.75
+    }
+   ],
+   "total_km": 41.4
+  },
+  "chart_title": "Speed every 5 km",
+  "splits": [
+   {
+    "km": "5",
+    "pace": "27.5 km/h",
+    "hr": 131
+   },
+   {
+    "km": "10",
+    "pace": "27.5 km/h",
+    "hr": 137
+   },
+   {
+    "km": "15",
+    "pace": "29.9 km/h",
+    "hr": 137
+   },
+   {
+    "km": "20",
+    "pace": "31.0 km/h",
+    "hr": 137
+   },
+   {
+    "km": "25",
+    "pace": "24.6 km/h",
+    "hr": 137
+   },
+   {
+    "km": "30",
+    "pace": "29.5 km/h",
+    "hr": 137
+   },
+   {
+    "km": "35",
+    "pace": "33.0 km/h",
+    "hr": 137
+   },
+   {
+    "km": "40",
+    "pace": "29.8 km/h",
+    "hr": 137
+   },
+   {
+    "km": "41.4",
+    "pace": "29.0 km/h",
+    "hr": 137
+   }
+  ],
+  "km": 41.4,
+  "split_cols": [
+   "KM",
+   "SPEED",
+   "HR"
+  ],
+  "when": "Tue 24 Nov · 18:30",
+  "unit": "km",
+  "effect": {
+   "head": "Not on the plan",
+   "sub": "Rides don't count toward your running km. Nothing on the plan changes."
+  },
+  "credit": "Garmin Forerunner 265",
+  "assistant": "Claude",
+  "ask": {
+   "claude": "https://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20ride%209004%20%28Sunday%20ride%29.%20How%20did%20it%20go%3F",
+   "chatgpt": "https://chatgpt.com/?q=Use%20Daash%20to%20look%20at%20my%20ride%209004%20%28Sunday%20ride%29.%20How%20did%20it%20go%3F",
+   "claude_app": "claude://claude.ai/new?q=Use%20Daash%20to%20look%20at%20my%20ride%209004%20%28Sunday%20ride%29.%20How%20did%20it%20go%3F"
+  }
+ }
+}

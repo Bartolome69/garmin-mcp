@@ -462,7 +462,8 @@ def race_question(name: str | None) -> str:
 # -- the run ----------------------------------------------------------------------------
 
 async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, Any]]] | None = None,
-                  today: date | None = None, coach: bool = True, strength: bool = True) -> dict[str, Any]:
+                  today: date | None = None, coach: bool = True, strength: bool = True,
+                  others: bool = True) -> dict[str, Any]:
     """The run's analysis. A ride is handed to on_ride (the web app draws one in its own terms);
     without it a ride, or any other activity that is not a run, raises NotARun. Raises
     RunUnavailable when the laps cannot be read. today is the day the screen's "Next:" counts from
@@ -470,7 +471,8 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
     carries the Coach's question for this run (the web app's own switch, the server's; the phone asks
     with ?coach=1 and gets it only when the person has the Coach, so with it off nothing of the Coach's is sent).
     strength: whether the caller can draw a strength session (strength_watch.payload); the phone app asks with
-    ?strength=1, and one from before Dec 28 is told it isn't a run, as it always was."""
+    ?strength=1, and one from before Dec 28 is told it isn't a run, as it always was.
+    others: whether the caller can draw a swim, a walk or the rest (sport_detail.payload); the phone app can't yet."""
     from . import app as app_mod
     from . import clock, sport_detail, strength_watch
 
@@ -518,7 +520,7 @@ async def payload(activity_id: int, on_ride: Callable[..., Awaitable[dict[str, A
     if row and row.get("status") == "logged":
         row = None
     flat = server_mod._flat_activity(dict(activity or {}))
-    if on_ride is None and activity and not _is_run(flat):
+    if (on_ride is None or not others) and activity and not _is_run(flat):
         raise NotARun()
     if activity and not _is_run(flat):
         # A swim opened with a pace per km and "Planned and run" (Dec 28). It reads by its own figures.
