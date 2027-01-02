@@ -921,6 +921,7 @@ function distanceWords(km) {
 // -- mobile/src/features/progress/deeper.ts
 "features/progress/deeper"(exports) {
 exports.axisKm = exports.BALANCE_NOTE = exports.targetTitle = exports.spanTitle = exports.sharesWords = exports.SHARES = exports.recapFigures = exports.RECAPS_SHOWN = exports.bestSince = exports.bestWhen = exports.estimateAxis = exports.estimateSpoken = exports.estimatePointText = exports.steadySpoken = exports.steadyPointText = exports.steadyNote = exports.STEADY_TITLE = exports.trendTicks = exports.monthLabel = exports.trendSpoken = exports.rangeOf = exports.trendRanges = exports.TRENDS = exports.RANGES = exports.WEEK_TITLE = void 0;
+exports.hintParts = hintParts;
 exports.deeperOf = deeperOf;
 exports.timeWords = timeWords;
 exports.weekAgainst = weekAgainst;
@@ -938,6 +939,12 @@ const format_1 = use("domain/format");
 const units_1 = use("domain/units");
 const today_1 = use("data/today");
 const volume_1 = use("features/progress/volume");
+const IMPORT = 'Import older runs with a Garmin CSV';
+/** The hint, with its last sentence as the link where there is one. */
+function hintParts(h) {
+    const href = h.href && /^https?:/.test(h.href) ? h.href : null;
+    return href ? { text: h.text.replace(` ${IMPORT}.`, ''), link: { label: IMPORT, href } } : { text: h.text, link: null };
+}
 const KEYS = ['trends', 'estimate', 'records', 'recaps', 'balance'];
 /** The answer as it is drawn, or null where there is nothing (a server from before it, or someone Pro has nothing to do with). */
 function deeperOf(raw) {
@@ -2141,6 +2148,7 @@ export const fitnessTabs = use("features/progress/model").fitnessTabs;
 export const goalBarSpoken = use("features/progress/model").goalBarSpoken;
 export const gridSteps = use("ui/chart/scale").gridSteps;
 export const hasDate = use("features/progress/volume").hasDate;
+export const hintParts = use("features/progress/deeper").hintParts;
 export const hitWords = use("features/progress/model").hitWords;
 export const hrGrid = use("features/progress/model").hrGrid;
 export const insightLine = use("features/progress/model").insightLine;

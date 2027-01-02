@@ -28,3 +28,9 @@ export function simulatedInsets(sample: boolean, os: string = Platform.OS): Edge
   if (os !== 'web') return null;
   return insetsFor(os, sample, webSearch());
 }
+
+/** An answer the screenshot harness put on the page (scripts/progress-deeper-shots.js), to draw in place of the sample's. Web and sample data only. */
+export function harnessAnswer<T>(name: string, sample: boolean, os: string = Platform.OS): T | null {
+  if (os !== 'web' || !sample) return null;
+  return (globalThis as { daashHarness?: Record<string, T> }).daashHarness?.[name] ?? null;
+}

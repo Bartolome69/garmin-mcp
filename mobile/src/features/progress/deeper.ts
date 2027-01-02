@@ -29,6 +29,13 @@ export type Deeper =
   | { locked: true; sections: LockedSection[]; card: { title: string; text: string } | null; hint: Hint | null }
   | { locked: false; sections: OpenSection[]; hint: Hint | null };
 
+const IMPORT = 'Import older runs with a Garmin CSV';
+/** The hint, with its last sentence as the link where there is one. */
+export function hintParts(h: Hint): { text: string; link: { label: string; href: string } | null } {
+  const href = h.href && /^https?:/.test(h.href) ? h.href : null;
+  return href ? { text: h.text.replace(` ${IMPORT}.`, ''), link: { label: IMPORT, href } } : { text: h.text, link: null };
+}
+
 const KEYS = ['trends', 'estimate', 'records', 'recaps', 'balance'];
 type Raw = { locked?: unknown; sections?: unknown; card?: unknown; hint?: unknown } | null | undefined;
 

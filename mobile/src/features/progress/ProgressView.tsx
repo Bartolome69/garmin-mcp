@@ -6,6 +6,7 @@
 //      of bars with the band between the first two; one line; how many recent planned weeks reached 80% of plan.
 //   4. Fitness (collapsible): Easy / Quality / Long runs, one headline and one chart per tab.
 //   5. Strength, training load against each week's band, and the best of the last 12 weeks.
+//   6. What Daash Pro adds (DeeperView.tsx): open with the Pro badge, or on Free a title and a line each.
 // The web app draws the same sections in the same order (garmin_mcp/app/progress.js) from the same model.
 // Every number is the server's or computed from its numbers (model.ts); a section without data is left
 // out, and the screen with nothing says so in one line. No primary action here: nothing takes the accent
@@ -32,6 +33,8 @@ import { TextLink } from '../../ui/TextLink';
 import { ChartKey, EasyChart, EasyShareChart, LongChart, QualityChart } from './FitnessCharts';
 import { GoalBar } from './GoalBar';
 import { LoadChart, LoadLegend } from './LoadChart';
+import { DeeperView, WeekCard, type DeeperActions } from './DeeperView';
+import { Chip, Divider, Dot, Stat } from './parts';
 import { PlanStrip } from './PlanStrip';
 import {
   COMING_NOTE, COMING_TITLE, comingSpoken, DRIFT_NOTE, driftLine, easyHeadline, longBar, peakKmWords, TILE_HINT, EMPTY_WORDS, FITNESS_TABS, fitnessTabs, hitWords, LOAD_NOTE, longHeadline, QUALITY_NOTE, qualityHeadline,
@@ -46,7 +49,7 @@ import { VolumeChart, VolumeLegend } from './VolumeChart';
 /** Which sections start open: none, or (a deep link, the "-open" boards) every collapsible one with a Fitness tab chosen. */
 export type ProgressOpen = 'quality' | 'long' | 'easy' | null;
 
-export type ProgressActions = {
+export type ProgressActions = DeeperActions & {
   /** "Trim week N" under the load warning: the watch proposal, as Trends had it. */
   trim?: () => void;
   /** "Ask the coach about this week" under the ramp line (only with Coach on). */
@@ -63,18 +66,15 @@ export type ProgressActions = {
   openConfidence?: () => void;
 };
 
-const Divider = () => {
-  const { colors } = useTheme();
-  return <View style={{ height: 1, backgroundColor: colors.line }} />;
-};
-
-export function ProgressView({ vm, open = null, actions = {}, confidence = null, strength = null }: {
+export function ProgressView({ vm, open = null, actions = {}, confidence = null, strength = null, live = true }: {
   vm: ProgressVM; open?: ProgressOpen; actions?: ProgressActions; confidence?: ConfidenceAnswer | null;
   /** The Strength card, for a runner who has logged a workout (strength/cards.tsx). */
   strength?: ReactNode;
+  /** The screen is the one in front: what comes into view counts. */
+  live?: boolean;
 }) {
   return (
-    <Screen testID="progress-screen">
+    <Screen testID="progress-screen" watch={!!vm.deeper}>
       <View style={{ gap: 4 }}>
         {vm.label ? <Text testID="progress-label" variant="label" numeric>{vm.label}</Text> : null}
         <Text variant="t34" accessibilityRole="header">Progress</Text>
@@ -102,12 +102,14 @@ export function ProgressView({ vm, open = null, actions = {}, confidence = null,
       {vm.tiles.length ? <Tiles tiles={vm.tiles} onOpenRun={actions.openRun} /> : null}
       {vm.recap ? <RecapRow recap={vm.recap} onShare={actions.shareRecap} /> : null}
 
+      {vm.week ? <WeekCard w={vm.week} /> : null}
       {vm.volume ? <VolumeCard v={vm.volume} open={!!open} onTrim={actions.trim} onAsk={actions.askWeek} /> : null}
       {vm.fitness ? <FitnessCard f={vm.fitness} first={vm.first} open={open} onTab={actions.fitnessTab} /> : null}
       {vm.coming.length ? <ComingCard rows={vm.coming} /> : null}
       {strength}
       {vm.load ? <LoadCard l={vm.load} /> : null}
       {vm.records.length ? <Records rows={vm.records} /> : null}
+      {vm.deeper ? <DeeperView d={vm.deeper} actions={actions} live={live} /> : null}
     </Screen>
   );
 }
@@ -397,19 +399,6 @@ function FitnessCard({ f, first, open, onTab }: { f: Fitness; first: boolean; op
   );
 }
 
-function Chip({ label, on, onPress, testID }: { label: string; on: boolean; onPress: () => void; testID: string }) {
-  const { colors } = useTheme();
-  const slop = (MIN_TOUCH - 30) / 2;
-  return (
-    <Pressable testID={testID} onPress={onPress} accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: on }}
-      hitSlop={{ top: slop, bottom: slop }}
-      style={{ minHeight: 30, minWidth: MIN_TOUCH, paddingHorizontal: 12, borderRadius: 999, alignItems: 'center', justifyContent: 'center',
-        backgroundColor: on ? colors.text : 'transparent', borderWidth: 1, borderColor: on ? colors.text : colors.muted }}>
-      <Text variant="t12" weight="semibold" tone={on ? 'bg' : 'text'} style={{ fontWeight: '600' }}>{label}</Text>
-    </Pressable>
-  );
-}
-
 // -- weekly volume and records --------------------------------------------------------------------------------------
 
 function VolumeCard({ v, open, onTrim, onAsk }: { v: VolumeVM; open: boolean; onTrim?: () => void; onAsk?: () => void }) {
@@ -452,16 +441,6 @@ function VolumeCard({ v, open, onTrim, onAsk }: { v: VolumeVM; open: boolean; on
   );
 }
 
-function Stat({ label, value, sub, tone = 'text' }: { label: string; value: string; sub: string; tone?: 'text' | 'warn' }) {
-  return (
-    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-      <Text variant="label" numeric>{label}</Text>
-      <Text variant="t20" tone={tone} numeric>{value}</Text>
-      <Text variant="t12" tone="text2" numeric>{sub}</Text>
-    </View>
-  );
-}
-
 /** What there isn't enough for yet: each with what it will show and how close it is. Quiet, and gone once everything shows. */
 function ComingCard({ rows }: { rows: ComingVM[] }) {
   return (
@@ -487,12 +466,6 @@ function ComingCard({ rows }: { rows: ComingVM[] }) {
       ))}
     </Card>
   );
-}
-
-function Dot({ on }: { on: boolean }) {
-  const { colors } = useTheme();
-  return <View style={on ? { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.text }
-    : { width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: colors.muted }} />;
 }
 
 /** "Plan reached ● ● ○ ● ○ ○ 3 of last 6 weeks": filled where the week reached 80% of its plan, oldest first. */

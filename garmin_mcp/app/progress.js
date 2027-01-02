@@ -162,7 +162,8 @@ const week = (w) => `<section class="card pad stack" id="pg-week" style="gap:12p
 // Free's answer holds each section's title and one line, so a locked row has nothing behind it to show.
 
 function deeper(d) {
-  const hint = d.hint ? `<p class="meta pg-hint" id="pg-hint">${esc(d.hint.text.replace(/ Import older runs with a Garmin CSV\.$/, ""))}${d.hint.href && /^https?:/.test(d.hint.href) ? ` <a href="${esc(d.hint.href)}" target="_blank" rel="noopener">Import older runs with a Garmin CSV</a>` : ""}</p>` : "";
+  const said = d.hint && C.hintParts(d.hint);
+  const hint = said ? `<p class="meta pg-hint" id="pg-hint">${esc(said.text)}${said.link ? ` <a href="${esc(said.link.href)}" target="_blank" rel="noopener">${esc(said.link.label)}</a>` : ""}</p>` : "";
   if (d.locked) {
     const rows = d.sections.map((s) => `<li><button type="button" data-pg="locked" data-key="${esc(s.key)}" data-deeper="${esc(s.key)}" data-lock><span class="pro-lock">${H.lock()}</span>
         <span class="grow"><span class="strong">${esc(s.title)}</span><span class="meta">${t(s.headline)}</span></span>${H.proBadge()}</button></li>`).join("");

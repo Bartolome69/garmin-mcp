@@ -53,12 +53,12 @@ export const hasFullConfidence = (p: Pro): boolean => p.source !== 'suunto' && p
 // The screenshot harness only, like ui/simInsets.ts: a web export showing sample data, opened with `?pro=free`, draws that
 // state. Inert on a phone, and without sample data.
 const SAMPLE: Record<string, Partial<Pro>> = {
-  free: { status: 'free', left: 2, gates: ['confidence', 'coach'] },
-  ended: { status: 'free', left: 3, gates: ['confidence', 'coach'], trial: { days_left: 0, card: { kind: 'ended', title: "Your Pro trial has ended. Here's what you had", body: null,
-    has: ['Goal confidence in full', 'Coach, up to 30 messages a day'], used: 'You asked Coach 14 times and checked goal confidence 5 times.' } } },
+  free: { status: 'free', left: 2, gates: ['confidence', 'coach', 'progress'] },
+  ended: { status: 'free', left: 3, gates: ['confidence', 'coach', 'progress'], trial: { days_left: 0, card: { kind: 'ended', title: "Your Pro trial has ended. Here's what you had", body: null,
+    has: ['Goal confidence in full', 'Coach, up to 30 messages a day', 'Progress: long-range trends, records and recaps'], used: 'You asked Coach 14 times and checked goal confidence 5 times.' } } },
   started: { status: 'trial', trial: { days_left: 14, chip: 'Pro trial · 14 days left', ends: '5 February', card: { kind: 'started', title: 'Your 14-day Pro trial has started',
-    body: 'Goal confidence in full and up to 30 Coach messages a day are open to you until 5 February. Nothing to pay, and it ends by itself.',
-    has: ['Goal confidence in full', 'Coach, up to 30 messages a day'], used: null } } },
+    body: 'Goal confidence in full, up to 30 Coach messages a day and the deeper view of Progress are open to you until 5 February. Nothing to pay, and it ends by itself.',
+    has: ['Goal confidence in full', 'Coach, up to 30 messages a day', 'Progress: long-range trends, records and recaps'], used: null } } },
   trial: { status: 'trial', trial: { days_left: 9, chip: 'Pro trial · 9 days left', ends: '31 January', card: null } },
   ending: { status: 'trial', trial: { days_left: 2, chip: 'Pro trial · 2 days left', ends: '24 January', card: { kind: 'ending', title: 'Your Pro trial ends in 2 days',
     body: "After that you're on Free, and nothing is charged.", has: [], used: "So far you've asked Coach 14 times and checked goal confidence 5 times." } } },

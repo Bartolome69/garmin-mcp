@@ -90,7 +90,8 @@ export function Benefits({ items }: { items: string[] }) {
 export function ProTable({ pro }: { pro: Pro }) {
   const { colors } = useTheme();
   const rows = [['Coach messages', `${pro.free} a day`, '30 a day'],
-    ...(hasFullConfidence(pro) ? [['Goal confidence', 'Score and finish time', 'In full: why, and what to change']] : [])];
+    ...(hasFullConfidence(pro) ? [['Goal confidence', 'Score and finish time', 'In full: why, and what to change']] : []),
+    ['Progress', 'Your last 12 weeks', 'Long-range trends, records, recaps and balance']];
   const cell = (flex: number, child: ReactNode) => <View style={{ flex, minWidth: 0 }}>{child}</View>;
   return (
     <View style={{ gap: 10 }}>

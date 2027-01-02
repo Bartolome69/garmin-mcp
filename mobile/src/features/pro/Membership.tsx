@@ -26,7 +26,7 @@ export function Membership({ pro }: { pro: Pro | null }) {
           {sub ? <Text variant="t12" tone="text2" numeric>{sub}</Text> : null}
         </View>
         {pro.status === 'pro'
-          ? <Benefits items={['Coach, up to 30 messages a day', ...(hasFullConfidence(pro) ? ['Goal confidence in full: why, and what to change'] : [])]} />
+          ? <Benefits items={['Coach, up to 30 messages a day', ...(hasFullConfidence(pro) ? ['Goal confidence in full: why, and what to change'] : []), 'Progress in full: long-range trends, records, recaps and training balance']} />
           : <ProTable pro={pro} />}
       </ProCard>
     </View>

@@ -9,6 +9,7 @@ import { ApiError } from '../../api/errors';
 import { sampleData } from '../../data/sample';
 import { localToday, mondayOf } from '../../data/today';
 import { addDays, shortDate } from '../../domain/format';
+import { harnessAnswer } from '../../ui/simInsets';
 import type { RunListItem } from '../run/source';
 import { samplePlanVM } from '../sample/planVM';
 import { sampleRuns } from '../sample/runs';
@@ -30,7 +31,7 @@ export function progressData(raw: Partial<ProgressData> | null | undefined): Pro
 
 export function progressSource(coach: boolean): () => Promise<ProgressData> {
   return async () => {
-    if (sampleData()) return sampleProgress(localToday(), coach);
+    if (sampleData()) return harnessAnswer<ProgressData>('progress', true) ?? sampleProgress(localToday(), coach);
     try {
       return progressData(await getJson<ProgressData>(`/app/api/v1/progress${coach ? '?coach=1' : ''}`));
     } catch (err) {
