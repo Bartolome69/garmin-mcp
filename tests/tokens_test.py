@@ -8,6 +8,7 @@ copied here by hand so neither app.css nor the generator can drift from it.
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -83,6 +84,14 @@ try:
     check("a dark colour with no light value is caught", False, "no error")
 except build_tokens.TokenError as exc:
     check("a dark colour with no light value is caught", "only-dark" in str(exc), str(exc))
+
+
+# Pro's gold (Jan 2) is its own colour: no other token has it, and app.css only uses it where the class says Pro.
+for name, sheet in (("dark", css.split(":root {", 1)[1].split("}", 1)[0]), ("light", css.split(':root[data-theme="light"]', 1)[1].split("}", 1)[0])):
+    gold = re.search(r"--pro: (#[0-9A-F]{6});", sheet)
+    check(f"Pro has a colour of its own, {name}", bool(gold) and sheet.count(gold.group(1)) == 1)
+stray = [line.strip()[:80] for line in css.splitlines() if "var(--pro)" in line and ".pro-" not in line.split("{")[0]]
+check("and nothing else is drawn in it", not stray, str(stray))
 
 
 def contrast(a: str, b: str) -> float:

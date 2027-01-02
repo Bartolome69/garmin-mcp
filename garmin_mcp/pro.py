@@ -8,14 +8,18 @@ One offer, the same on every platform (Dec 31). While it reaches someone, their 
 - Free: DAASH_PRO_FREE_DAILY Coach messages a day, counted from midnight in London; Goal confidence's score and
   estimated finish time; and changing the plan, which is never gated.
 - Pro, £4.99 a month or £49 a year: Coach up to CHAT_DAILY_MESSAGE_CAP messages a day, and the rest of Goal
-  confidence: why the score is what it is, the gap to the goal and what would close it.
+  confidence: why the score is what it is, race pace, long runs and everything that would close the gap.
 
-What an account may do is the server's answer for the web app and the native apps alike. What is for sale is only
-said to the web app (view), and only to an account that can buy (sellable): the native apps get the plain count
-(allowance) and no price, link or name of a paid plan.
+Everyone it reaches starts with one Pro trial (Jan 2), DAASH_PRO_TRIAL_DAYS long, from the first time they open the app
+with Pro on for them, on the web or in the native app. It opens all of Pro, is never given twice (store.pro_trials), and
+then they are on Free.
 
-A subscription is honoured in every mode, off included. The accounts it doesn't reach have everything as it was, Coach up to
-the daily cap and Goal confidence whole: friends (analytics.is_friend), in every mode, and whoever can't be sold to.
+What an account may do is the server's answer for the web app and the native apps alike. Prices and links to pay are only
+ever said to the web app (view): the native apps get the same states without them (app_view).
+
+A subscription is honoured in every mode, off included. Friends (analytics.is_friend) are never reached, in any mode, and
+keep everything as it was: Coach up to the daily cap and Goal confidence whole. So does a route taken out of
+DAASH_PRO_ROUTES: Pro is simply not there for it.
 
 Switches, all read on every call so a Fly secret change needs only a restart:
 
@@ -32,11 +36,9 @@ Switches, all read on every call so a Fly secret change needs only a restart:
   Testers take no place. Lowering it removes nobody who has joined.
 - DAASH_PRO_FREE_DAILY: free Coach messages a day, default 3. Counted from chat_messages
   (role 'user'), as the daily cap is, so nothing per person is held in memory.
-- DAASH_PRO_ROUTES: which sign-in routes (users.route) may be asked to pay. The flag only narrows it.
-  Default "official,intervals,suunto,polar". Some accounts are only asked when they are listed here and
-  DAASH_PRO_PRIVATE_NOTE is set, and then for the monthly plan alone (plans_for).
-- DAASH_PRO_PRIVATE_NOTE: a line shown above the button to pay, on the accounts sold the monthly plan alone
-  (note_for). Until it is set they are not asked to pay.
+- DAASH_PRO_TRIAL_DAYS: how long the trial is, default 14. 0: no new trials, and one that is running ends.
+- DAASH_PRO_ROUTES: which sign-in routes (users.route) Pro reaches. Default: all of them. It is here so one can be
+  taken out quickly; the flag only narrows it.
 - DAASH_PRO_LINK_MONTHLY, DAASH_PRO_LINK_YEARLY: the Payment Link URLs. Each
   carries client_reference_id = support.ref_for(person), as Back Daash does.
   Without the monthly one nothing is offered or gated.
@@ -57,7 +59,7 @@ import calendar
 import logging
 import os
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Any, Mapping
 from urllib.parse import urlencode
@@ -68,10 +70,10 @@ log = logging.getLogger(__name__)
 
 MODES = ("off", "test", "pilot", "flag", "on")
 FLAG = "daash-pro"  # PostHog's flag, for DAASH_PRO=flag
-DEFAULT_ROUTES = "official,intervals,suunto,polar"
 # users.route NULL (a Garmin password sign-in), as DAASH_PRO_ROUTES and analytics name it.
 PASSWORD = "password"
 ROUTE_WORDS = (PASSWORD, "official") + store.PROVIDER_ROUTES
+DEFAULT_ROUTES = ",".join(ROUTE_WORDS)
 PLANS = ("monthly", "yearly")
 # Payment Link metadata plan=pro_monthly / pro_yearly, copied by Stripe onto each checkout session.
 METADATA_PLANS = {"pro_monthly": "monthly", "pro_yearly": "yearly"}
@@ -99,7 +101,14 @@ COACH_ONLY = frozenset({"suunto", "polar"})
 TEASER_QUIET = 7 * 86400
 # What a tester can ask to see. "real" is their own subscription and their own count of messages.
 PREVIEWS_PRO = ("pro", "near", "cancelled", "past_due")
-PREVIEWS = ("real", "free", "limit", *PREVIEWS_PRO, "unoffered")
+PREVIEWS_TRIAL = {"trial_start": 14, "trial": 9, "trial_ending": 2}  # and the days left each shows
+PREVIEWS = ("real", "free", "limit", *PREVIEWS_PRO, *PREVIEWS_TRIAL, "trial_ended")
+PREVIEW_USED = {"coach": 14, "confidence": 5}  # a trial's counts, for a preview: the tester's own may be none
+# The trial's one-time cards, in the order they come. Each goes once it is closed, or a day after it was first seen.
+CARDS = ("started", "ending", "ended")
+CARD_STAYS = 86400
+STARTED_FOR = 3 * 86400  # the first card is news for this long
+ENDING_AT = 2 * 86400    # and the second comes with this much left
 NEAR = 28  # messages used, for the preview of a day nearly used up
 
 
@@ -118,29 +127,9 @@ def routes() -> frozenset[str]:
     return frozenset(w.strip().lower() for w in words if w.strip().lower() in ROUTE_WORDS)
 
 
-def flag_routes() -> frozenset[str]:
-    """The routes the flag may choose from: DAASH_PRO_ROUTES, less the ones waiting for their note."""
-    return frozenset(r for r in routes() if _ready(r))
-
-
-def note_for(route: str) -> str | None:
-    """The line above the button to pay, for an account that has one."""
-    return _env("DAASH_PRO_PRIVATE_NOTE") or None if route == PASSWORD else None
-
-
-def _ready(route: str) -> bool:
-    """An account that has a note isn't asked to pay until the note is set."""
-    return route != PASSWORD or bool(note_for(route))
-
-
-def plans_for(route: str) -> tuple[str, ...]:
-    """What an account may buy: both plans, or the monthly one alone."""
-    return ("monthly",) if route == PASSWORD else PLANS
-
-
 def _flagged(token: str, person: str, route: str) -> flags.Value | None:
     """The daash-pro flag's answer for this person. None when it wasn't asked (their route) or couldn't say."""
-    if route not in flag_routes():
+    if route not in routes():
         return None
     user = store.get_user(token)
     provider = str((user.default_provider if user else None) or "garmin")
@@ -161,6 +150,10 @@ def _count(name: str, default: int) -> int:
 
 def free_daily() -> int:
     return _count("DAASH_PRO_FREE_DAILY", 3)
+
+
+def trial_days() -> int:
+    return _count("DAASH_PRO_TRIAL_DAYS", 14)
 
 
 def refused_coach() -> str:
@@ -221,8 +214,8 @@ def for_sale() -> bool:
 
 
 def sellable(route: str) -> bool:
-    """Whether this account may be asked to pay. One that can't is left as it was: no limit of Free's, no price, no card."""
-    return for_sale() and route in routes() and _ready(route)
+    """Whether Pro reaches this sign-in route. One it doesn't is as it was before Pro: no limit, no price, no card, no trial."""
+    return for_sale() and route in routes()
 
 
 def gates_for(route: str) -> tuple[str, ...]:
@@ -252,10 +245,9 @@ class Standing:
     """Where one account stands with Pro: the one answer the screens, the gates and analytics all read."""
     ref: str
     route: str
-    pro: bool
+    pro: bool                 # everything is open: a subscriber, or someone in their trial
     plan: str | None = None
-    offered: bool = False     # Free's limits apply while they aren't on Pro
-    sells: bool = False       # and they may be shown Pro and asked to pay
+    offered: bool = False     # Pro reaches them: Free's limits apply, and the way past them is shown, while they aren't on it
     cohort: str = "none"      # "pilot", "flag", "tester" or "none"
     since: int = 0            # today's free Coach messages count from here
     free: int = 0
@@ -264,6 +256,11 @@ class Standing:
     state: str | None = None  # on Pro: "active", "past_due" (the card failed, Stripe is trying again), "cancelled"
                               # (it stops at the period's end, and can be turned back on) or "ended" (stopped, with paid days left)
     until: int | None = None  # when it renews, or ends
+    trial: Mapping[str, Any] | None = None  # their trial's row (store.pro_trial), running or over
+
+    @property
+    def paying(self) -> bool:
+        return self.pro and self.state != "trial"
 
     def used(self, person: str) -> int:
         if self.preview == "limit":
@@ -303,23 +300,46 @@ def standing(token: str, person: str, now: int | None = None) -> Standing | None
             state, until = shown if shown in ("cancelled", "past_due") else "active", until or now + 30 * 86400
         elif shown != "real":
             paid = False
-        sells = shown != "unoffered" and (shown != "real" or not for_sale() or sellable(route))
-        return Standing(ref, route, paid, plan if paid else None, sells, sells, "tester",
+        if shown in PREVIEWS_TRIAL:
+            return _preview_trial(Standing(ref, route, False, None, True, "tester", clock.day_start(now, None),
+                                           preview=shown, dismissed=seat["teaser_dismissed_at"]), PREVIEWS_TRIAL[shown], now)
+        if shown == "trial_ended":
+            return _preview_trial(Standing(ref, route, False, None, True, "tester", max(today, seat["enrolled_at"]), free_daily(),
+                                           seat["teaser_dismissed_at"], shown), 0, now)
+        return Standing(ref, route, paid, plan if paid else None, True, "tester",
                         max(today, 0 if paid else seat["enrolled_at"]), free_daily(), seat["teaser_dismissed_at"], shown,
                         state if paid else None, until if paid else None)
     seat = store.pro_pilot(ref) if current == "pilot" else store.pro_flag(ref) if current == "flag" else None
     cohort = current if seat else "none"
     if paid:
-        return Standing(ref, route, True, plan, bool(seat) or current == "on", True, cohort, today, state=state, until=until)
+        return Standing(ref, route, True, plan, bool(seat) or current == "on", cohort, today, state=state, until=until)
     if analytics.is_friend(person):
         return None
     if seat and sellable(route) and (current == "pilot" or flags.is_on(_flagged(token, person, route))):
         # The day they joined, what they had sent before it doesn't count.
-        return Standing(ref, route, False, None, True, True, cohort, max(today, seat["enrolled_at"]), free_daily(),
-                        seat["teaser_dismissed_at"])
+        return _in_trial(Standing(ref, route, False, None, True, cohort, max(today, seat["enrolled_at"]), free_daily(),
+                                  seat["teaser_dismissed_at"]), now)
     if current == "on" and sellable(route):
-        return Standing(ref, route, False, None, True, True, cohort, today, free_daily(), store.pro_teaser_dismissed(ref))
+        return _in_trial(Standing(ref, route, False, None, True, cohort, today, free_daily(), store.pro_teaser_dismissed(ref)), now)
     return None
+
+
+def _in_trial(s: Standing, now: int) -> Standing:
+    """Someone Pro reaches, with their trial if they have had one: all of Pro while it runs, and Free from the moment it ends,
+    when what they sent in it no longer counts."""
+    row = store.pro_trial(s.ref)
+    if not row:
+        return s
+    if trial_days() and now < row["trial_ends_at"]:
+        return replace(s, pro=True, state="trial", until=row["trial_ends_at"], since=clock.day_start(now, None), trial=row)
+    return replace(s, since=max(s.since, row["trial_ends_at"] if row["trial_ends_at"] <= now else 0), trial=row)
+
+
+def _preview_trial(s: Standing, left: int, now: int) -> Standing:
+    """A trial as a tester asked to see it. Nothing is written, so its card is there each time."""
+    ends = now + left * 86400
+    row = {"trial_started_at": ends - 14 * 86400, "trial_ends_at": ends}
+    return replace(s, pro=left > 0, state="trial" if left else None, until=ends if left else None, trial=row)
 
 
 def _join(token: str, person: str, now: int) -> None:
@@ -347,6 +367,22 @@ def _join(token: str, person: str, now: int) -> None:
         analytics.capture("pro_pilot_enrolled", person, {"route": route, "cohort": "pilot", "reason": reason})
 
 
+def _begin_trial(token: str, person: str, platform: str | None, now: int) -> None:
+    """Someone Pro reaches opened the app: their trial starts, once ever. Never for a tester (they have the preview), a
+    friend, or anyone who has paid."""
+    if mode() == "off" or not trial_days() or _tester(person):
+        return
+    s = standing(token, person, now)
+    if s is None or s.pro or not s.offered or s.trial or store.pro_subscription(ref=s.ref):
+        return
+    if store.start_pro_trial(s.ref, s.route, now, now + trial_days() * 86400):
+        _count_trial("trial_started", person, s, platform)
+
+
+def _count_trial(name: str, person: str, s: Standing, platform: str | None) -> None:
+    analytics.capture(name, person, {k: v for k, v in {"platform": platform, "route": s.route, **tags(s.cohort)}.items() if v is not None})
+
+
 def _join_flag(token: str, person: str, ref: str, now: int) -> None:
     """DAASH_PRO=flag: this is where the flag's answer starts to change someone's app, so it is counted here, for
     those it is off for too: an experiment needs both."""
@@ -361,14 +397,98 @@ def _join_flag(token: str, person: str, ref: str, now: int) -> None:
         store.join_pro_flag(ref, route, now)
 
 
-def opened(token: str, person: str, now: int | None = None) -> dict[str, Any] | None:
-    """For the web app's screens: join the pilot if this is the moment, then the app's pro object."""
+def opened(token: str, person: str, now: int | None = None, platform: str | None = "pwa") -> dict[str, Any] | None:
+    """For the apps' screens: join the pilot and start the trial if this is the moment, then the app's pro object."""
     now = int(time.time()) if now is None else now
     try:
         _join(token, person, now)
+        _begin_trial(token, person, platform, now)
     except Exception:  # noqa: BLE001 - never stop a screen for this
-        log.warning("pro pilot join failed", exc_info=True)
-    return view(token, person, now)
+        log.warning("pro join failed", exc_info=True)
+    found = view(token, person, now, platform)
+    return found if found is None or platform in WEB else app_view(found)
+
+
+# What the native apps are told: the same states, with nothing in it to buy by.
+_APP_VIEW = ("status", "state", "until", "left", "free", "source", "gates", "trial", "broken", "preview")
+
+
+def app_view(found: Mapping[str, Any]) -> dict[str, Any]:
+    return {k: found[k] for k in _APP_VIEW if k in found}
+
+
+def _times(n: int) -> str:
+    return "once" if n == 1 else f"{n} times"
+
+
+def _used_said(s: Standing, person: str, over: bool) -> str | None:
+    """What they did with their trial, in our own counts. One that is none isn't said."""
+    row = s.trial or {}
+    used = PREVIEW_USED if s.preview else {
+        "coach": store.chat_sent_since(person, row["trial_started_at"], row["trial_ends_at"]), "confidence": row.get("confidence_opens") or 0}
+    said = [f"asked Coach {_times(used['coach'])}" if used["coach"] else "",
+            f"checked goal confidence {_times(used['confidence'])}" if used["confidence"] and "confidence" in gates_for(s.route) else ""]
+    said = [x for x in said if x]
+    if not said:
+        return None
+    return ("You " if over else "So far you've ") + " and ".join(said) + "."
+
+
+def _trial_view(s: Standing, person: str, now: int) -> dict[str, Any] | None:
+    """{days_left, chip, ends, card}: the trial in words both apps draw as they are. Over: {days_left: 0, card}, and nothing
+    once its last card has gone."""
+    row = s.trial
+    if not row:
+        return None
+    days = -(-(row["trial_ends_at"] - now) // 86400) if s.state == "trial" else 0
+    n = f"{days} day{'' if days == 1 else 's'}"
+    card = _trial_card(s, person, days, n, now)
+    if not days:
+        return {"days_left": 0, "card": card} if card else None
+    return {"days_left": days, "chip": f"Pro trial · {n} left", "ends": _day_said(row["trial_ends_at"], now), "card": card}
+
+
+def _trial_card(s: Standing, person: str, days: int, n: str, now: int) -> dict[str, Any] | None:
+    row = s.trial or {}
+    kind = ("ended" if not days else "ending" if row["trial_ends_at"] - now <= ENDING_AT
+            else "started" if now - row["trial_started_at"] < STARTED_FOR else None)
+    if kind is None or CARDS.index(kind) <= (CARDS.index(row["closed"]) if row.get("closed") in CARDS else -1):
+        return None
+    seen = row.get(f"{kind}_seen_at")
+    if seen and now - seen >= CARD_STAYS:
+        return None
+    full, coach = "Goal confidence in full", "Coach, up to 30 messages a day"
+    has = [full, coach] if "confidence" in gates_for(s.route) else [coach]
+    ends = _day_said(row["trial_ends_at"], now)
+    if kind == "started":
+        return {"kind": kind, "title": f"Your {max(days, 1)}-day Pro trial has started" if days == trial_days() or s.preview else "You're on a Pro trial",
+                "body": f"{'Goal confidence in full and up to 30 Coach messages a day are' if len(has) > 1 else 'Up to 30 Coach messages a day are'} "
+                        f"open to you until {ends}. Nothing to pay, and it ends by itself.", "has": has, "used": None}
+    if kind == "ending":
+        return {"kind": kind, "title": f"Your Pro trial ends in {n}", "body": "After that you're on Free, and nothing is charged.",
+                "has": [], "used": _used_said(s, person, False)}
+    return {"kind": kind, "title": "Your Pro trial has ended. Here's what you had", "body": None, "has": has, "used": _used_said(s, person, True)}
+
+
+def trial_card(token: str, person: str, kind: str, action: str, platform: str | None, now: int | None = None) -> bool:
+    """A trial card came into view ("seen") or was closed, on any platform. A preview's writes and counts nothing."""
+    now = int(time.time()) if now is None else now
+    if kind not in CARDS or action not in ("seen", "closed"):
+        return False
+    s = standing(token, person, now)
+    if s is None or not s.trial or s.preview:
+        return True
+    if action == "closed":
+        store.close_pro_trial_card(s.ref, kind)
+    elif store.note_pro_trial(s.ref, f"{kind}_seen_at", now) and kind == "ending":
+        _count_trial("trial_reminder_viewed", person, s, platform)
+    return True
+
+
+def confidence_opened(person: str, now: int | None = None) -> None:
+    """Goal confidence was opened: counted while they're in their trial, for what its cards say."""
+    if mode() != "off" and trial_days():
+        store.count_trial_confidence(support.ref_for(person), int(time.time()) if now is None else now)
 
 
 def _day_said(at: int | None, now: int) -> str | None:
@@ -379,17 +499,16 @@ def _day_said(at: int | None, now: int) -> str | None:
     return f"{day.day} {day:%B}" + (f" {day.year}" if at - now > 180 * 86400 else "")
 
 
-def view(token: str, person: str, now: int | None = None) -> dict[str, Any] | None:
+def view(token: str, person: str, now: int | None = None, platform: str | None = None) -> dict[str, Any] | None:
     """The web app's pro object, or None when this account is shown nothing of Pro (and on any failure).
 
-    {status: free | pro, plan, state: active | past_due | cancelled | ended, until, left, free, links: {monthly, yearly}, portal,
-     source, gates, teaser, note}
+    {status: free | trial | pro, plan, state: trial | active | past_due | cancelled | ended, until, left, free,
+     links: {monthly, yearly}, portal, source, gates, teaser, trial, broken}
 
-    A link is None for a plan this account can't buy. note, for the accounts that have one, goes above the button to pay.
     until is the day it renews or ends, in words. gates is what is locked while they are free, teaser whether Today may
-    show it. source is the sign-in route's word, so the card names only what that account gets. A tester has preview, the
-    state they asked for, and unsellable ("link") when there is no checkout link set; as an account that can't be sold to
-    they get those two alone, with status "none".
+    show it. source is the sign-in route's word, so the card names only what that account gets. trial is _trial_view's.
+    broken: a subscriber's watch connection has needed them for two days (store.broken_connection). A tester has preview,
+    the state they asked for, and unsellable ("link") when there is no checkout link set.
     """
     now = int(time.time()) if now is None else now
     try:
@@ -397,16 +516,19 @@ def view(token: str, person: str, now: int | None = None) -> dict[str, Any] | No
         if s is None:
             return None
         tester = {"preview": s.preview, "unsellable": None if for_sale() else "link"} if s.preview else {}
-        if not s.pro and not s.sells:
-            return {"status": "none", **tester} if tester else None
         quiet = s.dismissed is not None and now - s.dismissed < TEASER_QUIET
+        if s.trial and not s.pro and not s.preview and store.note_pro_trial(s.ref, "ended_noted_at", now):
+            _count_trial("trial_ended", person, s, platform)
+        trial = None if s.paying else _trial_view(s, person, now)
+        card = bool(trial and trial["card"])
         return {
-            "status": "pro" if s.pro else "free", "plan": s.plan, "state": s.state, "until": _day_said(s.until, now),
-            "left": None if s.pro else s.left(person), "free": free_daily(),
-            "links": {plan: checkout_link(plan, s.ref) if for_sale() and plan in plans_for(s.route) else None for plan in PLANS},
-            "portal": _env("DAASH_PRO_PORTAL_URL") or None, "source": s.route,
-            "gates": [] if s.pro else list(gates_for(s.route)), "teaser": not s.pro and not quiet,
-            **({"note": note_for(s.route)} if note_for(s.route) else {}), **tester}
+            "status": "trial" if s.state == "trial" else "pro" if s.pro else "free", "plan": s.plan, "state": s.state,
+            "until": _day_said(s.until, now), "left": None if s.pro else s.left(person), "free": free_daily(),
+            "links": {plan: checkout_link(plan, s.ref) if for_sale() else None for plan in PLANS},
+            "portal": _env("DAASH_PRO_PORTAL_URL") or None, "source": "garmin" if s.route == PASSWORD else s.route,
+            "gates": [] if s.pro else list(gates_for(s.route)), "teaser": not s.pro and not quiet and not card,
+            **({"trial": trial} if trial else {}),
+            **({"broken": True} if s.paying and not s.preview and store.broken_connection(token) else {}), **tester}
     except Exception:  # noqa: BLE001 - never stop a screen for this
         log.warning("pro view failed", exc_info=True)
         return None
@@ -489,21 +611,49 @@ def confidence_summary(answer: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
-def confidence_locked(answer: Mapping[str, Any], sells: bool = True) -> dict[str, Any]:
-    """The summary, with only the names of what Pro adds. Where Pro isn't sold (the native apps, an account that can't
-    buy) it doesn't say there is more; `factors` and `how` are there because the native app draws an answer by them."""
-    if not sells:
-        return {**confidence_summary(answer), "factors": [], "how": answer.get("how") or ""}
-    gap = ["Your gap to your goal"] if answer.get("gap") else []
-    return {**confidence_summary(answer), "locked": True,
-            "behind": [*gap, "What would help most", *(f["title"] for f in answer.get("factors") or [] if f.get("title"))]}
+def _short_words(said: str) -> str:
+    """"13 minutes" as a runner writes it: 13 min."""
+    return said.replace(" minutes", " min").replace(" minute", " min").replace(" seconds", " sec").replace(" second", " sec")
+
+
+def confidence_teaser(answer: Mapping[str, Any]) -> dict[str, Any]:
+    """What Free sees of the rest, in words made for it: {gap_line, first: {text, why}, first_title, hook, locked: [{key, title, hook}]}.
+
+    The gap and the first thing that would help are given whole. The rest is its real headings, each with a line about what
+    is there and never what it says. With no goal time, or nothing to close, the hook is about going faster instead.
+    """
+    gap, goal = answer.get("gap") or {}, (answer.get("goal") or {}).get("said")
+    actions = [a for a in answer.get("actions") or [] if a.get("text")]
+    titles = {f.get("key"): f.get("title") for f in answer.get("factors") or []}
+    short, more = (gap.get("seconds") or 0) > 0 and bool(goal), max(0, len(actions) - 1)
+    words = _short_words(str(gap.get("said") or ""))
+    line = None
+    if gap and goal:
+        line = (f"You're {words} off {goal}." if short else f"You're {words} inside {goal}." if (gap.get("seconds") or 0) < 0
+                else f"You're right on {goal}.")
+    changes = f"{more} more change{'' if more == 1 else 's'} would help"
+    hook = (f"{changes} close your gap." if short and more else f"See how to close your {words} gap." if short
+            else "See what would make your next race faster.")
+    whom = f"for {goal}" if goal else "to finish well"
+    rows = [("actions", "What else would help", "Each one with why it matters, worth most first." if more else None),
+            ("pace", titles.get("pace"), f"Your pace today against the pace {goal} takes." if goal else "What your recent runs say about your race pace."),
+            ("endurance", titles.get("endurance"), f"Your longest runs against what's typical {whom}.")]
+    return {"gap_line": line, "first_title": "What would help most",
+            "first": {"text": actions[0]["text"], "why": actions[0].get("why") or ""} if actions else None,
+            "hook": hook, "locked": [{"key": k, "title": t, "hook": h} for k, t, h in rows if t and h]}
+
+
+def confidence_locked(answer: Mapping[str, Any]) -> dict[str, Any]:
+    """The summary with the teaser, and nothing of what it stands for. `factors` and `how` are there because a native app
+    from before the teaser draws an answer by them."""
+    return {**confidence_summary(answer), "locked": True, "teaser": confidence_teaser(answer), "factors": [], "how": answer.get("how") or ""}
 
 
 def paywall_hit(person: str, platform: str | None, s: Standing, feature: str) -> None:
     """Someone on Free was stopped where Pro would have carried on. `sold`: whether they were offered it there."""
     analytics.capture("pro_paywall_hit", person, {k: v for k, v in {
         "platform": platform, "feature": feature, "trigger": TRIGGERS[feature], "route": s.route, **tags(s.cohort),
-        "sold": s.sells and platform in WEB}.items() if v is not None})
+        "sold": platform in WEB}.items() if v is not None})
 
 
 def coach_sent(token: str, person: str, platform: str | None) -> None:
@@ -523,7 +673,7 @@ def coach_sent(token: str, person: str, platform: str | None) -> None:
 def dismiss_teaser(token: str, person: str, now: int | None = None) -> None:
     """Today's teaser closed: quiet for TEASER_QUIET, on every device."""
     s = standing(token, person, now)
-    if s is None or not s.sells or s.pro:
+    if s is None or not s.offered or s.pro:
         return
     store.dismiss_pro_teaser(s.ref, now)
     analytics.capture("pro_teaser_dismissed", person, {"feature": "today", "route": s.route, **tags(s.cohort)})
