@@ -22,6 +22,7 @@ log = logging.getLogger(__name__)
 
 KEEP_WEEKS = 26                 # weekly estimates kept
 TREND_WEEKS = 12                # and drawn
+TREND_FROM = 3                  # once there are this many
 BUILD_WEEKS = 16                # the weeks before a race that count as its build
 KEEP_BUILDS = 4                 # past builds kept for a distance
 REFRESH_DAYS = 45               # how often past builds are looked for again
@@ -76,14 +77,14 @@ def with_week(kept: Sequence[Mapping[str, Any]], answer: Mapping[str, Any], toda
 
 
 def trend(kept: Sequence[Mapping[str, Any]], answer: Mapping[str, Any]) -> dict[str, Any] | None:
-    """The estimate week by week for this race, once there are two, and a sentence that says it."""
+    """The estimate week by week for this race, once there are three, and a sentence that says it."""
     from .goal_confidence import _gap_words, _short, finish_time
 
     if answer.get("state") != "ok":
         return None
     # Only what this version of the engine made: another one's figures would draw a change nobody ran.
     mine = [w for w in kept if _same(w, answer) and w.get("v") == answer["version"]][-TREND_WEEKS:]
-    if len(mine) < 2:
+    if len(mine) < TREND_FROM:
         return None
     first, last = mine[0], mine[-1]
     words, size = _gap_words(first, last["seconds"])

@@ -54,9 +54,10 @@ def today() -> date:
     return datetime.now(found).date()
 
 
-def day_start(now: int | None = None) -> int:
-    """The person's last midnight, in epoch seconds: where the day's messages are counted from."""
-    here = datetime.fromtimestamp(datetime.now().timestamp() if now is None else now, _zone.get() or LONDON)
+def day_start(now: int | None = None, zone: tzinfo | None = None) -> int:
+    """The last midnight, in epoch seconds, on the person's own clock unless a zone is given: where the day's messages
+    are counted from."""
+    here = datetime.fromtimestamp(datetime.now().timestamp() if now is None else now, zone or _zone.get() or LONDON)
     return int(here.replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
 
 

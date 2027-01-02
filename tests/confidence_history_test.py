@@ -56,6 +56,10 @@ def test_weeks() -> None:
     check("a changed one replaces it", len(history.with_week(kept, moved, TODAY)) == 1)
     check("one week draws no trend", history.trend(kept, got) is None)
     for back in range(1, 40):
+        if back == 2:
+            check("nor do two", len(kept) == 2 and history.trend(kept, got) is None)
+        if back == 3:
+            check("three do", len(history.trend(kept, got)["weeks"]) == 3)
         kept = history.with_week(kept, {**got, "estimate": {**got["estimate"], "seconds": got["estimate"]["seconds"] + 60 * back}},
                                  TODAY - timedelta(weeks=back)) or kept
     check("weeks are capped", len(kept) == history.KEEP_WEEKS and kept == sorted(kept, key=lambda w: w["week"]))

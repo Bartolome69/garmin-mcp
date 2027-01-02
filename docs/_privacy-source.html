@@ -192,7 +192,7 @@
       The other sends you to Garmin&rsquo;s own sign-in page, and Daash never
       sees the password. Here is what each one keeps, and how to delete it.
     </p>
-    <p class="stamp">Last updated 30 December 2026</p>
+    <p class="stamp">Last updated 2 January 2027</p>
 
     <dl class="facts">
       <div><dt>Password</dt><dd>Never stored, anywhere</dd></div>
@@ -418,7 +418,7 @@
       <p class="small">
         Beyond that: nothing is sold, rented, or handed to advertisers, data
         brokers or anyone else. There is no third party with access to the
-        database. It is one server, with no business model.
+        database. It is one server.
       </p>
     </div>
   </section>
@@ -498,6 +498,13 @@
         once, on your profile there, so we can tell who is who; the individual
         usage records carry only a masked form of it (its first letter and
         domain). PostHog never gets your Garmin data.</span></li>
+      <li><span><strong>Stripe</strong>, only if you pay for Daash Pro or back
+        Daash: it takes the payment and keeps your card and billing details,
+        which Daash never holds. Daash keeps which plan you have, whether it is
+        active, when it renews and Stripe&rsquo;s reference for it. If you&rsquo;ve
+        had a Pro trial, Daash keeps when it started and ended, which of its
+        messages you saw and how often you opened goal confidence in it; none of
+        that goes to Stripe.</span></li>
       <li><span><strong>Resend and Google (Gmail)</strong>, which carry and
         hold email you send to support@daash.run, and the replies to it.</span></li>
       <li><span><strong>Apple, Google or Mozilla</strong>, only if you turn on
@@ -737,7 +744,11 @@
         notifications to. If the account was connected on Garmin&rsquo;s own
         page, it also deletes that link and the summaries, workouts and
         schedules Daash kept, and tells Garmin the link is gone. The connection
-        stops working immediately.
+        stops working immediately. If you pay for Daash Pro, cancel it first with
+        <strong>Manage subscription</strong> on You: deleting the account does not
+        stop the payments, and Stripe keeps its own billing records. If
+        you&rsquo;ve had a Pro trial, its dates stay under a scrambled id with
+        nothing else of yours, so that each person gets one.
       </p>
       <p class="small">
         Two leftovers, and neither can read your Garmin account or be turned

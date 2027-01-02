@@ -22,6 +22,7 @@ os.environ["GARMIN_MCP_SECRET"] = Fernet.generate_key().decode()
 os.environ["GARMIN_MCP_OAUTH"] = "1"
 os.environ["GARMIN_MCP_BASE_URL"] = "http://localhost"
 os.environ["GARMIN_MCP_POSTHOG_KEY"] = "phc_test_key"
+os.environ["DAASH_PRO_TRIAL_DAYS"] = "0"
 for name in ("DAASH_CONFIDENCE", "DAASH_PRO", "DAASH_PRO_TESTERS", "DAASH_PRO_LINK_MONTHLY"):
     os.environ.pop(name, None)
 
@@ -113,7 +114,7 @@ def locked(client: TestClient, auth: dict[str, str]) -> bool:
 
 def is_locked(client: TestClient, auth: dict[str, str]) -> bool:
     got = client.get(GETS[0], headers=auth).json()
-    return bool(got.get("version") and got.get("locked")) and not {"gap", "actions", "trend", "factors"} & set(got)
+    return bool(got.get("version") and got.get("locked")) and got.get("teaser") and not got.get("factors") and not {"gap", "actions", "trend"} & set(got)
 
 
 def token_of(who: str) -> str:

@@ -31,7 +31,7 @@ import time_machine  # noqa: E402
 TODAY = date(2027, 1, 20)
 time_machine.travel(f"{TODAY}T09:00:00Z", tick=True).start()
 
-from garmin_mcp import analytics, app, garmin_cache, official, plan_history, server, session as session_mod, store  # noqa: E402
+from garmin_mcp import analytics, app, garmin_cache, official, plan_history, progress_screen, server, session as session_mod, store  # noqa: E402
 from tests.demo_garmin import DemoGarmin  # noqa: E402
 
 SENT: list = []
@@ -311,6 +311,40 @@ def test_never_stops_the_plan() -> None:
         check("a local install keeps nothing and still reads", "error" not in asyncio.run(server.get_plan()))
     finally:
         official.reset(held)
+
+
+def test_progress_draws_the_weeks_get_plan_leaves_out() -> None:
+    # Week 7 of a block. get_plan's calendar starts three weeks back, and the first three weeks were drawn empty (Jan 2).
+    day = lambda w, d: -7 * (6 - w) + d  # noqa: E731
+    block = [(day(w, d), f"{name} · C1", km) for w in range(8) for d, name, km in
+             [(1, f"Threshold reps {w}", 12), (3, f"Easy {6 + w} km", 6 + w), (6, f"Long {16 + w} km", 16 + w)]]
+    block += [(day(1, 5), "Parkrun race 5 km · C1", 5), (day(2, 5), "Shakeout 4 km (optional) · C1", 4)]
+    w = World(*block, runs=[(d, km) for d, name, km in block if d < 0 and "optional" not in name])
+    asked: list = []
+    read = w.g.get_workout_by_id
+    w.g.get_workout_by_id = lambda wid: (asked.append(wid), read(wid))[1]
+    first = lambda a: {c["n"]: c["km"] for c in a["plan"]["plan"]["calendar"]}  # noqa: E731
+    look = lambda: w.ask(lambda: progress_screen.payload(TODAY))  # noqa: E731
+    a = look()
+    check("every week of the plan has its planned km, the first ones too",
+          first(a) == {n + 1: 34 + 2 * n + (5 if n == 1 else 0) for n in range(8)}, first(a))
+    long = {x["n"]: x for x in a["plan"]["progress"]["fitness"]["long"]["weeks"]}
+    check("its long runs have what was planned", [long[n]["plannedKm"] for n in (1, 2, 3, 4)] == [16, 17, 18, 19], long)
+    check("and a past race that was run", long[2].get("race") == {"title": "Parkrun race 5 km", "km": 5}, long[2])
+    early = {w.ids[name] for d, name, _ in block if d < day(3, 0) and "optional" not in name}
+    check("their workouts were read", early <= set(asked), early - set(asked))
+    asked.clear()
+    check("once: the next look has them kept", first(look()) == first(a) and not early & set(asked), early & set(asked))
+    for wid in early:
+        w.g.delete_workout(wid)
+    check("deleted since, they are still there", first(look()) == first(a), first(look()))
+
+    was, server.planned_before = server.planned_before, None
+    try:
+        short = first(look())
+        check("not read, those weeks are left out and the screen still opens", short[1] is None and short[7] == first(a)[7], short)
+    finally:
+        server.planned_before = was
 
 
 if __name__ == "__main__":

@@ -121,6 +121,8 @@ MIGRATIONS = (
     "ALTER TABLE welcome_people ADD COLUMN variant TEXT",
     # Dec 31: when a Pro subscription cancelled ahead of time stops (Stripe's cancel_at), so You can say it. NULL: set to renew.
     "ALTER TABLE pro_subscriptions ADD COLUMN cancel_at INTEGER",
+    # Dec 31: which paywall a checkout was opened from (pro.TRIGGERS), so the payment and any cancellation can say it.
+    "ALTER TABLE pro_checkouts ADD COLUMN opened_from TEXT",
 )
 
 # Dec 3: the welcome emails (garmin_mcp/welcome.py). One row a person and email, so each email
@@ -383,6 +385,11 @@ CREATE TABLE IF NOT EXISTS stripe_events (
 # pro_flag (Dec 30) is the same again for whoever PostHog's daash-pro flag chose while DAASH_PRO=flag, apart
 # from pro_pilot so they take none of its places. pro_teaser is when anyone last closed Today's teaser, for
 # DAASH_PRO=on, where nobody joins and so has none of these rows. The flag is still asked every time: a row alone gates nobody.
+# pro_trials (Jan 2) is each account's one trial: when it began and ends, when each of its cards was first seen and the last one
+# closed, whether its end has been counted, and how often Goal confidence was opened in it. It is never written twice, and it
+# stays when an account is deleted, so deleting and signing up again isn't a second trial: an opaque id and dates, no more.
+# broken_connections is when a stored watch sign-in was first refused, until it works again; told_at is when a subscriber's was
+# checked and still refused two days on (hosted.broken_pro_pass).
 PRO_SCHEMA = """
 CREATE TABLE IF NOT EXISTS pro_subscriptions (
     ref                 TEXT PRIMARY KEY,
@@ -423,6 +430,25 @@ CREATE TABLE IF NOT EXISTS pro_preview (
     state                TEXT NOT NULL,
     enrolled_at          INTEGER NOT NULL,
     teaser_dismissed_at  INTEGER
+);
+CREATE TABLE IF NOT EXISTS pro_trials (
+    ref                  TEXT PRIMARY KEY,
+    route                TEXT NOT NULL,
+    trial_started_at     INTEGER NOT NULL,
+    trial_ends_at        INTEGER NOT NULL,
+    started_seen_at      INTEGER,
+    ending_seen_at       INTEGER,
+    ended_seen_at        INTEGER,
+    ended_noted_at       INTEGER,
+    closed               TEXT,
+    confidence_opens     INTEGER NOT NULL DEFAULT 0,
+    confidence_opened_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS broken_connections (
+    user_token           TEXT PRIMARY KEY,
+    person               TEXT NOT NULL,
+    since                INTEGER NOT NULL,
+    told_at              INTEGER
 );
 """
 
@@ -1136,6 +1162,7 @@ def save_user(
         # Daash on Garmin's page, then signed in with a password on their phone,
         # kept the official-only mark and so read nothing from before that day.
         conn.execute("UPDATE official_links SET official_only = NULL WHERE user_token = ?", (user_token,))
+        conn.execute("DELETE FROM broken_connections WHERE user_token = ? OR person = ?", (user_token, email_hash or user_token))
     return user_token
 
 
@@ -1288,6 +1315,7 @@ def update_blob(user_token: str, token_blob: str, *, in_use: bool = True) -> Non
                 "UPDATE users SET token_blob = ? WHERE user_token = ?",
                 (encrypted, user_token),
             )
+        conn.execute("DELETE FROM broken_connections WHERE user_token = ?", (user_token,))
 
 
 def idle_users(idle_for: int) -> list[str]:
@@ -3013,18 +3041,25 @@ def save_pro_subscription(ref: str, *, plan: str, status: str, subscription: str
             (ref, customer, subscription, price, plan, status, current_period_end, updated_at, now, cancel_at)).rowcount > 0
 
 
-def note_pro_checkout(ref: str | None, route: str, plan: str, now: int | None = None) -> None:
-    """Keep a person's last tap on a Pro checkout button, with their sign-in route then."""
+def note_pro_checkout(ref: str | None, route: str, plan: str, now: int | None = None, opened_from: str | None = None) -> None:
+    """Keep a person's last tap on a Pro checkout button, with their sign-in route then and the paywall it was on."""
     if not ref:
         return
     with _connect() as conn:
-        conn.execute("INSERT OR REPLACE INTO pro_checkouts (ref, route, plan, at) VALUES (?, ?, ?, ?)",
-                     (ref, route, plan, int(now or time.time())))
+        conn.execute("INSERT OR REPLACE INTO pro_checkouts (ref, route, plan, at, opened_from) VALUES (?, ?, ?, ?, ?)",
+                     (ref, route, plan, int(now or time.time()), opened_from))
 
 
 def pro_checkout_route(ref: str) -> str | None:
     with _connect() as conn:
         row = conn.execute("SELECT route FROM pro_checkouts WHERE ref = ?", (ref,)).fetchone()
+    return row[0] if row else None
+
+
+def pro_checkout_from(ref: str) -> str | None:
+    """The paywall a person's last tap on a Pro checkout button was on."""
+    with _connect() as conn:
+        row = conn.execute("SELECT opened_from FROM pro_checkouts WHERE ref = ?", (ref,)).fetchone()
     return row[0] if row else None
 
 
@@ -3068,6 +3103,75 @@ def join_pro_flag(ref: str, route: str, now: int | None = None) -> bool:
         return conn.execute("INSERT OR IGNORE INTO pro_flag (ref, route, enrolled_at) VALUES (?, ?, "
                             "COALESCE((SELECT enrolled_at FROM pro_pilot WHERE ref = ?), ?))",
                             (ref, route, ref, now)).rowcount > 0
+
+
+_TRIAL_KEYS = ("route", "trial_started_at", "trial_ends_at", "started_seen_at", "ending_seen_at", "ended_seen_at", "ended_noted_at",
+               "closed", "confidence_opens", "confidence_opened_at")
+TRIAL_OPEN_GAP = 600  # Goal confidence drawn again within this is the same look at it
+
+
+def pro_trial(ref: str) -> dict[str, Any] | None:
+    """A person's one Pro trial, running or over, or None before it starts."""
+    with _connect() as conn:
+        row = conn.execute(f"SELECT {', '.join(_TRIAL_KEYS)} FROM pro_trials WHERE ref = ?", (ref,)).fetchone()
+    return dict(zip(_TRIAL_KEYS, row)) if row else None
+
+
+def start_pro_trial(ref: str, route: str, now: int, ends: int) -> bool:
+    """Start it. True only when this call wrote it: there is one a person, ever."""
+    with _connect() as conn:
+        return conn.execute("INSERT OR IGNORE INTO pro_trials (ref, route, trial_started_at, trial_ends_at) VALUES (?, ?, ?, ?)",
+                            (ref, route, now, ends)).rowcount > 0
+
+
+def note_pro_trial(ref: str, what: str, now: int) -> bool:
+    """Keep the first time something happened in it. True only the first time."""
+    if what not in ("started_seen_at", "ending_seen_at", "ended_seen_at", "ended_noted_at"):
+        raise ValueError(what)
+    with _connect() as conn:
+        return conn.execute(f"UPDATE pro_trials SET {what} = ? WHERE ref = ? AND {what} IS NULL", (now, ref)).rowcount > 0
+
+
+def close_pro_trial_card(ref: str, kind: str) -> None:
+    with _connect() as conn:
+        conn.execute("UPDATE pro_trials SET closed = ? WHERE ref = ?", (kind, ref))
+
+
+def count_trial_confidence(ref: str, now: int) -> None:
+    with _connect() as conn:
+        conn.execute("UPDATE pro_trials SET confidence_opens = confidence_opens + 1, confidence_opened_at = ? "
+                     "WHERE ref = ? AND trial_ends_at > ? AND COALESCE(confidence_opened_at, 0) <= ?", (now, ref, now, now - TRIAL_OPEN_GAP))
+
+
+def connection_broke(user_token: str, person: str, now: int | None = None) -> None:
+    """A stored watch sign-in was refused. The first time stands until it works again."""
+    with _connect() as conn:
+        conn.execute("INSERT OR IGNORE INTO broken_connections (user_token, person, since) VALUES (?, ?, ?)",
+                     (user_token, person, int(now or time.time())))
+
+
+def connection_works(user_token: str) -> None:
+    with _connect() as conn:
+        conn.execute("DELETE FROM broken_connections WHERE user_token = ?", (user_token,))
+
+
+def broken_since(before: int) -> list[tuple[str, str]]:
+    """(token, person) of every connection refused since before then that hasn't been told of."""
+    with _connect() as conn:
+        return [(r[0], r[1]) for r in conn.execute("SELECT user_token, person FROM broken_connections "
+                                                   "WHERE since <= ? AND told_at IS NULL ORDER BY since", (before,))]
+
+
+def tell_broken(user_token: str, now: int) -> bool:
+    with _connect() as conn:
+        return conn.execute("UPDATE broken_connections SET told_at = ? WHERE user_token = ? AND told_at IS NULL", (now, user_token)).rowcount > 0
+
+
+def broken_connection(user_token: str) -> bool:
+    """Whether this connection was checked after two days and is still refused."""
+    with _connect() as conn:
+        return conn.execute("SELECT 1 FROM broken_connections WHERE user_token = ? AND told_at IS NOT NULL",
+                            (user_token,)).fetchone() is not None
 
 
 def pro_preview(ref: str) -> dict[str, Any] | None:
@@ -3271,6 +3375,9 @@ def forget_usage(user_token: str, email_hash: str | None) -> None:
         conn.execute("DELETE FROM pro_flag WHERE ref IN (?, ?)", refs)
         conn.execute("DELETE FROM pro_teaser WHERE ref IN (?, ?)", refs)
         conn.execute("DELETE FROM pro_preview WHERE ref IN (?, ?)", refs)
+        # The dates alone stay, under the opaque id, so a trial is given once (the privacy page says so).
+        conn.execute("UPDATE pro_trials SET route = '', confidence_opens = 0, confidence_opened_at = NULL WHERE ref IN (?, ?)", refs)
+        conn.execute("DELETE FROM broken_connections WHERE user_token = ? OR person = ?", (user_token, email_hash or user_token))
 
 
 def save_heard_from(person: str, answer: str, assistant: str | None = None, where: str = "",
@@ -3936,11 +4043,12 @@ def chat_message(message_id: int, person: str) -> dict[str, Any] | None:
     return _chat_row(row) if row else None
 
 
-def chat_sent_since(person: str, since: int) -> int:
-    """How many messages the person has sent since a moment (the daily cap)."""
+def chat_sent_since(person: str, since: int, until: int | None = None) -> int:
+    """How many messages the person has sent since a moment (the daily cap), or between two (their Pro trial)."""
     with _connect() as conn:
-        return int(conn.execute("SELECT COUNT(*) FROM chat_messages WHERE person = ? AND role = 'user' "
-                                "AND created_at >= ?", (person, since)).fetchone()[0])
+        return int(conn.execute("SELECT COUNT(*) FROM chat_messages WHERE person = ? AND role = 'user' AND created_at >= ?"
+                                + ("" if until is None else " AND created_at < ?"),
+                                (person, since) if until is None else (person, since, until)).fetchone()[0])
 
 
 def chat_claim_action(message_id: int, person: str, to: str, not_before: int = 0) -> bool:

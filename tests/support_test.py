@@ -114,12 +114,12 @@ def test_links() -> None:
     options = support.app_options("you")
     check("the app's options are both, labelled as asked, with the app's line",
           [o["label"] for o in options["options"]] == ["🍺 Buy Daash a beer · £6", "Back Daash · £4/month, cancel any time"]
-          and options["line"] == "Daash is free and independently built."
+          and options["line"] == "Daash is independently built."
           and all(utms(o["url"]) == {"utm_source": "app", "utm_medium": "you"} for o in options["options"]), options)
     said = support.chat_prompt("watch_send")["say"]
     check("the chat's line has both links, through the counting address",
           "https://daash.test/back/beer?p=watch_send" in said and "https://daash.test/back/monthly?p=watch_send" in said
-          and said.startswith("Daash is free and independently built."), said)
+          and said.startswith("Daash is independently built."), said)
 
 
 def test_redirect(client: TestClient) -> None:

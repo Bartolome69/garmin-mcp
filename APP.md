@@ -516,11 +516,19 @@ signed-in person (never a self-hosted `local` runner). Code in
   The server decides it the same way for every platform (`app.confidence_for`,
   and `chat/send`, which answers 402 `pro_required`). `allowance` on `GET chat`
   is today's messages, for any app; `pro` (prices, links, the renewal date) goes
-  to the web app alone, and only to an account that can buy. The native apps sell
-  nothing and say nothing of a paid plan. The chat connector's tools are never
-  gated. `DAASH_PRO=flag` makes the offer to whoever PostHog's `daash-pro` flag is on
+  to the web app alone. The native apps read `GET pro`, the same standing without a
+  price or a link, and sell nothing. The chat connector's tools are never
+  gated. Every sign-in route can have Pro; `DAASH_PRO_ROUTES` can take one out, and
+  its people then see the app as it was before Pro. Each account gets one trial of
+  `DAASH_PRO_TRIAL_DAYS` (14; 0 for none) from the first time it opens the app once
+  Pro is on for it: everything is open, three cards say it started, is ending and
+  has ended, and it never restarts (`store.pro_trials`). Free's Goal confidence is
+  sent as a teaser, with the gap and the first thing that would help written out and
+  only headings for the rest: the locked words never leave the server. A
+  subscriber whose watch login has failed for 48 hours is told in the app, and
+  `pro_connection_broken` is sent once (`hosted.broken_pro_pass`). `DAASH_PRO=flag` makes the offer to whoever PostHog's `daash-pro` flag is on
   for, decided on the server (`garmin_mcp/flags.py`); the apps ask PostHog nothing.
-  Tests: `tests/pro_test.py`, `tests/pro_pilot_test.py`, `tests/flags_test.py`,
+  Tests: `tests/pro_test.py`, `tests/pro_pilot_test.py`, `tests/pro_trial_test.py`, `tests/flags_test.py`,
   `tests/app_pro_pilot_test.js`.
 - **Memory**: the reply streams as it's written; nothing lives between
   requests but the rows, Garmin's fitness markers (an hour, per person) and, for

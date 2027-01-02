@@ -4,7 +4,7 @@ What has to hold:
 - with no key, PostHog down, slow, refusing us or out of allowance, every flag is its fallback, at once;
 - no request and no tool call ever asks PostHog anything: definitions come on a timer, answers are worked out here;
 - DAASH_PRO off, test, pilot and on do what they did whatever the flag says; `flag` is the flag, per person;
-- the flag never reaches a sign-in route DAASH_PRO_ROUTES leaves out, nor the password one even if it's listed;
+- the flag never reaches a sign-in route DAASH_PRO_ROUTES leaves out, nor one whose note isn't set;
 - WELCOME_HOLDOUT=flag takes its groups from the flag and nobody moves group afterwards; otherwise our own split;
 - each answer that changes what someone gets is one $feature_flag_called under the id their other events use.
 
@@ -228,21 +228,32 @@ def the_matrix(client: TestClient) -> None:
             ("on", True): whole, ("on", False): whole, ("flag", True): whole, ("flag", False): nothing}
     for (mode, answer), allowed in want.items():
         define(flag("daash-pro", EVERYONE if answer else NOBODY))
-        for route, listed in (("official", True), ("intervals", True), (None, False)):
-            switch(DAASH_PRO=mode)
+        for route, listed in (("official", True), ("intervals", True), (None, True), ("polar", False)):
+            switch(DAASH_PRO=mode, DAASH_PRO_ROUTES="official,password,intervals")
             _, _, who = person(f"{mode}-{answer}-{route}@example.com", route)
             got = offered(who)
-            check(f"DAASH_PRO={mode}, flag {answer}, {route or 'a route not listed'}: {'offered' if listed and allowed[0] else 'nothing'}",
+            check(f"DAASH_PRO={mode}, flag {answer}, {route or 'password'}: {'offered' if listed and allowed[0] else 'nothing'}",
                   got == (allowed if listed else nothing), got)
 
     define(flag("daash-pro", EVERYONE))
     switch(DAASH_PRO="flag", DAASH_PRO_ROUTES="suunto")
     _, _, left_out = person("left-out@example.com", "official")
     check("DAASH_PRO_ROUTES narrows who the flag can reach", offered(left_out) == nothing)
-    switch(DAASH_PRO_ROUTES="official,password")
-    _, _, unlisted = person("password@example.com", None)
-    check("the password route is out of the flag even when listed", offered(unlisted) == nothing
-          and [send(client, unlisted, f"m{i}").status_code for i in range(5)] == [200] * 5)
+    switch(DAASH_PRO_ROUTES=None)
+    _, _, told = person("told@example.com", None)
+    check("left alone, the flag can choose any route", offered(told) == whole)
+    define(flag("daash-pro", NOBODY))
+    check("or not", offered(told) == nothing)
+    define(flag("daash-pro", {"properties": [{"key": "friend", "value": ["true"], "operator": "is_not", "type": "person"}], "rollout_percentage": 100}))
+    _, pal, buddy = person("buddy@example.com", None)
+    check("the flag for everyone but friends: offered", offered(told) == whole)
+    friends, analytics._friends = analytics._friends, lambda: frozenset({pal})
+    check("and a friend isn't", offered(buddy) == nothing)
+    define(flag("daash-pro", EVERYONE))
+    check("nor with the flag on for everyone", offered(buddy) == nothing)
+    analytics._friends = friends
+    switch(DAASH_PRO_ROUTES="official")
+    check("and taken out of the list, nothing", offered(told) == nothing)
     switch(DAASH_PRO_ROUTES=None)
 
     print("\n== one person, in and out of the flag")
@@ -251,7 +262,7 @@ def the_matrix(client: TestClient) -> None:
     base.SENT.clear()
     _, _, bea = person("bea@example.com")  # not ann: a message in the second she joins would count as one of her three
     check("Coach is open until they open the web app", [send(client, bea, f"m{i}").status_code for i in range(5)] == [200] * 5)
-    check("the native app is offered nothing", offered(ann, NATIVE) == nothing and store.pro_flag(support.ref_for(a_person)) is None)
+    check("the native app opens on the same Free, with no offer on its screens", offered(ann, NATIVE) == (False, True, False))
     check("the web app: what the pilot offers", offered(ann) == whole)
     seen = client.get("/app/api/today", headers={**ann, **WEB}).json()["pro"]
     check("in the shape the app reads", seen["status"] == "free" and seen["gates"] == ["confidence", "coach"]
@@ -292,7 +303,7 @@ def the_matrix(client: TestClient) -> None:
     define(flag("daash-pro", in_cohort(FRIENDS)))
     check("the friends cohort: not a friend", offered(fay) == nothing)
     friends, analytics._friends = analytics._friends, lambda: frozenset({f_person})
-    check("the friends cohort: a friend", offered(fay) == whole)
+    check("the friends cohort: a friend keeps full access all the same", offered(fay) == nothing)
     analytics._friends = friends
     define(flag("daash-pro", {"properties": on_for("platform", "pwa")["properties"] + on_for("country", "GB")["properties"], "rollout_percentage": 100}))
     where, geo.country = geo.country, lambda _address: "GB"
