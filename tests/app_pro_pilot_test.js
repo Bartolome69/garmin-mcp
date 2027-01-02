@@ -349,10 +349,13 @@ const above = (page) => page.evaluate(() => { const c = document.getElementById(
         && !(await o.page.$("#pro-trial [data-pro-plan]")), card);
       check("the server is told it was seen", o.seen.cards.join() === "started seen", o.seen.cards);
       check("it is above today's session", await above(o.page), "below");
-      await o.page.evaluate(() => localStorage.setItem("daash.pro-started", String(Date.now() - 31 * 60000)));
+      // The server has put it away, and its answer is still on the way: the kept copy of Today doesn't bring it back.
+      const put = o.state.pro;
+      o.state.pro = trial(14);
+      await o.page.addInitScript(() => { new MutationObserver(() => { if (document.getElementById("pro-trial")) window.flashed = true; }).observe(document, { childList: true, subtree: true }); });
       await o.page.reload(); await o.page.waitForSelector("#screen h1"); await o.page.waitForTimeout(400);
-      check("a later visit doesn't flash it from the kept copy of Today", !(await o.page.$("#pro-trial")));
-      await o.page.evaluate(() => localStorage.removeItem("daash.pro-started"));
+      check("a card put away elsewhere isn't flashed from the kept copy of Today", !(await o.page.evaluate(() => window.flashed)) && !(await o.page.$("#pro-trial")));
+      o.state.pro = put;
       await o.page.reload(); await o.page.waitForSelector("#pro-trial");
       await o.page.click("[data-pro-card-close]");
       await o.page.waitForTimeout(150);
