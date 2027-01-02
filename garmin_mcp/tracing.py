@@ -52,7 +52,7 @@ def _number(name: str, default: float) -> float:
 
 
 SHARE = _number("GARMIN_MCP_AI_TRACES", 0.1)
-DAILY_CAP = int(_number("GARMIN_MCP_AI_TRACES_DAILY", 3000))
+DAILY_CAP = int(_number("GARMIN_MCP_AI_TRACES_DAILY", 1000))
 SLOW = 3.0
 SITTING = 30 * 60
 # A plan read can make a dozen requests; past this a trace keeps a count only.

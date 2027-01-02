@@ -101,6 +101,10 @@ jobs:
       - name: Event loop under a locked database
         run: python tests/loop_block_test.py
 
+      # Jan 1: the busiest events go as hourly counts, inside PostHog's free million a month.
+      - name: Event budget
+        run: python tests/event_budget_test.py
+
       # Tool calls as traces for PostHog's AI observability: what is sent,
       # what never is, and which calls are chosen.
       - name: Tracing

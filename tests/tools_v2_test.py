@@ -17,6 +17,8 @@ from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+# Every event one by one, to check what each says; which go as a count is event_budget_test.py.
+os.environ["GARMIN_MCP_EVENTS"] = "full"
 
 os.environ["GARMIN_MCP_DB"] = tempfile.mktemp(suffix=".sqlite3")
 os.environ.setdefault("GARMIN_EMAIL", "test@example.com")
