@@ -284,14 +284,14 @@ check("a third person slow too: the email (Garmin is the likelier cause)", lw3.s
       and lw3.slow_people == 3)
 check("the guard is at 1,400", not w.should_restart(1399) and w.should_restart(1400))
 
-# Dec 13: the web process stays under a 1,200 MB ceiling: the email at 1,000, the restart at 1,150.
+# Jan 2: a 1.5 GB machine: the email at 600, the restart at 750, the worker at 600.
 if "GARMIN_MCP_MEMORY_WARN_MB" not in os.environ and "GARMIN_MCP_MEMORY_GUARD_MB" not in os.environ:
-    check("the defaults: the email at 1,000 MB, the guard at 1,150 MB",
-          memwatch.WARN_MB == 1000 and memwatch.GUARD_MB == 1150, f"{memwatch.WARN_MB} {memwatch.GUARD_MB}")
-    check("the server reads the same numbers", hosted.MEMORY_WARN_MB == 1000 and hosted.MEMORY_GUARD_MB == 1150)
+    check("the defaults: the email at 600 MB, the guard at 750 MB",
+          memwatch.WARN_MB == 600 and memwatch.GUARD_MB == 750, f"{memwatch.WARN_MB} {memwatch.GUARD_MB}")
+    check("the server reads the same numbers", hosted.MEMORY_WARN_MB == 600 and hosted.MEMORY_GUARD_MB == 750)
     d = memwatch.Watch()
-    check("a default watch restarts at 1,150, not below", not d.should_restart(1149) and d.should_restart(1150))
-    check("both under the 1,200 MB ceiling, the email first", memwatch.WARN_MB < memwatch.GUARD_MB < 1200)
+    check("a default watch restarts at 750, not below", not d.should_restart(749) and d.should_restart(750))
+    check("both under an 800 MB ceiling, the email first", memwatch.WARN_MB < memwatch.GUARD_MB < 800)
 
 # Dec 13: at night a ten-minute Garmin blip tripped the alert and it came back every ~40 minutes,
 # because the p95 dipping under the line reset the 2-hour wait. An episode now ends only after

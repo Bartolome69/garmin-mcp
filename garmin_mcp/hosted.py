@@ -7781,12 +7781,17 @@ _CPU_LAST: list[tuple[int, int, int] | None] = [None]
 
 
 def cpu_minute(stat: str | None = None) -> tuple[float | None, float | None]:
-    """The machine's CPU busy share and steal share since the last call, in percent.
+    """CPU busy and steal since the last call, in percent of ONE CPU.
+
+    With two CPUs the busy figure can reach 200: one stuck thread still reads
+    100, so cpu_hot's line (60) and older figures keep their meaning (Jan 2).
 
     On Fly a shared CPU that has used up its burst balance is held to its
     baseline, and inside the machine that shows as steal time."""
     try:
-        fields = [int(x) for x in (stat or Path("/proc/stat").read_text()).splitlines()[0].split()[1:9]]
+        lines = (stat or Path("/proc/stat").read_text()).splitlines()
+        fields = [int(x) for x in lines[0].split()[1:9]]
+        cpus = max(1, sum(1 for line in lines if re.match(r"cpu\d", line)))
     except (OSError, ValueError, IndexError):
         return None, None
     user, nice, system, idle, iowait, irq, softirq, steal = fields
@@ -7795,7 +7800,7 @@ def cpu_minute(stat: str | None = None) -> tuple[float | None, float | None]:
     if last is None or now[0] <= last[0]:
         return None, None
     span = now[0] - last[0]
-    return round(100 * (now[1] - last[1]) / span, 1), round(100 * (now[2] - last[2]) / span, 2)
+    return round(100 * cpus * (now[1] - last[1]) / span, 1), round(100 * cpus * (now[2] - last[2]) / span, 2)
 
 
 def heartbeat_once(figures: Mapping[str, Any] | None = None) -> dict[str, Any]:
