@@ -85,6 +85,8 @@ def section_records() -> None:
     check("new only in the last 30 days, and by how much", by["10k"]["isNew"] and by["10k"]["beat"] == 103 and not by["half"]["isNew"], by["10k"])
     check("no marathon run: no marathon row", "marathon" not in by)
     check("the headline is the new one", found["headline"] == "New 10k record on 6 Dec", found["headline"])
+    half = made([run(TODAY - timedelta(days=185), 10.0, 300, name="City 10K race"), rows[2]])["records"]["headline"]
+    check("with half a year to go by, it says from when", half == "Your fastest 10k since June was on 6 Dec", half)
     check("a first 10k breaks no record", not made([run(date(2026, 12, 6), 10.0, 300, name="Winter 10K race")])["records"]["data"]["rows"][0]["isNew"])
     check("an easy 5 km, slower than their own 10k, isn't their 5k", {r["key"] for r in made([rows[3], rows[2]])["records"]["data"]["rows"]} == {"10k"})
     laps = [{"distance": 1000.0, "duration": 300.0}, {"distance": 1000.0, "duration": 238.0}, {"distance": 400.0, "duration": 60.0}]

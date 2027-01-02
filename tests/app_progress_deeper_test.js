@@ -9,7 +9,7 @@ const { chromium } = require("playwright");
 
 const DIR = path.join(__dirname, "..", "garmin_mcp", "app");
 const read = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", name), "utf8"));
-const ANSWERS = read("progress_answers.json"), CASES = read("progress_deeper.json");
+const { progress: ANSWERS, ...CASES } = read("progress_deeper.json");
 const SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".webmanifest": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
 let failed = 0;
@@ -38,7 +38,7 @@ async function open(browser, name, { at = "phone", miles = false, progress = ans
   const page = await ctx.newPage();
   page.setDefaultTimeout(8000);
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.clock.setFixedTime(new Date("2026-12-17T09:00:00Z"));
+  await page.clock.setFixedTime(new Date("2027-01-02T09:00:00Z"));
   await page.goto("http://localhost/app/#/progress");
   await page.waitForSelector("#screen h1");
   await page.waitForTimeout(250);
@@ -61,7 +61,7 @@ const named = (events, name) => events.filter((e) => e.name === name).map((e) =>
   // -- every state: what is there, nothing off the side, no error
   let before;
   {
-    const { ctx, page } = await open(browser, "free, long history", { progress: ANSWERS["plan and history"] });
+    const { ctx, page } = await open(browser, "free, long history", { progress: { ...ANSWERS["long history"], week: CASES["free, long history"].week } });
     before = await ids(page);
     check("someone Pro has nothing to do with: no section, badge or mention of it", await page.locator("[data-deeper], .pro-badge, #pg-pro").count() === 0 || await page.locator("[data-deeper], #pg-pro").count() === 0);
     check("this week against last week is there for everyone", /Distance\s*28\.1 km|Distance/.test(await text(page, "#pg-week")) && (await text(page, "#pg-week")).includes("last week"), await text(page, "#pg-week"));
@@ -106,10 +106,10 @@ const named = (events, name) => events.filter((e) => e.name === name).map((e) =>
     await page.click(`${trends} [data-key="12m"]`);
     check("twelve months is more of them", await bars() === 52, await bars());
     await page.click(`${trends} [data-key="all"]`);
-    check("all time says what a bar is once they are more than a week each", (await text(page, trends)).includes("Each bar is the average of 2 weeks.") && await bars() >= 36, await bars());
+    check("all time says what a bar is once they are more than a week each", (await text(page, trends)).includes("Each bar is the average of 2 weeks.") && await bars() === 28, await bars());
     check("a changed range is counted, by its word", JSON.stringify(named(events, "progress_range_changed")) === '[{"range":"12m"},{"range":"all"}]', named(events, "progress_range_changed"));
     await page.click(`${trends} [data-key="6m"]`);
-    for (const [key, words] of [["long", "Your longest run was 21 km."], ["load", "Your load averaged"], ["km", "You averaged"]]) {
+    for (const [key, words] of [["long", "Your longest run was 21"], ["load", "Your load averaged"], ["km", "You averaged"]]) {
       await page.click(`${trends} [data-pg="trend"][data-key="${key}"]`);
       check(`${key}: its own headline and bars`, (await text(page, `${trends} .pg-say`)).startsWith(words) && await bars() === 26, await text(page, `${trends} .pg-say`));
     }
@@ -124,9 +124,9 @@ const named = (events, name) => events.filter((e) => e.name === name).map((e) =>
     }
     check("every chart can be tapped, and nothing moves", !moved.length, moved);
     check("the steady pace says at what heart rate", /at 140 bpm/.test(await text(page, "#pg-steady")));
-    check("the estimate has the goal beside it", (await text(page, "#pg-pro-estimate")).includes("Goal 3:00") && await page.locator('#pg-pro-estimate .pg-target').count() === 1);
+    check("the estimate has the goal beside it", (await text(page, "#pg-pro-estimate")).includes("Goal 3:30") && await page.locator('#pg-pro-estimate .pg-target').count() === 1);
     const best = page.locator('[data-best="1k"]');
-    check("a record links to its run, and a new one says so", (await best.getAttribute("href")) === "#/run/880020?from=progress" && /New/.test(await best.innerText()) && await page.locator(".pg-new").count() === 1, await best.innerText());
+    check("a record links to its run, and a new one says so", (await best.getAttribute("href")) === "#/run/880032?from=progress" && /New/.test(await best.innerText()) && await page.locator(".pg-new").count() === 1, await best.innerText());
     check("three months of recaps, then all of them", await page.locator(".pg-month").count() === 3);
     await page.click('#pg-pro-recaps [data-pg="recaps"]');
     check("one for every finished month", await page.locator(".pg-month").count() === CASES["pro, long history"].deeper.sections.find((s) => s.key === "recaps").months.length);
@@ -165,7 +165,7 @@ const named = (events, name) => events.filter((e) => e.name === name).map((e) =>
   // -- not enough of it yet, and a Garmin CSV
   {
     const d = answer("pro, little history");
-    d.deeper = { ...d.deeper, sections: [{ key: "estimate", title: "Goal estimate trend", wait: "Your trend appears after 3 weeks of running.", have: 1, need: 3, count: "1 of 3 weeks" }, ...d.deeper.sections],
+    d.deeper = { ...d.deeper,
       hint: { text: "Your trends fill in as you run.", link: { label: "Import older runs with a Garmin CSV", href: "https://example.test/history" } } };
     const { ctx, page } = await open(browser, "pro, little history", { progress: d });
     check("fewer than three estimates: when it appears, and no chart", (await text(page, "#pg-pro-estimate")).includes("Your trend appears after 3 weeks of running.") && await page.locator("#pg-pro-estimate .pg-chart").count() === 0);

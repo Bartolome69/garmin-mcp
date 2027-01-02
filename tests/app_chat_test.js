@@ -19,6 +19,7 @@ function check(name, ok, detail) {
   if (!ok) failed += 1;
 }
 
+const INTRO = { text: "Ask about your plan, your runs or how today looks.", medical: "Daash doesn't give medical advice." };
 const STARTERS = ["How did this week go?", "I'm short on time tomorrow, adjust", "Move my long run to Saturday"];
 const sse = (...events) => events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join("");
 
@@ -36,7 +37,7 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
       seen.chatGets += 1;
       // Daash Pro (Dec 21): the pro object and today's allowance, fixed or by how many times the thread has been asked for.
       const p = typeof pro === "function" ? pro(seen.chatGets) : pro;
-      return chat ? r.fulfill({ json: { messages: history, starters: STARTERS, ...(p || {}) } }) : r.fulfill({ status: 404, json: { error: "Not found" } });
+      return chat ? r.fulfill({ json: { messages: history, starters: STARTERS, intro: INTRO, ...(p || {}) } }) : r.fulfill({ status: 404, json: { error: "Not found" } });
     }
     if (u.pathname === "/app/api/chat/send") {
       seen.sends.push(JSON.parse(body));
@@ -149,6 +150,10 @@ async function open(browser, { chat, device = "iPhone 13", history = [], reply =
       && !(await page.textContent(".chat-wrap")).includes("New conversation"), await page.textContent(".chat-wrap > .section-head"));
     const chips = await page.$$eval("[data-starter]", (b) => b.map((x) => x.textContent.trim()));
     check("an empty thread shows the starter chips", chips.join("|") === STARTERS.join("|"), chips);
+    const laid = await page.evaluate(() => { const y = (s, side) => document.querySelector(s).getBoundingClientRect()[side];
+      return { top: y("#chat-intro", "top") - y("#chat-log", "top"), gap: y("#chat-form", "top") - y(".chat-empty .chips", "bottom"), said: document.querySelector(".chat-empty").textContent }; });
+    check("with what the coach is for and the medical line at the top, and the chips down by the box", laid.top < 30 && laid.gap >= 0 && laid.gap < 30
+      && laid.said.includes(INTRO.text) && laid.said.includes(INTRO.medical), laid);
     await page.screenshot({ path: path.join(SHOTS, "chat-empty.png") });
     await page.click(`[data-starter="${STARTERS[2]}"]`);
     await page.waitForTimeout(800);

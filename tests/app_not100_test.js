@@ -56,7 +56,7 @@ const TODAY_SCREEN = { today: TODAY, kicker: "MON 23 NOV", headline: "This week"
     not_100: { prominent: false } },
   readiness: { score: 25, low: true, head: "Readiness is low today", sub: "Short night.", source: "From Garmin", tiles: [
     { l: "Readiness", v: "25", note: "Take it easier", low: true }, { l: "Sleep", v: "6:59", note: "Score 44", low: true },
-    { l: "Resting HR", v: "42", note: "HRV in range" }] },
+    { l: "Resting HR", v: "42", note: "Usual for you" }] },
   ask: { claude: "https://claude.ai/new?q=x", chatgpt: "https://chatgpt.com/?q=x", claude_app: "claude://claude.ai/new?q=x" } };
 
 async function open(browser, hash, answers) {
@@ -121,7 +121,7 @@ async function open(browser, hash, answers) {
       garmin: (sec.textContent.match(/from Garmin/g) || []).length }));
     check("Readiness says where it's from once, in its header, and each tile is its label, number and one line",
       ready.head === "Readiness · from Garmin" && ready.garmin === 1
-      && JSON.stringify(ready.tiles) === JSON.stringify([["Readiness", "25", "Take it easier"], ["Sleep", "6:59", "Score 44"], ["Resting HR", "42", "HRV in range"]]),
+      && JSON.stringify(ready.tiles) === JSON.stringify([["Readiness", "25", "Take it easier"], ["Sleep", "6:59", "Score 44"], ["Resting HR", "42", "Usual for you"]]),
       JSON.stringify(ready));
     await p.page.click(".next-pills .n100-pill");
     await p.page.waitForSelector(".n100-choice");

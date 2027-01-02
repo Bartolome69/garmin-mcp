@@ -28,8 +28,8 @@ const GOAL = {
   next_step: "Keep the next long run as planned.", how: "From your recent runs.", finish_only: false, set_target: null,
 };
 const YOU = { initial: "R", name: "Runner", watch: { name: "Forerunner 965", synced: "Synced 08:40", line: "Runs sync from Garmin Connect." }, privacy: "https://daash.run/privacy", groups: [{ title: "Training", rows: [{ l: "Units", v: "km" }] }, { title: "Crew", rows: [{ l: "Crew", v: "", sub: "Run with friends nearby", href: "#/crew", tone: "muted" }] },
-  { title: "Account", rows: [] }] };
-const MEMBER = { ...YOU, groups: [{ title: "Crew", rows: [{ l: "Sunday crew", v: "4 people", sub: "They see days and times of your easy and long runs.", href: "#/crew", tone: "muted" }] }, { title: "Account", rows: [] }] };
+  { title: "Account", rows: [] }], sections: [{ id: "connections", title: "Connections", rows: [] }, { id: "training", title: "Training", rows: [{ l: "Training settings", sub: "Zones, threshold pace, units and usual run time", href: "#/you/training", word: "training" }, { l: "Crew", sub: "Run with friends nearby", href: "#/crew", word: "crew" }] }, { id: "settings", title: "", rows: [{ l: "Settings and account", sub: "Assistants, theme, your data and sign out", href: "#/you/settings", word: "settings" }] }] };
+const MEMBER = { ...YOU, groups: [], sections: [{ id: "connections", title: "Connections", rows: [] }, { id: "training", title: "Training", rows: [{ l: "Crew: Sunday crew", v: "4 people", sub: "They see days and times of your easy and long runs.", href: "#/crew", word: "crew" }] }] };
 const NO_CREW = { none: true, connect_url: "http://localhost/app/", ask: "", assistant: "Claude" };
 const DEVICE = { phone: { width: 390, height: 844 }, small: { width: 320, height: 700 }, desk: { width: 1280, height: 900 } };
 

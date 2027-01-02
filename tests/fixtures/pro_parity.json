@@ -11,13 +11,13 @@
    "band_said": "Building",
    "can_target": true,
    "data_note": null,
-   "days_left": 69,
+   "days_left": 64,
    "estimate": {
-    "high": 14023,
-    "low": 12819,
-    "range_said": "3:33–3:53",
-    "said": "3:43",
-    "seconds": 13421
+    "high": 14116,
+    "low": 12257,
+    "range_said": "3:24–3:55",
+    "said": "3:39",
+    "seconds": 13187
    },
    "factors": [],
    "feel": {
@@ -53,45 +53,54 @@
    "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
    "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
    "locked": true,
+   "pro_line": {
+    "line": "Pro shows how to close it.",
+    "title": "You're 9 min off 3:30."
+   },
    "race": {
     "date": "2027-03-07",
     "date_said": "7 Mar",
-    "days_left": 69,
+    "days_left": 64,
     "distance": "Marathon",
-    "km": 42.195,
+    "km": 42.2,
     "name": "Riverside Marathon",
     "phrase": "Riverside Marathon",
     "target": "3:30",
     "target_seconds": 12600,
     "target_text": "3:30",
-    "weeks_said": "with 10 weeks to go"
+    "weeks_said": "with 9 weeks to go"
    },
-   "score": 56,
-   "score_said": "56",
+   "score": 66,
+   "score_said": "66",
    "state": "ok",
    "taper": false,
    "teaser": {
     "first": {
-     "text": "Make the next key session count: threshold session on Thu 31 Dec.",
-     "why": "3 key sessions went missing in the last four weeks. Skip an easy run before one of these."
+     "text": "Make the next key session count: long run on Sun 3 Jan.",
+     "why": "1 key session went missing in the last four weeks. Skip an easy run before one of these."
     },
     "first_title": "What would help most",
-    "gap_line": "You're 13 min off 3:30.",
-    "hook": "See how to close your 13 min gap.",
+    "gap_line": "You're 9 min off 3:30.",
+    "hook": "2 more changes would help close your gap.",
     "locked": [
      {
-      "hook": "Your recent tempos are right around goal pace, warm-ups included.",
+      "hook": "Your last race was 9 weeks ago.",
+      "key": "actions",
+      "title": "What else would help"
+     },
+     {
+      "hook": "Your recent tempos are 24 s/km slower than goal pace, warm-ups included.",
       "key": "pace",
       "title": "Race pace"
      },
      {
-      "hook": "Your longest run in 4 weeks is 20 km. 3:30 runners typically peak at 26 to 30 km.",
+      "hook": "Your longest run in 4 weeks is 21 km. 3:30 runners typically peak at 26 to 30 km.",
       "key": "endurance",
       "title": "Long runs"
      }
     ]
    },
-   "today": "2026-12-28",
+   "today": "2027-01-02",
    "units": "km",
    "version": 3,
    "weeks_left": 10
@@ -136,13 +145,13 @@
    "band_said": "Building",
    "can_target": true,
    "data_note": null,
-   "days_left": 69,
+   "days_left": 64,
    "estimate": {
-    "high": 14023,
-    "low": 12819,
-    "range_said": "3:33–3:53",
-    "said": "3:43",
-    "seconds": 13421
+    "high": 14116,
+    "low": 12257,
+    "range_said": "3:24–3:55",
+    "said": "3:39",
+    "seconds": 13187
    },
    "feel": {
     "note": "This helps us improve the estimates. We may read your answer. It won't change your estimate.",
@@ -175,24 +184,28 @@
    },
    "headline": "You're building toward your 3:30 goal for Riverside Marathon.",
    "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+   "pro_line": {
+    "line": "Pro shows how to close it.",
+    "title": "You're 9 min off 3:30."
+   },
    "race": {
     "date": "2027-03-07",
     "date_said": "7 Mar",
-    "days_left": 69,
+    "days_left": 64,
     "distance": "Marathon",
-    "km": 42.195,
+    "km": 42.2,
     "name": "Riverside Marathon",
     "phrase": "Riverside Marathon",
     "target": "3:30",
     "target_seconds": 12600,
     "target_text": "3:30",
-    "weeks_said": "with 10 weeks to go"
+    "weeks_said": "with 9 weeks to go"
    },
-   "score": 56,
-   "score_said": "56",
+   "score": 66,
+   "score_said": "66",
    "state": "ok",
    "taper": false,
-   "today": "2026-12-28",
+   "today": "2027-01-02",
    "units": "km",
    "version": 3,
    "weeks_left": 10
@@ -209,60 +222,63 @@
    "actions": [
     {
      "key": "consistency",
-     "text": "Make the next key session count: threshold session on Thu 31 Dec.",
-     "why": "3 key sessions went missing in the last four weeks. Skip an easy run before one of these."
+     "text": "Make the next key session count: long run on Sun 3 Jan.",
+     "why": "1 key session went missing in the last four weeks. Skip an easy run before one of these."
+    },
+    {
+     "key": "evidence",
+     "text": "Race a parkrun, or run a hard 5K, in the next few weeks in place of one of your plan's faster sessions.",
+     "why": "Your last race effort is a while back. A new one would sharpen this."
+    },
+    {
+     "key": "quality",
+     "text": "Run your plan's threshold session on Wed 6 Jan at its set effort.",
+     "why": "Faster sessions are what bring the time down once the easy running is there."
     }
    ],
    "band": "building",
    "band_said": "Building",
    "can_target": true,
    "change": {
-    "line": "Your estimate is about the same as a week ago, at 3:43.",
+    "line": "Your estimate is about the same as a week ago, at 3:40.",
     "reasons": [
      {
       "key": "consistency",
       "label": "Down",
-      "text": "13 of 16 planned sessions done in the last four weeks. A week ago it was 15 of 16.",
+      "text": "14 of 22 planned sessions done in the last four weeks. A week ago it was 12 of 17.",
       "title": "Consistency",
       "way": "down"
      },
      {
-      "key": "endurance",
-      "label": "Up",
-      "text": "Sunday's 20 km is your longest run in the last 8 weeks.",
-      "title": "Long runs",
-      "way": "up"
-     },
-     {
       "key": "quality",
-      "label": "Down",
-      "text": "5 of 12 key sessions covered their distance. A week ago it was 5 of 10.",
+      "label": "Up",
+      "text": "6 of 7 key sessions covered their distance. A week ago it was 4 of 5.",
       "title": "Key sessions",
-      "way": "down"
+      "way": "up"
      }
     ],
-    "score_line": "Readiness has held at about 56.",
-    "week": "4 runs in the last seven days, 38 km in all. The longest was 20 km."
+    "score_line": "Readiness has held at about 66.",
+    "week": "2 runs in the last seven days, 26 km in all. The longest was 15 km."
    },
    "data_note": null,
-   "days_left": 69,
+   "days_left": 64,
    "estimate": {
     "basis": "races",
     "from": "From your recent races and race-pace efforts",
-    "high": 14023,
-    "low": 12819,
-    "range_said": "3:33–3:53",
-    "said": "3:43",
-    "seconds": 13421
+    "high": 14141,
+    "low": 12260,
+    "range_said": "3:24–3:55",
+    "said": "3:40",
+    "seconds": 13201
    },
-   "evidence_weeks": 12,
+   "evidence_weeks": 17,
    "factors": [
     {
      "key": "pace",
      "label": "Building",
      "level": "building",
-     "line": "Your training points to about 3:43 today, 13 minutes slower than your 3:30 goal.",
-     "score": 56,
+     "line": "Your training points to about 3:40 today, 10 minutes slower than your 3:30 goal.",
+     "score": 64,
      "title": "Race pace",
      "tone": "muted"
     },
@@ -270,7 +286,7 @@
      "key": "endurance",
      "label": "On track",
      "level": "on_track",
-     "line": "Longest run 20 km in the last 8 weeks, with 5 runs of at least 15 km. The longest is typically 26 to 30 km for 3:30, and about 18 km by now.",
+     "line": "Longest run 21 km in the last 8 weeks, with 4 runs of at least 15 km. The longest is typically 26 to 30 km for 3:30, and about 18 km by now.",
      "score": 99,
      "title": "Long runs",
      "tone": "good"
@@ -279,35 +295,35 @@
      "key": "volume",
      "label": "On track",
      "level": "on_track",
-     "line": "About 35 km a week lately, against 40 km in your plan. Typical for 3:30 is 46 to 69 km a week.",
+     "line": "About 40 km a week lately, against 48 km in your plan. Typical for 3:30 is 46 to 69 km a week.",
      "score": 92,
      "title": "Weekly distance",
      "tone": "good"
     },
     {
      "key": "consistency",
-     "label": "On track",
-     "level": "on_track",
-     "line": "13 of 16 planned sessions done in the last four weeks.",
-     "score": 81,
+     "label": "Building",
+     "level": "building",
+     "line": "14 of 22 planned sessions done in the last four weeks.",
+     "score": 64,
      "title": "Consistency",
-     "tone": "good"
+     "tone": "muted"
     },
     {
      "key": "quality",
-     "label": "Behind",
-     "level": "behind",
-     "line": "5 of 12 key sessions covered their planned distance in the last six weeks. 5 of the 5 faster ones checked were clearly harder than your easy runs.",
-     "score": 42,
+     "label": "On track",
+     "level": "on_track",
+     "line": "6 of 7 key sessions covered their planned distance in the last six weeks. 3 of the 3 faster ones checked were clearly harder than your easy runs.",
+     "score": 86,
      "title": "Key sessions",
-     "tone": "warn"
+     "tone": "good"
     },
     {
      "key": "efficiency",
      "label": "On track",
      "level": "on_track",
      "line": "Easy-run pace at the same heart rate is holding steady.",
-     "score": 76,
+     "score": 77,
      "title": "Aerobic efficiency",
      "tone": "good"
     }
@@ -337,41 +353,45 @@
    "finish_only": false,
    "gap": {
     "kind": "stretch",
-    "line": "13 minutes to find, with 10 weeks to go.",
-    "outside": true,
-    "said": "13 minutes",
-    "seconds": 780
+    "line": "10 minutes to find, with 9 weeks to go.",
+    "outside": false,
+    "said": "10 minutes",
+    "seconds": 600
    },
-   "garmin": null,
+   "garmin": {
+    "line": "Garmin's own prediction is 3:41. Daash uses it only as a light check.",
+    "said": "3:41",
+    "seconds": 13260
+   },
    "goal": {
     "kind": "time",
     "note": null,
     "said": "3:30",
     "status": "ok"
    },
-   "headline": "Your 3:30 goal for Riverside Marathon is a stretch from today's 3:43.",
+   "headline": "Your 3:30 goal for Riverside Marathon is a stretch from today's 3:40.",
    "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
    "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
    "import_history": null,
-   "next_step": "Make the next key session count: threshold session on Thu 31 Dec.",
+   "next_step": "Make the next key session count: long run on Sun 3 Jan.",
    "past_line": null,
    "past_used": false,
    "race": {
     "date": "2027-03-07",
     "date_said": "7 Mar",
-    "days_left": 69,
+    "days_left": 64,
     "distance": "Marathon",
-    "km": 42.195,
+    "km": 42.2,
     "name": "Riverside Marathon",
     "phrase": "Riverside Marathon",
     "target": "3:30",
     "target_seconds": 12600,
     "target_text": "3:30",
-    "weeks_said": "with 10 weeks to go"
+    "weeks_said": "with 9 weeks to go"
    },
    "result": null,
-   "score": 56,
-   "score_said": "56",
+   "score": 66,
+   "score_said": "66",
    "set_target": null,
    "sources": [
     {
@@ -393,92 +413,92 @@
    "state": "ok",
    "taper": false,
    "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
-   "today": "2026-12-28",
+   "today": "2027-01-02",
    "trend": {
-    "line": "Your estimate has gone from 4:05 to 3:43 since 12 Oct, 22 minutes quicker.",
+    "line": "Your estimate has gone from 4:11 to 3:40 since 12 Oct, 31 minutes quicker.",
     "weeks": [
      {
-      "high": 16209,
-      "low": 13212,
-      "said": "4:05",
-      "seconds": 14711,
+      "high": 16133,
+      "low": 14026,
+      "said": "4:11",
+      "seconds": 15079,
       "week": "2026-10-12"
      },
      {
-      "high": 16199,
-      "low": 13534,
-      "said": "4:07",
-      "seconds": 14867,
+      "high": 16108,
+      "low": 13998,
+      "said": "4:10",
+      "seconds": 15053,
       "week": "2026-10-19"
      },
      {
-      "high": 16019,
-      "low": 13463,
-      "said": "4:05",
-      "seconds": 14741,
+      "high": 14890,
+      "low": 13247,
+      "said": "3:54",
+      "seconds": 14068,
       "week": "2026-10-26"
      },
      {
-      "high": 15928,
-      "low": 13437,
-      "said": "4:04",
-      "seconds": 14682,
+      "high": 14816,
+      "low": 13226,
+      "said": "3:53",
+      "seconds": 14021,
       "week": "2026-11-02"
      },
      {
-      "high": 15645,
-      "low": 13631,
-      "said": "4:03",
-      "seconds": 14638,
+      "high": 14771,
+      "low": 13206,
+      "said": "3:53",
+      "seconds": 13988,
       "week": "2026-11-09"
      },
      {
-      "high": 15640,
-      "low": 13628,
-      "said": "4:03",
-      "seconds": 14634,
+      "high": 14876,
+      "low": 12890,
+      "said": "3:51",
+      "seconds": 13883,
       "week": "2026-11-16"
      },
      {
-      "high": 14361,
-      "low": 12921,
-      "said": "3:47",
-      "seconds": 13641,
+      "high": 14721,
+      "low": 12821,
+      "said": "3:49",
+      "seconds": 13771,
       "week": "2026-11-23"
      },
      {
-      "high": 14289,
-      "low": 12887,
-      "said": "3:46",
-      "seconds": 13588,
+      "high": 14391,
+      "low": 12639,
+      "said": "3:45",
+      "seconds": 13515,
       "week": "2026-11-30"
      },
      {
-      "high": 14248,
-      "low": 12868,
-      "said": "3:45",
-      "seconds": 13558,
+      "high": 14278,
+      "low": 12546,
+      "said": "3:43",
+      "seconds": 13412,
       "week": "2026-12-07"
      },
      {
-      "high": 14246,
-      "low": 12865,
-      "said": "3:45",
-      "seconds": 13555,
+      "high": 14118,
+      "low": 12462,
+      "said": "3:41",
+      "seconds": 13290,
       "week": "2026-12-14"
      },
      {
-      "high": 14134,
-      "low": 12838,
-      "said": "3:44",
-      "seconds": 13486,
+      "high": 14156,
+      "low": 12297,
+      "said": "3:40",
+      "seconds": 13226,
       "week": "2026-12-21"
      },
      {
-      "high": 14023,
-      "low": 12819,
-      "said": "3:43",
-      "seconds": 13421,
+      "high": 14141,
+      "low": 12260,
+      "said": "3:40",
+      "seconds": 13201,
       "week": "2026-12-28"
      }
     ]
@@ -510,20 +530,20 @@
    "state": "active",
    "status": "pro",
    "teaser": false,
-   "until": "17 January"
+   "until": "22 January"
   },
   "summary": {
    "band": "building",
    "band_said": "Building",
    "can_target": true,
    "data_note": null,
-   "days_left": 69,
+   "days_left": 64,
    "estimate": {
-    "high": 14023,
-    "low": 12819,
-    "range_said": "3:33–3:53",
-    "said": "3:43",
-    "seconds": 13421
+    "high": 14141,
+    "low": 12260,
+    "range_said": "3:24–3:55",
+    "said": "3:40",
+    "seconds": 13201
    },
    "feel": {
     "note": "This helps us improve the estimates. We may read your answer. It won't change your estimate.",
@@ -556,24 +576,28 @@
    },
    "headline": "You're building toward your 3:30 goal for Riverside Marathon.",
    "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+   "pro_line": {
+    "line": "Pro shows how to close it.",
+    "title": "You're 10 min off 3:30."
+   },
    "race": {
     "date": "2027-03-07",
     "date_said": "7 Mar",
-    "days_left": 69,
+    "days_left": 64,
     "distance": "Marathon",
-    "km": 42.195,
+    "km": 42.2,
     "name": "Riverside Marathon",
     "phrase": "Riverside Marathon",
     "target": "3:30",
     "target_seconds": 12600,
     "target_text": "3:30",
-    "weeks_said": "with 10 weeks to go"
+    "weeks_said": "with 9 weeks to go"
    },
-   "score": 56,
-   "score_said": "56",
+   "score": 66,
+   "score_said": "66",
    "state": "ok",
    "taper": false,
-   "today": "2026-12-28",
+   "today": "2027-01-02",
    "units": "km",
    "version": 3,
    "weeks_left": 10
@@ -591,13 +615,13 @@
    "band_said": "Building",
    "can_target": true,
    "data_note": null,
-   "days_left": 69,
+   "days_left": 64,
    "estimate": {
-    "high": 14023,
-    "low": 12819,
-    "range_said": "3:33–3:53",
-    "said": "3:43",
-    "seconds": 13421
+    "high": 14116,
+    "low": 12257,
+    "range_said": "3:24–3:55",
+    "said": "3:39",
+    "seconds": 13187
    },
    "factors": [],
    "feel": {
@@ -633,45 +657,54 @@
    "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
    "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
    "locked": true,
+   "pro_line": {
+    "line": "Pro shows how to close it.",
+    "title": "You're 9 min off 3:30."
+   },
    "race": {
     "date": "2027-03-07",
     "date_said": "7 Mar",
-    "days_left": 69,
+    "days_left": 64,
     "distance": "Marathon",
-    "km": 42.195,
+    "km": 42.2,
     "name": "Riverside Marathon",
     "phrase": "Riverside Marathon",
     "target": "3:30",
     "target_seconds": 12600,
     "target_text": "3:30",
-    "weeks_said": "with 10 weeks to go"
+    "weeks_said": "with 9 weeks to go"
    },
-   "score": 56,
-   "score_said": "56",
+   "score": 66,
+   "score_said": "66",
    "state": "ok",
    "taper": false,
    "teaser": {
     "first": {
-     "text": "Make the next key session count: threshold session on Thu 31 Dec.",
-     "why": "3 key sessions went missing in the last four weeks. Skip an easy run before one of these."
+     "text": "Make the next key session count: long run on Sun 3 Jan.",
+     "why": "1 key session went missing in the last four weeks. Skip an easy run before one of these."
     },
     "first_title": "What would help most",
-    "gap_line": "You're 13 min off 3:30.",
-    "hook": "See how to close your 13 min gap.",
+    "gap_line": "You're 9 min off 3:30.",
+    "hook": "2 more changes would help close your gap.",
     "locked": [
      {
-      "hook": "Your recent tempos are right around goal pace, warm-ups included.",
+      "hook": "Your last race was 9 weeks ago.",
+      "key": "actions",
+      "title": "What else would help"
+     },
+     {
+      "hook": "Your recent tempos are 24 s/km slower than goal pace, warm-ups included.",
       "key": "pace",
       "title": "Race pace"
      },
      {
-      "hook": "Your longest run in 4 weeks is 20 km. 3:30 runners typically peak at 26 to 30 km.",
+      "hook": "Your longest run in 4 weeks is 21 km. 3:30 runners typically peak at 26 to 30 km.",
       "key": "endurance",
       "title": "Long runs"
      }
     ]
    },
-   "today": "2026-12-28",
+   "today": "2027-01-02",
    "units": "km",
    "version": 3,
    "weeks_left": 10
@@ -701,13 +734,13 @@
    "band_said": "Building",
    "can_target": true,
    "data_note": null,
-   "days_left": 69,
+   "days_left": 64,
    "estimate": {
-    "high": 14023,
-    "low": 12819,
-    "range_said": "3:33–3:53",
-    "said": "3:43",
-    "seconds": 13421
+    "high": 14116,
+    "low": 12257,
+    "range_said": "3:24–3:55",
+    "said": "3:39",
+    "seconds": 13187
    },
    "feel": {
     "note": "This helps us improve the estimates. We may read your answer. It won't change your estimate.",
@@ -740,24 +773,28 @@
    },
    "headline": "You're building toward your 3:30 goal for Riverside Marathon.",
    "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+   "pro_line": {
+    "line": "Pro shows how to close it.",
+    "title": "You're 9 min off 3:30."
+   },
    "race": {
     "date": "2027-03-07",
     "date_said": "7 Mar",
-    "days_left": 69,
+    "days_left": 64,
     "distance": "Marathon",
-    "km": 42.195,
+    "km": 42.2,
     "name": "Riverside Marathon",
     "phrase": "Riverside Marathon",
     "target": "3:30",
     "target_seconds": 12600,
     "target_text": "3:30",
-    "weeks_said": "with 10 weeks to go"
+    "weeks_said": "with 9 weeks to go"
    },
-   "score": 56,
-   "score_said": "56",
+   "score": 66,
+   "score_said": "66",
    "state": "ok",
    "taper": false,
-   "today": "2026-12-28",
+   "today": "2027-01-02",
    "units": "km",
    "version": 3,
    "weeks_left": 10
@@ -773,55 +810,72 @@
   "confidence": {
    "actions": [
     {
+     "key": "consistency",
+     "text": "Make the next key session count: long run on Sun 3 Jan.",
+     "why": "1 key session went missing in the last four weeks. Skip an easy run before one of these."
+    },
+    {
+     "key": "evidence",
+     "text": "Race a parkrun, or run a hard 5K, in the next few weeks in place of one of your plan's faster sessions.",
+     "why": "Your last race effort is a while back. A new one would sharpen this."
+    },
+    {
      "key": "quality",
-     "text": "Keep one faster run every week, and make its hard part a few minutes longer each time.",
-     "why": "Faster running is what brings the time down now. Keep the rest easy."
+     "text": "Run your plan's threshold session on Wed 6 Jan at its set effort.",
+     "why": "Faster sessions are what bring the time down once the easy running is there."
     }
    ],
-   "band": "on_track",
-   "band_said": "On track",
+   "band": "building",
+   "band_said": "Building",
    "can_target": true,
    "change": {
-    "line": "Your estimate is about the same as a week ago, at 3:04.",
+    "line": "Your estimate is about the same as a week ago, at 3:39.",
     "reasons": [
      {
-      "key": "endurance",
+      "key": "quality",
       "label": "Up",
-      "text": "Sunday's 24 km is your longest run in the last 8 weeks.",
-      "title": "Long runs",
+      "text": "6 of 7 key sessions covered their distance. A week ago it was 4 of 5.",
+      "title": "Key sessions",
+      "way": "up"
+     },
+     {
+      "key": "consistency",
+      "label": "Up",
+      "text": "16 of 22 planned sessions done in the last four weeks. A week ago it was 12 of 17.",
+      "title": "Consistency",
       "way": "up"
      }
     ],
-    "score_line": "Readiness has held at about 84.",
-    "week": "5 runs in the last seven days, 56 km in all. The longest was 24 km."
+    "score_line": "Readiness has held at about 66.",
+    "week": "3 runs in the last seven days, 32 km in all. The longest was 15 km."
    },
    "data_note": null,
-   "days_left": 76,
+   "days_left": 64,
    "estimate": {
     "basis": "races",
     "from": "From your recent races and race-pace efforts",
-    "high": 11513,
-    "low": 10644,
-    "range_said": "2:57–3:11",
-    "said": "3:04",
-    "seconds": 11079
+    "high": 14116,
+    "low": 12257,
+    "range_said": "3:24–3:55",
+    "said": "3:39",
+    "seconds": 13187
    },
-   "evidence_weeks": 14,
+   "evidence_weeks": 17,
    "factors": [
     {
      "key": "pace",
-     "label": "On track",
-     "level": "on_track",
-     "line": "Your training points to about 3:04 today, 4 minutes slower than your 3:00 goal.",
-     "score": 78,
+     "label": "Building",
+     "level": "building",
+     "line": "Your training points to about 3:39 today, 9 minutes slower than your 3:30 goal.",
+     "score": 65,
      "title": "Race pace",
-     "tone": "good"
+     "tone": "muted"
     },
     {
      "key": "endurance",
      "label": "On track",
      "level": "on_track",
-     "line": "Longest run 24 km in the last 8 weeks, with 8 runs of at least 16 km. The longest is typically 28 to 32 km for 3:00, and about 19 km by now.",
+     "line": "Longest run 21 km in the last 8 weeks, with 4 runs of at least 15 km. The longest is typically 26 to 30 km for 3:30, and about 18 km by now.",
      "score": 99,
      "title": "Long runs",
      "tone": "good"
@@ -830,18 +884,27 @@
      "key": "volume",
      "label": "On track",
      "level": "on_track",
-     "line": "About 54 km a week lately. Typical for 3:00 is 58 to 89 km in the main weeks, and about 39 km by now.",
-     "score": 100,
+     "line": "About 40 km a week lately, against 48 km in your plan. Typical for 3:30 is 46 to 69 km a week.",
+     "score": 92,
      "title": "Weekly distance",
      "tone": "good"
     },
     {
      "key": "consistency",
+     "label": "Building",
+     "level": "building",
+     "line": "16 of 22 planned sessions done in the last four weeks.",
+     "score": 73,
+     "title": "Consistency",
+     "tone": "muted"
+    },
+    {
+     "key": "quality",
      "label": "On track",
      "level": "on_track",
-     "line": "6 of the last 6 weeks had three or more running days.",
-     "score": 100,
-     "title": "Consistency",
+     "line": "6 of 7 key sessions covered their planned distance in the last six weeks. 3 of the 3 faster ones checked were clearly harder than your easy runs.",
+     "score": 86,
+     "title": "Key sessions",
      "tone": "good"
     },
     {
@@ -849,7 +912,7 @@
      "label": "On track",
      "level": "on_track",
      "line": "Easy-run pace at the same heart rate is holding steady.",
-     "score": 76,
+     "score": 77,
      "title": "Aerobic efficiency",
      "tone": "good"
     }
@@ -879,43 +942,57 @@
    "finish_only": false,
    "gap": {
     "kind": "stretch",
-    "line": "4 minutes to find, with 11 weeks to go.",
+    "line": "9 minutes to find, with 9 weeks to go.",
     "outside": false,
-    "said": "4 minutes",
-    "seconds": 240
+    "said": "9 minutes",
+    "seconds": 540
    },
-   "garmin": null,
+   "garmin": {
+    "line": "Garmin's own prediction is 3:41. Daash uses it only as a light check.",
+    "said": "3:41",
+    "seconds": 13260
+   },
    "goal": {
-    "kind": "sub",
+    "kind": "time",
     "note": null,
-    "said": "3:00",
+    "said": "3:30",
     "status": "ok"
    },
-   "headline": "Your training supports your 3:00 goal for Riverside Marathon.",
+   "headline": "Your 3:30 goal for Riverside Marathon is a stretch from today's 3:39.",
    "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
    "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
    "import_history": null,
-   "next_step": "Keep one faster run every week, and make its hard part a few minutes longer each time.",
+   "next_step": "Make the next key session count: long run on Sun 3 Jan.",
    "past_line": null,
    "past_used": false,
    "race": {
-    "date": "2027-03-14",
-    "date_said": "14 Mar",
-    "days_left": 76,
+    "date": "2027-03-07",
+    "date_said": "7 Mar",
+    "days_left": 64,
     "distance": "Marathon",
-    "km": 42.195,
+    "km": 42.2,
     "name": "Riverside Marathon",
     "phrase": "Riverside Marathon",
-    "target": "3:00",
-    "target_seconds": 10800,
-    "target_text": "sub 3:00",
-    "weeks_said": "with 11 weeks to go"
+    "target": "3:30",
+    "target_seconds": 12600,
+    "target_text": "3:30",
+    "weeks_said": "with 9 weeks to go"
    },
    "result": null,
-   "score": 84,
-   "score_said": "84",
+   "score": 66,
+   "score_said": "66",
    "set_target": null,
    "sources": [
+    {
+     "title": "Doherty et al., Journal of Science and Medicine in Sport 2020",
+     "url": "https://pubmed.ncbi.nlm.nih.gov/31704026/",
+     "what": "85 studies pooled: more weekly distance and a longer longest run go with a faster marathon. About 44 km a week goes with a 4:00 finish."
+    },
+    {
+     "title": "Fokkema et al., Scandinavian Journal of Medicine & Science in Sports 2020",
+     "url": "https://doi.org/10.1111/sms.13725",
+     "what": "997 half marathon and marathon runners. Marathon: under 40 km a week or no run of 25 km went with slower finishes, over 65 km a week with faster ones. Half: over 32 km a week, or a run longer than 21 km, went with faster ones."
+    },
     {
      "title": "Vickers and Vertosick, BMC Sports Science, Medicine and Rehabilitation 2016",
      "url": "https://doi.org/10.1186/s13102-016-0052-y",
@@ -925,92 +1002,92 @@
    "state": "ok",
    "taper": false,
    "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
-   "today": "2026-12-28",
+   "today": "2027-01-02",
    "trend": {
-    "line": "Your estimate has gone from 3:27 to 3:04 since 12 Oct, 23 minutes quicker.",
+    "line": "Your estimate has gone from 4:11 to 3:39 since 12 Oct, 32 minutes quicker.",
     "weeks": [
      {
-      "high": 13451,
-      "low": 11408,
-      "said": "3:27",
-      "seconds": 12429,
+      "high": 16134,
+      "low": 14026,
+      "said": "4:11",
+      "seconds": 15080,
       "week": "2026-10-12"
      },
      {
-      "high": 13434,
-      "low": 11406,
-      "said": "3:27",
-      "seconds": 12420,
+      "high": 16108,
+      "low": 13998,
+      "said": "4:10",
+      "seconds": 15053,
       "week": "2026-10-19"
      },
      {
-      "high": 13171,
-      "low": 11572,
-      "said": "3:26",
-      "seconds": 12372,
+      "high": 14890,
+      "low": 13247,
+      "said": "3:54",
+      "seconds": 14068,
       "week": "2026-10-26"
      },
      {
-      "high": 13108,
-      "low": 11547,
-      "said": "3:25",
-      "seconds": 12328,
+      "high": 14816,
+      "low": 13226,
+      "said": "3:53",
+      "seconds": 14021,
       "week": "2026-11-02"
      },
      {
-      "high": 13072,
-      "low": 11528,
-      "said": "3:25",
-      "seconds": 12300,
+      "high": 14771,
+      "low": 13206,
+      "said": "3:53",
+      "seconds": 13988,
       "week": "2026-11-09"
      },
      {
-      "high": 13069,
-      "low": 11531,
-      "said": "3:25",
-      "seconds": 12300,
+      "high": 14876,
+      "low": 12890,
+      "said": "3:51",
+      "seconds": 13883,
       "week": "2026-11-16"
      },
      {
-      "high": 12957,
-      "low": 11502,
-      "said": "3:23",
-      "seconds": 12230,
+      "high": 14721,
+      "low": 12821,
+      "said": "3:49",
+      "seconds": 13771,
       "week": "2026-11-23"
      },
      {
-      "high": 11726,
-      "low": 10707,
-      "said": "3:06",
-      "seconds": 11216,
+      "high": 14391,
+      "low": 12639,
+      "said": "3:45",
+      "seconds": 13515,
       "week": "2026-11-30"
      },
      {
-      "high": 11688,
-      "low": 10683,
-      "said": "3:06",
-      "seconds": 11185,
+      "high": 14278,
+      "low": 12546,
+      "said": "3:43",
+      "seconds": 13412,
       "week": "2026-12-07"
      },
      {
-      "high": 11682,
-      "low": 10680,
-      "said": "3:06",
-      "seconds": 11181,
+      "high": 14118,
+      "low": 12462,
+      "said": "3:41",
+      "seconds": 13290,
       "week": "2026-12-14"
      },
      {
-      "high": 11590,
-      "low": 10657,
-      "said": "3:05",
-      "seconds": 11124,
+      "high": 14156,
+      "low": 12297,
+      "said": "3:40",
+      "seconds": 13226,
       "week": "2026-12-21"
      },
      {
-      "high": 11513,
-      "low": 10644,
-      "said": "3:04",
-      "seconds": 11079,
+      "high": 14116,
+      "low": 12257,
+      "said": "3:39",
+      "seconds": 13187,
       "week": "2026-12-28"
      }
     ]
@@ -1018,14 +1095,14 @@
    "trend_wait": null,
    "typical": {
     "assumed": true,
-    "line": "Typical for 3:00: 58 to 89 km a week in the main weeks, and a longest run of 28 to 32 km.",
-    "long": "28 to 32 km",
+    "line": "Typical for 3:30: 46 to 69 km a week in the main weeks, and a longest run of 26 to 30 km.",
+    "long": "26 to 30 km",
     "personal": false,
-    "week": "58 to 89 km"
+    "week": "46 to 69 km"
    },
    "units": "km",
    "version": 3,
-   "weeks_left": 11
+   "weeks_left": 10
   },
   "pro": {
    "free": 3,
@@ -1041,20 +1118,20 @@
    "state": "active",
    "status": "pro",
    "teaser": false,
-   "until": "17 January"
+   "until": "22 January"
   },
   "summary": {
-   "band": "on_track",
-   "band_said": "On track",
+   "band": "building",
+   "band_said": "Building",
    "can_target": true,
    "data_note": null,
-   "days_left": 76,
+   "days_left": 64,
    "estimate": {
-    "high": 11513,
-    "low": 10644,
-    "range_said": "2:57–3:11",
-    "said": "3:04",
-    "seconds": 11079
+    "high": 14116,
+    "low": 12257,
+    "range_said": "3:24–3:55",
+    "said": "3:39",
+    "seconds": 13187
    },
    "feel": {
     "note": "This helps us improve the estimates. We may read your answer. It won't change your estimate.",
@@ -1080,34 +1157,38 @@
    },
    "finish_only": false,
    "goal": {
-    "kind": "sub",
+    "kind": "time",
     "note": null,
-    "said": "3:00",
+    "said": "3:30",
     "status": "ok"
    },
-   "headline": "Your training supports your 3:00 goal for Riverside Marathon.",
+   "headline": "You're building toward your 3:30 goal for Riverside Marathon.",
    "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+   "pro_line": {
+    "line": "Pro shows how to close it.",
+    "title": "You're 9 min off 3:30."
+   },
    "race": {
-    "date": "2027-03-14",
-    "date_said": "14 Mar",
-    "days_left": 76,
+    "date": "2027-03-07",
+    "date_said": "7 Mar",
+    "days_left": 64,
     "distance": "Marathon",
-    "km": 42.195,
+    "km": 42.2,
     "name": "Riverside Marathon",
     "phrase": "Riverside Marathon",
-    "target": "3:00",
-    "target_seconds": 10800,
-    "target_text": "sub 3:00",
-    "weeks_said": "with 11 weeks to go"
+    "target": "3:30",
+    "target_seconds": 12600,
+    "target_text": "3:30",
+    "weeks_said": "with 9 weeks to go"
    },
-   "score": 84,
-   "score_said": "84",
+   "score": 66,
+   "score_said": "66",
    "state": "ok",
    "taper": false,
-   "today": "2026-12-28",
+   "today": "2027-01-02",
    "units": "km",
    "version": 3,
-   "weeks_left": 11
+   "weeks_left": 10
   }
  },
  "no-goal": {
@@ -1155,7 +1236,7 @@
    "state": "no_goal",
    "taper": false,
    "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
-   "today": "2026-12-28",
+   "today": "2027-01-02",
    "trend": null,
    "trend_wait": null,
    "typical": null,
@@ -1199,7 +1280,7 @@
    "score_said": null,
    "state": "no_goal",
    "taper": false,
-   "today": "2026-12-28",
+   "today": "2027-01-02",
    "units": "km",
    "version": 3,
    "weeks_left": null
@@ -1224,22 +1305,26 @@
    "band_said": "Not enough data yet",
    "can_target": true,
    "change": null,
-   "data_note": "Based on 1 week of runs.",
-   "days_left": 62,
+   "data_note": "No runs in the last 16 weeks.",
+   "days_left": 64,
    "estimate": null,
-   "evidence_weeks": 1,
+   "evidence_weeks": 0,
    "factors": [],
    "feel": null,
    "finish_only": false,
    "gap": null,
-   "garmin": null,
+   "garmin": {
+    "line": "Garmin's own prediction is 3:41. Daash uses it only as a light check.",
+    "said": "3:41",
+    "seconds": 13260
+   },
    "goal": {
     "kind": "time",
     "note": null,
-    "said": "1:55",
+    "said": "3:30",
     "status": "ok"
    },
-   "headline": "There isn't enough recent running yet to judge Spring Half.",
+   "headline": "There isn't enough recent running yet to judge Riverside Marathon.",
    "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
    "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
    "import_history": null,
@@ -1247,16 +1332,16 @@
    "past_line": null,
    "past_used": false,
    "race": {
-    "date": "2027-02-28",
-    "date_said": "28 Feb",
-    "days_left": 62,
-    "distance": "Half marathon",
-    "km": 21.098,
-    "name": "Spring Half",
-    "phrase": "Spring Half",
-    "target": "1:55",
-    "target_seconds": 6900,
-    "target_text": "1:55",
+    "date": "2027-03-07",
+    "date_said": "7 Mar",
+    "days_left": 64,
+    "distance": "Marathon",
+    "km": 42.2,
+    "name": "Riverside Marathon",
+    "phrase": "Riverside Marathon",
+    "target": "3:30",
+    "target_seconds": 12600,
+    "target_text": "3:30",
     "weeks_said": "with 9 weeks to go"
    },
    "result": null,
@@ -1267,13 +1352,13 @@
    "state": "insufficient",
    "taper": false,
    "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
-   "today": "2026-12-28",
+   "today": "2027-01-02",
    "trend": null,
    "trend_wait": null,
    "typical": null,
    "units": "km",
    "version": 3,
-   "weeks_left": 9
+   "weeks_left": 10
   },
   "pro": {
    "free": 3,
@@ -1299,39 +1384,39 @@
    "band": "insufficient",
    "band_said": "Not enough data yet",
    "can_target": true,
-   "data_note": "Based on 1 week of runs.",
-   "days_left": 62,
+   "data_note": "No runs in the last 16 weeks.",
+   "days_left": 64,
    "feel": null,
    "finish_only": false,
    "goal": {
     "kind": "time",
     "note": null,
-    "said": "1:55",
+    "said": "3:30",
     "status": "ok"
    },
-   "headline": "There isn't enough recent running yet to judge Spring Half.",
+   "headline": "There isn't enough recent running yet to judge Riverside Marathon.",
    "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
    "race": {
-    "date": "2027-02-28",
-    "date_said": "28 Feb",
-    "days_left": 62,
-    "distance": "Half marathon",
-    "km": 21.098,
-    "name": "Spring Half",
-    "phrase": "Spring Half",
-    "target": "1:55",
-    "target_seconds": 6900,
-    "target_text": "1:55",
+    "date": "2027-03-07",
+    "date_said": "7 Mar",
+    "days_left": 64,
+    "distance": "Marathon",
+    "km": 42.2,
+    "name": "Riverside Marathon",
+    "phrase": "Riverside Marathon",
+    "target": "3:30",
+    "target_seconds": 12600,
+    "target_text": "3:30",
     "weeks_said": "with 9 weeks to go"
    },
    "score": null,
    "score_said": null,
    "state": "insufficient",
    "taper": false,
-   "today": "2026-12-28",
+   "today": "2027-01-02",
    "units": "km",
    "version": 3,
-   "weeks_left": 9
+   "weeks_left": 10
   }
  },
  "pro": {
@@ -1345,60 +1430,63 @@
    "actions": [
     {
      "key": "consistency",
-     "text": "Make the next key session count: threshold session on Thu 31 Dec.",
-     "why": "3 key sessions went missing in the last four weeks. Skip an easy run before one of these."
+     "text": "Make the next key session count: long run on Sun 3 Jan.",
+     "why": "1 key session went missing in the last four weeks. Skip an easy run before one of these."
+    },
+    {
+     "key": "evidence",
+     "text": "Race a parkrun, or run a hard 5K, in the next few weeks in place of one of your plan's faster sessions.",
+     "why": "Your last race effort is a while back. A new one would sharpen this."
+    },
+    {
+     "key": "quality",
+     "text": "Run your plan's threshold session on Wed 6 Jan at its set effort.",
+     "why": "Faster sessions are what bring the time down once the easy running is there."
     }
    ],
    "band": "building",
    "band_said": "Building",
    "can_target": true,
    "change": {
-    "line": "Your estimate is about the same as a week ago, at 3:43.",
+    "line": "Your estimate is about the same as a week ago, at 3:39.",
     "reasons": [
      {
-      "key": "consistency",
-      "label": "Down",
-      "text": "13 of 16 planned sessions done in the last four weeks. A week ago it was 15 of 16.",
-      "title": "Consistency",
-      "way": "down"
-     },
-     {
-      "key": "endurance",
+      "key": "quality",
       "label": "Up",
-      "text": "Sunday's 20 km is your longest run in the last 8 weeks.",
-      "title": "Long runs",
+      "text": "6 of 7 key sessions covered their distance. A week ago it was 4 of 5.",
+      "title": "Key sessions",
       "way": "up"
      },
      {
-      "key": "quality",
-      "label": "Down",
-      "text": "5 of 12 key sessions covered their distance. A week ago it was 5 of 10.",
-      "title": "Key sessions",
-      "way": "down"
+      "key": "consistency",
+      "label": "Up",
+      "text": "16 of 22 planned sessions done in the last four weeks. A week ago it was 12 of 17.",
+      "title": "Consistency",
+      "way": "up"
      }
     ],
-    "score_line": "Readiness has held at about 56.",
-    "week": "4 runs in the last seven days, 38 km in all. The longest was 20 km."
+    "score_line": "Readiness has held at about 66.",
+    "week": "3 runs in the last seven days, 32 km in all. The longest was 15 km."
    },
    "data_note": null,
-   "days_left": 69,
+   "days_left": 64,
    "estimate": {
     "basis": "races",
     "from": "From your recent races and race-pace efforts",
-    "high": 14023,
-    "low": 12819,
-    "range_said": "3:33–3:53",
-    "said": "3:43",
-    "seconds": 13421
+    "high": 14116,
+    "low": 12257,
+    "range_said": "3:24–3:55",
+    "said": "3:39",
+    "seconds": 13187
    },
-   "evidence_weeks": 12,
+   "evidence_weeks": 17,
    "factors": [
     {
      "key": "pace",
      "label": "Building",
      "level": "building",
-     "line": "Your training points to about 3:43 today, 13 minutes slower than your 3:30 goal.",
-     "score": 56,
+     "line": "Your training points to about 3:39 today, 9 minutes slower than your 3:30 goal.",
+     "score": 65,
      "title": "Race pace",
      "tone": "muted"
     },
@@ -1406,7 +1494,7 @@
      "key": "endurance",
      "label": "On track",
      "level": "on_track",
-     "line": "Longest run 20 km in the last 8 weeks, with 5 runs of at least 15 km. The longest is typically 26 to 30 km for 3:30, and about 18 km by now.",
+     "line": "Longest run 21 km in the last 8 weeks, with 4 runs of at least 15 km. The longest is typically 26 to 30 km for 3:30, and about 18 km by now.",
      "score": 99,
      "title": "Long runs",
      "tone": "good"
@@ -1415,35 +1503,35 @@
      "key": "volume",
      "label": "On track",
      "level": "on_track",
-     "line": "About 35 km a week lately, against 40 km in your plan. Typical for 3:30 is 46 to 69 km a week.",
+     "line": "About 40 km a week lately, against 48 km in your plan. Typical for 3:30 is 46 to 69 km a week.",
      "score": 92,
      "title": "Weekly distance",
      "tone": "good"
     },
     {
      "key": "consistency",
-     "label": "On track",
-     "level": "on_track",
-     "line": "13 of 16 planned sessions done in the last four weeks.",
-     "score": 81,
+     "label": "Building",
+     "level": "building",
+     "line": "16 of 22 planned sessions done in the last four weeks.",
+     "score": 73,
      "title": "Consistency",
-     "tone": "good"
+     "tone": "muted"
     },
     {
      "key": "quality",
-     "label": "Behind",
-     "level": "behind",
-     "line": "5 of 12 key sessions covered their planned distance in the last six weeks. 5 of the 5 faster ones checked were clearly harder than your easy runs.",
-     "score": 42,
+     "label": "On track",
+     "level": "on_track",
+     "line": "6 of 7 key sessions covered their planned distance in the last six weeks. 3 of the 3 faster ones checked were clearly harder than your easy runs.",
+     "score": 86,
      "title": "Key sessions",
-     "tone": "warn"
+     "tone": "good"
     },
     {
      "key": "efficiency",
      "label": "On track",
      "level": "on_track",
      "line": "Easy-run pace at the same heart rate is holding steady.",
-     "score": 76,
+     "score": 77,
      "title": "Aerobic efficiency",
      "tone": "good"
     }
@@ -1473,41 +1561,45 @@
    "finish_only": false,
    "gap": {
     "kind": "stretch",
-    "line": "13 minutes to find, with 10 weeks to go.",
-    "outside": true,
-    "said": "13 minutes",
-    "seconds": 780
+    "line": "9 minutes to find, with 9 weeks to go.",
+    "outside": false,
+    "said": "9 minutes",
+    "seconds": 540
    },
-   "garmin": null,
+   "garmin": {
+    "line": "Garmin's own prediction is 3:41. Daash uses it only as a light check.",
+    "said": "3:41",
+    "seconds": 13260
+   },
    "goal": {
     "kind": "time",
     "note": null,
     "said": "3:30",
     "status": "ok"
    },
-   "headline": "Your 3:30 goal for Riverside Marathon is a stretch from today's 3:43.",
+   "headline": "Your 3:30 goal for Riverside Marathon is a stretch from today's 3:39.",
    "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
    "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
    "import_history": null,
-   "next_step": "Make the next key session count: threshold session on Thu 31 Dec.",
+   "next_step": "Make the next key session count: long run on Sun 3 Jan.",
    "past_line": null,
    "past_used": false,
    "race": {
     "date": "2027-03-07",
     "date_said": "7 Mar",
-    "days_left": 69,
+    "days_left": 64,
     "distance": "Marathon",
-    "km": 42.195,
+    "km": 42.2,
     "name": "Riverside Marathon",
     "phrase": "Riverside Marathon",
     "target": "3:30",
     "target_seconds": 12600,
     "target_text": "3:30",
-    "weeks_said": "with 10 weeks to go"
+    "weeks_said": "with 9 weeks to go"
    },
    "result": null,
-   "score": 56,
-   "score_said": "56",
+   "score": 66,
+   "score_said": "66",
    "set_target": null,
    "sources": [
     {
@@ -1529,92 +1621,92 @@
    "state": "ok",
    "taper": false,
    "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
-   "today": "2026-12-28",
+   "today": "2027-01-02",
    "trend": {
-    "line": "Your estimate has gone from 4:05 to 3:43 since 12 Oct, 22 minutes quicker.",
+    "line": "Your estimate has gone from 4:11 to 3:39 since 12 Oct, 32 minutes quicker.",
     "weeks": [
      {
-      "high": 16209,
-      "low": 13212,
-      "said": "4:05",
-      "seconds": 14711,
+      "high": 16133,
+      "low": 14026,
+      "said": "4:11",
+      "seconds": 15079,
       "week": "2026-10-12"
      },
      {
-      "high": 16199,
-      "low": 13534,
-      "said": "4:07",
-      "seconds": 14867,
+      "high": 16108,
+      "low": 13998,
+      "said": "4:10",
+      "seconds": 15053,
       "week": "2026-10-19"
      },
      {
-      "high": 16019,
-      "low": 13463,
-      "said": "4:05",
-      "seconds": 14741,
+      "high": 14890,
+      "low": 13247,
+      "said": "3:54",
+      "seconds": 14068,
       "week": "2026-10-26"
      },
      {
-      "high": 15928,
-      "low": 13437,
-      "said": "4:04",
-      "seconds": 14682,
+      "high": 14816,
+      "low": 13226,
+      "said": "3:53",
+      "seconds": 14021,
       "week": "2026-11-02"
      },
      {
-      "high": 15645,
-      "low": 13631,
-      "said": "4:03",
-      "seconds": 14638,
+      "high": 14771,
+      "low": 13206,
+      "said": "3:53",
+      "seconds": 13988,
       "week": "2026-11-09"
      },
      {
-      "high": 15640,
-      "low": 13628,
-      "said": "4:03",
-      "seconds": 14634,
+      "high": 14876,
+      "low": 12890,
+      "said": "3:51",
+      "seconds": 13883,
       "week": "2026-11-16"
      },
      {
-      "high": 14361,
-      "low": 12921,
-      "said": "3:47",
-      "seconds": 13641,
+      "high": 14721,
+      "low": 12821,
+      "said": "3:49",
+      "seconds": 13771,
       "week": "2026-11-23"
      },
      {
-      "high": 14289,
-      "low": 12887,
-      "said": "3:46",
-      "seconds": 13588,
+      "high": 14391,
+      "low": 12639,
+      "said": "3:45",
+      "seconds": 13515,
       "week": "2026-11-30"
      },
      {
-      "high": 14248,
-      "low": 12868,
-      "said": "3:45",
-      "seconds": 13558,
+      "high": 14278,
+      "low": 12546,
+      "said": "3:43",
+      "seconds": 13412,
       "week": "2026-12-07"
      },
      {
-      "high": 14246,
-      "low": 12865,
-      "said": "3:45",
-      "seconds": 13555,
+      "high": 14118,
+      "low": 12462,
+      "said": "3:41",
+      "seconds": 13290,
       "week": "2026-12-14"
      },
      {
-      "high": 14134,
-      "low": 12838,
-      "said": "3:44",
-      "seconds": 13486,
+      "high": 14156,
+      "low": 12297,
+      "said": "3:40",
+      "seconds": 13226,
       "week": "2026-12-21"
      },
      {
-      "high": 14023,
-      "low": 12819,
-      "said": "3:43",
-      "seconds": 13421,
+      "high": 14116,
+      "low": 12257,
+      "said": "3:39",
+      "seconds": 13187,
       "week": "2026-12-28"
      }
     ]
@@ -1645,20 +1737,20 @@
    "state": "active",
    "status": "pro",
    "teaser": false,
-   "until": "17 January"
+   "until": "22 January"
   },
   "summary": {
    "band": "building",
    "band_said": "Building",
    "can_target": true,
    "data_note": null,
-   "days_left": 69,
+   "days_left": 64,
    "estimate": {
-    "high": 14023,
-    "low": 12819,
-    "range_said": "3:33–3:53",
-    "said": "3:43",
-    "seconds": 13421
+    "high": 14116,
+    "low": 12257,
+    "range_said": "3:24–3:55",
+    "said": "3:39",
+    "seconds": 13187
    },
    "feel": {
     "note": "This helps us improve the estimates. We may read your answer. It won't change your estimate.",
@@ -1691,24 +1783,28 @@
    },
    "headline": "You're building toward your 3:30 goal for Riverside Marathon.",
    "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+   "pro_line": {
+    "line": "Pro shows how to close it.",
+    "title": "You're 9 min off 3:30."
+   },
    "race": {
     "date": "2027-03-07",
     "date_said": "7 Mar",
-    "days_left": 69,
+    "days_left": 64,
     "distance": "Marathon",
-    "km": 42.195,
+    "km": 42.2,
     "name": "Riverside Marathon",
     "phrase": "Riverside Marathon",
     "target": "3:30",
     "target_seconds": 12600,
     "target_text": "3:30",
-    "weeks_said": "with 10 weeks to go"
+    "weeks_said": "with 9 weeks to go"
    },
-   "score": 56,
-   "score_said": "56",
+   "score": 66,
+   "score_said": "66",
    "state": "ok",
    "taper": false,
-   "today": "2026-12-28",
+   "today": "2027-01-02",
    "units": "km",
    "version": 3,
    "weeks_left": 10
@@ -1724,58 +1820,80 @@
   "confidence": {
    "actions": [
     {
-     "key": "endurance",
-     "text": "Make your next long run about 20 km, then add about 2 km most weeks, until you reach 26 to 30 km.",
-     "why": "Your longest in the last four weeks is 18 km."
-    },
-    {
-     "key": "evidence",
-     "text": "Race a parkrun, or run a hard 5K, in the next few weeks in place of one of your usual runs.",
-     "why": "There's no recent race to go by, so the range is wide."
+     "key": "target",
+     "text": "Think about 3:48 for this one, and keep 3:30 for a later build.",
+     "why": "With 9 weeks left, about 3:48 is what this build supports."
     },
     {
      "key": "quality",
-     "text": "Keep one faster run every week, and make its hard part a few minutes longer each time.",
-     "why": "Faster running is what brings the time down now. Keep the rest easy."
+     "text": "Run your plan's threshold session on Wed 6 Jan at its set effort.",
+     "why": "Faster sessions are what bring the time down once the easy running is there."
+    },
+    {
+     "key": "consistency",
+     "text": "Make the next key session count: long run on Sun 3 Jan.",
+     "why": "1 key session went missing in the last four weeks. Skip an easy run before one of these."
     }
    ],
-   "band": "building",
-   "band_said": "Building",
+   "band": "behind",
+   "band_said": "Behind",
    "can_target": true,
    "change": {
-    "line": "This is the first week with enough running to judge.",
-    "reasons": [],
-    "score_line": null,
-    "week": "4 runs in the last seven days, 44 km in all. The longest was 18 km."
+    "line": "Your estimate is 2 minutes quicker than a week ago: 3:54 then, 3:52 now.",
+    "reasons": [
+     {
+      "key": "pace",
+      "label": "Up",
+      "text": "Wednesday's 11 km hard run was quicker than your earlier runs pointed to.",
+      "title": "Race pace",
+      "way": "up"
+     },
+     {
+      "key": "volume",
+      "label": "Up",
+      "text": "You've run 82% of your planned distance lately, against 72% a week ago.",
+      "title": "Weekly distance",
+      "way": "up"
+     },
+     {
+      "key": "quality",
+      "label": "Up",
+      "text": "4 of 5 key sessions covered their distance. A week ago it was 2 of 3.",
+      "title": "Key sessions",
+      "way": "up"
+     }
+    ],
+    "score_line": "Readiness has held at about 46.",
+    "week": "3 runs in the last seven days, 32 km in all. The longest was 15 km."
    },
-   "data_note": "Based on 2 weeks of runs, so the range is wider.",
-   "days_left": 76,
+   "data_note": "Based on 3 weeks of runs, so the range is wider.",
+   "days_left": 64,
    "estimate": {
     "basis": "hard",
     "from": "From your hard sessions. A race would narrow it",
-    "high": 14768,
-    "low": 12546,
-    "range_said": "3:29–4:06",
-    "said": "3:47",
-    "seconds": 13657
+    "high": 15138,
+    "low": 12748,
+    "range_said": "3:32–4:12",
+    "said": "3:52",
+    "seconds": 13943
    },
-   "evidence_weeks": 2,
+   "evidence_weeks": 3,
    "factors": [
     {
      "key": "pace",
-     "label": "Building",
-     "level": "building",
-     "line": "Your training points to about 3:47 today, 17 minutes slower than your 3:30 goal.",
-     "score": 57,
+     "label": "Behind",
+     "level": "behind",
+     "line": "Your training points to about 3:52 today, 22 minutes slower than your 3:30 goal.",
+     "score": 45,
      "title": "Race pace",
-     "tone": "muted"
+     "tone": "warn"
     },
     {
      "key": "endurance",
      "label": "On track",
      "level": "on_track",
-     "line": "Longest run 18 km in the last 8 weeks, with 2 runs of at least 15 km. The longest is typically 26 to 30 km for 3:30, and about 18 km by now.",
-     "score": 82,
+     "line": "Longest run 21 km in the last 8 weeks. The longest is typically 26 to 30 km for 3:30, and about 18 km by now.",
+     "score": 87,
      "title": "Long runs",
      "tone": "good"
     },
@@ -1783,9 +1901,27 @@
      "key": "volume",
      "label": "On track",
      "level": "on_track",
-     "line": "About 43 km a week lately. Typical for 3:30 is 46 to 69 km in the main weeks, and about 31 km by now.",
-     "score": 100,
+     "line": "About 39 km a week lately, against 48 km in your plan. Typical for 3:30 is 46 to 69 km a week.",
+     "score": 85,
      "title": "Weekly distance",
+     "tone": "good"
+    },
+    {
+     "key": "consistency",
+     "label": "On track",
+     "level": "on_track",
+     "line": "12 of 16 planned sessions done in the last four weeks.",
+     "score": 75,
+     "title": "Consistency",
+     "tone": "good"
+    },
+    {
+     "key": "quality",
+     "label": "On track",
+     "level": "on_track",
+     "line": "4 of 5 key sessions covered their planned distance in the last six weeks. 2 of the 2 faster ones checked were clearly harder than your easy runs.",
+     "score": 80,
+     "title": "Key sessions",
      "tone": "good"
     }
    ],
@@ -1813,42 +1949,46 @@
    },
    "finish_only": false,
    "gap": {
-    "kind": "stretch",
-    "line": "17 minutes to find, with 11 weeks to go.",
-    "outside": false,
-    "said": "17 minutes",
-    "seconds": 1020
+    "kind": "far",
+    "line": "22 minutes to find, with 9 weeks to go.",
+    "outside": true,
+    "said": "22 minutes",
+    "seconds": 1320
    },
-   "garmin": null,
+   "garmin": {
+    "line": "Garmin's own prediction is 3:41. Daash uses it only as a light check.",
+    "said": "3:41",
+    "seconds": 13260
+   },
    "goal": {
     "kind": "time",
     "note": null,
     "said": "3:30",
     "status": "ok"
    },
-   "headline": "Your 3:30 goal for Riverside Marathon is a stretch from today's 3:47.",
+   "headline": "Your 3:30 goal for Riverside Marathon is beyond what your training points to today.",
    "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
    "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
    "import_history": null,
-   "next_step": "Make your next long run about 20 km, then add about 2 km most weeks, until you reach 26 to 30 km.",
+   "next_step": "Think about 3:48 for this one, and keep 3:30 for a later build.",
    "past_line": null,
    "past_used": false,
    "race": {
-    "date": "2027-03-14",
-    "date_said": "14 Mar",
-    "days_left": 76,
+    "date": "2027-03-07",
+    "date_said": "7 Mar",
+    "days_left": 64,
     "distance": "Marathon",
-    "km": 42.195,
+    "km": 42.2,
     "name": "Riverside Marathon",
     "phrase": "Riverside Marathon",
     "target": "3:30",
     "target_seconds": 12600,
     "target_text": "3:30",
-    "weeks_said": "with 11 weeks to go"
+    "weeks_said": "with 9 weeks to go"
    },
    "result": null,
-   "score": 58,
-   "score_said": "58",
+   "score": 46,
+   "score_said": "46",
    "set_target": null,
    "sources": [
     {
@@ -1870,7 +2010,7 @@
    "state": "ok",
    "taper": false,
    "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
-   "today": "2026-12-28",
+   "today": "2027-01-02",
    "trend": null,
    "trend_wait": "Your trend appears after 3 weeks of running.",
    "typical": {
@@ -1882,7 +2022,7 @@
    },
    "units": "km",
    "version": 3,
-   "weeks_left": 11
+   "weeks_left": 10
   },
   "pro": {
    "free": 3,
@@ -1898,20 +2038,20 @@
    "state": "active",
    "status": "pro",
    "teaser": false,
-   "until": "17 January"
+   "until": "22 January"
   },
   "summary": {
-   "band": "building",
-   "band_said": "Building",
+   "band": "behind",
+   "band_said": "Behind",
    "can_target": true,
-   "data_note": "Based on 2 weeks of runs, so the range is wider.",
-   "days_left": 76,
+   "data_note": "Based on 3 weeks of runs, so the range is wider.",
+   "days_left": 64,
    "estimate": {
-    "high": 14768,
-    "low": 12546,
-    "range_said": "3:29–4:06",
-    "said": "3:47",
-    "seconds": 13657
+    "high": 15138,
+    "low": 12748,
+    "range_said": "3:32–4:12",
+    "said": "3:52",
+    "seconds": 13943
    },
    "feel": {
     "note": "This helps us improve the estimates. We may read your answer. It won't change your estimate.",
@@ -1942,29 +2082,33 @@
     "said": "3:30",
     "status": "ok"
    },
-   "headline": "You're building toward your 3:30 goal for Riverside Marathon.",
+   "headline": "There's more to build for your 3:30 goal for Riverside Marathon.",
    "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+   "pro_line": {
+    "line": "Pro shows how to close it.",
+    "title": "You're 22 min off 3:30."
+   },
    "race": {
-    "date": "2027-03-14",
-    "date_said": "14 Mar",
-    "days_left": 76,
+    "date": "2027-03-07",
+    "date_said": "7 Mar",
+    "days_left": 64,
     "distance": "Marathon",
-    "km": 42.195,
+    "km": 42.2,
     "name": "Riverside Marathon",
     "phrase": "Riverside Marathon",
     "target": "3:30",
     "target_seconds": 12600,
     "target_text": "3:30",
-    "weeks_said": "with 11 weeks to go"
+    "weeks_said": "with 9 weeks to go"
    },
-   "score": 58,
-   "score_said": "58",
+   "score": 46,
+   "score_said": "46",
    "state": "ok",
    "taper": false,
-   "today": "2026-12-28",
+   "today": "2027-01-02",
    "units": "km",
    "version": 3,
-   "weeks_left": 11
+   "weeks_left": 10
   }
  },
  "trial-1": {
@@ -1978,60 +2122,63 @@
    "actions": [
     {
      "key": "consistency",
-     "text": "Make the next key session count: threshold session on Thu 31 Dec.",
-     "why": "3 key sessions went missing in the last four weeks. Skip an easy run before one of these."
+     "text": "Make the next key session count: long run on Sun 3 Jan.",
+     "why": "1 key session went missing in the last four weeks. Skip an easy run before one of these."
+    },
+    {
+     "key": "evidence",
+     "text": "Race a parkrun, or run a hard 5K, in the next few weeks in place of one of your plan's faster sessions.",
+     "why": "Your last race effort is a while back. A new one would sharpen this."
+    },
+    {
+     "key": "quality",
+     "text": "Run your plan's threshold session on Wed 6 Jan at its set effort.",
+     "why": "Faster sessions are what bring the time down once the easy running is there."
     }
    ],
    "band": "building",
    "band_said": "Building",
    "can_target": true,
    "change": {
-    "line": "Your estimate is about the same as a week ago, at 3:43.",
+    "line": "Your estimate is about the same as a week ago, at 3:39.",
     "reasons": [
      {
-      "key": "consistency",
-      "label": "Down",
-      "text": "13 of 16 planned sessions done in the last four weeks. A week ago it was 15 of 16.",
-      "title": "Consistency",
-      "way": "down"
-     },
-     {
-      "key": "endurance",
+      "key": "quality",
       "label": "Up",
-      "text": "Sunday's 20 km is your longest run in the last 8 weeks.",
-      "title": "Long runs",
+      "text": "6 of 7 key sessions covered their distance. A week ago it was 4 of 5.",
+      "title": "Key sessions",
       "way": "up"
      },
      {
-      "key": "quality",
-      "label": "Down",
-      "text": "5 of 12 key sessions covered their distance. A week ago it was 5 of 10.",
-      "title": "Key sessions",
-      "way": "down"
+      "key": "consistency",
+      "label": "Up",
+      "text": "16 of 22 planned sessions done in the last four weeks. A week ago it was 12 of 17.",
+      "title": "Consistency",
+      "way": "up"
      }
     ],
-    "score_line": "Readiness has held at about 56.",
-    "week": "4 runs in the last seven days, 38 km in all. The longest was 20 km."
+    "score_line": "Readiness has held at about 66.",
+    "week": "3 runs in the last seven days, 32 km in all. The longest was 15 km."
    },
    "data_note": null,
-   "days_left": 69,
+   "days_left": 64,
    "estimate": {
     "basis": "races",
     "from": "From your recent races and race-pace efforts",
-    "high": 14023,
-    "low": 12819,
-    "range_said": "3:33–3:53",
-    "said": "3:43",
-    "seconds": 13421
+    "high": 14116,
+    "low": 12257,
+    "range_said": "3:24–3:55",
+    "said": "3:39",
+    "seconds": 13187
    },
-   "evidence_weeks": 12,
+   "evidence_weeks": 17,
    "factors": [
     {
      "key": "pace",
      "label": "Building",
      "level": "building",
-     "line": "Your training points to about 3:43 today, 13 minutes slower than your 3:30 goal.",
-     "score": 56,
+     "line": "Your training points to about 3:39 today, 9 minutes slower than your 3:30 goal.",
+     "score": 65,
      "title": "Race pace",
      "tone": "muted"
     },
@@ -2039,7 +2186,7 @@
      "key": "endurance",
      "label": "On track",
      "level": "on_track",
-     "line": "Longest run 20 km in the last 8 weeks, with 5 runs of at least 15 km. The longest is typically 26 to 30 km for 3:30, and about 18 km by now.",
+     "line": "Longest run 21 km in the last 8 weeks, with 4 runs of at least 15 km. The longest is typically 26 to 30 km for 3:30, and about 18 km by now.",
      "score": 99,
      "title": "Long runs",
      "tone": "good"
@@ -2048,35 +2195,35 @@
      "key": "volume",
      "label": "On track",
      "level": "on_track",
-     "line": "About 35 km a week lately, against 40 km in your plan. Typical for 3:30 is 46 to 69 km a week.",
+     "line": "About 40 km a week lately, against 48 km in your plan. Typical for 3:30 is 46 to 69 km a week.",
      "score": 92,
      "title": "Weekly distance",
      "tone": "good"
     },
     {
      "key": "consistency",
-     "label": "On track",
-     "level": "on_track",
-     "line": "13 of 16 planned sessions done in the last four weeks.",
-     "score": 81,
+     "label": "Building",
+     "level": "building",
+     "line": "16 of 22 planned sessions done in the last four weeks.",
+     "score": 73,
      "title": "Consistency",
-     "tone": "good"
+     "tone": "muted"
     },
     {
      "key": "quality",
-     "label": "Behind",
-     "level": "behind",
-     "line": "5 of 12 key sessions covered their planned distance in the last six weeks. 5 of the 5 faster ones checked were clearly harder than your easy runs.",
-     "score": 42,
+     "label": "On track",
+     "level": "on_track",
+     "line": "6 of 7 key sessions covered their planned distance in the last six weeks. 3 of the 3 faster ones checked were clearly harder than your easy runs.",
+     "score": 86,
      "title": "Key sessions",
-     "tone": "warn"
+     "tone": "good"
     },
     {
      "key": "efficiency",
      "label": "On track",
      "level": "on_track",
      "line": "Easy-run pace at the same heart rate is holding steady.",
-     "score": 76,
+     "score": 77,
      "title": "Aerobic efficiency",
      "tone": "good"
     }
@@ -2106,41 +2253,45 @@
    "finish_only": false,
    "gap": {
     "kind": "stretch",
-    "line": "13 minutes to find, with 10 weeks to go.",
-    "outside": true,
-    "said": "13 minutes",
-    "seconds": 780
+    "line": "9 minutes to find, with 9 weeks to go.",
+    "outside": false,
+    "said": "9 minutes",
+    "seconds": 540
    },
-   "garmin": null,
+   "garmin": {
+    "line": "Garmin's own prediction is 3:41. Daash uses it only as a light check.",
+    "said": "3:41",
+    "seconds": 13260
+   },
    "goal": {
     "kind": "time",
     "note": null,
     "said": "3:30",
     "status": "ok"
    },
-   "headline": "Your 3:30 goal for Riverside Marathon is a stretch from today's 3:43.",
+   "headline": "Your 3:30 goal for Riverside Marathon is a stretch from today's 3:39.",
    "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
    "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
    "import_history": null,
-   "next_step": "Make the next key session count: threshold session on Thu 31 Dec.",
+   "next_step": "Make the next key session count: long run on Sun 3 Jan.",
    "past_line": null,
    "past_used": false,
    "race": {
     "date": "2027-03-07",
     "date_said": "7 Mar",
-    "days_left": 69,
+    "days_left": 64,
     "distance": "Marathon",
-    "km": 42.195,
+    "km": 42.2,
     "name": "Riverside Marathon",
     "phrase": "Riverside Marathon",
     "target": "3:30",
     "target_seconds": 12600,
     "target_text": "3:30",
-    "weeks_said": "with 10 weeks to go"
+    "weeks_said": "with 9 weeks to go"
    },
    "result": null,
-   "score": 56,
-   "score_said": "56",
+   "score": 66,
+   "score_said": "66",
    "set_target": null,
    "sources": [
     {
@@ -2162,92 +2313,92 @@
    "state": "ok",
    "taper": false,
    "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
-   "today": "2026-12-28",
+   "today": "2027-01-02",
    "trend": {
-    "line": "Your estimate has gone from 4:05 to 3:43 since 12 Oct, 22 minutes quicker.",
+    "line": "Your estimate has gone from 4:11 to 3:39 since 12 Oct, 32 minutes quicker.",
     "weeks": [
      {
-      "high": 16209,
-      "low": 13212,
-      "said": "4:05",
-      "seconds": 14711,
+      "high": 16133,
+      "low": 14026,
+      "said": "4:11",
+      "seconds": 15079,
       "week": "2026-10-12"
      },
      {
-      "high": 16199,
-      "low": 13534,
-      "said": "4:07",
-      "seconds": 14867,
+      "high": 16108,
+      "low": 13998,
+      "said": "4:10",
+      "seconds": 15053,
       "week": "2026-10-19"
      },
      {
-      "high": 16019,
-      "low": 13463,
-      "said": "4:05",
-      "seconds": 14741,
+      "high": 14890,
+      "low": 13247,
+      "said": "3:54",
+      "seconds": 14068,
       "week": "2026-10-26"
      },
      {
-      "high": 15928,
-      "low": 13437,
-      "said": "4:04",
-      "seconds": 14682,
+      "high": 14816,
+      "low": 13226,
+      "said": "3:53",
+      "seconds": 14021,
       "week": "2026-11-02"
      },
      {
-      "high": 15645,
-      "low": 13631,
-      "said": "4:03",
-      "seconds": 14638,
+      "high": 14771,
+      "low": 13206,
+      "said": "3:53",
+      "seconds": 13988,
       "week": "2026-11-09"
      },
      {
-      "high": 15640,
-      "low": 13628,
-      "said": "4:03",
-      "seconds": 14634,
+      "high": 14876,
+      "low": 12890,
+      "said": "3:51",
+      "seconds": 13883,
       "week": "2026-11-16"
      },
      {
-      "high": 14361,
-      "low": 12921,
-      "said": "3:47",
-      "seconds": 13641,
+      "high": 14721,
+      "low": 12821,
+      "said": "3:49",
+      "seconds": 13771,
       "week": "2026-11-23"
      },
      {
-      "high": 14289,
-      "low": 12887,
-      "said": "3:46",
-      "seconds": 13588,
+      "high": 14391,
+      "low": 12639,
+      "said": "3:45",
+      "seconds": 13515,
       "week": "2026-11-30"
      },
      {
-      "high": 14248,
-      "low": 12868,
-      "said": "3:45",
-      "seconds": 13558,
+      "high": 14278,
+      "low": 12546,
+      "said": "3:43",
+      "seconds": 13412,
       "week": "2026-12-07"
      },
      {
-      "high": 14246,
-      "low": 12865,
-      "said": "3:45",
-      "seconds": 13555,
+      "high": 14118,
+      "low": 12462,
+      "said": "3:41",
+      "seconds": 13290,
       "week": "2026-12-14"
      },
      {
-      "high": 14134,
-      "low": 12838,
-      "said": "3:44",
-      "seconds": 13486,
+      "high": 14156,
+      "low": 12297,
+      "said": "3:40",
+      "seconds": 13226,
       "week": "2026-12-21"
      },
      {
-      "high": 14023,
-      "low": 12819,
-      "said": "3:43",
-      "seconds": 13421,
+      "high": 14116,
+      "low": 12257,
+      "said": "3:39",
+      "seconds": 13187,
       "week": "2026-12-28"
      }
     ]
@@ -2280,7 +2431,7 @@
    "teaser": false,
    "trial": {
     "card": {
-     "body": "Goal confidence in full, up to 30 Coach messages a day and the deeper view of Progress are open to you until 11 January. Nothing to pay, and it ends by itself.",
+     "body": "Goal confidence in full, up to 30 Coach messages a day and the deeper view of Progress are open to you until 16 January. Nothing to pay, and it ends by itself.",
      "has": [
       "Goal confidence in full",
       "Coach, up to 30 messages a day",
@@ -2293,22 +2444,22 @@
     },
     "chip": "Pro trial · 14 days left",
     "days_left": 14,
-    "ends": "11 January"
+    "ends": "16 January"
    },
-   "until": "11 January"
+   "until": "16 January"
   },
   "summary": {
    "band": "building",
    "band_said": "Building",
    "can_target": true,
    "data_note": null,
-   "days_left": 69,
+   "days_left": 64,
    "estimate": {
-    "high": 14023,
-    "low": 12819,
-    "range_said": "3:33–3:53",
-    "said": "3:43",
-    "seconds": 13421
+    "high": 14116,
+    "low": 12257,
+    "range_said": "3:24–3:55",
+    "said": "3:39",
+    "seconds": 13187
    },
    "feel": {
     "note": "This helps us improve the estimates. We may read your answer. It won't change your estimate.",
@@ -2341,24 +2492,28 @@
    },
    "headline": "You're building toward your 3:30 goal for Riverside Marathon.",
    "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+   "pro_line": {
+    "line": "Pro shows how to close it.",
+    "title": "You're 9 min off 3:30."
+   },
    "race": {
     "date": "2027-03-07",
     "date_said": "7 Mar",
-    "days_left": 69,
+    "days_left": 64,
     "distance": "Marathon",
-    "km": 42.195,
+    "km": 42.2,
     "name": "Riverside Marathon",
     "phrase": "Riverside Marathon",
     "target": "3:30",
     "target_seconds": 12600,
     "target_text": "3:30",
-    "weeks_said": "with 10 weeks to go"
+    "weeks_said": "with 9 weeks to go"
    },
-   "score": 56,
-   "score_said": "56",
+   "score": 66,
+   "score_said": "66",
    "state": "ok",
    "taper": false,
-   "today": "2026-12-28",
+   "today": "2027-01-02",
    "units": "km",
    "version": 3,
    "weeks_left": 10
@@ -2375,60 +2530,63 @@
    "actions": [
     {
      "key": "consistency",
-     "text": "Make the next key session count: threshold session on Thu 31 Dec.",
-     "why": "3 key sessions went missing in the last four weeks. Skip an easy run before one of these."
+     "text": "Make the next key session count: long run on Sun 3 Jan.",
+     "why": "1 key session went missing in the last four weeks. Skip an easy run before one of these."
+    },
+    {
+     "key": "evidence",
+     "text": "Race a parkrun, or run a hard 5K, in the next few weeks in place of one of your plan's faster sessions.",
+     "why": "Your last race effort is a while back. A new one would sharpen this."
+    },
+    {
+     "key": "quality",
+     "text": "Run your plan's threshold session on Wed 6 Jan at its set effort.",
+     "why": "Faster sessions are what bring the time down once the easy running is there."
     }
    ],
    "band": "building",
    "band_said": "Building",
    "can_target": true,
    "change": {
-    "line": "Your estimate is about the same as a week ago, at 3:43.",
+    "line": "Your estimate is about the same as a week ago, at 3:39.",
     "reasons": [
      {
-      "key": "consistency",
-      "label": "Down",
-      "text": "13 of 16 planned sessions done in the last four weeks. A week ago it was 15 of 16.",
-      "title": "Consistency",
-      "way": "down"
-     },
-     {
-      "key": "endurance",
+      "key": "quality",
       "label": "Up",
-      "text": "Sunday's 20 km is your longest run in the last 8 weeks.",
-      "title": "Long runs",
+      "text": "6 of 7 key sessions covered their distance. A week ago it was 4 of 5.",
+      "title": "Key sessions",
       "way": "up"
      },
      {
-      "key": "quality",
-      "label": "Down",
-      "text": "5 of 12 key sessions covered their distance. A week ago it was 5 of 10.",
-      "title": "Key sessions",
-      "way": "down"
+      "key": "consistency",
+      "label": "Up",
+      "text": "16 of 22 planned sessions done in the last four weeks. A week ago it was 12 of 17.",
+      "title": "Consistency",
+      "way": "up"
      }
     ],
-    "score_line": "Readiness has held at about 56.",
-    "week": "4 runs in the last seven days, 38 km in all. The longest was 20 km."
+    "score_line": "Readiness has held at about 66.",
+    "week": "3 runs in the last seven days, 32 km in all. The longest was 15 km."
    },
    "data_note": null,
-   "days_left": 69,
+   "days_left": 64,
    "estimate": {
     "basis": "races",
     "from": "From your recent races and race-pace efforts",
-    "high": 14023,
-    "low": 12819,
-    "range_said": "3:33–3:53",
-    "said": "3:43",
-    "seconds": 13421
+    "high": 14116,
+    "low": 12257,
+    "range_said": "3:24–3:55",
+    "said": "3:39",
+    "seconds": 13187
    },
-   "evidence_weeks": 12,
+   "evidence_weeks": 17,
    "factors": [
     {
      "key": "pace",
      "label": "Building",
      "level": "building",
-     "line": "Your training points to about 3:43 today, 13 minutes slower than your 3:30 goal.",
-     "score": 56,
+     "line": "Your training points to about 3:39 today, 9 minutes slower than your 3:30 goal.",
+     "score": 65,
      "title": "Race pace",
      "tone": "muted"
     },
@@ -2436,7 +2594,7 @@
      "key": "endurance",
      "label": "On track",
      "level": "on_track",
-     "line": "Longest run 20 km in the last 8 weeks, with 5 runs of at least 15 km. The longest is typically 26 to 30 km for 3:30, and about 18 km by now.",
+     "line": "Longest run 21 km in the last 8 weeks, with 4 runs of at least 15 km. The longest is typically 26 to 30 km for 3:30, and about 18 km by now.",
      "score": 99,
      "title": "Long runs",
      "tone": "good"
@@ -2445,35 +2603,35 @@
      "key": "volume",
      "label": "On track",
      "level": "on_track",
-     "line": "About 35 km a week lately, against 40 km in your plan. Typical for 3:30 is 46 to 69 km a week.",
+     "line": "About 40 km a week lately, against 48 km in your plan. Typical for 3:30 is 46 to 69 km a week.",
      "score": 92,
      "title": "Weekly distance",
      "tone": "good"
     },
     {
      "key": "consistency",
-     "label": "On track",
-     "level": "on_track",
-     "line": "13 of 16 planned sessions done in the last four weeks.",
-     "score": 81,
+     "label": "Building",
+     "level": "building",
+     "line": "16 of 22 planned sessions done in the last four weeks.",
+     "score": 73,
      "title": "Consistency",
-     "tone": "good"
+     "tone": "muted"
     },
     {
      "key": "quality",
-     "label": "Behind",
-     "level": "behind",
-     "line": "5 of 12 key sessions covered their planned distance in the last six weeks. 5 of the 5 faster ones checked were clearly harder than your easy runs.",
-     "score": 42,
+     "label": "On track",
+     "level": "on_track",
+     "line": "6 of 7 key sessions covered their planned distance in the last six weeks. 3 of the 3 faster ones checked were clearly harder than your easy runs.",
+     "score": 86,
      "title": "Key sessions",
-     "tone": "warn"
+     "tone": "good"
     },
     {
      "key": "efficiency",
      "label": "On track",
      "level": "on_track",
      "line": "Easy-run pace at the same heart rate is holding steady.",
-     "score": 76,
+     "score": 77,
      "title": "Aerobic efficiency",
      "tone": "good"
     }
@@ -2503,41 +2661,45 @@
    "finish_only": false,
    "gap": {
     "kind": "stretch",
-    "line": "13 minutes to find, with 10 weeks to go.",
-    "outside": true,
-    "said": "13 minutes",
-    "seconds": 780
+    "line": "9 minutes to find, with 9 weeks to go.",
+    "outside": false,
+    "said": "9 minutes",
+    "seconds": 540
    },
-   "garmin": null,
+   "garmin": {
+    "line": "Garmin's own prediction is 3:41. Daash uses it only as a light check.",
+    "said": "3:41",
+    "seconds": 13260
+   },
    "goal": {
     "kind": "time",
     "note": null,
     "said": "3:30",
     "status": "ok"
    },
-   "headline": "Your 3:30 goal for Riverside Marathon is a stretch from today's 3:43.",
+   "headline": "Your 3:30 goal for Riverside Marathon is a stretch from today's 3:39.",
    "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
    "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
    "import_history": null,
-   "next_step": "Make the next key session count: threshold session on Thu 31 Dec.",
+   "next_step": "Make the next key session count: long run on Sun 3 Jan.",
    "past_line": null,
    "past_used": false,
    "race": {
     "date": "2027-03-07",
     "date_said": "7 Mar",
-    "days_left": 69,
+    "days_left": 64,
     "distance": "Marathon",
-    "km": 42.195,
+    "km": 42.2,
     "name": "Riverside Marathon",
     "phrase": "Riverside Marathon",
     "target": "3:30",
     "target_seconds": 12600,
     "target_text": "3:30",
-    "weeks_said": "with 10 weeks to go"
+    "weeks_said": "with 9 weeks to go"
    },
    "result": null,
-   "score": 56,
-   "score_said": "56",
+   "score": 66,
+   "score_said": "66",
    "set_target": null,
    "sources": [
     {
@@ -2559,92 +2721,92 @@
    "state": "ok",
    "taper": false,
    "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
-   "today": "2026-12-28",
+   "today": "2027-01-02",
    "trend": {
-    "line": "Your estimate has gone from 4:05 to 3:43 since 12 Oct, 22 minutes quicker.",
+    "line": "Your estimate has gone from 4:11 to 3:39 since 12 Oct, 32 minutes quicker.",
     "weeks": [
      {
-      "high": 16209,
-      "low": 13212,
-      "said": "4:05",
-      "seconds": 14711,
+      "high": 16133,
+      "low": 14026,
+      "said": "4:11",
+      "seconds": 15079,
       "week": "2026-10-12"
      },
      {
-      "high": 16199,
-      "low": 13534,
-      "said": "4:07",
-      "seconds": 14867,
+      "high": 16108,
+      "low": 13998,
+      "said": "4:10",
+      "seconds": 15053,
       "week": "2026-10-19"
      },
      {
-      "high": 16019,
-      "low": 13463,
-      "said": "4:05",
-      "seconds": 14741,
+      "high": 14890,
+      "low": 13247,
+      "said": "3:54",
+      "seconds": 14068,
       "week": "2026-10-26"
      },
      {
-      "high": 15928,
-      "low": 13437,
-      "said": "4:04",
-      "seconds": 14682,
+      "high": 14816,
+      "low": 13226,
+      "said": "3:53",
+      "seconds": 14021,
       "week": "2026-11-02"
      },
      {
-      "high": 15645,
-      "low": 13631,
-      "said": "4:03",
-      "seconds": 14638,
+      "high": 14771,
+      "low": 13206,
+      "said": "3:53",
+      "seconds": 13988,
       "week": "2026-11-09"
      },
      {
-      "high": 15640,
-      "low": 13628,
-      "said": "4:03",
-      "seconds": 14634,
+      "high": 14876,
+      "low": 12890,
+      "said": "3:51",
+      "seconds": 13883,
       "week": "2026-11-16"
      },
      {
-      "high": 14361,
-      "low": 12921,
-      "said": "3:47",
-      "seconds": 13641,
+      "high": 14721,
+      "low": 12821,
+      "said": "3:49",
+      "seconds": 13771,
       "week": "2026-11-23"
      },
      {
-      "high": 14289,
-      "low": 12887,
-      "said": "3:46",
-      "seconds": 13588,
+      "high": 14391,
+      "low": 12639,
+      "said": "3:45",
+      "seconds": 13515,
       "week": "2026-11-30"
      },
      {
-      "high": 14248,
-      "low": 12868,
-      "said": "3:45",
-      "seconds": 13558,
+      "high": 14278,
+      "low": 12546,
+      "said": "3:43",
+      "seconds": 13412,
       "week": "2026-12-07"
      },
      {
-      "high": 14246,
-      "low": 12865,
-      "said": "3:45",
-      "seconds": 13555,
+      "high": 14118,
+      "low": 12462,
+      "said": "3:41",
+      "seconds": 13290,
       "week": "2026-12-14"
      },
      {
-      "high": 14134,
-      "low": 12838,
-      "said": "3:44",
-      "seconds": 13486,
+      "high": 14156,
+      "low": 12297,
+      "said": "3:40",
+      "seconds": 13226,
       "week": "2026-12-21"
      },
      {
-      "high": 14023,
-      "low": 12819,
-      "said": "3:43",
-      "seconds": 13421,
+      "high": 14116,
+      "low": 12257,
+      "said": "3:39",
+      "seconds": 13187,
       "week": "2026-12-28"
      }
     ]
@@ -2686,22 +2848,22 @@
     },
     "chip": "Pro trial · 2 days left",
     "days_left": 2,
-    "ends": "30 December"
+    "ends": "4 January"
    },
-   "until": "30 December"
+   "until": "4 January"
   },
   "summary": {
    "band": "building",
    "band_said": "Building",
    "can_target": true,
    "data_note": null,
-   "days_left": 69,
+   "days_left": 64,
    "estimate": {
-    "high": 14023,
-    "low": 12819,
-    "range_said": "3:33–3:53",
-    "said": "3:43",
-    "seconds": 13421
+    "high": 14116,
+    "low": 12257,
+    "range_said": "3:24–3:55",
+    "said": "3:39",
+    "seconds": 13187
    },
    "feel": {
     "note": "This helps us improve the estimates. We may read your answer. It won't change your estimate.",
@@ -2734,24 +2896,28 @@
    },
    "headline": "You're building toward your 3:30 goal for Riverside Marathon.",
    "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+   "pro_line": {
+    "line": "Pro shows how to close it.",
+    "title": "You're 9 min off 3:30."
+   },
    "race": {
     "date": "2027-03-07",
     "date_said": "7 Mar",
-    "days_left": 69,
+    "days_left": 64,
     "distance": "Marathon",
-    "km": 42.195,
+    "km": 42.2,
     "name": "Riverside Marathon",
     "phrase": "Riverside Marathon",
     "target": "3:30",
     "target_seconds": 12600,
     "target_text": "3:30",
-    "weeks_said": "with 10 weeks to go"
+    "weeks_said": "with 9 weeks to go"
    },
-   "score": 56,
-   "score_said": "56",
+   "score": 66,
+   "score_said": "66",
    "state": "ok",
    "taper": false,
-   "today": "2026-12-28",
+   "today": "2027-01-02",
    "units": "km",
    "version": 3,
    "weeks_left": 10
@@ -2768,60 +2934,63 @@
    "actions": [
     {
      "key": "consistency",
-     "text": "Make the next key session count: threshold session on Thu 31 Dec.",
-     "why": "3 key sessions went missing in the last four weeks. Skip an easy run before one of these."
+     "text": "Make the next key session count: long run on Sun 3 Jan.",
+     "why": "1 key session went missing in the last four weeks. Skip an easy run before one of these."
+    },
+    {
+     "key": "evidence",
+     "text": "Race a parkrun, or run a hard 5K, in the next few weeks in place of one of your plan's faster sessions.",
+     "why": "Your last race effort is a while back. A new one would sharpen this."
+    },
+    {
+     "key": "quality",
+     "text": "Run your plan's threshold session on Wed 6 Jan at its set effort.",
+     "why": "Faster sessions are what bring the time down once the easy running is there."
     }
    ],
    "band": "building",
    "band_said": "Building",
    "can_target": true,
    "change": {
-    "line": "Your estimate is about the same as a week ago, at 3:43.",
+    "line": "Your estimate is about the same as a week ago, at 3:39.",
     "reasons": [
      {
-      "key": "consistency",
-      "label": "Down",
-      "text": "13 of 16 planned sessions done in the last four weeks. A week ago it was 15 of 16.",
-      "title": "Consistency",
-      "way": "down"
-     },
-     {
-      "key": "endurance",
+      "key": "quality",
       "label": "Up",
-      "text": "Sunday's 20 km is your longest run in the last 8 weeks.",
-      "title": "Long runs",
+      "text": "6 of 7 key sessions covered their distance. A week ago it was 4 of 5.",
+      "title": "Key sessions",
       "way": "up"
      },
      {
-      "key": "quality",
-      "label": "Down",
-      "text": "5 of 12 key sessions covered their distance. A week ago it was 5 of 10.",
-      "title": "Key sessions",
-      "way": "down"
+      "key": "consistency",
+      "label": "Up",
+      "text": "16 of 22 planned sessions done in the last four weeks. A week ago it was 12 of 17.",
+      "title": "Consistency",
+      "way": "up"
      }
     ],
-    "score_line": "Readiness has held at about 56.",
-    "week": "4 runs in the last seven days, 38 km in all. The longest was 20 km."
+    "score_line": "Readiness has held at about 66.",
+    "week": "3 runs in the last seven days, 32 km in all. The longest was 15 km."
    },
    "data_note": null,
-   "days_left": 69,
+   "days_left": 64,
    "estimate": {
     "basis": "races",
     "from": "From your recent races and race-pace efforts",
-    "high": 14023,
-    "low": 12819,
-    "range_said": "3:33–3:53",
-    "said": "3:43",
-    "seconds": 13421
+    "high": 14116,
+    "low": 12257,
+    "range_said": "3:24–3:55",
+    "said": "3:39",
+    "seconds": 13187
    },
-   "evidence_weeks": 12,
+   "evidence_weeks": 17,
    "factors": [
     {
      "key": "pace",
      "label": "Building",
      "level": "building",
-     "line": "Your training points to about 3:43 today, 13 minutes slower than your 3:30 goal.",
-     "score": 56,
+     "line": "Your training points to about 3:39 today, 9 minutes slower than your 3:30 goal.",
+     "score": 65,
      "title": "Race pace",
      "tone": "muted"
     },
@@ -2829,7 +2998,7 @@
      "key": "endurance",
      "label": "On track",
      "level": "on_track",
-     "line": "Longest run 20 km in the last 8 weeks, with 5 runs of at least 15 km. The longest is typically 26 to 30 km for 3:30, and about 18 km by now.",
+     "line": "Longest run 21 km in the last 8 weeks, with 4 runs of at least 15 km. The longest is typically 26 to 30 km for 3:30, and about 18 km by now.",
      "score": 99,
      "title": "Long runs",
      "tone": "good"
@@ -2838,35 +3007,35 @@
      "key": "volume",
      "label": "On track",
      "level": "on_track",
-     "line": "About 35 km a week lately, against 40 km in your plan. Typical for 3:30 is 46 to 69 km a week.",
+     "line": "About 40 km a week lately, against 48 km in your plan. Typical for 3:30 is 46 to 69 km a week.",
      "score": 92,
      "title": "Weekly distance",
      "tone": "good"
     },
     {
      "key": "consistency",
-     "label": "On track",
-     "level": "on_track",
-     "line": "13 of 16 planned sessions done in the last four weeks.",
-     "score": 81,
+     "label": "Building",
+     "level": "building",
+     "line": "16 of 22 planned sessions done in the last four weeks.",
+     "score": 73,
      "title": "Consistency",
-     "tone": "good"
+     "tone": "muted"
     },
     {
      "key": "quality",
-     "label": "Behind",
-     "level": "behind",
-     "line": "5 of 12 key sessions covered their planned distance in the last six weeks. 5 of the 5 faster ones checked were clearly harder than your easy runs.",
-     "score": 42,
+     "label": "On track",
+     "level": "on_track",
+     "line": "6 of 7 key sessions covered their planned distance in the last six weeks. 3 of the 3 faster ones checked were clearly harder than your easy runs.",
+     "score": 86,
      "title": "Key sessions",
-     "tone": "warn"
+     "tone": "good"
     },
     {
      "key": "efficiency",
      "label": "On track",
      "level": "on_track",
      "line": "Easy-run pace at the same heart rate is holding steady.",
-     "score": 76,
+     "score": 77,
      "title": "Aerobic efficiency",
      "tone": "good"
     }
@@ -2896,41 +3065,45 @@
    "finish_only": false,
    "gap": {
     "kind": "stretch",
-    "line": "13 minutes to find, with 10 weeks to go.",
-    "outside": true,
-    "said": "13 minutes",
-    "seconds": 780
+    "line": "9 minutes to find, with 9 weeks to go.",
+    "outside": false,
+    "said": "9 minutes",
+    "seconds": 540
    },
-   "garmin": null,
+   "garmin": {
+    "line": "Garmin's own prediction is 3:41. Daash uses it only as a light check.",
+    "said": "3:41",
+    "seconds": 13260
+   },
    "goal": {
     "kind": "time",
     "note": null,
     "said": "3:30",
     "status": "ok"
    },
-   "headline": "Your 3:30 goal for Riverside Marathon is a stretch from today's 3:43.",
+   "headline": "Your 3:30 goal for Riverside Marathon is a stretch from today's 3:39.",
    "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
    "how": "Daash turns your recent races and hard efforts into a time for your race distance, newer ones and ones nearer the distance counting for more, and reads how your pace rises with your heart rate in training. If the weekly distance or long runs behind it are light, the time gets a little slower and the range wider. Your training is then compared with where you'd be by now: your own plan's distance when it has one, and what usually goes with your goal time. The gap to your goal and the weeks left limit how high the score can go. Three weeks of readings are averaged, so one run doesn't flip it. Rest days, sessions still ahead, sessions you moved and a planned taper aren't misses, and missing heart rate is left out, not marked down.",
    "import_history": null,
-   "next_step": "Make the next key session count: threshold session on Thu 31 Dec.",
+   "next_step": "Make the next key session count: long run on Sun 3 Jan.",
    "past_line": null,
    "past_used": false,
    "race": {
     "date": "2027-03-07",
     "date_said": "7 Mar",
-    "days_left": 69,
+    "days_left": 64,
     "distance": "Marathon",
-    "km": 42.195,
+    "km": 42.2,
     "name": "Riverside Marathon",
     "phrase": "Riverside Marathon",
     "target": "3:30",
     "target_seconds": 12600,
     "target_text": "3:30",
-    "weeks_said": "with 10 weeks to go"
+    "weeks_said": "with 9 weeks to go"
    },
    "result": null,
-   "score": 56,
-   "score_said": "56",
+   "score": 66,
+   "score_said": "66",
    "set_target": null,
    "sources": [
     {
@@ -2952,92 +3125,92 @@
    "state": "ok",
    "taper": false,
    "targets_from": "The training ranges are what runners at your goal time typically do, not requirements. They come from published studies where there are any, and from coaching judgement between and beyond them, mostly for 5K, 10K and slower finishes.",
-   "today": "2026-12-28",
+   "today": "2027-01-02",
    "trend": {
-    "line": "Your estimate has gone from 4:05 to 3:43 since 12 Oct, 22 minutes quicker.",
+    "line": "Your estimate has gone from 4:11 to 3:39 since 12 Oct, 32 minutes quicker.",
     "weeks": [
      {
-      "high": 16209,
-      "low": 13212,
-      "said": "4:05",
-      "seconds": 14711,
+      "high": 16133,
+      "low": 14026,
+      "said": "4:11",
+      "seconds": 15079,
       "week": "2026-10-12"
      },
      {
-      "high": 16199,
-      "low": 13534,
-      "said": "4:07",
-      "seconds": 14867,
+      "high": 16108,
+      "low": 13998,
+      "said": "4:10",
+      "seconds": 15053,
       "week": "2026-10-19"
      },
      {
-      "high": 16019,
-      "low": 13463,
-      "said": "4:05",
-      "seconds": 14741,
+      "high": 14890,
+      "low": 13247,
+      "said": "3:54",
+      "seconds": 14068,
       "week": "2026-10-26"
      },
      {
-      "high": 15928,
-      "low": 13437,
-      "said": "4:04",
-      "seconds": 14682,
+      "high": 14816,
+      "low": 13226,
+      "said": "3:53",
+      "seconds": 14021,
       "week": "2026-11-02"
      },
      {
-      "high": 15645,
-      "low": 13631,
-      "said": "4:03",
-      "seconds": 14638,
+      "high": 14771,
+      "low": 13206,
+      "said": "3:53",
+      "seconds": 13988,
       "week": "2026-11-09"
      },
      {
-      "high": 15640,
-      "low": 13628,
-      "said": "4:03",
-      "seconds": 14634,
+      "high": 14876,
+      "low": 12890,
+      "said": "3:51",
+      "seconds": 13883,
       "week": "2026-11-16"
      },
      {
-      "high": 14361,
-      "low": 12921,
-      "said": "3:47",
-      "seconds": 13641,
+      "high": 14721,
+      "low": 12821,
+      "said": "3:49",
+      "seconds": 13771,
       "week": "2026-11-23"
      },
      {
-      "high": 14289,
-      "low": 12887,
-      "said": "3:46",
-      "seconds": 13588,
+      "high": 14391,
+      "low": 12639,
+      "said": "3:45",
+      "seconds": 13515,
       "week": "2026-11-30"
      },
      {
-      "high": 14248,
-      "low": 12868,
-      "said": "3:45",
-      "seconds": 13558,
+      "high": 14278,
+      "low": 12546,
+      "said": "3:43",
+      "seconds": 13412,
       "week": "2026-12-07"
      },
      {
-      "high": 14246,
-      "low": 12865,
-      "said": "3:45",
-      "seconds": 13555,
+      "high": 14118,
+      "low": 12462,
+      "said": "3:41",
+      "seconds": 13290,
       "week": "2026-12-14"
      },
      {
-      "high": 14134,
-      "low": 12838,
-      "said": "3:44",
-      "seconds": 13486,
+      "high": 14156,
+      "low": 12297,
+      "said": "3:40",
+      "seconds": 13226,
       "week": "2026-12-21"
      },
      {
-      "high": 14023,
-      "low": 12819,
-      "said": "3:43",
-      "seconds": 13421,
+      "high": 14116,
+      "low": 12257,
+      "said": "3:39",
+      "seconds": 13187,
       "week": "2026-12-28"
      }
     ]
@@ -3072,22 +3245,22 @@
     "card": null,
     "chip": "Pro trial · 5 days left",
     "days_left": 5,
-    "ends": "2 January"
+    "ends": "7 January"
    },
-   "until": "2 January"
+   "until": "7 January"
   },
   "summary": {
    "band": "building",
    "band_said": "Building",
    "can_target": true,
    "data_note": null,
-   "days_left": 69,
+   "days_left": 64,
    "estimate": {
-    "high": 14023,
-    "low": 12819,
-    "range_said": "3:33–3:53",
-    "said": "3:43",
-    "seconds": 13421
+    "high": 14116,
+    "low": 12257,
+    "range_said": "3:24–3:55",
+    "said": "3:39",
+    "seconds": 13187
    },
    "feel": {
     "note": "This helps us improve the estimates. We may read your answer. It won't change your estimate.",
@@ -3120,24 +3293,28 @@
    },
    "headline": "You're building toward your 3:30 goal for Riverside Marathon.",
    "honest": "This is a readiness score from your recent training, not a chance of hitting the time.",
+   "pro_line": {
+    "line": "Pro shows how to close it.",
+    "title": "You're 9 min off 3:30."
+   },
    "race": {
     "date": "2027-03-07",
     "date_said": "7 Mar",
-    "days_left": 69,
+    "days_left": 64,
     "distance": "Marathon",
-    "km": 42.195,
+    "km": 42.2,
     "name": "Riverside Marathon",
     "phrase": "Riverside Marathon",
     "target": "3:30",
     "target_seconds": 12600,
     "target_text": "3:30",
-    "weeks_said": "with 10 weeks to go"
+    "weeks_said": "with 9 weeks to go"
    },
-   "score": 56,
-   "score_said": "56",
+   "score": 66,
+   "score_said": "66",
    "state": "ok",
    "taper": false,
-   "today": "2026-12-28",
+   "today": "2027-01-02",
    "units": "km",
    "version": 3,
    "weeks_left": 10

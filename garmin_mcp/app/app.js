@@ -387,7 +387,7 @@ const cache = {
     if (this.mem.has(path)) return this.mem.get(path);
     const raw = store.get(CACHE_PREFIX + path);
     if (!raw) return null;
-    try { const hit = JSON.parse(raw); if (hit && hit.pro && hit.pro.trial) hit.pro.trial.card = null; this.mem.set(path, hit); return hit; } catch { return null; }
+    try { const hit = JSON.parse(raw); if (path === "you" && hit && !hit.sections) return null; if (hit && hit.pro && hit.pro.trial) hit.pro.trial.card = null; this.mem.set(path, hit); return hit; } catch { return null; }
   },
   put(path, value) {
     this.mem.set(path, value);
@@ -941,21 +941,34 @@ function recentView(recent, from) {
       ? `<a class="row-button recent-run" href="#/run/${encodeURIComponent(r.activity_id)}?from=${from}">${inner}${ICON.right(18, "var(--muted)")}</a>`
       : `<div class="row-button recent-run">${inner}</div>`;
   };
+  const list = `${(recent.runs || []).map(row).join("")}${recent.note ? `<div class="card pad meta">${esc(recent.note)}</div>` : ""}`;
+  if (from === "you") return `<section class="stack" aria-label="Your activities">${list || `<div class="card pad meta">Nothing here yet. Your runs, rides and workouts show here once they sync.</div>`}</section>`;
   return `<section class="stack" aria-label="Recent runs"><div class="section-head"><span class="section-title">Recent runs</span>${recent.source ? `<span class="src">from ${esc(recent.source)}</span>` : ""}</div>
-    ${(recent.runs || []).map(row).join("")}${recent.note ? `<div class="card pad meta">${esc(recent.note)}</div>` : ""}</section>`;
+    ${list}</section>`;
 }
 
-// A standing way into the Coach on Today (Dec 5), for everyone who has it, whatever the day holds.
-function coachCard() {
-  if (!CHAT) return "";
+// The one way into the Coach on Today, whatever the day holds. Its words are the server's (app_layout.py).
+function coachCard(d) {
+  if (!CHAT || !d.coach_card) return "";
   return `<a class="card pad coach-card" href="#/chat" data-coach-entry="today"><span class="stack-tight">
-    <span class="strong">Ask the coach</span><span class="meta">About today's session, your week, or how a run went.</span></span>
+    <span class="strong">${esc(d.coach_card.title)}</span><span class="meta">${esc(d.coach_card.line)}</span></span>
     ${ICON.right(16, "var(--muted)")}</a>`;
+}
+
+// Today's cards in the server's order (app_layout.TODAY_CARDS). This one is for an answer kept from before it sent any.
+const TODAY_CARDS = ["alert", "race", "session", "pro", "confidence", "pro_goal", "coach", "nudge", "recent", "readiness", "week", "crew"];
+function todayCards(d, p) {
+  const made = {
+    alert: () => proNotice("today"), race: () => `<div id="race-slot" hidden></div>`, session: () => [p.strength, p.done, p.next].filter(Boolean).join(""),
+    pro: () => proTrialCard("below"), confidence: () => confSlot("today"), pro_goal: proTeaser, coach: () => coachCard(d), nudge: () => p.nudge,
+    recent: () => p.recent, readiness: () => p.ready, week: () => p.week, crew: () => p.crew,
+  };
+  return (d.cards || TODAY_CARDS).map((c) => (made[c] && made[c]()) || "").join("");
 }
 
 function todayView(d) {
   const p = todayParts(d);
-  return [p.head, proNotice("today"), `<div id="race-slot" hidden></div>`, p.strength, p.done, p.next, proTrialCard("below"), proTeaser(), confSlot("today"), coachCard(), nudge(), p.recent, p.crew, p.ready, p.week].filter(Boolean).join("");
+  return p.head + todayCards(d, { ...p, nudge: nudge() });
 }
 
 // Desktop: three weeks as a calendar, the phone's cards on the right.
@@ -985,7 +998,7 @@ function calendarView(d) {
 function todayDesk(d) {
   const p = todayParts(d);
   return `<div class="desk-today"><div class="desk-main">${d.empty ? p.head + p.next + (p.recent || "") : calendarView(d)}</div>
-    <aside class="desk-side">${[proNotice("today"), `<div id="race-slot" hidden></div>`, p.strength, p.done, d.empty ? "" : p.next, proTrialCard("below"), proTeaser(), confSlot("today"), coachCard(), p.ready, p.crew, p.verdict].filter(Boolean).join("")}</aside></div>`;
+    <aside class="desk-side">${todayCards(d, { ...p, next: d.empty ? "" : p.next, recent: "", week: p.verdict })}</aside></div>`;
 }
 
 // The calendar and the cards beside it each stop under the top bar while the other scrolls (Dec 22).
@@ -1171,6 +1184,7 @@ async function raceAction(r, action, e) {
 function backHref(from) {
   // Dec 30: a run opened from Progress's Longest run tile goes back to Progress.
   if (from === "progress") return "#/progress";
+  if (from === "you") return "#/you/runs";
   if (from !== "plan") return "#/today";
   const week = new URLSearchParams(location.hash.split("?")[1] || "").get("week");
   return week ? `#/plan?week=${encodeURIComponent(week)}` : "#/plan";
@@ -1797,7 +1811,7 @@ function takeWire(root, run) {
 // -- the session: analysis after the run --------------------------------------
 
 function analysisView(d, from, panel = false) {
-  const back = from === "plan" ? "Plan" : from === "progress" ? "Progress" : "Today";
+  const back = from === "plan" ? "Plan" : from === "progress" ? "Progress" : from === "you" ? "Your activities" : "Today";
   const ask = d.race ? askLink(d, "Ask about the race", d.race.ask?.label)
     : askLink(d, `Ask ${d.assistant === "ChatGPT" ? "ChatGPT" : "Claude"} about it`);
   if (panel) return analysisPanel(d, ask);
@@ -2166,8 +2180,9 @@ function analysisPanel(d, ask) {
 // Desktop: a session or run opens in a panel over the calendar, and closing
 // it leaves you where you were.
 async function showPanel(kind, id, params) {
-  // A run opened from Progress (its Longest run tile) opens over Progress, as one from Plan opens over Plan.
-  if (!(base === "progress" && params.get("from") === "progress") && base !== "today" && base !== "plan") await showToday();
+  // A run opened from Progress (its Longest run tile) opens over Progress, as one from Plan opens over Plan, and one from
+  // You's activities over those.
+  if (!(["progress", "you"].includes(base) && params.get("from") === base) && base !== "today" && base !== "plan") await showToday();
   const holder = $("panel");
   holder.innerHTML = `<div class="panel" role="dialog" aria-modal="false" aria-labelledby="panel-kicker">
     <div class="panel-head"><span class="kicker" id="panel-kicker"></span>
@@ -2225,7 +2240,7 @@ function refreshUnderPanel() {
 function closePanel() {
   $("panel").hidden = true;
   $("panel").innerHTML = "";
-  location.hash = base === "plan" ? backHref("plan") : base === "progress" ? "#/progress" : "#/today";
+  location.hash = base === "plan" ? backHref("plan") : base === "progress" ? "#/progress" : base === "you" ? "#/you/runs" : "#/today";
 }
 
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("panel").hidden) closePanel(); });
@@ -2234,7 +2249,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("pane
 const strengthDone = (d, from, panel = false) => (ST ? ST.activity(d, from, panel) : `<h1 class="title-xl">${esc(d.name)}</h1><div class="skeleton" style="min-height:260px"></div>`);
 
 async function showRun(id, params) {
-  tabs(params.get("from") === "plan" ? "plan" : params.get("from") === "progress" ? "progress" : "today");
+  tabs(["plan", "progress", "you"].includes(params.get("from")) ? params.get("from") : "today");
   const seen = { done: false };
   return show(`run/${encodeURIComponent(id)}`, (d) => {
     if (d.strength) {
@@ -2892,7 +2907,7 @@ function weekProgress(w) {
   return w.planned || w.hard ? `<div class="week-progress">
       ${w.planned ? `<div class="wp-bar${over ? " is-over" : ""}" role="progressbar" aria-label="${MILES ? "Miles" : "Kilometres"} done this week" aria-valuemin="0" aria-valuemax="${esc(w.planned)}" aria-valuenow="${esc(done)}">${fill}</div>` : ""}
       <div class="wp-nums">${w.planned ? `<span><strong>${esc(D(w.done ?? 0))}</strong> of ${esc(D(w.planned))} ${U()}${w.heading ? `<span class="wp-heading"> · on course for ${esc(D(w.heading))}</span>` : ""}</span>` : "<span></span>"}
-        ${w.hard ? `<span><strong>${esc(w.hard.done)}</strong> of ${esc(w.hard.planned)} hard</span>` : ""}</div></div>` : "";
+        ${w.hard ? `<span>${esc(w.hard_line || `${w.hard.planned} hard`)}</span>` : ""}</div></div>` : "";
 }
 
 // Next week in short, under this one (Nov 13): its sessions a line each, and a way in.
@@ -3331,16 +3346,13 @@ function confSlot(from, otherwise = "") {
 async function confFill() {
   if (!document.querySelector("[data-conf-slot]")) return;
   const path = "confidence?summary=1";
-  const draw = (d) => document.querySelectorAll("[data-conf-slot]").forEach((slot) => {
+  const draw = (d) => { proTeaserFill(d.pro_line); document.querySelectorAll("[data-conf-slot]").forEach((slot) => {
     if (d.state !== "ok") return;
     slot.innerHTML = `<a class="card pad conf-teaser${proHas(PRO) ? " pro-edge" : ""}" href="#/confidence?from=${slot.dataset.confSlot}">
       <span class="conf-n">${esc(d.score_said)}<span class="conf-of"> of 100</span></span><span class="grow"><span class="pro-head"><span class="strong">Goal confidence</span>${proHas(PRO) ? proBadge() : ""}</span>
         <span class="conf-band ${esc(d.band)}">${esc(d.band_said)}</span><span class="meta">${esc(d.race ? `${d.race.name} · ${d.race.date_said}` : "")}</span></span>
       ${ICON.right(16, "var(--muted)")}</a>`;
-    // On You the card says what the row under it did.
-    const row = slot.dataset.confSlot === "you" && document.querySelector('#screen [data-row="goal_confidence"]');
-    if (row) row.style.display = "none";
-  });
+  }); };
   const hit = cache.get(path);
   if (hit) draw(hit);
   try {
@@ -4028,31 +4040,27 @@ function youParts(d) {
     pick: (action) => rowsOf("Account").filter((r) => r.action === action) };
 }
 
-// You itself, by what people open: connections under the watch (a broken one matters most), the goal race, Daash,
-// notifications, then the coach's notes, training and crew, and the way to the rest.
+// You itself: the server's sections, in its order (app_layout.you). What is drawn here is only what the server can't: the
+// membership card, the goal confidence score once it is read (its row stands in), and what this device allows.
 function youSections(d) {
-  const { section, drawn, rowsOf, group, pick } = youParts(d);
-  const daash = [];
-  if (d.support) daash.push(`<button class="you-row first" data-row="back" data-you="back">
-      <span class="grow"><span style="font-size:15px;font-weight:500">Back Daash 🍺</span>
-        <span class="meta" style="font-size:12.5px;line-height:1.4">${esc(d.support.line)}</span></span>${ICON.right(16, "var(--muted)")}</button>`);
-  pick("feedback").forEach((r) => daash.push(youRow(r, d, daash.length)));
-  const training = [
-    ...(CHAT ? [{ l: "What the coach knows", sub: "Your plan and what you've told it", href: "#/you/coach", word: "coach" }] : []),
-    ...(rowsOf("Training").length ? [{ l: "Training settings", sub: "Zones, threshold pace, units and usual run time", href: "#/you/training", word: "training" }] : []),
-    ...rowsOf("Crew").map((r) => ({ ...r, l: r.v ? `Crew: ${r.l}` : r.l })),
-  ];
-  return [
-    group("Connections"),
-    proMembership(d.pro),
-    group("Goal race"),
-    confSlot("you"),
-    section("Daash", daash),
-    proPreviewRow(d.pro),
-    pushRow(d),
-    section("Training", drawn(training)),
-    section("", drawn([{ l: "Settings and account", sub: "Assistants, theme, your data and sign out", href: "#/you/settings", word: "settings" }])),
-  ].join("");
+  const { section, drawn } = youParts(d);
+  return (d.sections || []).map((s) => {
+    const rows = section(s.title, drawn(s.rows));
+    return s.id === "connections" ? watchCard(d) + proNotice("you") + rows
+      : s.id === "pro" ? proMembership(d.pro) + proPreviewRow(d.pro)
+      : s.id === "goal_confidence" ? confSlot("you", rows)
+      : s.id === "notifications" ? pushRow(d)
+      : rows;
+  }).join("");
+}
+
+// Their last activities of every kind, from You.
+function showActivities() {
+  tabs("you");
+  base = "you";
+  return show("activities", (d) => {
+    $("screen").innerHTML = `<a class="back" href="#/you">${ICON.left()}You</a><header class="stack-tight"><h1 class="headline">Your activities</h1>${credit(d)}</header>${recentView(d, "you")}`;
+  }, (e) => failed(e.message, showActivities));
 }
 
 function youCoachPage() {
@@ -4093,19 +4101,21 @@ function youSettingsPage(d) {
   ].join("");
 }
 
-function youView(d) {
-  return `<header style="display:flex;align-items:center;gap:12px"><span class="avatar">${esc(d.initial)}</span>
-      <span class="stack-tight" style="gap:2px;min-width:0"><h1 class="headline">${esc(d.name)}</h1>${d.since ? `<span class="meta">${esc(d.since)}</span>` : ""}</span></header>
-    <div class="card pad stack" style="gap:12px"><div style="display:flex;align-items:center;gap:12px">
+function watchCard(d) {
+  return `<div class="card pad stack" style="gap:12px"><div style="display:flex;align-items:center;gap:12px">
       <span class="watch-icon" style="width:40px;height:40px;color:var(--ink)">${ICON.watch(20)}</span>
       <span class="grow"><span style="font-size:16px;font-weight:600">${esc(d.watch.name)}</span>
         ${d.watch.synced ? `<span style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--easy)"><span class="dot bg-easy" style="width:8px;height:8px"></span>${esc(d.watch.synced)}</span>`
           : `<span class="meta">Sync time not available</span>`}</span>
       <button class="pill" id="refresh" data-row="refresh" style="flex-shrink:0;padding:0 14px">Refresh</button></div>
-      <span class="meta" style="font-size:13.5px;line-height:1.45;padding-top:10px;border-top:1px solid var(--hairline)">${esc(d.watch.line)}</span></div>
-    ${proNotice("you")}
+      <span class="meta" style="font-size:13.5px;line-height:1.45;padding-top:10px;border-top:1px solid var(--hairline)">${esc(d.watch.line)}</span></div>`;
+}
+
+function youView(d) {
+  return `<header style="display:flex;align-items:center;gap:12px"><span class="avatar">${esc(d.initial)}</span>
+      <span class="stack-tight" style="gap:2px;min-width:0"><h1 class="headline">${esc(d.name)}</h1>${d.since ? `<span class="meta">${esc(d.since)}</span>` : ""}</span></header>
     ${youSections(d)}
-    <p class="small" style="text-align:center">Daash 0.1 · <a href="${esc(d.privacy)}" target="_blank" rel="noopener">Privacy</a><br>Daash is independent and not made or endorsed by Garmin.</p>`;
+    <p class="small" style="text-align:center">Daash 0.1 · <a href="${esc(d.privacy)}" target="_blank" rel="noopener">Privacy</a><br>${esc(d.independent)}</p>`;
 }
 
 function sheet(html, wire) {
@@ -6582,12 +6592,20 @@ document.addEventListener("change", (e) => {
   });
 });
 
-// Today's teaser: small, and gone for a week on every device once closed (the server keeps when).
+// Today's teaser, under the score: small, and gone for a week on every device once closed (the server keeps when). Its
+// words are about their own goal and come with the score (pro.today_line), so it is there once that is, or not at all.
 function proTeaser() {
   if (!PRO || !PRO.teaser) return "";
-  return `<section class="card pro-teaser" id="pro-teaser" aria-label="Daash Pro"><button type="button" class="pro-teaser-go" data-teaser="open">
-      <span class="pro-head"><span class="strong">Daash Pro</span>${proBadge()}</span><span class="meta">${proLocked("confidence") ? "Goal confidence in full, and more" : "More"} Coach messages${proPrices(PRO) ? ` · ${proPrices(PRO)}` : ""}</span></button>
+  return `<section class="card pro-teaser" id="pro-teaser" aria-label="Daash Pro" hidden><button type="button" class="pro-teaser-go" data-teaser="open">
+      <span class="pro-head"><span class="strong" data-pro-title></span>${proBadge()}</span><span class="meta" data-pro-line></span></button>
     <button type="button" class="pro-teaser-x" data-teaser="close" aria-label="Hide for a week">${svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', 16)}</button></section>`;
+}
+function proTeaserFill(said) {
+  const box = $("pro-teaser");
+  if (!box || !said) return;
+  box.querySelector("[data-pro-title]").textContent = said.title;
+  box.querySelector("[data-pro-line]").textContent = said.line;
+  box.hidden = false;
 }
 function wireTeaser() {
   const box = $("pro-teaser");
@@ -6791,7 +6809,7 @@ async function showChat() {
   try {
     const d = await api("chat");
     if (CS.busy) return;
-    CS.messages = d.messages || []; CS.starters = d.starters || []; CS.loaded = true;
+    CS.messages = d.messages || []; CS.starters = d.starters || []; CS.intro = d.intro || null; CS.loaded = true;
     CS.pro = d.pro || null; CS.allow = d.allowance || null;
     // None left today: the card is there on opening Coach too, not only after a message is refused.
     if (proOut() && CS.proWait !== "waiting") coachPaywall(); else CS.paywall = false;
@@ -6955,8 +6973,9 @@ function chatDays() {
 
 function chatLog() {
   const items = chatDays() + chatFollowups();
-  const chips = !CS.messages.length && CS.starters.length
-    ? `<div class="chat-empty stack"><span class="meta">Ask Coach about your training, or start with one of these.</span>
+  // Nothing said yet: what the coach is for at the top (the server's words), and the suggestions down by the box.
+  const chips = !CS.messages.length && (CS.starters.length || CS.intro)
+    ? `<div class="chat-empty">${CS.intro ? `<div class="stack-8"><span id="chat-intro">${esc(CS.intro.text)}</span><span class="meta" id="chat-medical">${esc(CS.intro.medical)}</span></div>` : ""}
        <div class="chips">${CS.starters.map((s) => `<button type="button" class="pill chip-starter" data-starter="${esc(s)}">${esc(s)}</button>`).join("")}</div></div>` : "";
   const error = CS.paywall ? proCard() : CS.error ? `<div class="card amber pad stack-8 chat-error" role="alert"><span>${esc(CS.error.message)}</span>
     ${CS.error.retry ? '<button type="button" class="pill amber-line" data-act="retry">Try again</button>' : ""}</div>` : "";
@@ -7059,6 +7078,7 @@ function chatEnd(s) {
   return Math.max(s.scrollTop, Math.min(end, s.scrollTop + mine.getBoundingClientRect().top - view - 12));
 }
 function scrollChat(now) {
+  if (!CS.messages.length && !CS.error && !CS.paywall && desktop()) return;   // nothing said yet: it all fits, from the title down
   const go = () => { const s = chatScroller(); s.scrollTo({ top: chatEnd(s), behavior: now ? "auto" : "smooth" }); };
   now ? go() : requestAnimationFrame(go);
 }
@@ -7740,7 +7760,7 @@ async function route(stay) {
   if (screen === "confidence") return showConfidence(params);
   if (screen === "progress") return showProgress(params);
   if (screen === "crew") return showCrew(params);
-  if (screen === "you") return showYou();
+  if (screen === "you") return arg === "runs" ? showActivities() : showYou();
   // #/coach is the same screen, by its name in the pilot.
   if (screen === "chat" || screen === "coach") {
     if (CHAT) return showChat();

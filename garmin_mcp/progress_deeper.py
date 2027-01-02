@@ -238,7 +238,10 @@ def records(rows: Sequence[Mapping[str, Any]], today: date) -> dict[str, Any] | 
 def _records_headline(found: Mapping[str, Any], today: date) -> str:
     new = [r for r in found["rows"] if r["isNew"]]
     top = max(new or found["rows"], key=lambda r: (r["date"], r["seconds"]))
-    day = _short(date.fromisoformat(top["date"]), today)
+    day, first = _short(date.fromisoformat(top["date"]), today), date.fromisoformat(found["since"])
+    # Free reads back half a year: a quicker one may lie before that, so it says from when.
+    if -60 <= (first - (today - timedelta(days=FREE_DAYS))).days <= 14:
+        return f"Your fastest {SAID[top['key']]} since {_month_said(first, today)} was on {day}"
     return f"New {SAID[top['key']]} record on {day}" if new else f"Your fastest {SAID[top['key']]} was on {day}"
 
 

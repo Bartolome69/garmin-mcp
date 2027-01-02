@@ -627,12 +627,34 @@ def confidence_summary(answer: Mapping[str, Any]) -> dict[str, Any]:
         out["estimate"] = {k: answer["estimate"][k] for k in _ESTIMATE_FREE if k in answer["estimate"]}
     if answer.get("version") and answer.get("state") == "ok":
         out["headline"] = _confidence_headline(answer)
+    if line := today_line(answer):
+        out["pro_line"] = line
     return out
 
 
 def _short_words(said: str) -> str:
     """"13 minutes" as a runner writes it: 13 min."""
     return said.replace(" minutes", " min").replace(" minute", " min").replace(" seconds", " sec").replace(" second", " sec")
+
+
+def _gap_line(answer: Mapping[str, Any]) -> str | None:
+    gap, goal = answer.get("gap") or {}, (answer.get("goal") or {}).get("said")
+    if not gap or not goal:
+        return None
+    words, seconds = _short_words(str(gap.get("said") or "")), gap.get("seconds") or 0
+    return f"You're {words} off {goal}." if seconds > 0 else f"You're {words} inside {goal}." if seconds < 0 else f"You're right on {goal}."
+
+
+def today_line(answer: Mapping[str, Any]) -> dict[str, str] | None:
+    """What Today says to Free about Pro, under the score: {title, line}, about their own goal. None when there is no
+    score, since there is then nothing of theirs to say."""
+    if answer.get("state") != "ok":
+        return None
+    gap, race = _gap_line(answer), (answer.get("race") or {}).get("phrase") or (answer.get("race") or {}).get("name") or "your race"
+    if gap and ((answer.get("gap") or {}).get("seconds") or 0) > 0:
+        return {"title": gap, "line": "Pro shows how to close it."}
+    return {"title": gap or f"You're at {answer.get('score_said') or answer.get('score')} of 100 for {race}.",
+            "line": "Pro shows what would make you faster." if gap else "Pro shows what would raise it."}
 
 
 def confidence_teaser(answer: Mapping[str, Any]) -> dict[str, Any]:
@@ -646,10 +668,6 @@ def confidence_teaser(answer: Mapping[str, Any]) -> dict[str, Any]:
     titles = {f.get("key"): f.get("title") for f in answer.get("factors") or []}
     short, more = (gap.get("seconds") or 0) > 0 and bool(goal), max(0, len(actions) - 1)
     words = _short_words(str(gap.get("said") or ""))
-    line = None
-    if gap and goal:
-        line = (f"You're {words} off {goal}." if short else f"You're {words} inside {goal}." if (gap.get("seconds") or 0) < 0
-                else f"You're right on {goal}.")
     changes = f"{more} more change{'' if more == 1 else 's'} would help"
     hook = (f"{changes} close your gap." if short and more else f"See how to close your {words} gap." if short
             else "See what would make your next race faster.")
@@ -658,7 +676,7 @@ def confidence_teaser(answer: Mapping[str, Any]) -> dict[str, Any]:
     rows = [("actions", "What else would help", "The other changes worth making, in order." if more else None),
             ("pace", titles.get("pace"), "Your pace now, and the pace your goal takes."),
             ("endurance", titles.get("endurance"), "Your longest runs, and what's typical for your race.")]
-    return {"gap_line": line, "first_title": "What would help most",
+    return {"gap_line": _gap_line(answer), "first_title": "What would help most",
             "first": {"text": actions[0]["text"], "why": actions[0].get("why") or ""} if actions else None,
             "hook": hook, "locked": [{"key": k, "title": t, "hook": own.get(k) or h} for k, t, h in rows if t and h]}
 

@@ -1,14 +1,14 @@
-"""One made-up runner in each Daash Pro state, asked for by the web app and by the native app: the server must say the same to both.
+"""One made-up runner (tests/one_runner.py) in each Daash Pro state, asked for through the real routes, as the web app and as a
+native app: the server must say the same to both, and the same about the runner on every screen.
 
-Each state is asked for through the real routes. What has to hold:
 - goal confidence (whole, and as the card), Progress, the Coach allowance and the trial are the same to the letter;
 - the pro object is the same but for links, portal and plan, which only the web app gets: the native apps sell nothing;
-- tests/fixtures/pro_parity.json is what the server sends. Both apps' tests draw it (tests/app_pro_parity_test.js, which also
-  writes down the words it drew, and mobile/src/features/pro/parity.test.tsx, which has to draw the same words).
+- Today, Plan, Goal confidence, Progress and You all name the same race, day and target, and the same numbers;
+- tests/fixtures/pro_parity.json (what depends on the state) and one_runner_screens.json (every other screen, once for each
+  amount of history) are what the server sends. The web app's tests draw them: app_pro_parity_test.js, app_pro_pilot_test.js.
 
     .venv/bin/python tests/pro_parity_test.py           # check
-    .venv/bin/python tests/pro_parity_test.py --write   # bring the fixture up to date (then: WRITE=1 node tests/app_pro_parity_test.js)
-    .venv/bin/python tests/pro_parity_test.py --screens out.json   # every screen's answer, on today's date, for screenshots
+    .venv/bin/python tests/pro_parity_test.py --write   # bring the fixtures up to date (then: WRITE=1 node tests/app_pro_parity_test.js)
 """
 
 from __future__ import annotations
@@ -25,21 +25,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from tests import pro_test as base  # noqa: E402  (its environment, scripted model, demo Garmin and Stripe helpers)
 from garmin_mcp import clock, confidence_switch, hosted, store, support  # noqa: E402
 from starlette.testclient import TestClient  # noqa: E402
-from tests.confidence_personas import install  # noqa: E402
+from tests import one_runner  # noqa: E402
 
 check, WEB, NATIVE, DAY = base.check, base.WEB, base.NATIVE, 86400
 FIXTURE = Path(base.ROOT) / "tests" / "fixtures" / "pro_parity.json"
-SCREENS = sys.argv[sys.argv.index("--screens") + 1] if "--screens" in sys.argv else None
+SCREENS = FIXTURE.with_name("one_runner_screens.json")
 # What only the web app is told.
 WEB_ONLY = {"links", "portal", "plan"}
-NOW = int(datetime(2026, 12, 28, 9, tzinfo=timezone.utc).timestamp())
-LONG = "marathon-330"
-# state: (the runner's history, days into the trial or None, what else)
+NOW = int(datetime(2027, 1, 2, 9, tzinfo=timezone.utc).timestamp())
+# state: (how much of the runner there is to read, days into the trial or None, what else)
 STATES: dict[str, tuple[str, int | None, str | None]] = {
-    "free": (LONG, None, None), "trial-1": (LONG, 0, None), "trial-9": (LONG, 9, None), "trial-12": (LONG, 12, None),
-    "pro": (LONG, None, "pays"), "after-trial": (LONG, 14, None), "connection-stopped": (LONG, None, "broken"),
-    "no-goal": ("no-goal", None, None), "no-history": ("sparse", None, None), "short-history": ("official-two-weeks", None, "pays"),
-    "long-history": ("marathon-sub3", None, "pays")}
+    "free": ("steady", None, None), "trial-1": ("steady", 0, None), "trial-9": ("steady", 9, None), "trial-12": ("steady", 12, None),
+    "pro": ("steady", None, "pays"), "after-trial": ("steady", 14, None), "connection-stopped": ("stopped", None, "broken"),
+    "no-goal": ("no-goal", None, None), "no-history": ("new", None, None), "short-history": ("short", None, "pays"),
+    "long-history": ("long", None, "pays")}
 
 
 def pin() -> None:
@@ -79,18 +78,50 @@ def differs(a: object, b: object, at: str = ""):
         yield at, a, b
 
 
+def rows_of(value: object):
+    """Every object in an answer, however deep."""
+    if isinstance(value, dict):
+        yield value
+    for v in value.values() if isinstance(value, dict) else value if isinstance(value, list) else ():
+        yield from rows_of(v)
+
+
+def one_race(state: str, kind: str, screens: dict, confidence: dict, runner: one_runner.OneRunner) -> None:
+    """Every screen is about the same race, or about none."""
+    text = {k: json.dumps(v, ensure_ascii=False) for k, v in {**screens, "confidence": confidence}.items()}
+    raced = {k for k in ("today", "plan", "you", "progress", "confidence") if one_runner.RACE in text[k]}
+    if kind == "no-goal":
+        check(f"{state}: no screen names a race", not raced, raced)
+    else:
+        # With nothing to go on yet, Progress has no goal to draw.
+        check(f"{state}: every screen names the one race", raced >= {"today", "plan", "you", "confidence"} and ("progress" in raced or kind == "new"), raced)
+        row = next(r for s in screens["you"]["sections"] if s["id"] == "goal_race" for r in s["rows"])
+        check(f"{state}: with one day and one target", row["l"] == one_runner.RACE and one_runner.TARGET in row["sub"]
+              and (confidence.get("race") or {}).get("date") in (None, runner.race_day.isoformat()), (row, confidence.get("race")))
+    nxt, row = screens["today"]["next"], next((r for r in rows_of(screens["plan"]) if r.get("schedule_id") == screens["today"]["next"]["schedule_id"] and r.get("plan_km")), {})
+    mine = {x["l"]: x["v"] for x in nxt["stats"]}
+    check(f"{state}: Today and Plan give the next session the same distance and time", (not row and kind == "new") or (mine.get("Total"), mine.get("Time")) == (row.get("plan_km"), f"~{row.get('plan_min')}"), (mine, row))
+    check(f"{state}: a pace has its unit once", "/km /km" not in text["activities"])
+    if kind == "stopped":
+        check(f"{state}: nothing is from after the watch stopped", not screens["today"].get("readiness") and "today" not in screens["you"]["watch"]["synced"]
+              and not any(r["when"].startswith(("Thu 31", "Fri 1 Jan")) for r in screens["activities"]["runs"]), (screens["today"].get("readiness"), screens["you"]["watch"], screens["activities"]["runs"][:2]))
+    others = [n for n in ("London", "Half marathon under", "Spring Half") if any(n in t for t in text.values())]
+    check(f"{state}: and no other runner's", not others, others)
+
+
 def main() -> int:
-    if not SCREENS:
-        pin()
+    pin()
     today = clock.today()
     client = TestClient(hosted.build_app(), base_url="http://localhost")
     os.environ.update(DAASH_PRO="on", CHAT_DAILY_MESSAGE_CAP="30", DAASH_PRO_LINK_MONTHLY="https://buy.stripe.com/test_monthly")
     confidence_switch.on_for = lambda _p: True
     made: dict[str, dict] = {}
+    screens: dict[str, dict] = {}
     for state, (history, days, more) in STATES.items():
         os.environ["DAASH_PRO_TRIAL_DAYS"] = "0" if days is None else "14"
         token, pid, who = base.person(f"{state}@parity.example", "official")
-        install(history, pid, today)
+        runner = one_runner.at(history, today)
+        base.session_mod.build_client = lambda _r=runner, **_: _r
         ref = support.ref_for(pid)
 
         def get(path: str, headers: dict) -> dict:
@@ -110,6 +141,9 @@ def main() -> int:
         if more:
             store.save_pro_subscription(ref, plan="monthly", status="active", subscription=f"sub_{state}", customer="cus_x", price=None,
                                         current_period_end=int(time.time()) + 20 * DAY, updated_at=int(time.time()), now=int(time.time()))
+        if history != "new":  # they joined as they began running with Daash, not today
+            with store._connect() as conn:
+                conn.execute("UPDATE users SET created_at = ? WHERE user_token = ?", (NOW - (21 if history == "short" else 60) * DAY, token))
         if more == "broken":
             with store._connect() as conn:
                 conn.execute("INSERT INTO broken_connections (user_token, person, since, told_at) VALUES (?, ?, ?, ?)",
@@ -130,30 +164,38 @@ def main() -> int:
             a, b = no_links(web[name]), no_links(phone[name])
             check(f"{state}: {name} is the same", a == b, list(differs(a, b)))
         made[state] = no_links({**web, "pro": web["pro"]})
-        get("progress", WEB)  # the first ask only starts reading the runs' detail
-        time.sleep(0.5)
-        if SCREENS:
-            made[state] = {"web": {**web, **{p: get(p, WEB) for p in ("today", "plan", "you", "progress", "chat", "features")}},
-                           "native": {p: get(p, NATIVE) for p in ("pro", "v1/confidence", "v1/confidence?summary=1", "v1/today", "v1/plan", "v1/progress",
-                                                                  "v1/connections", "features", "chat", "v1/runs", "v1/runs?sport=all")}}
-        else:
-            a, b = get("progress", WEB), get("v1/progress", NATIVE)
-            a.pop("pro", None)      # the web's state beside each screen, checked above: native asks for its own
-            check(f"{state}: Progress is the same", a == b, list(differs(a, b)))
+        # The first asks only start reading the runs' detail and the older runs.
+        for _ in range(100):
+            if not get("progress", WEB)["plan"]["progress"].get("reading"):
+                break
+            time.sleep(0.1)
+        a, b = get("progress", WEB), get("v1/progress", NATIVE)
+        a.pop("pro", None)  # the state beside each web screen, checked above
+        check(f"{state}: Progress is the same", a == b, list(differs(a, b)))
+        drawn = {"progress": a, **{p: get(p, WEB) for p in ("today", "plan", "you", "activities")}, "chat": {k: get("chat", WEB).get(k) for k in ("starters", "intro")},
+                 "features": get("features", WEB)}
+        drawn["session"] = get(f"session/{drawn['today']['next']['date']}", WEB)
+        for answer in drawn.values():
+            answer.pop("pro", None)
+        drawn["progress"].pop("deeper", None)  # what Pro adds depends on the state: tests/fixtures/progress_deeper.json
+        one_race(state, history, drawn, web["confidence"], runner)
+        drawn = json.loads(json.dumps(no_links(drawn)).replace(f"{state}@parity.example", "sam@example.test"))
+        before = screens.setdefault(history, drawn)
+        check(f"{state}: the other screens are the runner's, whatever they pay", before == drawn, list(differs(before, drawn)))
     want = {"free": "free", "trial-1": "trial", "trial-9": "trial", "trial-12": "trial", "pro": "pro", "after-trial": "free", "connection-stopped": "pro",
             "no-goal": "free", "no-history": "free", "short-history": "pro", "long-history": "pro"}
-    if SCREENS:
-        Path(SCREENS).write_text(json.dumps(made, ensure_ascii=False))
-        return 1 if base.failures else 0
     check("each state is the one it is named for", {k: v["pro"]["status"] for k, v in made.items()} == want)
     kinds = {k: ((v["pro"].get("trial") or {}).get("card") or {}).get("kind") for k, v in made.items()}
     check("and has its own card", {k: v for k, v in kinds.items() if v} == {"trial-1": "started", "trial-12": "ending", "after-trial": "ended"}, kinds)
     check("its own history", [made[k]["confidence"]["state"] for k in ("no-goal", "no-history", "short-history", "long-history")]
           == ["no_goal", "insufficient", "ok", "ok"], [made[k]["confidence"]["state"] for k in made])
     text = json.dumps(made, ensure_ascii=False, indent=1, sort_keys=True) + "\n"
+    drawn = json.dumps(screens, ensure_ascii=False, sort_keys=True) + "\n"
     if "--write" in sys.argv:
         FIXTURE.write_text(text)
+        SCREENS.write_text(drawn)
     check("tests/fixtures/pro_parity.json is what the server sends (else run this with --write)", FIXTURE.exists() and FIXTURE.read_text() == text)
+    check("and so is one_runner_screens.json", SCREENS.exists() and SCREENS.read_text() == drawn)
     print(f"\n{len(base.failures)} check(s) failed" if base.failures else "\nall checks passed")
     return 1 if base.failures else 0
 
