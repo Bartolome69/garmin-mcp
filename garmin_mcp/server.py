@@ -6263,6 +6263,57 @@ async def _after_matching(matched: dict[str, Any] | None, result: dict[str, Any]
 PLAN_NEAR_DAYS = 14
 
 
+async def planned_before(today: date_cls, first: date_cls) -> dict[date_cls, dict[str, Any]]:
+    """What was planned in each week from `first` to where get_plan's answer begins (Jan 2).
+
+    get_plan's calendar starts three weeks back (training_plan.around), so a plan's earlier weeks were blank
+    in Progress with their sessions still on the calendar. By Monday: "km", the week's planned running (None
+    while a run's distance isn't known, never a short total), and "sessions", its long runs and races. The
+    calendar is the one the plan was just read from. A workout is asked for only when its size isn't kept
+    yet, and then it is kept (plan_history), so a past week is read from Garmin once.
+    """
+    until = training_plan.monday_of(today) - timedelta(weeks=training_plan.CALENDAR_WEEKS_BACK)
+    first = training_plan.monday_of(first)
+    if first >= until:
+        return {}
+    saved = await _recall()
+    items = plan_history.merge(
+        await _plan_calendar(today - PLAN_SCAN_BACK, today + PLAN_SCAN_AHEAD, **({"saved": True} if saved else {})),
+        await plan_history.rows(), today)
+    try:
+        matched = matching.context(official.current())
+    except Exception:  # noqa: BLE001 - as in the plan read: without the sessions taken off the watch
+        matched = None
+    if matched:
+        items = items + matching.off_watch_items(matched)
+    runs = [i for i in items if first.isoformat() <= str(i.get("date"))[:10] < until.isoformat()
+            and training_plan.category(i.get("sportTypeKey") or "running") == "run"
+            and not training_plan.is_optional(i.get("title") or i.get("workoutName"))]
+    memory = garmin_cache.SAVED_S if saved else PLAN_WORKOUT_MEMORY
+    wanted = _plan_lookups(_lookup_order([i for i in runs if i.get("plannedMetres") is None], today), memory)
+    details = await _together([
+        functools.partial(_read, ("workout", wid), memory, lambda c, w=wid: c.get_workout_by_id(w)) for wid in wanted])
+    read = {wid: d for wid, d in zip(wanted, details) if d and not isinstance(d, Exception)}
+    metres = {wid: training_plan.planned_metres(d) for wid, d in read.items()}
+    efforts = {wid: training_plan.workout_effort(d) for wid, d in read.items()}
+    if read:
+        await plan_history.take(items, today, metres=metres, efforts=efforts,
+                                seconds={wid: float(d.get("estimatedDurationInSecs") or 0) for wid, d in read.items()})
+    weeks: dict[date_cls, dict[str, Any]] = {}
+    for item in runs:
+        wid, title = item.get("workoutId"), item.get("title") or item.get("workoutName") or ""
+        size = item["plannedMetres"] if item.get("plannedMetres") is not None else metres.get(wid)
+        # Its name's distance until its workout is read, as the plan card draws it (_mark_unread).
+        km = size / 1000 if size is not None else training_plan.km_from_name(title)
+        day = date_cls.fromisoformat(item["date"][:10])
+        week = weeks.setdefault(training_plan.monday_of(day), {"km": 0.0, "sessions": []})
+        week["km"] = None if km is None or week["km"] is None else week["km"] + km
+        kind = training_plan.session_type(title, item.get("sportTypeKey"), item.get("plannedEffort") or efforts.get(wid))
+        if km and kind in ("long", "race"):
+            week["sessions"].append({"date": day, "type": kind, "km": km, "title": training_plan.strip_tag(title).strip()})
+    return weeks
+
+
 def _lookup_order(sessions: list[dict[str, Any]], today: date_cls) -> list[Any]:
     """The workouts to read for a plan's weekly distance, in order: the next
     two weeks, then every run whose name doesn't say how far it is, then the

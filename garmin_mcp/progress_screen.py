@@ -73,6 +73,7 @@ NO_LAPS = "progress_no_laps"    # the cache's note of one
 
 DRIFT_ROWS = 4
 PEAK_WITHIN_KM = 3
+RACE_RUN = 0.8              # a planned race of a past week was run if a run that day was this much of it
 RECAP_RUNS = 3
 RECAP_LATE_DAYS = 7         # history starting later than this into a month doesn't speak for the month
 SAME_MONTH = 0.03
@@ -255,6 +256,19 @@ def _races(plan: Any, today: date) -> dict[date, dict[str, Any]]:
     return out
 
 
+def _add_before(planned: dict[date, float], races: dict[date, dict[str, Any]], before: Mapping[date, Mapping[str, Any]],
+                runs: Sequence[Mapping[str, Any]]) -> None:
+    """The long runs and races of the plan's weeks before the ones get_plan answers with. A race counts once it was
+    run: a run about its length, within a day of it."""
+    for monday, week in before.items():
+        for s in week["sessions"]:
+            if s["type"] == "long":
+                planned[monday] = max(planned.get(monday, 0), s["km"])
+            elif (any(abs((r["day"] - s["date"]).days) <= 1 and r["km"] >= RACE_RUN * s["km"] for r in runs)
+                  and s["km"] > (races.get(monday, {}).get("km") or 0)):
+                races[monday] = {"title": s["title"] or None, "km": round(s["km"], 1), "ahead": False}
+
+
 def _peak(weeks: Sequence[Mapping[str, Any]], frame: Any, current: int, planned_weeks: set[date]) -> dict[str, Any] | None:
     """The plan's longest long runs and the weeks they fall in; None unless every week still to come is written."""
     last = (frame.race_week or frame.total + 1) - 1
@@ -276,13 +290,15 @@ def _peak(weeks: Sequence[Mapping[str, Any]], frame: Any, current: int, planned_
     return {"low": min(kms), "high": max(kms), "from": first, "to": end}
 
 
-def long_runs(runs: Sequence[Mapping[str, Any]], facts: Mapping[str, Mapping[str, Any]], plan: Any, today: date) -> dict[str, Any] | None:
+def long_runs(runs: Sequence[Mapping[str, Any]], facts: Mapping[str, Mapping[str, Any]], plan: Any, today: date,
+              before: Mapping[date, Mapping[str, Any]] | None = None) -> dict[str, Any] | None:
     """Each week's longest run, against the plan's long run in the weeks that have one."""
     longest: dict[date, float] = {}
     for r in runs:
         longest[r["week"]] = max(longest.get(r["week"], 0), r["km"])
     this = native._monday(today)
     planned, races = _planned_long(plan), _races(plan, today)
+    _add_before(planned, races, before or {}, runs)
     frame = getattr(plan, "frame", None)
     current = frame.current(today) if frame else 0
     weeks: list[dict[str, Any]] = []
@@ -442,7 +458,8 @@ def _section(name: str, make: Callable[[], Any]) -> Any:
         return None
 
 
-def sections(activities: Sequence[Mapping[str, Any]], plan: Any, today: date, owner: str | None = None) -> dict[str, Any]:
+def sections(activities: Sequence[Mapping[str, Any]], plan: Any, today: date, owner: str | None = None,
+             before: Mapping[date, Mapping[str, Any]] | None = None) -> dict[str, Any]:
     """The ProgressExtras: each section from the runs, or left out. Reads the lap cache, so call it on a thread. For an
     owner, whose laps are kept, it also starts reading the laps that are missing."""
     every = [r for r in (_section("run", functools.partial(_run, a, today)) for a in activities) if r]
@@ -455,7 +472,7 @@ def sections(activities: Sequence[Mapping[str, Any]], plan: Any, today: date, ow
     fitness = {k: v for k, v in {
         "easy": _section("easy", lambda: easy(recent, today)),
         "quality": _section("quality", lambda: quality(recent, facts)),
-        "long": _section("long", lambda: long_runs(recent, facts, plan, today)),
+        "long": _section("long", lambda: long_runs(recent, facts, plan, today, before)),
     }.items() if v}
     out = {k: v for k, v in {
         "fitness": fitness,
@@ -487,9 +504,33 @@ async def _activities(since: date, today: date) -> list[dict[str, Any]]:
     return await native._activities(since, today)
 
 
-async def _plan_part(today: date, coach: bool) -> tuple[Any, dict[str, Any]]:
+async def _before(plan: Any, today: date) -> dict[date, dict[str, Any]]:
+    """What was planned in the plan's weeks before the ones get_plan answers with. Blank weeks, never a failed screen."""
+    # A ride plan's weeks are its rides and a triathlon's are time: no planned running to fill in.
+    if not plan.frame or (getattr(plan, "garmin", None) or {}).get("measure") in ("time", "ride_km"):
+        return {}
+    try:
+        return await server_mod.planned_before(today, plan.frame.start)
+    except Exception as exc:  # noqa: BLE001 - the weeks stay as they were drawn before
+        log.warning("progress: the plan's earlier weeks weren't read (%s)", type(exc).__name__)
+        return {}
+
+
+def _fill_weeks(view: dict[str, Any], before: Mapping[date, Mapping[str, Any]]) -> dict[str, Any]:
+    """The plan answer with its earlier weeks' planned km, where it has none. Its peak and phases are as they were."""
+    summary = view.get("plan")
+    if not before or not summary or not summary.get("calendar"):
+        return view
+    def km(week: Mapping[str, Any]) -> Any:
+        found = (before.get(date.fromisoformat(week["start"])) or {}).get("km")
+        return week["km"] if week.get("km") is not None or found is None else round(found)
+    return {**view, "plan": {**summary, "calendar": [{**w, "km": km(w)} for w in summary["calendar"]]}}
+
+
+async def _plan_part(today: date, coach: bool) -> tuple[Any, dict[str, Any], dict[date, dict[str, Any]]]:
     plan = await native._plan(today)
-    return plan, await native.plan_payload(today, coach, plan)
+    view, before = await asyncio.gather(native.plan_payload(today, coach, plan), _before(plan, today))
+    return plan, _fill_weeks(view, before), before
 
 
 async def payload(today: date, coach: bool = False) -> dict[str, Any]:
@@ -506,11 +547,11 @@ async def payload(today: date, coach: bool = False) -> dict[str, Any]:
             if len(failed) == 2:
                 raise       # nothing to show: the app's own error, with its retry
             log.info("progress: one read failed (%s)", type(exc).__name__)
-    plan, plan_view = (None, None) if isinstance(planned, BaseException) else planned
+    plan, plan_view, before = (None, None, {}) if isinstance(planned, BaseException) else planned
     listed = [] if isinstance(activities, BaseException) else activities
     runs = [a for a in listed if _section("run", functools.partial(_run, a, today))]
     owner = server_mod.session_mod.current_session().owner if server_mod._saves() else None
-    extras = await asyncio.to_thread(sections, runs, plan, today, owner)
+    extras = await asyncio.to_thread(sections, runs, plan, today, owner, before)
     if isinstance(activities, BaseException):
         extras.pop("coming", None)      # runs that couldn't be read aren't runs still to be run
     first = (today - timedelta(weeks=WEEKS)).isoformat()
