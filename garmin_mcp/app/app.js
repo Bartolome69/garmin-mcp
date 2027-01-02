@@ -382,11 +382,12 @@ const CACHE_PREFIX = "daash.c.";
 const CACHE_MAX = 40;
 const cache = {
   mem: new Map(),
+  // A kept copy from an earlier visit has no trial card: only the server knows if it was closed since, here or elsewhere.
   get(path) {
     if (this.mem.has(path)) return this.mem.get(path);
     const raw = store.get(CACHE_PREFIX + path);
     if (!raw) return null;
-    try { const hit = JSON.parse(raw); this.mem.set(path, hit); return hit; } catch { return null; }
+    try { const hit = JSON.parse(raw); if (hit && hit.pro && hit.pro.trial) hit.pro.trial.card = null; this.mem.set(path, hit); return hit; } catch { return null; }
   },
   put(path, value) {
     this.mem.set(path, value);
@@ -6590,7 +6591,6 @@ function wireTeaser() {
 // gone are the server's (pro._trial_card). Above the session, and until it's put right, for a subscriber whose watch
 // connection has stopped for two days: what happened, and the way to reconnect.
 const proCardSeen = new Set(), proCardClosed = new Set();
-const PRO_STARTED = "daash.pro-started";   // when the first card was first seen here: the copy of Today kept for a quick start still has it
 function proNotice(from) {
   const p = PRO;
   if (p && p.broken) return `<section class="card amber pad stack" id="pro-broken" role="status"><div class="stack-tight"><span class="strong">Your watch has stopped connecting</span>
@@ -6602,7 +6602,6 @@ const proTellCard = (card, action) => api("pro/trial", { method: "POST", body: J
 function proTrialCard(place) {
   const p = PRO, c = p && p.trial && p.trial.card;
   if (!c || c.place !== place) return "";
-  if (c.kind === "started" && !p.preview && Date.now() - (Number(store.get(PRO_STARTED)) || Date.now()) > 30 * 60000) return "";
   // Closed here, and the server didn't hear it: tell it again rather than show it again.
   if (proCardClosed.has(c.kind)) { if (!p.preview) { proTellCard(c.kind, "closed"); return ""; } proCardClosed.delete(c.kind); }
   const has = c.has.length ? `<ul class="pro-benefits">${c.has.map((b) => `<li>${svg('<path d="M20 6 9 17l-5-5"/>', 16)}<span>${esc(b)}</span></li>`).join("")}</ul>` : "";
@@ -6630,7 +6629,6 @@ function proNoticeWire() {
   whenSeen(box, () => {
     if (proCardSeen.has(kind)) return;
     proCardSeen.add(kind);
-    if (kind === "started" && !store.get(PRO_STARTED)) store.set(PRO_STARTED, String(Date.now()));
     tell("seen");
     if (kind === "ended") track("pro_paywall_viewed", { feature: "today" });
   });
