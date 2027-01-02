@@ -40,6 +40,8 @@ async function one(browser, port, name, width, size) {
   }, { root, z: size });
   const want = c.deeper.sections.map((s) => s.key).join();
   const bad = [...errors, ...got.out.map((w) => `off the screen: ${w}`), ...(got.sections.join() === want ? [] : [`sections ${got.sections} not ${want}`])];
+  // The preview's own tab bar and banner float over the title.
+  await page.evaluate(() => { for (const el of document.querySelectorAll('[role="tablist"][aria-label="Main"]')) el.style.display = 'none'; });
   await page.setViewportSize({ width, height: Math.min(9000, got.height + 60) });
   if (size === 1) await page.screenshot({ path: path.join(SHOTS, `native-${name.replace(', ', '-').replaceAll(' ', '-')}.png`) });
   await page.close();
