@@ -14,7 +14,7 @@ RUN pip install --no-cache-dir --only-binary :all: -r requirements-hosted.txt
 COPY scripts/fetch_country_db.py ./scripts/
 RUN mkdir -p /app/geo && python scripts/fetch_country_db.py /app/geo/dbip-country-lite.mmdb
 
-# Litestream copies every change to the database, within seconds, to storage
+# Litestream copies every change to the database, every 10 seconds, to storage
 # off Fly (docs/RECOVERY.md). It runs only when LITESTREAM_BUCKET is set; the
 # archive is pinned to the checksum of v0.3.13 as GitHub serves it.
 ARG LITESTREAM_VERSION=v0.3.13

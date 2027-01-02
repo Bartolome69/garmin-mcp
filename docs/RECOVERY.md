@@ -15,7 +15,7 @@ No secret values belong in this file. The repository is public.
 |---|---|---|
 | Fly's daily volume snapshots, kept 30 days | Volume lost or damaged; a bad day | Up to a day |
 | A snapshot taken by every deploy, just before it | A deploy that damages data | Minutes |
-| Litestream, copying every change off Fly (once set up, below) | Volume, machine or Fly account lost | Seconds |
+| Litestream, copying every change off Fly (once set up, below) | Volume, machine or Fly account lost | Up to about 10 seconds |
 | The server refuses to start with the wrong key | A mistyped or replaced `GARMIN_MCP_SECRET` | Nothing: it stops instead |
 | Ending an official link takes two calls | An accidental `garmin_official` disconnect | Nothing without the second call |
 
