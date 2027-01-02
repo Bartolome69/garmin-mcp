@@ -329,6 +329,17 @@ const closeSheet = async (page) => { await page.click(".sheet [data-close]"); aw
       await c.end("You, cancelled, monthly alone");
     }
 
+    // Stripe takes the payments, so deleting the account doesn't end a subscription: the sheet says so while one is running.
+    for (const [name, pro, warned] of [["paying", paid(), true], ["payment failed", paid({ state: "past_due" }), true],
+      ["cancelled", paid({ state: "cancelled" }), false], ["free", free(), false]]) {
+      const o = await open(browser, "#/you/settings", { pro });
+      await o.page.click('[data-you="delete"]'); await o.page.waitForSelector("#delete-word");
+      const note = await o.page.$("#delete-pro");
+      check(`Delete account, ${name}: ${warned ? "says to cancel Pro first, with the way to" : "nothing about Pro"}`, warned
+        ? note && (await note.textContent()).includes("Cancel Daash Pro first.") && (await note.$("[data-pro-manage]")) !== null : !note);
+      await o.end(`Delete account, ${name}`);
+    }
+
     if (SHOTS) {
       fs.mkdirSync(SHOTS, { recursive: true });
       for (const dark of [true, false]) {

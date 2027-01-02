@@ -156,7 +156,7 @@ _APP_GUIDE = (
     "coming. Asked whether Daash has an app, say yes, give that address and how to add it to the home "
     "screen; get_connection_status answers with a link that opens it signed in. When an answer carries a "
     "link into the app (app.url, app_url), give that one, not daash.run."
-    " Daash is free. Asked how to support, pay for or back it, call get_connection_status and give the "
+    " Daash is free in chat. Asked how to support, pay for or back it, call get_connection_status and give the "
     "two links in support_daash. When an answer carries support.say, do what support.note says."
 )
 _PLAN_GUIDE = (

@@ -51,7 +51,7 @@ async function listening(url) {
     // Stripe is never opened from a test.
     await ctx.route("https://buy.stripe.com/**", (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<title>stripe</title>" }));
     // The server decides whether the card shows (tests/support_test.py); here it says yes once, with the real options.
-    const options = (placement) => ({ line: "Daash is free and independently built.", placement, options: [
+    const options = (placement) => ({ line: "Daash is independently built.", placement, options: [
       { type: "beer", label: "🍺 Buy Daash a beer · £6", url: `https://buy.stripe.com/9B628k5Unb900J46UV24000?utm_source=app&utm_medium=${placement}` },
       { type: "monthly", label: "Back Daash · £4/month, cancel any time", url: `https://buy.stripe.com/00wdR21E74KC63o0wx24002?utm_source=app&utm_medium=${placement}` }] });
     await page.route("**/app/api/support", (r) => {
@@ -74,7 +74,7 @@ async function listening(url) {
     check("an ordinary open shows no card", (await page.$("#back-card")) === null && !asked.includes("claim"), JSON.stringify(asked));
     const row = page.locator('[data-you="back"]');
     check("You has a Back Daash 🍺 row, with the line under it",
-      /Back Daash 🍺/.test(await row.textContent()) && /Daash is free and independently built\./.test(await row.textContent()));
+      /Back Daash 🍺/.test(await row.textContent()) && /Daash is independently built\./.test(await row.textContent()));
     // Dec 23: You is short, in this order, and the longer parts are pages of their own.
     const wordsOf = () => page.$$eval("#screen [data-row]", (xs) => [...new Set(xs.map((x) => x.dataset.row))]);
     const known = () => page.$$eval("#screen .you-row", (xs) => xs.every((x) => !(x.matches("a, button") || x.querySelector("a, button")) || (x.closest("[data-row]") && x.closest("[data-row]").dataset.row !== "other")));
@@ -123,7 +123,7 @@ async function listening(url) {
     check("its links are the Stripe links with utm_source=app, utm_medium=you and the opaque client_reference_id",
       youLink("https://buy.stripe.com/9B628k5Unb900J46UV24000").test(sheet[0].href)
       && youLink("https://buy.stripe.com/00wdR21E74KC63o0wx24002").test(sheet[1].href), JSON.stringify(sheet.map((o) => o.href)));
-    check("and the line", /Daash is free and independently built\./.test(await page.textContent("#sheet")));
+    check("and the line", /Daash is independently built\./.test(await page.textContent("#sheet")));
     check("nothing scrolls sideways with the sheet open", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     const [popup] = await Promise.all([ctx.waitForEvent("page"), page.click('#sheet [data-back="monthly"]')]);
     await popup.close();
@@ -147,7 +147,7 @@ async function listening(url) {
     const card = await page.$$eval("#back-card [data-back]", (xs) => xs.map((x) => ({ type: x.dataset.back, href: x.href })));
     check("after a send, a card with both options appears, its links marked watch_send",
       card.length === 2 && card.every((o) => /utm_source=app&utm_medium=watch_send$/.test(o.href)), JSON.stringify(card));
-    check("the card says the line", /Daash is free and independently built\./.test(await page.textContent("#back-card")));
+    check("the card says the line", /Daash is independently built\./.test(await page.textContent("#back-card")));
     const cardBox = await page.locator("#back-card").boundingBox();
     check("it sits inside the screen, above the tab bar", cardBox.x >= 0 && cardBox.x + cardBox.width <= 390 && cardBox.y + cardBox.height <= 844 - 56, JSON.stringify(cardBox));
     const x = page.locator("#back-card [data-back-close]");

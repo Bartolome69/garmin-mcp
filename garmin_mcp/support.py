@@ -1,6 +1,6 @@
 """Backing Daash (Dec 7): a beer or a few pounds a month, asked only right after a win.
 
-Daash is free and built by one person. Someone it is helping can back it, and
+Daash is free in chat and built by one person. Someone it is helping can back it, and
 is told so at the two moments it has just done something for them: a workout
 reached their watch, or a race went well. Never to a new account, never more
 than once in 30 days across the chat and the app together, never beside an
@@ -45,8 +45,8 @@ PLACEMENTS = ("watch_send", "race_result", "about", "you")
 MIN_ACCOUNT_AGE = 7 * 86400
 EVERY = 30 * 86400
 
-APP_LINE = "Daash is free and independently built."
-CHAT_LINE = ("Daash is free and independently built. If it's helping your training, you can back it "
+APP_LINE = "Daash is independently built."
+CHAT_LINE = ("Daash is independently built. If it's helping your training, you can back it "
              "with a beer or £4 a month: {beer} (one-off, £6) or {monthly} (£4 a month, cancel any time).")
 # What the assistant is asked to do with it. The line is the whole ask.
 CHAT_NOTE = ("After your answer, add the `say` line once, word for word, links included, as its own last "
@@ -54,7 +54,7 @@ CHAT_NOTE = ("After your answer, add the `say` line once, word for word, links i
              "Leave it out altogether if this chat is about an injury, pain, illness or any other health "
              "matter, or if something just went wrong.")
 ABOUT_NOTE = ("Only when the user asks how to support, pay for, donate to or back Daash: give both links. "
-              "Daash is free; backing it is optional. Never bring it up otherwise.")
+              "Daash is free in chat; backing it is optional. Never bring it up otherwise.")
 
 # Words that make an answer about someone's body, not their training. Kept broad:
 # a missed ask costs nothing, an ask beside an injury costs trust.
@@ -141,7 +141,7 @@ def chat_prompt(placement: str, ref: str | None = None) -> dict[str, str]:
 
 def about(ref: str | None = None) -> dict[str, str]:
     """For the answer about Daash itself, so "how do I support Daash?" always has the links."""
-    return {"what": "Daash is free and independently built. Backing it is optional.",
+    return {"what": "Daash is independently built and free in ChatGPT and Claude. Backing it is optional.",
             "beer": counted_link("beer", "about", ref), "beer_label": "Buy Daash a beer, £6 one-off",
             "monthly": counted_link("monthly", "about", ref), "monthly_label": "Back Daash, £4 a month, cancel any time",
             "note": ABOUT_NOTE}

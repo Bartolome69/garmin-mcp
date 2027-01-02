@@ -4157,12 +4157,16 @@ function timesSheet(d) {
   });
 }
 
+// Stripe takes the payments, so deleting the account doesn't end a subscription: said before it's too late to manage it here.
+const proDeleting = (p) => p && p.status === "pro" && !["cancelled", "ended"].includes(p.state)
+  ? `<div class="card amber pad stack" id="delete-pro" role="status"><span><b>Cancel Daash Pro first.</b> Deleting your account doesn't stop the payments.</span>${PRO_MANAGE(p, "Manage subscription")}</div>` : "";
+
 // Deleting the account can't be undone, so it takes typing the word, not a tap:
 // the button stays off until "delete" is typed, and the server checks the word too.
 function deleteSheet() {
   sheet(`<div class="stack-tight"><span class="strong" id="sheet-title">Delete your Daash account?</span>
       <span class="meta" style="line-height:1.5">This disconnects ${esc(SRC())} and deletes your stored session, what Daash keeps for you and your place in your crew. Claude and ChatGPT lose access too. Your ${esc(SRC())} account and the workouts on your ${onGarmin() ? "watch" : "device"} stay as they are. It can't be undone.</span></div>
-    <label class="field-label" for="delete-word">Type <b>delete</b> to confirm</label>
+    ${proDeleting(PRO)}<label class="field-label" for="delete-word">Type <b>delete</b> to confirm</label>
     <input id="delete-word" class="field" autocomplete="off" autocapitalize="off" spellcheck="false">
     <div class="pills"><button class="pill" data-close>Cancel</button><button class="pill red" id="delete-go" disabled>Delete account</button></div>`, (holder, close) => {
     const word = $("delete-word"), go = $("delete-go");
