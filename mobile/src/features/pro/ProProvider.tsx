@@ -17,14 +17,20 @@ type ProState = {
   refresh: () => Promise<void>;
   /** A trial card came into view, or was closed: told to the server once each, and a closed one goes. */
   card: (kind: TrialCard['kind'], action: CardAction) => void;
+  /** Today's small card about Pro was closed: gone for a week, on every device. */
+  hideTeaser: () => void;
   /** Sign out: nothing of this runner's is left for the next one. */
   reset: () => void;
 };
-const ProContext = createContext<ProState>({ pro: null, refresh: async () => {}, card: () => {}, reset: () => {} });
+const ProContext = createContext<ProState>({ pro: null, refresh: async () => {}, card: () => {}, hideTeaser: () => {}, reset: () => {} });
 
-export function ProProvider({ children, store, fetcher, tell, initial = null }: {
+/** A kept answer has no trial card: only the server knows whether it was closed since, here or on another device. */
+const noCard = (p: Pro | null): Pro | null => (p?.trial?.card ? { ...p, trial: { ...p.trial, card: null } } : p);
+
+export function ProProvider({ children, store, fetcher, tell, tellTeaser, initial = null }: {
   children: ReactNode; store?: ProStore; fetcher?: ProFetcher; initial?: Pro | null;
   tell?: (kind: TrialCard['kind'], action: CardAction) => Promise<unknown>;
+  tellTeaser?: () => Promise<unknown>;
 }) {
   const [pro, setPro] = useState<Pro | null>(initial);
   const busy = useRef(false);
@@ -41,7 +47,10 @@ export function ProProvider({ children, store, fetcher, tell, initial = null }: 
       if (raw != null && mine === turn.current) {
         // A card closed a moment ago stays closed, whatever an answer on its way still says.
         const next = parsePro(raw);
-        setPro(next?.trial?.card && told.current.has(`${next.trial.card.kind}:closed`) ? { ...next, trial: { ...next.trial, card: null } } : next);
+        const shut = next?.trial?.card && told.current.has(`${next.trial.card.kind}:closed`) ? next.trial.card.kind : null;
+        // The server may not have heard, so it is told again.
+        if (shut) tell?.(shut, 'closed').catch(() => {});
+        setPro(shut ? noCard(next) : next);
         await store?.save(raw);
       }
     } catch {
@@ -49,12 +58,12 @@ export function ProProvider({ children, store, fetcher, tell, initial = null }: 
     } finally {
       busy.current = false;
     }
-  }, [fetcher, store]);
+  }, [fetcher, store, tell]);
 
   useEffect(() => {
     let live = true;
     let fresh = false;
-    store?.load().then((raw) => { if (live && !fresh && raw != null) setPro(parsePro(raw)); }).catch(() => {});
+    store?.load().then((raw) => { if (live && !fresh && raw != null) setPro(noCard(parsePro(raw))); }).catch(() => {});
     void refresh().then(() => { fresh = true; });
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') void refresh(); });
     const auth = onAuthChange((signedIn) => { if (signedIn) void refresh(); });
@@ -62,14 +71,18 @@ export function ProProvider({ children, store, fetcher, tell, initial = null }: 
   }, [store, refresh]);
 
   const card = useCallback((kind: TrialCard['kind'], action: CardAction) => {
-    if (action === 'closed') setPro((p) => (p?.trial ? { ...p, trial: { ...p.trial, card: null } } : p));
+    if (action === 'closed') setPro(noCard);
     if (told.current.has(`${kind}:${action}`)) return;
     told.current.add(`${kind}:${action}`);
     tell?.(kind, action).catch(() => {});
   }, [tell]);
+  const hideTeaser = useCallback(() => {
+    setPro((p) => (p ? { ...p, teaser: false } : p));
+    tellTeaser?.().catch(() => {});
+  }, [tellTeaser]);
   const reset = useCallback(() => { turn.current += 1; told.current.clear(); setPro(null); }, []);
 
-  const value = useMemo(() => ({ pro, refresh, card, reset }), [pro, refresh, card, reset]);
+  const value = useMemo(() => ({ pro, refresh, card, hideTeaser, reset }), [pro, refresh, card, hideTeaser, reset]);
   return <ProContext.Provider value={value}>{children}</ProContext.Provider>;
 }
 

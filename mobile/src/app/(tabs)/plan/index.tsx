@@ -12,9 +12,11 @@ import { changeLinkLabel } from '../../../features/plan/removePlan';
 import { usePlan } from '../../../features/plan/PlanProvider';
 import type { PlanTab } from '../../../features/plan/PlanTabs';
 import { PlanView } from '../../../features/plan/PlanView';
+import { ConfidenceCard, useConfidenceCard } from '../../../features/progress/ConfidenceCard';
 import { TodayEmpty } from '../../../features/today/TodayView';
 import { useFlags } from '../../../flags/FlagsProvider';
 import { FailureBanner } from '../../../ui/StateViews';
+import { TextLink } from '../../../ui/TextLink';
 
 function useNow(everyMs = 60000) {
   const [now, setNow] = useState(Date.now());
@@ -33,6 +35,8 @@ export default function PlanScreen() {
   const [tab, setTab] = useState<PlanTab>('Week');
   const [shown, setShown] = useState<string | null>(null);
   const vm = plan.shown;
+  const score = useConfidenceCard(focused);
+  const openScore = () => router.push('/progress/confidence');
   // Opened on a week (the plan builder's "See the first week"): shown once, then the arrows have it.
   const { week } = useLocalSearchParams<{ week?: string }>();
   useEffect(() => {
@@ -63,6 +67,7 @@ export default function PlanScreen() {
       fresh={fresh}
       width={width}
       coach={flags.coach_enabled}
+      confidence={score ? <ConfidenceCard answer={score} onOpen={openScore} /> : <TextLink testID="plan-confidence" label="Goal confidence" onPress={openScore} />}
       actions={{
         // A recorded run opens by its activity id (features/plan/open.ts), never the session's own id.
         open: (s) => { const to = openTarget(s); if (to) router.push(to); },

@@ -7,7 +7,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { track } from '../../../analytics/analytics';
 import { getJson } from '../../../api/client';
 import { sampleData } from '../../../data/sample';
-import { sampleConfidence, type ConfidenceAnswer } from '../../../features/progress/confidence';
+import { shownSample } from '../../../features/pro/pro';
+import type { ConfidenceAnswer } from '../../../features/progress/confidence';
 import { Alert, Share } from 'react-native';
 
 import { kv } from '../../../db/kv';
@@ -47,12 +48,12 @@ export default function ProgressScreen() {
   } : undefined, [db, key]);
   const r = useResource(source, store, undefined, { key, foreground: true });
   const vm = useMemo(() => (r.data ? buildProgress({ plan: r.data.plan, runs: r.data.runs, missing: r.data.missing, today: localToday() }) : null), [r.data]);
-  const [confidence, setConfidence] = useState<ConfidenceAnswer | null>(() => (sampleData() ? sampleConfidence() : null));
+  const [confidence, setConfidence] = useState<ConfidenceAnswer | null>(() => (sampleData() ? shownSample() : null));
   const [asked, setAsked] = useState(sampleData());
   useEffect(() => {
     let live = true;
     const load = sampleData()
-      ? Promise.resolve(sampleConfidence())
+      ? Promise.resolve(shownSample())
       // The header says this is for the summary here, not the confidence screen being opened.
       : getJson<ConfidenceAnswer>('/app/api/v1/confidence', { headers: { 'X-Daash-Ahead': '1' } });
     load.then((answer) => { if (live) setConfidence(answer); }).catch(() => { if (live) setConfidence(null); }).finally(() => { if (live) setAsked(true); });

@@ -21,6 +21,9 @@
     "danger": "#FF6B66",
     "dangerFill": "#D93A35",
     "onDanger": "#FFFFFF",
+    "statusOnTrack": "#8CC08F",
+    "statusBuilding": "#FFC21A",
+    "statusBehind": "#E8A15F",
     "pro": "#DCC29A"
   },
   "sessionType": {

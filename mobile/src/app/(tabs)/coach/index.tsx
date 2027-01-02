@@ -145,6 +145,7 @@ export default function CoachScreen() {
           followup: (f) => { coach.send(f.text, { starter: true, followup: f.kind, context: null }); },
           saveFeel: (id, level, note) => coach.saveFeel(id, level, note),
           stop: () => { coach.stop(); },
+          seePro: () => router.push('/you'),
           retry: (replyId) => {
             const i = coach.messages.findIndex((m) => m.id === replyId);
             const q = [...coach.messages.slice(0, i)].reverse().find((m) => m.role === 'user');

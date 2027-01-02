@@ -11,8 +11,8 @@ import { useFlags } from '../../../flags/FlagsProvider';
 import { goalQuestion } from '../../../features/connections/model';
 import { ConfidenceView } from '../../../features/progress/ConfidenceView';
 import { ConfidenceViewV1 } from '../../../features/progress/ConfidenceViewV1';
-import { sampleConfidence, type ConfidenceAnswer, type ConfidenceFeel } from '../../../features/progress/confidence';
-import { lockedSample, samplePro } from '../../../features/pro/pro';
+import type { ConfidenceAnswer, ConfidenceFeel } from '../../../features/progress/confidence';
+import { shownSample } from '../../../features/pro/pro';
 import { TodayEmpty } from '../../../features/today/TodayView';
 import { FailureBanner } from '../../../ui/StateViews';
 
@@ -22,7 +22,7 @@ export default function ConfidenceScreen() {
   const { flags } = useFlags();
   const key = 'confidence';
   const source = useMemo(() => async () => {
-    if (sampleData()) return samplePro()?.status === 'free' ? lockedSample(sampleConfidence()) : sampleConfidence();
+    if (sampleData()) return shownSample();
     return getJson<ConfidenceAnswer>('/app/api/v1/confidence');
   }, []);
   const store = useMemo<ResourceStore<ConfidenceAnswer> | undefined>(() => db ? {

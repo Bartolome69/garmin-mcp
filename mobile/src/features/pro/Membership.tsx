@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { SectionLabel } from '../../ui/SectionLabel';
 import { Text } from '../../ui/Text';
 import { Benefits, ProCard, ProMark, ProTable, WithMark } from './ProParts';
-import { hasFullConfidence, type Pro } from './pro';
+import { proAdds, type Pro } from './pro';
 
 function words(p: Pro): { title: string; sub: string | null } {
   if (p.status === 'free') return { title: 'You’re on Free', sub: p.left == null ? null : `${p.left} of ${p.free} free Coach messages left today` };
@@ -26,7 +26,7 @@ export function Membership({ pro }: { pro: Pro | null }) {
           {sub ? <Text variant="t12" tone="text2" numeric>{sub}</Text> : null}
         </View>
         {pro.status === 'pro'
-          ? <Benefits items={['Coach, up to 30 messages a day', ...(hasFullConfidence(pro) ? ['Goal confidence in full: why, and what to change'] : [])]} />
+          ? <Benefits items={proAdds(pro)} />
           : <ProTable pro={pro} />}
       </ProCard>
     </View>
