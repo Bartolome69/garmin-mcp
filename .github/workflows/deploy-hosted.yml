@@ -226,6 +226,7 @@ jobs:
           # Dec 21: Daash Pro on the in-app Coach (switches, the taste, the gate, Pro's webhook, deletion).
           python tests/pro_test.py
           python tests/pro_pilot_test.py
+          python tests/pro_trial_test.py
           # Dec 30: PostHog's flags decided in this process, and who wins between a Fly secret and a flag.
           python tests/flags_test.py
 

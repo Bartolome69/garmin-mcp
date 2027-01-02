@@ -8,6 +8,7 @@ copied here by hand so neither app.css nor the generator can drift from it.
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -85,6 +86,20 @@ except build_tokens.TokenError as exc:
     check("a dark colour with no light value is caught", "only-dark" in str(exc), str(exc))
 
 
+# Pro's gold (Jan 2) is its own colour: no other token has it, and app.css only uses it where the class says Pro.
+for name, sheet in (("dark", css.split(":root {", 1)[1].split("}", 1)[0]), ("light", css.split(':root[data-theme="light"]', 1)[1].split("}", 1)[0])):
+    gold = re.search(r"--pro: (#[0-9A-F]{6});", sheet)
+    check(f"Pro has a colour of its own, {name}", bool(gold) and sheet.count(gold.group(1)) == 1)
+stray = [line.strip()[:80] for line in css.splitlines() if "var(--pro)" in line and ".pro-" not in line.split("{")[0]]
+check("and nothing else is drawn in it", not stray, str(stray))
+
+check("app.css has the colours both apps share, in both modes", not build_tokens.shared_wrong(css), str(build_tokens.shared_wrong(css)))
+check("and one changed in app.css alone is caught", len(build_tokens.shared_wrong(css.replace("--status-building: #FFC21A", "--status-building: #E8C35F"))) == 1)
+SHARED = build_tokens.shared()
+bands = {c: re.findall(rf"^\.conf[^{{]*\.{c}[^{{]*{{ (?:color|background): var\(--([a-z-]+)\)", css, re.M) for c in ("on_track", "building", "behind")}
+check("a readiness status is drawn in its own colour everywhere", all(v and set(v) == {"status-" + c.replace("_", "-")} for c, v in bands.items()), str(bands))
+
+
 def contrast(a: str, b: str) -> float:
     def lum(h: str) -> float:
         rgb = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
@@ -98,6 +113,22 @@ text_tokens = ["text", "text2", "muted", "brandText", "success", "warning", "cEa
 low = {f"{m}:{t}/{bg}": round(contrast(s[t], s[bg]), 2) for m, s in (("dark", dark), ("light", light))
        for t in text_tokens for bg in ("bg", "surface") if contrast(s[t], s[bg]) < 4.5}
 check("every text colour reads at 4.5:1 on bg and surface in both modes", not low, str(low))
+low = {f"{m}:{n}": round(contrast(t[m], s[bg]), 2) for n, t in SHARED.items() for m, s in (("dark", dark), ("light", light))
+       for bg in ("bg", "surface") if contrast(t[m], s[bg]) < 4.5}
+check("so does every shared one", not low, str(low))
+
+
+def apart(a: str, b: str) -> float:
+    """How far apart two colours look: the distance in OKLab, times 100. Pro's gold and the amber it replaced were 6.7."""
+    def lab(h: str) -> tuple[float, float, float]:
+        r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+        x, y, z = (v ** (1 / 3) for v in (0.41222 * r + 0.53633 * g + 0.05145 * b, 0.2119 * r + 0.6807 * g + 0.1074 * b, 0.0883 * r + 0.28172 * g + 0.62998 * b))
+        return 0.21045 * x + 0.79362 * y - 0.00407 * z, 1.978 * x - 2.42859 * y + 0.45059 * z, 0.0259 * x + 0.78277 * y - 0.80868 * z
+    return 100 * sum((p - q) ** 2 for p, q in zip(lab(a), lab(b))) ** 0.5
+
+
+gold = {f"{m}:{n}": round(apart(t[m], SHARED["pro"][m]), 1) for n, t in SHARED.items() if n != "pro" for m in ("dark", "light")}
+check("no status looks like Pro's gold", all(v >= (8 if k.startswith("dark") else 5) for k, v in gold.items()), str(gold))
 check("text on brand reads at 4.5:1 in both modes",
       all(contrast(s["onBrand"], s["brand"]) >= 4.5 for s in (dark, light)),
       str([round(contrast(s["onBrand"], s["brand"]), 2) for s in (dark, light)]))

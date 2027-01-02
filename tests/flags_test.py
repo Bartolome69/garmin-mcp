@@ -228,24 +228,20 @@ def the_matrix(client: TestClient) -> None:
             ("on", True): whole, ("on", False): whole, ("flag", True): whole, ("flag", False): nothing}
     for (mode, answer), allowed in want.items():
         define(flag("daash-pro", EVERYONE if answer else NOBODY))
-        for route, listed in (("official", True), ("intervals", True), (None, False)):
-            switch(DAASH_PRO=mode)
+        for route, listed in (("official", True), ("intervals", True), (None, True), ("polar", False)):
+            switch(DAASH_PRO=mode, DAASH_PRO_ROUTES="official,password,intervals")
             _, _, who = person(f"{mode}-{answer}-{route}@example.com", route)
             got = offered(who)
-            check(f"DAASH_PRO={mode}, flag {answer}, {route or 'a route not listed'}: {'offered' if listed and allowed[0] else 'nothing'}",
+            check(f"DAASH_PRO={mode}, flag {answer}, {route or 'password'}: {'offered' if listed and allowed[0] else 'nothing'}",
                   got == (allowed if listed else nothing), got)
 
     define(flag("daash-pro", EVERYONE))
     switch(DAASH_PRO="flag", DAASH_PRO_ROUTES="suunto")
     _, _, left_out = person("left-out@example.com", "official")
     check("DAASH_PRO_ROUTES narrows who the flag can reach", offered(left_out) == nothing)
-    switch(DAASH_PRO_ROUTES="official,password")
-    _, _, unlisted = person("password@example.com", None)
-    check("an account whose note isn't set isn't offered Pro, even when listed", offered(unlisted) == nothing
-          and [send(client, unlisted, f"m{i}").status_code for i in range(5)] == [200] * 5)
-    switch(DAASH_PRO_PRIVATE_NOTE="A note.")
+    switch(DAASH_PRO_ROUTES=None)
     _, _, told = person("told@example.com", None)
-    check("with the note set, the flag can choose it", offered(told) == whole)
+    check("left alone, the flag can choose any route", offered(told) == whole)
     define(flag("daash-pro", NOBODY))
     check("or not", offered(told) == nothing)
     define(flag("daash-pro", {"properties": [{"key": "friend", "value": ["true"], "operator": "is_not", "type": "person"}], "rollout_percentage": 100}))
@@ -256,9 +252,9 @@ def the_matrix(client: TestClient) -> None:
     define(flag("daash-pro", EVERYONE))
     check("nor with the flag on for everyone", offered(buddy) == nothing)
     analytics._friends = friends
+    switch(DAASH_PRO_ROUTES="official")
+    check("and taken out of the list, nothing", offered(told) == nothing)
     switch(DAASH_PRO_ROUTES=None)
-    check("and with the note but not listed, nothing", offered(told) == nothing)
-    switch(DAASH_PRO_PRIVATE_NOTE=None)
 
     print("\n== one person, in and out of the flag")
     _, a_person, ann = person("ann@example.com")
@@ -266,7 +262,7 @@ def the_matrix(client: TestClient) -> None:
     base.SENT.clear()
     _, _, bea = person("bea@example.com")  # not ann: a message in the second she joins would count as one of her three
     check("Coach is open until they open the web app", [send(client, bea, f"m{i}").status_code for i in range(5)] == [200] * 5)
-    check("the native app is offered nothing", offered(ann, NATIVE) == nothing and store.pro_flag(support.ref_for(a_person)) is None)
+    check("the native app opens on the same Free, with no offer on its screens", offered(ann, NATIVE) == (False, True, False))
     check("the web app: what the pilot offers", offered(ann) == whole)
     seen = client.get("/app/api/today", headers={**ann, **WEB}).json()["pro"]
     check("in the shape the app reads", seen["status"] == "free" and seen["gates"] == ["confidence", "coach"]

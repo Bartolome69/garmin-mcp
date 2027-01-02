@@ -1494,6 +1494,7 @@ def _finished(race: Mapping[str, Any], race_day: date, km: float | None, goal: M
 # -- reading it all -----------------------------------------------------------------------------------------
 
 PREDICTION_WAIT_S = 2.5
+FILL_WAIT_S = 6.0               # the longest an answer waits for its past weeks, once (confidence_history.filled)
 INJURY_DAYS = 56
 CANT_READ = "Couldn't load your training just now. Try again in a moment."
 
@@ -1579,16 +1580,19 @@ async def _goal(today: date, person: str | None) -> tuple[dict[str, Any], dict[s
     return plan, race, None
 
 
-async def payload(today: date) -> dict[str, Any]:
+async def payload(today: date, wait_s: float = FILL_WAIT_S) -> dict[str, Any]:
     """Gather cached plan and activities, then assess. One activity-range read,
     reused from the same cache Today and Plan already fill. Garmin's prediction
     is asked only for a Garmin account, for a moment, and a miss is ignored.
 
     A plan or runs that couldn't be read is an error to try again, never "no goal" or "not enough data".
+
+    wait_s: how long to wait for the weeks before this one to be worked out, the one time they are missing. They are
+    kept either way, for the next answer.
     """
     import time
 
-    from . import clock, confidence_change, confidence_feel, confidence_history, confidence_switch, store, units
+    from . import clock, confidence_change, confidence_feel, confidence_history, confidence_hooks, confidence_switch, store, units
     from . import server as server_mod
 
     today = today or clock.today()
@@ -1641,7 +1645,21 @@ async def payload(today: date) -> dict[str, Any]:
                 await store.store_async(confidence_history.keep_week, person, kept)
             except Exception as exc:  # noqa: BLE001
                 log.info("goal confidence: this week couldn't be kept (%s)", type(exc).__name__)
+    filling = False
+    try:
+        if person and ahead:
+            kept, filling = await confidence_history.filled(person, kept, answer, inputs, today, wait_s)
+    except Exception as exc:  # noqa: BLE001
+        log.info("goal confidence: past weeks couldn't be added (%s)", type(exc).__name__)
+    try:
+        answer["hooks"] = confidence_hooks.made(answer, facts)
+    except Exception as exc:  # noqa: BLE001 - Free's locked rows then say what each part covers
+        log.warning("goal confidence: nothing personal for the locked rows (%s)", type(exc).__name__)
+        answer["hooks"] = {}
     answer["trend"] = confidence_history.trend(kept, answer)
+    answer["trend_wait"] = (None if answer["trend"] or not answer["estimate"] else
+                            "Working out your past weeks. Open this again in a moment to see them." if filling else
+                            f"Your trend appears after {confidence_history.TREND_FROM} weeks of running.")
     answer["feel"] = None
     try:
         if person:
@@ -1649,12 +1667,27 @@ async def payload(today: date) -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001 - only a question
         log.info("goal confidence: what they said of it couldn't be read (%s)", type(exc).__name__)
     # Official Garmin starts with no history: its CSV page fills it, for the range now and for past builds.
-    thin = answer["state"] == "insufficient" or answer["evidence_weeks"] < WINDOW_WEEKS or not past
+    thin = (answer["state"] == "insufficient" or answer["evidence_weeks"] < WINDOW_WEEKS or not past
+            or bool(answer["trend_wait"]) and not filling)
     answer["import_history"] = await store.store_async(server_mod._history_link) if ahead and thin else None
     answer["can_target"] = bool(person and ahead and answer["state"] in ("ok", "insufficient"))
     answer["today"] = today.isoformat()
     answer["units"] = units.unit()
     return answer
+
+
+async def weekly_estimates(today: date) -> list[dict[str, Any]]:
+    """The goal race's estimate week by week, for another screen's chart: confidence_history's rows from this version of the
+    engine, oldest first, with the past weeks worked out if nobody has opened Goal confidence yet. [] when there is none."""
+    from . import confidence_history, store
+    from . import server as server_mod
+
+    answer = await payload(today)
+    person = await store.store_async(server_mod._note_person)
+    if not person or answer.get("state") != "ok" or not answer.get("version"):
+        return []
+    kept = await store.store_async(confidence_history.weeks, person)
+    return [w for w in kept if confidence_history._same(w, answer) and w.get("v") == answer["version"]][-confidence_history.TREND_WEEKS:]
 
 
 async def set_target(target: Any, today: date) -> dict[str, Any]:

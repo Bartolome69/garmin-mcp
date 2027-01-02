@@ -55,7 +55,11 @@ def test_weeks() -> None:
     moved = {**got, "score": got["score"] - 2}
     check("a changed one replaces it", len(history.with_week(kept, moved, TODAY)) == 1)
     check("one week draws no trend", history.trend(kept, got) is None)
-    for back in range(1, 40):
+    for back in range(1, history.KEEP_WEEKS + 10):
+        if back == 2:
+            check("nor do two", len(kept) == 2 and history.trend(kept, got) is None)
+        if back == 3:
+            check("three do", len(history.trend(kept, got)["weeks"]) == 3)
         kept = history.with_week(kept, {**got, "estimate": {**got["estimate"], "seconds": got["estimate"]["seconds"] + 60 * back}},
                                  TODAY - timedelta(weeks=back)) or kept
     check("weeks are capped", len(kept) == history.KEEP_WEEKS and kept == sorted(kept, key=lambda w: w["week"]))
@@ -66,6 +70,111 @@ def test_weeks() -> None:
     other = [{**w, "v": 1} for w in kept[:-1]] + kept[-1:]
     check("another version's figures aren't drawn beside these", history.trend(other, got) is None)
     check("a race with no score keeps nothing", history.with_week([], goal_confidence.assess(**personas(TODAY)["ultra"].inputs()), TODAY) is None)
+
+
+def _inputs(p) -> dict:
+    """A persona as the engine is asked, with its sessions in the engine's own shape, as payload() has them."""
+    sessions = [s for s in (goal_confidence._session(x) for x in p.sessions) if s]
+    return {**p.inputs(), "sessions": sessions}
+
+
+def test_past_weeks() -> None:
+    """The weeks before someone first opens it: worked out from only what was known then, once, beside the live ones."""
+    p = personas(TODAY)["marathon-sub3"]
+    inputs = _inputs(p)
+    got = goal_confidence.assess(**inputs)
+    sundays = history.past_sundays(TODAY)
+    check("they are the last Sundays, one a week", len(sundays) == history.TREND_WEEKS - 1 and all(d.weekday() == 6 and d < TODAY for d in sundays)
+          and {(b - a).days for a, b in zip(sundays, sundays[1:])} == {7} and (TODAY - sundays[-1]).days <= 7, sundays)
+    sunday = sundays[-3]
+    row = history.as_of(sunday, inputs, p.runs)
+    blind = history.as_of(sunday, inputs, [r for r in p.runs if r["startTimeLocal"][:10] < sunday.isoformat()])
+    check("nothing from that Sunday on goes in", row == blind and row["back"] is True and row["week"] == (sunday - timedelta(days=6)).isoformat(), (row, blind))
+    loud = [*p.runs, {**p.runs[-1], "activityId": 99, "startTimeLocal": f"{sunday} 09:00:00", "activityName": "Race", "distance": 10000, "duration": 2000, "movingDuration": 2000}]
+    check("not a race that very day either", history.as_of(sunday, inputs, loud) == row)
+    check("nor Garmin's prediction, which is today's", history.as_of(sunday, {**inputs, "garmin_seconds": int(row["seconds"] * .9)}, p.runs) == row)
+
+    person = "filled-1"
+    live = {**history.with_week([], got, TODAY)[0]}
+    seen = {**live, "week": history._week_of(sundays[-2]), "seconds": 12345}
+    other = {**live, "week": history._week_of(sundays[-1]), "km": 10.0, "date": "2026-11-01"}
+    history.keep_week(person, [seen, other, live])
+    check("weeks are missing, so they're wanted", history.wants_fill(person, history.weeks(person), got, TODAY))
+    history.fill(person, got, inputs, p.runs, TODAY)
+    kept = history.weeks(person)
+    mine = [w for w in kept if w["km"] == live["km"]]
+    check("a whole chart on the first day", len(history.trend(kept, got)["weeks"]) == history.TREND_WEEKS and live in kept, len(mine))
+    check("a week they saw stands as they saw it, and another race's are left alone", seen in kept and other in kept)
+    check("not worked out again", not history.wants_fill(person, kept, got, TODAY))
+    check("until a new week is missing", history.wants_fill(person, kept, got, TODAY + timedelta(days=14)))
+    check("or the engine changes", history.wants_fill(person, kept, {**got, "version": got["version"] + 1}, TODAY))
+    history.fill(person, got, inputs, p.runs, TODAY)
+    check("twice gives the same rows", history.weeks(person) == kept)
+    check("a band nobody saw holds nothing in place", history.previous([w for w in kept if w.get("back")], got["race"], TODAY) is None)
+
+    thin, few = personas(TODAY)["official-two-weeks"], "filled-2"
+    less = goal_confidence.assess(**_inputs(thin))
+    history.fill(few, less, _inputs(thin), thin.runs, TODAY)
+    check("two weeks of runs make no past", len(history.weeks(few)) < 2 and not history.trend(history.weeks(few), less))
+    check("and that isn't read again on every open", not history.wants_fill(few, history.weeks(few), less, TODAY)
+          and history.wants_fill(few, history.weeks(few), less, TODAY, retry_s=-1))
+
+
+def test_filled_screen() -> None:
+    """payload(): the chart is there the first time, read once, and a card never waits for it."""
+    p = personas(TODAY)["marathon-sub3"]
+    from confidence_personas import plan_answer
+    from garmin_mcp import clock, confidence_switch
+
+    reads: list[date] = []
+    slow = {"s": 0.0}
+
+    async def runs(since: date, _today: date) -> list:
+        reads.append(since)
+        if (TODAY - since).days > 150:
+            await asyncio.sleep(slow["s"])
+        return [r for r in p.runs if r["startTimeLocal"][:10] >= since.isoformat()]
+
+    async def plan() -> dict:
+        return plan_answer(p)
+
+    async def nothing(*_a) -> None:
+        return None
+
+    who = {"now": "screen-1"}
+    from garmin_mcp import native
+    held = (goal_confidence._read_runs, goal_confidence._read_plan, server_mod._note_person, confidence_switch.on_for, native._garmin_prediction,
+            goal_confidence._max_hr, history.past_builds)
+
+    async def none_yet(*_a) -> tuple:
+        return ()
+    goal_confidence._read_runs, goal_confidence._read_plan = runs, plan
+    server_mod._note_person, confidence_switch.on_for = lambda: who["now"], lambda _p: True
+    native._garmin_prediction, goal_confidence._max_hr, history.past_builds = nothing, nothing, none_yet
+    try:
+        async def first() -> tuple:
+            got = await goal_confidence.payload(TODAY)
+            before = len(reads)
+            await goal_confidence.payload(TODAY)
+            return got, before, len(reads), await goal_confidence.weekly_estimates(TODAY)
+        got, before, after, rows = asyncio.run(first())
+        check("the first open has the whole trend", len(got["trend"]["weeks"]) == history.TREND_WEEKS and got["trend_wait"] is None, got.get("trend_wait"))
+        check("with one longer read, that once", before == 2 and after == 3, reads)
+        check("the rows are there for Progress too", len(rows) == history.TREND_WEEKS and rows[-1]["seconds"] == got["estimate"]["seconds"])
+        check("and the locked rows have something of theirs", set(got["hooks"]) >= {"pace", "endurance"}, got["hooks"])
+
+        who["now"], slow["s"] = "screen-2", .2
+
+        async def card() -> tuple:
+            quick = await goal_confidence.payload(TODAY, wait_s=0)
+            await history._FILLING["screen-2"]
+            return quick, await goal_confidence.payload(TODAY)
+        quick, then = asyncio.run(card())
+        check("a card doesn't wait for it", quick["trend"] is None and quick["trend_wait"].startswith("Working out your past weeks"), quick["trend_wait"])
+        check("and the screen has it by then", then["trend"] and not history._FILLING)
+    finally:
+        (goal_confidence._read_runs, goal_confidence._read_plan, server_mod._note_person, confidence_switch.on_for, native._garmin_prediction,
+         goal_confidence._max_hr, history.past_builds) = held
 
 
 def test_builds() -> None:

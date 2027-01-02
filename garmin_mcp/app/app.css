@@ -14,6 +14,9 @@
   /* Dec: the orange accent of the design reference: the one primary button and the current value in a chart (native app first; the PWA keeps its red). */
   --accent: #FF8A3D; --on-accent: #161614;
   --amber: #E8C35F; --amber-soft: #2A2520; --amber-soft-line: #5C4A33;
+  /* Shared with the native app, written from design/shared-colors.json by scripts/build_tokens.py: how ready someone is, and Daash
+     Pro's gold, which is Pro's alone (badge, trial chip, locks, card outline, section labels, the plan picked). */
+  --status-on-track: #8CC08F; --status-building: #FFC21A; --status-behind: #E8A15F; --pro: #DCC29A;
   --band-hard: rgba(232, 161, 95, 0.18); --band-easy: rgba(140, 192, 143, 0.16); --band-easy-line: rgba(140, 192, 143, 0.45);
   /* Nov 13: colours that were written out, as tokens, so light mode can swap them. */
   --hover: rgba(244, 243, 238, 0.04); --hover-soft: rgba(244, 243, 238, 0.03);
@@ -43,6 +46,7 @@
     --on-brand: #FFFFFF;
     --accent: #B04F0A; --on-accent: #FFFFFF;
     --amber: #7F5A00; --amber-soft: #FFF5DD; --amber-soft-line: #E8CF94;
+    --status-on-track: #2A7030; --status-building: #946200; --status-behind: #9C4D0B; --pro: #7B6538;
     --band-hard: rgba(156, 77, 11, 0.12); --band-easy: rgba(42, 112, 48, 0.10); --band-easy-line: rgba(42, 112, 48, 0.40);
     --hover: rgba(22, 22, 20, 0.04); --hover-soft: rgba(22, 22, 20, 0.03);
     --band-0: rgba(22, 22, 20, 0.025); --band-1: rgba(22, 22, 20, 0.06);
@@ -64,6 +68,7 @@
   --on-brand: #FFFFFF;
   --accent: #B04F0A; --on-accent: #FFFFFF;
   --amber: #7F5A00; --amber-soft: #FFF5DD; --amber-soft-line: #E8CF94;
+  --status-on-track: #2A7030; --status-building: #946200; --status-behind: #9C4D0B; --pro: #7B6538;
   --band-hard: rgba(156, 77, 11, 0.12); --band-easy: rgba(42, 112, 48, 0.10); --band-easy-line: rgba(42, 112, 48, 0.40);
   --hover: rgba(22, 22, 20, 0.04); --hover-soft: rgba(22, 22, 20, 0.03);
   --band-0: rgba(22, 22, 20, 0.025); --band-1: rgba(22, 22, 20, 0.06);
@@ -1154,7 +1159,15 @@ body.desk .chat-bar { bottom: 0; padding-bottom: 16px; }
 .chat-left[hidden] { display: none; }
 .chat-left a { min-height: 44px; padding-left: 16px; display: flex; align-items: center; font-weight: 600; color: var(--ink); text-underline-offset: 3px; }
 body.desk .chat-left { max-width: 720px; }
-.pro-badge { font-family: var(--mono); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; line-height: 1; padding: 5px 8px; border: 1px solid var(--muted); border-radius: 999px; }
+.pro-badge { flex-shrink: 0; align-self: flex-start; font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; line-height: 1; padding: 4px 6px; border-radius: 5px; background: var(--pro); color: var(--on-tag); }
+.pro-chip { flex-shrink: 0; align-self: flex-start; font-size: 12.5px; font-weight: 600; line-height: 1; padding: 6px 10px; border: 1px solid var(--pro); border-radius: 999px; color: var(--pro); white-space: nowrap; }
+.pro-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pro-head > *, .section-head > .pro-badge, .section-head > .pro-chip { align-self: center; } .pro-head > .meta { flex: 1; }
+.pro-card { border-color: var(--pro); }
+/* The goal confidence card where all of it is open to them, and the headings of what Pro added on its screen (Jan 2). */
+.pro-edge { border-top: 2px solid var(--pro); }
+.pro-word { margin-left: 4px; font-size: 12px; font-weight: 600; color: var(--pro); }
+.pro-lock { flex-shrink: 0; display: flex; color: var(--pro); }
 .pro-card .meta { line-height: 1.45; }
 .pro-title { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; }
 .pro-card .pill { justify-content: center; }
@@ -1164,9 +1177,9 @@ body.desk .chat-left { max-width: 720px; }
 /* Annual or monthly: the one picked has the light line and the radio's own dot. */
 .pro-tiles { display: flex; gap: 8px; }
 .pro-tile { flex: 1; min-width: 0; min-height: 84px; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--button); border-radius: 12px; display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
-.pro-tile:has(input:checked) { border-color: var(--ink); }
+.pro-tile:has(input:checked) { border-color: var(--pro); }
 .pro-tile:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
-.pro-tile input { margin: 2px 0 0; width: 16px; height: 16px; flex-shrink: 0; accent-color: var(--ink); outline: none; }
+.pro-tile input { margin: 2px 0 0; width: 16px; height: 16px; flex-shrink: 0; accent-color: var(--pro); outline: none; }
 .pro-tile > span { display: flex; flex-direction: column; gap: 1px; font-size: 13.5px; }
 .pro-tile b { font-size: 14.5px; font-weight: 600; }
 .pro-save { font-size: 13px; font-weight: 600; color: var(--easy); }
@@ -1178,8 +1191,6 @@ body.desk .chat-left { max-width: 720px; }
 .pro-table td { color: var(--muted); }
 .pro-table td:last-child { color: var(--ink); font-weight: 600; }
 .pro-failed b { color: var(--amber); font-weight: 600; }
-.pro-open > * { min-height: 56px; padding: 8px 0; box-sizing: border-box; display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--hairline); color: inherit; text-decoration: none; }
-.pro-open .grow { display: flex; flex-direction: column; gap: 1px; }
 .pro-teaser { display: flex; align-items: stretch; overflow: hidden; }
 .pro-teaser button { all: unset; box-sizing: border-box; cursor: pointer; }
 .pro-teaser .pro-teaser-go { flex: 1; min-width: 0; padding: 12px 0 12px 16px; display: flex; flex-direction: column; gap: 2px; }
@@ -1451,9 +1462,9 @@ body.desk.st-has-bar .toast { bottom: 28px; }
 .conf-score { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .conf-n { font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
 .conf-band { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
-.conf-band.on_track, .conf-label.on_track { color: var(--easy); }
-.conf-band.building, .conf-label.building { color: var(--amber); }
-.conf-band.behind, .conf-label.behind { color: var(--hard); }
+.conf-band.on_track, .conf-label.on_track { color: var(--status-on-track); }
+.conf-band.building, .conf-label.building { color: var(--status-building); }
+.conf-band.behind, .conf-label.behind { color: var(--status-behind); }
 .conf-head { line-height: 1.4; }
 .conf-times { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px 0; border-block: 1px solid var(--hairline); }
 .conf-est { font-size: 34px; font-weight: 650; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
@@ -1462,13 +1473,13 @@ body.desk.st-has-bar .toast { bottom: 28px; }
 .conf-factor:first-child { border-top: 0; }
 .conf-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .conf-label { font-size: 13px; font-weight: 600; flex: none; }
-.conf-way-up { color: var(--easy); }
-.conf-way-down { color: var(--amber); }
+.conf-way-up { color: var(--status-on-track); }
+.conf-way-down { color: var(--status-behind); }
 .conf-bar { display: block; height: 6px; border-radius: 3px; background: var(--sunken); overflow: hidden; }
 .conf-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--muted); }
-.conf-bar > .on_track { background: var(--easy); }
-.conf-bar > .building { background: var(--amber); }
-.conf-bar > .behind { background: var(--hard); }
+.conf-bar > .on_track { background: var(--status-on-track); }
+.conf-bar > .building { background: var(--status-building); }
+.conf-bar > .behind { background: var(--status-behind); }
 .conf-actions { margin: 0; padding: 0; list-style: none; counter-reset: conf; }
 .conf-actions .conf-factor { position: relative; padding-left: 40px; gap: 4px; counter-increment: conf; }
 .conf-actions .conf-factor::before { content: counter(conf); position: absolute; left: 14px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -1497,11 +1508,10 @@ body.desk.st-has-bar .toast { bottom: 28px; }
 .desk-conf .conf-est { font-size: 40px; }
 .desk-conf #conf-target, .desk-conf #conf-build, .desk-conf #conf-why-form .pill { align-self: flex-start; }
 /* What Pro adds to Goal confidence (pro.py) and the score's card on Today, Plan and You. */
-.conf-lock-row { display: flex; flex-direction: column; gap: 9px; padding: 14px; border-top: 1px solid var(--hairline); }
-.conf-lock-row:first-child { border-top: 0; }
-.conf-lock-bar { height: 10px; border-radius: 5px; background: var(--sunken); width: 82%; }
-.conf-lock-row:nth-child(even) .conf-lock-bar { width: 64%; }
-.conf-locked { -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); margin-bottom: -22px; }
+.conf-locked ul { list-style: none; margin: 0; padding: 0; }
+.conf-locked li { display: flex; align-items: flex-start; gap: 12px; padding: 13px 14px; }
+.conf-locked li + li { border-top: 1px solid var(--hairline); }
+.conf-locked .pro-lock { margin-top: 2px; }
 .conf-slot:empty { display: none; }
 .conf-teaser { display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; }
 .conf-teaser:hover { background: var(--hover); }
@@ -1515,9 +1525,9 @@ body.desk.st-has-bar .toast { bottom: 28px; }
 .confv1-score { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
 .confv1-n { font-size: 44px; font-weight: 650; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
 .confv1-band { font-size: 16px; font-weight: 600; }
-.confv1-band.on_track { color: var(--easy); }
-.confv1-band.building { color: var(--hard); }
-.confv1-band.behind { color: var(--red-text); }
+.confv1-band.on_track { color: var(--status-on-track); }
+.confv1-band.building { color: var(--status-building); }
+.confv1-band.behind { color: var(--status-behind); }
 .confv1-est { font-size: 28px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .confv1-factors { overflow: hidden; }
 .confv1-factor { display: flex; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--hairline); }

@@ -4879,11 +4879,10 @@ async def api_chat(request: Request) -> Response:
     views = [_view(r) for r in shown]
     await _latest_extras(shown, views, person, lang)
     answer = {"messages": views, "starters": coach_followups.starters(STARTERS, _today(), lang)}
-    # Dec 21: Daash Pro's state, only for the web app (no prices or checkout links in the native apps).
-    if app_routes._platform(request) == "pwa":
-        found = await store.store_async(pro.opened, token, person)
-        if found:
-            answer["pro"] = found
+    # Dec 21: Daash Pro's state. The native apps' has no prices or checkout links (pro.app_view).
+    found = await store.store_async(pro.opened, token, person, None, app_routes.pro_platform(request))
+    if found:
+        answer["pro"] = found
     # Today's messages (Dec 31), for every platform, where the day has fewer than everyone's cap or they are on Pro.
     allowance = await store.store_async(pro.allowance, token, person, env()["daily_cap"])
     if allowance:

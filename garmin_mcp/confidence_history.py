@@ -5,6 +5,9 @@ Both are one encrypted JSON row a person (store.confidence_note), capped here, a
 
 Past builds are looked for rarely (REFRESH_DAYS) and never while a screen waits: `past_builds` answers with what is
 stored and starts the look in the background when it is due. Until there is one, the typical ranges are used.
+
+The weekly estimates don't start the day someone opens the screen (Jan 2): `fill` works out the ones before it, each as of a
+past Sunday and from only what had been run before that day, and keeps them as rows of the same shape beside the live ones.
 """
 
 from __future__ import annotations
@@ -20,8 +23,10 @@ from . import plan_builder, race_result, store
 
 log = logging.getLogger(__name__)
 
-KEEP_WEEKS = 26                 # weekly estimates kept
+KEEP_WEEKS = 52                 # weekly estimates kept, over every race
 TREND_WEEKS = 12                # and drawn
+TREND_FROM = 3                  # once there are this many
+FILL_RETRY_S = 24 * 3600        # weeks there was too little running to judge are tried again after this (a history can be added)
 BUILD_WEEKS = 16                # the weeks before a race that count as its build
 KEEP_BUILDS = 4                 # past builds kept for a distance
 REFRESH_DAYS = 45               # how often past builds are looked for again
@@ -32,6 +37,7 @@ OLDEST_YEARS = 6
 FIELDS = ("date", "km", "seconds", "avg_km", "peak_km", "longest_km", "weeks")
 
 _LOOKING: dict[str, asyncio.Task] = {}      # one look a person at a time; gone when it ends
+_FILLING: dict[str, asyncio.Task] = {}      # and one fill
 
 
 def _read(person: str, kind: str) -> dict[str, Any]:
@@ -56,7 +62,8 @@ def weeks(person: str | None) -> list[dict[str, Any]]:
 def previous(kept: Sequence[Mapping[str, Any]], race: Mapping[str, Any] | None, today: date) -> dict[str, Any] | None:
     """Last week's band for the same race, for assess(previous=)."""
     monday = (today - timedelta(days=today.weekday())).isoformat()
-    mine = [w for w in kept if race and w.get("date") == race["date"] and w["week"] < monday]
+    # Only a week they could have seen: a band worked out afterwards is nothing to hold on to.
+    mine = [w for w in kept if race and w.get("date") == race["date"] and w["week"] < monday and not w.get("back")]
     last = max(mine, key=lambda w: w["week"], default=None)
     return {"band": last.get("band"), "target_seconds": last.get("target"), "algorithm": last.get("v")} if last else None
 
@@ -76,14 +83,14 @@ def with_week(kept: Sequence[Mapping[str, Any]], answer: Mapping[str, Any], toda
 
 
 def trend(kept: Sequence[Mapping[str, Any]], answer: Mapping[str, Any]) -> dict[str, Any] | None:
-    """The estimate week by week for this race, once there are two, and a sentence that says it."""
+    """The estimate week by week for this race, once there are three, and a sentence that says it."""
     from .goal_confidence import _gap_words, _short, finish_time
 
     if answer.get("state") != "ok":
         return None
     # Only what this version of the engine made: another one's figures would draw a change nobody ran.
     mine = [w for w in kept if _same(w, answer) and w.get("v") == answer["version"]][-TREND_WEEKS:]
-    if len(mine) < 2:
+    if len(mine) < TREND_FROM:
         return None
     first, last = mine[0], mine[-1]
     words, size = _gap_words(first, last["seconds"])
@@ -97,6 +104,109 @@ def trend(kept: Sequence[Mapping[str, Any]], answer: Mapping[str, Any]) -> dict[
 
 def keep_week(person: str, kept: Sequence[Mapping[str, Any]]) -> None:
     store.save_confidence_note(person, "weeks", json.dumps({"weeks": list(kept)}, separators=(",", ":")))
+
+
+# -- the weeks before it was first opened -------------------------------------------------------------------
+
+def past_sundays(today: date) -> list[date]:
+    """The Sundays that end the TREND_WEEKS - 1 weeks before this one, oldest first: with the live week that is a whole chart."""
+    monday = today - timedelta(days=today.weekday())
+    return [monday - timedelta(days=7 * n + 1) for n in range(TREND_WEEKS - 2, -1, -1)]
+
+
+def _week_of(sunday: date) -> str:
+    return (sunday - timedelta(days=6)).isoformat()
+
+
+def missing(kept: Sequence[Mapping[str, Any]], answer: Mapping[str, Any], today: date) -> list[date]:
+    """The past Sundays with no estimate from this version of the engine for this race."""
+    have = {w["week"] for w in kept if _same(w, answer) and w.get("v") == answer["version"]}
+    return [s for s in past_sundays(today) if _week_of(s) not in have]
+
+
+def wants_fill(person: str, kept: Sequence[Mapping[str, Any]], answer: Mapping[str, Any], today: date,
+               retry_s: float = FILL_RETRY_S) -> bool:
+    """Whether there are weeks to work out that haven't just been tried. Weeks with too little running stay missing, so
+    without this every open would read a winter off again."""
+    if answer.get("state") != "ok" or not answer.get("estimate"):
+        return False
+    gaps = [_week_of(s) for s in missing(kept, answer, today)]
+    tried = _read(person, "filled")
+    if not _same(tried, answer) or tried.get("v") != answer["version"]:
+        return bool(gaps)
+    return bool(set(gaps) - set(tried.get("weeks") or [])) or bool(gaps) and time.time() - (tried.get("at") or 0) > retry_s
+
+
+def as_of(sunday: date, inputs: Mapping[str, Any], rows: Sequence[Mapping[str, Any]],
+          before: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
+    """One past Sunday's row, from only the runs and sessions dated before it. The race, its target and the plan's weekly
+    distances are today's, as in confidence_change; Garmin's prediction is today's too, and so left out. None: too little
+    running by then to judge."""
+    from . import confidence_change
+    from . import goal_confidence as gc
+
+    answer = gc.assess(**{
+        **inputs, "today": sunday, "garmin_seconds": None, "condition": None, "previous": before,
+        "activities": [r for r in rows if (confidence_change._day(r) or sunday) < sunday],
+        "sessions": [s for s in inputs.get("sessions") or [] if (gc._day(s.get("date")) or sunday) < sunday],
+        "past": tuple(b for b in inputs.get("past") or () if str(b.get("date") or "") < sunday.isoformat())})
+    made = with_week([], answer, sunday)
+    return {**made[0], "back": True} if made else None
+
+
+def fill(person: str, answer: Mapping[str, Any], inputs: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], today: date) -> None:
+    """Work out every past week that wasn't seen live, and keep them beside the ones that were. Local: `rows` is read already."""
+    made, before = [], None
+    for sunday in past_sundays(today):
+        row = as_of(sunday, inputs, rows, before)
+        if row:
+            made.append(row)
+            before = {"band": row["band"], "target_seconds": row["target"], "algorithm": row["v"]}
+    # Read again here: this week's own row may have been kept since.
+    kept = weeks(person)
+    live = {w["week"] for w in kept if _same(w, answer) and w.get("v") == answer["version"] and not w.get("back")}
+    made = [w for w in made if w["week"] not in live]
+    new = {w["week"] for w in made}
+    rest = [w for w in kept if not (_same(w, answer) and w["week"] in new)]
+    keep_week(person, sorted([*rest, *made], key=lambda w: w["week"])[-KEEP_WEEKS:])
+    store.save_confidence_note(person, "filled", json.dumps({
+        "date": answer["race"]["date"], "km": answer["race"]["km"], "v": answer["version"], "at": int(time.time()),
+        "weeks": [_week_of(s) for s in past_sundays(today)]}, separators=(",", ":")))
+
+
+async def _fill_and_keep(person: str, answer: Mapping[str, Any], inputs: Mapping[str, Any], today: date) -> None:
+    from . import goal_confidence as gc
+    from . import official
+
+    token = official.current()
+    try:
+        since = past_sundays(today)[0] - timedelta(days=gc.LOOKBACK_DAYS + gc.SMOOTHING[-1][0])
+        rows = await asyncio.wait_for(gc._read_runs(since, today), LOOK_S) or []
+
+        def keep() -> None:
+            if not token or store.get_user(token) is not None:      # the account was deleted meanwhile: nothing is written back
+                fill(person, answer, inputs, rows, today)
+        await store.store_async(keep)
+    except Exception as exc:  # noqa: BLE001 - asked again the next time it is opened
+        log.info("goal confidence: past weeks couldn't be worked out (%s)", type(exc).__name__)
+
+
+async def filled(person: str, kept: Sequence[Mapping[str, Any]], answer: Mapping[str, Any], inputs: Mapping[str, Any],
+                 today: date, wait_s: float) -> tuple[list[dict[str, Any]], bool]:
+    """(the kept weeks with the past ones in, whether they are still being worked out). It runs once for a race, and goes
+    on behind the answer when it takes longer than wait_s."""
+    if person not in _FILLING:
+        from . import server as server_mod
+        retry = IMPORT_RETRY_S if await store.store_async(server_mod._official_only) else FILL_RETRY_S
+        if not await store.store_async(wants_fill, person, kept, answer, today, retry):
+            return list(kept), False
+        task = asyncio.create_task(_fill_and_keep(person, answer, inputs, today))
+        _FILLING[person] = task
+        task.add_done_callback(lambda _t: _FILLING.pop(person, None))
+    else:
+        task = _FILLING[person]
+    done, _ = await asyncio.wait({task}, timeout=wait_s)
+    return await store.store_async(weeks, person) if done else list(kept), not done
 
 
 # -- past builds ----------------------------------------------------------------------------------------
