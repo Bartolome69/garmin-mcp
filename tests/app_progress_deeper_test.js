@@ -17,7 +17,7 @@ function check(name, ok, detail) {
   console.log(`  ${ok ? "PASS" : "FAIL"}  ${name}${!ok && detail !== undefined ? ` (${String(typeof detail === "string" ? detail : JSON.stringify(detail)).slice(0, 500)})` : ""}`);
   if (!ok) failed += 1;
 }
-const answer = (name) => ({ ...ANSWERS[CASES[name].on], deeper: CASES[name].deeper, pro: CASES[name].pro });
+const answer = (name) => ({ ...ANSWERS[CASES[name].on], week: CASES[name].week, deeper: CASES[name].deeper, pro: CASES[name].pro });
 const DEVICE = { phone: { width: 390, height: 844 }, small: { width: 320, height: 700 }, desk: { width: 1280, height: 900 } };
 
 async function open(browser, name, { at = "phone", miles = false, progress = answer(name), light = false } = {}) {
@@ -73,7 +73,7 @@ const named = (events, name) => events.filter((e) => e.name === name).map((e) =>
     check(`${name}: its sections, in order`, drawn.join() === d.sections.map((s) => s.key).join() && !errors.length && !(await wide(page)), { drawn, errors });
     if (name.endsWith("long history")) check(`${name}: everything that was on Progress is still there`, (await ids(page)).join() === before.join(), { before, now: await ids(page) });
     check(`${name}: no chart without a line in it`, await page.evaluate(() => [...document.querySelectorAll(".pg-deeper .pg-chart")].every((c) => c.querySelector("rect.pg-done, circle"))));
-    await shot(page, `web-${name.replace(", ", "-").replaceAll(" ", "-")}`);
+    if (!name.includes("miles")) await shot(page, `web-${name.replace(", ", "-").replaceAll(" ", "-")}`);
     await ctx.close();
   }
 
@@ -144,20 +144,29 @@ const named = (events, name) => events.filter((e) => e.name === name).map((e) =>
     await ctx.close();
   }
   {
-    const { ctx, page } = await open(browser, "pro, long history", { miles: true });
+    const { ctx, page } = await open(browser, "pro, in miles, long history", { miles: true });
     const said = await text(page, ".pg-deeper");
     check("miles: everywhere, and no km left", /\d mi\b/.test(said) && /s\/mi/.test(said) && !/\d ?km\b|\/km\b/.test(said), said.match(/.{0,30}(\d ?km\b|\/km\b).{0,20}/));
     await ctx.close();
-    const free = await open(browser, "free, long history", { miles: true });
+    const free = await open(browser, "free, in miles, long history", { miles: true });
     check("miles on Free's lines too", /s\/mi faster/.test(await text(free.page, "#pg-locked-sections")));
     await free.ctx.close();
+  }
+
+  // -- nothing is worked out here: what is drawn is what was sent, word for word
+  {
+    const { ctx, page } = await open(browser, "pro, long history"), s = Object.fromEntries(CASES["pro, long history"].deeper.sections.map((x) => [x.key, x]));
+    const said = (await page.locator(".pg-deeper").textContent()), sent = [s.trends.views["6m"].km.headline, s.trends.pace.line, s.trends.pace.note, s.estimate.line, s.records.note,
+      ...s.records.rows.flatMap((r) => [r.value, r.when]), ...s.recaps.months.slice(0, 3).map((m) => m.text), ...[...s.balance.rows, s.balance.target].map((r) => r.words), s.balance.note];
+    check("every line of it is the server's", sent.every((x) => said.includes(x)), sent.filter((x) => !said.includes(x)));
+    await ctx.close();
   }
 
   // -- not enough of it yet, and a Garmin CSV
   {
     const d = answer("pro, little history");
-    d.deeper = { ...d.deeper, sections: [{ key: "estimate", title: "Goal estimate trend", wait: "Your trend appears after 3 weeks of running.", have: 1, need: 3 }, ...d.deeper.sections],
-      hint: { text: "Your trends fill in as you run. Import older runs with a Garmin CSV.", href: "https://example.test/history" } };
+    d.deeper = { ...d.deeper, sections: [{ key: "estimate", title: "Goal estimate trend", wait: "Your trend appears after 3 weeks of running.", have: 1, need: 3, count: "1 of 3 weeks" }, ...d.deeper.sections],
+      hint: { text: "Your trends fill in as you run.", link: { label: "Import older runs with a Garmin CSV", href: "https://example.test/history" } } };
     const { ctx, page } = await open(browser, "pro, little history", { progress: d });
     check("fewer than three estimates: when it appears, and no chart", (await text(page, "#pg-pro-estimate")).includes("Your trend appears after 3 weeks of running.") && await page.locator("#pg-pro-estimate .pg-chart").count() === 0);
     check("little history: what fills it in, and the way to import", (await text(page, "#pg-hint")) === "Your trends fill in as you run. Import older runs with a Garmin CSV" && (await page.getAttribute("#pg-hint a", "href")) === "https://example.test/history", await text(page, "#pg-hint"));

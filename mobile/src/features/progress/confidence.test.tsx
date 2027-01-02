@@ -18,7 +18,6 @@ describe('goal confidence', () => {
   it.each(Object.keys(SAID))('%s: draws every sentence the server sent', async (name) => {
     const d = SAID[name];
     const { toJSON } = await draw(d, async () => {});
-    await fireEvent.press(screen.getByTestId('confidence-how-toggle'));
     const text = JSON.stringify(toJSON()).replace(/\\"/g, '"');
     const lines = [d.headline, d.band_said, d.how, d.gap?.line, d.estimate?.said, d.result?.line, d.set_target, d.data_note, d.past_line, d.trend?.line,
       d.change?.line, d.change?.score_line, d.change?.week, ...(d.change?.reasons ?? []).flatMap((r) => [r.title, r.label, r.text]),
@@ -134,7 +133,7 @@ describe('goal confidence', () => {
     const open = jest.fn();
     await render(<ThemeProvider><ConfidenceSummary answer={sampleConfidence()} onOpen={open} /></ThemeProvider>);
     expect(screen.getByTestId('goal-confidence')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText(/^Goal confidence\. /));
+    await fireEvent.press(screen.getByText('See goal confidence'));
     expect(open).toHaveBeenCalled();
   });
 });

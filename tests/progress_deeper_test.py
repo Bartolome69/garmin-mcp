@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import sys
 import time
 from datetime import date, timedelta
@@ -135,6 +136,45 @@ def section_estimate() -> None:
     check("no goal race: no section", deeper.estimate([], TODAY, False) is None)
 
 
+def drawn() -> None:
+    """What is sent: nothing left for an app to work out (progress_draw.py)."""
+    from garmin_mcp import progress_draw as draw, units
+    runs = year(weeks=80)
+    found = {k: v["data"] for k, v in made(runs).items()}
+    t = draw.trends(found["trends"], TODAY)
+    check("a range for each that shows something different", [r["key"] for r in t["ranges"]] == ["6m", "12m", "all"] == list(t["views"]))
+    six = t["views"]["6m"]["km"]
+    check("six months is a bar a week, this week marked", len(six["bars"]) == 26 and six["bars"][-1]["now"] is True and six["note"] is None
+          and six["bars"][-1]["text"].startswith("This week: "), six["bars"][-1])
+    every = t["views"]["all"]
+    check("more than fit are averaged, without this week, and said", len(every["km"]["bars"]) <= draw.MOST_BARS and every["km"]["note"] == "Each bar is the average of 2 weeks."
+          and every["long"]["note"] == "Each bar is the longest run of 2 weeks." and not any(b.get("now") for b in every["km"]["bars"]), every["km"]["note"])
+    check("the headline is over the finished weeks", six["headline"] == "You averaged 40 km a week over 25 weeks.", six["headline"])
+    check("every bar and gridline is inside its chart", all(0 <= x <= 1 for v in t["views"].values() for c in v.values()
+                                                       for x in [*(b["h"] for b in c["bars"]), *(g["at"] for g in c["grid"])]))
+    few = draw.trends(made(year(weeks=10))["trends"]["data"], TODAY)
+    check("less than six months: one range, so no picker", [r["key"] for r in few["ranges"]] == ["all"])
+    zero = draw._chart(draw._bars([{"start": "2026-12-07", "km": 0, "long": 0, "load": 0}, {"start": "2026-12-14", "km": 0, "long": 0, "load": 0}], None, "km", TODAY), "km")
+    check("weeks without a kilometre draw as nothing", [b["h"] for b in zero["bars"]] == [0, 0], zero)
+    pace = t["pace"]["views"]["12m"]
+    check("the steady pace: quicker is higher, along its dates", pace["points"][-1]["y"] < pace["points"][0]["y"] and (pace["points"][0]["x"], pace["points"][-1]["x"]) == (0, 1)
+          and pace["axis"][0] < pace["axis"][1], pace["axis"])
+    plan = draw.estimate({"line": "L.", "goal": {"seconds": 12600, "said": "3:30"}, "points": [{"week": w, "seconds": n, "said": "x", "score": 60}
+                          for w, n in (("2026-11-02", 13380), ("2026-11-09", 13200), ("2026-11-23", 12960))]}, TODAY)
+    check("the estimate's scale holds the goal", plan["axis"] == ["3:30", "3:45"] and plan["goalAt"] == 0 and [p["x"] for p in plan["points"]] == [0, 0.3333, 1], plan)
+    rows = [{"date": TODAY.isoformat(), "totalKm": 10.0, "seconds": 3600}, {"date": (TODAY - timedelta(days=7)).isoformat(), "totalKm": 8.04, "seconds": 2700},
+            {"date": TODAY.isoformat(), "totalKm": 40.0, "seconds": 5400, "sport": "ride"}]
+    w = draw.week(rows, TODAY)
+    check("this week against last, rides left out", [(r["value"], r["last"]) for r in w["rows"]] == [("10 km", "8 km last week"), ("1", "1 last week"), ("1 h", "45 min last week")], w)
+    check("no run in either week: no such line", draw.week(rows[2:], TODAY) is None)
+    token = units.use(True)
+    try:
+        said = json.dumps([draw.in_their_unit({k: draw.DRAWN[k](v, TODAY) for k, v in found.items()}), draw.week(rows, TODAY)], ensure_ascii=False)
+    finally:
+        units.reset(token)
+    check("in miles everywhere for someone who reads miles", " mi" in said and "/mi" in said and not re.search(r"\d ?km\b|/km\b", said), re.findall(r".{20}\d ?km\b.{10}|.{20}/km\b", said)[:3])
+
+
 def odd_runners() -> None:
     check("no runs: no sections", made([]) == {})
     nonsense = [run(TODAY, 900, 300), run(TODAY, 10, 10), {"activityType": None}, {**run(TODAY, 5, 300), "distance": "x"}, {**run(TODAY, 5, 300), "startTimeLocal": None}]
@@ -153,19 +193,19 @@ def kept_here() -> None:
     try:
         ask = lambda: asyncio.run(deeper.payload(rows[:20], None, TODAY - timedelta(weeks=12), TODAY, "open"))  # noqa: E731
         got, reading = ask()
-        check("all the runs held are used, with nothing to read", len(got["sections"][0]["weeks"]) >= 59 and not reading and "hint" not in got, got.keys())
+        check("all the runs held are used, with nothing to read", len(got["sections"][0]["ranges"]) == 3 and not reading and "hint" not in got, got.keys())
         rows = year(weeks=5)
         counts = {"activities": {"count": 2, "latest_start": 1, "last_received": 2}}
         got, _ = ask()
         check("little history: what there is, and where a Garmin CSV goes", got["hint"] == {
-            "text": "Your trends fill in as you run. Import older runs with a Garmin CSV.", "href": "https://example.test/history"} and got["sections"], got.get("hint"))
+            "text": "Your trends fill in as you run.", "link": {"label": "Import older runs with a Garmin CSV", "href": "https://example.test/history"}} and got["sections"], got.get("hint"))
         server_mod._history_link = lambda: None
-        check("with no way to import, no mention of one", ask()[0]["hint"] == {"text": "Your trends fill in as you run.", "href": None})
+        check("with no way to import, no mention of one", ask()[0]["hint"] == {"text": "Your trends fill in as you run.", "link": None})
     finally:
         server_mod._official_only, official_data.activity_rows, official_data.connect_activities, store.official_summary_counts, server_mod._history_link = was
 
 
-SECRET_KEYS = ("weeks", "pace", "points", "rows", "months", "spans", "target", "goal", "line", "runId", "value", "wait")
+SECRET_KEYS = ("weeks", "views", "ranges", "bars", "shares", "figures", "when", "note", "pace", "points", "rows", "months", "spans", "target", "goal", "line", "runId", "value", "wait")
 
 
 def http() -> None:
@@ -229,7 +269,7 @@ def asking(client: TestClient) -> None:
     o = whole["deeper"]
     check("Pro: the same sections, whole", o["locked"] is False and [s["key"] for s in o["sections"]] == [s["key"] for s in d["sections"]] and "card" not in o
           and all("headline" not in s for s in o["sections"]), o.keys())
-    weeks = o["sections"][0]["weeks"]
+    weeks = o["sections"][0]["views"]["12m"]["km"]["bars"]
     check("with more than a year of weeks", len(weeks) >= 52, len(weeks))
     text, told = json.dumps(locked), {str(r["value"]) for r in next(s for s in o["sections"] if s["key"] == "records")["rows"]}
     texts = [m["text"] for m in next(s for s in o["sections"] if s["key"] == "recaps")["months"]]
@@ -295,7 +335,7 @@ def asking(client: TestClient) -> None:
     every.append(run(now, 31, 330))
     garmin_cache.forget(p_token, {"activities"})
     hosted_session_clear()
-    check("a new run is in the next answer", get(paying)["deeper"]["sections"][0]["weeks"][-1]["long"] == 31)
+    check("a new run is in the next answer", get(paying)["deeper"]["sections"][0]["views"]["6m"]["long"]["bars"][-1]["label"] == "31")
     was = garmin_cache.get(p_token, deeper.MADE, "")[1]["sign"]
     real, calls = deeper.made, []
     deeper.made = lambda *a: calls.append(1) or real(*a)
@@ -362,7 +402,7 @@ def hosted_session_clear() -> None:
 
 
 def main() -> int:
-    for part in (section_trends, section_records, section_recaps, section_balance, section_estimate, odd_runners, kept_here, http):
+    for part in (section_trends, section_records, section_recaps, section_balance, section_estimate, drawn, odd_runners, kept_here, http):
         part()
     print(f"\n{len(base.failures)} failed" if base.failures else "\nall checks passed")
     return 1 if base.failures else 0

@@ -41,7 +41,6 @@ group "Fri, Easy 7 km, 7 km"
 group "Sat, rest day"
 group "Sun, Long run 17 km, 17 km"
 button "See next week"
-button "Goal confidence"
 button "Change or remove this plan"
 
 ## dark · 100% · Coach off | dark · 200% · Coach off
@@ -83,5 +82,4 @@ group "Fri, Easy 7 km, 7 km"
 group "Sat, rest day"
 group "Sun, Long run 17 km, 17 km"
 button "See next week"
-button "Goal confidence"
 button "Change or remove this plan"

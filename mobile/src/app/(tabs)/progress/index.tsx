@@ -7,8 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { track } from '../../../analytics/analytics';
 import { getJson } from '../../../api/client';
 import { sampleData } from '../../../data/sample';
-import { shownSample } from '../../../features/pro/pro';
-import type { ConfidenceAnswer } from '../../../features/progress/confidence';
+import { sampleConfidence, type ConfidenceAnswer } from '../../../features/progress/confidence';
 import { Alert, Share } from 'react-native';
 
 import { kv } from '../../../db/kv';
@@ -26,10 +25,8 @@ import { strengthCard } from '../../../features/strength/history';
 import { withLogged } from '../../../features/strength/logged';
 import { useStrength } from '../../../features/strength/StrengthProvider';
 import { useWatch } from '../../../features/watch/WatchProvider';
-import { harnessAnswer } from '../../../ui/simInsets';
 import { FailureBanner } from '../../../ui/StateViews';
 
-const sample = () => harnessAnswer<ConfidenceAnswer>('confidence', sampleData()) ?? shownSample();
 const OPEN: readonly string[] = ['easy', 'quality', 'long'];
 
 export default function ProgressScreen() {
@@ -49,13 +46,13 @@ export default function ProgressScreen() {
     save: (value) => kv(db).set(key, value),
   } : undefined, [db, key]);
   const r = useResource(source, store, undefined, { key, foreground: true });
-  const vm = useMemo(() => (r.data ? buildProgress({ plan: r.data.plan, runs: r.data.runs, missing: r.data.missing, today: localToday(), deeper: r.data.deeper }) : null), [r.data]);
-  const [confidence, setConfidence] = useState<ConfidenceAnswer | null>(() => (sampleData() ? sample() : null));
+  const vm = useMemo(() => (r.data ? buildProgress({ plan: r.data.plan, runs: r.data.runs, missing: r.data.missing, today: localToday() }) : null), [r.data]);
+  const [confidence, setConfidence] = useState<ConfidenceAnswer | null>(() => (sampleData() ? sampleConfidence() : null));
   const [asked, setAsked] = useState(sampleData());
   useEffect(() => {
     let live = true;
     const load = sampleData()
-      ? Promise.resolve(sample())
+      ? Promise.resolve(sampleConfidence())
       // The header says this is for the summary here, not the confidence screen being opened.
       : getJson<ConfidenceAnswer>('/app/api/v1/confidence', { headers: { 'X-Daash-Ahead': '1' } });
     load.then((answer) => { if (live) setConfidence(answer); }).catch(() => { if (live) setConfidence(null); }).finally(() => { if (live) setAsked(true); });
@@ -93,12 +90,10 @@ export default function ProgressScreen() {
   return (
     <>
       <FailureBanner failure={r.failure} provider={r.provider} onSignedIn={r.refresh} />
-      <ProgressView vm={vm} open={open} live={focused} confidence={confidence} strength={strength ? <StrengthProgressCard vm={strength} onExercises={() => router.push('/progress/exercises')}
+      <ProgressView vm={vm} open={open} confidence={confidence} strength={strength ? <StrengthProgressCard vm={strength} onExercises={() => router.push('/progress/exercises')}
         onOpen={(id) => router.push({ pathname: '/progress/strength/[id]', params: { id } })} /> : null} actions={{
         openConfidence: () => router.push('/progress/confidence'),
         fitnessTab: (tab) => track('progress_seen', { action: 'fitness_tab', tab }),
-        sectionSeen: (section, locked) => track('progress_section_viewed', { section, locked }),
-        rangeChanged: (range) => track('progress_range_changed', { range }),
         shareRecap: (message) => { Share.share({ message }).catch(() => {}); },
         openRun: (id) => router.push({ pathname: '/progress/run/[id]', params: { id } }),
         openWeek: (week) => router.navigate({ pathname: '/plan', params: { week } }),

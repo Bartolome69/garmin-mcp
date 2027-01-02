@@ -10,6 +10,7 @@ const { chromium } = require("playwright");
 const DIR = path.join(__dirname, "..", "garmin_mcp", "app");
 const ANSWERS = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "progress_answers.json"), "utf8"));
 const FULL = ANSWERS["plan and history"];
+const DEEPER = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "progress_deeper.json"), "utf8"));
 const NEW_GOAL = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "confidence.json"), "utf8"))["marathon-330"];
 const SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".webmanifest": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
@@ -227,7 +228,7 @@ async function tapAll(page) {
   }
 
   {
-    const { ctx, page } = await open(browser, "#/progress", { miles: true });
+    const { ctx, page } = await open(browser, "#/progress", { miles: true, api: { progress: { ...FULL, week: DEEPER["pro, in miles, long history"].week } } });
     await page.waitForSelector("#pg-records");
     const said = await text(page, "#screen");
     check("miles: tiles, volume, records and headlines turn, and no km is left", said.includes("10.6 mi") && /s\/mi quicker/.test(said) && !/\d ?km\b|\/km\b/.test(said), said.match(/.{0,30}(\d ?km\b|\/km\b).{0,20}/));

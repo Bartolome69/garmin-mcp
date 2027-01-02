@@ -918,199 +918,6 @@ function distanceWords(km) {
 }
 },
 
-// -- mobile/src/features/progress/deeper.ts
-"features/progress/deeper"(exports) {
-exports.axisKm = exports.BALANCE_NOTE = exports.targetTitle = exports.spanTitle = exports.sharesWords = exports.SHARES = exports.recapFigures = exports.RECAPS_SHOWN = exports.bestSince = exports.bestWhen = exports.estimateAxis = exports.estimateSpoken = exports.estimatePointText = exports.steadySpoken = exports.steadyPointText = exports.steadyNote = exports.STEADY_TITLE = exports.trendTicks = exports.monthLabel = exports.trendSpoken = exports.rangeOf = exports.trendRanges = exports.TRENDS = exports.RANGES = exports.WEEK_TITLE = void 0;
-exports.hintParts = hintParts;
-exports.deeperOf = deeperOf;
-exports.timeWords = timeWords;
-exports.weekAgainst = weekAgainst;
-exports.trendBars = trendBars;
-exports.trendBarText = trendBarText;
-exports.trendHeadline = trendHeadline;
-exports.trendNote = trendNote;
-exports.paceInRange = paceInRange;
-exports.estimateGrid = estimateGrid;
-exports.alongWeeks = alongWeeks;
-// What Daash Pro adds to Progress (the answer's `deeper`, garmin_mcp/progress_deeper.py), and Free's line on this week against
-// last. Every figure is the server's; here are the ranges, the bars, the scales and the words, once for both apps
-// (scripts/progress-web.js). Distances are km and paces seconds per km until they are drawn.
-const format_1 = use("domain/format");
-const units_1 = use("domain/units");
-const today_1 = use("data/today");
-const volume_1 = use("features/progress/volume");
-const IMPORT = 'Import older runs with a Garmin CSV';
-/** The hint, with its last sentence as the link where there is one. */
-function hintParts(h) {
-    const href = h.href && /^https?:/.test(h.href) ? h.href : null;
-    return href ? { text: h.text.replace(` ${IMPORT}.`, ''), link: { label: IMPORT, href } } : { text: h.text, link: null };
-}
-const KEYS = ['trends', 'estimate', 'records', 'recaps', 'balance'];
-/** The answer as it is drawn, or null where there is nothing (a server from before it, or someone Pro has nothing to do with). */
-function deeperOf(raw) {
-    if (!raw || !Array.isArray(raw.sections))
-        return null;
-    const known = raw.sections.filter((s) => s && KEYS.includes(String(s.key)));
-    const hint = raw.hint?.text ? raw.hint : null;
-    if (!known.length && !hint)
-        return null;
-    if (raw.locked === false)
-        return { locked: false, sections: known, hint };
-    return { locked: true, sections: known, card: raw.card ?? null, hint };
-}
-const plural = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`;
-const one = (n) => String(Math.round(n * 10) / 10);
-// -- this week against last week (free) -----------------------------------------------------------------------------
-exports.WEEK_TITLE = 'This week against last week';
-/** Hours and minutes as a runner says them: "3 h 12 min", "48 min". */
-function timeWords(seconds) {
-    const all = Math.round(seconds / 60), h = Math.floor(all / 60), m = all % 60;
-    return [h ? `${h} h` : '', m || !h ? `${m} min` : ''].filter(Boolean).join(' ');
-}
-/** Distance, runs and time so far this week beside the whole of last week's. Null with no run in either. */
-function weekAgainst(runs, today) {
-    const monday = (0, today_1.mondayOf)(today), before = (0, format_1.addDays)(monday, -7);
-    const sum = (from, to) => {
-        const ran = runs.filter((r) => (0, volume_1.hasDate)(r) && r.date >= from && r.date <= to);
-        return { km: ran.reduce((n, r) => n + r.totalKm, 0), runs: ran.length, seconds: ran.reduce((n, r) => n + (r.seconds ?? 0), 0) };
-    };
-    const now = sum(monday, today), last = sum(before, (0, format_1.addDays)(monday, -1));
-    if (!now.runs && !last.runs)
-        return null;
-    const rows = [
-        { key: 'distance', label: 'Distance', value: `${one(now.km)} km`, last: `${one(last.km)} km last week` },
-        { key: 'runs', label: 'Runs', value: String(now.runs), last: `${last.runs} last week` },
-    ];
-    if (now.seconds || last.seconds)
-        rows.push({ key: 'time', label: 'Time', value: timeWords(now.seconds), last: `${timeWords(last.seconds)} last week` });
-    return { rows, spoken: `${exports.WEEK_TITLE}. ${rows.map((r) => `${r.label} ${r.value}, ${r.last}`).join('. ')}.` };
-}
-exports.RANGES = [
-    { key: '6m', label: '6 months', weeks: 26 }, { key: '12m', label: '12 months', weeks: 52 }, { key: 'all', label: 'All time', weeks: Infinity },
-];
-exports.TRENDS = [{ key: 'km', label: 'Volume' }, { key: 'long', label: 'Long run' }, { key: 'load', label: 'Load' }];
-/** More bars than this don't fit a phone: then each is a few weeks. */
-const MOST_BARS = 53;
-/** The ranges that show something different: with less than six months there is only all of it, and no picker. */
-const trendRanges = (weeks) => exports.RANGES.filter((r) => r.key === 'all' || weeks.length > r.weeks);
-exports.trendRanges = trendRanges;
-/** The range on screen: the one picked, or the shortest there is. */
-const rangeOf = (weeks, picked) => {
-    const ranges = (0, exports.trendRanges)(weeks);
-    return (ranges.find((r) => r.key === picked) ?? ranges[0]).key;
-};
-exports.rangeOf = rangeOf;
-/** A bar a week, or one for every few weeks: their average, and for the long run their longest. */
-function trendBars(weeks, range, what, today) {
-    const n = exports.RANGES.find((r) => r.key === range).weeks;
-    const now = (0, today_1.mondayOf)(today);
-    let shown = Number.isFinite(n) ? weeks.slice(-n) : weeks.slice();
-    const per = Math.ceil(shown.length / MOST_BARS);
-    // This week isn't finished: it would pull down the average it was part of.
-    if (per > 1)
-        shown = shown.filter((w) => w.start < now);
-    const out = [];
-    for (let end = shown.length; end > 0; end -= per) {
-        const part = shown.slice(Math.max(0, end - per), end), values = part.map((w) => w[what]);
-        const value = what === 'long' ? Math.max(...values) : values.reduce((a, b) => a + b, 0) / part.length;
-        out.unshift({ start: part[0].start, end: (0, format_1.addDays)(part[part.length - 1].start, 6), weeks: part.length, value: Math.round(value * 10) / 10, current: per === 1 && part[0].start === now });
-    }
-    return out;
-}
-const amount = (value, what) => (what === 'load' ? String(Math.round(value)) : `${one(value)} km`);
-function trendBarText(b, what) {
-    const when = b.weeks === 1 ? (b.current ? 'This week' : `Week of ${(0, format_1.shortDate)(b.start)}`) : `${longDate(b.start)} to ${longDate(b.end)}`;
-    return `${when}: ${amount(b.value, what)}${b.weeks > 1 && what !== 'long' ? ' a week' : ''}`;
-}
-/** What the bars come to, over the finished weeks. */
-function trendHeadline(bars, what) {
-    const done = bars.filter((b) => !b.current);
-    if (!done.length)
-        return '';
-    if (what === 'long') {
-        const top = done.reduce((a, b) => (b.value > a.value ? b : a));
-        return `Your longest run was ${one(top.value)} km.`;
-    }
-    const weeks = done.reduce((n, b) => n + b.weeks, 0), mean = done.reduce((n, b) => n + b.value * b.weeks, 0) / weeks;
-    return what === 'km' ? `You averaged ${Math.round(mean)} km a week over ${plural(weeks, 'week')}.` : `Your load averaged ${Math.round(mean)} a week over ${plural(weeks, 'week')}.`;
-}
-function trendNote(bars, what) {
-    const per = Math.max(...bars.map((b) => b.weeks));
-    return per > 1 ? (what === 'long' ? `Each bar is the longest run of ${per} weeks.` : `Each bar is the average of ${per} weeks.`) : null;
-}
-const trendSpoken = (bars, what) => {
-    const first = bars[0], last = bars[bars.length - 1];
-    return `${{ km: 'Weekly volume', long: 'Longest run', load: 'Training load' }[what]}, ${longDate(first.start)} to ${longDate(last.end)}. ${trendHeadline(bars, what)} ${trendBarText(last, what)}.`;
-};
-exports.trendSpoken = trendSpoken;
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-/** "5 Oct 2026". */
-const longDate = (iso) => `${(0, format_1.shortDate)(iso)} ${iso.slice(0, 4)}`;
-/** "Oct 2026": under a chart that can cover years. */
-const monthLabel = (iso) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
-exports.monthLabel = monthLabel;
-/** The bars named under the chart: the first, the middle and the last. */
-const trendTicks = (bars) => (bars.length < 3 ? [0] : bars.length < 9 ? [0, bars.length - 1] : [0, Math.floor((bars.length - 1) / 2), bars.length - 1]);
-exports.trendTicks = trendTicks;
-/** The steady pace's months inside the range; all of them when that leaves too few to be a line. */
-function paceInRange(pace, range, today) {
-    const n = exports.RANGES.find((r) => r.key === range).weeks;
-    if (!Number.isFinite(n))
-        return pace.points;
-    const from = `${(0, format_1.addDays)(today, -7 * n).slice(0, 7)}-01`;
-    const near = pace.points.filter((p) => p.date >= from);
-    return near.length >= 3 ? near : pace.points;
-}
-exports.STEADY_TITLE = 'Pace at a steady effort';
-const steadyNote = (p) => `Your easy runs each month, at ${p.hr} bpm. Quicker at the same heart rate is fitter.`;
-exports.steadyNote = steadyNote;
-const steadyPointText = (p) => `${(0, exports.monthLabel)(p.date)}: ${(0, format_1.mmss)(p.paceSeconds)} /km`;
-exports.steadyPointText = steadyPointText;
-const steadySpoken = (points, line) => `${exports.STEADY_TITLE}. ${(0, exports.steadyPointText)(points[0])}, ${(0, exports.steadyPointText)(points[points.length - 1])}. ${line ?? ''}`.trim();
-exports.steadySpoken = steadySpoken;
-// -- the goal estimate ----------------------------------------------------------------------------------------------
-/** Two gridlines in whole minutes that hold every estimate and the goal, the quicker first. Further apart for longer races. */
-function estimateGrid(points, goal) {
-    const all = [...points.map((p) => p.seconds), ...(goal ? [goal] : [])], lo = Math.min(...all), hi = Math.max(...all);
-    const step = hi > 7200 ? 300 : hi > 2400 ? 60 : 30;
-    const low = Math.floor(lo / step) * step;
-    return [low, Math.max(low + step, Math.ceil(hi / step) * step)];
-}
-const estimatePointText = (p) => `Week of ${(0, format_1.shortDate)(p.week)}: ${p.said}${p.score != null ? `, score ${Math.round(p.score)}` : ''}`;
-exports.estimatePointText = estimatePointText;
-const estimateSpoken = (s) => `${s.title}. ${s.line ?? ''}${s.goal ? ` Your goal is ${s.goal.said}.` : ''}`;
-exports.estimateSpoken = estimateSpoken;
-const estimateAxis = (seconds) => (0, format_1.finishTime)(seconds);
-exports.estimateAxis = estimateAxis;
-/** Where each week sits along the chart, 0 to 1. */
-function alongWeeks(points) {
-    const span = (0, today_1.daysBetween)(points[0].week, points[points.length - 1].week);
-    return points.map((p) => (span > 0 ? (0, today_1.daysBetween)(points[0].week, p.week) / span : 0));
-}
-// -- records, recaps and balance ------------------------------------------------------------------------------------
-const bestWhen = (r) => [longDate(r.date), r.race ? 'race' : null, r.isNew && r.beat ? `${(0, format_1.mmss)(r.beat)} quicker` : null].filter(Boolean).join(' · ');
-exports.bestWhen = bestWhen;
-const bestSince = (s) => `From your runs since ${longDate(s.since)}.`;
-exports.bestSince = bestSince;
-exports.RECAPS_SHOWN = 3;
-const recapFigures = (m) => [
-    { label: 'Distance', value: `${Math.round(m.km)} km` }, { label: 'Runs', value: String(m.runs) },
-    ...(m.seconds ? [{ label: 'Time', value: timeWords(m.seconds) }] : []),
-];
-exports.recapFigures = recapFigures;
-exports.SHARES = [{ key: 'easy', label: 'Easy' }, { key: 'long', label: 'Long' }, { key: 'quality', label: 'Quality' }];
-const sharesWords = (s) => exports.SHARES.map((k) => `${k.label} ${s[k.key]}%`).join(' · ');
-exports.sharesWords = sharesWords;
-const spanTitle = (s) => `Last ${s.weeks} weeks`;
-exports.spanTitle = spanTitle;
-const targetTitle = (b) => `Target for ${b.targetFor}`;
-exports.targetTitle = targetTitle;
-exports.BALANCE_NOTE = 'Share of your distance. Quality is tempo, intervals and races. The target is a simple guide, and your plan comes first.';
-/** A distance on a chart's axis, in the runner's unit. */
-const axisKm = (km) => (0, units_1.distance)(km);
-exports.axisKm = axisKm;
-},
-
 // -- mobile/src/features/progress/model.ts
 "features/progress/model"(exports) {
 exports.addWeeks = exports.weekStartLabel = exports.recordWhen = exports.RECORDS_TITLE = exports.volumeKey = exports.LOAD_NOTE = exports.volumeNote = exports.CONSISTENCY = exports.RAMP = exports.VOLUME_WEEKS = exports.peakKmWords = exports.repPointText = exports.longKey = exports.longAxes = exports.lastWeekLabel = exports.DRIFT_NOTE = exports.QUALITY_NOTE = exports.EASY_SHARE_TARGET = exports.easyPointText = exports.fitnessTabs = exports.FITNESS_TABS = exports.planAxis = exports.plausibleFinish = exports.comingSpoken = exports.COMING_NOTE = exports.COMING_TITLE = exports.paceText = exports.km1 = exports.monthOf = exports.NOT_ENOUGH = exports.PROBLEMS = exports.EMPTY_WORDS = exports.TILE_HINT = exports.raceKmOf = exports.distanceWords = void 0;
@@ -1165,7 +972,6 @@ const summary_1 = use("features/plan/summary");
 Object.defineProperty(exports, "distanceWords", { enumerable: true, get: function () { return summary_1.distanceWords; } });
 Object.defineProperty(exports, "raceKmOf", { enumerable: true, get: function () { return summary_1.raceKmOf; } });
 const tiles_1 = use("features/progress/tiles");
-const deeper_1 = use("features/progress/deeper");
 const volume_1 = use("features/progress/volume");
 exports.TILE_HINT = { all: 'Tap for each week', one: 'Tap again to clear' };
 exports.EMPTY_WORDS = 'Progress appears after your first synced runs.';
@@ -1218,8 +1024,6 @@ function buildProgress(i) {
         load: loadOf(plan),
         records: extras?.records ?? [],
         coming: comingOf(extras?.coming, runs, today),
-        week: (0, deeper_1.weekAgainst)(runs, today),
-        deeper: (0, deeper_1.deeperOf)(i.deeper),
         empty: false,
     };
     vm.empty = !vm.problem && !vm.estimate && !vm.tiles.length && !vm.fitness && !vm.volume && !vm.load && !vm.records.length;
@@ -2096,13 +1900,8 @@ export const addDays = use("domain/format").addDays;
 export const addWeeks = use("features/progress/model").addWeeks;
 export const against = use("features/progress/model").against;
 export const alongDates = use("features/progress/model").alongDates;
-export const alongWeeks = use("features/progress/deeper").alongWeeks;
 export const askAgainIn = use("features/progress/model").askAgainIn;
 export const avgRun = use("features/progress/tiles").avgRun;
-export const axisKm = use("features/progress/deeper").axisKm;
-export const BALANCE_NOTE = use("features/progress/deeper").BALANCE_NOTE;
-export const bestSince = use("features/progress/deeper").bestSince;
-export const bestWhen = use("features/progress/deeper").bestWhen;
 export const blockStats = use("features/plan/blockModel").blockStats;
 export const blockTitle = use("features/plan/blockModel").blockTitle;
 export const blockWeeks = use("features/plan/blockModel").blockWeeks;
@@ -2121,7 +1920,6 @@ export const datable = use("features/progress/volume").datable;
 export const dateFromWhen = use("features/progress/volume").dateFromWhen;
 export const dayDate = use("domain/format").dayDate;
 export const DAYS = use("domain/format").DAYS;
-export const deeperOf = use("features/progress/deeper").deeperOf;
 export const defaultWeek = use("features/plan/blockModel").defaultWeek;
 export const diffWords = use("features/progress/tiles").diffWords;
 export const distance = use("domain/units").distance;
@@ -2138,17 +1936,12 @@ export const easyShareSpoken = use("features/progress/model").easyShareSpoken;
 export const easySpoken = use("features/progress/model").easySpoken;
 export const EFFICIENCY_STEP = use("features/progress/tiles").EFFICIENCY_STEP;
 export const EMPTY_WORDS = use("features/progress/model").EMPTY_WORDS;
-export const estimateAxis = use("features/progress/deeper").estimateAxis;
-export const estimateGrid = use("features/progress/deeper").estimateGrid;
-export const estimatePointText = use("features/progress/deeper").estimatePointText;
-export const estimateSpoken = use("features/progress/deeper").estimateSpoken;
 export const finishTime = use("domain/format").finishTime;
 export const FITNESS_TABS = use("features/progress/model").FITNESS_TABS;
 export const fitnessTabs = use("features/progress/model").fitnessTabs;
 export const goalBarSpoken = use("features/progress/model").goalBarSpoken;
 export const gridSteps = use("ui/chart/scale").gridSteps;
 export const hasDate = use("features/progress/volume").hasDate;
-export const hintParts = use("features/progress/deeper").hintParts;
 export const hitWords = use("features/progress/model").hitWords;
 export const hrGrid = use("features/progress/model").hrGrid;
 export const insightLine = use("features/progress/model").insightLine;
@@ -2175,12 +1968,10 @@ export const MILE_M = use("domain/units").MILE_M;
 export const milesText = use("domain/units").milesText;
 export const MIN_RUNS = use("features/progress/tiles").MIN_RUNS;
 export const mmss = use("domain/format").mmss;
-export const monthLabel = use("features/progress/deeper").monthLabel;
 export const monthOf = use("features/progress/model").monthOf;
 export const nearestPoint = use("features/progress/model").nearestPoint;
 export const NOT_ENOUGH = use("features/progress/model").NOT_ENOUGH;
 export const paceGrid = use("features/progress/model").paceGrid;
-export const paceInRange = use("features/progress/deeper").paceInRange;
 export const paceSeconds = use("domain/units").paceSeconds;
 export const paceText = use("features/progress/model").paceText;
 export const paceUnit = use("domain/units").paceUnit;
@@ -2197,10 +1988,6 @@ export const qualityHeadline = use("features/progress/model").qualityHeadline;
 export const qualitySpoken = use("features/progress/model").qualitySpoken;
 export const raceFlags = use("features/plan/blockModel").raceFlags;
 export const RAMP = use("features/progress/model").RAMP;
-export const rangeOf = use("features/progress/deeper").rangeOf;
-export const RANGES = use("features/progress/deeper").RANGES;
-export const recapFigures = use("features/progress/deeper").recapFigures;
-export const RECAPS_SHOWN = use("features/progress/deeper").RECAPS_SHOWN;
 export const RECORDS_TITLE = use("features/progress/model").RECORDS_TITLE;
 export const recordWhen = use("features/progress/model").recordWhen;
 export const repPointText = use("features/progress/model").repPointText;
@@ -2208,31 +1995,14 @@ export const roundHalfUp = use("domain/format").roundHalfUp;
 export const sectionsSeen = use("features/progress/model").sectionsSeen;
 export const setUnits = use("domain/units").setUnits;
 export const shareLimit = use("features/progress/tiles").shareLimit;
-export const SHARES = use("features/progress/deeper").SHARES;
-export const sharesWords = use("features/progress/deeper").sharesWords;
 export const shortDate = use("domain/format").shortDate;
-export const spanTitle = use("features/progress/deeper").spanTitle;
-export const STEADY_TITLE = use("features/progress/deeper").STEADY_TITLE;
-export const steadyNote = use("features/progress/deeper").steadyNote;
-export const steadyPointText = use("features/progress/deeper").steadyPointText;
-export const steadySpoken = use("features/progress/deeper").steadySpoken;
 export const stepDistance = use("domain/units").stepDistance;
 export const stripLabel = use("features/plan/blockModel").stripLabel;
 export const stripSegments = use("features/plan/blockModel").stripSegments;
 export const stripSpoken = use("features/plan/blockModel").stripSpoken;
 export const subscribeUnits = use("domain/units").subscribeUnits;
-export const targetTitle = use("features/progress/deeper").targetTitle;
 export const TILE_HINT = use("features/progress/model").TILE_HINT;
 export const tileFigures = use("features/progress/model").tileFigures;
-export const timeWords = use("features/progress/deeper").timeWords;
-export const trendBars = use("features/progress/deeper").trendBars;
-export const trendBarText = use("features/progress/deeper").trendBarText;
-export const trendHeadline = use("features/progress/deeper").trendHeadline;
-export const trendNote = use("features/progress/deeper").trendNote;
-export const trendRanges = use("features/progress/deeper").trendRanges;
-export const TRENDS = use("features/progress/deeper").TRENDS;
-export const trendSpoken = use("features/progress/deeper").trendSpoken;
-export const trendTicks = use("features/progress/deeper").trendTicks;
 export const unitName = use("domain/units").unitName;
 export const unitText = use("domain/units").unitText;
 export const unitWord = use("domain/units").unitWord;
@@ -2243,8 +2013,6 @@ export const volumeSpoken = use("features/progress/model").volumeSpoken;
 export const volumeStats = use("features/progress/model").volumeStats;
 export const volumeTicks = use("features/progress/model").volumeTicks;
 export const volumeWeekText = use("features/progress/model").volumeWeekText;
-export const WEEK_TITLE = use("features/progress/deeper").WEEK_TITLE;
-export const weekAgainst = use("features/progress/deeper").weekAgainst;
 export const weekday = use("domain/format").weekday;
 export const weekLine = use("features/progress/model").weekLine;
 export const weeklyDoneKm = use("features/progress/volume").weeklyDoneKm;

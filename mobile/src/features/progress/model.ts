@@ -16,7 +16,6 @@ import { distanceWords, predictedText, raceKmOf, targetText } from '../plan/summ
 
 export { distanceWords, raceKmOf };
 import { avgRun, easyHard, longShare, MIN_RUNS, type AvgRunVM, type EffortRun, type TileTone } from './tiles';
-import { deeperOf, weekAgainst, type Deeper, type WeekVM } from './deeper';
 import { hasDate, lastMondays, weeklyDoneKm, withDates, type DatedRun } from './volume';
 
 // -- the extras (all optional; what a server would send as `progress` on GET /plan) --------------------------------
@@ -201,10 +200,6 @@ export type ProgressVM = {
   records: RecordRow[];
   /** The sections there isn't enough for yet. Empty when everything shows, or when the server doesn't say. */
   coming: ComingVM[];
-  /** This week's distance, runs and time beside last week's; null with no run in either. */
-  week: WeekVM | null;
-  /** What Daash Pro adds, whole or (Free) as titles with one line each; null for someone it has nothing to do with. */
-  deeper: Deeper | null;
   empty: boolean;
 };
 
@@ -230,7 +225,7 @@ function raceWords(m: PlanModel | null, name: string | null): string | null {
   return m?.raceDate ? `${name} ${shortDate(m.raceDate)}` : name;
 }
 
-export function buildProgress(i: { plan: PlanWithProgress | null; runs: readonly DatedRun[]; today: string; missing?: readonly string[] | null; deeper?: unknown }): ProgressVM {
+export function buildProgress(i: { plan: PlanWithProgress | null; runs: readonly DatedRun[]; today: string; missing?: readonly string[] | null }): ProgressVM {
   const { plan, today } = i;
   // A run with no ISO date from the server has its day read from its printed "when" (an older server), never guessed.
   const runs = withDates(i.runs, today);
@@ -259,8 +254,6 @@ export function buildProgress(i: { plan: PlanWithProgress | null; runs: readonly
     load: loadOf(plan),
     records: extras?.records ?? [],
     coming: comingOf(extras?.coming, runs, today),
-    week: weekAgainst(runs, today),
-    deeper: deeperOf(i.deeper as Parameters<typeof deeperOf>[0]),
     empty: false,
   };
   vm.empty = !vm.problem && !vm.estimate && !vm.tiles.length && !vm.fitness && !vm.volume && !vm.load && !vm.records.length;

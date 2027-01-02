@@ -10,7 +10,6 @@ import { useDb } from '../../../db/DbContext';
 import { PrivacyView } from '../../../features/settings/SettingsViews';
 import { useStrength } from '../../../features/strength/StrengthProvider';
 import { useWatch } from '../../../features/watch/WatchProvider';
-import { useProState } from '../../../features/pro/ProProvider';
 import { useFlags } from '../../../flags/FlagsProvider';
 
 export default function YouPrivacy() {
@@ -18,7 +17,6 @@ export default function YouPrivacy() {
   const router = useRouter();
   const watch = useWatch();
   const flags = useFlags();
-  const pro = useProState();
   const strength = useStrength();
   const remove = async () => {
     try {
@@ -29,7 +27,6 @@ export default function YouPrivacy() {
     }
     watch.reset();
     flags.reset();
-    pro.reset();
     await strength.reset();
     if (router.canDismiss()) router.dismissAll();
     router.replace('/onboarding');

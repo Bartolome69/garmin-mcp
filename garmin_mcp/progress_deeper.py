@@ -21,7 +21,8 @@ unread). Free looks back half a year, for its headlines; Pro and the trial furth
 The sections are worked out once and kept (MADE) until something they rest on changes: a run synced or edited in the
 recent list, older runs read or imported, the goal's distance, or the day.
 
-Distances are km and paces seconds per km, in the sentences too: each app turns them (mobile/src/domain/units.ts).
+The figures here are km and seconds per km, in the sentences too. progress_draw.py turns them into what is sent: every chart's
+bars, scales, labels and sentences, in the runner's unit, so an app only draws.
 """
 
 from __future__ import annotations
@@ -36,7 +37,7 @@ from datetime import date, timedelta
 from statistics import median
 from typing import Any, Mapping, Sequence
 
-from . import analysis, garmin_cache, native, plan_builder, race_result, store
+from . import analysis, garmin_cache, native, plan_builder, progress_draw, race_result, store
 from . import progress_screen as screen
 from . import server as server_mod
 from .bounded import BoundedDict
@@ -535,7 +536,7 @@ def _filling(token: str | None, today: date) -> bool:
     return token in _FILLING
 
 
-def view(found: Mapping[str, Any], goal: Mapping[str, Any] | None, state: str, hint: Mapping[str, Any] | None) -> dict[str, Any]:
+def view(found: Mapping[str, Any], goal: Mapping[str, Any] | None, state: str, hint: Mapping[str, Any] | None, today: date) -> dict[str, Any]:
     """`state`: "open" or "locked" (pro.progress_gate). Locked, a section is its title and its headline, written out here
     field by field: whatever is added to a section later stays on the server."""
     every = dict(found)
@@ -544,9 +545,11 @@ def view(found: Mapping[str, Any], goal: Mapping[str, Any] | None, state: str, h
         every["estimate"] = {"headline": goal.get("_headline") or goal["wait"], "data": data}
     keys = [k for k in TITLES if k in every]
     if state == "open":
-        return {"locked": False, "sections": [{"key": k, "title": TITLES[k], **every[k]["data"]} for k in keys], **({"hint": hint} if hint else {})}
-    return {"locked": True, "sections": [{"key": k, "title": TITLES[k], "headline": every[k]["headline"]} for k in keys],
-            **({"card": CARD} if keys else {}), **({"hint": hint} if hint else {})}
+        drawn = {k: screen._section(k, lambda k=k: progress_draw.DRAWN[k](every[k]["data"], today)) for k in keys}
+        return progress_draw.in_their_unit({"locked": False, "sections": [{"key": k, "title": TITLES[k], **drawn[k]} for k in keys if drawn[k]],
+                                            **({"hint": hint} if hint else {})})
+    return progress_draw.in_their_unit({"locked": True, "sections": [{"key": k, "title": TITLES[k], "headline": every[k]["headline"]} for k in keys],
+                                        **({"card": CARD} if keys else {}), **({"hint": hint} if hint else {})})
 
 
 async def payload(activities: Sequence[Mapping[str, Any]] | None, plan: Any, since: date, today: date, state: str) -> tuple[dict[str, Any], bool]:
@@ -565,5 +568,5 @@ async def payload(activities: Sequence[Mapping[str, Any]] | None, plan: Any, sin
     if activities is not None and not reading and not filling and (waits or not first or first > (today - timedelta(weeks=HALF_YEAR)).isoformat()):
         href = await asyncio.to_thread(server_mod._history_link)
         if first or href:
-            hint = {"text": "Your trends fill in as you run." + (" Import older runs with a Garmin CSV." if href else ""), "href": href}
-    return view(found["sections"], about, state, hint), reading or filling
+            hint = {"text": "Your trends fill in as you run.", "link": {"label": "Import older runs with a Garmin CSV", "href": href} if href else None}
+    return view(found["sections"], about, state, hint, today), reading or filling

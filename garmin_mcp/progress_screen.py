@@ -536,7 +536,7 @@ async def _plan_part(today: date, coach: bool) -> tuple[Any, dict[str, Any], dic
 async def payload(today: date, coach: bool = False, pro: str | None = None) -> dict[str, Any]:
     """Everything Progress draws. pro: "open" or "locked" for someone Daash Pro reaches, who gets `deeper` too
     (progress_deeper.py); None for anyone else, whose answer is as it was."""
-    from . import progress_deeper
+    from . import progress_deeper, progress_draw
 
     # Far enough back for the month before last month's; the weeks are the same saved pieces every screen reads.
     since = min(today - timedelta(weeks=WEEKS), _month_before(_month_before(today.replace(day=1))))
@@ -568,6 +568,7 @@ async def payload(today: date, coach: bool = False, pro: str | None = None) -> d
         "plan": {**(plan_view or empty), "progress": extras},
         "runs": native.run_rows([a for a in runs if str(a.get("startTimeLocal") or "")[:10] >= first]),
     }
+    body["week"] = _section("week", lambda: progress_draw.week(body["runs"], today))
     # Suunto and Polar have no calendar Daash can read: no plan there is how it is, not a failed read.
     no_calendar = server_mod._on_suunto() or server_mod._on_polar()
     if pro:

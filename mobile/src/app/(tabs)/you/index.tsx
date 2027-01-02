@@ -9,10 +9,6 @@ import { CoachRows, YouView } from '../../../features/connections/YouView';
 import { reconnect } from '../../../features/connections/reconnect';
 import { goalQuestion } from '../../../features/connections/model';
 import { MoreSection, SettingsSection } from '../../../features/settings/SettingsViews';
-import { Membership } from '../../../features/pro/Membership';
-import { BrokenConnection } from '../../../features/pro/ProNotice';
-import { usePro } from '../../../features/pro/ProProvider';
-import { ConfidenceCard, useConfidenceCard } from '../../../features/progress/ConfidenceCard';
 import { useFlags } from '../../../flags/FlagsProvider';
 import { useScreenInsets } from '../../../ui/safeArea';
 
@@ -24,10 +20,8 @@ export default function YouScreen() {
   const c = useConnections();
   const { flags, coachAvailable, setCoachOff } = useFlags();
   const coach = flags.coach_enabled;
-  const pro = usePro();
   const router = useRouter();
   const focused = useIsFocused();
-  const score = useConfidenceCard(focused);
   const insets = useScreenInsets();
   const [refreshing, setRefreshing] = useState(false);
   const refresh = () => { setRefreshing(true); c.refresh().finally(() => setRefreshing(false)); };
@@ -37,9 +31,6 @@ export default function YouScreen() {
     <YouView vm={c.vm} brand={focused} today={localToday()} refreshing={refreshing}
       topInset={insets.top}
       bottomInset={insets.bottom}
-      notice={<BrokenConnection onDone={refresh} />}
-      membership={<Membership pro={pro} />}
-      confidence={score ? <ConfidenceCard answer={score} onOpen={tapped('goal_confidence', () => router.push('/progress/confidence'))} /> : null}
       settings={(
         <SettingsSection actions={{
           widgets: tapped('widgets', () => router.push('/you/widgets')),

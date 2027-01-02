@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { accessToken, getJson, postJson } from '../api/client';
+import { accessToken, getJson } from '../api/client';
 import { firstScreenLoaded } from '../data/launch';
 import { applyLaunchUpdate } from '../data/launchUpdate';
 import { setAnalyticsSink } from '../analytics/analytics';
@@ -23,8 +23,6 @@ import { ONBOARDED_KEY } from '../features/onboarding/OnboardingProvider';
 import { kv } from '../db/kv';
 import type { Db } from '../db/types';
 import { FlagsProvider, type CoachChoiceStore, type FlagsFetcher, type FlagsStore } from '../flags/FlagsProvider';
-import { samplePro } from '../features/pro/pro';
-import { ProProvider, type ProFetcher, type ProStore } from '../features/pro/ProProvider';
 import { StrengthProvider } from '../features/strength/StrengthProvider';
 import { Not100Provider, Not100Toast } from '../features/today/Not100Provider';
 import { WatchToast } from '../features/watch/WatchToast';
@@ -44,7 +42,6 @@ const launchUpdate = applyLaunchUpdate();
 
 const FLAGS_KEY = 'flags';
 const COACH_OFF_KEY = 'coach:off';
-const PRO_KEY = 'pro';
 
 // The server's flags for this person: GET /app/api/features. Any answer turns the Coach on (it is
 // on for every signed-in person, flags/flags.ts parseFlags). Null when signed out or offline, so
@@ -53,11 +50,6 @@ const PRO_KEY = 'pro';
 const flagsFetcher: FlagsFetcher = () => (sampleData() || (__DEV__ && process.env.EXPO_PUBLIC_DAASH_COACH === '1')
   ? Promise.resolve({ coach_enabled: true })
   : getJson<unknown>('/app/api/features').catch(() => null));
-
-// What this person has of Daash Pro (features/pro). Sample data has none, unless the screenshot harness asks for a state.
-const proFetcher: ProFetcher = () => (sampleData() ? Promise.resolve({ pro: samplePro() }) : getJson<unknown>('/app/api/pro').catch(() => null));
-const tellPro = (card: string, action: string) => (sampleData() ? Promise.resolve() : postJson('/app/api/pro/trial', { card, action }));
-const tellTeaser = () => (sampleData() ? Promise.resolve() : postJson('/app/api/pro/teaser', {}));
 
 export default function RootLayout() {
   const [db, setDb] = useState<Db | null>(null);
@@ -94,9 +86,6 @@ export default function RootLayout() {
   const flagsStore = useMemo<FlagsStore | undefined>(() => db && !sample
     ? { load: () => kv(db).get(FLAGS_KEY), save: (raw) => kv(db).set(FLAGS_KEY, raw) }
     : undefined, [db, sample]);
-  const proStore = useMemo<ProStore | undefined>(() => db && !sample
-    ? { load: () => kv(db).get(PRO_KEY), save: (raw) => kv(db).set(PRO_KEY, raw) }
-    : undefined, [db, sample]);
   const coachChoice = useMemo<CoachChoiceStore | undefined>(() => db && !sample
     ? { load: () => kv(db).get<boolean>(COACH_OFF_KEY), save: (off) => kv(db).set(COACH_OFF_KEY, off) }
     : undefined, [db, sample]);
@@ -109,7 +98,6 @@ export default function RootLayout() {
           {/* Sample data on or off (a sign-in, a sign-out): everything below starts again, in the new mode. */}
           <SessionGate>
             <FlagsProvider store={flagsStore} fetcher={flagsFetcher} choice={coachChoice}>
-              <ProProvider store={proStore} fetcher={proFetcher} tell={tellPro} tellTeaser={tellTeaser}>
               <WatchProvider>
                 {/* Not feeling 100%'s change, toast and Retry: over Today and Plan alike (a session's screen opens it too). */}
                 <Not100Provider>
@@ -119,7 +107,6 @@ export default function RootLayout() {
                   </StrengthProvider>
                 </Not100Provider>
               </WatchProvider>
-              </ProProvider>
             </FlagsProvider>
           </SessionGate>
         </ThemeProvider>

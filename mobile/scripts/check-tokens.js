@@ -6,8 +6,7 @@
 //
 //   node scripts/check-tokens.js      exit 1 and say what differs
 //
-// Readiness's status colours and Pro's are the web app's too: both equal design/shared-colors.json, whichever app is changed.
-// The PWA's other tokens (garmin_mcp/app/app.css, scripts/build_tokens.py, tests/tokens_test.py) are separate and untouched.
+// The PWA's own tokens (garmin_mcp/app/app.css, scripts/build_tokens.py, tests/tokens_test.py) are separate and untouched.
 
 const fs = require('fs');
 const path = require('path');
@@ -19,7 +18,7 @@ const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =
   : /\.tsx?$/.test(e.name) ? [path.join(dir, e.name)] : []));
 
 const EXPECTED = {
-  colors: ['bg', 'surface', 'sunken', 'line', 'button', 'text', 'text2', 'muted', 'accent', 'onAccent', 'redText', 'redSoft', 'redSoftLine', 'good', 'goodTint', 'warn', 'over', 'danger', 'dangerFill', 'onDanger', 'statusOnTrack', 'statusBuilding', 'statusBehind', 'pro'],
+  colors: ['bg', 'surface', 'sunken', 'line', 'button', 'text', 'text2', 'muted', 'accent', 'onAccent', 'redText', 'redSoft', 'redSoftLine', 'good', 'goodTint', 'warn', 'over', 'danger', 'dangerFill', 'onDanger'],
   sessionType: ['easy', 'quality', 'race', 'long', 'strength'],
 };
 
@@ -51,12 +50,6 @@ function check() {
       const b = w[name] && String(w[name]).toUpperCase();
       if (a !== b) problems.push(`${group}.${name}: calm.ts has ${a}, widget-colors.json has ${b}`);
     }
-  }
-  const shared = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', '..', 'design', 'shared-colors.json'), 'utf8'));
-  for (const [name, c] of Object.entries(shared.colors || shared)) {
-    if (!c || !c.dark) continue;
-    const has = (readGroup(source, 'colors') || {})[name];
-    if (has !== c.dark.toUpperCase()) problems.push(`colors.${name}: calm.ts has ${has}, design/shared-colors.json has ${c.dark} (python scripts/build_tokens.py --write)`);
   }
   for (const gone of ['light', 'hairline', 'brandText']) {
     if (new RegExp(`\\b${gone}\\b`).test(source.replace(/\/\/.*$/gm, ''))) problems.push(`calm.ts still names \`${gone}\` (dark only, no old names)`);

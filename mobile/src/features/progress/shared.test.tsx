@@ -4,22 +4,19 @@
 // Then the same answers drawn by the native screen.
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Linking } from 'react-native';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
 import ANSWERS from '../../../../tests/fixtures/progress_answers.json';
-import DEEPER from '../../../../tests/fixtures/progress_deeper.json';
 import { setTodayForTests } from '../../data/today';
 import * as units from '../../domain/units';
 import { ThemeProvider } from '../../theme/ThemeProvider';
-import * as deeper from './deeper';
 import * as model from './model';
 import { ProgressView } from './ProgressView';
 import { progressData, type ProgressData } from './source';
 
 type Answer = ProgressData & { today: string };
-type Core = typeof model & typeof deeper & Pick<typeof units, 'setUnits' | 'unitText'>;
+type Core = typeof model & Pick<typeof units, 'setUnits' | 'unitText'>;
 const cases = Object.entries(ANSWERS as unknown as Record<string, Answer>);
 const full = (ANSWERS as unknown as Record<string, Answer>)['plan and history'];
 
@@ -29,7 +26,7 @@ const web: Core = (() => {
   const names = [...src.matchAll(/^export const (\w+) = /gm)].map((m) => m[1]);
   return new Function(`${src.replace(/^export const /gm, 'const ')}\nreturn { ${names.join(', ')} };`)() as Core;
 })();
-const native = { ...model, ...deeper, setUnits: units.setUnits, unitText: units.unitText } as Core;
+const native = { ...model, setUnits: units.setUnits, unitText: units.unitText } as Core;
 
 /** Everything a screen says of an answer: the view model, then each headline, label and spoken chart, in the runner's units. */
 function said(c: Core, a: Answer) {
@@ -134,112 +131,5 @@ describe('real-shaped answers on the native screen', () => {
       expect(Object.values(seen).every((v) => typeof v === 'boolean')).toBe(true);
       expect(Object.keys(seen).every((k) => /^has_[a-z]+$/.test(k))).toBe(true);
     }
-  });
-});
-
-// -- what Daash Pro adds: the same runner, in every state ----------------------------------------------------------------
-
-type Case = { on: string; deeper: deeper.Deeper };
-const states = Object.entries(DEEPER as unknown as Record<string, Case>);
-const withDeeper = (c: Case): Answer => ({ ...(ANSWERS as unknown as Record<string, Answer>)[c.on], deeper: c.deeper });
-
-/** Everything either app can say of the deeper view: every range, chart and bar, in the runner's units. */
-function saidDeeper(c: Core, a: Answer) {
-  const vm = c.buildProgress({ plan: a.plan, runs: a.runs, missing: a.missing, today: a.today, deeper: a.deeper as never });
-  const words: unknown[] = [vm.week], d = vm.deeper;
-  if (d?.hint) words.push(c.hintParts(d.hint));
-  if (d?.locked) words.push(d.sections, d.card);
-  if (d && !d.locked) for (const s of d.sections) {
-    if (s.key === 'trends') for (const r of c.trendRanges(s.weeks)) {
-      for (const t of c.TRENDS) { const bars = c.trendBars(s.weeks, r.key, t.key, a.today); words.push(r.label, t.label, c.trendHeadline(bars, t.key), c.trendNote(bars, t.key), c.trendSpoken(bars, t.key), c.trendTicks(bars), bars.map((b) => c.trendBarText(b, t.key))); }
-      if (s.pace) words.push(c.steadyNote(s.pace), s.pace.line, c.paceInRange(s.pace, r.key, a.today).map(c.steadyPointText));
-    }
-    if (s.key === 'estimate') words.push(s.wait ?? [c.estimateSpoken(s), s.points!.map(c.estimatePointText), c.alongWeeks(s.points!), c.estimateGrid(s.points!, s.goal?.seconds ?? null).map(c.estimateAxis)]);
-    if (s.key === 'records') words.push(c.bestSince(s), s.rows.map((r) => [r.label, r.value, c.bestWhen(r)]));
-    if (s.key === 'recaps') words.push(s.months.map((m) => [m.title, c.recapFigures(m), m.text]));
-    if (s.key === 'balance') words.push(s.spans.map((x) => [c.spanTitle(x), c.sharesWords(x), x.line]), c.targetTitle(s), c.sharesWords(s.target), c.BALANCE_NOTE);
-  }
-  const shown = (w: unknown): unknown => (typeof w === 'string' ? c.unitText(w) : Array.isArray(w) ? w.map(shown) : w && typeof w === 'object' ? Object.fromEntries(Object.entries(w).map(([k, x]) => [k, shown(x)])) : w);
-  return JSON.parse(JSON.stringify(shown(words)));
-}
-
-describe('the deeper view, in both apps', () => {
-  it.each(states)('%s: the same sections, figures and words, in km and in miles', (_name, c) => {
-    for (const unit of ['km', 'mi'] as const) {
-      both(unit);
-      expect(saidDeeper(web, withDeeper(c))).toEqual(saidDeeper(native, withDeeper(c)));
-    }
-  });
-  it('miles are miles all the way through', () => {
-    both('mi');
-    expect(JSON.stringify(saidDeeper(web, withDeeper(states.find(([n]) => n === 'pro, long history')![1])))).not.toMatch(/\d ?km\b|\/km/);
-  });
-});
-
-describe('the deeper view on the native screen', () => {
-  const show = async (name: string, actions = {}) => {
-    const c = states.find(([n]) => n === name)![1], a = withDeeper(c);
-    setTodayForTests(a.today);
-    const vm = model.buildProgress({ ...progressData(a), today: a.today, deeper: a.deeper as never });
-    await render(<ThemeProvider><ProgressView vm={vm} actions={actions} /></ThemeProvider>);
-    return c.deeper;
-  };
-  const SECTIONS = ['trends', 'estimate', 'records', 'recaps', 'balance'];
-
-  it.each(states)('%s: its sections and nothing else', async (name, c) => {
-    await show(name);
-    const there = c.deeper.sections.map((s) => s.key);
-    expect(SECTIONS.filter((k) => screen.queryByTestId(`deeper-${c.deeper.locked ? 'locked-' : ''}${k}`))).toEqual(SECTIONS.filter((k) => there.includes(k)));
-    expect(SECTIONS.filter((k) => screen.queryByTestId(`deeper-${c.deeper.locked ? '' : 'locked-'}${k}`))).toEqual([]);
-  });
-  it.each(states)('%s: no price, nothing to buy and no link to it', async (name) => {
-    await show(name);
-    expect(JSON.stringify(screen.toJSON())).not.toMatch(/£|\$\d|subscribe|upgrade|\bbuy\b|stripe|per month|a month\b/i);
-    const pro = screen.queryByTestId('deeper-pro');
-    if (pro) expect(JSON.stringify(screen.toJSON())).toContain('See your full progress with Daash Pro');
-  });
-  it('Free sees each title with the runner’s own line, and keeps every section there was', async () => {
-    const d = await show('free, long history');
-    if (!d.locked) throw new Error('not locked');
-    for (const s of d.sections) { expect(screen.getByText(s.title)).toBeTruthy(); expect(screen.getByText(s.headline)).toBeTruthy(); }
-    for (const id of ['week', 'volume', 'fitness', 'load', 'records']) expect(screen.getByTestId(id)).toBeTruthy();
-    expect(screen.queryByTestId('trend-chart')).toBeNull();
-  });
-  it('the range picker changes the bars, and says which range', async () => {
-    const rangeChanged = jest.fn();
-    await show('pro, long history', { rangeChanged });
-    const before = screen.getByTestId('trend-headline').props.children;
-    await fireEvent.press(screen.getByTestId('trend-range-all'));
-    expect(rangeChanged).toHaveBeenCalledWith('all');
-    expect(screen.getByTestId('trend-headline').props.children).not.toEqual(before);
-    await fireEvent.press(screen.getByTestId('trend-long'));
-    expect(screen.getByText(/^Your longest run was/)).toBeTruthy();
-  });
-  it('a record opens its run, and every month can be read', async () => {
-    const openRun = jest.fn();
-    const d = await show('pro, long history', { openRun });
-    if (d.locked) throw new Error('locked');
-    const rows = (d.sections.find((s) => s.key === 'records') as deeper.RecordsSection).rows, months = (d.sections.find((s) => s.key === 'recaps') as deeper.RecapsSection).months;
-    const r = rows.find((x) => x.runId)!;
-    await fireEvent.press(screen.getByTestId(`best-${r.key}`));
-    expect(openRun).toHaveBeenCalledWith(r.runId);
-    expect(screen.queryByTestId(`recap-${months[months.length - 1].month}`)).toBeNull();
-    await fireEvent.press(screen.getByTestId('recaps-all'));
-    expect(screen.getByTestId(`recap-${months[months.length - 1].month}`)).toBeTruthy();
-  });
-  it('little history with a goal: when the trend appears, and the way to import older runs', async () => {
-    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true as never);
-    const c = states.find(([n]) => n === 'pro, little history')![1], a = withDeeper(c), d = c.deeper as Extract<deeper.Deeper, { locked: false }>;
-    const more = { locked: false, sections: [{ key: 'estimate', title: 'Goal estimate trend', wait: 'Your trend appears after 3 weeks of running.', have: 1, need: 3 }, ...d.sections],
-      hint: { text: 'Your trends fill in as you run. Import older runs with a Garmin CSV.', href: 'https://example.test/history' } };
-    setTodayForTests(a.today);
-    await render(<ThemeProvider><ProgressView vm={model.buildProgress({ ...progressData(a), today: a.today, deeper: more as never })} /></ThemeProvider>);
-    expect(screen.getByText('Your trend appears after 3 weeks of running.')).toBeTruthy();
-    expect(screen.getByText('1 of 3 weeks')).toBeTruthy();
-    expect(screen.queryByTestId('estimate-chart')).toBeNull();
-    expect(screen.getByText('Your trends fill in as you run.')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('deeper-import'));
-    expect(openURL).toHaveBeenCalledWith('https://example.test/history');
-    openURL.mockRestore();
   });
 });

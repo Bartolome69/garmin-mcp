@@ -57,8 +57,6 @@ const ALLOWED: Partial<Record<EventName, Record<string, Rule>>> = {
   you_row_tapped: { row: YOU_ROWS },
   run_purpose_seen: { kind: RUN_PURPOSES },
   progress_seen: { action: ['shown', 'fitness_tab'] },
-  progress_section_viewed: { section: ['trends', 'estimate', 'records', 'recaps', 'balance'], locked: 'boolean' },
-  progress_range_changed: { range: ['6m', '12m', 'all'] },
   native_first_open: { platform: ['ios', 'android'] },
   native_signin_started: {},
   native_signin_result: { result: ['ok', 'cancel', 'error'] },

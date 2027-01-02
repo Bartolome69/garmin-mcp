@@ -5,7 +5,7 @@ only the Garmin client swapped for tests/demo_garmin.py, on one fixed day. The n
 read the same file, so what they are checked against is what the server sends. --check fails when it no longer is.
 
 And tests/fixtures/progress_deeper.json: what Daash Pro adds (`deeper`) and the web app's `pro`, on Free, in the trial and
-on Pro, with a long history, a little and none. Each rides on one of the answers above, named by `on`.
+on Pro, with a long history (in miles too), a little and none. Each rides on one of the answers above, named by `on`.
 
     .venv/bin/python scripts/progress_fixture.py          # rewrite it
     .venv/bin/python scripts/progress_fixture.py --check  # CI
@@ -130,11 +130,12 @@ def deeper() -> dict[str, Any]:
     with TestClient(hosted.build_app(), base_url="http://localhost") as client:
         for name, (activities, scheduled, on) in histories.items():
             DEMO.demo_activities, DEMO.scheduled = activities, scheduled
-            for state in ("free", "trial", "pro"):
+            for state in ("free", "trial", "pro", *(("free, in miles", "pro, in miles") if name == "long history" else ())):
+                DEMO.unit_system = "statute_us" if "miles" in state else "metric"
                 os.environ["DAASH_PRO_TRIAL_DAYS"] = "14" if state == "trial" else "0"
-                who, pid, headers = person(f"{state}-{on[:4]}@example.test")
-                if state == "pro":
-                    store.save_pro_subscription(support.ref_for(pid), plan="monthly", status="active", subscription=f"sub_{on[:3]}", customer="cus_x", price=None,
+                who, pid, headers = person(f"{state.replace(', in ', '-')}-{on[:4]}@example.test")
+                if state.startswith("pro"):
+                    store.save_pro_subscription(support.ref_for(pid), plan="monthly", status="active", subscription=f"sub_{on[:3]}{len(state)}", customer="cus_x", price=None,
                                                 current_period_end=int(datetime.now().timestamp()) + 20 * 86400, updated_at=1, now=1)
                 for _ in range(200):
                     got = client.get("/app/api/progress", headers=headers).json()
@@ -143,7 +144,7 @@ def deeper() -> dict[str, Any]:
                     time.sleep(0.02)
                     progress_deeper._READ_AT.clear()
                 pro = {**got["pro"], "links": {k: v and v.split("?")[0] for k, v in got["pro"]["links"].items()}}
-                out[f"{state}, {name}"] = {"on": on, "deeper": got["deeper"], "pro": pro,
+                out[f"{state}, {name}"] = {"on": on, "week": got["week"], "deeper": got["deeper"], "pro": pro,
                                           "confidence": client.get("/app/api/confidence", headers={**headers, "X-Daash-Ahead": "1"}).json()}
                 out[f"{state}, {name}"]["confidence"].pop("pro", None)
     DEMO.demo_activities, DEMO.scheduled = every, calendar

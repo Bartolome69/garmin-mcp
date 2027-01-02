@@ -1,7 +1,7 @@
 // The Plan tab (design N05): the in-content title "Plan", Week (default) and Block on the shared
 // segmented control, the freshness label when the copy is old. "New workout" is beside the title,
 // as on the web (no FAB: the design has no elevation). Offline first: the cached plan draws at once; pull to refresh.
-import { useContext, useState, type ReactNode } from 'react';
+import { useContext, useState } from 'react';
 import { Platform, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
@@ -24,7 +24,7 @@ export type PlanActions = WeekActions & { refresh: () => void; change: () => voi
   /** Opens the Coach about the plan (Block's coach line); absent with the coach off. */
   askCoach?: () => void };
 
-export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, brand, fresh, width, os = Platform.OS, coach = false, confidence = null, actions }: {
+export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, brand, fresh, width, os = Platform.OS, coach = false, actions }: {
   vm: PlanVM;
   tab: PlanTab;
   onTab: (t: PlanTab) => void;
@@ -41,8 +41,6 @@ export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, brand
   os?: string;
   /** coach_enabled: Week's primary is "Ask the coach". */
   coach?: boolean;
-  /** Under the week: the goal confidence score, or the way to it. */
-  confidence?: ReactNode;
   actions: PlanActions;
 }) {
   const { colors } = useTheme();
@@ -78,7 +76,7 @@ export function PlanView({ vm, tab, onTab, shown, onShown, slots, pending, brand
         <View style={{ paddingTop: 16 }}>
           {tab === 'Week' ? (
             <WeekView vm={vm} plan={plan} shown={shown} onShown={onShown} slots={slots} pending={pending} width={width} os={os} brand={brand}
-              accent={brand && !deciding} coach={coach} confidence={confidence} actions={actions} onDragging={setDragging} />
+              accent={brand && !deciding} coach={coach} actions={actions} onDragging={setDragging} />
           ) : (
             <BlockView block={vm.block} plan={plan} today={vm.today} weeks={vm.weeks} slots={slots} onAsk={actions.askCoach}
               onOpenWeek={(monday) => { onShown(monday); onTab('Week'); }} />

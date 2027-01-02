@@ -9,7 +9,6 @@ import { ApiError } from '../../api/errors';
 import { sampleData } from '../../data/sample';
 import { localToday, mondayOf } from '../../data/today';
 import { addDays, shortDate } from '../../domain/format';
-import { harnessAnswer } from '../../ui/simInsets';
 import type { RunListItem } from '../run/source';
 import { samplePlanVM } from '../sample/planVM';
 import { sampleRuns } from '../sample/runs';
@@ -21,17 +20,17 @@ import type { EffortRun } from './tiles';
 import type { DatedRun } from './volume';
 
 /** missing: "plan" or "runs" when the server couldn't read that one this time. Absent from an answer kept by an older app. */
-export type ProgressData = { plan: PlanWithProgress | null; runs: DatedRun[]; missing?: string[]; deeper?: unknown };
+export type ProgressData = { plan: PlanWithProgress | null; runs: DatedRun[]; missing?: string[] };
 
 /** The answer as the model reads it, whatever sent or kept it: an older app's `{ plan, runs }` on the phone, or a reply short of a part. */
 export function progressData(raw: Partial<ProgressData> | null | undefined): ProgressData {
   const missing = Array.isArray(raw?.missing) ? raw.missing.filter((m) => typeof m === 'string') : [];
-  return { plan: raw?.plan ?? null, runs: Array.isArray(raw?.runs) ? raw.runs : [], ...(missing.length ? { missing } : {}), ...(raw?.deeper ? { deeper: raw.deeper } : {}) };
+  return { plan: raw?.plan ?? null, runs: Array.isArray(raw?.runs) ? raw.runs : [], ...(missing.length ? { missing } : {}) };
 }
 
 export function progressSource(coach: boolean): () => Promise<ProgressData> {
   return async () => {
-    if (sampleData()) return harnessAnswer<ProgressData>('progress', true) ?? sampleProgress(localToday(), coach);
+    if (sampleData()) return sampleProgress(localToday(), coach);
     try {
       return progressData(await getJson<ProgressData>(`/app/api/v1/progress${coach ? '?coach=1' : ''}`));
     } catch (err) {
