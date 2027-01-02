@@ -72,6 +72,7 @@ PACE_MONTHS = 3                 # and months before there is a trend
 PACE_STEP = 5                   # s/km: less than this is steady
 ESTIMATES = 3
 NEW_DAYS = 30
+NEAR_BEST = 1.1                 # a month's time this close to the record is its best effort
 BALANCE_RUNS = 3
 RECAPS = 36
 DISTANCES = (("1k", 1.0), ("5k", 5.0), ("10k", 10.0), ("half", 21.0975), ("marathon", 42.195))
@@ -255,12 +256,14 @@ def recaps(rows: Sequence[Mapping[str, Any]], today: date) -> dict[str, Any] | N
         months.setdefault(_d(r).replace(day=1), []).append(r)
     begun = min((_d(r) for r in rows), default=today)
     whole = lambda m: begun <= m + timedelta(days=screen.RECAP_LATE_DAYS - 1)  # noqa: E731
-    best = {k: min((r["b"][k] for r in rows if k in (r.get("b") or {})), default=None) for k, _ in DISTANCES}
+    # A long run that happens to be a half isn't an effort at one: only near the record for the distance is a time worth saying.
+    best = {r["key"]: r["seconds"] for r in (records(rows, today) or {"rows": []})["rows"]}
     out = []
     for first in sorted((m for m in months if m < today.replace(day=1)), reverse=True)[:RECAPS]:
         ran, name = months[first], screen.MONTHS_LONG[first.month - 1]
         km, seconds, long = sum(r["km"] for r in ran), sum(r["s"] for r in ran), max(ran, key=lambda r: r["km"])
-        times = {k: min(r["b"][k] for r in ran if k in (r.get("b") or {})) for k, _ in DISTANCES if any(k in (r.get("b") or {}) for r in ran)}
+        times = {k: min((r["b"][k] for r in ran if k in (r.get("b") or {})), default=None) for k in best}
+        times = {k: s for k, s in times.items() if s and s <= NEAR_BEST * best[k]}
         # The one closest to their best at its distance; the longer distance when two are as close.
         top = min(times, key=lambda k: (times[k] / best[k], -dict(DISTANCES)[k]), default=None)
         before = months.get(screen._month_before(first))
@@ -323,14 +326,21 @@ def _balance_headline(found: Mapping[str, Any]) -> str:
         f"All {s['runs']} of your runs in the last {s['weeks']} weeks were easy or long"
 
 
-def estimate(kept: Sequence[Mapping[str, Any]], today: date, has_goal: bool) -> dict[str, Any] | None:
-    """The weekly finish times for the race being trained for, as goal confidence kept them (confidence_history)."""
-    from .goal_confidence import ALGORITHM, _gap_words, finish_time
+def goal_weeks(kept: Sequence[Mapping[str, Any]], today: date) -> list[Mapping[str, Any]]:
+    """The weeks goal confidence kept for the race being trained for now, oldest first."""
+    from .goal_confidence import ALGORITHM
 
     # Only this version's: another one's figures would draw a change nobody ran.
     ahead = [w for w in kept if str(w.get("date") or "") >= today.isoformat() and w.get("v") == ALGORITHM and w.get("seconds")]
     last = max(ahead, key=lambda w: w["week"], default=None)
-    mine = [w for w in ahead if (w["date"], w.get("km")) == (last["date"], last.get("km"))] if last else []
+    return sorted((w for w in ahead if (w["date"], w.get("km")) == (last["date"], last.get("km"))), key=lambda w: w["week"]) if last else []
+
+
+def estimate(kept: Sequence[Mapping[str, Any]], today: date, has_goal: bool) -> dict[str, Any] | None:
+    """The weekly finish times for the race being trained for, as goal confidence kept them (confidence_history)."""
+    from .goal_confidence import _gap_words, finish_time
+
+    mine = goal_weeks(kept, today)
     if len(mine) < ESTIMATES:
         return {"wait": f"Your trend appears after {ESTIMATES} weeks", "have": len(mine), "need": ESTIMATES} if mine or has_goal else None
     words, size = _gap_words(mine[0], mine[-1]["seconds"])
@@ -511,11 +521,11 @@ async def payload(activities: Sequence[Mapping[str, Any]] | None, plan: Any, sin
     from . import confidence_history
 
     goal = screen._section("goal", lambda: native._goal_km(plan)) if plan is not None else None
-    found, reading = await _sections(activities, plan, since, today, state == "open", goal[0] if goal else None)
-
-    def weeks() -> dict[str, Any] | None:
-        return estimate(confidence_history.weeks(server_mod._note_person()), today, bool(goal))
-    about = await asyncio.to_thread(screen._section, "estimate", weeks)
+    kept = await asyncio.to_thread(screen._section, "weeks", lambda: confidence_history.weeks(server_mod._note_person())) or []
+    # Goal confidence's race, so the two cards speak of one; the plan's until it has scored one.
+    km = next((w.get("km") for w in reversed(goal_weeks(kept, today))), None) or (goal[0] if goal else None)
+    found, reading = await _sections(activities, plan, since, today, state == "open", km)
+    about = screen._section("estimate", lambda: estimate(kept, today, bool(goal)))
     first, hint = found["first"], None
     if activities is not None and not reading and (not first or first > (today - timedelta(weeks=HALF_YEAR)).isoformat()):
         href = await asyncio.to_thread(server_mod._history_link)

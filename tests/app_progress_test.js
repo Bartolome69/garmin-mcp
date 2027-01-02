@@ -131,7 +131,7 @@ async function tapAll(page) {
       && (await text(page, '#tabs a[aria-current="page"]')) === "Progress" && await page.locator('#tabs a[href="#/progress"] svg').count() === 1);
     const order = await page.evaluate(() => [...document.querySelectorAll("#screen > *")].map((e) => e.id || e.className.split(" ").pop()));
     check("goal confidence, the plan, the tiles and recap, volume, fitness, load, records, in that order",
-      order.join() === "stack-tight,pg-goal,pg-plan,pg-tiles,pg-recap,pg-volume,pg-fitness,pg-load,pg-records", order);
+      order.join() === "stack-tight,pg-goal,pg-plan,pg-tiles,pg-recap,pg-week,pg-volume,pg-fitness,pg-load,pg-records", order);
     check("the label is the plan's week and race", (await text(page, "#screen header")).toLowerCase().includes("week 4 of 12 · half marathon 14 feb"), await text(page, "#screen header"));
     const card = await page.evaluate(() => { const c = document.querySelector("#pg-goal"); return { h: c.clientHeight, needs: c.scrollHeight, inside: c.lastElementChild.getBoundingClientRect().bottom <= c.getBoundingClientRect().bottom }; });
     check("the confidence card is as tall as what it holds", card.inside && card.needs <= card.h, card);

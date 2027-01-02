@@ -3371,7 +3371,8 @@ async function showConfidence(params) {
 let PG = null, pgLoading = null;
 function loadProgress() {
   pgLoading ||= Promise.all([import(`/app/progress.js?v=${BUILD}`), import(`/app/progress-core.js?v=${BUILD}`)]).then(([m, core]) => {
-    m.start(core, { esc, ICON, desktop, track, repaint, proBadge, proMark: () => (proHas(PRO) ? proBadge() : ""), miles: () => MILES, today: () => phoneDay() });
+    m.start(core, { esc, ICON, desktop, track, repaint, proBadge, proMark: () => (proHas(PRO) ? proBadge() : ""), miles: () => MILES, today: () => phoneDay(),
+      lock: () => LOCK(16), proBuy: () => proBuy(PRO, "progress_all"), proOpen: (section) => { if (PRO) proSheet(PRO, `progress_${section}`); } });
     PG = m;
   });
   pgLoading.catch(() => { pgLoading = null; });
@@ -3394,6 +3395,17 @@ async function showProgress(params) {
   if (visit) PG.open(params.get("open"));
   // Goal confidence is its own read, so a slow or failed one never holds the rest back. Read ahead: it isn't the confidence screen being opened.
   const goal = { answer: cache.get("confidence"), settled: false };
+  // Each Pro section counts when it comes into view, once a visit (the server keeps it to once a day), and so does the offer.
+  const looked = new Set();
+  const look = () => {
+    proWire($("screen"));
+    const once = (key, fn) => () => { if (!looked.has(key)) { looked.add(key); fn(); } };
+    document.querySelectorAll("#screen [data-deeper]").forEach((el) => {
+      const section = el.dataset.deeper, locked = el.hasAttribute("data-lock");
+      if (!looked.has(section)) whenSeen(el, once(section, () => track("progress_section_viewed", { section, locked })));
+    });
+    if (!looked.has("offer")) whenSeen(document.querySelector("#screen .pro-buy"), once("offer", () => track("pro_paywall_viewed", { feature: "progress_all" })));
+  };
   const counted = () => {
     if (!count || !last || !goal.settled) return;
     count = false;
@@ -3404,6 +3416,7 @@ async function showProgress(params) {
     $("screen").innerHTML = PG.view(d, last, { goal, strength: ST ? ST.progressCard(d.plan) : "", source: d.sourceName || "Garmin",
       ask: CHAT ? (text) => coachButton({ text }, "take-ask", "Ask the coach about this week") : null });
     PG.draw(last);
+    look();
     counted();
   };
   const shown = show("progress", draw, (e) => failed(e.message, () => showProgress(params)));
@@ -3969,6 +3982,7 @@ const PRO_MANAGE = (p, label, light = false) => p.portal
 function proTable(p) {
   const rows = [["Coach messages", `${p.free} a day`, "30 a day"]];
   if (!["suunto", "polar"].includes(p.source)) rows.push(["Goal confidence", "Score and finish time", "In full: why, and what to change"]);
+  rows.push(["Progress", "Your last 12 weeks", "Long-range trends, records, recaps and balance"]);
   return `<table class="pro-table"><thead><tr><th scope="col">What you get</th><th scope="col">Free</th><th scope="col">${proBadge()}</th></tr></thead>
     <tbody>${rows.map(([what, free, pro]) => `<tr><th scope="row">${what}</th><td>${esc(free)}</td><td>${esc(pro)}</td></tr>`).join("")}</tbody></table>
     <span class="meta">Sending workouts and changing your plan stay free.</span>`;
@@ -6513,9 +6527,9 @@ function proLeftText() {
 }
 const proLeftHtml = () => { const t = proLeftText(); return t ? `<span>${esc(t)}</span>${proSold() ? '<a href="#/you">See Pro</a>' : ""}` : ""; };
 
-// The pro object on the last screen that had one. gates names what is locked while they are free: confidence, coach.
+// The pro object on the last screen that had one. gates names what is locked while they are free: confidence, coach, progress.
 let PRO = null;
-const PRO_SCREENS = ["today", "plan", "you", "confidence"];
+const PRO_SCREENS = ["today", "plan", "you", "confidence", "progress"];
 function notePro(path, d) {
   if (!d || path.includes("summary") || !PRO_SCREENS.includes(path.split(/[/?]/)[0])) return;
   PRO = d.pro || null;
@@ -6528,7 +6542,9 @@ function proLocked(gate) { return !!(PRO && (PRO.gates || []).includes(gate)); }
 const PRO_CONFIDENCE = "why, and what to change";
 function proBenefits(p, feature) {
   const coach = "Coach, up to 30 messages a day", full = `Goal confidence in full: ${PRO_CONFIDENCE}`;
-  const said = p.source === "suunto" || p.source === "polar" ? [coach] : feature === "confidence" ? [full, coach] : [coach, full];
+  const deeper = "Progress in full: long-range trends, records, recaps and training balance";
+  const goal = p.source === "suunto" || p.source === "polar" ? [] : [full];
+  const said = feature === "confidence" ? [...goal, coach, deeper] : String(feature).startsWith("progress_") ? [deeper, ...goal, coach] : [coach, ...goal, deeper];
   return `<ul class="pro-benefits">${said.map((b) => `<li>${svg('<path d="M20 6 9 17l-5-5"/>', 16)}<span>${esc(b)}</span></li>`).join("")}</ul>`;
 }
 

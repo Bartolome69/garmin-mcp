@@ -8,5 +8,5 @@ const { bundle } = require('./web-bundle');
 
 bundle({
   script: 'progress-web.js', out: 'progress-core.js', what: 'Progress',
-  entries: ['domain/format', 'domain/units', 'ui/chart/scale', 'features/plan/blockModel', ...['volume', 'tiles', 'model'].map((n) => `features/progress/${n}`)],
+  entries: ['domain/format', 'domain/units', 'ui/chart/scale', 'features/plan/blockModel', ...['volume', 'tiles', 'deeper', 'model'].map((n) => `features/progress/${n}`)],
 });

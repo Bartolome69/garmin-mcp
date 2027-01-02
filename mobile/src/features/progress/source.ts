@@ -20,12 +20,12 @@ import type { EffortRun } from './tiles';
 import type { DatedRun } from './volume';
 
 /** missing: "plan" or "runs" when the server couldn't read that one this time. Absent from an answer kept by an older app. */
-export type ProgressData = { plan: PlanWithProgress | null; runs: DatedRun[]; missing?: string[] };
+export type ProgressData = { plan: PlanWithProgress | null; runs: DatedRun[]; missing?: string[]; deeper?: unknown };
 
 /** The answer as the model reads it, whatever sent or kept it: an older app's `{ plan, runs }` on the phone, or a reply short of a part. */
 export function progressData(raw: Partial<ProgressData> | null | undefined): ProgressData {
   const missing = Array.isArray(raw?.missing) ? raw.missing.filter((m) => typeof m === 'string') : [];
-  return { plan: raw?.plan ?? null, runs: Array.isArray(raw?.runs) ? raw.runs : [], ...(missing.length ? { missing } : {}) };
+  return { plan: raw?.plan ?? null, runs: Array.isArray(raw?.runs) ? raw.runs : [], ...(missing.length ? { missing } : {}), ...(raw?.deeper ? { deeper: raw.deeper } : {}) };
 }
 
 export function progressSource(coach: boolean): () => Promise<ProgressData> {

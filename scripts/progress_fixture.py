@@ -4,6 +4,9 @@ Writes tests/fixtures/progress_answers.json by asking the real server (OAuth, ro
 only the Garmin client swapped for tests/demo_garmin.py, on one fixed day. The native app's tests and the web app's
 read the same file, so what they are checked against is what the server sends. --check fails when it no longer is.
 
+And tests/fixtures/progress_deeper.json: what Daash Pro adds (`deeper`) and the web app's `pro`, on Free, in the trial and
+on Pro, with a long history, a little and none. Each rides on one of the answers above, named by `on`.
+
     .venv/bin/python scripts/progress_fixture.py          # rewrite it
     .venv/bin/python scripts/progress_fixture.py --check  # CI
 
@@ -17,6 +20,7 @@ import os
 import secrets
 import sys
 import tempfile
+import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -24,6 +28,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 OUT = ROOT / "tests" / "fixtures" / "progress_answers.json"
+DEEPER = ROOT / "tests" / "fixtures" / "progress_deeper.json"
 
 import time_machine  # noqa: E402
 
@@ -45,7 +50,7 @@ DEMO = DemoGarmin()
 session_mod.build_client = lambda **_: DEMO
 
 import garmin_mcp.hosted as hosted  # noqa: E402
-from garmin_mcp import analytics, store  # noqa: E402
+from garmin_mcp import analytics, confidence_history, goal_confidence, progress_deeper, store, support  # noqa: E402
 from starlette.testclient import TestClient  # noqa: E402
 
 analytics._fetch_flags = lambda who: {}
@@ -87,6 +92,74 @@ def before_the_plan() -> None:
             aid += 1
 
 
+def a_year_before() -> None:
+    """Fifteen months more, before the nine weeks: easy runs a little quicker each month, a long run, and three races."""
+    aid, first = 800001, MONDAY - timedelta(weeks=3 + len(KM) + 64)
+    for i in range(64):
+        monday, off = first + timedelta(weeks=i), i % 13 == 12
+        for weekday, km, name, pace, hr, zones in ((1, 7, "Morning Run", 392 - i // 2, 141, (.35, .55, .1, 0, 0)), (3, 8, "Morning Run", 390 - i // 2, 140, (.35, .55, .1, 0, 0)),
+                                                   (4, 9, "Tempo", 300 - i // 4, 160, (.2, .3, .2, .25, .05)), (6, 14 + i % 8, "Long run", 372 - i // 3, 146, (.3, .6, .1, 0, 0))):
+            if off and weekday != 1:
+                continue
+            record(aid, monday + timedelta(days=weekday), name, [lap(1000, pace, hr, hr) for _ in range(km)], zones)
+            aid += 1
+    for day, metres, seconds, name in ((date(2026, 3, 8), 21150, 6130, "Spring half marathon race"), (date(2026, 6, 14), 10020, 2710, "Summer 10K race"),
+                                       (date(2025, 10, 19), 42300, 13620, "Autumn marathon race")):
+        record(aid, day, name, [lap(metres, seconds, 165, 172)], (0, .05, .15, .5, .3))
+        aid += 1
+    DEMO.demo_activities[880020]["fastestSplit_1000"] = 232.4      # a stretch Garmin found inside a run three weeks ago
+    DEMO.demo_activities[870010]["fastestSplit_1000"] = 239.0
+
+
+def person(email: str) -> tuple[str, str, dict[str, str]]:
+    who = store.save_user(session_mod.mask_email(email), '{"di_token": "x"}', email_hash=store.email_fingerprint(email), email=email)
+    token = secrets.token_urlsafe(32)
+    store.save_oauth_token(token, kind="access", client_id="fixture", subject=who, scopes="", resource=None,
+                           expires_at=int(datetime.now().timestamp()) + 40 * 86400)
+    return who, store.email_fingerprint(email), {"Authorization": f"Bearer {token}", "X-Daash-Layout": "phone"}
+
+
+def estimates(pid: str) -> None:
+    """Seven weeks of goal confidence, as it keeps them, for the demo runner's marathon."""
+    race = date(2027, 6, 6)
+    rows = [{"week": (MONDAY - timedelta(weeks=6 - i)).isoformat(), "date": race.isoformat(), "km": 42.2, "seconds": x, "low": x - 600, "high": x + 600,
+             "score": 58 + 2 * i, "band": "building", "target": 10800, "v": goal_confidence.ALGORITHM} for i, x in enumerate((12180, 12060, 12090, 11880, 11700, 11640, 11490))]
+    confidence_history.keep_week(pid, rows)
+
+
+def deeper() -> dict[str, Any]:
+    """Free, the trial and Pro, each with a long history, a little and none."""
+    os.environ.update(DAASH_PRO="on", DAASH_PRO_LINK_MONTHLY="https://buy.stripe.com/test_monthly", DAASH_PRO_LINK_YEARLY="https://buy.stripe.com/test_yearly")
+    a_year_before()
+    every, calendar = dict(DEMO.demo_activities), list(DEMO.scheduled)
+    few = dict([(k, a) for k, a in sorted(every.items()) if a["distance"]][-3:])
+    histories = {"long history": (every, calendar, "plan and history"), "little history": (few, [], "three runs, no plan"), "no history": ({}, [], "nothing yet")}
+    out: dict[str, Any] = {}
+    with TestClient(hosted.build_app(), base_url="http://localhost") as client:
+        for name, (activities, scheduled, on) in histories.items():
+            DEMO.demo_activities, DEMO.scheduled = activities, scheduled
+            for state in ("free", "trial", "pro"):
+                os.environ["DAASH_PRO_TRIAL_DAYS"] = "14" if state == "trial" else "0"
+                who, pid, headers = person(f"{state}-{on[:4]}@example.test")
+                if state == "pro":
+                    store.save_pro_subscription(support.ref_for(pid), plan="monthly", status="active", subscription=f"sub_{on[:3]}", customer="cus_x", price=None,
+                                                current_period_end=int(datetime.now().timestamp()) + 20 * 86400, updated_at=1, now=1)
+                if scheduled:
+                    estimates(pid)
+                for _ in range(200):
+                    got = client.get("/app/api/progress", headers=headers).json()
+                    if who not in progress_deeper._READING and not got["plan"]["progress"].get("reading"):
+                        break
+                    time.sleep(0.02)
+                    progress_deeper._READ_AT.clear()
+                pro = {**got["pro"], "links": {k: v and v.split("?")[0] for k, v in got["pro"]["links"].items()}}
+                out[f"{state}, {name}"] = {"on": on, "deeper": got["deeper"], "pro": pro,
+                                          "confidence": client.get("/app/api/confidence", headers={**headers, "X-Daash-Ahead": "1"}).json()}
+                out[f"{state}, {name}"]["confidence"].pop("pro", None)
+    DEMO.demo_activities, DEMO.scheduled = every, calendar
+    return out
+
+
 def ask(client: TestClient, email: str, paths: list[str]) -> Any:
     """The last path's answer, for a runner of their own: nobody's kept reads are another's."""
     who = store.save_user(session_mod.mask_email(email), '{"di_token": "x"}', email_hash=store.email_fingerprint(email), email=email)
@@ -126,16 +199,19 @@ def answers() -> dict[str, Any]:
     return out
 
 
-def main() -> int:
-    cases = answers()
+def write(out: Path, cases: dict[str, Any]) -> bool:
     text = "{\n" + ",\n".join(f" {json.dumps(k)}: {json.dumps(v, ensure_ascii=False, separators=(',', ':'))}" for k, v in cases.items()) + "\n}\n"
     if "--check" in sys.argv:
-        same = OUT.exists() and OUT.read_text() == text
-        print("progress_answers.json is what the server sends" if same else "tests/fixtures/progress_answers.json is behind the server. Run: scripts/progress_fixture.py")
-        return 0 if same else 1
-    OUT.write_text(text)
-    print(f"{OUT.relative_to(ROOT)}: {len(cases)} answers, {len(text) // 1024} KB")
-    return 0
+        same = out.exists() and out.read_text() == text
+        print(f"{out.name} is what the server sends" if same else f"tests/fixtures/{out.name} is behind the server. Run: scripts/progress_fixture.py")
+        return same
+    out.write_text(text)
+    print(f"{out.relative_to(ROOT)}: {len(cases)} answers, {len(text) // 1024} KB")
+    return True
+
+
+def main() -> int:
+    return 0 if all([write(OUT, answers()), write(DEEPER, deeper())]) else 1
 
 
 if __name__ == "__main__":
