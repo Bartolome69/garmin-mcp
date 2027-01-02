@@ -14,7 +14,10 @@ import { Screen } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
 import { TextLink } from '../../ui/TextLink';
 import { ConfidenceSummaryV1 } from './ConfidenceViewV1';
-import type { ConfidenceAnswer, ConfidenceChange, ConfidenceFactor, ConfidenceFeel, ConfidenceTrend } from './confidence';
+import { hasPro } from '../pro/pro';
+import { LockedRow, ProBadge, ProCard, WithMark } from '../pro/ProParts';
+import { usePro } from '../pro/ProProvider';
+import type { ConfidenceAnswer, ConfidenceChange, ConfidenceFactor, ConfidenceFeel, ConfidenceTeaser, ConfidenceTrend } from './confidence';
 
 /** On track green, Building amber, Behind the harder orange: always beside its label, never on its own. */
 function useLevelColor() {
@@ -50,16 +53,18 @@ function Times({ answer }: { answer: ConfidenceAnswer }) {
 }
 
 export function ConfidenceSummary({ answer, onOpen }: { answer: ConfidenceAnswer; onOpen: () => void }) {
+  const pro = hasPro(usePro());
   if (!answer.version) return <ConfidenceSummaryV1 answer={answer} onOpen={onOpen} />;
   return (
     <Card testID="goal-confidence">
-      <Text variant="label">Goal confidence</Text>
+      <WithMark mark={pro && !answer.locked ? <ProBadge /> : null}><Text variant="label">Goal confidence</Text></WithMark>
       {answer.race ? (
         <Text variant="t15" tone="text2" numeric>{[answer.race.name, answer.race.distance].filter(Boolean).join(' · ')}</Text>
       ) : null}
       <Band answer={answer} />
       <Times answer={answer} />
-      {answer.gap ? <Text variant="t15" numeric>{answer.gap.line}</Text> : null}
+      {answer.gap ? <Text variant="t15" numeric>{answer.gap.line}</Text> : answer.teaser?.gap_line ? <Text variant="t15" numeric>{answer.teaser.gap_line}</Text> : null}
+      {answer.locked && answer.teaser ? <WithMark mark={<ProBadge />}><Text variant="t12" tone="text2" numeric style={{ flexShrink: 1 }}>{answer.teaser.hook}</Text></WithMark> : null}
       <TextLink testID="confidence-open" label="See goal confidence" onPress={onOpen} />
     </Card>
   );
@@ -214,20 +219,63 @@ function GoalForm({ answer, onTarget, onDone }: { answer: ConfidenceAnswer; onTa
   );
 }
 
+/** The first thing that would help, whole: theirs on Free too. */
+function FirstChange({ teaser }: { teaser: ConfidenceTeaser }) {
+  if (!teaser.first) return null;
+  return (
+    <Card testID="confidence-first">
+      <Text variant="label">{teaser.first_title}</Text>
+      <View style={{ gap: 2 }}>
+        <Text variant="t15" weight="semibold" numeric>{teaser.first.text}</Text>
+        {teaser.first.why ? <Text variant="t12" tone="text2" numeric>{teaser.first.why}</Text> : null}
+      </View>
+    </Card>
+  );
+}
+
+/** The rest is Pro's: its headings, then what Pro is. No price and no way to buy it here. */
+function Locked({ teaser }: { teaser: ConfidenceTeaser }) {
+  return (
+    <>
+      <Card testID="confidence-locked">
+        <Text variant="t15" weight="semibold" numeric>{teaser.hook}</Text>
+        {teaser.locked.map((r, i) => <LockedRow key={r.key} title={r.title} hook={r.hook} first={!i} />)}
+      </Card>
+      <ProCard testID="confidence-pro">
+        <View style={{ gap: 6 }}>
+          <ProBadge />
+          <Text variant="t20">Pro shows why, and what to change</Text>
+          <Text variant="t12" tone="text2">Your score and finish time are free. Pro also gives you up to 30 Coach messages a day.</Text>
+        </View>
+      </ProCard>
+    </>
+  );
+}
+
 export function ConfidenceView({ answer, onTarget, onFeel, onBuild }: {
   answer: ConfidenceAnswer; onTarget?: (target: string) => Promise<void>; onFeel?: SaveFeel; onBuild?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const pro = hasPro(usePro()) && !answer.locked;
+  const teaser = answer.locked ? answer.teaser ?? null : null;
   const race = answer.race;
   const goal = answer.goal;
   const left = !race || (race.days_left ?? 0) < 0 || !race.weeks_said ? null : race.weeks_said === 'today' ? 'Today' : race.weeks_said.replace(/^with /, '');
   const notes = [goal?.note, answer.set_target].filter((t, i, a): t is string => !!t && a.indexOf(t) === i);
   const actions = answer.actions?.length ? answer.actions : answer.next_step ? [{ key: 'next', text: answer.next_step, why: null }] : [];
   const open = (url: string) => { Linking.openURL(url).catch(() => {}); };
+  // Under the score for Pro, whose estimate week by week it is; further down where the whole screen is everyone's.
+  const trend = answer.trend || (pro && answer.trend_wait) ? (
+    <Card testID="confidence-trend">
+      <Text variant="label">Your estimate over time</Text>
+      {answer.trend ? <Trend trend={answer.trend} goal={race?.target_seconds ?? null} /> : null}
+      <Text variant="t12" tone="text2" numeric>{answer.trend ? `${answer.trend.line}${goal?.said ? ' The dashed line is your goal.' : ''}` : answer.trend_wait}</Text>
+    </Card>
+  ) : null;
   return (
     <Screen testID="confidence-screen" form>
       <View style={{ gap: 4 }}>
-        <Text variant="label">Goal confidence</Text>
+        <WithMark mark={pro ? <ProBadge /> : null}><Text variant="label">Goal confidence</Text></WithMark>
         <Text variant="t28" accessibilityRole="header">{race ? race.name : answer.headline}</Text>
         {race ? <Text variant="t15" tone="text2" numeric>{[race.distance, race.date_said, left].filter(Boolean).join(' · ')}</Text> : null}
       </View>
@@ -235,7 +283,8 @@ export function ConfidenceView({ answer, onTarget, onFeel, onBuild }: {
         <Band answer={answer} />
         {race ? <Text variant="t15" weight="semibold" numeric>{answer.headline}</Text> : null}
         <Times answer={answer} />
-        {answer.gap ? <Text testID="confidence-gap" variant="t15" weight="semibold" numeric>{answer.gap.line}</Text> : null}
+        {answer.gap ? <Text testID="confidence-gap" variant="t15" weight="semibold" numeric>{answer.gap.line}</Text>
+          : teaser?.gap_line ? <Text testID="confidence-gap" variant="t15" weight="semibold" numeric>{teaser.gap_line}</Text> : null}
         {answer.estimate ? (
           <Text variant="t12" tone="text2" numeric>{`Likely range ${answer.estimate.range_said}.${answer.estimate.from ? ` ${answer.estimate.from}.` : ''}`}</Text>
         ) : null}
@@ -249,6 +298,8 @@ export function ConfidenceView({ answer, onTarget, onFeel, onBuild }: {
         ) : null}
         {answer.score_said ? <Text variant="t12" tone="muted">{answer.honest}</Text> : null}
       </Card>
+      {pro ? trend : null}
+      {teaser ? <><FirstChange teaser={teaser} /><Locked teaser={teaser} /></> : null}
       {answer.feel && onFeel ? <Feel key={`${race?.date}-${answer.feel.said}-${answer.feel.why}`} feel={answer.feel} onFeel={onFeel} /> : null}
       {answer.change ? <Change change={answer.change} /> : null}
       {actions.length ? (
@@ -273,13 +324,7 @@ export function ConfidenceView({ answer, onTarget, onFeel, onBuild }: {
           {answer.past_line ? <Text testID="confidence-past" variant="t12" tone="text2" numeric>{answer.past_line}</Text> : null}
         </Card>
       ) : null}
-      {answer.trend ? (
-        <Card testID="confidence-trend">
-          <Text variant="label">Your estimate over time</Text>
-          <Trend trend={answer.trend} goal={race?.target_seconds ?? null} />
-          <Text variant="t12" tone="text2" numeric>{`${answer.trend.line}${goal?.said ? ' The dashed line is your goal.' : ''}`}</Text>
-        </Card>
-      ) : null}
+      {pro ? null : trend}
       {answer.import_history ? (
         <Card testID="confidence-history">
           <Text variant="t15" weight="semibold">Add your past runs</Text>

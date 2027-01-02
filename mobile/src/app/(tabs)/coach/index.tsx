@@ -8,6 +8,8 @@ import { validate } from '../../../domain/workout';
 import { useCoach } from '../../../features/coach/CoachProvider';
 import { CoachView, type CardState } from '../../../features/coach/CoachView';
 import { contextFrom, filterByTag, handoffRoute, hhmm, inPlanFor, latestChips, searchThread, tagKey, threadRows, withLinks, type CoachMessage } from '../../../features/coach/model';
+import { ProMark } from '../../../features/pro/ProParts';
+import { usePro } from '../../../features/pro/ProProvider';
 import type { WatchOp } from '../../../features/watch/queue';
 import { useWatch } from '../../../features/watch/WatchProvider';
 import { useFlags } from '../../../flags/FlagsProvider';
@@ -35,6 +37,7 @@ function batchState(ops: WatchOp[]): CardState['batch'] {
 export default function CoachScreen() {
   const { flags } = useFlags();
   const coach = useCoach();
+  const pro = usePro();
   const watch = useWatch();
   const router = useRouter();
   const focused = useIsFocused();
@@ -130,6 +133,7 @@ export default function CoachScreen() {
         brand={focused}
         draft={params.draft ?? null}
         allowance={coach.allowance}
+        mark={<ProMark pro={pro} />}
         returned={coach.returned}
         loadFailed={coach.loaded && coach.failure === 'server' ? coach.error ?? 'Daash didn’t answer. Try again in a moment.' : null}
         authFailure={coach.failure === 'signedOut' || coach.failure === 'reconnect' ? coach.failure : null}

@@ -37,6 +37,15 @@ export type ConfidenceFeel = {
   note: string;
 };
 
+/** What Free sees of the rest: their gap and the first thing that would help, whole, then the other parts' headings and what is there. */
+export type ConfidenceTeaser = {
+  gap_line: string | null;
+  first_title: string;
+  first: { text: string; why: string } | null;
+  hook: string;
+  locked: { key: string; title: string; hook: string }[];
+};
+
 /** An answer without a version is the old one: from before an update, or for an account the new one isn't on for. It is drawn as it was. */
 export type ConfidenceAnswer = {
   state: 'ok' | 'insufficient' | 'no_goal' | 'no_distance' | 'finished' | 'ultra';
@@ -64,6 +73,11 @@ export type ConfidenceAnswer = {
   change?: ConfidenceChange | null;
   feel?: ConfidenceFeel | null;
   trend?: ConfidenceTrend | null;
+  /** No trend yet: when there will be one. */
+  trend_wait?: string | null;
+  /** Free, where Daash Pro has the rest: only the teaser is sent, never what it stands for. */
+  locked?: boolean;
+  teaser?: ConfidenceTeaser | null;
   result?: { line: string } | null;
   how: string;
   targets_from?: string | null;

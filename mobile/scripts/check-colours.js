@@ -104,6 +104,15 @@ function scanToday(text, file) {
   return scanLines(text, file, TODAY_RULES);
 }
 
+// Pro's colour is Pro's alone: its parts are drawn in features/pro, and every screen uses those.
+const PRO_ALLOWED = [path.join(SRC, 'features', 'pro') + path.sep, THEME, TESTING];
+const PRO_RULES = [{ name: 'the Pro colour outside features/pro', re: /\bcolors\.pro\b|\btone=\{?['"`]pro['"`]/ }];
+
+function scanPro(text, file) {
+  if (under(file, PRO_ALLOWED)) return [];
+  return scanLines(text, file, PRO_RULES);
+}
+
 function scanAccent(text, file) {
   if (under(file, ACCENT_ALLOWED)) return [];
   return scanLines(text, file, ACCENT_RULES);
@@ -153,10 +162,10 @@ function check() {
   const code = files.filter((f) => /\.(tsx?|jsx?|mjs|cjs)$/.test(f));
   return [...files.flatMap((f) => scanText(fs.readFileSync(f, 'utf8'), f)), ...code.flatMap((f) => scanRed(fs.readFileSync(f, 'utf8'), f)),
     ...code.flatMap((f) => scanAccent(fs.readFileSync(f, 'utf8'), f)), ...code.flatMap((f) => scanButtons(fs.readFileSync(f, 'utf8'), f)),
-    ...code.flatMap((f) => scanToday(fs.readFileSync(f, 'utf8'), f)), ...checkAppJson()];
+    ...code.flatMap((f) => scanToday(fs.readFileSync(f, 'utf8'), f)), ...code.flatMap((f) => scanPro(fs.readFileSync(f, 'utf8'), f)), ...checkAppJson()];
 }
 
-module.exports = { check, scanText, scanRed, scanAccent, scanButtons, scanToday, SRC, DANGER_LABELS, ACCENT_ALLOWED };
+module.exports = { check, scanText, scanRed, scanAccent, scanButtons, scanToday, scanPro, SRC, DANGER_LABELS, ACCENT_ALLOWED };
 
 if (require.main === module) {
   const problems = check();

@@ -8,6 +8,7 @@ import { useCallback } from 'react';
 import { signOut } from '../../api/session';
 import { useDb } from '../../db/DbContext';
 import { useFlags } from '../../flags/FlagsProvider';
+import { useProState } from '../pro/ProProvider';
 import { clearSamplePlan } from '../sample/plan';
 import { useStrength } from '../strength/StrengthProvider';
 import { useWatch } from '../watch/WatchProvider';
@@ -16,12 +17,14 @@ export function useForgetRunner(): () => Promise<void> {
   const db = useDb();
   const watch = useWatch();
   const flags = useFlags();
+  const { reset: resetPro } = useProState();
   const strength = useStrength();
   return useCallback(async () => {
     watch.reset();
     flags.reset();
+    resetPro();
     await strength.reset();    // what was being written is written before the rows go
     clearSamplePlan();         // the sample goes back to its own plan
     await signOut(db).catch(() => {});
-  }, [db, watch, flags, strength]);
+  }, [db, watch, flags, strength, resetPro]);
 }

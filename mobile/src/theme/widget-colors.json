@@ -20,7 +20,8 @@
     "over": "#E8A15F",
     "danger": "#FF6B66",
     "dangerFill": "#D93A35",
-    "onDanger": "#FFFFFF"
+    "onDanger": "#FFFFFF",
+    "pro": "#DCC29A"
   },
   "sessionType": {
     "easy": "#8CC08F",
