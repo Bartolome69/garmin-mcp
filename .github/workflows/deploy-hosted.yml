@@ -277,6 +277,7 @@ jobs:
       - name: Run analysis
         run: |
           python tests/race_result_test.py
+          python tests/ride_view_test.py
           python tests/run_detail_test.py
           python tests/run_take_test.py
           python scripts/run_detail_fixtures.py --check
@@ -339,6 +340,7 @@ jobs:
           node tests/app_run_extra_test.js
           node tests/app_run_strides_test.js
           node tests/app_run_detail_test.js
+          node tests/app_ride_test.js
           node tests/app_race_test.js
           node tests/app_getplan_test.js
           node tests/app_match_test.js

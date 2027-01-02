@@ -2175,12 +2175,6 @@ def tool_errors(fn):
                     result["credit"] = await _credit(fn.__name__, result)
                 except Exception:  # noqa: BLE001 - the answer goes out with "Garmin" alone
                     result["credit"] = share.attribution(None)
-            if fn.__name__ in APP_CARD_TOOLS and isinstance(result, dict) and "error" not in result:
-                # The card button's wording is an experiment (Nov 15): asked of
-                # PostHog off the event loop, once an hour per person, so the
-                # hook that adds the link reads it from memory.
-                with contextlib.suppress(Exception):
-                    await anyio.to_thread.run_sync(analytics.flag_variant, APP_BUTTON_FLAG, card_subject())
             took = time.monotonic() - started
             if took < settle:
                 await anyio.sleep(settle - took)
@@ -4004,19 +3998,7 @@ async def get_session(date: str = "today") -> dict[str, Any]:
     link = None if card.get("rest") else app_link("plan", "card", week=monday_of(day), focus=day, tool="get_session")
     if link:
         card["app_url"] = link
-        button = app_button()
-        card["app_label"], card["app_variant"] = button["label"], button["variant"]
     return card
-
-
-# The card button's wording, a PostHog experiment (Nov 15): "Open in Daash app"
-# against two that say what the app is for. On the week card "this run" has
-# nothing to point at, so its second variant names the runs.
-APP_BUTTON_FLAG = "app-button-copy"
-APP_BUTTON_COPY = {"control": "Open in Daash app", "see_week": "See your week", "move_edit": "Move or edit this run"}
-APP_BUTTON_WEEK_COPY = {**APP_BUTTON_COPY, "move_edit": "Move or edit your runs"}
-# The tools whose cards carry the button, and so the experiment.
-APP_CARD_TOOLS = {"get_plan", "create_plan", "get_session"}
 
 
 def card_subject() -> str | None:
@@ -4025,13 +4007,6 @@ def card_subject() -> str | None:
     who = official.current()
     user = store.get_user(who) if who else None
     return (user.email_hash or who) if user else None
-
-
-def app_button(week: bool = False) -> dict[str, str]:
-    """The card button's wording and the experiment variant behind it."""
-    variant = analytics.known_variant(APP_BUTTON_FLAG, card_subject()) or "control"
-    copy = APP_BUTTON_WEEK_COPY if week else APP_BUTTON_COPY
-    return {"label": copy.get(variant, copy["control"]), "variant": variant if variant in copy else "control"}
 
 
 def app_link_on() -> bool:

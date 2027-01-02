@@ -179,20 +179,22 @@ describe(`Runs list and a finished run for a runner on miles on ${os}`, () => {
     await render(<ThemeProvider><ActivitiesView items={runs} onOpen={jest.fn()} /></ThemeProvider>);
     expect(screen.getByText('Sun 29 Nov · 07:05 · 14 km · 1:11:00')).toBeTruthy();
   });
-  it('other sports show their own figures, a ride in the runner\'s unit, a swim in its pool\'s, strength by time; a ride and a swim open nothing', async () => {
+  it('other sports show their own figures, a ride in the runner\'s unit, a swim in its pool\'s, strength by time; a swim opens nothing', async () => {
     setUnits('mi');
     const onOpen = jest.fn();
     const base = { when: 'Sat 28 Nov · 09:00', type: 'other', opens: false, totalKm: null };
     const items = [...(runs as object[]),
-      { ...base, id: '2', typeLabel: 'Ride', title: 'Morning ride', totalKm: 40, duration: '1:30:00' },
-      { ...base, id: '3', typeLabel: 'Swim', title: 'Pool swim', distance: '1,500 m', duration: '32:10' },
+      { ...base, id: '2', sport: 'ride', typeLabel: 'Ride', title: 'Morning ride', totalKm: 40, duration: '1:30:00' },
+      { ...base, id: '3', sport: 'swim', typeLabel: 'Swim', title: 'Pool swim', distance: '1,500 m', duration: '32:10' },
       { ...base, id: '4', type: 'strength', typeLabel: 'Strength', title: 'Gym', duration: '44:42' }] as never;
     await render(<ThemeProvider><ActivitiesView items={items} onOpen={onOpen} /></ThemeProvider>);
     expect(screen.getByText('Sat 28 Nov · 09:00 · 24.9 mi · 1:30:00')).toBeTruthy();
     expect(screen.getByText('Sat 28 Nov · 09:00 · 1,500 m · 32:10')).toBeTruthy();
     expect(screen.getByText('Sat 28 Nov · 09:00 · 44:42')).toBeTruthy();
-    for (const id of ['2', '3']) await fireEvent.press(screen.getByTestId(`activity-${id}`));
+    await fireEvent.press(screen.getByTestId('activity-3'));
     expect(onOpen).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('activity-2'));
+    expect(onOpen).toHaveBeenCalledWith('2');
     await fireEvent.press(screen.getByTestId('activity-4'));
     expect(onOpen).toHaveBeenCalledWith('4');
     await fireEvent.press(screen.getByTestId('activity-1'));

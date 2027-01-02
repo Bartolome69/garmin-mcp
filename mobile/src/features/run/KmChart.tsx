@@ -43,7 +43,8 @@ export function kmWords(chart: Chart, miles = false): string {
   const kms = kmsOf(chart), hrs = pulseOf(kms).map((k) => k.hr!), ends = endsAt(chart, kms), band = bandOf(chart);
   const unit = miles ? 'mile' : 'km';
   return [
-    `Pace for each ${unit}: ${kms.map((k) => k.pace).filter(Boolean).join(', ')}.`,
+    chart.bar_label ? `${chart.bar_label}: ${kms.map((k) => k.pace).filter(Boolean).join(', ')}.`
+      : `Pace for each ${unit}: ${kms.map((k) => k.pace).filter(Boolean).join(', ')}.`,
     ends ? `The plan ended after ${unit} ${kms[ends - 1].label}.` : null,
     chart.strides ? `${chart.strides}.` : null,
     hrs.length ? `Heart rate ${Math.min(...hrs)} to ${Math.max(...hrs)}${band ? `, target ${band.text.replace('–', ' to ')}` : ''}.` : null,
@@ -117,7 +118,7 @@ export function KmChart({ chart, colour, miles = false }: { chart: Chart; colour
         }}
       </ChartFrame>
       <View testID="km-key" style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6 }}>
-        <Key swatch={{ backgroundColor: fill }}>{`${word} pace`}</Key>
+        <Key swatch={{ backgroundColor: fill }}>{chart.bar_label ?? `${word} pace`}</Key>
         {strides.length ? <Key swatch={{ backgroundColor: segment.strides, width: 3 }}>{chart.strides ?? `${strides.length} × strides`}</Key> : null}
         {hrs.length ? <Key swatch={{ backgroundColor: colors.text2, height: 2 }}>Heart rate</Key> : null}
         {band ? <Key swatch={{ backgroundColor: derived.band }}>{`Target ${band.text}`}</Key> : null}
@@ -127,7 +128,7 @@ export function KmChart({ chart, colour, miles = false }: { chart: Chart; colour
   );
 }
 
-function Key({ swatch, children }: { swatch: { backgroundColor: string; width?: number; height?: number }; children: string }) {
+export function Key({ swatch, children }: { swatch: { backgroundColor: string; width?: number; height?: number }; children: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
       <View style={{ width: 12, height: 10, borderRadius: 2, ...swatch }} />

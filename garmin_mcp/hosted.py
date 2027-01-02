@@ -2236,11 +2236,10 @@ def _with_app_link(name: str, result: dict, user_token: str, user: store.User) -
     # The card's own button gets its own code, marked as the card's, opening on
     # the week the card shows: the card adds which week (and which run) it's on.
     card_link = server_mod.app_link("plan", "card", tool=name)
-    button = server_mod.app_button(week=True)
     return {**result, "app": drop_empty({
         "url": link, "note": (server_mod.APP_OFFER_NOTE if offer
                               else server_mod.CHAT_LINK_NOTE if daily else server_mod.APP_NOTE),
-        "card_url": card_link, "card_label": button["label"], "card_variant": button["variant"],
+        "card_url": card_link,
     })}
 
 
@@ -5909,10 +5908,6 @@ def card_signature(email_hash: str, view: str) -> str:
     return hmac.new(key, f"card:{email_hash}:{view}".encode(), hashlib.sha256).hexdigest()[:16]
 
 
-# The cards with the "Open in Daash app" button whose wording is tested.
-EXPERIMENT_CARDS = {"plan", "plan2", "session"}
-
-
 def card_seen_url(base: str, email_hash: str, view: str) -> str:
     return f"{base}/card/seen?u={email_hash}&v={view}&s={card_signature(email_hash, view)}"
 
@@ -5938,15 +5933,6 @@ async def card_seen(request: Request) -> Response:
         said = {}
     said = said if isinstance(said, dict) else {}
     card = _clip(said.get("card"), 20)
-    # The button-wording experiment (Nov 15): the variant the card drew, which
-    # it says itself, else the one worked out for this person. Only the cards
-    # that carry the button are in it.
-    variant = None
-    if card in EXPERIMENT_CARDS:
-        shown = said.get("variant")
-        variant = (shown if shown in server_mod.APP_BUTTON_COPY
-                   else analytics.known_variant(server_mod.APP_BUTTON_FLAG, fingerprint))
-    flag = {f"$feature/{server_mod.APP_BUTTON_FLAG}": variant} if variant else {}
     # A button tapped on the card (Open in Daash), on the same link: counted
     # apart from the card being drawn, and as often as it's tapped.
     if said.get("tap") in CARD_TAPS:
@@ -5956,16 +5942,10 @@ async def card_seen(request: Request) -> Response:
             "tap": said["tap"],
             "opened": said.get("opened") is True,
             "app": _clip(said.get("host"), 120),
-            "variant": variant if said["tap"] == "open_in_daash" else None,
-            **(flag if said["tap"] == "open_in_daash" else {}),
         }))
         return Response(status_code=204)
     ms = said.get("ms")
     ok = said.get("ok") is True
-    if variant and ok and said.get("button") is True:
-        # Exposure, as PostHog's experiments count it: someone saw the button.
-        analytics.capture("$feature_flag_called", fingerprint, {
-            "$feature_flag": server_mod.APP_BUTTON_FLAG, "$feature_flag_response": variant, **flag})
     analytics.capture("card_shown", fingerprint, drop_empty({
         "view": view,
         "card": card,
@@ -5974,9 +5954,7 @@ async def card_seen(request: Request) -> Response:
         "app": _clip(said.get("host"), 120),
         "error": _clip(said.get("error"), 300),
         "steps": _clip(said.get("steps"), 400),
-        "variant": variant,
         "button": said.get("button") is True or None,
-        **flag,
     }))
     return Response(status_code=204)
 
