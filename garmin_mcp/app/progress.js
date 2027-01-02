@@ -79,6 +79,8 @@ export function view(d, vm, { goal, strength, ask, source }) {
     <span class="credit">${esc(source)}</span>${vm.sync ? `<span class="meta">${esc(vm.sync)}</span>` : ""}</header>`;
   // Two columns on a computer, when there is something for the second.
   const added = vm.deeper ? deeper(vm.deeper) : "";
+  // Free's right-hand one is nearly empty without what is locked, so the rows and the offer go in it.
+  if (H.desktop() && added && !has) return `${head}<div class="desk-plan"><div class="stack pg-col">${top.join("")}</div><div class="stack pg-col">${rest.join("")}${added}</div></div>`;
   if (H.desktop() && rest.some(Boolean)) return `${head}<div class="desk-plan"><div class="stack pg-col">${top.join("")}</div><div class="stack pg-col">${rest.join("")}</div></div>${added}`;
   return head + top.join("") + rest.join("") + added;
 }
