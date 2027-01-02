@@ -411,7 +411,7 @@ def opened(token: str, person: str, now: int | None = None, platform: str | None
 
 
 # What the native apps are told: the same states, with nothing in it to buy by.
-_APP_VIEW = ("status", "state", "until", "left", "free", "source", "gates", "trial", "broken", "preview")
+_APP_VIEW = ("status", "state", "until", "left", "free", "source", "gates", "teaser", "trial", "broken", "preview")
 
 
 def app_view(found: Mapping[str, Any]) -> dict[str, Any]:
