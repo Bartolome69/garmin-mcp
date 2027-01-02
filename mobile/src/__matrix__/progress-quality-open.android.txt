@@ -29,6 +29,8 @@ button "Longest run this block, 17.6 kilometres, 17 Jan, 1:43:33. Plan builds to
 group "Best session this month, 3:41 per kilometre, Intervals 5 × 1 km, 13 Jan"
 button "Month recap · December"
 button "Share the December recap"
+header "This week against last week"
+group "This week against last week. Distance 28.4 km, 49 km last week. Runs 3, 4 last week. Time 0 min, 4 h 38 min last week."
 button "Weekly volume" [expanded]
 group "You averaged 44 km a week over the last 4 weeks. A 10% build is 48 km. This week's plan is 70 km, 61% more than that average."
 image "Weekly kilometres, 12 weeks: 2 Nov 33.1 run; 9 Nov 35 run; 16 Nov 36.9 run; 23 Nov 30 run; 30 Nov 39 run; 7 Dec 41 run of 48 planned; 14 Dec 43.1 run of 53 planned; 21 Dec 34 run of 58 planned; 28 Dec 45 run of 44 planned; 4 Jan 46 run of 58 planned; 11 Jan 49 run of 64 planned; 18 Jan 28.4 run so far of 70 planned. Average 39 km over 11 weeks. 3 of the 6 weeks you had a plan for reached 80% of their planned km."
@@ -95,6 +97,8 @@ button "Longest run this block, 17.6 kilometres, 17 Jan, 1:43:33. Plan builds to
 group "Best session this month, 3:41 per kilometre, Intervals 5 × 1 km, 13 Jan"
 button "Month recap · December"
 button "Share the December recap"
+header "This week against last week"
+group "This week against last week. Distance 28.4 km, 49 km last week. Runs 3, 4 last week. Time 0 min, 4 h 38 min last week."
 button "Weekly volume" [expanded]
 group "You averaged 44 km a week over the last 4 weeks. A 10% build is 48 km. This week's plan is 70 km, 61% more than that average."
 image "Weekly kilometres, 12 weeks: 2 Nov 33.1 run; 9 Nov 35 run; 16 Nov 36.9 run; 23 Nov 30 run; 30 Nov 39 run; 7 Dec 41 run of 48 planned; 14 Dec 43.1 run of 53 planned; 21 Dec 34 run of 58 planned; 28 Dec 45 run of 44 planned; 4 Jan 46 run of 58 planned; 11 Jan 49 run of 64 planned; 18 Jan 28.4 run so far of 70 planned. Average 39 km over 11 weeks. 3 of the 6 weeks you had a plan for reached 80% of their planned km."

@@ -30,6 +30,8 @@ button "Longest run, 17.6 kilometres, 29 Nov, 1:43:33. Plan builds to 32 km in w
 group "Best session this month, 3:58 per kilometre, threshold reps, 25 Nov"
 button "Month recap · November"
 button "Share the November recap"
+header "This week against last week"
+group "This week against last week. Distance 0 km, 49 km last week. Runs 0, 4 last week. Time 0 min, 4 h 38 min last week."
 button "Weekly volume"
 group "You averaged 44 km a week over the last 4 weeks. A 10% build is 48 km."
 image "Weekly kilometres, 12 weeks: 14 Sep 33.1 run; 21 Sep 35 run; 28 Sep 36.9 run; 5 Oct 30 run; 12 Oct 39 run; 19 Oct 41 run; 26 Oct 43.1 run; 2 Nov 34 run; 9 Nov 45 run; 16 Nov 46 run; 23 Nov 49 run; 30 Nov 0 run so far. Average 39 km over 11 weeks."
