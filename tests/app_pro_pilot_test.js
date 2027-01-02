@@ -1,6 +1,6 @@
 // Daash Pro in the web app: what Free and Pro each see on Coach, Goal confidence, You, Today and Progress, that changing
 // the plan is free, the trial and its cards (Jan 2), and that someone the offer doesn't reach isn't shown any of it.
-// The screens' answers are the demo runner's (tests/fixtures/pro_pilot_screens.json); the pro object is set per case.
+// The screens' answers are the one made-up runner's (tests/fixtures/one_runner_screens.json); the pro object is set per case.
 // Run: node tests/app_pro_pilot_test.js  (needs playwright and Chromium; SHOTS=dir to save screenshots)
 
 const fs = require("fs");
@@ -8,10 +8,10 @@ const path = require("path");
 const { chromium } = require("playwright");
 
 const DIR = path.join(__dirname, "..", "garmin_mcp", "app");
-const SCREENS = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "pro_pilot_screens.json"), "utf8"));
+const SCREENS = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "one_runner_screens.json"), "utf8")).steady;
 const SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".webmanifest": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
-const DAY = "2026-12-28";
+const DAY = "2027-01-02";
 const LINK = "https://buy.stripe.com/test_monthly?client_reference_id=abc", YEARLY = "https://buy.stripe.com/test_yearly?client_reference_id=abc";
 let failed = 0;
 function check(name, ok, detail) {
@@ -38,9 +38,10 @@ const paid = (more = {}) => free({ status: "pro", left: null, plan: "monthly", s
 // Today's messages, as the server counts them beside the pro object.
 const dayOf = (p) => (!p ? null : p.status !== "free" ? { cap: 30, used: 6, left: 24, free: false } : { cap: 3, used: 3 - p.left, left: p.left, free: true });
 
-const SUMMARY = { state: "ok", race: { name: "London Marathon", date_said: "20 Jun", distance: "Marathon", target: "3:00" }, score: 74, score_said: "74",
-  band: "building", band_said: "Building", headline: "Training is building towards your 3:00 goal for London Marathon.",
-  honest: "This is a readiness score from your recent training, not a chance of hitting the time.", estimate: { said: "3:04", range_said: "2:59–3:11" }, finish_only: false };
+const SUMMARY = { state: "ok", race: { name: "Riverside Marathon", date_said: "7 Mar", distance: "Marathon", target: "3:30" }, score: 74, score_said: "74",
+  band: "building", band_said: "Building", headline: "Training is building towards your 3:30 goal for Riverside Marathon.",
+  honest: "This is a readiness score from your recent training, not a chance of hitting the time.", estimate: { said: "3:04", range_said: "2:59–3:11" }, finish_only: false,
+  pro_line: { title: "You're 13 min off 3:30.", line: "Pro shows how to close it." } };
 const LOCKED = { ...SUMMARY, locked: true, factors: [], how: "How.", teaser: { gap_line: null, first: null, first_title: "What would help most",
   hook: "See what would make your next race faster.", locked: [{ key: "pace", title: "Race pace", hook: "What your recent runs say about your race pace." }] } };
 // The rebuilt answer (it has a version) as the server locks it (pro.confidence_locked, checked in pro_pilot_test.py).
@@ -147,7 +148,9 @@ const above = (page) => page.evaluate(() => { const c = document.getElementById(
     {
       const o = await open(browser, "#/today", { pro: free() });
       const teaser = await o.page.textContent("#pro-teaser");
-      check("the teaser names both prices and no plan changes", teaser.includes("£4.99 a month or £49 a year") && !/plan change/i.test(teaser), teaser);
+      check("the teaser is about their own goal, and isn't a price", teaser.includes("You're 13 min off 3:30.") && teaser.includes("Pro shows how to close it.") && !/£|undefined/.test(teaser), teaser);
+      const tops = await o.page.evaluate(() => ['#screen [aria-label="Next session"]', ".conf-teaser", "#pro-teaser", ".coach-card"].map((s) => document.querySelector(s)?.getBoundingClientRect().top));
+      check("and sits right under the score", tops.every((y, i) => y !== undefined && (!i || y > tops[i - 1])), tops);
       check("the score is on Today", (await o.page.textContent(".conf-teaser")).includes("74 of 100"));
       await o.page.click('[data-teaser="open"]');
       const said = await sheetText(o.page);
@@ -334,7 +337,7 @@ const above = (page) => page.evaluate(() => { const c = document.getElementById(
       await n.end("You, monthly alone");
       const o = await open(browser, "#/today", { pro: monthly() });
       const small = await o.page.textContent("#pro-teaser");
-      check("Today's teaser names the monthly price alone", small.includes("£4.99 a month") && !small.includes("£49"), small);
+      check("Today's teaser names no price", !small.includes("£"), small);
       await o.end("Today, monthly alone");
       const c = await open(browser, "#/you", { pro: paid({ ...monthly(), status: "pro", state: "cancelled", left: null }) });
       check("cancelled: the price to come back at is the monthly one", (await text(c.page)).includes("£4.99 a month.") && !(await text(c.page)).includes("£49"));

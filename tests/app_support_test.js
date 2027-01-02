@@ -81,8 +81,8 @@ async function listening(url) {
     const shot = async (name) => { if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `${name}.png`), fullPage: true }); };
     const order = await wordsOf();
     const ends = ["coach", "training", "crew", "settings"].filter((w) => w !== "coach" || order.includes("coach"));
-    check("You: the watch, the goal race, Back Daash and feedback, notifications, then the ways to the rest",
-      order.filter((w) => w !== "notifications").join() === ["refresh", "goal_race", "goal_confidence", "back", "feedback", ...ends].join(), order.join(" "));
+    check("You: the watch, the goal race and its confidence, their runs, Back Daash and feedback, notifications, then the ways to the rest",
+      order.filter((w) => w !== "notifications").join() === ["refresh", "goal_race", "goal_confidence", "activities", "back", "feedback", ...ends].join(), order.join(" "));
     check("every row that can be tapped has a word the server knows", await known());
     check("You doesn't hold the account, and no Delete account", (await page.$('[data-you="delete"], [data-you="signout"]')) === null);
     await shot("pwa-you");

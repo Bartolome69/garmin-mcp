@@ -64,7 +64,7 @@ function api(url, rest) {
     return { today: TODAY, credit, kicker: "MON 28 DEC · WEEK 9 OF 25", headline: "London in 117 days", assistant: "Claude", initial: "S", ask,
       next: rest ? { date: iso(-1), kicker: "NEXT · TOMORROW", name: "8km easy", type: "easy", type_label: "Easy", colour: "easy", stats: [{ v: "8", u: "km", l: "Distance" }, { v: "~42", u: "min", l: "Time" }], segments: [], schedule_id: 502 }
         : { ...lift, date: TODAY, kicker: "NEXT · TODAY", stats: [{ v: "~35", u: "min", l: "Time" }], segments: [], on_watch: true },
-      readiness: { source: "From Garmin", tiles: [{ l: "Readiness", v: "71", note: "Ready" }, { l: "Sleep", v: "7:42", note: "Score 82" }, { l: "Resting HR", v: "46", note: "HRV in range" }] },
+      readiness: { source: "From Garmin", tiles: [{ l: "Readiness", v: "71", note: "Ready" }, { l: "Sleep", v: "7:42", note: "Score 82" }, { l: "Resting HR", v: "46", note: "Usual for you" }] },
       week: { days: days.map((d) => ({ date: d.date, letter: d.dow[0], n: d.n, today: d.today, state: state(d), colour: d.sessions[0]?.colour, dots: d.sessions.map((s) => s.colour) })), done: 0, planned: 44.3, unit: "km", verdict: null }, calendar: [cal] };
   }
   if (/plan/.test(url)) return { assistant: "Claude", credit, ask, block: null, today: TODAY, week: { title: "Week 9 · Base", range: "28 Dec to 3 Jan", current: true, starts: TODAY, next: iso(-7), planned: 44.3, done: 0, days } };
@@ -74,7 +74,8 @@ function api(url, rest) {
   }
   if (/you$/.test(url)) {
     return { name: "Sam", initial: "S", credit, assistant: "Claude", ask, privacy: "https://daash.run/privacy", watch: { name: "Forerunner 965", synced: "Synced 5 min ago", line: "Workouts arrive at its next sync." },
-      groups: [{ title: "Training", rows: [{ l: "Units", v: "Metric", sub: "From Garmin" }, { l: "Heart rate zones", v: "Z1 90 … Z5 176", sub: "From Garmin" }] }, { title: "Account", rows: [{ l: "Sign out", action: "signout" }] }] };
+      groups: [{ title: "Training", rows: [{ l: "Units", v: "Metric", sub: "From Garmin" }, { l: "Heart rate zones", v: "Z1 90 … Z5 176", sub: "From Garmin" }] }, { title: "Account", rows: [{ l: "Sign out", action: "signout" }] }],
+      sections: [{ id: "connections", title: "Connections", rows: [] }, { id: "training", title: "Training", rows: [{ l: "Training settings", sub: "Zones, threshold pace, units and usual run time", href: "#/you/training", word: "training" }] }, { id: "settings", title: "", rows: [{ l: "Settings and account", sub: "Assistants, theme, your data and sign out", href: "#/you/settings", word: "settings" }] }] };
   }
   return {};
 }

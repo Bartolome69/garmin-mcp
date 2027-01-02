@@ -2065,6 +2065,8 @@ def scope_checks(client: TestClient, bart: dict, bart_token: str) -> None:
                                  "Move my long run to Saturday", "Am I recovered enough for a hard session today?",
                                  "What's on my plan this weekend?"], str(opened["starters"]))
     check("create_plan is never offered to Coach", "create_plan" not in [t["name"] for t in chat_pilot.tool_specs(bart_token)])
+    check("and what the coach is for, with the medical line", "same numbers as the rest of Daash" in opened["intro"]["text"]
+          and opened["intro"]["medical"].startswith("Daash doesn't give medical advice"), str(opened["intro"]))
     for chip in opened["starters"]:
         check(f"no starter is handed on: {chip}", coach_scope.plan_intent(chip) is None)
 

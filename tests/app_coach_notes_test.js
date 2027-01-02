@@ -17,6 +17,7 @@ function check(name, ok, detail) {
 }
 const NOW = Math.floor(Date.now() / 1000), DAY = 86400;
 const YOU = { name: "Alex", initial: "A", assistant: "Claude", watch: { name: "Forerunner 265", synced: "Synced 5 min ago", line: "Daash reads your runs from it." },
+  sections: [{ id: "connections", title: "Connections", rows: [] }, { id: "training", title: "Training", rows: [{ l: "What the coach knows", sub: "Your plan and what you've told it", href: "#/you/coach", word: "coach" }] }],
   groups: [{ title: "Account", rows: [{ l: "Sign out", action: "signout" }] }] };
 
 (async () => {

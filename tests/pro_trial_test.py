@@ -238,6 +238,14 @@ def main() -> int:
     check("no goal, no gap and no history: still no error, and the hook is about going faster", tease["gap_line"] is None
           and tease["hook"] == "See what would make your next race faster.", tease)
 
+    said = lambda **more: pro.today_line({"state": "ok", "score": 66, "score_said": "66", "race": {"phrase": "Riverside Marathon"}, **more})  # noqa: E731
+    goal = {"goal": {"said": "3:30"}}
+    check("Today's line about Pro is about their own goal, and there is none without a score",
+          said(**goal, gap={"seconds": 780, "said": "13 minutes"}) == {"title": "You're 13 min off 3:30.", "line": "Pro shows how to close it."}
+          and said(**goal, gap={"seconds": -240, "said": "4 minutes"}) == {"title": "You're 4 min inside 3:30.", "line": "Pro shows what would make you faster."}
+          and said() == {"title": "You're at 66 of 100 for Riverside Marathon.", "line": "Pro shows what would raise it."}
+          and pro.today_line({"state": "no_goal"}) is None, said())
+
     # -- a subscriber whose watch connection stops ---------------------------------------------------
     now = int(time.time())
     base.SENT.clear()
