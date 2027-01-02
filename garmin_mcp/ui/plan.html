@@ -223,6 +223,10 @@
   .acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 420px; }
   .act { height: 36px; border-radius: 999px; border: 1px solid var(--btn-border); background: transparent; font-size: 13px; font-weight: 500; padding: 0 6px; }
   .act:hover { border-color: var(--muted); }
+  /* The card's one main action, in the brand red, under the title so a long plan name keeps its line. */
+  .open { width: 100%; max-width: 420px; height: 48px; border: 0; border-radius: 12px; background: #DD2C25; color: #FFFFFF;
+    font-size: 15px; font-weight: 600; }
+  .open:hover { background: #C8261F; }
   .sent { font-size: 12.5px; color: var(--muted); }
 
   /* A session that can be opened: a run already done, or one still to come.
@@ -287,7 +291,7 @@
     try {
       fetch(d.seen, { method: "POST", mode: "no-cors", keepalive: true, body: JSON.stringify({
         card: "plan", ok: d.rendered && !d.errors.length, ms: Date.now() - d.start, host: d.host,
-        error: d.errors.join("; "), steps: d.steps.join(" > "), button: !!d.button, variant: d.variant || undefined }) }).catch(function () {});
+        error: d.errors.join("; "), steps: d.steps.join(" > "), button: !!d.button }) }).catch(function () {});
     } catch (e) {}
   }
   // A tap on Open in Daash, and whether the chat app opened the link: on
@@ -297,7 +301,7 @@
     if (!d.seen || !window.fetch) return;
     try {
       fetch(d.seen, { method: "POST", mode: "no-cors", keepalive: true, body: JSON.stringify({
-        card: "plan", tap: what, opened: opened, host: d.host, variant: d.variant || undefined }) }).catch(function () {});
+        card: "plan", tap: what, opened: opened, host: d.host }) }).catch(function () {});
     } catch (e) {}
   };
   function show() {
@@ -544,12 +548,9 @@
     raw = isProgress(plan) ? fromProgress(plan) : plan;
     // The same plan in the Daash app, signed in. Kept across a refresh whose
     // answer came without one.
-    // The card's own link where the answer has one (Nov 15): marked as the
-    // card's, with the button's wording from the experiment.
+    // The card's own link where the answer has one (Nov 15): marked as the card's.
     appLink = (plan.app && (plan.app.card_url || plan.app.url)) || appLink;
-    appLabel = (plan.app && plan.app.card_label) || appLabel;
     D.button = !!appLink;
-    D.variant = (plan.app && plan.app.card_variant) || D.variant;
     state.sel = null;
     render(raw);
     D.done();
@@ -862,7 +863,7 @@
   }
 
   // ---------------------------------------------------------------- render
-  var state = { sel: null }, raw = null, model = null, appLink = null, appLabel = null;
+  var state = { sel: null }, raw = null, model = null, appLink = null;
   // The app on the week the card is showing, with the next run picked out
   // when it's in that week (Nov 15: the button opened the app's front screen).
   function appAt(m) {
@@ -934,14 +935,12 @@
           el("button", { class: "refresh", "aria-label": "Refresh", onclick: refresh }, [svg(ICON.refresh, 14)]),
         ]),
       ]),
-      el("div", { style: "display:flex;align-items:flex-start;gap:12px" }, [
-        el("div", { style: "display:flex;flex-direction:column;gap:3px;flex:1;min-width:0" }, [
-          el("h3", { class: "title" + (title.length > 24 ? " long" : ""), text: title }),
-          el("span", { class: "sub", text: [CREDIT, sub].filter(Boolean).join(" \u00b7 ") }),
-        ]),
-        appLink ? el("button", { class: "act", style: "flex-shrink:0;white-space:nowrap;padding:0 14px",
-          onclick: function (e) { openUrl(appAt(model), e.currentTarget, "open_in_daash"); } }, [appLabel || "Open in Daash app"]) : null,
+      el("div", { style: "display:flex;flex-direction:column;gap:3px;min-width:0" }, [
+        el("h3", { class: "title" + (title.length > 24 ? " long" : ""), text: title }),
+        el("span", { class: "sub", text: [CREDIT, sub].filter(Boolean).join(" \u00b7 ") }),
       ]),
+      appLink ? el("button", { class: "open",
+        onclick: function (e) { openUrl(appAt(model), e.currentTarget, "open_in_daash"); } }, ["Open in Daash app"]) : null,
     ]);
     var nodes = timeline(m);
     var tl = nodes.length ? el("div", { class: "tl" + (nodes.length > 3 ? " many" : ""), "aria-label": "Goal timeline" }, nodes.reduce(function (acc, n, i) {
@@ -1293,7 +1292,7 @@
       fact("", sum.moving_time || sum.duration || s.actual || null),
       fact("", units(sum.pace_per_km || s.actual_pace) || null),
       fact("bpm" + (hr.max_bpm ? ", " + hr.max_bpm + " max" : ""), hr.average_bpm || s.actual_bpm || null),
-      fact("m climb", sum.elevation_gain_m),
+      fact(MI ? "ft climb" : "m climb", MI && sum.elevation_gain_m != null ? Math.round(sum.elevation_gain_m / 0.3048) : sum.elevation_gain_m),
       fact("spm", sum.avg_cadence_spm),
       fact("aerobic effect", sum.training_effect && sum.training_effect.aerobic),
     ].filter(Boolean));

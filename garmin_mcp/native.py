@@ -1741,7 +1741,7 @@ async def _garmin_prediction(km: float) -> int | None:
         return None
     try:
         if server_mod._saves():
-            # Only the predictions, not get_fitness's ten reads (Dec 22): Today and Plan wait on this.
+            # Only the predictions, not get_fitness's eleven reads (Dec 22): Today and Plan wait on this.
             raw = await server_mod._read(("race_predictions",), PREDICTION_MEMORY, lambda c: c.get_race_predictions())
             fitness = metrics.shape_fitness(None, raw, None, None, None, None, [])
         else:
@@ -3117,7 +3117,7 @@ TRAINING_MEMORY = 3600
 
 async def _you_training() -> dict[str, Any]:
     """You's Training settings from Garmin: each zone's lower bound, and threshold pace with the day Garmin set it.
-    Two reads, not get_fitness's ten. What Garmin doesn't have is left out, and the app then says "From Garmin"."""
+    Two reads, not get_fitness's eleven. What Garmin doesn't have is left out, and the app then says "From Garmin"."""
     hr, lactate = await asyncio.gather(
         server_mod._read(("you_hr_zones",), TRAINING_MEMORY, lambda c: c.get_heart_rate_zones()),
         server_mod._read(("you_lactate",), TRAINING_MEMORY, lambda c: c.get_lactate_threshold(latest=True)),
@@ -3607,7 +3607,8 @@ async def api_run(request: Request) -> Response:
     if request.query_params.get("detail") == "1":
         # 1 Dec: the run screen's analysis, the same object the web app reads (run_detail.py).
         return await run_detail_response(app_mod.activity_key(raw), _today(request), _coach_on(request),
-                                         request.query_params.get("strength") == "1")
+                                         request.query_params.get("strength") == "1",
+                                         request.query_params.get("ride") == "1")
     if icu:
         raise Refused("This run has no recording to show.", 404)
     return _json(await run_payload(int(raw), _coach_on(request), _today(request)))
@@ -3621,13 +3622,16 @@ def _sourced(body: Any) -> Any:
     return body
 
 
-async def run_detail_response(activity_id: int | str, today: date, coach: bool = False, strength: bool = False) -> JSONResponse:
+async def run_detail_response(activity_id: int | str, today: date, coach: bool = False, strength: bool = False,
+                              ride: bool = False) -> JSONResponse:
     """{"id", "detail"}: what Run Detail draws. Read the way the web app's run screen is (the same
     reads, through the same caches, and no model), in the person's own unit: the app renders the
     strings and numbers it is given, so a person on miles is sent miles. The Coach's question for the
-    run is in it only when the app asked for the Coach (?coach=1) and the person has it."""
+    run is in it only when the app asked for the Coach (?coach=1) and the person has it. A ride is answered
+    only to an app that can draw one (?ride=1, Jan 1); an older one is told only runs open, as it always was."""
     try:
-        detail = await run_detail_mod.payload(activity_id, today=today, coach=coach, strength=strength)
+        detail = await run_detail_mod.payload(activity_id, on_ride=app_mod._ride_payload if ride else None, today=today,
+                                              coach=coach, strength=strength, others=False)
     except run_detail_mod.NotARun:
         raise Refused(NOT_RUN, 404) from None
     except run_detail_mod.RunUnavailable as exc:
@@ -3638,6 +3642,8 @@ async def run_detail_response(activity_id: int | str, today: date, coach: bool =
         _raise_for(exc.cause or exc)
     if units.miles():
         detail = share_mod.miles_json(detail)
+    if detail.get("ride") and not coach:
+        detail = {k: v for k, v in detail.items() if k != "coach"}
     response = _json({"id": str(activity_id), "detail": detail})
     response.headers["X-Daash-Units"] = "mi" if units.miles() else "km"
     return response

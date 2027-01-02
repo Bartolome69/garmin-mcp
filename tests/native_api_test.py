@@ -1478,6 +1478,14 @@ def runs_checks(client: TestClient, auth: dict) -> None:
     lifted = (r.json().get("detail") or {})
     check("a strength session opens for an app that can draw one", r.status_code == 200 and lifted.get("type") == "strength"
           and lifted["strength"]["seconds"] == round(strength["duration"]) and lifted["strength"]["hr"] == strength["averageHR"], r.text[:300])
+    # Jan 1: so does a ride, and an app from before is told what it always was.
+    rode = 2222
+    r = client.get(f"/app/api/v1/runs/{rode}?detail=1&strength=1", headers=auth)
+    check("a ride still isn't a run for an app that can't draw one", r.status_code == 404 and r.json().get("error") == native.NOT_RUN, r.text[:120])
+    r = client.get(f"/app/api/v1/runs/{rode}?detail=1&strength=1&ride=1", headers=auth)
+    ridden = r.json().get("detail") or {}
+    check("a ride opens for an app that can draw one, with no Coach question unasked", r.status_code == 200 and ridden.get("ride") is True
+          and ridden.get("when") and ridden.get("stats") and "coach" not in ridden, r.text[:300])
     web = client.get(f"/app/api/run/{strength['activityId']}", headers=auth).json()
     check("and in the web app", web.get("strength") == lifted.get("strength"), str(web)[:300])
     day = strength["startTimeLocal"][:10]

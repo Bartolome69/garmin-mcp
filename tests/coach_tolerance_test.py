@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -308,6 +309,89 @@ def coach_checks(client, who: str, head: dict) -> None:
         os.environ["CHAT_DAILY_MESSAGE_CAP"], pro.locked = room, locked
 
 
+def loading_checks(client, who: str, head: dict) -> None:
+    """A question about tendon loading (Jan 1): what it is in Daash's own words, and no week off from an older conversation."""
+    person = store.email_fingerprint(who)
+    asked = "My friend told me about the high-low method of tendon loading. Is this something we could employ?"
+    for said in (asked, "What is heavy slow resistance?", "Would isometrics help my achilles?", "하이로우 힘줄 부하 훈련은 어떤가요?"):
+        check(f"a question about loading: {said}", coach_injury.asks_loading(said))
+    for said in ("My tendon hurts", "How is my training load?", "Add eccentric calf raises to my strength workout", "Are isometrics any good?", "Should I do carb loading?", "What's my high and low heart rate?"):
+        check(f"not one: {said}", not coach_injury.asks_loading(said))
+    for lang in ("en", "ko"):
+        for then in (coach_injury.HOW_BAD, coach_injury.STILL_STOPPED):
+            line = coach_injury.loading("high-low", lang, then[lang])
+            check(f"the native app's guard lets it through ({lang})", coach_guard.kinds(line) == [], str(coach_guard.check(line)))
+            check(f"it can be answered ({lang})", chat_pilot._answers_pain("3", [{"role": "user", "content": asked, "created_at": time.time()}, {"role": "assistant", "content": line, "created_at": time.time()}]))
+
+    def turn(text: str, steps: list[dict]):
+        scripted = use_script(steps)
+        got = events(client.post("/app/api/chat/send", headers=head, json={"text": text}).text)
+        return scripted, [d for k, d in got if k == "pending"], "".join(d["text"] for k, d in got if k == "delta")
+
+    def older(*said: str) -> None:
+        """A new conversation, with these messages in it from three days ago."""
+        client.post("/app/api/chat/new", headers=head, json={})
+        for x in said:
+            turn(x, [{"text": "I'd keep runs off until a physio has seen it. Want that on a card?"}])
+        with store._connect() as db:
+            db.execute("UPDATE chat_messages SET created_at = created_at - 259200 WHERE id > ?", (top,))
+
+    with store._connect() as db:
+        top = db.execute("SELECT MAX(id) FROM chat_messages").fetchone()[0] or 0
+    flags()
+    for r in store.niggles(person):
+        store.delete_niggle(person, r["id"])
+    older("My foot is a bit sore")
+    scripted, cards, text = turn(asked, [{"text": "Never said."}])
+    check("answered with no model call, and no runs off", not scripted.history and not cards and text == coach_injury.loading(asked, "en", coach_injury.HOW_BAD["en"]), text)
+    _, _, text = turn("about a 3, since yesterday", [{"text": "Got it. See a physio."}])
+    check("then the score gets the levels put to them", "Keep running:" in text and "Careful:" in text, text)
+    older("My foot is swollen")
+    _, _, text = turn(asked, [{"text": "Never said."}])
+    check("a red flag from an older conversation still holds", text.endswith(coach_injury.STILL_STOPPED["en"]) and coach_injury.HOW_BAD["en"] not in text, text)
+    scripted, cards, text = turn("No, it's the same", [{"text": "I'd swap Sunday for an easy 8 km."}, {"text": "I can't put a run on for now."}])
+    check("the same: the stop, and no run from Coach", text.startswith(injury_rules.STOP["en"]) and "easy 8" not in text and "over the safety floor" in scripted.history[-1]["text"], text)
+    older("My foot is swollen")
+    turn(asked, [{"text": "Never said."}])
+    _, _, text = turn("It has settled, no swelling any more", [{"text": "Good to hear. See a physio."}])
+    check("settled in the answer lifts it", injury_rules.STOP["en"] not in text and coach_injury.STILL_STOPPED["en"] not in text, text)
+    older("My foot is swollen")
+    _, _, text = turn("My foot is a 1 today", [{"text": "Noted."}])
+    check("a low score alone doesn't, and they are asked", text.startswith(coach_injury.STILL_STOPPED["en"]) and "Careful:" not in text, text)
+    older("My foot is swollen")
+    _, _, text = turn("My knee is a 2 since yesterday", [{"text": "Got it. See a physio."}])
+    check("another place isn't stopped by it", coach_injury.STILL_STOPPED["en"] not in text and "Careful:" in text, text)
+    older("My foot is swollen")
+    _, _, text = turn("What's on tomorrow?", [{"text": "An easy run is planned tomorrow."}])
+    check("nor is a question about something else", coach_injury.STILL_STOPPED["en"] not in text, text)
+    older("My foot is a bit sore")
+    turn(asked, [{"text": "Never said."}])
+    _, _, text = turn("Which exercises should I do then?", [{"text": "A physio sets those. Until then I'd keep runs off for the next seven days."}, {"text": "A physio sets those. How bad is it out of ten today?"}])
+    check("a question after it gets no week off either", "runs off" not in text, text)
+    older("My foot is swollen", "My foot has settled, no pain any more")
+    _, _, text = turn(asked, [{"text": "Never said."}])
+    check("until they said it settled", coach_injury.STILL_STOPPED["en"] not in text, text)
+    older("My foot is a bit sore")
+    scripted, _, text = turn("Is my foot pain going to slow me down?", [{"text": "I'd keep runs off until a physio has seen it."}, {"text": "How bad is it out of ten today? A physio is the person to look at it."}])
+    check("no score yet: old advice isn't said again", "runs off" not in text and "out of date" in scripted.history[-1]["text"], text)
+    client.post("/app/api/chat/new", headers=head, json={})
+    scripted, _, text = turn("My foot is swollen, would tendon loading help?", [{"text": "I've noted it."}])
+    check("a red flag in the same message comes first", text.startswith(injury_rules.STOP["en"]) and coach_injury.LOADING["en"] not in text, text)
+    client.post("/app/api/chat/new", headers=head, json={})
+    scripted, _, text = turn("My achilles is a 2 since yesterday, would isometrics help?", [{"text": "Got it. See a physio."}])
+    check("a score in it: the answer, then the levels", text.startswith(coach_injury.LOADING["en"]) and "Keep running:" in text and coach_injury.LOADING_NOTE in scripted.history[-1]["text"], text)
+    client.post("/app/api/chat/new", headers=head, json={})
+    niggles.create(person, "left foot", 2, None, "balanced", **YES)
+    _, _, text = turn("Is tendon loading worth trying for my left foot?", [{"text": "Never said."}])
+    check("a kept niggle isn't asked about again", text == coach_injury.loading("tendon loading"), text)
+    flags(on=False)
+    scripted, _, text = turn(asked, [{"text": "A physio is the one to ask."}])
+    check("flag off: the model's, as before", bool(scripted.history) and coach_injury.LOADING["en"] not in text, text)
+    flags()
+    for r in store.niggles(person):
+        store.delete_niggle(person, r["id"])
+
+
 def privacy_checks() -> None:
     sent = json.dumps(t.SENT).lower()
     for word in ("keep_running", "tolerance", "careful", "knee", "swelling", "coach_pain_rest", "coach_pain_ease"):
@@ -320,6 +404,8 @@ def main() -> int:
     client = t.TestClient(t.hosted.build_app(), base_url="http://localhost")
     _, head = t.person(client, "tolerance@example.com")
     coach_checks(client, "tolerance@example.com", head)
+    who, head = "loading@example.com", t.person(client, "loading@example.com")[1]
+    loading_checks(client, who, head)
     privacy_checks()
     print(f"\n{len(t.failures)} failed: " + "; ".join(t.failures) if t.failures else "\nall checks passed")
     return 1 if t.failures else 0

@@ -252,10 +252,10 @@ def check_conditions(check) -> None:
     us = conditions.shape_weather({"temp": 50, "apparentTemp": 48, "dewPoint": 40, "windSpeed": 20}, "statute_us")
     check("a US account gets Fahrenheit and mph beside Celsius and km/h",
           us.get("temperature_c") == 10.0 and us.get("temperature_f") == 50
-          and us.get("wind_mph") == 20 and us.get("wind_kmh") == 32, str(us))
+          and us.get("wind_mph") == 23 and us.get("wind_kmh") == 37, str(us))
     uk = conditions.shape_weather({"temp": 50, "windSpeed": 20}, "statute_uk")
     check("a UK account's wind is mph, its temperature Celsius only",
-          uk.get("wind_kmh") == 32 and "temperature_f" not in uk, str(uk))
+          uk.get("wind_kmh") == 37 and "temperature_f" not in uk, str(uk))
     check("mild still weather says nothing", conditions.effect(12, 6, 8) is None)
     check("no weather is no block", conditions.shape_weather({}, "metric") is None)
 
@@ -2418,6 +2418,10 @@ async def main() -> int:
                   fit["running_tolerance"].get("toleranceLimit") == 61.0
                   and "userProfilePK" not in fit["running_tolerance"], str(fit.get("running_tolerance")))
             check("vo2max on fitness too", fit.get("vo2max") == 60.9)
+            eco = fit.get("running_economy") or {}
+            check("running economy: the newest scored day, in Garmin's units, blank days passed over",
+                  eco.get("ml_per_kg_per_km") == 202 and eco.get("class") == "Well trained"
+                  and "Lower is better" in str(eco.get("note")), str(eco))
             from garmin_mcp import metrics as _metrics
             tenth = _metrics.shape_fitness(None, None, {"speed_and_heart_rate": {"speed": 0.43, "heartRate": 170}},
                                            None, None, None)
@@ -2454,6 +2458,9 @@ async def main() -> int:
                   str(trend.get("endurance_score")))
             check("an unchanged score reads as steady",
                   trend["hill_score"]["direction"] == "steady", str(trend.get("hill_score")))
+            eco = trend.get("running_economy_ml_per_kg_per_km") or {}
+            check("running economy coming down reads as improving",
+                  eco.get("now") == 202 and eco.get("change") == -10 and eco.get("direction") == "improving", str(eco))
             check("FTP falling reads as declining",
                   trend["cycling_ftp_watts"]["change"] == -12
                   and trend["cycling_ftp_watts"]["direction"] == "declining", str(trend.get("cycling_ftp_watts")))
@@ -2497,6 +2504,8 @@ async def main() -> int:
             quarters_w = {q["quarter"]: q for q in years.get("weight", {}).get("by_quarter", [])}
             check("weight by quarter averages its weigh-ins, each counted once across the yearly reads",
                   quarters_w.get("2026-Q2", {}).get("weigh_ins") == 3, str(quarters_w))
+            check("running economy still comes back over three years",
+                  (years.get("running_economy_ml_per_kg_per_km") or {}).get("now") == 202, str(years.get("warnings")))
             check("the long read says it's quarterly", "per quarter" in years["how_to_read"])
             whole = payload(await sess.call_tool("get_fitness_trends", {"months": 999}))
             check("asking for everything looks back ten years",
@@ -2774,7 +2783,7 @@ async def main() -> int:
             weather = hilly.get("weather") or {}
             check("weather comes in Celsius from Garmin's Fahrenheit",
                   weather.get("temperature_c") == 23.9 and weather.get("dew_point_c") == 17.2, str(weather))
-            check("a metric account's wind is already km/h", weather.get("wind_kmh") == 10 and "wind_mph" not in weather,
+            check("a metric account's wind is put in km/h from Garmin's knots", weather.get("wind_kmh") == 19 and "wind_mph" not in weather,
                   str(weather))
             check("weather says what it did to the run", "humid" in (weather.get("effect") or ""), str(weather))
             check("the shoes worn are named", hilly.get("shoes") == "Pegasus", str(hilly.get("shoes")))

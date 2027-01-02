@@ -71,7 +71,7 @@ describe('Easy / hard', () => {
   it('without zones counts hard sessions a week by type, never an 80 / 20 split from a guess', () => {
     const runs = weeks(4, (w) => week(w, [{ d: 1, km: 10, zones: null }, { d: 2, km: 10, zones: null, type: w % 2 ? 'tempo' : 'intervals' },
       { d: 4, km: 10, zones: null, type: w === 0 ? 'race' : 'easy' }, { d: 6, km: 18, zones: null, type: 'long' }]));
-    expect(easyHard(runs, TODAY)).toEqual({ kind: 'sessions', perWeek: 1.5, weeks: [1, 1, 1, 2], note: 'No heart rate zones, so no 80 / 20 split' });
+    expect(easyHard(runs, TODAY)).toEqual({ kind: 'sessions', perWeek: 1.5, weeks: [1, 1, 1, 2], starts: ['2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14'], note: 'No heart rate zones, so no 80 / 20 split' });
     // Some runs have them (so the Easy tab can speak of this week's), too few to split four weeks by.
     const few = runs.map((r, i) => (i === runs.length - 1 ? { ...r, zones: [600, 600, 0, 0, 0] } : r));
     expect(easyHard(few, TODAY)).toMatchObject({ kind: 'sessions', note: 'Zones on too few runs for an 80 / 20 split' });
@@ -95,7 +95,7 @@ describe('Long run share', () => {
   it('leaves a race week out: a half marathon is most of its week', () => {
     const runs = [...week(0, [{ d: 1, km: 6 }, { d: 2, km: 6 }, { d: 3, km: 6 }, { d: 5, km: 21.1, type: 'race' }]), ...weeks(3, (w) => steady(w + 1))];
     const s = longShare(runs, TODAY)!;
-    expect(s.weeks[3]).toEqual({ share: 21.1 / 39.1, race: true });
+    expect(s.weeks[3]).toMatchObject({ share: 21.1 / 39.1, race: true, longKm: 21.1 });
     expect(s).toMatchObject({ pct: 32, tone: 'text', note: 'In range for 5 runs a week. Race week left out.' });
   });
   it('needs two ordinary weeks', () => {

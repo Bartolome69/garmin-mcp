@@ -313,7 +313,9 @@ shows its header, distance and time and says the analysis is not available yet.
   through the same caches. No series, route or zones, and no model: a cached `detail` is the
   same with the Coach on or off. The Coach shows only as `detail.coach` (`{text, context}`: the
   question to start it with), present only for people who have the Coach.
-- Errors: not a run (strength, a ride) `404 {error: "Only runs open here for now."}`; not in
+- `&strength=1` and `&ride=1` (Jan 1) say the app can draw a strength session and a ride. A ride's `detail` has `ride: true`
+  and its own sections (APP.md, "A ride's screen").
+- Errors: not a run (a swim; strength or a ride without its parameter) `404 {error: "Only runs open here for now."}`; not in
   Garmin Connect `404`; the laps unreadable `502`. The legacy path's "no recording" 404 does
   not apply: the laps are enough.
 - Units: the server decides. A person on miles is sent miles (the strings and the numbers

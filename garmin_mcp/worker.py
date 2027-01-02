@@ -44,6 +44,8 @@ BACKFILL_IDLE_S = 15
 BACKFILL_BUSY_RETRY_S = 30
 LOAD_NOTE_FRESH_S = 30
 HEARTBEAT_EVERY = 60
+# Minutes between worker_heartbeat events. Memory is checked and the uptime monitor pinged every minute.
+REPORT_EVERY = 5
 # The worker's own memory ceiling: past it the worker stops gracefully and
 # supervise.py starts a fresh one; the web process carries on. Lower than the
 # web process's 1,150 MB: both share the machine's 2 GB.
@@ -203,18 +205,17 @@ def _dispatch(every: dict[str, tuple[float, Callable[[Any], Any], float]], pool:
 
 
 def heartbeat_once() -> dict[str, Any]:
-    """worker_heartbeat: what the last minute did and what's waiting."""
+    """worker_heartbeat: what was done since the last one and what's waiting.
+
+    Sent every REPORT_EVERY minutes since Jan 1 (event_budget.py), so the counts named _1m cover those
+    minutes: they add up over an hour as they always did."""
     from . import analytics
     with _counts_lock:
         done, failed, push_seconds = _counts["done"], _counts["failed"], _counts["push_seconds"]
         _counts["done"] = _counts["failed"] = 0
         _counts["push_seconds"] = 0.0
     from . import hosted
-    rss = None
-    try:
-        rss = hosted.memory_figures().get("rss_mb")
-    except Exception:  # noqa: BLE001
-        pass
+    rss = _rss()
     # Garmin's pushes waiting, and the seconds spent keeping them this minute: numbers only.
     props = {"jobs_done_1m": done, "jobs_failed_1m": failed, "jobs_queued": jobs.pending(),
              "push_jobs_queued": jobs.pending(PUSH_JOB), "push_job_seconds": round(push_seconds, 1),
@@ -239,11 +240,22 @@ def guard_check(rss_mb: float | None) -> bool:
     return True
 
 
+def _rss() -> float | None:
+    from . import hosted
+    try:
+        return hosted.memory_figures().get("rss_mb")
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _heartbeat_forever() -> None:
+    from . import event_budget
+    minute = 0
     while not _stop.wait(HEARTBEAT_EVERY - (time.time() % HEARTBEAT_EVERY) + 4):
         try:
-            beat = heartbeat_once()
-            guard_check(beat.get("rss_mb"))
+            report = event_budget.full() or minute % REPORT_EVERY == 0
+            minute += 1
+            guard_check(heartbeat_once().get("rss_mb") if report else _rss())
             if time.time() - _last_dispatch_ok[0] < DISPATCH_STALE_S:
                 from . import uptime
                 uptime.ping("worker")

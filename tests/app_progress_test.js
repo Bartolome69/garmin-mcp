@@ -68,8 +68,60 @@ const text = (page, sel) => page.locator(sel).innerText();
 const shot = async (page, name) => { if (SHOTS) await page.addStyleTag({ content: "#tabs { position: static !important; }" }).then(() => page.evaluate(() => scrollTo(0, 0))); if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true }); };
 const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
 
+/** Every week of every chart that can be tapped, one after another: what each says, and how far anything under it moved. */
+async function tapAll(page) {
+  const said = {}, moved = [];
+  const top = (sel) => page.locator(sel).evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  const run = async (name, card, sel, left, n, y) => {
+    said[name] = [];
+    const was = await top(sel), foot = await top(`${card} > :last-child`), width = await page.locator(sel).evaluate((el) => el.clientWidth);
+    for (let i = 0; i < n; i += 1) {
+      await page.locator(sel).click({ position: { x: left + ((width - left) / n) * (i + 0.5), y } });
+      said[name].push(await text(page, `#pg-${name}-read`));
+      if (Math.abs(await top(sel) - was) > 0.5 || Math.abs(await top(`${card} > :last-child`) - foot) > 0.5) moved.push(`${name}: ${said[name][i]}`);
+    }
+  };
+  const chart = (name) => `#screen .pg-chart[data-chart="${name}"]`;
+  const plan = FULL.plan.plan.weeks;
+  await run("plan", "#pg-plan", chart("plan"), 0, plan, 60);
+  await run("volume", "#pg-volume", chart("volume"), 26, 12, 60);
+  await run("load", "#pg-load", chart("load"), 30, FULL.plan.trends.load.weeks.length, 60);
+  await run("easy", "#pg-fitness", chart("easy"), 40, 12, 40);
+  await page.click('#pg-fitness [data-key="quality"]');
+  await run("quality", "#pg-fitness", chart("quality"), 40, 8, 40);
+  await page.click('#pg-fitness [data-key="long"]');
+  await run("long", "#pg-fitness", chart("long"), 24, plan, 60);
+  said.share = [];
+  const tile = "#pg-tile-share", was = await top(`${tile} .pg-bars`), next = await top("#pg-volume");
+  for (const col of await page.locator(`${tile} [data-pg="tile"]`).elementHandles().then((els) => els.map((_, i) => i))) {
+    await page.locator(`${tile} [data-pg="tile"]`).nth(col).click();
+    said.share.push((await page.locator(`${tile} > [aria-hidden]`).innerText()).replace(/\n+/g, " | "));
+    if (Math.abs(await top(`${tile} .pg-bars`) - was) > 0.5 || Math.abs(await top("#pg-volume") - next) > 0.5) moved.push(`share: ${said.share[col]}`);
+  }
+  return { said, moved };
+}
+
 (async () => {
   const browser = await chromium.launch();
+
+  for (const at of ["phone", "small"]) {
+    const { ctx, page, errors } = await open(browser, "#/progress", { at });
+    await page.waitForSelector("#pg-records");
+    await page.waitForSelector("#pg-goal .confv1-n");
+    const { said, moved } = await tapAll(page);
+    check(`${at}: nothing moves under a tapped chart, whatever the line above it says`, !moved.length && !errors.length, [...moved, ...errors]);
+    if (at === "phone") {
+      check("the plan strip says each week's planned km and its longest run, weeks ahead too", said.plan[6] === "Week 7, 4 Jan · 58 km, longest 18 km" && said.plan[11] === "Week 12, 8 Feb · 47 km, race 21.1 km", said.plan);
+      check("training load says the week's load and its band", said.load[1] === "Week 1, 23 Nov · load 322, in band 290 to 354" && said.load.some((x) => x.startsWith("This week · load ")) && said.load.at(-1).includes(" · plan "), said.load);
+      check("the easy line says the week's pace", said.easy.every((x) => /^Week of \d+ \w+ · \d:\d\d \/km$/.test(x)), said.easy);
+      check("the long run share tile becomes the tapped week", said.share.length === 4 && said.share.every((x) => /^Long run share \| \d+ % \| [\d.]+ km of [\d.]+ km, (race )?week of \d+ \w+ \| Tap again to clear/.test(x)), said.share);
+      const href = () => page.locator("#pg-plan-open").getAttribute("href");
+      check("the strip's link opens the tapped week in Plan", (await href()) === "#/plan?week=2027-02-08" && (await text(page, "#pg-plan-open")).trim() === "See week 12 in Plan", await href());
+      await page.locator('#screen .pg-chart[data-chart="plan"]').click({ position: { x: 310, y: 60 } });
+      check("tapped again, the link is this week's", (await text(page, "#pg-plan-open")).trim() === "See this week in Plan" && (await href()) === "#/plan?week=2026-12-14", await text(page, "#pg-plan-open"));
+    }
+    await ctx.close();
+  }
 
   {
     const { ctx, page, asked, events, errors, ahead } = await open(browser, "#/progress");
@@ -81,6 +133,8 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     check("goal confidence, the plan, the tiles and recap, volume, fitness, load, records, in that order",
       order.join() === "stack-tight,pg-goal,pg-plan,pg-tiles,pg-recap,pg-volume,pg-fitness,pg-load,pg-records", order);
     check("the label is the plan's week and race", (await text(page, "#screen header")).toLowerCase().includes("week 4 of 12 · half marathon 14 feb"), await text(page, "#screen header"));
+    const card = await page.evaluate(() => { const c = document.querySelector("#pg-goal"); return { h: c.clientHeight, needs: c.scrollHeight, inside: c.lastElementChild.getBoundingClientRect().bottom <= c.getBoundingClientRect().bottom }; });
+    check("the confidence card is as tall as what it holds", card.inside && card.needs <= card.h, card);
     check("the summary has the score, its word and the range", /74 of 100\s*Building/.test(await text(page, "#pg-goal")) && (await text(page, "#pg-goal")).includes("3:14 (3:08–3:20)"));
     check("goal confidence is the estimate: Garmin's isn't drawn beside it", await page.locator("#pg-garmin").count() === 0);
     check("one Progress read, and the confidence one says it is ahead, not that screen opened", asked.filter((n) => n === "progress").length === 1 && ahead.confidence === "1" && !ahead.progress, { asked, ahead });
@@ -98,7 +152,21 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     check("Quality is reps, by kind, and says where they come from", (await text(page, "#pg-fitness")).includes("Threshold reps got") && await page.evaluate(() => document.activeElement.dataset.key) === "quality", await text(page, "#pg-fitness"));
     await page.click('#pg-fitness [data-pg="more"]');
     check("open, it says which sessions are there", (await text(page, "#pg-more-fitness")).includes("Your latest sessions are here, and older ones you have opened"));
+    check("Quality says its dots can be tapped", (await text(page, "#pg-quality-read")) === "Tap a dot to see that session");
+    const tapOn = async (name, at) => { const c = page.locator(`#pg-fitness .pg-chart[data-chart="${name}"]`), b = await c.boundingBox(); await c.click({ position: { x: at(b.width), y: 60 } }); };
+    await tapOn("quality", (w) => w - 4);
+    check("a tapped dot says its day, pace and heart rate", /^\d+ Dec · \d:\d\d \/km at \d+ bpm$/.test(await text(page, "#pg-quality-read")) && await page.locator("#pg-fitness .pg-picked-dot").count() === 1, await text(page, "#pg-quality-read"));
+    if (SHOTS) await page.locator("#pg-fitness").screenshot({ path: path.join(SHOTS, "quality-tapped.png") });
+    await tapOn("quality", (w) => w - 4);
+    check("and tapped again clears it", (await text(page, "#pg-quality-read")).startsWith("Tap a dot"));
     await page.click('#pg-fitness [data-key="long"]');
+    const longWords = () => page.locator('#pg-fitness .pg-chart[data-chart="long"] text').allTextContents();
+    check("Long runs names both axes", (await longWords()).includes("Longest run each week, km") && (await longWords()).includes("Week of your plan"), await longWords());
+    await tapOn("long", (w) => 24 + (w - 24) * 1.5 / 12);
+    check("a tapped long run bar says its week and km, run of planned", /^Week 2, 30 Nov · 13\.9 km run of 13 planned$/.test(await text(page, "#pg-long-read")) && await page.textContent("#pg-fitness .pg-picked") === "13.9", await text(page, "#pg-long-read"));
+    await tapOn("long", (w) => w - 4);
+    check("the race week is a bar of its own, not a gap", /^Week 12, 8 Feb · Half marathon, 21\.1 km$/.test(await text(page, "#pg-long-read")) && await page.locator("#pg-fitness .pg-plan.race").count() === 1, await text(page, "#pg-long-read"));
+    if (SHOTS) await page.locator("#pg-fitness").screenshot({ path: path.join(SHOTS, "long-tapped.png") });
     check("Long runs: the plan's weeks, and the drift on steady ones", /Long runs are on plan: 14 km so far/.test(await text(page, "#pg-fitness")) && (await text(page, "#pg-drift")).startsWith("Cardiac drift: +4 bpm"), await text(page, "#pg-fitness"));
     // Clicked through the locator, which brings the chart into view first: the Fitness card below it was just in use.
     const bars = page.locator('.pg-chart[data-chart="volume"]');
@@ -122,7 +190,7 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     const longest = await text(page, "#pg-tile-longest");
     const href = await page.getAttribute("#pg-tile-longest", "href");
     check("the longest run says its time and pace, and how far the plan builds", /\d+:\d\d(:\d\d)? · \d:\d\d\s\/km/.test(longest)
-      && longest.includes(`Plan builds to ${FULL.plan.longRun.km} km in week ${FULL.plan.longRun.week}`) && await page.locator("#pg-tile-longest .pg-goal").count() === 1, longest);
+      && longest.includes(`Plan builds to ${FULL.plan.longRun.km} km in week ${FULL.plan.longRun.week}`) && await page.locator("#pg-tile-longest .pg-reach").count() === 1, longest);
     check("and opens its run, which goes back to Progress", /^#\/run\/\d+\?from=progress$/.test(href || ""), href);
     await page.click("#pg-tile-longest");
     await page.waitForFunction(() => location.hash.startsWith("#/run/"));
@@ -300,6 +368,26 @@ const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth 
     await member.page.waitForSelector('[data-row="crew"]');
     check("a member keeps their row", (await text(member.page, '[data-row="crew"]')).includes("Crew: Sunday crew") && (await text(member.page, '[data-row="crew"]')).includes("4 people"));
     await member.ctx.close();
+  }
+
+  {
+    // Jan 1, on a Pixel: Progress drawn edge to edge under a lit Coach tab. Its answer came after Coach was tapped.
+    let answer;
+    const held = new Promise((ok) => { answer = ok; });
+    const { ctx, page, errors } = await open(browser, "#/progress", { chat: true, api: {
+      progress: async () => { await held; return FULL; }, chat: { messages: [], starters: ["Review my week"] } } });
+    await page.waitForSelector("#screen .skeleton");
+    await page.click("#tabs a[href='#/chat']");
+    await page.waitForSelector("#chat-input");
+    answer();
+    await page.waitForTimeout(600);
+    check("Coach tapped while Progress loads: Progress's late answer isn't drawn over it", await page.locator("#chat-input").count() === 1
+      && (await text(page, "#screen h1")) === "Coach" && (await text(page, '#tabs a[aria-current="page"]')) === "Coach" && !errors.length, await text(page, "#screen"));
+    await page.click("#tabs a[href='#/progress']");
+    await page.waitForFunction(() => document.querySelector("#screen h1")?.innerText === "Progress");
+    const left = await page.evaluate(() => document.querySelector("#screen h1").getBoundingClientRect().left);   // in one step: a redraw may replace it
+    check("and back on Progress it's there, with its margins", left >= 16, String(left));
+    await ctx.close();
   }
 
   await browser.close();

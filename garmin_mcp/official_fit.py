@@ -197,7 +197,7 @@ _FIELDS = {
     "normalized_power": ("normPower", 1.0),
     "training_stress_score": ("trainingStressScore", 1.0),
     "intensity_factor": ("intensityFactor", 1.0),
-    "total_work": ("totalWork", 1.0),
+    "total_work": ("totalWork", 1 / 4184),  # joules in the file, kilocalories in Garmin Connect's answer
 }
 
 

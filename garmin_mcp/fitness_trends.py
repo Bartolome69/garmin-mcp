@@ -32,6 +32,7 @@ STEADY = {
     "threshold_hr": 2,
     "score": 0.02,  # 2% of the score
     "ftp": 0.02,
+    "economy": 0.01,  # 1%, about 2 ml/kg/km
 }
 
 
@@ -212,6 +213,7 @@ def shape(
     hill: Any = None,
     ftp: Any = None,
     weight: Any = None,
+    economy: Any = None,
     start: str,
     end: str,
     warnings: Iterable[str] = (),
@@ -258,6 +260,9 @@ def shape(
                                   STEADY["score"], higher_is_better=True, relative=True),
         "hill_score": _trend(series(hill, ("overallScore", "value")), score,
                              STEADY["score"], higher_is_better=True, relative=True),
+        # Oxygen used per km: coming down is the improvement.
+        "running_economy_ml_per_kg_per_km": _trend(series(economy, ("score",)), score, STEADY["economy"],
+                                                   higher_is_better=False, relative=True),
         "cycling_ftp_watts": _trend(series(ftp, ("functionalThresholdPower", "value")), score,
                                     STEADY["ftp"], higher_is_better=True, relative=True),
         "weight": weight_trend(weight, quarterly),
@@ -269,7 +274,7 @@ def shape(
              "of the month), with the change from the first month to now. ") +
             "'steady' means the change is within the week-to-week wobble of the "
             "estimate. Race times and threshold pace improve by getting "
-            "shorter. Markers only move when Garmin has qualifying runs or "
+            "shorter, and running economy by coming down. Markers only move when Garmin has qualifying runs or "
             "rides to recompute them from, so a flat line can mean few "
             "recordings rather than no change. Weight is the average of the "
             f"{'quarter' if quarterly else 'month'}'s weigh-ins logged in Garmin Connect, with body fat and "

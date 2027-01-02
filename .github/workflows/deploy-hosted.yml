@@ -101,6 +101,10 @@ jobs:
       - name: Event loop under a locked database
         run: python tests/loop_block_test.py
 
+      # Jan 1: the busiest events go as hourly counts, inside PostHog's free million a month.
+      - name: Event budget
+        run: python tests/event_budget_test.py
+
       # Tool calls as traces for PostHog's AI observability: what is sent,
       # what never is, and which calls are chosen.
       - name: Tracing
@@ -137,6 +141,7 @@ jobs:
       - name: Plan checks and app helpers
         run: |
           python tests/easy_check_test.py
+          python tests/units_test.py
           python tests/run_view_test.py
           python tests/signup_guard_test.py
           python tests/push_test.py
@@ -272,6 +277,7 @@ jobs:
       - name: Run analysis
         run: |
           python tests/race_result_test.py
+          python tests/ride_view_test.py
           python tests/run_detail_test.py
           python tests/run_take_test.py
           python scripts/run_detail_fixtures.py --check
@@ -334,6 +340,7 @@ jobs:
           node tests/app_run_extra_test.js
           node tests/app_run_strides_test.js
           node tests/app_run_detail_test.js
+          node tests/app_ride_test.js
           node tests/app_race_test.js
           node tests/app_getplan_test.js
           node tests/app_match_test.js

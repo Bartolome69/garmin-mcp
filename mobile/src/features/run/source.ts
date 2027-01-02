@@ -8,7 +8,7 @@ import type { RunResponse } from './model';
 /**
  * A recorded run, read back by the server's one run analysis (garmin_mcp/run_detail.py, the same
  * the web app draws): GET /app/api/v1/runs/{Garmin activity id}?detail=1 returns {id, detail}, with
- * &strength=1 (this app can draw a strength session) and
+ * &strength=1 and &ride=1 (this app can draw a strength session and a ride) and
  * &coach=1 when the Coach switch is on (the run's question for Ask the coach comes only then). A
  * server that doesn't know ?detail=1 yet ignores it and sends the older shape, which the screen
  * says plainly. With sample data the run is one of the five fixtures the server's analysis wrote
@@ -24,7 +24,7 @@ export function fixtureRun(id: string, today = localToday()): RunResponse | null
 
 export function runSource(id: string, coach = false): () => Promise<RunResponse> {
   return async () => {
-    if (!sampleData()) return getJson<RunResponse>(`/app/api/v1/runs/${encodeURIComponent(id)}?detail=1&strength=1${coach ? '&coach=1' : ''}`);
+    if (!sampleData()) return getJson<RunResponse>(`/app/api/v1/runs/${encodeURIComponent(id)}?detail=1&strength=1&ride=1${coach ? '&coach=1' : ''}`);
     const res = fixtureRun(id);
     if (!res) throw new ApiError('That run isn’t in the sample.', 404, false);
     return res;
@@ -39,7 +39,9 @@ export type ActivityListItem = Omit<RunListItem, 'totalKm' | 'duration'> & {
   totalKm: number | null; duration: string | null;
   /** A swim's own distance, in its pool's unit: "1,500 m". */
   distance?: string;
-  /** false: no run screen for it. Absent on a run. A strength session has its own, whatever this says (apps before it had none). */
+  /** "ride", "swim", "walk" and the rest; absent on a run. */
+  sport?: string;
+  /** false: no run screen for it. Absent on a run. A strength session and a ride have one, whatever this says (apps before it had none). */
   opens?: boolean;
 };
 

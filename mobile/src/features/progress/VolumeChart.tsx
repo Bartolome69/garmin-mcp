@@ -13,6 +13,7 @@ import { useUnits } from '../../ui/useUnits';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AxisText, Bar, ChartFrame, chartTop, Gridlines, gridSteps } from '../../ui/chart';
 import { Text } from '../../ui/Text';
+import { Readout } from './Readout';
 import { km1, volumeKey, volumeSpoken, volumeTicks, volumeWeekText, weekStartLabel, type VolumeVM } from './model';
 
 const H = 164;
@@ -41,12 +42,7 @@ export function VolumeChart({ v }: { v: VolumeVM }) {
   };
   return (
     <View style={{ gap: 8 }}>
-      {/* One line, always there, so the chart never jumps when a week is picked. Hidden from a screen reader: the
-          chart's own label already says every week's figures. */}
-      <Text testID="volume-readout" variant={sel ? 't15' : 't12'} tone={sel ? 'text' : 'muted'} numeric
-        importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ minHeight: 22 }}>
-        {sel ? volumeWeekText(sel) : 'Tap a bar to see that week'}
-      </Text>
+      <Readout testID="volume-readout" picked={sel ? volumeWeekText(sel) : null} hint="Tap a bar to see that week" />
       <ChartFrame testID="volume-chart" label={volumeSpoken(v)} height={H}
         overlay={(w) => {
           // One target over the whole plot: a tap anywhere in a week's column picks that week, so a thin bar is as

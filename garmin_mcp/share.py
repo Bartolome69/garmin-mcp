@@ -376,54 +376,64 @@ def run_caption(details: dict[str, Any], planned: dict[str, Any] | None = None, 
     return caption(run_payload(details, planned, miles) or {})
 
 
-_NUM = r"\d+(?:\.\d+)?"
-_KM_TEXT = re.compile(rf"(?<![\w/])({_NUM}) km(?![\w/])")
-_PACE_TEXT = re.compile(r"\b(\d{1,2}):(\d{2}) ?/km\b")
-# A pace window carries its unit once, on the second: "4:05\u20134:15 /km" (a step's target).
-_PACE_RANGE_TEXT = re.compile(r"\b(\d{1,2}):(\d{2})([\u2013-])(\d{1,2}):(\d{2}) ?/km\b")
-_PACE_PER_TEXT = re.compile(r"\b(\d{1,2}):(\d{2}) per km\b")  # "around 5:04 per km", said in words
-_SECS_TEXT = re.compile(rf"(?<![\w/])({_NUM}) s/km\b")
-# Figures that carry their unit once, on the second: "49 of 66 km", "20\u201332 km", "on course for 69".
-_OF_TEXT = re.compile(rf"(?<![\w/])({_NUM}) of ({_NUM}) km(?![\w/])")
-_RANGE_TEXT = re.compile(rf"(?<![\w/])({_NUM})([\u2013-])({_NUM}) km(?![\w/])")
-# "500 to 800 km" carries the unit once, on the second figure. Replacing only
-# "800 km" left the first number in kilometres ("500 to 497 mi").
-_TO_TEXT = re.compile(rf"(?<![\w/])({_NUM}) to ({_NUM}) km(?![\w/])")
-_COURSE_TEXT = re.compile(rf"(on course for )({_NUM})(?![\d.]| ?(?:km|mi)\b)")
+# The same patterns as the app's own milesText (mobile/src/domain/units.ts); tests/units_test.py holds the two together.
+_NUM = r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
+_START = r"(?<![\w/])(?<!\d[.,:])"  # not inside a word, a decimal or a clock
+_KM = r"(km|kilometres?)(/week\b)?(?![\w/])"
+# The unit is often said once, after the last figure: "49 of 66 km", "20 to 32 km", "14, 16 and 18 km". Every figure
+# it covers is converted, or "500 to 800 km" would read "500 to 497 mi". A bare "and" isn't enough ("week 3 and 5 km").
+_KM_TEXT = re.compile(
+    rf"{_START}({_NUM}(?:(?:, {_NUM})+,? (?:and|or) {_NUM}|(?: to | or | of |[\u2013-]){_NUM})?) {_KM}")
+_KM_BETWEEN = re.compile(rf"\b(between {_NUM} and {_NUM}) {_KM}")
+_S_PER_KM = r"( ?(?:s|secs?|seconds))(/km| per km)\b"
+_SECS_TEXT = re.compile(rf"{_START}({_NUM}(?:(?: to | or |[\u2013-]){_NUM})?){_S_PER_KM}")
+_SECS_LIST = re.compile(rf"\b((?:by|between) {_NUM}(?:, {_NUM})* and {_NUM}){_S_PER_KM}")  # "by 3, 5 and 8 s/km"
+_CLOCK = r"\d{1,2}:\d{2}"
+_PACE_TEXT = re.compile(rf"(?<![\w:])((?:between {_CLOCK} and |{_CLOCK}(?: to | or |[\u2013-]))?{_CLOCK}) ?(/km|per km)\b")
+_COURSE_TEXT = re.compile(rf"(on course for )({_NUM})(?![\d.,]*\d| ?(?:km|mi)\b| (?:of|to|or) \d|[\u2013-]\d)")
 
 
 def _mi(value: str) -> str:
-    return f"{float(value) / KM_PER_MI:.1f}".rstrip("0").rstrip(".")
+    miles = float(value.replace(",", "")) / KM_PER_MI
+    return (f"{miles:,.1f}" if "," in value else f"{miles:.1f}").removesuffix(".0")
 
 
 def miles_text(text: Any) -> Any:
-    """A sentence written in km, in miles (Nov 30): "6.9 km easy" is "4.3 mi easy", "7:08 /km" is "11:26 /mi".
+    """A sentence written in km, in miles (Nov 30): "6.9 km easy" is "4.3 mi easy", "7:08 /km" is "11:29 /mi".
 
-    For the run card's written lines (title, planned line, verdict), which are
+    For the lines Daash writes (the run card's title and verdict, Coach's block), which are
     built from km figures in several places. Anything that isn't a string, and
     km/h, are left alone.
     """
-    if not isinstance(text, str):
+    if not isinstance(text, str) or not ("km" in text or "kilomet" in text):
         return text
 
-    def clock(minutes: str, seconds: str) -> str:
+    def clock(m: re.Match) -> str:
+        minutes, seconds = m.group(0).split(":")
         secs = round((int(minutes) * 60 + int(seconds)) * KM_PER_MI)
         return f"{secs // 60}:{secs % 60:02d}"
 
-    def pace(m: re.Match) -> str:
-        return f"{clock(m.group(1), m.group(2))} /mi"
+    def km(m: re.Match) -> str:
+        figures = re.sub(_NUM, lambda n: _mi(n.group(0)), m.group(1))
+        return f"{figures} {'mi' if m.group(2) == 'km' else 'miles'}{m.group(3) or ''}"
 
-    if "km" in text:  # a figure with no unit of its own is only a km figure beside one that has
-        text = _COURSE_TEXT.sub(lambda m: m.group(1) + _mi(m.group(2)), text)
-    text = _OF_TEXT.sub(lambda m: f"{_mi(m.group(1))} of {_mi(m.group(2))} mi", text)
-    text = _RANGE_TEXT.sub(lambda m: f"{_mi(m.group(1))}{m.group(2)}{_mi(m.group(3))} mi", text)
-    text = _TO_TEXT.sub(lambda m: f"{_mi(m.group(1))} to {_mi(m.group(2))} mi", text)
-    text = _KM_TEXT.sub(lambda m: f"{_mi(m.group(1))} mi", text)
-    text = _SECS_TEXT.sub(lambda m: f"{round(float(m.group(1)) * KM_PER_MI)} s/mi", text)
-    text = _PACE_RANGE_TEXT.sub(
-        lambda m: f"{clock(m.group(1), m.group(2))}{m.group(3)}{clock(m.group(4), m.group(5))} /mi", text)
-    text = _PACE_PER_TEXT.sub(lambda m: f"{clock(m.group(1), m.group(2))} per mile", text)
-    return _PACE_TEXT.sub(pace, text)
+    def secs(m: re.Match) -> str:
+        figures = re.sub(_NUM, lambda n: str(round(float(n.group(0).replace(",", "")) * KM_PER_MI)), m.group(1))
+        return f"{figures}{m.group(2)}{'/mi' if m.group(3) == '/km' else ' per mile'}"
+
+    def pace(m: re.Match) -> str:
+        return f"{re.sub(_CLOCK, clock, m.group(1))} {'/mi' if m.group(2) == '/km' else 'per mile'}"
+
+    tied = "\u00a0" in text  # a space that keeps a figure and its unit on one line
+    if tied:
+        text = text.replace("\u00a0", " ")
+    text = _COURSE_TEXT.sub(lambda m: m.group(1) + _mi(m.group(2)), text)
+    text = _KM_TEXT.sub(km, _KM_BETWEEN.sub(km, text))
+    text = _SECS_TEXT.sub(secs, _SECS_LIST.sub(secs, text))
+    text = _PACE_TEXT.sub(pace, text)
+    if tied:
+        text = re.sub(r"\bof (?=\d)", "of\u00a0", re.sub(r" (?=(?:mi|miles|km|kilometres)\b)", "\u00a0", text))
+    return text
 
 
 # Keys whose strings are somebody's own words, not Daash's: session and workout names

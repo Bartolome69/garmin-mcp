@@ -3100,3 +3100,11 @@ Bart, looking at Today after a run: "Should the insights be attached to the run 
   `take` shows no take.
 - **No take rather than a filler one.** Every number is one the analysis holds, no cause is given, nothing medical.
 - Runs only. After a ride, a swim or another session the button says so ("Ask the coach about this ride").
+
+## A ride opens (Jan 1)
+
+- A ride in the activity list, or beside a day's plan, opens the run screen with its own cards
+  (`mobile/src/features/run/RideCards.tsx`): power and heart rate over time and time in zones indoors, watts for each lap
+  of a structured ride, speed every 5 km outdoors. What is drawn is the server's choice (APP.md, "A ride's screen").
+- The app asks with `&ride=1`. An app from before this is still told only runs open.
+- No "How did that feel?" after a ride, as on the web app.

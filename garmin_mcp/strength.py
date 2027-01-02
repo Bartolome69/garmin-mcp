@@ -37,7 +37,7 @@ def _kg(weight: Any) -> float | None:
     if value <= 0:
         return None
     kg = value / 1000 if value > 500 else value
-    return round(kg * 2) / 2
+    return round(kg, 2)  # as lifted: 25 lb is 11.34 kg, not 11.5
 
 
 def sets(payload: Any) -> dict[str, Any] | None:

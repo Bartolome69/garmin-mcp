@@ -401,7 +401,7 @@ def flow_checks() -> None:
           and run.get("splits_count") == 3 and splits[0].get("label") == "Warmup"
           and splits[1] == {"split": 2, "intensity": "interval", "distance_km": 1.0, "duration": "4:10",
                             "avg_hr": 165, "max_hr": 172, "elevation_gain_m": 35, "pace_per_km": "4:10",
-                            "avg_cadence_spm": 90}
+                            "avg_cadence_spm": 181}
           and splits[2]["intensity"] == "recovery"
           and STAND_IN.calls == [("GET", "/api/v1/activity/i1002")] and "intervals=true" in STAND_IN.last_query,
           json.dumps(run)[:500])

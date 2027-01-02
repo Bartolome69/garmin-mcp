@@ -52,7 +52,7 @@ from .formatting import (
     rounded,
 )
 from . import analytics, calibrated, conditions, crews, easy_check, strength, cycling, official, official_data, official_fit, fitness_trends, gear, heart, hooks, metrics, wellness, zones, plan, plan_checks, preview, progress, recovery, share, store, stream, swimming, terrain, tracing, training_plan
-from . import garmin_cache
+from . import garmin_cache, running_economy
 from . import plan_builder
 from . import matching, plan_history, purpose_count
 from . import clock, coach_memory, day_ranges, injury_workouts, niggle_tools, niggles, support, tools_v2, units
@@ -1517,7 +1517,7 @@ def _app_tool(view: str, note: str = VIEW_NOTE):
 MILES_NOTE = (
     "The user's Garmin is set to miles: the card shows miles and paces per mile, so say "
     "distances and paces in miles too. A workout's steps (each step's distance and pace) "
-    "are already in miles. Other numbers here are in km; a pace given to a workout may "
+    "are already in miles. Other numbers here are metric (km, metres, cm); a pace given to a workout may "
     "be per mile, as \"8:00/mi\"."
 )
 
@@ -2175,12 +2175,6 @@ def tool_errors(fn):
                     result["credit"] = await _credit(fn.__name__, result)
                 except Exception:  # noqa: BLE001 - the answer goes out with "Garmin" alone
                     result["credit"] = share.attribution(None)
-            if fn.__name__ in APP_CARD_TOOLS and isinstance(result, dict) and "error" not in result:
-                # The card button's wording is an experiment (Nov 15): asked of
-                # PostHog off the event loop, once an hour per person, so the
-                # hook that adds the link reads it from memory.
-                with contextlib.suppress(Exception):
-                    await anyio.to_thread.run_sync(analytics.flag_variant, APP_BUTTON_FLAG, card_subject())
             took = time.monotonic() - started
             if took < settle:
                 await anyio.sleep(settle - took)
@@ -2663,6 +2657,26 @@ def _speed_loss(data: Mapping[str, Any], *keys: str) -> float | None:
     return rounded(value, 1) if good else None
 
 
+# Readings run from about 2 to 15 cm/s, which is 0.02 to 0.15 m/s: anything under this is m/s.
+SPEED_LOSS_M_PER_S = 0.5
+
+
+def _speed_loss_cm(data: Mapping[str, Any]) -> float | None:
+    """Step speed loss in cm/s. Garmin Connect gives a run's average in cm/s and its laps' in m/s
+    (Jan 1, the first HRM 600 run: laps of 0.1 under an average of 5.5). The name is no guide, so the
+    unit is the one that agrees with the percentage of the speed, or the size alone without those."""
+    keys = (official_fit.SPEED_LOSS, "avgStepSpeedLoss", "stepSpeedLoss")
+    value, pct = first_present(data, *keys), first_present(
+        data, official_fit.SPEED_LOSS_PCT, "avgStepSpeedLossPercent", "stepSpeedLossPercent")
+    if _speed_loss(data, *keys) is None:
+        return None
+    metres, secs = data.get("distance"), first_present(data, "movingDuration", "duration", "elapsedDuration")
+    numbers = all(isinstance(x, (int, float)) and not isinstance(x, bool) and x > 0 for x in (pct, metres, secs))
+    # The percentage of the speed, in cm/s; a tenth of it is halfway between the two units.
+    limit = pct / 100 * (metres / secs) * 100 / 10 if numbers else SPEED_LOSS_M_PER_S
+    return rounded(value * 100 if value < limit else value, 1)
+
+
 def _running_dynamics(data: Mapping[str, Any]) -> dict[str, Any]:
     """Strap and watch dynamics, if the device recorded them.
 
@@ -2693,7 +2707,7 @@ def _running_dynamics(data: Mapping[str, Any]) -> dict[str, Any]:
             ),
             # From the FIT file on Garmin's official API (official_fit.py), else from the answer
             # Garmin Connect already gives a password account (Bart's choice, Dec 31): no extra call.
-            "step_speed_loss_cm_per_s": _speed_loss(data, official_fit.SPEED_LOSS, "avgStepSpeedLoss", "stepSpeedLoss"),
+            "step_speed_loss_cm_per_s": _speed_loss_cm(data),
             "step_speed_loss_pct": _speed_loss(data, official_fit.SPEED_LOSS_PCT, "avgStepSpeedLossPercent", "stepSpeedLossPercent"),
         }
     )
@@ -3984,19 +3998,7 @@ async def get_session(date: str = "today") -> dict[str, Any]:
     link = None if card.get("rest") else app_link("plan", "card", week=monday_of(day), focus=day, tool="get_session")
     if link:
         card["app_url"] = link
-        button = app_button()
-        card["app_label"], card["app_variant"] = button["label"], button["variant"]
     return card
-
-
-# The card button's wording, a PostHog experiment (Nov 15): "Open in Daash app"
-# against two that say what the app is for. On the week card "this run" has
-# nothing to point at, so its second variant names the runs.
-APP_BUTTON_FLAG = "app-button-copy"
-APP_BUTTON_COPY = {"control": "Open in Daash app", "see_week": "See your week", "move_edit": "Move or edit this run"}
-APP_BUTTON_WEEK_COPY = {**APP_BUTTON_COPY, "move_edit": "Move or edit your runs"}
-# The tools whose cards carry the button, and so the experiment.
-APP_CARD_TOOLS = {"get_plan", "create_plan", "get_session"}
 
 
 def card_subject() -> str | None:
@@ -4005,13 +4007,6 @@ def card_subject() -> str | None:
     who = official.current()
     user = store.get_user(who) if who else None
     return (user.email_hash or who) if user else None
-
-
-def app_button(week: bool = False) -> dict[str, str]:
-    """The card button's wording and the experiment variant behind it."""
-    variant = analytics.known_variant(APP_BUTTON_FLAG, card_subject()) or "control"
-    copy = APP_BUTTON_WEEK_COPY if week else APP_BUTTON_COPY
-    return {"label": copy.get(variant, copy["control"]), "variant": variant if variant in copy else "control"}
 
 
 def app_link_on() -> bool:
@@ -6833,10 +6828,10 @@ async def get_fitness() -> dict[str, Any]:
     """Garmin's read on the user's current fitness, as markers rather than history.
 
     VO2 max and fitness age, predicted race times for 5k to marathon, lactate
-    threshold heart rate and pace, endurance score, hill score and running
-    tolerance, each with its own classification where Garmin gives one. Use it
+    threshold heart rate and pace, endurance score, hill score, running
+    economy (HRM 600 only) and running tolerance, each classified where Garmin does. Use it
     to set goals and training paces from evidence: "Garmin thinks you are a
-    1:42 half today" is a better starting point than asking. Also the heart
+    1:42 half today" beats asking. Also the heart
     rate and power zones set in Garmin, which workouts can target as "z2".
     """
     today = parse_date("today")
@@ -6851,12 +6846,14 @@ async def get_fitness() -> dict[str, Any]:
             ("running tolerance", lambda c: c.get_running_tolerance(month_ago, today)),
         ]
     )
-    (ftp_raw, profile, hr_raw, power_raw), more = await _gather(
+    economy_from = parse_date(f"-{running_economy.CURRENT_DAYS}")
+    (ftp_raw, profile, hr_raw, power_raw, economy_raw), more = await _gather(
         [
             ("cycling ftp", lambda c: c.get_cycling_ftp()),
             ("weight", lambda c: c.get_user_profile()),
             ("heart rate zones", lambda c: c.get_heart_rate_zones()),
             ("power zones", lambda c: c.get_power_zones()),
+            ("running economy", lambda c: running_economy.read(c, economy_from, today)),
         ]
     )
     ftp = cycling.shape_ftp(ftp_raw, cycling.weight_kg(profile))
@@ -6868,10 +6865,12 @@ async def get_fitness() -> dict[str, Any]:
         "power": zones.power(power_raw, "cycling"),
     })
     warnings = warnings + [w for w in more if not w.startswith(("weight", "power zones"))]
-    if all(x is None for x in (vo2, race, lactate, endurance, hill, tolerance)) and not ride and not own:
+    economy = running_economy.latest(economy_raw)
+    if all(x is None for x in (vo2, race, lactate, endurance, hill, tolerance)) and not ride and not own and not economy:
         return {"error": "Garmin returned no fitness data.", "warnings": warnings}
     return {
         **metrics.shape_fitness(vo2, race, lactate, endurance, hill, tolerance, warnings),
+        **({"running_economy": economy} if economy else {}),
         **(ride or {}),
         **({"zones": own} if own else {}),
     }
@@ -6894,9 +6893,9 @@ async def get_fitness_trends(months: int = FITNESS_TREND_MONTHS) -> dict[str, An
     """Whether the user is getting fitter: Garmin's fitness markers month by month.
 
     VO2 max, predicted 5k, 10k, half and marathon times, lactate threshold
-    pace and heart rate, endurance and hill score, and cycling FTP, each as a
-    value per month with the change from the first month to now and whether
-    that is improving, steady or declining. Alongside them, weight by month
+    pace and heart rate, endurance and hill score, running economy and cycling
+    FTP, each a value per month with the change from first to now and whether
+    it's improving, steady or declining. Alongside them, weight by month
     from the weigh-ins logged in Garmin Connect, with body fat and muscle
     where a scale records them. Use it for "am I getting fitter", "how's my
     fitness trending", "is my VO2 max going up", "has my half prediction come
@@ -6916,7 +6915,9 @@ async def get_fitness_trends(months: int = FITNESS_TREND_MONTHS) -> dict[str, An
     start_day = end_day - timedelta(days=months * 30)
     start = start_day.isoformat()
     yearly = functools.partial(_by_year, start=start_day, end=end_day)
-    (vo2, race, lactate, endurance, hill, ftp, weight), warnings = await _gather(
+    economy_reads = _by_year(running_economy.read, start=max(start_day, running_economy.FIRST_DAY), end=end_day,
+                             merge=lambda pieces: [row for piece in pieces for row in piece])
+    (vo2, race, lactate, endurance, hill, ftp, weight, economy), warnings = await _gather(
         [
             ("vo2 max", _vo2_reads(start_day, end_day)),
             ("race predictions", yearly(lambda c, lo, hi: c.get_race_predictions(lo, hi, "monthly"))),
@@ -6927,10 +6928,12 @@ async def get_fitness_trends(months: int = FITNESS_TREND_MONTHS) -> dict[str, An
             ("cycling ftp", yearly(lambda c, lo, hi: c.get_functional_threshold_power_range(
                 lo, hi, sport="CYCLING", aggregation="monthly"))),
             ("weight", yearly(lambda c, lo, hi: c.get_body_composition(lo, hi), merge=_merge_weigh_ins)),
+            ("running economy", economy_reads),
         ]
     )
     shaped = fitness_trends.shape(
         vo2=vo2, race=race, lactate=lactate, endurance=endurance, hill=hill, ftp=ftp, weight=weight,
+        economy=economy,
         start=start, end=end, warnings=warnings, quarterly=months > QUARTERLY_AFTER_MONTHS,
     )
     if not set(shaped) - {"period", "how_to_read", "warnings"}:
