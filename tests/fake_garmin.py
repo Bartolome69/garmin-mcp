@@ -539,6 +539,8 @@ class FakeGarmin:
                 "maxHR": 171,
                 "calories": 720,
                 "elevationGain": 45.2,
+                "avgStepSpeedLoss": 8.79,
+                "avgStepSpeedLossPercent": 2.99,
             },
         }
 

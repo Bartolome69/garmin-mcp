@@ -203,8 +203,10 @@ _FIELDS = {
 
 # Dec 31 (BAR-149): step speed loss, how much a runner slows as each foot lands. Garmin's FIT
 # profile doesn't list these fields (checked in SDK 21.225.0), so they are read by number, each
-# stored as 100 times its value: hundredths of a cm/s, and of a percent of running speed. The
-# session and lap averages are enough, so the second-by-second ones (record 146/147) aren't read.
+# stored as 100 times its value: hundredths of a cm/s, and of a percent of running speed.
+# Session 222/223, lap 164/165 and record 146/147 all use that same scale (ExifTool divides
+# each by 100 and prints cm/s). The session and lap averages are enough, so the
+# second-by-second ones (record 146/147) aren't read.
 # Named apart from Garmin Connect's avgStepSpeedLoss, so it's plain which route a figure came by.
 SPEED_LOSS, SPEED_LOSS_PCT = "fitStepSpeedLoss", "fitStepSpeedLossPercent"
 SPEED_LOSS_LAPS = "fitStepSpeedLossLaps"
