@@ -24,5 +24,10 @@ dbs:
         secret-access-key: ${LITESTREAM_SECRET_ACCESS_KEY}
         # A full copy each day, and every change in between kept 30 days, so
         # any moment in the last month can be restored.
+        # Copied every 10 seconds (Jan 2), not Litestream's default of every
+        # second: each copy is a small file that a restore replays one by one,
+        # and a restore had grown past the drill's 30 minutes. A clean stop still
+        # copies what's left; only losing the disk can cost up to 10 seconds.
+        sync-interval: 10s
         snapshot-interval: 24h
         retention: 720h

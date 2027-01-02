@@ -278,6 +278,8 @@ for k in secrets:
 
 text = (ROOT / "litestream.yml").read_text()
 check("litestream.yml serves its metrics on this machine only", 'addr: "127.0.0.1:9090"' in text)
+# Jan 2: every second made so many small files that a restore outgrew the weekly drill's 30 minutes.
+check("and copies every 10 seconds, not Litestream's default of every second", "sync-interval: 10s" in text)
 
 print()
 if failures:
