@@ -4,7 +4,7 @@ What has to hold:
 - with no key, PostHog down, slow, refusing us or out of allowance, every flag is its fallback, at once;
 - no request and no tool call ever asks PostHog anything: definitions come on a timer, answers are worked out here;
 - DAASH_PRO off, test, pilot and on do what they did whatever the flag says; `flag` is the flag, per person;
-- the flag never reaches a sign-in route DAASH_PRO_ROUTES leaves out, nor the password one even if it's listed;
+- the flag never reaches a sign-in route DAASH_PRO_ROUTES leaves out, nor one whose note isn't set;
 - WELCOME_HOLDOUT=flag takes its groups from the flag and nobody moves group afterwards; otherwise our own split;
 - each answer that changes what someone gets is one $feature_flag_called under the id their other events use.
 
@@ -241,9 +241,23 @@ def the_matrix(client: TestClient) -> None:
     check("DAASH_PRO_ROUTES narrows who the flag can reach", offered(left_out) == nothing)
     switch(DAASH_PRO_ROUTES="official,password")
     _, _, unlisted = person("password@example.com", None)
-    check("the password route is out of the flag even when listed", offered(unlisted) == nothing
+    check("an account whose note isn't set isn't offered Pro, even when listed", offered(unlisted) == nothing
           and [send(client, unlisted, f"m{i}").status_code for i in range(5)] == [200] * 5)
+    switch(DAASH_PRO_PRIVATE_NOTE="A note.")
+    _, _, told = person("told@example.com", None)
+    check("with the note set, the flag can choose it", offered(told) == whole)
+    define(flag("daash-pro", NOBODY))
+    check("or not", offered(told) == nothing)
+    define(flag("daash-pro", {"properties": [{"key": "friend", "value": ["true"], "operator": "is_not", "type": "person"}], "rollout_percentage": 100}))
+    _, pal, buddy = person("buddy@example.com", None)
+    check("the flag for everyone but friends: offered", offered(told) == whole)
+    friends, analytics._friends = analytics._friends, lambda: frozenset({pal})
+    check("and a friend isn't", offered(buddy) == nothing)
+    analytics._friends = friends
+    define(flag("daash-pro", EVERYONE))
     switch(DAASH_PRO_ROUTES=None)
+    check("and with the note but not listed, nothing", offered(told) == nothing)
+    switch(DAASH_PRO_PRIVATE_NOTE=None)
 
     print("\n== one person, in and out of the flag")
     _, a_person, ann = person("ann@example.com")
