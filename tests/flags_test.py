@@ -265,7 +265,7 @@ def the_matrix(client: TestClient) -> None:
     check("the native app opens on the same Free, with no offer on its screens", offered(ann, NATIVE) == (False, True, False))
     check("the web app: what the pilot offers", offered(ann) == whole)
     seen = client.get("/app/api/today", headers={**ann, **WEB}).json()["pro"]
-    check("in the shape the app reads", seen["status"] == "free" and seen["gates"] == ["confidence", "coach"]
+    check("in the shape the app reads", seen["status"] == "free" and seen["gates"] == ["confidence", "coach", "progress"]
           and seen["left"] == 3 and seen["free"] == 3, seen)
     check("none of the pilot's places taken", store.pro_pilot_size() == 0)
     check("three Coach messages, then the card", [send(client, ann, f"m{i}").status_code for i in range(4)] == [200, 200, 200, 402])

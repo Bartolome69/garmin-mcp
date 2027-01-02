@@ -3521,7 +3521,7 @@ async def api_progress(request: Request) -> Response:
     from . import progress_screen
 
     await server_mod.one_screen()
-    return progress_screen.answer(await progress_screen.payload(_today(request), _coach_on(request)))
+    return progress_screen.answer(await progress_screen.payload(_today(request), _coach_on(request), await app_mod.progress_gate(request)))
 
 
 @mcp.custom_route(V1 + "plan/week", methods=["GET"])

@@ -533,7 +533,11 @@ async def _plan_part(today: date, coach: bool) -> tuple[Any, dict[str, Any], dic
     return plan, _fill_weeks(view, before), before
 
 
-async def payload(today: date, coach: bool = False) -> dict[str, Any]:
+async def payload(today: date, coach: bool = False, pro: str | None = None) -> dict[str, Any]:
+    """Everything Progress draws. pro: "open" or "locked" for someone Daash Pro reaches, who gets `deeper` too
+    (progress_deeper.py); None for anyone else, whose answer is as it was."""
+    from . import progress_deeper
+
     # Far enough back for the month before last month's; the weeks are the same saved pieces every screen reads.
     since = min(today - timedelta(weeks=WEEKS), _month_before(_month_before(today.replace(day=1))))
     planned, activities = await asyncio.gather(_plan_part(today, coach), _activities(since, today), return_exceptions=True)
@@ -566,6 +570,13 @@ async def payload(today: date, coach: bool = False) -> dict[str, Any]:
     }
     # Suunto and Polar have no calendar Daash can read: no plan there is how it is, not a failed read.
     no_calendar = server_mod._on_suunto() or server_mod._on_polar()
+    if pro:
+        try:
+            body["deeper"], reading = await progress_deeper.payload(None if isinstance(activities, BaseException) else runs, plan, since, today, pro)
+            if reading:
+                extras["reading"] = (extras.get("reading") or 0) + 1    # older runs are coming: the apps ask again
+        except Exception as exc:  # noqa: BLE001 - what Pro adds never takes the screen with it
+            log.warning("progress: the deeper view was left out (%s)", type(exc).__name__, exc_info=True)
     missing = [name for name, part in (("plan", None if no_calendar else planned), ("runs", activities)) if isinstance(part, BaseException)]
     if missing:
         body["missing"] = missing
