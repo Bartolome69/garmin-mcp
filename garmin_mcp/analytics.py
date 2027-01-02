@@ -230,20 +230,21 @@ def _identify(who: str, visitor: str | None = None, email: str | None = None) ->
 
 
 def capture(event: str, subject: str | None = None, properties: dict[str, Any] | None = None,
-            *, visitor: str | None = None, email: str | None = None) -> None:
+            *, visitor: str | None = None, email: str | None = None, then: dict[str, Any] | None = None) -> None:
     """Record one event. Returns at once; the request goes out on its own thread.
 
     `visitor` is the website visitor's PostHog id, where this browser came
     from daash.run, and `email` the account email of someone who has just
     connected: both go on the person with one $identify, sent first in the
     same thread so it lands before the event. Neither is ever put on the event.
+    `then` is a payload of its own to send after it.
     """
     if not KEY:
         return
     who = distinct_id(subject)
     payload = _payload(event, subject, who, properties)
     link = _identify(who, visitor_id(visitor), email) if subject else None
-    threading.Thread(target=_post_all, args=([link, payload] if link else [payload],), daemon=True).start()
+    threading.Thread(target=_post_all, args=([p for p in (link, payload, then) if p],), daemon=True).start()
 
 
 def capture_as(event: str, who: str | None, properties: dict[str, Any] | None = None) -> None:
@@ -409,6 +410,35 @@ def _post_all(payloads: list[dict[str, Any]]) -> None:
         _post(payload)
 
 
+# Where PostHog placed the person from an address, kept on the profile beside the email.
+_PLACE = ("city_name", "city_confidence", "subdivision_1_code", "subdivision_1_name", "subdivision_2_code", "subdivision_2_name",
+          "country_code", "country_name", "continent_code", "continent_name", "postal_code", "latitude", "longitude",
+          "accuracy_radius", "time_zone")
+WHO_THEY_ARE = ("email", *(f"${start}geoip_{key}" for start in ("", "initial_") for key in _PLACE))
+
+
+def _forget_profile(who: str) -> dict[str, Any]:
+    """The event that takes a deleted account's email and place off its PostHog profile (Jan 2).
+
+    The profile itself stays, under an id that says nothing, so past counts don't move. What it doesn't reach:
+    events PostHog already holds, where the $identify that set the email keeps it until the person's events are deleted there.
+    """
+    for key in [k for k in list(_LINKED) if k[0] == who]:
+        _LINKED.pop(key, None)  # so connecting again, even today, puts the email back
+    return {
+        "api_key": KEY,
+        "event": "$delete_person_property",
+        "distinct_id": who,
+        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "properties": {
+            "$unset": list(WHO_THEY_ARE),
+            "$geoip_disable": True,  # or this very event would put a place back
+            "$process_person_profile": True,
+            "$lib": "garmin-mcp-hosted",
+        },
+    }
+
+
 def disconnected(person: str | None, via: str, login_route: str, what: str,
                  connected_at: int | None = None, provider: str = "garmin") -> None:
     """connector_disconnected (Nov 13): a link to someone's Garmin ended, however it ended.
@@ -418,12 +448,14 @@ def disconnected(person: str | None, via: str, login_route: str, what: str,
     (the whole account went) or official_link (only Garmin's official link;
     a Garmin Connect sign-in may still stand behind the account). account_provider:
     where the account's runs came from (Dec 20: garmin, intervals, suunto, polar).
+
+    With everything gone, the email goes from their PostHog profile too, after the event is in.
     """
     days = round((time.time() - connected_at) / 86400, 1) if connected_at else None
     capture("connector_disconnected", person, {
         "via": via, "login_route": login_route, "what": what, "account_provider": provider,
         **({"days_connected": days} if days is not None else {}),
-    })
+    }, then=_forget_profile(distinct_id(person)) if KEY and person and what == "everything" else None)
 
 
 def _post(payload: dict[str, Any]) -> None:
