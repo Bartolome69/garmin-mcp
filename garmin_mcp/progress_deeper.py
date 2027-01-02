@@ -48,10 +48,10 @@ from .gate import BEHIND, REQUEST, gate
 log = logging.getLogger("garmin-mcp.progress")
 
 VERSION = 1                     # of the kept runs and the made sections: a new one starts both again
-TITLES = {"trends": "Long-range trends", "estimate": "Goal estimate trend", "records": "Personal records",
+TITLES = {"trends": "Long-range trends", "fitness": "Fitness", "estimate": "Goal estimate trend", "records": "Personal records",
           "recaps": "Monthly recap", "balance": "Training balance"}
 CARD = {"title": "See your full progress with Daash Pro",
-        "text": "Long-range trends, your goal estimate week by week, personal records, monthly recaps and training balance. "
+        "text": "Long-range trends, fitness, your goal estimate week by week, personal records, monthly recaps and training balance. "
                 "Everything above stays free."}
 
 # -- reading older runs
@@ -238,11 +238,28 @@ def records(rows: Sequence[Mapping[str, Any]], today: date) -> dict[str, Any] | 
 def _records_headline(found: Mapping[str, Any], today: date) -> str:
     new = [r for r in found["rows"] if r["isNew"]]
     top = max(new or found["rows"], key=lambda r: (r["date"], r["seconds"]))
-    day, first = _short(date.fromisoformat(top["date"]), today), date.fromisoformat(found["since"])
+    said, time_, day, first = SAID[top["key"]], top["value"], _short(date.fromisoformat(top["date"]), today), date.fromisoformat(found["since"])
     # Free reads back half a year: a quicker one may lie before that, so it says from when.
     if -60 <= (first - (today - timedelta(days=FREE_DAYS))).days <= 14:
-        return f"Your fastest {SAID[top['key']]} since {_month_said(first, today)} was on {day}"
-    return f"New {SAID[top['key']]} record on {day}" if new else f"Your fastest {SAID[top['key']]} was on {day}"
+        return f"{'New best' if new else 'Best'} {said} since {_month_said(first, today)}: {time_} on {day}"
+    return f"{'New' if new else 'Your'} {said} best of {time_} on {day}"
+
+
+def fitness_line(fitness: Mapping[str, Any] | None, today: date) -> str | None:
+    """Free's line in place of the Fitness card: their last reps, else easy pace now, else the longest of their long runs."""
+    f = fitness or {}
+    if kinds := (f.get("quality") or {}).get("kinds"):
+        kind = max(kinds, key=lambda k: k["points"][-1]["date"])
+        last = kind["points"][-1]
+        name = {"threshold": "threshold", "intervals": "longer", "short": "short"}[kind["key"]]
+        return f"Your last {name} reps averaged {analysis.clock(last['paceSeconds'])} /km, on {_short(date.fromisoformat(last['date']), today)}"
+    if easy := f.get("easy"):
+        return f"Your easy pace at {easy['hr']} bpm is now {analysis.clock(easy['points'][-1]['paceSeconds'])} /km"
+    ran = [w for w in (f.get("long") or {}).get("weeks") or [] if w.get("km")]
+    if not ran:
+        return None
+    top = max(ran, key=lambda w: w["km"])
+    return f"Your longest run was {top['km']:g} km, in the week of {_short(date.fromisoformat(top['start']), today)}"
 
 
 def _time_said(seconds: float) -> str:
@@ -555,7 +572,8 @@ def view(found: Mapping[str, Any], goal: Mapping[str, Any] | None, state: str, h
                                         **({"card": CARD} if keys else {}), **({"hint": hint} if hint else {})})
 
 
-async def payload(activities: Sequence[Mapping[str, Any]] | None, plan: Any, since: date, today: date, state: str) -> tuple[dict[str, Any], bool]:
+async def payload(activities: Sequence[Mapping[str, Any]] | None, plan: Any, since: date, today: date, state: str,
+                  fitness: Mapping[str, Any] | None = None) -> tuple[dict[str, Any], bool]:
     """`deeper`, and whether older runs are being read, which makes the apps ask again shortly."""
     from . import confidence_history
 
@@ -575,4 +593,8 @@ async def payload(activities: Sequence[Mapping[str, Any]] | None, plan: Any, sin
         href = await asyncio.to_thread(server_mod._history_link)
         if first or href:
             hint = {"text": "Your trends fill in as you run.", "link": {"label": "Import older runs with a Garmin CSV", "href": href} if href else None}
-    return view(found["sections"], about, state, hint, today), reading or filling
+    sections = dict(found["sections"])
+    line = screen._section("fitness line", lambda: fitness_line(fitness, today)) if state != "open" else None
+    if line:        # open, the Fitness card is where it always was
+        sections["fitness"] = {"headline": line}
+    return view(sections, about, state, hint, today), reading or filling

@@ -92,7 +92,7 @@ STAYS = "Your chat stays here, and Daash in ChatGPT and Claude stays free."
 # What Pro opens, and every place in the app its offer can be opened from (analytics' `feature`).
 GATES = ("confidence", "coach", "progress")
 # Progress's locked sections (progress_deeper.TITLES), and the one card below them.
-PROGRESS = tuple(f"progress_{s}" for s in ("trends", "estimate", "records", "recaps", "balance", "all"))
+PROGRESS = tuple(f"progress_{s}" for s in ("trends", "fitness", "estimate", "records", "recaps", "balance", "all"))
 FEATURES = ("confidence", "coach", "today", "you", *PROGRESS)
 # The same, as the pilot's events name the paywall (`trigger`), from the first look to the payment.
 TRIGGERS = {"coach": "coach_limit", "confidence": "goal_confidence", "you": "you_screen", "today": "today_card",

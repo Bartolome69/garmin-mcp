@@ -105,7 +105,7 @@ def person(email: str) -> tuple[str, str, dict[str, str]]:
 
 def deeper() -> dict[str, Any]:
     """Free, the trial and Pro for the one made-up runner (tests/one_runner.py) on the day their other screens are made, each with a
-    long history (in miles too), a little and none. `progress` is the rest of the screen, once for each."""
+    long history (in miles too), a little and none. `progress` is the rest of the screen: Free's, and everyone else's."""
     os.environ.update(DAASH_PRO="on", DAASH_PRO_LINK_MONTHLY="https://buy.stripe.com/test_monthly", DAASH_PRO_LINK_YEARLY="https://buy.stripe.com/test_yearly")
     confidence_switch.on_for = lambda _p: True
     out: dict[str, Any] = {"progress": {}}
@@ -130,9 +130,10 @@ def deeper() -> dict[str, Any]:
                 pro["links"] = {"monthly": "https://buy.stripe.com/test_monthly", "yearly": "https://buy.stripe.com/test_yearly"}
                 confidence = client.get("/app/api/confidence", headers={**headers, "X-Daash-Ahead": "1"}).json()
                 confidence.pop("pro", None)
-                out[f"{state}, {name}"] = {"on": name, "week": got.pop("week"), "deeper": got.pop("deeper"), "pro": pro, "confidence": confidence}
-                if state == "free":
-                    out["progress"][name] = got
+                on = f"free, {name}" if state.startswith("free") else name
+                out[f"{state}, {name}"] = {"on": on, "week": got.pop("week"), "deeper": got.pop("deeper"), "pro": pro, "confidence": confidence}
+                if state in ("free", "pro"):
+                    out["progress"][on] = got
     return out
 
 

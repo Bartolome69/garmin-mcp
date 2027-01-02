@@ -3106,7 +3106,7 @@ YOU_ROWS = ("refresh", "connections", "goal_race", "back", "pro", "feedback", "n
 PWA_EVENTS["you_row_tapped"] = {"row": YOU_ROWS}
 # Jan 2: one of Progress's Pro sections came into view, locked or open, and the range its long trends were changed to. From both
 # apps, and once a day each for a person: how many days they look, not how often they scroll.
-PWA_EVENTS["progress_section_viewed"] = {"section": ("trends", "estimate", "records", "recaps", "balance"), "locked": bool}
+PWA_EVENTS["progress_section_viewed"] = {"section": ("trends", "fitness", "estimate", "records", "recaps", "balance"), "locked": bool}
 PWA_EVENTS["progress_range_changed"] = {"range": ("6m", "12m", "all")}
 DAILY_EVENTS = ("progress_section_viewed", "progress_range_changed")
 # Dec 21: Daash Pro (pro.py). The Pro card drawn; a checkout button tapped. Only while Pro is on, under the

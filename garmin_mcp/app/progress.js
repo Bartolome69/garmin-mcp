@@ -35,7 +35,17 @@ const units = () => C.setUnits(H.miles() ? "mi" : "km");
 /** The screen's model from the server's answer; an answer short of a part is read as one without it. */
 export function model(d) {
   units();
-  const vm = C.buildProgress({ plan: d.plan || null, runs: Array.isArray(d.runs) ? d.runs : [], missing: Array.isArray(d.missing) ? d.missing : [], today: d.today || H.today() });
+  const runs = Array.isArray(d.runs) ? d.runs : [];
+  const build = (of) => C.buildProgress({ plan: d.plan || null, runs: of, missing: Array.isArray(d.missing) ? d.missing : [], today: d.today || H.today() });
+  const vm = build(runs);
+  // Free's answer (progress_screen.free): so many weeks to a chart, the plan's long runs for the plan strip alone, and the
+  // Longest run tile's own run when it is older than those weeks.
+  if (d.weeks) {
+    vm.fitness = null;
+    if (vm.volume) vm.volume.weeks = vm.volume.weeks.slice(-d.weeks);
+    const wide = d.longest && build([...runs, d.longest]).tiles.find((x) => x.key === "longest");
+    if (wide) vm.tiles = [...vm.tiles.filter((x) => x.key !== "longest"), wide];
+  }
   // This week against last, and what Daash Pro adds, come from the server ready to draw (garmin_mcp/progress_draw.py).
   return Object.assign(vm, { week: d.week || null, deeper: d.deeper && (d.deeper.sections.length || d.deeper.hint) ? d.deeper : null });
 }
@@ -47,22 +57,23 @@ export const seen = (vm, also) => C.sectionsSeen(vm, also);
 /** goal: { answer, settled } from the confidence endpoint. strength: its card, or "". ask: the Coach's button for a question, or null. */
 export function view(d, vm, { goal, strength, ask, source }) {
   told = false;
+  const has = !!vm.deeper && !vm.deeper.locked;
   const top = [
     vm.problem ? `<div class="card pad" id="pg-problem" role="status"><span class="meta pg-body">${esc(vm.problem)}</span></div>` : "",
     vm.empty && !strength ? `<div class="card pad" id="pg-empty"><span class="meta pg-body">${esc(C.EMPTY_WORDS)}</span></div>` : "",
     goal.answer ? confidence(goal.answer) : goal.settled ? garminEstimate(vm) : `<div class="skeleton pg-wait" aria-hidden="true"></div>`,
     vm.plan ? planStrip(vm.plan) : "",
     vm.tiles.length ? `<section class="pg-tiles" aria-label="The last weeks in numbers">${vm.tiles.map(tile).join("")}</section>` : "",
-    vm.recap ? recap(vm.recap) : "",
+    vm.recap ? recap(vm.recap, has) : "",
     vm.week ? week(vm.week) : "",
     vm.volume ? volume(vm.volume, ask) : "",
   ];
   const rest = [
-    vm.fitness ? fitness(vm.fitness, vm.first) : "",
+    vm.fitness ? fitness(vm.fitness, vm.first, has) : "",
     vm.coming.length ? coming(vm.coming) : "",
     strength,
     vm.load ? load(vm.load) : "",
-    vm.records.length ? records(vm.records) : "",
+    vm.records.length ? records(vm.records, has) : "",
   ];
   const head = `<header class="stack-tight">${vm.label ? `<span class="kicker">${esc(vm.label)}</span>` : ""}<h1 class="headline">Progress</h1>
     <span class="credit">${esc(source)}</span>${vm.sync ? `<span class="meta">${esc(vm.sync)}</span>` : ""}</header>`;
@@ -72,6 +83,8 @@ export function view(d, vm, { goal, strength, ask, source }) {
   return head + top.join("") + rest.join("") + added;
 }
 
+/** The heading of a section that is Pro's, with its badge while they have Pro: nobody else is sent one where Pro is offered. */
+const proKicker = (text, on) => (on ? `<div class="pro-head">${kicker(text)}${H.proBadge()}</div>` : kicker(text));
 const kicker = (text) => `<h2 class="kicker pg-kicker">${esc(text)}</h2>`;
 /** The longer words under a card, behind one button. */
 const more = (key, label, html) => `<div class="pg-more"><button type="button" class="pg-toggle" data-pg="more" data-key="${key}" aria-expanded="${at.more.has(key)}">${esc(label)}<span class="pg-turn" aria-hidden="true">${H.ICON.down()}</span></button>
@@ -151,7 +164,7 @@ function picture(v) {
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline points="${pts.map((p) => p.map((n) => n.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="${tone}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="${tone}"/></svg>`;
 }
 
-const recap = (r) => `<section class="pg-recap" id="pg-recap"><button type="button" class="pg-toggle" data-pg="recap" aria-expanded="${at.recap}">Month recap · ${esc(r.month)}<span class="pg-turn" aria-hidden="true">${H.ICON.down()}</span></button>
+const recap = (r, has) => `<section class="pg-recap" id="pg-recap"><button type="button" class="pg-toggle" data-pg="recap" aria-expanded="${at.recap}">Month recap · ${esc(r.month)}${has ? H.proBadge() : ""}<span class="pg-turn" aria-hidden="true">${H.ICON.down()}</span></button>
     ${at.recap ? `<p class="pg-body" id="pg-recap-text">${t(r.text)}</p>` : ""}</section>`;
 
 /** The line above a chart that can be tapped: what was picked. Its room is kept whether or not it is filled, two lines where
@@ -253,7 +266,7 @@ function chosen(f) {
   return { tabs, tab, kinds, kind: kinds.find((k) => k.key === at.kind) || kinds[0] };
 }
 
-function fitness(f, first) {
+function fitness(f, first, has) {
   const { tabs, tab, kinds, kind } = chosen(f);
   const words = Object.fromEntries(C.FITNESS_TABS.map((x) => [x.key, x.label]));
   const nav = tabs.length > 1 ? `<div class="segmented pg-seg" role="group" aria-label="Fitness" style="grid-template-columns:repeat(${tabs.length},1fr)">${tabs.map((k) => `<button type="button" class="${k === tab ? "on" : ""}" aria-pressed="${k === tab}" data-pg="tab" data-key="${k}">${esc(words[k])}</button>`).join("")}</div>` : "";
@@ -275,7 +288,7 @@ function fitness(f, first) {
       ${key([["done", "Longest run"], ...(l.weeks.some((w) => w.plannedKm != null) ? [["plan", "Planned"]] : []), ...(l.weeks.some((w) => (C.longBar(w) || {}).race) ? [["race", "Race"]] : []), ...(l.peak ? [["band", `Peak ${C.peakKmWords(l.peak)}`]] : [])])}`;
     if (rows.length) detail = `${rows.map((r) => `<span class="pg-row"><span class="meta">${esc(C.shortDate(r.date))}</span><span class="grow">${t(`${r.km} km`)}</span><span class="strong">${r.bpm >= 0 ? "+" : "−"}${Math.abs(r.bpm)} bpm</span></span>`).join("")}<span class="meta">${esc(C.DRIFT_NOTE)}</span>`;
   }
-  return `<section class="card pad stack pg-card" id="pg-fitness">${kicker("Fitness")}${nav}${body}${detail ? more("fitness", tab === "long" ? "Heart rate drift, run by run" : "What this shows", detail) : ""}</section>`;
+  return `<section class="card pad stack pg-card" id="pg-fitness"${has ? ` data-deeper="fitness"` : ""}>${proKicker("Fitness", has)}${nav}${body}${detail ? more("fitness", tab === "long" ? "Heart rate drift, run by run" : "What this shows", detail) : ""}</section>`;
 }
 
 // -- still to come: what there isn't enough for yet ---------------------------------------------------------------------
@@ -297,9 +310,9 @@ function load(l) {
 }
 
 const SHOWN = 3;
-function records(rows) {
+function records(rows, has) {
   const extra = rows.length > SHOWN;
-  return `<section class="card pad stack" id="pg-records"><div class="section-head">${kicker(C.RECORDS_TITLE)}${extra ? `<button type="button" class="pg-toggle small" data-pg="records" aria-expanded="${at.records}">${at.records ? "Show fewer" : `See all ${rows.length}`}</button>` : ""}</div>
+  return `<section class="card pad stack" id="pg-records"><div class="section-head">${proKicker(C.RECORDS_TITLE, has)}${extra ? `<button type="button" class="pg-toggle small" data-pg="records" aria-expanded="${at.records}">${at.records ? "Show fewer" : `See all ${rows.length}`}</button>` : ""}</div>
     <div>${(at.records ? rows : rows.slice(0, SHOWN)).map((r) => `<div class="pg-record"><span class="grow"><span class="strong">${esc(r.title)}</span><span class="meta">${esc(C.recordWhen(r))}</span></span><span class="strong">${t(r.value)}</span></div>`).join("")}</div></section>`;
 }
 

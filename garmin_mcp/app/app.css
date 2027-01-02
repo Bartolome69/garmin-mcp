@@ -1164,7 +1164,7 @@ body.desk .chat-left { max-width: 720px; }
 .pro-badge { flex-shrink: 0; align-self: flex-start; font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; line-height: 1; padding: 4px 6px; border-radius: 5px; background: var(--pro); color: var(--on-tag); }
 .pro-chip { flex-shrink: 0; align-self: flex-start; font-size: 12.5px; font-weight: 600; line-height: 1; padding: 6px 10px; border: 1px solid var(--pro); border-radius: 999px; color: var(--pro); white-space: nowrap; }
 .pro-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.pro-head > *, .section-head > .pro-badge, .section-head > .pro-chip { align-self: center; } .pro-head > .meta { flex: 1; }
+.pro-head > *, .section-head > .pro-badge, .pg-toggle > .pro-badge, .section-head > .pro-chip { align-self: center; } .pro-head > .meta { flex: 1; }
 .pro-card { border-color: var(--pro); }
 /* The goal confidence card where all of it is open to them, and the headings of what Pro added on its screen (Jan 2). */
 .pro-edge { border-top: 2px solid var(--pro); }

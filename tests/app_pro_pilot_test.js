@@ -273,7 +273,7 @@ const above = (page) => page.evaluate(() => { const c = document.getElementById(
       const o = await open(browser, "#/you", { pro: free() });
       const rows = await o.page.$$eval(".pro-table tbody tr", (t) => t.map((x) => [...x.children].map((c) => c.textContent).join(" | ")));
       check("Free: the table", JSON.stringify(rows) === JSON.stringify(["Coach messages | 3 a day | 30 a day",
-        "Goal confidence | Score and finish time | In full: why, and what to change", "Progress | Your last 12 weeks | Long-range trends, records, recaps and balance"]), JSON.stringify(rows));
+        "Goal confidence | Score and finish time | In full: why, and what to change", "Progress | Your last 8 weeks | Long-range trends, fitness, records, recaps and balance"]), JSON.stringify(rows));
       const mine = await text(o.page);
       check("what stays free, how it renews and the refund, under it", mine.includes("Sending workouts and changing your plan stay free.") && mine.includes("Cancel any time. Renews yearly.") && mine.includes(REFUND), mine);
       await o.page.click('#membership .pro-tile:has-text("Monthly")');

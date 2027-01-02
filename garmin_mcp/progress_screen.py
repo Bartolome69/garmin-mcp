@@ -48,6 +48,7 @@ from .gate import gate
 log = logging.getLogger("garmin-mcp.progress")
 
 WEEKS = 12
+FREE_WEEKS = 8              # what Free sees of them, where Daash Pro is offered
 MONTHS_LONG = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
                "November", "December")
 
@@ -533,9 +534,37 @@ async def _plan_part(today: date, coach: bool) -> tuple[Any, dict[str, Any], dic
     return plan, _fill_weeks(view, before), before
 
 
-async def payload(today: date, coach: bool = False, pro: str | None = None) -> dict[str, Any]:
+def _longest(rows: Sequence[Mapping[str, Any]], plan: Mapping[str, Any] | None, first: str) -> dict[str, Any] | None:
+    """The run the Longest run tile is about, when Free's weeks start after it: in the plan's block, else in the 12 weeks."""
+    runs = [r for r in rows if r.get("type") != "race" and r.get("totalKm")]
+    block = [r for r in runs if r["date"] >= plan["start"]] if plan and plan.get("currentWeek") and plan.get("start") else []
+    top = max(block or runs, key=lambda r: r["totalKm"], default=None)
+    return top if top and top["date"] < first else None
+
+
+def free(body: dict[str, Any], today: date) -> dict[str, Any]:
+    """What Free is sent of it (Jan 2): the plan, the tiles, weekly volume and training load, over the last 8 weeks. Fitness, the
+    month recap and the best of the last 12 weeks are Pro's: each is a title and a line in `deeper`, and not in the answer.
+
+    weeks    how many a chart shows, this one included. `runs` go one week further: the tiles set four finished weeks against
+             the four before.
+    longest  the Longest run tile's run, when it is older than that."""
+    first = (native._monday(today) - timedelta(weeks=FREE_WEEKS)).isoformat()
+    extras = {k: v for k, v in body["plan"]["progress"].items() if k not in ("fitness", "records", "recap")}
+    long = (body["plan"]["progress"].get("fitness") or {}).get("long")
+    if long and not long["byDate"]:     # the plan strip names each week's planned long run: the plan's own, with nothing run in it
+        kept = [{**{k: w.get(k) for k in ("n", "start", "plannedKm")}, "km": None, **({"race": w["race"]} if w.get("race") else {})} for w in long["weeks"]]
+        extras["fitness"] = {"long": {"weeks": kept, "byDate": False, "peak": None, "drift": None}}
+    extras["coming"] = []       # what is still to fill is Pro's; the averages' own line is the app's
+    longest = _longest(body["runs"], body["plan"].get("plan"), first)
+    return {**body, "plan": {**body["plan"], "progress": extras}, "runs": [r for r in body["runs"] if r["date"] >= first], "weeks": FREE_WEEKS,
+            **({"longest": longest} if longest else {})}
+
+
+async def payload(today: date, coach: bool = False, pro: str | None = None, split: bool = True) -> dict[str, Any]:
     """Everything Progress draws. pro: "open" or "locked" for someone Daash Pro reaches, who gets `deeper` too
-    (progress_deeper.py); None for anyone else, whose answer is as it was."""
+    (progress_deeper.py); None for anyone else, whose answer is as it was. split: whether the app asking draws the locked rows:
+    one that doesn't is sent what it was, as its sections would go without a word."""
     from . import progress_deeper, progress_draw
 
     # Far enough back for the month before last month's; the weeks are the same saved pieces every screen reads.
@@ -573,7 +602,7 @@ async def payload(today: date, coach: bool = False, pro: str | None = None) -> d
     no_calendar = server_mod._on_suunto() or server_mod._on_polar()
     if pro:
         try:
-            body["deeper"], reading = await progress_deeper.payload(None if isinstance(activities, BaseException) else runs, plan, since, today, pro)
+            body["deeper"], reading = await progress_deeper.payload(None if isinstance(activities, BaseException) else runs, plan, since, today, pro, extras.get("fitness"))
             if reading:
                 extras["reading"] = (extras.get("reading") or 0) + 1    # older runs are coming: the apps ask again
         except Exception as exc:  # noqa: BLE001 - what Pro adds never takes the screen with it
@@ -581,7 +610,7 @@ async def payload(today: date, coach: bool = False, pro: str | None = None) -> d
     missing = [name for name, part in (("plan", None if no_calendar else planned), ("runs", activities)) if isinstance(part, BaseException)]
     if missing:
         body["missing"] = missing
-    return body
+    return free(body, today) if pro == "locked" and split else body
 
 
 def answer(body: dict[str, Any]) -> Any:

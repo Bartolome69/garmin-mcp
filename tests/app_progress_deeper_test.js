@@ -70,8 +70,12 @@ const named = (events, name) => events.filter((e) => e.name === name).map((e) =>
   for (const name of Object.keys(CASES)) {
     const { ctx, page, errors } = await open(browser, name);
     const d = CASES[name].deeper, drawn = await page.locator("[data-deeper]").evaluateAll((els) => els.map((e) => e.dataset.deeper));
-    check(`${name}: its sections, in order`, drawn.join() === d.sections.map((s) => s.key).join() && !errors.length && !(await wide(page)), { drawn, errors });
-    if (name.endsWith("long history")) check(`${name}: everything that was on Progress is still there`, (await ids(page)).join() === before.join(), { before, now: await ids(page) });
+    check(`${name}: its sections, in order`, drawn.filter((k) => d.locked || k !== "fitness").join() === d.sections.map((s) => s.key).join() && !errors.length && !(await wide(page)), { drawn, errors });
+    const free = name.startsWith("free"), left = before.filter((id) => !free || !["pg-recap", "pg-fitness", "pg-records"].includes(id)), now = await ids(page);
+    if (name.endsWith("long history")) check(`${name}: ${free ? "what stays free is there, and fitness, the recap and the bests aren't" : "everything that was on Progress is still there"}`, now.join() === left.join(), { left, now });
+    if (name.endsWith("long history")) check(`${name}: ${free ? 8 : 12} weeks of volume`, await page.locator('[data-chart="volume"] rect.pg-done').count() === (free ? 7 : 11) && await page.locator("#pg-tile-longest, #pg-tile-average").count() === 2, await page.locator('[data-chart="volume"] rect.pg-done').count());
+    check(`${name}: how to use the charts is said once, over the first`, await page.evaluate(() => (document.querySelector("#screen").textContent.match(/(Tap|Click) (any|a|the) (chart|bar|line|dot)/g) || []).length <= 1
+      && (!document.querySelector(".pg-read") || /Tap any chart/.test(document.querySelector(".pg-read").textContent))));
     check(`${name}: no chart without a line in it`, await page.evaluate(() => [...document.querySelectorAll(".pg-deeper .pg-chart")].every((c) => c.querySelector("rect.pg-done, circle"))));
     if (!name.includes("miles")) await shot(page, `web-${name.replace(", ", "-").replaceAll(" ", "-")}`);
     await ctx.close();
@@ -81,13 +85,13 @@ const named = (events, name) => events.filter((e) => e.name === name).map((e) =>
   {
     const { ctx, page, events } = await open(browser, "free, long history");
     const rows = await page.locator("#pg-locked-sections li").allInnerTexts(), locked = CASES["free, long history"].deeper.sections;
-    check("Free: each row is its title, one line of their own and the badge", rows.length === 5 && rows.every((r, i) => r.includes(locked[i].title) && r.includes(locked[i].headline) && /pro/i.test(r)), rows);
-    check("one lock each, and no grey bars", await page.locator("#pg-locked-sections .pro-lock svg").count() === 5 && await page.locator("#screen .skeleton").count() === 0);
+    check("Free: each row is its title, one line of their own and the badge", rows.length === 6 && rows.every((r, i) => r.includes(locked[i].title) && r.includes(locked[i].headline) && /pro/i.test(r)), rows);
+    check("one lock each, and no grey bars", await page.locator("#pg-locked-sections .pro-lock svg").count() === 6 && await page.locator("#screen .skeleton").count() === 0);
     check("one offer under them, with the way to pay", await page.locator("#pg-pro").count() === 1 && (await text(page, "#pg-pro")).includes("See your full progress with Daash Pro") && await page.locator("#pg-pro [data-pro-plan]").count() === 1);
     await through(page, "[data-deeper], #pg-pro .pro-buy");
     await page.waitForTimeout(200);
     const seen = named(events, "progress_section_viewed");
-    check("each row in view is counted once, as locked", seen.length === 5 && seen.every((e) => e.locked === true && Object.keys(e).length === 2), seen);
+    check("each row in view is counted once, as locked", seen.length === 6 && seen.every((e) => e.locked === true && Object.keys(e).length === 2), seen);
     check("the offer in view is a paywall seen on Progress", JSON.stringify(named(events, "pro_paywall_viewed")) === '[{"feature":"progress_all"}]', named(events, "pro_paywall_viewed"));
     await page.click('[data-deeper="records"]');
     await page.waitForSelector(".sheet .pro-card, [role=dialog] .pro-card");
@@ -133,7 +137,7 @@ const named = (events, name) => events.filter((e) => e.name === name).map((e) =>
     check("the balance of 4 and 12 weeks against the target", /Last 4 weeks[\s\S]*Easy \d+% · Long \d+% · Quality \d+%[\s\S]*Last 12 weeks[\s\S]*Target for a marathon/.test(await text(page, "#pg-pro-balance")), await text(page, "#pg-pro-balance"));
     await through(page, "[data-deeper]");
     const seen = named(events, "progress_section_viewed");
-    check("counted once each, as open, however often it is redrawn", seen.length === 5 && new Set(seen.map((e) => e.section)).size === 5 && seen.every((e) => e.locked === false) && !named(events, "pro_paywall_viewed").length, seen);
+    check("counted once each, as open, however often it is redrawn", seen.length === 6 && new Set(seen.map((e) => e.section)).size === 6 && seen.every((e) => e.locked === false) && !named(events, "pro_paywall_viewed").length, seen);
     check("no gradient in it, and no error", await page.evaluate(() => [...document.querySelectorAll(".pg-deeper *")].every((e) => !getComputedStyle(e).backgroundImage.includes("gradient"))) && !errors.length, errors);
     await ctx.close();
   }

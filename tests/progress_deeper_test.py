@@ -84,15 +84,39 @@ def section_records() -> None:
     check("a stretch inside a longer run counts", by["1k"]["value"] == "4:11" and by["5k"]["value"] == "23:10", by)
     check("new only in the last 30 days, and by how much", by["10k"]["isNew"] and by["10k"]["beat"] == 103 and not by["half"]["isNew"], by["10k"])
     check("no marathon run: no marathon row", "marathon" not in by)
-    check("the headline is the new one", found["headline"] == "New 10k record on 6 Dec", found["headline"])
+    check("the headline is the new one", found["headline"] == "New 10k best of 46:43 on 6 Dec", found["headline"])
     half = made([run(TODAY - timedelta(days=185), 10.0, 300, name="City 10K race"), rows[2]])["records"]["headline"]
-    check("with half a year to go by, it says from when", half == "Your fastest 10k since June was on 6 Dec", half)
+    check("with half a year to go by, it says from when", half == "New best 10k since June: 46:43 on 6 Dec", half)
     check("a first 10k breaks no record", not made([run(date(2026, 12, 6), 10.0, 300, name="Winter 10K race")])["records"]["data"]["rows"][0]["isNew"])
     check("an easy 5 km, slower than their own 10k, isn't their 5k", {r["key"] for r in made([rows[3], rows[2]])["records"]["data"]["rows"]} == {"10k"})
     laps = [{"distance": 1000.0, "duration": 300.0}, {"distance": 1000.0, "duration": 238.0}, {"distance": 400.0, "duration": 60.0}]
     from garmin_mcp import progress_screen
     r = progress_screen._run(run(date(2026, 5, 2), 9, 320, 150, "Intervals"), TODAY)
     check("a kilometre lap is a 1k, where no stretch is given", deeper.efforts(r, laps) == {"1k": 238}, deeper.efforts(r, laps))
+
+
+def section_free(locked: dict[str, Any], whole: dict[str, Any], d: dict[str, Any], now: date) -> None:
+    """Jan 2: fitness, the recap and the bests are Pro's, and Free's charts go back 8 weeks."""
+    had, left = whole["plan"]["progress"], locked["plan"]["progress"]
+    check("the runner has the sections that are Pro's", {"fitness", "records", "recap"} <= set(had) and had["fitness"].get("easy"), had.keys())
+    check("Free is sent none of them", not {"records", "recap"} & set(left) and set(left.get("fitness") or {}) <= {"long"} and left["coming"] == [], left.keys())
+    weeks = ((left.get("fitness") or {}).get("long") or {}).get("weeks") or []
+    check("of the long runs, only what the plan has", all(w["km"] is None for w in weeks), weeks)
+    said = json.dumps({k: v for k, v in locked.items() if k != "deeper"})
+    check("nor any of their words", had["recap"]["text"] not in said and not any(f'"{r["title"]}"' in said for r in had["records"]))
+    first = (now - timedelta(days=now.weekday(), weeks=8)).isoformat()
+    check("its runs are the 8 weeks' and the one the tiles measure from", locked["weeks"] == 8 and min(r["date"] for r in locked["runs"]) >= first
+          and locked["runs"] == [r for r in whole["runs"] if r["date"] >= first] and len(locked["runs"]) < len(whole["runs"]), len(locked["runs"]))
+    check("this week against last, the plan and the load are everyone's", locked["week"] == whole["week"]
+          and {k: v for k, v in locked["plan"].items() if k != "progress"} == {k: v for k, v in whole["plan"].items() if k != "progress"})
+    row = next(s for s in d["sections"] if s["key"] == "fitness")
+    check("fitness is a title and a line", row["title"] == "Fitness" and ("reps averaged" in row["headline"] or "easy pace" in row["headline"]), row)
+    from garmin_mcp import progress_screen
+    runs = [{"id": "1", "type": "long", "date": "2026-11-01", "totalKm": 30}, {"id": "2", "type": "easy", "date": "2026-12-10", "totalKm": 9},
+            {"id": "3", "type": "race", "date": "2026-10-20", "totalKm": 42}]
+    far = progress_screen._longest(runs, None, "2026-11-16")
+    check("a longest run older than that is sent for its tile, and a race isn't one", far and far["id"] == "1", far)
+    check("the block's own, when there is a plan", progress_screen._longest(runs, {"start": "2026-11-16", "currentWeek": 3}, "2026-11-16") is None)
 
 
 def section_recaps() -> None:
@@ -269,16 +293,20 @@ def asking(client: TestClient) -> None:
     asked.clear()
     whole = settled(paying)
     o = whole["deeper"]
-    check("Pro: the same sections, whole", o["locked"] is False and [s["key"] for s in o["sections"]] == [s["key"] for s in d["sections"]] and "card" not in o
+    check("Pro: the same sections, whole", o["locked"] is False and [s["key"] for s in o["sections"]] == [s["key"] for s in d["sections"] if s["key"] != "fitness"] and "card" not in o
           and all("headline" not in s for s in o["sections"]), o.keys())
     weeks = o["sections"][0]["views"]["12m"]["km"]["bars"]
     check("with more than a year of weeks", len(weeks) >= 52, len(weeks))
     text, told = json.dumps(locked), {str(r["value"]) for r in next(s for s in o["sections"] if s["key"] == "records")["rows"]}
     texts = [m["text"] for m in next(s for s in o["sections"] if s["key"] == "recaps")["months"]]
-    check("no record's time or recap's sentence is in Free's deeper view", not any(v in json.dumps(d) for v in [*told, *texts]), told)
+    line = next(s["headline"] for s in d["sections"] if s["key"] == "records")
+    check("Free has one record's time, in its line, and no recap's sentence", sum(v in json.dumps(d) for v in told) == 1 and any(v in line for v in told)
+          and not any(v in json.dumps(d) for v in texts), (told, line))
     strip = lambda body: {k: v for k, v in body.items() if k not in ("deeper", "pro")}  # noqa: E731
-    check("everything that was on Progress is the same for Free, for Pro and without Pro", strip(locked) == strip(whole) == strip(plain), [k for k in strip(plain) if strip(plain)[k] != strip(locked).get(k)])
-    check("the native app is sent the same", settled(paying, True)["deeper"] == o and settled(free, True)["deeper"] == d)
+    check("everything that was on Progress is the same for Pro and without Pro", strip(whole) == strip(plain), [k for k in strip(plain) if strip(plain)[k] != strip(whole).get(k)])
+    section_free(locked, whole, d, now)
+    check("the native app's deeper view is the same", settled(paying, True)["deeper"] == o and settled(free, True)["deeper"] == d)
+    check("and the rest of it as it was, as it has no locked rows to draw", strip(settled(free, True)) == strip(settled(paying, True)))
     n = settled(free, True)
     check("with no state or link to buy by", "pro" not in n and not any(w in json.dumps(n) for w in ("£", "stripe.com", "4.99")))
     check("the web app has the state beside it", locked["pro"]["status"] == "free" and "progress" in locked["pro"]["gates"])

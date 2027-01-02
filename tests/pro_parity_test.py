@@ -171,7 +171,13 @@ def main() -> int:
             time.sleep(0.1)
         a, b = get("progress", WEB), get("v1/progress", NATIVE)
         a.pop("pro", None)  # the state beside each web screen, checked above
-        check(f"{state}: Progress is the same", a == b, list(differs(a, b)))
+        # Free's web answer leaves out what is Pro's; the native app draws no locked rows yet, so it is sent what it was.
+        if (a.get("deeper") or {}).get("locked"):
+            check(f"{state}: the web's Free Progress goes without what is Pro's", "records" not in a["plan"]["progress"] and "recap" not in a["plan"]["progress"] and a["weeks"] == 8)
+            check(f"{state}: and the deeper view is the same", a["deeper"] == b["deeper"])
+        else:
+            check(f"{state}: Progress is the same", a == b, list(differs(a, b)))
+        a = b  # one_runner_screens.json keeps the whole of it, whatever they pay
         drawn = {"progress": a, **{p: get(p, WEB) for p in ("today", "plan", "you", "activities")}, "chat": {k: get("chat", WEB).get(k) for k in ("starters", "intro")},
                  "features": get("features", WEB)}
         drawn["session"] = get(f"session/{drawn['today']['next']['date']}", WEB)

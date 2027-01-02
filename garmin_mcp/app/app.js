@@ -4000,7 +4000,7 @@ const PRO_MANAGE = (p, label, light = false) => p.portal
 function proTable(p) {
   const rows = [["Coach messages", `${p.free} a day`, "30 a day"]];
   if (!["suunto", "polar"].includes(p.source)) rows.push(["Goal confidence", "Score and finish time", "In full: why, and what to change"]);
-  rows.push(["Progress", "Your last 12 weeks", "Long-range trends, records, recaps and balance"]);
+  rows.push(["Progress", "Your last 8 weeks", "Long-range trends, fitness, records, recaps and balance"]);
   return `<table class="pro-table"><thead><tr><th scope="col">What you get</th><th scope="col">Free</th><th scope="col">${proBadge()}</th></tr></thead>
     <tbody>${rows.map(([what, free, pro]) => `<tr><th scope="row">${what}</th><td>${esc(free)}</td><td>${esc(pro)}</td></tr>`).join("")}</tbody></table>
     <span class="meta">Sending workouts and changing your plan stay free.</span>`;
@@ -6558,7 +6558,7 @@ function proLocked(gate) { return !!(PRO && (PRO.gates || []).includes(gate)); }
 const PRO_CONFIDENCE = "why, and what to change";
 function proBenefits(p, feature) {
   const coach = "Coach, up to 30 messages a day", full = `Goal confidence in full: ${PRO_CONFIDENCE}`;
-  const deeper = "Progress in full: long-range trends, records, recaps and training balance";
+  const deeper = "Progress in full: long-range trends, fitness, records and recaps";
   const goal = p.source === "suunto" || p.source === "polar" ? [] : [full];
   const said = feature === "confidence" ? [...goal, coach, deeper] : String(feature).startsWith("progress_") ? [deeper, ...goal, coach] : [coach, ...goal, deeper];
   return `<ul class="pro-benefits">${said.map((b) => `<li>${svg('<path d="M20 6 9 17l-5-5"/>', 16)}<span>${esc(b)}</span></li>`).join("")}</ul>`;
