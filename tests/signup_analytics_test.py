@@ -385,6 +385,23 @@ def main() -> int:
           r.status_code == 200 and gone and gone[-1]["properties"].get("login_route") == "intervals"
           and gone[-1]["properties"].get("account_provider") == "intervals"
           and gone[-1]["properties"].get("via") == "app", json.dumps(gone)[:300])
+    cleared = [e for e in since(mark, "$delete_person_property")]
+    props = cleared[0]["properties"] if cleared else {}
+    check("and the email and place come off that person's PostHog profile, once, after the disconnect",
+          len(cleared) == 1 and cleared[0]["distinct_id"] == account_id and "email" in props.get("$unset", [])
+          and "$initial_geoip_city_name" in props["$unset"] and props.get("$geoip_disable") is True
+          and props.get("$process_person_profile") is True and SENT.index(cleared[0]) > SENT.index(gone[-1]), json.dumps(cleared)[:300])
+    check("with no email in it", "@" not in json.dumps(cleared), json.dumps(cleared)[:300])
+    mark = len(SENT)
+    analytics.disconnected("someone", "chat", "official", "official_link")
+    check("ending only Garmin's link leaves the profile alone",
+          [e["event"] for e in since(mark)] == ["connector_disconnected"], str(since(mark))[:300])
+    analytics.capture("connector_connected", "back again", email="back@example.test")
+    analytics.disconnected("back again", "app", "password", "everything")
+    time.sleep(0.3)
+    mark = len(SENT)
+    analytics.capture("connector_connected", "back again", email="back@example.test")
+    check("connecting again the same day puts the email back", len(since(mark, "$identify")) == 1, str(SENT[mark:])[:300])
 
     print("Garmin accounts keep their labels")
     check("a Garmin password account is still password", hosted.login_route(False, None) == "password")

@@ -1679,9 +1679,12 @@ async def main() -> int:
         check("the database never holds an email in clear",
               not any(addr.encode() in raw for addr in full_addresses + ("alice@example.com",)))
         # The one exception (Nov 14): $identify, joining a daash.run visit to
-        # the person, which needs a profile and sets nothing on it.
+        # the person, which needs a profile and sets nothing on it. And its
+        # undoing (Jan 2), when the account is deleted: it only takes off.
         check("analytics build person profiles only through $identify, which sets the email and nothing else",
-              all(e["properties"].get("$process_person_profile") is False for e in SENT if e["event"] != "$identify")
+              all(e["properties"].get("$process_person_profile") is False for e in SENT
+                  if e["event"] not in ("$identify", "$delete_person_property"))
+              and not any("$set" in e["properties"] for e in SENT if e["event"] == "$delete_person_property")
               and all(set(e["properties"]) <= {"$anon_distinct_id", "$set", "$process_person_profile", "$lib"}
                       and set(e["properties"].get("$set", {})) <= {"email"}
                       for e in SENT if e["event"] == "$identify"))
