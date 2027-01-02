@@ -10,35 +10,43 @@ import { Card } from '../../ui/Card';
 import { Screen } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
 import { TextLink } from '../../ui/TextLink';
+import { hasPro } from '../pro/pro';
+import { ProBadge, useProEdge, WithMark } from '../pro/ProParts';
+import { usePro } from '../pro/ProProvider';
 import type { ConfidenceAnswer } from './confidence';
+import { FirstChange, Locked } from './ConfidenceLocked';
+import { useLevelColor } from './levelColor';
 
 function Dot({ tone }: { tone: 'good' | 'warn' | 'muted' }) {
   const { colors } = useTheme();
-  const color = tone === 'good' ? colors.good : tone === 'warn' ? colors.over : colors.muted;
+  const color = tone === 'good' ? colors.statusOnTrack : tone === 'warn' ? colors.statusBehind : colors.muted;
   return <View style={{ width: 8, height: 8, borderRadius: 4, marginTop: 6, backgroundColor: color }} />;
 }
 
 /** The score out of 100, so it isn't read as a percentage, and its word. */
-function Score({ said, band }: { said: string; band: string }) {
+function Score({ said, band, level }: { said: string; band: string; level: string }) {
+  const color = useLevelColor();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10 }}>
       <Text testID="confidence-score" variant="t28" numeric>{said}<Text variant="t15" tone="text2">{' of 100'}</Text></Text>
-      <Text variant="t15" weight="semibold">{band}</Text>
+      <Text variant="t15" weight="semibold" style={{ color: color(level) }}>{band}</Text>
     </View>
   );
 }
 
 export function ConfidenceSummaryV1({ answer, onOpen }: { answer: ConfidenceAnswer; onOpen: () => void }) {
+  const pro = hasPro(usePro()) && !answer.locked;
+  const edge = useProEdge(pro);
   return (
-    <Card testID="goal-confidence">
-      <Text variant="label">Goal confidence</Text>
+    <Card testID="goal-confidence" style={edge}>
+      <WithMark mark={pro ? <ProBadge /> : null}><Text variant="label">Goal confidence</Text></WithMark>
       {answer.race ? (
         <Text variant="t15" tone="text2" numeric>
           {[answer.race.name, answer.race.distance, answer.race.target ? `Target ${answer.race.target}` : null].filter(Boolean).join(' · ')}
         </Text>
       ) : null}
       {answer.state === 'ok' && answer.score_said ? (
-        <Score said={answer.score_said} band={answer.band_said} />
+        <Score said={answer.score_said} band={answer.band_said} level={answer.band} />
       ) : (
         <Text variant="t15" weight="semibold">{answer.band_said}</Text>
       )}
@@ -62,7 +70,7 @@ export function ConfidenceViewV1({ answer, onSetTarget, onBuild }: { answer: Con
       ) : null}
       <Card testID="confidence-result">
         {answer.state === 'ok' && answer.score_said ? (
-          <Score said={answer.score_said} band={answer.band_said} />
+          <Score said={answer.score_said} band={answer.band_said} level={answer.band} />
         ) : (
           <Text variant="t20" weight="semibold">{answer.band_said}</Text>
         )}
@@ -78,6 +86,7 @@ export function ConfidenceViewV1({ answer, onSetTarget, onBuild }: { answer: Con
       ) : answer.garmin ? (
         <Card><Text variant="t12" tone="text2">{answer.garmin.line}</Text></Card>
       ) : null}
+      {answer.locked && answer.teaser ? <><FirstChange teaser={answer.teaser} /><Locked teaser={answer.teaser} /></> : null}
       {answer.factors.length ? (
         <Card testID="confidence-factors">
           <Text variant="label">What this rests on</Text>
@@ -100,7 +109,7 @@ export function ConfidenceViewV1({ answer, onSetTarget, onBuild }: { answer: Con
         {answer.set_target && onSetTarget ? <TextLink label="Set a target" onPress={onSetTarget} /> : null}
         {answer.build && onBuild ? <Button label="Build a plan" kind="primary" onPress={onBuild} /> : null}
       </Card> : null}
-      {answer.how ? <Card testID="confidence-how">
+      {answer.how && !answer.locked ? <Card testID="confidence-how">
         <Text variant="label">How this is calculated</Text>
         <Text variant="t15" tone="text2">{answer.how}</Text>
       </Card> : null}

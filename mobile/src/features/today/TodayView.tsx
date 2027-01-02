@@ -76,14 +76,16 @@ export type TodayStrength = {
 
 // Memoised: the screen keeps its props the same while nothing Today shows changed (a watch-queue
 // tick for another day's session, a refresh that brought the same day), so it doesn't redraw.
-export const TodayView = memo(function TodayView({ vm, coach = false, note = null, race = null, feel = null, brand, fontScale, fresh, error, actions, failure = null, provider = null, not100Failed = null, updating = null, strength = null, topInset = 0, bottomInset = 0, os = Platform.OS }: {
+export const TodayView = memo(function TodayView({ vm, coach = false, note = null, race = null, under = null, feel = null, brand, fontScale, fresh, error, actions, failure = null, provider = null, not100Failed = null, updating = null, strength = null, topInset = 0, bottomInset = 0, os = Platform.OS }: {
   vm: TodayVM;
   /** The Coach switch: with it on, the coach card (today's note and "Ask the coach"); off, nothing of the Coach's. */
   coach?: boolean;
   /** Today's coach note (coachNote.ts): after the Done today card once the run is read back, else under the session. */
   note?: CoachNote | null;
-  /** A race on the calendar that no plan covers (RaceCard.tsx), first under the header as on the web. */
+  /** First under the header, as on the web: Pro's notices (features/pro), then a race on the calendar that no plan covers (RaceCard.tsx). */
   race?: ReactNode;
+  /** Under today's session, whatever it is: Pro's later cards and the goal confidence score, as on the web. */
+  under?: ReactNode;
   /** "How did that feel?" for today's run (Dec 18), inside the Done today card with the coach's take. Coach on only. */
   feel?: FeelProps | null;
   /** false while a sheet is open over Today */
@@ -170,6 +172,7 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
             </Card>}
       {/* A rest day with the next session above: the same way in, on its own line. */}
       {vm.session && vm.session.date > vm.date && !ranToday && strength?.onLog && vm.week.days.some((d) => d.today && d.type === 'rest') ? <LogLink label="Log a strength workout" onPress={strength.onLog} /> : null}
+      {under}
       {coach && (note?.when === 'before' || (!note && !vm.done)) ? <CoachNoteCard note={note} onAsk={actions.askCoach} /> : null}
       {vm.askPlan && !vm.session ? <RecentRunsCard recent={vm.recent} onOpen={actions.openRun} /> : null}
       <ReadinessCard readiness={vm.readiness} stacked={xl} onReadiness={actions.how} onSignal={actions.signal} />

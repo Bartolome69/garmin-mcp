@@ -28,6 +28,12 @@ export const colors = {
   danger: '#FF6B66',     // destructive text only
   dangerFill: '#D93A35', // destructive button fill only
   onDanger: '#FFFFFF',
+
+  // These four are the web app's too: design/shared-colors.json has the values, scripts/build_tokens.py --write puts them here.
+  statusOnTrack: '#8CC08F',  // readiness, always beside its word: on track
+  statusBuilding: '#FFC21A', // building
+  statusBehind: '#E8A15F',   // behind
+  pro: '#DCC29A',            // Daash Pro alone: its badge, chip, locks, labels and card outline (features/pro)
 } as const;
 
 export type ColorName = keyof typeof colors;

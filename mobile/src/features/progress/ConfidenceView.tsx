@@ -8,18 +8,22 @@ import { Circle, Line, Polygon, Polyline } from 'react-native-svg';
 import { useTheme } from '../../theme/ThemeProvider';
 import { BODY_FONT } from '../../theme/typography';
 import { Button } from '../../ui/Button';
-import { Card } from '../../ui/Card';
+import { Card, CARD_GAP } from '../../ui/Card';
 import { ChartFrame } from '../../ui/chart';
 import { Screen } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
 import { TextLink } from '../../ui/TextLink';
 import { ConfidenceSummaryV1 } from './ConfidenceViewV1';
+import { hasPro } from '../pro/pro';
+import { ProBadge, ProLabel, useProEdge, WithMark } from '../pro/ProParts';
+import { usePro } from '../pro/ProProvider';
 import type { ConfidenceAnswer, ConfidenceChange, ConfidenceFactor, ConfidenceFeel, ConfidenceTrend } from './confidence';
+import { FirstChange, Locked } from './ConfidenceLocked';
+import { useLevelColor } from './levelColor';
 
-/** On track green, Building amber, Behind the harder orange: always beside its label, never on its own. */
-function useLevelColor() {
-  const { colors } = useTheme();
-  return (level?: string | null) => (level === 'on_track' ? colors.good : level === 'building' ? colors.warn : level === 'behind' ? colors.over : colors.text);
+/** A section's heading. What Pro added says so beside it; someone Pro doesn't reach sees plain headings. */
+function Heading({ children, added = false }: { children: string; added?: boolean }) {
+  return <WithMark mark={added ? <ProLabel /> : null}><Text variant="label" accessibilityRole="header">{children}</Text></WithMark>;
 }
 
 function Band({ answer }: { answer: ConfidenceAnswer }) {
@@ -50,17 +54,25 @@ function Times({ answer }: { answer: ConfidenceAnswer }) {
 }
 
 export function ConfidenceSummary({ answer, onOpen }: { answer: ConfidenceAnswer; onOpen: () => void }) {
+  const pro = hasPro(usePro()) && !answer.locked;
+  const edge = useProEdge(pro);
   if (!answer.version) return <ConfidenceSummaryV1 answer={answer} onOpen={onOpen} />;
+  const race = [answer.race?.name, answer.race?.distance].filter(Boolean).join(' · ');
+  const gap = answer.gap?.line ?? answer.teaser?.gap_line, hook = answer.teaser?.hook || 'Pro shows why, and what to change.';
+  // The whole card opens it, as on the web.
+  const label = [`Goal confidence${pro ? ', in Daash Pro' : ''}`, race, answer.band_said, answer.score_said ? `Readiness ${answer.score_said} of 100` : null,
+    answer.estimate ? `Estimate now ${answer.estimate.said}` : null, answer.goal?.said ? `Your goal ${answer.goal.said}` : null, gap, answer.locked ? `${hook} In Daash Pro` : null]
+    .filter((t): t is string => !!t).map((t) => t.replace(/\.$/, '')).join('. ');
   return (
-    <Card testID="goal-confidence">
-      <Text variant="label">Goal confidence</Text>
-      {answer.race ? (
-        <Text variant="t15" tone="text2" numeric>{[answer.race.name, answer.race.distance].filter(Boolean).join(' · ')}</Text>
-      ) : null}
+    <Card variant="row" testID="goal-confidence" style={edge} onPress={onOpen} label={label}>
+      <View style={{ gap: CARD_GAP }}>
+      <WithMark mark={pro ? <ProBadge /> : null}><Text variant="label">Goal confidence</Text></WithMark>
+      {race ? <Text variant="t15" tone="text2" numeric>{race}</Text> : null}
       <Band answer={answer} />
       <Times answer={answer} />
-      {answer.gap ? <Text variant="t15" numeric>{answer.gap.line}</Text> : null}
-      <TextLink testID="confidence-open" label="See goal confidence" onPress={onOpen} />
+      {gap ? <Text variant="t15" numeric>{gap}</Text> : null}
+      {answer.locked ? <WithMark mark={<ProBadge />}><Text variant="t12" tone="text2" numeric style={{ flexShrink: 1 }}>{hook}</Text></WithMark> : null}
+      </View>
     </Card>
   );
 }
@@ -155,11 +167,11 @@ function Feel({ feel, onFeel }: { feel: ConfidenceFeel; onFeel: SaveFeel }) {
   );
 }
 
-function Change({ change }: { change: ConfidenceChange }) {
-  const { colors } = useTheme();
+function Change({ change, added }: { change: ConfidenceChange; added: boolean }) {
+  const color = useLevelColor();
   return (
     <Card testID="confidence-change">
-      <Text variant="label">What changed this week</Text>
+      <Heading added={added}>What changed this week</Heading>
       <View style={{ gap: 4 }}>
         <Text variant="t15" weight="semibold" numeric>{change.line}</Text>
         <Text variant="t12" tone="text2" numeric>{[change.score_line, change.week].filter(Boolean).join(' ')}</Text>
@@ -168,7 +180,7 @@ function Change({ change }: { change: ConfidenceChange }) {
         <View key={r.key} accessible testID={`confidence-change-${r.key}`} style={{ gap: 2 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: 12 }}>
             <Text variant="t15" weight="semibold">{r.title}</Text>
-            {r.label ? <Text variant="t12" weight="semibold" style={{ color: r.way === 'up' ? colors.good : r.way === 'down' ? colors.warn : colors.text }}>{r.label}</Text> : null}
+            {r.label ? <Text variant="t12" weight="semibold" style={{ color: color(r.way === 'up' ? 'on_track' : r.way === 'down' ? 'behind' : null) }}>{r.label}</Text> : null}
           </View>
           <Text variant="t12" tone="text2" numeric>{r.text}</Text>
         </View>
@@ -218,16 +230,36 @@ export function ConfidenceView({ answer, onTarget, onFeel, onBuild }: {
   answer: ConfidenceAnswer; onTarget?: (target: string) => Promise<void>; onFeel?: SaveFeel; onBuild?: () => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const pro = hasPro(usePro()) && !answer.locked;
+  const teaser = answer.locked ? answer.teaser ?? null : null;
   const race = answer.race;
   const goal = answer.goal;
   const left = !race || (race.days_left ?? 0) < 0 || !race.weeks_said ? null : race.weeks_said === 'today' ? 'Today' : race.weeks_said.replace(/^with /, '');
   const notes = [goal?.note, answer.set_target].filter((t, i, a): t is string => !!t && a.indexOf(t) === i);
   const actions = answer.actions?.length ? answer.actions : answer.next_step ? [{ key: 'next', text: answer.next_step, why: null }] : [];
   const open = (url: string) => { Linking.openURL(url).catch(() => {}); };
+  // Under the score for Pro, whose estimate week by week it is; further down where the whole screen is everyone's.
+  // With too little running for one: when there will be and, where past runs can be added from a file, the way to have it now.
+  const waiting = pro && !answer.trend && !!answer.trend_wait;
+  const addRuns = (why: string) => (
+    <>
+      <Text variant="t12" tone="text2">{why}</Text>
+      <TextLink label="Add past runs" hint="Opens the page in your browser" onPress={() => open(answer.import_history as string)} />
+    </>
+  );
+  const trend = answer.trend || waiting ? (
+    <Card testID="confidence-trend">
+      <Heading added={pro}>Your estimate over time</Heading>
+      {answer.trend ? <Trend trend={answer.trend} goal={race?.target_seconds ?? null} /> : null}
+      {answer.trend ? <Text variant="t12" tone="text2" numeric>{`${answer.trend.line}${goal?.said ? ' The dashed line is your goal.' : ''}`}</Text>
+        : <Text variant="t15" weight="semibold" numeric>{answer.trend_wait}</Text>}
+      {waiting && answer.import_history ? addRuns('Add a file of your past runs from Garmin Connect to see it now.') : null}
+    </Card>
+  ) : null;
   return (
     <Screen testID="confidence-screen" form>
       <View style={{ gap: 4 }}>
-        <Text variant="label">Goal confidence</Text>
+        <WithMark mark={pro ? <ProBadge /> : null}><Text variant="label">Goal confidence</Text></WithMark>
         <Text variant="t28" accessibilityRole="header">{race ? race.name : answer.headline}</Text>
         {race ? <Text variant="t15" tone="text2" numeric>{[race.distance, race.date_said, left].filter(Boolean).join(' · ')}</Text> : null}
       </View>
@@ -235,7 +267,8 @@ export function ConfidenceView({ answer, onTarget, onFeel, onBuild }: {
         <Band answer={answer} />
         {race ? <Text variant="t15" weight="semibold" numeric>{answer.headline}</Text> : null}
         <Times answer={answer} />
-        {answer.gap ? <Text testID="confidence-gap" variant="t15" weight="semibold" numeric>{answer.gap.line}</Text> : null}
+        {answer.gap ? <Text testID="confidence-gap" variant="t15" weight="semibold" numeric>{answer.gap.line}</Text>
+          : teaser?.gap_line ? <Text testID="confidence-gap" variant="t15" weight="semibold" numeric>{teaser.gap_line}</Text> : null}
         {answer.estimate ? (
           <Text variant="t12" tone="text2" numeric>{`Likely range ${answer.estimate.range_said}.${answer.estimate.from ? ` ${answer.estimate.from}.` : ''}`}</Text>
         ) : null}
@@ -249,11 +282,13 @@ export function ConfidenceView({ answer, onTarget, onFeel, onBuild }: {
         ) : null}
         {answer.score_said ? <Text variant="t12" tone="muted">{answer.honest}</Text> : null}
       </Card>
+      {pro ? trend : null}
+      {teaser ? <><FirstChange teaser={teaser} /><Locked teaser={teaser} /></> : null}
       {answer.feel && onFeel ? <Feel key={`${race?.date}-${answer.feel.said}-${answer.feel.why}`} feel={answer.feel} onFeel={onFeel} /> : null}
-      {answer.change ? <Change change={answer.change} /> : null}
+      {answer.change ? <Change change={answer.change} added={pro} /> : null}
       {actions.length ? (
         <Card testID="confidence-next">
-          <Text variant="label">{answer.state === 'ok' && actions.length > 1 ? 'What would help most' : 'What to do next'}</Text>
+          <Heading added={pro && answer.state === 'ok'}>{answer.state === 'ok' && actions.length > 1 ? 'What would help most' : 'What to do next'}</Heading>
           {actions.map((a, i) => (
             <View key={a.key} style={{ flexDirection: 'row', gap: 10 }}>
               {actions.length > 1 ? <Text variant="t15" tone="muted" numeric>{String(i + 1)}</Text> : null}
@@ -268,32 +303,26 @@ export function ConfidenceView({ answer, onTarget, onFeel, onBuild }: {
       ) : null}
       {answer.factors.length ? (
         <Card testID="confidence-factors">
-          <Text variant="label">What it’s based on</Text>
+          <Heading added={pro}>What it’s based on</Heading>
           <View style={{ gap: 16 }}>{answer.factors.map((f) => <Factor key={f.key} f={f} />)}</View>
           {answer.past_line ? <Text testID="confidence-past" variant="t12" tone="text2" numeric>{answer.past_line}</Text> : null}
         </Card>
       ) : null}
-      {answer.trend ? (
-        <Card testID="confidence-trend">
-          <Text variant="label">Your estimate over time</Text>
-          <Trend trend={answer.trend} goal={race?.target_seconds ?? null} />
-          <Text variant="t12" tone="text2" numeric>{`${answer.trend.line}${goal?.said ? ' The dashed line is your goal.' : ''}`}</Text>
-        </Card>
-      ) : null}
-      {answer.import_history ? (
+      {pro ? null : trend}
+      {answer.import_history && !waiting ? (
         <Card testID="confidence-history">
           <Text variant="t15" weight="semibold">Add your past runs</Text>
-          <Text variant="t12" tone="text2">Garmin only sends runs from the day you connected. A file from Garmin Connect fills in the rest.</Text>
-          <TextLink label="Add past runs" hint="Opens the page in your browser" onPress={() => open(answer.import_history as string)} />
+          {addRuns('Garmin only sends runs from the day you connected. A file from Garmin Connect fills in the rest.')}
         </Card>
       ) : null}
-      <Card testID="confidence-how">
-        <Text variant="label">How it’s calculated</Text>
-        <Text variant="t12" tone="text2">{answer.how}</Text>
-        {answer.typical ? <Text variant="t12" tone="text2" numeric>{answer.typical.line}</Text> : null}
-        {answer.targets_from ? <Text variant="t12" tone="text2">{answer.targets_from}</Text> : null}
-        {(answer.sources ?? []).map((s) => <TextLink key={s.url} size={12} label={s.title} hint="Opens the study in your browser" onPress={() => open(s.url)} />)}
-      </Card>
+      {answer.locked ? null : <Card variant="collapsible" testID="confidence-how" label="How it’s calculated, and where the ranges come from" detail={(
+        <>
+          <Text variant="t12" tone="text2">{answer.how}</Text>
+          {answer.typical ? <Text variant="t12" tone="text2" numeric>{answer.typical.line}</Text> : null}
+          {answer.targets_from ? <Text variant="t12" tone="text2">{answer.targets_from}</Text> : null}
+          {(answer.sources ?? []).map((s) => <TextLink key={s.url} size={12} label={s.title} hint="Opens the study in your browser" onPress={() => open(s.url)} />)}
+        </>
+      )} />}
     </Screen>
   );
 }
