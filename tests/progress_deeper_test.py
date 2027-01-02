@@ -251,6 +251,19 @@ def asking(client: TestClient) -> None:
     settled(paying)
     check("and no more once the runs have stopped", garmin_cache.get(p_token, deeper.KEPT, "")[1]["done"] and not [a for a in asked if a[1] < (now - timedelta(days=130)).isoformat()], asked)
 
+    def stopped(*_: Any, **__: Any) -> Any:
+        raise RuntimeError("not connected")
+    base.DEMO.get_activities_by_date = stopped
+    garmin_cache.forget(p_token, {"activities"})
+    hosted_session_clear()
+    res = client.get("/app/api/progress", headers={**paying, **WEB})
+    check("their watch's connection stopped: an error, so the apps keep the Progress they have", res.status_code == 502, res.status_code)
+    base.DEMO.get_activities_by_date = activities
+    hosted_session_clear()
+    asked.clear()
+    check("connected again: the same sections, without reading the years before again", get(paying)["deeper"] == o
+          and not [a for a in asked if a[1] < (now - timedelta(days=130)).isoformat()], asked)
+
     every.append(run(now, 31, 330))
     garmin_cache.forget(p_token, {"activities"})
     hosted_session_clear()
@@ -273,8 +286,13 @@ def asking(client: TestClient) -> None:
 
     # -- a trial, a friend, a route taken out, and someone new
     os.environ["DAASH_PRO_TRIAL_DAYS"] = "14"
-    _, _, tess = person("tess@deeper.example", None)
+    _, t_pid, tess = person("tess@deeper.example", None)
     check("opening Progress first starts the trial, unlocked", get(tess, True)["deeper"]["locked"] is False)
+    with store._connect() as conn:
+        conn.execute("UPDATE pro_trials SET trial_started_at = trial_started_at - 1296000, trial_ends_at = trial_ends_at - 1296000 WHERE ref = ?", (support.ref_for(t_pid),))
+    over = settled(tess)
+    check("after it, Progress is Free's: a title and a line each, and the card", over["deeper"]["locked"] is True and over["pro"]["status"] == "free"
+          and all(set(x) == {"key", "title", "headline"} for x in over["deeper"]["sections"]) and "card" in over["deeper"], over["deeper"])
     os.environ["DAASH_PRO_TRIAL_DAYS"] = "0"
     os.environ["DAASH_PRO_ROUTES"] = "official"
     check("a route Pro doesn't reach sees nothing of it", "deeper" not in get(free))
