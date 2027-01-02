@@ -46,6 +46,7 @@ export const seen = (vm, also) => C.sectionsSeen(vm, also);
 
 /** goal: { answer, settled } from the confidence endpoint. strength: its card, or "". ask: the Coach's button for a question, or null. */
 export function view(d, vm, { goal, strength, ask, source }) {
+  told = false;
   const top = [
     vm.problem ? `<div class="card pad" id="pg-problem" role="status"><span class="meta pg-body">${esc(vm.problem)}</span></div>` : "",
     vm.empty && !strength ? `<div class="card pad" id="pg-empty"><span class="meta pg-body">${esc(C.EMPTY_WORDS)}</span></div>` : "",
@@ -111,7 +112,7 @@ function planStrip(p) {
   const on = (p.bars || []).find((b) => b.start === at.plan), link = p.bars && C.planLink(p, at.plan);
   return `<section class="card pad stack" id="pg-plan">${kicker("Your plan")}
     <div class="stack-tight"><span class="strong">${esc(p.title)}</span>${p.next ? `<span class="meta">${esc(p.next)}</span>` : ""}</div>
-    ${p.bars ? readout("plan", on && C.planWeekText(on), "a bar to see that week") : ""}${chart("plan", p.spoken)}
+    ${p.bars ? readout("plan", on && C.planWeekText(on)) : ""}${chart("plan", p.spoken)}
     ${link ? `<a class="link-plain pg-week" id="pg-plan-open" href="#/plan?week=${esc(link.start)}">${esc(link.label)} ${H.ICON.right(14)}</a>` : ""}</section>`;
 }
 
@@ -135,7 +136,7 @@ function tile(x) {
 /** One of several lines, in the room the tallest of them needs: swapping them never moves what is under it. */
 const roomFor = (lines, now) => `<span class="pg-room">${[...new Set(lines.filter(Boolean))].map((l) => `<span class="meta${l === now ? "" : " off"}">${t(l)}</span>`).join("")}</span>`;
 
-const tileHint = (on) => { const all = H.desktop() ? C.TILE_HINT.all.replace("Tap", "Click") : C.TILE_HINT.all; return roomFor([all, C.TILE_HINT.one], on ? C.TILE_HINT.one : all); };
+const tileHint = (on) => roomFor([C.TILE_HINT.one], on ? C.TILE_HINT.one : null);
 
 /** A tile's bar a week, each in a column tall enough to tap. */
 const tileBars = (name, bars, on) => `<span class="pg-bars">${bars.map((b) => `<span data-pg="tile" data-key="${esc(name)}" data-week="${esc(b.start)}"><i class="${esc(b.is)}${on && on !== b ? " dim" : ""}" style="height:${Math.max(3, Math.round(b.h * 30))}px"></i></span>`).join("")}</span>${tileHint(on)}`;
@@ -153,9 +154,15 @@ function picture(v) {
 const recap = (r) => `<section class="pg-recap" id="pg-recap"><button type="button" class="pg-toggle" data-pg="recap" aria-expanded="${at.recap}">Month recap · ${esc(r.month)}<span class="pg-turn" aria-hidden="true">${H.ICON.down()}</span></button>
     ${at.recap ? `<p class="pg-body" id="pg-recap-text">${t(r.text)}</p>` : ""}</section>`;
 
-/** The line above a chart that can be tapped: what was picked, or how to pick. Its room is kept whether or not it is
- * filled, two lines where the words can run to two, so the bars under it never move; the words sit next to the chart. */
-const readout = (name, picked, hint, short) => `<div class="pg-read${short ? " short" : ""}" aria-hidden="true"><span class="${picked ? "pg-body" : "meta"}" id="pg-${name}-read">${picked ? esc(picked) : `${H.desktop() ? "Click" : "Tap"} ${hint}`}</span></div>`;
+/** The line above a chart that can be tapped: what was picked. Its room is kept whether or not it is filled, two lines where
+ * the words can run to two, so the bars under it never move; the words sit next to the chart. How to pick is said once, over
+ * the first chart on the screen (Jan 2): it used to be over every one. */
+let told = false;
+const readout = (name, picked, short) => {
+  const hint = told ? "" : `${H.desktop() ? "Click" : "Tap"} any chart to see more`;
+  told = true;
+  return `<div class="pg-read${short ? " short" : ""}" aria-hidden="true"><span class="${picked ? "pg-body" : "meta"}" id="pg-${name}-read">${picked ? esc(picked) : hint}</span></div>`;
+};
 
 /** This week against last week: three figures, each over last week's. */
 const week = (w) => `<section class="card pad stack" id="pg-week" style="gap:12px">${kicker(w.title)}<span class="sr-only">${esc(w.spoken)}</span>
@@ -191,15 +198,15 @@ const OPEN = {
     const range = rangeOf(s), v = trendOf(s), on = v.bars.find((b) => b.start === at.bar), pace = s.pace, steady = pace && steadyOf(s), month = steady && picked(steady.points, at.steady);
     return `${s.ranges.length > 1 ? `<div class="segmented pg-seg" role="group" aria-label="Range" style="grid-template-columns:repeat(${s.ranges.length},1fr)">${s.ranges.map((r) => `<button type="button" class="${r.key === range ? "on" : ""}" aria-pressed="${r.key === range}" data-pg="range" data-key="${esc(r.key)}">${esc(r.label)}</button>`).join("")}</div>` : ""}
       ${chips("What to show", "trend", s.measures, at.trend)}
-      <span class="pg-say">${esc(v.headline)}</span>${readout("trend", on && on.text, "a bar to see it")}${chart("trend", v.spoken)}
+      <span class="pg-say">${esc(v.headline)}</span>${readout("trend", on && on.text)}${chart("trend", v.spoken)}
       ${v.note ? `<span class="meta">${esc(v.note)}</span>` : ""}
       ${pace ? `<div class="stack pg-sub" id="pg-steady"><span class="strong">${esc(pace.title)}</span>${pace.line ? `<span class="pg-body">${esc(pace.line)}</span>` : ""}
-        ${readout("steady", month && month.text, "the line to see that month", true)}${chart("steady", steady.spoken)}<span class="meta">${esc(pace.note)}</span></div>` : ""}`;
+        ${readout("steady", month && month.text, true)}${chart("steady", steady.spoken)}<span class="meta">${esc(pace.note)}</span></div>` : ""}`;
   },
   estimate(s) {
     if (s.wait) return `<span class="pg-body">${esc(s.wait)}</span>${s.need ? `<span class="pg-dots"><span class="pg-dots" aria-hidden="true">${Array.from({ length: s.need }, (_, n) => `<i class="${n < s.have ? "on" : ""}"></i>`).join("")}</span><span class="meta">${esc(s.count)}</span></span>` : ""}`;
     const on = picked(s.points, at.est);
-    return `<span class="pg-say">${esc(s.line)}</span>${readout("est", on && on.text, "the line to see that week", true)}${chart("estimate", s.spoken)}
+    return `<span class="pg-say">${esc(s.line)}</span>${readout("est", on && on.text, true)}${chart("estimate", s.spoken)}
       ${key([["dot", "Estimated finish"], ...(s.goal ? [["goal", `Goal ${s.goal.said}`]] : [])])}`;
   },
   records: (s) => `<div>${s.rows.map((r) => {
@@ -228,7 +235,7 @@ function volume(v, ask) {
   return `<section class="card pad stack pg-card" id="pg-volume">${kicker("Weekly volume")}
     ${stats.length ? `<div class="pg-figs"><span class="sr-only">${t(v.headline)}</span>${stats.map((s) => `<div aria-hidden="true"><span class="meta">${esc(s.label)}</span><span class="st-fig ${s.warn ? "warn" : ""}">${t(s.value)}</span><span class="meta">${t(s.sub)}</span></div>`).join("")}</div>`
       : `<span class="pg-say">${t(v.headline)}</span>`}
-    ${readout("volume", picked && C.volumeWeekText(picked), "a bar to see that week")}
+    ${readout("volume", picked && C.volumeWeekText(picked))}
     ${chart("volume", C.volumeSpoken(v))}
     ${band ? key([["base", band]]) : ""}
     ${v.line ? `<div class="pg-line" id="pg-volume-line">${v.line.warn ? mark : ""}<span class="grow"><span class="pg-body">${t(v.line.text)}</span>${asked}</span></div>` : ""}
@@ -253,17 +260,17 @@ function fitness(f, first) {
   let body = "", detail = "";
   if (tab === "easy") {
     const share = f.easy.easyShare, week = f.easy.points.find((p) => p.date === at.easy);
-    body = `<span class="pg-say">${t(C.easyHeadline(f.easy, first))}</span>${readout("easy", week && C.easyPointText(week), "the line to see that week", true)}${chart("easy", C.easySpoken(f.easy))}
+    body = `<span class="pg-say">${t(C.easyHeadline(f.easy, first))}</span>${readout("easy", week && C.easyPointText(week), true)}${chart("easy", C.easySpoken(f.easy))}
       ${share != null ? `<span class="pg-line pg-body"><span class="${share >= C.EASY_SHARE_TARGET ? "pg-tick" : "pg-bang"}" aria-hidden="true">${share >= C.EASY_SHARE_TARGET ? H.ICON.check(10) : "!"}</span><span>Easy days actually easy: ${Math.round(share)}% this week</span></span>${chart("share", C.easyShareSpoken(share))}` : ""}`;
   } else if (tab === "quality") {
     body = `<span class="pg-say">${t(C.qualityHeadline(kind))}</span>
       ${kinds.length > 1 ? `<div class="pg-chips" role="group" aria-label="Kind of reps">${kinds.map((k) => `<button type="button" class="pg-chip ${k === kind ? "on" : ""}" aria-pressed="${k === kind}" data-pg="kind" data-key="${esc(k.key)}">${esc(k.label)}</button>`).join("")}</div>` : ""}
-      ${readout("quality", kind.points[at.rep] && C.repPointText(kind.points[at.rep]), "a dot to see that session", true)}
+      ${readout("quality", kind.points[at.rep] && C.repPointText(kind.points[at.rep]), true)}
       ${chart("quality", C.qualitySpoken(kind))}${key([["dot", "Rep pace"], ["ring", "Rep heart rate"]])}`;
     detail = `<span class="meta">${esc(C.QUALITY_NOTE)}</span>`;
   } else {
     const l = f.long, rows = l.drift || [], drift = C.driftLine(rows), week = l.weeks.find((w) => C.longKey(w) === at.long);
-    body = `<span class="pg-say">${t(C.longHeadline(l))}</span>${readout("long", week && C.longWeekText(l, week), "a bar to see that week")}${chart("long", C.longSpoken(l))}
+    body = `<span class="pg-say">${t(C.longHeadline(l))}</span>${readout("long", week && C.longWeekText(l, week))}${chart("long", C.longSpoken(l))}
       ${drift ? `<span class="pg-body" id="pg-drift">${esc(drift)}</span>` : ""}
       ${key([["done", "Longest run"], ...(l.weeks.some((w) => w.plannedKm != null) ? [["plan", "Planned"]] : []), ...(l.weeks.some((w) => (C.longBar(w) || {}).race) ? [["race", "Race"]] : []), ...(l.peak ? [["band", `Peak ${C.peakKmWords(l.peak)}`]] : [])])}`;
     if (rows.length) detail = `${rows.map((r) => `<span class="pg-row"><span class="meta">${esc(C.shortDate(r.date))}</span><span class="grow">${t(`${r.km} km`)}</span><span class="strong">${r.bpm >= 0 ? "+" : "−"}${Math.abs(r.bpm)} bpm</span></span>`).join("")}<span class="meta">${esc(C.DRIFT_NOTE)}</span>`;
@@ -285,7 +292,7 @@ function load(l) {
   const on = l.weeks.find((w) => w.starts === at.load);
   const has = (state) => l.weeks.some((w) => w.state === state && w.load > 0);
   return `<section class="card pad stack pg-card" id="pg-load">${kicker("Training load")}<span class="pg-body">${esc(l.headline)}</span>
-    ${readout("load", on && C.loadWeekText(on), "a bar to see that week")}${chart("load", l.spoken)}${key([["done", "Run"], ...(has("current") ? [["now", "This week"]] : []), ...(has("planned") ? [["plan", "Planned"]] : []), ["band", "Band"]])}
+    ${readout("load", on && C.loadWeekText(on))}${chart("load", l.spoken)}${key([["done", "Run"], ...(has("current") ? [["now", "This week"]] : []), ...(has("planned") ? [["plan", "Planned"]] : []), ["band", "Band"]])}
     <span class="meta">${esc(C.LOAD_NOTE)}</span></section>`;
 }
 

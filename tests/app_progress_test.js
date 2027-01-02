@@ -153,13 +153,14 @@ async function tapAll(page) {
     check("Quality is reps, by kind, and says where they come from", (await text(page, "#pg-fitness")).includes("Threshold reps got") && await page.evaluate(() => document.activeElement.dataset.key) === "quality", await text(page, "#pg-fitness"));
     await page.click('#pg-fitness [data-pg="more"]');
     check("open, it says which sessions are there", (await text(page, "#pg-more-fitness")).includes("Your latest sessions are here, and older ones you have opened"));
-    check("Quality says its dots can be tapped", (await text(page, "#pg-quality-read")) === "Tap a dot to see that session");
+    check("how to use the charts is said once, over the first", (await page.evaluate(() => [...document.querySelectorAll("[id$=-read]")].map((e) => e.textContent).filter(Boolean).join())) === "Tap any chart to see more"
+      && (await text(page, "#pg-plan-read")) === "Tap any chart to see more");
     const tapOn = async (name, at) => { const c = page.locator(`#pg-fitness .pg-chart[data-chart="${name}"]`), b = await c.boundingBox(); await c.click({ position: { x: at(b.width), y: 60 } }); };
     await tapOn("quality", (w) => w - 4);
     check("a tapped dot says its day, pace and heart rate", /^\d+ Dec · \d:\d\d \/km at \d+ bpm$/.test(await text(page, "#pg-quality-read")) && await page.locator("#pg-fitness .pg-picked-dot").count() === 1, await text(page, "#pg-quality-read"));
     if (SHOTS) await page.locator("#pg-fitness").screenshot({ path: path.join(SHOTS, "quality-tapped.png") });
     await tapOn("quality", (w) => w - 4);
-    check("and tapped again clears it", (await text(page, "#pg-quality-read")).startsWith("Tap a dot"));
+    check("and tapped again clears it", (await text(page, "#pg-quality-read")) === "");
     await page.click('#pg-fitness [data-key="long"]');
     const longWords = () => page.locator('#pg-fitness .pg-chart[data-chart="long"] text').allTextContents();
     check("Long runs names both axes", (await longWords()).includes("Longest run each week, km") && (await longWords()).includes("Week of your plan"), await longWords());

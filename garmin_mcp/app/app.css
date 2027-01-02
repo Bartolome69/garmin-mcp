@@ -1579,7 +1579,7 @@ a.pg-tile-link:hover { background-image: linear-gradient(var(--hover), var(--hov
 .pg-more { border-top: 1px solid var(--hairline); margin-bottom: -10px; }
 .pg-detail { padding-bottom: 12px; }
 .pg-recap { margin: -8px 0; padding: 0 2px; }
-.pg-read { min-height: 3em; line-height: 1.5; font-size: 15px; display: flex; align-items: flex-end; }
+.pg-read { margin-top: -10px; min-height: 3em; line-height: 1.5; font-size: 15px; display: flex; align-items: flex-end; }
 .pg-read.short { min-height: 1.5em; } .pg-read > span { line-height: 1.5; }
 .pg-line { display: flex; gap: 10px; align-items: flex-start; }
 .pg-line .grow { min-width: 0; }
