@@ -3513,31 +3513,24 @@ async def main() -> int:
               and {k: tapped[0]["properties"].get(k) for k in ("card", "tap", "opened", "app")}
               == {"card": "plan", "tap": "open_in_daash", "opened": True, "app": "ChatGPT"}
               and [e["event"] for e in SENT[before:]].count("card_shown") == 1, str(SENT[before:])[:400])
-        # Nov 15: the button's wording is an experiment. The card says which
-        # variant it drew; card_shown and card_tapped carry it as PostHog's
-        # $feature/ property, and a card that drew the button counts as the
-        # exposure. Cards without the button (run) aren't in it.
+        # Jan 1: the button's wording is fixed. A card already in a chat may still
+        # name the wording it drew: nothing of the ended experiment is recorded.
         before = len(SENT)
         await anyio_run(post_text, link, json.dumps({"card": "plan", "ok": True, "button": True, "variant": "see_week"}))
         await anyio_run(post_text, link, json.dumps({"card": "plan", "tap": "open_in_daash", "opened": True, "variant": "see_week"}))
-        await anyio_run(post_text, link, json.dumps({"card": "run", "ok": True, "variant": "see_week"}))
-        await anyio_run(post_text, link, json.dumps({"card": "session", "ok": True, "button": True, "variant": "made_up"}))
         await asyncio.sleep(0.3)
-        got = [(e["event"], e["properties"].get("card"), e["properties"].get("$feature/app-button-copy"),
-                e["properties"].get("$feature_flag_response")) for e in SENT[before:]]
-        check("the variant rides on card_shown and card_tapped, with one exposure for the card that drew the button",
-              got == [("$feature_flag_called", None, "see_week", "see_week"), ("card_shown", "plan", "see_week", None),
-                      ("card_tapped", "plan", "see_week", None), ("card_shown", "run", None, None),
-                      # A variant the card can't have drawn: the one worked out for them.
-                      ("$feature_flag_called", None, "control", "control"), ("card_shown", "session", "control", None)],
-              str(got))
+        check("a card that drew the button says so, with no wording variant and no experiment exposure",
+              [e["event"] for e in SENT[before:]] == ["card_shown", "card_tapped"]
+              and SENT[before]["properties"].get("button") is True
+              and not any("variant" in e["properties"] or "$feature/app-button-copy" in e["properties"] for e in SENT[before:]),
+              str(SENT[before:])[:400])
         # The variant comes from PostHog's flags endpoint, an hour at a time,
         # and anything going wrong is the control.
         asked = []
 
         def flags_answer(who):
             asked.append(who)
-            return {"flags": {"app-button-copy": {"enabled": True, "variant": "move_edit"}}}
+            return {"flags": {"some-wording": {"enabled": True, "variant": "move_edit"}}}
 
         def flags_down(who):
             raise OSError("down")
@@ -3546,22 +3539,14 @@ async def main() -> int:
         analytics._FLAGS.clear()
         try:
             analytics._fetch_flags = flags_answer
-            first_v = analytics.flag_variant("app-button-copy", erin_hash)
-            second_v = analytics.flag_variant("app-button-copy", erin_hash)
-            bound = garmin_server.official.use(erin)
-            try:
-                week_button, run_button = garmin_server.app_button(week=True), garmin_server.app_button()
-            finally:
-                garmin_server.official.reset(bound)
+            first_v = analytics.flag_variant("some-wording", erin_hash)
+            second_v = analytics.flag_variant("some-wording", erin_hash)
             analytics._fetch_flags = flags_down
-            down_v = analytics.flag_variant("app-button-copy", "someone-else")
+            down_v = analytics.flag_variant("some-wording", "someone-else")
         finally:
             analytics._fetch_flags = real_fetch
         check("the flag is asked of PostHog once an hour per person, by the id the events use",
               first_v == second_v == "move_edit" and asked == [analytics.distinct_id(erin_hash)], str((first_v, second_v, asked)))
-        check("and the card's button reads that variant's words",
-              week_button == {"label": "Move or edit your runs", "variant": "move_edit"}
-              and run_button == {"label": "Move or edit this run", "variant": "move_edit"}, str((week_button, run_button)))
         check("PostHog not answering is the control", down_v == "control", down_v)
         analytics._FLAGS.clear()
         # Someone on Garmin's official API alone is told how to get their full

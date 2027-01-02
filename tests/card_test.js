@@ -199,6 +199,11 @@ function decode(url) {
     check("one from an old chat doesn't look", up.calls.length === 0 && !/5 km easy/.test(up.text), JSON.stringify(up.calls));
     up = await catchingUp({ ...asIs, as_of: now }, asIs, SESSION_CARD, twice);
     check("nor does one already showing the change", up.calls.length === 0 && /Was 12 km easy/.test(up.text), JSON.stringify(up.calls));
+    // Jan 1: the button read "Open in Daash app", then "Move or edit this run" once the card had looked again.
+    const linked = { ...asWas, app_url: "https://daash.test/app/#/plan?login=abc", app_label: "Open in Daash app" };
+    up = await catchingUp(linked, { ...asIs, app_url: linked.app_url, app_label: "Move or edit this run" }, SESSION_CARD, twice);
+    check("its button reads Open in Daash app before and after it looks again",
+      /5 km easy/.test(up.text) && /Open in Daash app/.test(up.text) && !/Move or edit this run/.test(up.text), up.text.slice(0, 400));
     pings.length = 0;
 
     console.log("a progress answer");
@@ -224,10 +229,11 @@ function decode(url) {
       const title = document.querySelector(".head .title"), doc = document.documentElement;
       return { button: !!b, overflow: doc.scrollWidth > doc.clientWidth + 1,
         oneLine: !!b && b.getBoundingClientRect().height < 50,
-        beside: !!b && Math.abs(b.getBoundingClientRect().top - title.getBoundingClientRect().top) < 12 };
+        under: !!b && b.getBoundingClientRect().top >= title.getBoundingClientRect().bottom,
+        filled: !!b && getComputedStyle(b).backgroundColor === "rgb(221, 44, 37)" };
     });
-    check("Open in Daash sits beside the title, on one line, without a sideways scroll",
-      app.button && !app.overflow && app.oneLine && app.beside, JSON.stringify(app));
+    check("Open in Daash is one red button under the title, on one line, without a sideways scroll",
+      app.button && !app.overflow && app.oneLine && app.under && app.filled, JSON.stringify(app));
     await card.evaluate(() => [...document.querySelectorAll(".head button")].find((x) => x.textContent === "Open in Daash app").click());
     await page.waitForTimeout(200);
     // Nov 15: on the week the card shows, as the card's own link.

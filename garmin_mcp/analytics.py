@@ -327,9 +327,7 @@ def _payload(event: str, subject: str | None, who: str, properties: dict[str, An
 
 
 # Feature flags, asked of PostHog for one person and remembered an hour, so a
-# card doesn't wait on PostHog each time it's drawn (Nov 15: the card button's
-# wording, tested against "Open in Daash app"). Anything going wrong is the
-# control: the experiment never stands between someone and their card.
+# call doesn't wait on PostHog each time. Anything going wrong is the control.
 _FLAGS: dict[tuple[str, str], tuple[float, str]] = BoundedDict(20000)
 FLAG_MEMORY = 3600
 FLAG_TIMEOUT = 1.5
@@ -404,14 +402,6 @@ def flag_on(key: str, subject: str | None) -> bool:
         memory = 300
     _FLAGS[("on:" + key, who)] = (now + memory, "on" if on else "off")
     return on
-
-
-def known_variant(key: str, subject: str | None) -> str | None:
-    """The variant already worked out for this person, without asking PostHog."""
-    if not subject:
-        return None
-    held = _FLAGS.get((key, distinct_id(subject)))
-    return held[1] if held else None
 
 
 def _post_all(payloads: list[dict[str, Any]]) -> None:
