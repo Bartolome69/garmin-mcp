@@ -262,7 +262,7 @@ async function open(browser, { chat, hash, device = "iPhone 13", answers = {} })
     console.log("pilot on: the goal on You");
     {
       const YOU = { initial: "R", name: "Runner", watch: { name: "Forerunner", line: "Workouts go to your watch." },
-        groups: [{ title: "Goal race", rows: [{ l: "Spring Half", v: "Change", sub: "Half · 14 Mar", ask: "change" }] }],
+        groups: [], sections: [{ id: "connections", title: "Connections", rows: [] }, { id: "goal_race", title: "Goal race", rows: [{ l: "Spring Half", v: "Change", sub: "Half · 14 Mar", ask: "change", word: "goal_race" }] }],
         assistant: "Claude", ask: ASK, coach: { text: "I'd like to change my goal race." }, privacy: "https://example.com/privacy" };
       const { ctx, page, errors } = await open(browser, { chat: true, hash: "/you", answers: { you: YOU } });
       const row = await page.textContent(".you-coach");
@@ -277,7 +277,7 @@ async function open(browser, { chat, hash, device = "iPhone 13", answers = {} })
     console.log("no goal race: the builder is on the row");
     for (const chat of [true, false]) {
       const YOU = { initial: "R", name: "Runner", watch: { name: "Forerunner", line: "Workouts go to your watch." },
-        groups: [{ title: "Goal race", rows: [{ l: "No goal race", v: "Set one", ask: "set", tone: "red", build: "#/build?from=you" }] }],
+        groups: [], sections: [{ id: "connections", title: "Connections", rows: [] }, { id: "goal_race", title: "Goal race", rows: [{ l: "No goal race", v: "Set one", ask: "set", tone: "red", build: "#/build?from=you", word: "goal_race" }] }],
         assistant: "Claude", ask: ASK, coach: { text: "Help me set a goal race and build a plan to it." }, privacy: "https://example.com/privacy" };
       const { ctx, page, errors } = await open(browser, { chat, hash: "/you", answers: { you: YOU } });
       const link = page.locator('#screen a[href="#/build?from=you"]');

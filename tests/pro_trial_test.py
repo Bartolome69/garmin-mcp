@@ -57,7 +57,7 @@ def main() -> int:
     os.environ.pop("DAASH_PRO_TRIAL_DAYS", None)
     answer = {"now": ANSWERS["marathon-330"]}
 
-    async def scored(_today):
+    async def scored(_today, **_):
         return json.loads(json.dumps(answer["now"]))
 
     goal_confidence.payload = scored
@@ -106,7 +106,15 @@ def main() -> int:
     pid, who = people[None]
     row = trial(pid)
     check("an unknown card is refused", card(who, "vip", "seen") == 400 and card(who, "ending", "bought") == 400)
-    card(who, "started", "seen"), card(who, "started", "closed")
+    first = get("today", who)["pro"]["trial"]["card"]
+    check("the first is above today's session", first["kind"] == "started" and first["place"] == "above", first)
+    card(who, "started", "seen")
+    check("it stays for that visit", get("today", who)["pro"]["trial"]["card"]["kind"] == "started")
+    i_pid, ivy = people["intervals"]
+    card(ivy, "started", "seen", NATIVE)
+    back(i_pid, 3600)
+    check("and is gone the next one, closed or not, on every device", get("today", ivy)["pro"]["trial"]["card"] is None and get("pro", ivy, NATIVE)["pro"]["trial"]["card"] is None)
+    card(who, "started", "closed")
     check("closing the first puts it away on every device", get("today", who)["pro"]["trial"]["card"] is None and get("pro", who, NATIVE)["pro"]["trial"]["card"] is None)
     for i in range(3):
         send(client, who, f"m{i}")
@@ -120,7 +128,7 @@ def main() -> int:
     check("12 days in less a minute: not yet", said["card"] is None, said)
     back(pid, 120)
     said = get("you", who)["pro"]["trial"]["card"]
-    check("on day 12: it ends in 2 days, with what they've used", said["title"] == "Your Pro trial ends in 2 days"
+    check("on day 12, under the session: it ends in 2 days, with what they've used", said["place"] == "below" and said["title"] == "Your Pro trial ends in 2 days"
           and said["used"] == "So far you've asked Coach 3 times and checked goal confidence once.", said)
     base.SENT.clear()
     card(who, "ending", "seen"), card(who, "ending", "seen", NATIVE)
@@ -145,7 +153,9 @@ def main() -> int:
     check("trial_ended once", len(over) == 1 and set(props(over[0])) == {"platform", "route", "cohort"}, over)
     phone = get("pro", who, NATIVE)["pro"]
     check("the native app has the card with no price or link", phone["trial"]["card"]["kind"] == "ended" and not any(w in json.dumps(phone) for w in FOR_SALE), phone)
+    check("under the session too", end["place"] == "below")
     card(who, "ended", "closed")
+    card(who, "ending", "closed", NATIVE)
     said = get("today", who)["pro"]
     check("closed: quietly Free", "trial" not in said and said["status"] == "free" and said["teaser"] is True, said)
     for _ in range(2):
@@ -215,10 +225,26 @@ def main() -> int:
             tease = got["teaser"]
             check(f"{name}, {path}: nothing locked is sent, and the teaser has a line to give", not out and tease["hook"] and tease["locked"]
                   and all(r["title"] and r["hook"] for r in tease["locked"]) and "None" not in json.dumps(tease), (out, tease))
+    hooked = {**full, "hooks": {"pace": "Your recent tempos are 9 s/km slower than goal pace, warm-ups included.", "endurance": "Your longest run in 4 weeks is 21 km."}}
+    answer["now"] = hooked
+    rows = {r["key"]: r["hook"] for r in get("confidence", tam)["teaser"]["locked"]}
+    check("a locked row says what is theirs, or else what it covers", rows == {**hooked["hooks"], "actions": "The other changes worth making, in order."}, rows)
+    os.environ["DAASH_PRO_TRIAL_DAYS"] = "14"
+    check("and they go to nobody any other way", "hooks" not in get("confidence", pat) and "hooks" not in get("v1/confidence", pat, NATIVE)
+          and "hooks" not in get("confidence?summary=1", tam))
+    os.environ["DAASH_PRO_TRIAL_DAYS"] = "0"
     bare = {**full, "goal": None, "gap": None, "actions": [], "trend": None, "factors": []}
     tease = pro.confidence_teaser(bare)
     check("no goal, no gap and no history: still no error, and the hook is about going faster", tease["gap_line"] is None
           and tease["hook"] == "See what would make your next race faster.", tease)
+
+    said = lambda **more: pro.today_line({"state": "ok", "score": 66, "score_said": "66", "race": {"phrase": "Riverside Marathon"}, **more})  # noqa: E731
+    goal = {"goal": {"said": "3:30"}}
+    check("Today's line about Pro is about their own goal, and there is none without a score",
+          said(**goal, gap={"seconds": 780, "said": "13 minutes"}) == {"title": "You're 13 min off 3:30.", "line": "Pro shows how to close it."}
+          and said(**goal, gap={"seconds": -240, "said": "4 minutes"}) == {"title": "You're 4 min inside 3:30.", "line": "Pro shows what would make you faster."}
+          and said() == {"title": "You're at 66 of 100 for Riverside Marathon.", "line": "Pro shows what would raise it."}
+          and pro.today_line({"state": "no_goal"}) is None, said())
 
     # -- a subscriber whose watch connection stops ---------------------------------------------------
     now = int(time.time())

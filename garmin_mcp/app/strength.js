@@ -545,7 +545,7 @@ document.addEventListener("keydown", (ev) => {
 
 // -- a saved workout, and an exercise over time -------------------------------------------------------------------------
 
-const TABS = { today: ["#/today", "Today"], plan: ["#/plan", "Plan"], progress: ["#/progress", "Progress"] };
+const TABS = { today: ["#/today", "Today"], plan: ["#/plan", "Plan"], progress: ["#/progress", "Progress"], you: ["#/you/runs", "Your activities"] };
 const tabOf = (from) => (from === "plan" || from === "progress" ? from : "today");
 const savedHref = (id, from) => `#/strength/workout/${encodeURIComponent(id)}?from=${tabOf(from)}`;
 const exHref = (key, from, w) => `#/strength/exercise?key=${encodeURIComponent(key)}&from=${tabOf(from)}${w ? `&w=${encodeURIComponent(w)}` : ""}`;

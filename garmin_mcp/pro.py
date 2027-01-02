@@ -104,9 +104,10 @@ PREVIEWS_PRO = ("pro", "near", "cancelled", "past_due")
 PREVIEWS_TRIAL = {"trial_start": 14, "trial": 9, "trial_ending": 2}  # and the days left each shows
 PREVIEWS = ("real", "free", "limit", *PREVIEWS_PRO, *PREVIEWS_TRIAL, "trial_ended")
 PREVIEW_USED = {"coach": 14, "confidence": 5}  # a trial's counts, for a preview: the tester's own may be none
-# The trial's one-time cards, in the order they come. Each goes once it is closed, or a day after it was first seen.
+# The trial's one-time cards, in the order they come. Each goes for good once it is closed, on every device. The first is
+# for the first visit only; the other two also go a day after they were first seen.
 CARDS = ("started", "ending", "ended")
-CARD_STAYS = 86400
+CARD_STAYS = {"started": 1800, "ending": 86400, "ended": 86400}     # half an hour: one visit, as store.TRIAL_OPEN_GAP has it
 STARTED_FOR = 3 * 86400  # the first card is news for this long
 ENDING_AT = 2 * 86400    # and the second comes with this much left
 NEAR = 28  # messages used, for the preview of a day nearly used up
@@ -410,7 +411,7 @@ def opened(token: str, person: str, now: int | None = None, platform: str | None
 
 
 # What the native apps are told: the same states, with nothing in it to buy by.
-_APP_VIEW = ("status", "state", "until", "left", "free", "source", "gates", "trial", "broken", "preview")
+_APP_VIEW = ("status", "state", "until", "left", "free", "source", "gates", "teaser", "trial", "broken", "preview")
 
 
 def app_view(found: Mapping[str, Any]) -> dict[str, Any]:
@@ -455,19 +456,20 @@ def _trial_card(s: Standing, person: str, days: int, n: str, now: int) -> dict[s
     if kind is None or CARDS.index(kind) <= (CARDS.index(row["closed"]) if row.get("closed") in CARDS else -1):
         return None
     seen = row.get(f"{kind}_seen_at")
-    if seen and now - seen >= CARD_STAYS:
+    if seen and now - seen >= CARD_STAYS[kind]:
         return None
     full, coach = "Goal confidence in full", "Coach, up to 30 messages a day"
     has = [full, coach] if "confidence" in gates_for(s.route) else [coach]
     ends = _day_said(row["trial_ends_at"], now)
+    # Where on Today, for both apps: the first opens the trial, so it is above today's session. The rest wait under it.
     if kind == "started":
-        return {"kind": kind, "title": f"Your {max(days, 1)}-day Pro trial has started" if days == trial_days() or s.preview else "You're on a Pro trial",
+        return {"kind": kind, "place": "above", "title": f"Your {max(days, 1)}-day Pro trial has started" if days == trial_days() or s.preview else "You're on a Pro trial",
                 "body": f"{'Goal confidence in full and up to 30 Coach messages a day are' if len(has) > 1 else 'Up to 30 Coach messages a day are'} "
                         f"open to you until {ends}. Nothing to pay, and it ends by itself.", "has": has, "used": None}
     if kind == "ending":
-        return {"kind": kind, "title": f"Your Pro trial ends in {n}", "body": "After that you're on Free, and nothing is charged.",
+        return {"kind": kind, "place": "below", "title": f"Your Pro trial ends in {n}", "body": "After that you're on Free, and nothing is charged.",
                 "has": [], "used": _used_said(s, person, False)}
-    return {"kind": kind, "title": "Your Pro trial has ended. Here's what you had", "body": None, "has": has, "used": _used_said(s, person, True)}
+    return {"kind": kind, "place": "below", "title": "Your Pro trial has ended. Here's what you had", "body": None, "has": has, "used": _used_said(s, person, True)}
 
 
 def trial_card(token: str, person: str, kind: str, action: str, platform: str | None, now: int | None = None) -> bool:
@@ -479,7 +481,9 @@ def trial_card(token: str, person: str, kind: str, action: str, platform: str | 
     if s is None or not s.trial or s.preview:
         return True
     if action == "closed":
-        store.close_pro_trial_card(s.ref, kind)
+        # A late word about an earlier card, from a device that was offline, never brings a later one back.
+        if CARDS.index(kind) > (CARDS.index(s.trial["closed"]) if s.trial.get("closed") in CARDS else -1):
+            store.close_pro_trial_card(s.ref, kind)
     elif store.note_pro_trial(s.ref, f"{kind}_seen_at", now) and kind == "ending":
         _count_trial("trial_reminder_viewed", person, s, platform)
     return True
@@ -608,6 +612,8 @@ def confidence_summary(answer: Mapping[str, Any]) -> dict[str, Any]:
         out["estimate"] = {k: answer["estimate"][k] for k in _ESTIMATE_FREE if k in answer["estimate"]}
     if answer.get("version") and answer.get("state") == "ok":
         out["headline"] = _confidence_headline(answer)
+    if line := today_line(answer):
+        out["pro_line"] = line
     return out
 
 
@@ -616,31 +622,48 @@ def _short_words(said: str) -> str:
     return said.replace(" minutes", " min").replace(" minute", " min").replace(" seconds", " sec").replace(" second", " sec")
 
 
+def _gap_line(answer: Mapping[str, Any]) -> str | None:
+    gap, goal = answer.get("gap") or {}, (answer.get("goal") or {}).get("said")
+    if not gap or not goal:
+        return None
+    words, seconds = _short_words(str(gap.get("said") or "")), gap.get("seconds") or 0
+    return f"You're {words} off {goal}." if seconds > 0 else f"You're {words} inside {goal}." if seconds < 0 else f"You're right on {goal}."
+
+
+def today_line(answer: Mapping[str, Any]) -> dict[str, str] | None:
+    """What Today says to Free about Pro, under the score: {title, line}, about their own goal. None when there is no
+    score, since there is then nothing of theirs to say."""
+    if answer.get("state") != "ok":
+        return None
+    gap, race = _gap_line(answer), (answer.get("race") or {}).get("phrase") or (answer.get("race") or {}).get("name") or "your race"
+    if gap and ((answer.get("gap") or {}).get("seconds") or 0) > 0:
+        return {"title": gap, "line": "Pro shows how to close it."}
+    return {"title": gap or f"You're at {answer.get('score_said') or answer.get('score')} of 100 for {race}.",
+            "line": "Pro shows what would make you faster." if gap else "Pro shows what would raise it."}
+
+
 def confidence_teaser(answer: Mapping[str, Any]) -> dict[str, Any]:
     """What Free sees of the rest, in words made for it: {gap_line, first: {text, why}, first_title, hook, locked: [{key, title, hook}]}.
 
-    The gap and the first thing that would help are given whole. The rest is its real headings, each with a line about what
-    is there and never what it says. With no goal time, or nothing to close, the hook is about going faster instead.
+    The gap and the first thing that would help are given whole. The rest is its real headings, each with one line of
+    the runner's own figures (confidence_hooks) and never what it says. With no goal time, or nothing to close, the hook is about going faster instead.
     """
     gap, goal = answer.get("gap") or {}, (answer.get("goal") or {}).get("said")
     actions = [a for a in answer.get("actions") or [] if a.get("text")]
     titles = {f.get("key"): f.get("title") for f in answer.get("factors") or []}
     short, more = (gap.get("seconds") or 0) > 0 and bool(goal), max(0, len(actions) - 1)
     words = _short_words(str(gap.get("said") or ""))
-    line = None
-    if gap and goal:
-        line = (f"You're {words} off {goal}." if short else f"You're {words} inside {goal}." if (gap.get("seconds") or 0) < 0
-                else f"You're right on {goal}.")
     changes = f"{more} more change{'' if more == 1 else 's'} would help"
     hook = (f"{changes} close your gap." if short and more else f"See how to close your {words} gap." if short
             else "See what would make your next race faster.")
-    whom = f"for {goal}" if goal else "to finish well"
-    rows = [("actions", "What else would help", "Each one with why it matters, worth most first." if more else None),
-            ("pace", titles.get("pace"), f"Your pace today against the pace {goal} takes." if goal else "What your recent runs say about your race pace."),
-            ("endurance", titles.get("endurance"), f"Your longest runs against what's typical {whom}.")]
-    return {"gap_line": line, "first_title": "What would help most",
+    # A figure of their own where there is one (confidence_hooks), else what the row covers.
+    own = answer.get("hooks") or {}
+    rows = [("actions", "What else would help", "The other changes worth making, in order." if more else None),
+            ("pace", titles.get("pace"), "Your pace now, and the pace your goal takes."),
+            ("endurance", titles.get("endurance"), "Your longest runs, and what's typical for your race.")]
+    return {"gap_line": _gap_line(answer), "first_title": "What would help most",
             "first": {"text": actions[0]["text"], "why": actions[0].get("why") or ""} if actions else None,
-            "hook": hook, "locked": [{"key": k, "title": t, "hook": h} for k, t, h in rows if t and h]}
+            "hook": hook, "locked": [{"key": k, "title": t, "hook": own.get(k) or h} for k, t, h in rows if t and h]}
 
 
 def confidence_locked(answer: Mapping[str, Any]) -> dict[str, Any]:

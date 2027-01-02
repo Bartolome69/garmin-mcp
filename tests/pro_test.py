@@ -211,7 +211,7 @@ def main() -> int:
     check("and names the account's source, so the card's benefits are true for it", view.get("source") == "intervals", view)
     phone = chat(client, bea, NATIVE)
     check("the native app gets the count and the state, with no price, plan or link", phone["pro"]["status"] == "free" and phone["allowance"]["left"] == 3
-          and not {"links", "portal", "plan", "teaser"} & set(phone["pro"]) and "stripe" not in json.dumps(phone).lower(), phone.get("pro"))
+          and not {"links", "portal", "plan"} & set(phone["pro"]) and phone["pro"]["teaser"] is view["teaser"] and "stripe" not in json.dumps(phone).lower(), phone.get("pro"))
     codes = [send(client, bea, "one").status_code, send(client, bea, "two", NATIVE).status_code, send(client, bea, "three").status_code]
     check("three go through, wherever they are sent from", codes == [200, 200, 200], codes)
     check("and the count says none are left", chat(client, bea)["allowance"] == {"cap": 3, "used": 3, "left": 0, "free": True})

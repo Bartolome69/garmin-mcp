@@ -1605,6 +1605,31 @@ def api_checks() -> None:
     check("the usual time reads plainly", rows.get("Usual run time", {}).get("v") == "Mornings", str(rows.get("Usual run time")))
     check("the goal race comes from the plan", rows.get("London Marathon", {}).get("sub") == "Target sub 3:00",
           str([r for r in rows if "arathon" in r]))
+    # Jan 2 (Bart): the order of both screens, the one coach card and the line about who makes Daash are the server's.
+    from garmin_mcp import app_layout
+    check("You's sections are in order", [s["id"] for s in you.get("sections") or []] == [
+        "connections", "pro", "goal_race", "goal_confidence", "runs", "daash", "notifications", "training", "settings"], str(you.get("sections"))[:300])
+    held = {s["id"]: [r.get("word") or r.get("action") for r in s["rows"]] for s in you.get("sections") or []}
+    check("with Back Daash then feedback, and training settings then the crew", held.get("daash") == ["back", "feedback"] and held.get("training", [])[-2:] == ["training", "crew"]
+          and held.get("goal_race") == ["goal_race"] and held.get("goal_confidence") == ["goal_confidence"], str(held))
+    check("the line about who makes Daash goes by the watch", you.get("independent") == "Daash is independent and not made or endorsed by Garmin."
+          and all(app_layout.independent(s) == "Daash is independent and not made or endorsed by your watch brand." for s in ("Suunto", "Polar", "Intervals.icu")))
+    cards = client.get("/app/api/today", headers=auth).json().get("cards") or []
+    check("Today's cards are in order", [c for c in cards if c in ("session", "confidence", "coach", "readiness", "week")] == ["session", "confidence", "coach", "readiness", "week"], str(cards))
+    check("the coach card's words come with the Coach, and not without", app_layout.today({}, True)["coach_card"]["title"] == "Ask the coach"
+          and "coach_card" not in app_layout.today({}, False) and app_layout.today({"error": "x"}, True) == {"error": "x"})
+    did = client.get("/app/api/activities", headers=auth).json()
+    check("Your activities lists the latest, with each pace's unit once", len(did.get("runs") or []) > 5 and "/km /km" not in str(did), str(did)[:300])
+    read = server.get_activities
+
+    async def not_now(*_a, **_k) -> dict:
+        return {"error": "Garmin didn't answer."}
+
+    server.get_activities = not_now
+    try:
+        check("and says so when they can't be read, rather than that there are none", client.get("/app/api/activities", headers=auth).json() == {"error": "Garmin didn't answer."})
+    finally:
+        server.get_activities = read
     # Dec 30: with no race, the row opens the builder where it's on, and is Coach's or the assistant's alone where it isn't.
     from garmin_mcp import app as app_mod, goal_confidence
     was = server.get_plan, app_mod.builder_on, goal_confidence.payload, server._on_intervals
@@ -1922,6 +1947,18 @@ def extra_checks() -> None:
           == "Slept 7:42, score 81 · HRV in range · from Garmin"
           and app_routes._rest_note({"sleep": {}, "hrv": {}}) is None,
           str(app_routes._rest_note({"sleep": {"total": "7h 42m", "score": 81}, "hrv": {"status": "BALANCED"}})))
+    tiles = lambda hrv, rhr: {t["l"]: (t["note"], t.get("low")) for t in app_routes._readiness(  # noqa: E731
+        {"readiness": {"score": 74}, "sleep": {"total": "7h 42m", "score": 81}, "hrv": {"status": hrv}, "resting_hr": rhr})["tiles"]}
+    usual, warned = tiles("BALANCED", {"today": 46, "seven_day_avg": 46}), tiles("LOW", {"today": 50, "seven_day_avg": 46})
+    check("the resting HR tile is about resting HR, and an HRV warning goes with readiness",
+          usual["Resting HR"] == ("Usual for you", None) and usual["Readiness"] == ("Ready for hard work", None)
+          and warned["Resting HR"] == ("Up 4 on usual", True) and warned["Readiness"] == ("HRV is low", True)
+          and tiles("", {"today": 42, "seven_day_avg": 46})["Resting HR"] == ("4 below usual", None)
+          and tiles("", {})["Resting HR"][0] == "No reading yet", str((usual, warned)))
+    check("one time format on a plan's rows", [app_routes._minutes_said(x) for x in ("35m 00s", "1h 24m 40s", "43s", None)]
+          == ["35 min", "85 min", "1 min", None])
+    check("a week's hard sessions in words", [app_routes._hard_said(*x) for x in ((1, 1, True), (0, 1, False), (0, 2, True), (1, 3, True))]
+          == ["1 hard session this week", "1 hard session", "2 hard sessions this week", "1 of 3 hard sessions done"])
     check("no goal race distance, no prediction to compare",
           app_routes._race_distance({"name": "Club champs"}) is None
           and app_routes._race_distance({"name": "London", "distance_km": 42.2})[0] == "timeMarathon"

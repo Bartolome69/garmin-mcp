@@ -58,7 +58,7 @@ from starlette.requests import Request
 from starlette.responses import Response, StreamingResponse
 
 from . import app as app_routes
-from . import clock
+from . import app_layout, clock
 from . import coach_choice, coach_days, coach_direct, coach_followups, coach_injury, coach_memory, coach_offers, coach_pain, coach_repeats, coach_review, coach_scope, coach_several, coach_topics, coach_week, crews
 from . import exercise_names, injury_rules, niggles, pro, reply_guard, run_feel
 from . import server as server_mod
@@ -4878,7 +4878,7 @@ async def api_chat(request: Request) -> Response:
     shown = [r for r in rows if r["role"] != "assistant" or r.get("content") or r["status"] != "streaming"]
     views = [_view(r) for r in shown]
     await _latest_extras(shown, views, person, lang)
-    answer = {"messages": views, "starters": coach_followups.starters(STARTERS, _today(), lang)}
+    answer = {"messages": views, "starters": coach_followups.starters(STARTERS, _today(), lang), "intro": app_layout.COACH_INTRO}
     # Dec 21: Daash Pro's state. The native apps' has no prices or checkout links (pro.app_view).
     found = await store.store_async(pro.opened, token, person, None, app_routes.pro_platform(request))
     if found:

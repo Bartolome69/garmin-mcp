@@ -32,7 +32,7 @@ from urllib.parse import quote
 from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
 
-from . import analysis, calibrated, units, crews, cycling, easy_check, feeling, plan_builder, plan_checks, preview, ride_view, run_detail, store, training_plan
+from . import analysis, app_layout, calibrated, units, crews, cycling, easy_check, feeling, plan_builder, plan_checks, preview, ride_view, run_detail, store, training_plan
 from .domain import plan_frame
 from . import gate as gate_mod
 from . import plan as plan_mod
@@ -331,19 +331,19 @@ def _readiness(r: Mapping[str, Any]) -> dict[str, Any] | None:
     low = score is not None and score < LOW_READINESS
     up = (rhr.get("today") - rhr.get("seven_day_avg")) if rhr.get("today") and rhr.get("seven_day_avg") else None
     hrv_status = str(hrv.get("status") or "").lower()
+    hrv_warns = hrv_status in ("low", "unbalanced", "poor")
     tiles = [
         {"l": "Readiness", "v": str(round(score)) if score is not None else "–",
-         "note": ("Take it easier" if low else "Ready for hard work" if score >= 70 else "Fine for steady work")
-         if score is not None else "Needs a night of sleep data", "low": low or None},
+         "note": "Needs a night of sleep data" if score is None else "Take it easier" if low else f"HRV is {hrv_status}" if hrv_warns
+         else "Ready for hard work" if score >= 70 else "Fine for steady work", "low": low or (score is not None and hrv_warns) or None},
         {"l": "Sleep", "v": _hours(sleep.get("total")) or "–",
          "note": f"Score {sleep['score']}" if sleep.get("score") else "No score",
          "low": bool(sleep.get("score") and sleep["score"] < 60) or None},
+        # The note is about the figure above it (Jan 2: it said "HRV in range"). An HRV warning goes with readiness, which it feeds.
         {"l": "Resting HR", "v": str(rhr["today"]) if rhr.get("today") else "–",
-         "note": f"Up {up} on usual" if up and up >= 3 else "HRV in range" if hrv_status == "balanced"
-         else f"HRV {hrv_status}" if hrv_status in ("low", "unbalanced", "poor")
-         else "No HRV status yet" if hrv_status in ("none", "no_status") else "Usual for you",
+         "note": f"Up {up} on usual" if up and up >= 3 else "No reading yet" if not rhr.get("today") else f"{-up} below usual" if up is not None and up <= -3 else "Usual for you",
          # A warning reads amber in the app (Nov 13).
-         "low": bool((up and up >= 3) or hrv_status in ("low", "unbalanced", "poor")) or None},
+         "low": bool(up and up >= 3) or None},
     ]
     reasons = []
     if sleep.get("score") and sleep["score"] < 60:
@@ -723,6 +723,7 @@ async def _suunto_today(today: date, source: str = "Suunto", ask: str = SUUNTO_A
 # Dec 20: with no plan, Today had no runs on it anywhere (they only showed beside a plan's sessions),
 # so a new Intervals.icu runner read "doesn't seem to be pulling through". Past runs always show.
 RECENT_RUNS = 5
+ACTIVITIES_SHOWN = 30  # on the page You's Runs row opens
 
 
 def _recent_row(a: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -741,9 +742,10 @@ def _recent_row(a: Mapping[str, Any]) -> dict[str, Any] | None:
         mph = _APP_MILES.get()
         shown = f"{float(a['avg_speed_kmh']) / (units.KM_PER_MI if mph else 1.0):.1f}".rstrip("0").rstrip(".")
         speed = f"{shown} {'mph' if mph else 'km/h'}"
-    pace = f"{a['pace_per_km']} /km" if a.get("pace_per_km") else None
+    pace = f"{str(a['pace_per_km']).removesuffix(' /km')} /km" if a.get("pace_per_km") else None
     figures = [f"{round(km, 1):g} km" if isinstance(km, (int, float)) and km > 0 else None,
-               speed if ride else pace if "run" in kind else None, a.get("duration")]
+               speed if ride else pace if "run" in kind else None,
+               a.get("duration") if km else _minutes_said(a.get("duration"))]
     started = str(a.get("start_local") or "")
     when = None
     day = _day_of(started)
@@ -755,22 +757,23 @@ def _recent_row(a: Mapping[str, Any]) -> dict[str, Any] | None:
                        "colour": _type("ride" if ride else "easy" if "run" in kind else "other")["colour"]})
 
 
-async def _recent_runs() -> dict[str, Any] | None:
+async def _recent_runs(most: int = RECENT_RUNS, page: bool = False) -> dict[str, Any] | None:
     """The last few activities, newest first, for a Today with no plan; and, for Intervals.icu, the plain
-    line when some came from Strava and can't be shown. None when there's nothing to show or say."""
+    line when some came from Strava and can't be shown. None when there's nothing to show or say. A page of
+    its own (page) also says when they couldn't be read."""
     try:
-        got = await server_mod.get_activities(limit=RECENT_RUNS)
+        got = await server_mod.get_activities(limit=most)
     except Exception:  # noqa: BLE001 - the list is extra on an empty Today, never a reason to fail it
         log.warning("recent runs could not be read", exc_info=True)
-        return None
+        return {"error": "Couldn't read your activities just now. Try again in a moment."} if page else None
     if not isinstance(got, Mapping) or got.get("error"):
-        return None
+        return {"error": got["error"]} if page and isinstance(got, Mapping) else None
     rows = [r for r in (_recent_row(a) for a in got.get("activities") or [] if isinstance(a, Mapping)) if r]
     note = got.get("intervals") if isinstance(got.get("intervals"), str) else None
     if not rows and not note:
         return None
     source = got.get("source") if got.get("source") in ("Intervals.icu", "Suunto", "Polar") else None
-    return drop_empty({"runs": rows[:RECENT_RUNS], "note": note, "source": source})
+    return drop_empty({"runs": rows[:most], "note": note, "source": source})
 
 
 async def _provider_ready(source: str) -> dict[str, Any] | None:
@@ -1314,6 +1317,23 @@ async def _week_targets(week: Mapping[str, Any], today: date) -> dict[Any, dict[
     return out
 
 
+def _minutes_said(took: Any) -> str | None:
+    """formatting.duration's "35m 00s" as a plan gives time: "35 min"."""
+    found = re.fullmatch(r"(?:(\d+)h )?(?:(\d+)m )?(\d+)s", str(took or ""))
+    if not found:
+        return str(took) if took else None
+    h, m, s = (int(x or 0) for x in found.groups())
+    return f"{max(1, round((h * 3600 + m * 60 + s) / 60))} min"
+
+
+def _hard_said(done: int, planned: int, this_week: bool) -> str:
+    """The week's hard sessions in words: one is only named, and its own row says if it is done."""
+    what = f"hard session{'' if planned == 1 else 's'}"
+    if planned > 1 and done:
+        return f"{done} of {planned} {what} done"
+    return f"{planned} {what}{' this week' if this_week else ''}"
+
+
 def _row(s: Mapping[str, Any], today: date, next_id: Any, extra: Mapping[str, Any] | None = None) -> dict[str, Any]:
     d = date.fromisoformat(s["date"])
     status = str(s.get("status") or "")
@@ -1346,7 +1366,7 @@ def _row(s: Mapping[str, Any], today: date, next_id: Any, extra: Mapping[str, An
         "plan_min": plan_min or None,
         "done_km": f"{round(float(s['actual_km']), 1):g}" if done and s.get("actual_km") else None,
         "done_pace": str(s["actual_pace"]).replace(" /km", "/km") if done and s.get("actual_pace") else None,
-        "done_time": s.get("actual") if done else None,
+        "done_time": _minutes_said(s.get("actual")) if done else None,
         "outcome": _outcome(s, done, status),
         "target": extra.get("target"),
         # Scheduled on the Garmin calendar and still to come: it's on the watch (at its next sync).
@@ -1565,11 +1585,12 @@ def _week_view(plan: Mapping[str, Any], weeks: Mapping[str, Mapping[str, Any]], 
     earlier, later = monday - timedelta(weeks=1), monday + timedelta(weeks=1)
     within = lambda m: m.isoformat() in weeks or _season_week(season, m) is not None  # noqa: E731
     hard = [s for s in sessions if s.get("type") in HARD_TYPES and not s.get("optional")]
+    hard_done = sum(1 for s in hard if str(s.get("status") or "").startswith("done"))
     return drop_empty({
         "starts": monday.isoformat(),
         # The week's hard sessions, and how many are done (Nov 13).
-        "hard": {"done": sum(1 for s in hard if str(s.get("status") or "").startswith("done")), "planned": len(hard)}
-        if hard else None,
+        "hard": {"done": hard_done, "planned": len(hard)} if hard else None,
+        "hard_line": _hard_said(hard_done, len(hard), monday == today - timedelta(days=today.weekday())) if hard else None,
         "title": f"Week {n}" + (f" · {phase}" if phase else "") if n else f"Week of {monday.day} {MONTHS[monday.month - 1]}",
         "done": training_plan.shown_km(run) if run is not None else None,
         "planned": training_plan.shown_km(planned) if planned else None,
@@ -2306,7 +2327,7 @@ async def you_payload() -> dict[str, Any]:
                 ask="change") if race else row("No goal race", "Set one", ask="set", tone="red",
                                           # Dec 30: a goal race is part of a plan, so the way to set one is the builder.
                                           build="#/build?from=you" if builds_here() else None),
-            row("Goal confidence", "How training supports the race", href="#/confidence",
+            row("Goal confidence", sub="How training supports the race", href="#/confidence",
                 word="goal_confidence") if race else None,
         ]),
         ("Crew", [
@@ -2333,8 +2354,11 @@ async def you_payload() -> dict[str, Any]:
     ]
     goal_prompt = ("Use Daash to change my goal race." if race else "Use Daash to set my goal race and build a plan to it.")
     goal_coach = ("I'd like to change my goal race." if race else "Help me set a goal race and build a plan to it.")
+    shown = [{"title": t, "rows": [r for r in rows if r]} for t, rows in groups if any(rows)]
+    # Dec 7: the Back Daash row and its sheet.
+    backing = support.app_options("you", support.ref_for((user.email_hash or user_token) if user else None))
     return drop_empty({
-        "source_name": src,
+        "source_name": src, "independent": app_layout.independent(src),
         "name": name, "initial": name[:1].upper() if name else "Y",
         "since": f"On Daash since {MONTHS[since.month - 1]}" + (f" {since.year}" if since.year != today.year else "") if since else None,
         "watch": {"name": device.get("lastUsedDeviceName") or "Your watch",
@@ -2351,14 +2375,13 @@ async def you_payload() -> dict[str, Any]:
         {"name": "Your device, via Intervals.icu",
          "line": "Runs and sleep come from Intervals.icu after your device syncs there. Workouts go on your "
                  "Intervals.icu calendar, which sends them on to your device when that's turned on there."},
-        "groups": [{"title": t, "rows": [r for r in rows if r]} for t, rows in groups if any(rows)],
+        "groups": shown, "sections": app_layout.you(shown, support=backing, coach=coach_on()),
         "times": {"options": [{"code": c, "label": l} for c, l in USUAL_TIMES],
                   "chosen": [c for c, said in crews._TIME_WORDS.items() if said in str((member or {}).get("times") or "")]} if member else None,
         "assistant": assistant(), "ask": _ask_links(goal_prompt), "coach": _coach(goal_coach),
         "privacy": PRIVACY,
         "heads_up": (await store.store_async(store.heads_up_for, user_token)) if user_token else None,
-        # Dec 7: the Back Daash row and its sheet.
-        "support": support.app_options("you", support.ref_for((user.email_hash or user_token) if user else None)),
+        "support": backing,
     })
 
 
@@ -3418,7 +3441,7 @@ def _schedule_id(request: Request, body: Mapping[str, Any] | None = None) -> int
 @_safe
 async def api_today(request: Request) -> Response:
     await server_mod.one_screen()
-    return _json(await _with_pro(request, await _credited(await today_payload())))
+    return _json(await _with_pro(request, app_layout.today(await _credited(await today_payload()), coach_on())))
 
 
 async def _icu_settings() -> dict[str, Any] | None:
@@ -3511,8 +3534,10 @@ async def api_confidence(request: Request) -> Response:
     from . import clock, goal_confidence, pro
 
     await server_mod.one_screen()
-    answer = await goal_confidence.payload(clock.today())
-    if request.query_params.get("summary") == "1":
+    summary = request.query_params.get("summary") == "1"
+    # A card on another screen doesn't wait for past weeks to be worked out: it draws none of them.
+    answer = await goal_confidence.payload(clock.today(), **({"wait_s": 0} if summary else {}))
+    if summary:
         return _json(pro.confidence_summary(answer))
     if request.headers.get("x-daash-ahead") != "1":
         await store.store_async(goal_confidence.note_view, answer)
@@ -3540,6 +3565,7 @@ async def confidence_for(request: Request, answer: dict[str, Any], opened: bool 
         if looked:
             pro.paywall_hit(who[1], pro_platform(request), stopped, "confidence")
         answer = pro.confidence_locked(answer)
+    answer = {k: v for k, v in answer.items() if k != "hooks"}   # only for the locked rows, which have them by now
     if answer.get("state") in ("no_goal", "finished") and builds_here():
         answer = {**answer, "build": True}   # Dec 30: "Set a goal race on your plan" comes with the way to do it
     return await _with_pro(request, answer)
@@ -3667,6 +3693,14 @@ async def api_crew(request: Request) -> Response:
 async def api_you(request: Request) -> Response:
     # Dec 21: Daash Pro's row, in the web app only (no prices or checkout links in the native apps).
     return _json(await _with_pro(request, await you_payload()))
+
+
+@mcp.custom_route(API_PREFIX + "activities", methods=["GET"])
+@_safe
+async def api_activities(request: Request) -> Response:
+    """The last activities of every kind, newest first: the page You's Runs row opens."""
+    await server_mod.one_screen()
+    return _json(await _credited(await _recent_runs(ACTIVITIES_SHOWN, page=True) or {"runs": []}))
 
 
 @mcp.custom_route(API_PREFIX + "you/times", methods=["POST"])

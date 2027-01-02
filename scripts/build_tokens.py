@@ -4,10 +4,15 @@ garmin_mcp/app/app.css is the PWA's one source of truth for its colours: its
 :root block is dark mode, :root[data-theme="light"] is light mode (repeated
 inside a prefers-color-scheme media query, which this checks stays identical).
 This reads both and checks they pair up and hold only the approved values (APPROVED
-below). It writes nothing: the native app is dark only and takes its colours from
+below). The native app is dark only and takes its other colours from
 mobile/src/theme/calm.ts, which is hand-written and not generated from app.css.
 
-    python3 scripts/build_tokens.py          # exit 1 if app.css drifts from the approved tokens
+The few colours both apps must share (readiness statuses, and Daash Pro's gold) are in design/shared-colors.json. --write puts
+them in app.css and in the native theme; each app's own check fails when it differs (shared_wrong here, and
+mobile/scripts/check-tokens.js).
+
+    python3 scripts/build_tokens.py          # exit 1 if app.css drifts from the approved or the shared tokens
+    python3 scripts/build_tokens.py --write  # first write design/shared-colors.json's colours into both apps
 
 Standard library only.
 """
@@ -21,6 +26,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CSS = ROOT / "garmin_mcp" / "app" / "app.css"
+
+SHARED = ROOT / "design" / "shared-colors.json"
+NATIVE = (ROOT / "mobile" / "src" / "theme" / "calm.ts", ROOT / "mobile" / "src" / "theme" / "widget-colors.json")
 
 # Custom properties that aren't colours: carried across as their own groups.
 NOT_COLOURS = {"radius", "sans", "mono", "desk-max"}
@@ -109,9 +117,43 @@ def read_tokens(css: str) -> dict:
     }
 
 
+def shared() -> dict[str, dict[str, str]]:
+    """design/shared-colors.json's colours by name: {css, dark, light, for}."""
+    return json.loads(SHARED.read_text())["colors"]
+
+
+def shared_wrong(css: str) -> list[str]:
+    """Where app.css doesn't say what the shared tokens do."""
+    modes = {"dark": _decls(_block(css, ":root")), "light": _decls(_block(css, ':root[data-theme="light"]'))}
+    return [f"--{t['css']} is {found.get(t['css'])} in {mode} mode, design/shared-colors.json has {t[mode]}"
+            for t in shared().values() for mode, found in modes.items() if found.get(t["css"]) != t[mode]]
+
+
+def write_shared() -> None:
+    """Put the shared colours in both apps, where each already names them."""
+    css = CSS.read_text()
+    for t in shared().values():
+        # app.css has each one three times: dark, then light twice.
+        values = iter((t["dark"], t["light"], t["light"]))
+        css = re.sub(rf"(--{t['css']}: )#[0-9A-Fa-f]{{6}}", lambda m: m[1] + next(values, t["light"]), css)
+    CSS.write_text(css)
+    theme, widgets = NATIVE
+    ts, js = theme.read_text(), widgets.read_text()
+    for name, t in shared().items():
+        ts = re.sub(rf"(?m)^(  {name}: ')#[0-9A-Fa-f]{{6}}'", lambda m: f"{m[1]}{t['dark']}'", ts)
+        js = re.sub(rf'("{name}": ")#[0-9A-Fa-f]{{6}}"', lambda m: f'{m[1]}{t["dark"]}"', js)
+    theme.write_text(ts)
+    widgets.write_text(js)
+
+
 def main(argv: list[str]) -> int:
+    if "--write" in argv:
+        write_shared()
     try:
-        tokens = read_tokens(CSS.read_text())
+        css = CSS.read_text()
+        tokens = read_tokens(css)
+        if shared_wrong(css):
+            raise TokenError("; ".join(shared_wrong(css)))
     except TokenError as exc:
         print(f"build_tokens: {exc}", file=sys.stderr)
         return 1
