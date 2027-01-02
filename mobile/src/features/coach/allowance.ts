@@ -1,6 +1,6 @@
 // Today's Coach messages (Dec 31), as the server counts them: `allowance` on GET chat and on a send it refused for being
 // past them (402 pro_required). Absent for anyone who only has the day's cap, and from an older server: nothing is drawn.
-// The app sells nothing: these words say what there is today and when it comes back, and never that there is more to buy.
+// The app sells nothing: these words say what there is today and when it comes back, and never a price or where to buy more.
 
 /** resets: when the free messages are back, where "tomorrow" would be wrong (their day is the UK's).
  *  free: these are the day's free messages, whose count always shows. Otherwise it shows only near the end of the day's. */

@@ -28,6 +28,8 @@ export const colors = {
   danger: '#FF6B66',     // destructive text only
   dangerFill: '#D93A35', // destructive button fill only
   onDanger: '#FFFFFF',
+
+  pro: '#DCC29A',        // Daash Pro alone: its badge, chip, locks and card outline (features/pro)
 } as const;
 
 export type ColorName = keyof typeof colors;

@@ -1,6 +1,6 @@
 const path = require('path');
 
-const { check, scanText, scanRed, scanAccent, scanButtons, scanToday, SRC } = require('./check-colours');
+const { check, scanText, scanRed, scanAccent, scanButtons, scanToday, scanPro, SRC } = require('./check-colours');
 
 const at = (...p) => path.join(SRC, ...p);
 
@@ -99,5 +99,11 @@ describe('token lint', () => {
     const text = ['const a = { fontSize: 15 };', 'const b = { fontSize: 17 };', '<SvgText fontSize={12} />', '<SvgText fontSize={10.5} />', 'const c = { fontSize: 28 };', 'const d = { fontSize: px(30) };'].join('\n');
     expect(scanText(text, 'x.tsx').map((f) => [f.line, f.match])).toEqual([[2, 'fontSize: 17'], [4, 'fontSize={10.5']]);
     expect(scanText(text, at('features', 'share', 'ShareCard.tsx')).map((f) => [f.line, f.match])).toEqual([[2, 'fontSize: 17'], [4, 'fontSize={10.5']]);
+  });
+
+  it('keeps the Pro colour to Pro’s own parts', () => {
+    const text = ['const a = { color: colors.pro };', '<Text tone="pro">Pro</Text>', 'const b = colors.good; // colors.pro'].join('\n');
+    expect(scanPro(text, at('features', 'coach', 'CoachView.tsx')).map((f) => f.line)).toEqual([1, 2]);
+    expect(scanPro(text, at('features', 'pro', 'ProParts.tsx'))).toEqual([]);
   });
 });
