@@ -279,21 +279,22 @@ def plan_answer(p: Persona) -> dict[str, Any]:
 
 
 def earlier_weeks(p: Persona) -> list[dict[str, Any]]:
-    """What the last eight weeks' screens would have kept for this persona."""
-    from garmin_mcp import confidence_history, goal_confidence
+    """The past weeks as the server works them out for someone opening it today (confidence_history.fill)."""
+    from garmin_mcp import confidence_history
 
-    kept: list[dict[str, Any]] = []
-    for back in range(8, 0, -1) if p.race else ():
-        then = p.today - timedelta(weeks=back)
-        got = goal_confidence.assess(**{**p.inputs(), "today": then, "activities": [
-            r for r in p.runs if r["startTimeLocal"][:10] <= then.isoformat()]})
-        kept = confidence_history.with_week(kept, got, then) or kept
-    return kept
+    made, before = [], None
+    for sunday in confidence_history.past_sundays(p.today) if p.race else ():
+        row = confidence_history.as_of(sunday, p.inputs(), p.runs, before)
+        if row:
+            made.append(row)
+            before = {"band": row["band"], "target_seconds": row["target"], "algorithm": row["v"]}
+    return made
 
 
-def screen_answer(p: Persona) -> dict[str, Any]:
-    """The whole answer a screen gets for this persona, trend and all (goal_confidence.payload without the reads)."""
-    from garmin_mcp import confidence_change, confidence_feel, confidence_history, goal_confidence, share
+def screen_answer(p: Persona, hooks: bool = False) -> dict[str, Any]:
+    """The whole answer a screen gets for this persona, trend and all (goal_confidence.payload without the reads). hooks: with
+    the lines for Free's locked rows, which pro.confidence_teaser turns into what Free is sent."""
+    from garmin_mcp import confidence_change, confidence_feel, confidence_history, confidence_hooks, goal_confidence, share
 
     kept = earlier_weeks(p)
     facts: dict[str, Any] = {}
@@ -303,6 +304,10 @@ def screen_answer(p: Persona) -> dict[str, Any]:
     got.update({"trend": confidence_history.trend(kept, got), "feel": confidence_feel.view((), got, p.today),
                 "import_history": "https://example.test/history?u=demo&s=demo" if p.provider == "official" else None,
                 "can_target": got["state"] in ("ok", "insufficient"), "today": p.today.isoformat(), "units": "mi" if p.miles else "km"})
+    got["trend_wait"] = (f"Your trend appears after {confidence_history.TREND_FROM} weeks of running."
+                         if got["estimate"] and not got["trend"] else None)
+    if hooks:
+        got["hooks"] = confidence_hooks.made(got, facts)
     return share.miles_json(got) if p.miles else got
 
 
