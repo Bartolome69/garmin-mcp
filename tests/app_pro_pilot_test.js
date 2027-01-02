@@ -130,6 +130,9 @@ const closeSheet = async (page) => { await page.click(".sheet [data-close]"); aw
       const card = await l.page.textContent("#coach-out");
       check("none left: when they are back, and nothing for sale", card.includes("You've used today's 3 free Coach messages. They reset tomorrow.") && !card.includes("Pro") && !(await l.page.$("[data-pro-plan]")), card);
       check("and no paywall is counted", l.viewed("coach") === 0);
+      const far = await open(browser, "#/coach", { allowance: { cap: 3, used: 3, left: 0, free: true, resets: "at midnight UK time" } });
+      check("where the runner's day isn't London's, it says when", (await far.page.textContent("#coach-out")).includes("They reset at midnight UK time."));
+      await far.page.context().close();
       await l.end("no offer, none left");
     }
 
@@ -156,7 +159,7 @@ const closeSheet = async (page) => { await page.click(".sheet [data-close]"); aw
       await o.page.evaluate(() => document.querySelector(".sheet [data-pro-plan]").addEventListener("click", (e) => e.preventDefault()));
       await o.page.click(".sheet [data-pro-plan]");
       await o.page.waitForTimeout(100);
-      check("the checkout tap says the plan picked and where", o.seen.events.some((e) => e.name === "pro_checkout_started" && e.properties.plan === "monthly" && e.properties.feature === "today"));
+      check("the checkout tap says the plan picked and where", o.seen.events.some((e) => e.name === "paywall_cta_clicked" && e.properties.plan === "monthly" && e.properties.feature === "today"));
       await closeSheet(o.page);
       await o.page.click('[data-act="move"]');
       check("Move opens the days", (await o.page.$(".days-grid")) !== null);
@@ -191,7 +194,13 @@ const closeSheet = async (page) => { await page.click(".sheet [data-close]"); aw
       check(`${which}: the score and the finish time show`, text.includes(locked.score_said) && text.includes(locked.estimate.said) && text.includes(locked.headline) && !text.includes("undefined"), text);
       check(`${which}: what Pro adds is named and not shown`, text.includes("Your gap to your goal") && text.includes("What would help most")
         && !(await o.page.$("#conf-change, .conf-trend, .conf-actions")) && !text.includes("Next step"));
-      check(`${which}: the card is under it, counted once`, (await o.page.$(".pro-card [data-pro-plan]")) !== null && o.viewed("confidence") === 1, o.viewed("confidence"));
+      const lockSeen = () => o.seen.events.filter((e) => e.name === "goal_confidence_locked_viewed").length;
+      const scrollTo = async (sel) => { await o.page.evaluate((q) => (q ? document.querySelector(q).scrollIntoView({ block: "center" }) : scrollTo(0, 0)), sel); await o.page.waitForTimeout(200); };
+      check(`${which}: the card is under it, and not counted before it is on the screen`, (await o.page.$(".pro-card [data-pro-plan]")) !== null && o.viewed("confidence") === 0, o.viewed("confidence"));
+      await scrollTo(".conf-locked");
+      check(`${which}: the locked part is counted when it is`, lockSeen() === 1, lockSeen());
+      await scrollTo("#screen .pro-card"); await scrollTo(null); await scrollTo("#screen .pro-card");
+      check(`${which}: and the card, each once`, o.viewed("confidence") === 1 && lockSeen() === 1, `${o.viewed("confidence")} ${lockSeen()}`);
       check("back goes to Progress", (await o.page.getAttribute("a.back", "href")) === "#/progress");
       if (locked === LOCKED_NEW) {
         await o.page.click("#conf-target");
@@ -249,8 +258,11 @@ const closeSheet = async (page) => { await page.click(".sheet [data-close]"); aw
       check("Free: the table", JSON.stringify(rows) === JSON.stringify(["Coach messages | 3 a day | 30 a day",
         "Goal confidence | Score and finish time | Plus the reasons, your gap to goal and how to close it", "Changing your plan | Included | Included", "Workouts to your watch | Included | Included"]), JSON.stringify(rows));
       check("where they are today, and annual picked", (await text(o.page)).includes("2 of 3 free Coach messages left today") && (await o.page.$eval("#membership .pro-tile input:checked", (i) => i.value)) === "yearly");
+      const down = async () => { await o.page.evaluate(() => document.getElementById("membership").scrollIntoView({ block: "center" })); await o.page.waitForTimeout(200); };
+      await down();
       await o.go("#/today");
       await o.go("#/you");
+      await down();
       check("counted once from You, however often it's opened", o.viewed("you") === 1, o.viewed("you"));
       check("no preview controls", !(await o.page.$('[data-you^="preview-"]')));
       await o.end("You, Free");
@@ -315,6 +327,17 @@ const closeSheet = async (page) => { await page.click(".sheet [data-close]"); aw
       const c = await open(browser, "#/you", { pro: paid({ ...noted(), status: "pro", state: "cancelled", left: null }) });
       check("cancelled: the price to come back at is the monthly one", (await text(c.page)).includes("£4.99 a month.") && !(await text(c.page)).includes("£49"));
       await c.end("You, cancelled, monthly alone");
+    }
+
+    // Stripe takes the payments, so deleting the account doesn't end a subscription: the sheet says so while one is running.
+    for (const [name, pro, warned] of [["paying", paid(), true], ["payment failed", paid({ state: "past_due" }), true],
+      ["cancelled", paid({ state: "cancelled" }), false], ["free", free(), false]]) {
+      const o = await open(browser, "#/you/settings", { pro });
+      await o.page.click('[data-you="delete"]'); await o.page.waitForSelector("#delete-word");
+      const note = await o.page.$("#delete-pro");
+      check(`Delete account, ${name}: ${warned ? "says to cancel Pro first, with the way to" : "nothing about Pro"}`, warned
+        ? note && (await note.textContent()).includes("Cancel Daash Pro first.") && (await note.$("[data-pro-manage]")) !== null : !note);
+      await o.end(`Delete account, ${name}`);
     }
 
     if (SHOTS) {

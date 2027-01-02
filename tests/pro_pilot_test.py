@@ -190,13 +190,11 @@ def main() -> int:
     check("with no way to pay, nobody is locked out", "locked" not in get("confidence", ann).json() and "pro" not in get("today", ann).json())
     switch(DAASH_PRO_LINK_MONTHLY="https://buy.stripe.com/test_monthly")
 
-    # -- the same Free where nothing can be sold ------------------------------------------------------
+    # -- everything, where nothing can be sold ------------------------------------------------------
     switch(DAASH_PRO="on")
     _, e_person, eve = person("eve@example.com", None)
     bare = get("confidence", eve).json()
-    check("on: an account that can't buy has the score and the finish time, and isn't told there is more",
-          bare["score"] == 82 and bare["estimate"]["said"] == "3:08" and not {"locked", "behind", "pro"} & set(bare)
-          and not any(w in json.dumps(bare) for w in ("3:11", "32 km", "convert", "Race pace")), bare)
+    check("on: an account that can't buy has Goal confidence whole", bare.get("factors") and not {"locked", "behind", "pro"} & set(bare), bare)
     check("and no Pro on any screen", not any("pro" in get(p, eve).json() for p in ("today", "plan", "you", "chat")))
     switch(DAASH_PRO="pilot")
 
@@ -220,7 +218,7 @@ def main() -> int:
           and "next_step" not in summary and len([e for e in posted("pro_paywall_hit")]) == 3, summary)
     hit = posted("pro_paywall_hit")[0]
     check("pro_paywall_hit names the feature, route and cohort, and carries nothing of the answer",
-          props(hit) == {"platform": "pwa", "feature": "confidence", "route": "official", "cohort": "pilot", "sold": True}, hit)
+          props(hit) == {"platform": "web", "feature": "confidence", "trigger": "goal_confidence", "route": "official", "cohort": "pilot", "sold": True}, hit)
 
     async def sparse(_today):
         return {**SCORED, "state": "insufficient", "score": None, "estimate": None}
@@ -340,6 +338,34 @@ def main() -> int:
         conn.execute("UPDATE pro_pilot SET teaser_dismissed_at = ? WHERE ref = ?", (a_token - 7 * DAY - 60, support.ref_for(a_person)))
     check("back after seven", get("today", ann).json()["pro"]["teaser"] is True)
 
+    # -- the apps from the stores ------------------------------------------------------------------------------
+    for phone in ("ios", "android"):
+        store_app = {**NATIVE, "X-Daash-Platform": phone}
+        answers = {p: get(p, ben, store_app) for p in ("chat", "today", "plan", "you", "confidence", "v1/today", "v1/plan", "v1/you", "v1/confidence")}
+        answers["a refused message"] = [send(client, ben, f"{phone}{i}", store_app) for i in range(4)][-1]
+        sold = {p: w for p, r in answers.items() for w in ("Daash Pro", "4.99", "49 a year", "test_monthly", "test_yearly", "billing.stripe", "membership") if w in r.text}
+        check(f"{phone}: the free version, with no price, plan or link in any answer", not sold and answers["a refused message"].status_code == 402
+              and answers["chat"].json()["allowance"]["free"] is True and "locked" not in answers["confidence"].json(), sold)
+
+    # -- friends --------------------------------------------------------------------------------------------
+    _, p_person, pip = person("pip@example.com")
+    used(p_person)
+    real_friends, analytics._friends = analytics._friends, lambda: frozenset({p_person})
+    base.SENT.clear()
+    for word in ("pilot", "on"):
+        switch(DAASH_PRO=word)
+        for headers in (WEB, NATIVE):
+            said = chat(client, pip, headers)
+            check(f"{word}: a friend has no offer, no limit and nothing locked", not {"pro", "allowance"} & set(said)
+                  and "locked" not in get("confidence" if headers is WEB else "v1/confidence", pip, headers).json()
+                  and not any("pro" in get(p, pip, headers).json() for p in ("today", "plan", "you")), said)
+        check("and a fourth message", [send(client, pip, f"{word}{i}").status_code for i in range(5)] == [200] * 5)
+    post("event", pip, {"name": "pro_paywall_viewed", "properties": {"feature": "you"}})
+    check("a friend takes no place, and sends none of the pilot's events", not joined(p_person)
+          and not [e for e in base.SENT if "paywall" in e["event"] or "limit" in e["event"] or e["event"].startswith("pro_")], base.SENT)
+    analytics._friends = real_friends
+    switch(DAASH_PRO="pilot")
+
     # -- the app's events --------------------------------------------------------------------------------
     base.SENT.clear()
     for feature in pro.FEATURES:
@@ -347,21 +373,37 @@ def main() -> int:
     seen = posted("pro_paywall_viewed")
     check("pro_paywall_viewed for each feature, the route and cohort being the server's own",
           sorted(props(e)["feature"] for e in seen) == sorted(pro.FEATURES)
-          and all(set(props(e)) == {"feature", "route", "cohort"} and props(e)["cohort"] == "pilot" and props(e)["route"] == "official"
+          and all(set(props(e)) == {"feature", "trigger", "platform", "route", "cohort"} and props(e)["cohort"] == "pilot" and props(e)["route"] == "official"
                   for e in seen), seen)
+    check("each with its own paywall", {props(e)["feature"]: props(e)["trigger"] for e in seen}
+          == {"coach": "coach_limit", "confidence": "goal_confidence", "you": "you_screen", "today": "today_card"})
+    post("event", ann, {"name": "pro_paywall_viewed", "properties": {"feature": "you"}}, {**WEB, "X-Daash-Home": "1"})
+    check("a browser tab is web, the home screen's app is pwa", [props(e)["platform"] for e in posted("pro_paywall_viewed")[-2:]] == ["web", "pwa"])
+    for headers in (NATIVE, {**NATIVE, "X-Daash-Platform": "android"}):
+        for name in ("pro_paywall_viewed", "paywall_cta_clicked", "goal_confidence_locked_viewed"):
+            post("event", ann, {"name": name, "properties": {"feature": "confidence", "plan": "monthly"}}, headers)
+    check("a paywall is never counted from a native app", len(base.SENT) == len(pro.FEATURES) + 1, base.SENT)
+    post("event", ann, {"name": "goal_confidence_locked_viewed", "properties": {"feature": "confidence"}})
+    check("goal_confidence_locked_viewed", props(posted("goal_confidence_locked_viewed")[-1])["trigger"] == "goal_confidence")
     check("an unknown feature is refused", post("event", ann, {"name": "pro_paywall_viewed", "properties": {"feature": "crew"}}).status_code == 400)
     post("event", outside, {"name": "pro_paywall_viewed", "properties": {"feature": "you"}})
-    check("someone outside the pilot sends none", len(posted("pro_paywall_viewed")) == len(pro.FEATURES))
+    check("someone outside the pilot sends none", len(posted("pro_paywall_viewed")) == len(pro.FEATURES) + 1)
 
     # -- paying, cancelling ---------------------------------------------------------------------------------
     base.SENT.clear()
     ref = support.ref_for(a_person)
+    tap = {"feature": "confidence", "trigger": "goal_confidence", "platform": "web", "plan": "monthly", "route": "official", "cohort": "pilot"}
+    post("event", ann, {"name": "paywall_cta_clicked", "properties": {"feature": "confidence", "plan": "monthly"}})
+    check("a tap on the button is paywall_cta_clicked and pro_checkout_started, alike", [props(e) for e in base.SENT] == [tap, tap]
+          and {e["event"] for e in base.SENT} == {"paywall_cta_clicked", "pro_checkout_started"}, base.SENT)
     post("event", ann, {"name": "pro_checkout_started", "properties": {"feature": "confidence", "plan": "monthly"}})
-    check("pro_checkout_started has the feature", props(posted("pro_checkout_started")[-1])
-          == {"feature": "confidence", "plan": "monthly", "route": "official", "cohort": "pilot"})
+    check("a page from before it still counts its checkout", len(posted("pro_checkout_started")) == 2 and len(posted("paywall_cta_clicked")) == 1)
     r = base.stripe(client, base.checkout("evt_pilot", ref, sub="sub_pilot", created=now - 60))
     check("the webhook gives them Pro", r.json().get("outcome") == "pro", r.text)
-    check("pro_subscribed says pilot", props(posted("pro_subscribed")[-1]).get("cohort") == "pilot")
+    paid = props(posted("pro_subscribed")[-1])
+    check("pro_subscribed says pilot, and which paywall it came from", paid.get("cohort") == "pilot" and paid.get("trigger") == "goal_confidence", paid)
+    steps = ("paywall_cta_clicked", "pro_checkout_started", "pro_subscribed")
+    check("every step is the same person", all(posted(n)[0]["distinct_id"] == analytics.distinct_id(a_person) for n in steps))
     mine = get("today", ann).json()["pro"]
     check("the day it renews is there", mine["state"] == "active" and mine["until"], mine)
     check("everything opens: no gates, no teaser", mine["status"] == "pro" and mine["gates"] == [] and mine["teaser"] is False, mine)
@@ -376,6 +418,9 @@ def main() -> int:
           and props(changed[-1]) == {"status": "cancel_scheduled", "plan": "monthly", "cohort": "pilot"}, changed)
     mine = get("today", ann).json()["pro"]
     check("and they keep Pro until it ends", mine["status"] == "pro" and mine["state"] == "cancelled" and mine["until"], mine)
+
+    check("subscription_cancelled says it too", props(posted("subscription_cancelled")[-1]) == {"plan": "monthly", "trigger": "goal_confidence",
+          "days_since_start": 0, "reason": "asked", "cohort": "pilot"}, posted("subscription_cancelled"))
 
     _, g_person, gus = person("gus@example.com")
     used(g_person)

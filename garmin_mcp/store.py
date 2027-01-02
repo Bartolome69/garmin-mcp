@@ -121,6 +121,8 @@ MIGRATIONS = (
     "ALTER TABLE welcome_people ADD COLUMN variant TEXT",
     # Dec 31: when a Pro subscription cancelled ahead of time stops (Stripe's cancel_at), so You can say it. NULL: set to renew.
     "ALTER TABLE pro_subscriptions ADD COLUMN cancel_at INTEGER",
+    # Dec 31: which paywall a checkout was opened from (pro.TRIGGERS), so the payment and any cancellation can say it.
+    "ALTER TABLE pro_checkouts ADD COLUMN opened_from TEXT",
 )
 
 # Dec 3: the welcome emails (garmin_mcp/welcome.py). One row a person and email, so each email
@@ -3013,18 +3015,25 @@ def save_pro_subscription(ref: str, *, plan: str, status: str, subscription: str
             (ref, customer, subscription, price, plan, status, current_period_end, updated_at, now, cancel_at)).rowcount > 0
 
 
-def note_pro_checkout(ref: str | None, route: str, plan: str, now: int | None = None) -> None:
-    """Keep a person's last tap on a Pro checkout button, with their sign-in route then."""
+def note_pro_checkout(ref: str | None, route: str, plan: str, now: int | None = None, opened_from: str | None = None) -> None:
+    """Keep a person's last tap on a Pro checkout button, with their sign-in route then and the paywall it was on."""
     if not ref:
         return
     with _connect() as conn:
-        conn.execute("INSERT OR REPLACE INTO pro_checkouts (ref, route, plan, at) VALUES (?, ?, ?, ?)",
-                     (ref, route, plan, int(now or time.time())))
+        conn.execute("INSERT OR REPLACE INTO pro_checkouts (ref, route, plan, at, opened_from) VALUES (?, ?, ?, ?, ?)",
+                     (ref, route, plan, int(now or time.time()), opened_from))
 
 
 def pro_checkout_route(ref: str) -> str | None:
     with _connect() as conn:
         row = conn.execute("SELECT route FROM pro_checkouts WHERE ref = ?", (ref,)).fetchone()
+    return row[0] if row else None
+
+
+def pro_checkout_from(ref: str) -> str | None:
+    """The paywall a person's last tap on a Pro checkout button was on."""
+    with _connect() as conn:
+        row = conn.execute("SELECT opened_from FROM pro_checkouts WHERE ref = ?", (ref,)).fetchone()
     return row[0] if row else None
 
 

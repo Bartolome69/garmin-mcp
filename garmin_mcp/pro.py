@@ -5,7 +5,7 @@ touched by any of this: only the app's own HTTP routes look here.
 
 One offer, the same on every platform (Dec 31). While it reaches someone, their account is either Free or Pro:
 
-- Free: DAASH_PRO_FREE_DAILY Coach messages a day, counted from the runner's own midnight; Goal confidence's score and
+- Free: DAASH_PRO_FREE_DAILY Coach messages a day, counted from midnight in London; Goal confidence's score and
   estimated finish time; and changing the plan, which is never gated.
 - Pro, £4.99 a month or £49 a year: Coach up to CHAT_DAILY_MESSAGE_CAP messages a day, and the rest of Goal
   confidence: why the score is what it is, the gap to the goal and what would close it.
@@ -14,7 +14,8 @@ What an account may do is the server's answer for the web app and the native app
 said to the web app (view), and only to an account that can buy (sellable): the native apps get the plain count
 (allowance) and no price, link or name of a paid plan.
 
-A subscription is honoured in every mode, off included.
+A subscription is honoured in every mode, off included. The accounts it doesn't reach have everything as it was, Coach up to
+the daily cap and Goal confidence whole: friends (analytics.is_friend), in every mode, and whoever can't be sold to.
 
 Switches, all read on every call so a Fly secret change needs only a restart:
 
@@ -25,8 +26,7 @@ Switches, all read on every call so a Fly secret change needs only a restart:
   got something out of Daash, store.got_value; they join when they open the web app, and
   everyone else's app is as it was) | flag (whoever PostHog's `daash-pro` flag is on for,
   flags.py, read in this process so who gets it changes without a restart; it stands in for
-  the pilot's cap and its rule, and they join on opening the web app too) | on (everyone, those who can't be sold to included:
-  they have Free, and see no offer). A forced value always wins: PostHog is asked only when
+  the pilot's cap and its rule, and they join on opening the web app too) | on (everyone who can be sold to). A forced value always wins: PostHog is asked only when
   this is `flag`, and if it can't answer nobody is offered or locked out of anything.
 - DAASH_PRO_PILOT_CAP: how many people can join the pilot, default 200.
   Testers take no place. Lowering it removes nobody who has joined.
@@ -90,6 +90,9 @@ STAYS = "Your chat stays here, and Daash in ChatGPT and Claude stays free."
 # What Pro opens, and every place in the app its offer can be opened from (analytics' `feature`).
 GATES = ("confidence", "coach")
 FEATURES = GATES + ("today", "you")
+# The same, as the pilot's events name the paywall (`trigger`), from the first look to the payment.
+TRIGGERS = {"coach": "coach_limit", "confidence": "goal_confidence", "you": "you_screen", "today": "today_card"}
+WEB = ("web", "pwa")  # where Pro is for sale: a browser tab, and the app on the home screen
 # Accounts whose workouts Daash can't put on a calendar have no goal race to score, so Coach is all Pro would give
 # them, and all the card says.
 COACH_ONLY = frozenset({"suunto", "polar"})
@@ -163,7 +166,15 @@ def free_daily() -> int:
 def refused_coach() -> str:
     """The free messages are used. Said by both apps, so with no price, link or paid plan in it."""
     free = free_daily()
-    return f"You've used today's {free} free Coach message{'' if free == 1 else 's'}. {'It resets' if free == 1 else 'They reset'} tomorrow."
+    return (f"You've used today's {free} free Coach message{'' if free == 1 else 's'}. "
+            f"{'It resets' if free == 1 else 'They reset'} {resets() or 'tomorrow'}.")
+
+
+def resets(now: int | None = None) -> str | None:
+    """When the free messages are back, for someone whose day isn't London's: "tomorrow" can be wrong there. None: tomorrow."""
+    at = datetime.fromtimestamp(time.time() if now is None else now, timezone.utc)
+    here = clock.zone()
+    return "at midnight UK time" if here and at.astimezone(here).utcoffset() != at.astimezone(clock.LONDON).utcoffset() else None
 
 
 def pilot_cap() -> int:
@@ -172,6 +183,11 @@ def pilot_cap() -> int:
 
 def _ids(name: str) -> frozenset[str]:
     return frozenset(i.strip() for i in _env(name).split(",") if i.strip())
+
+
+def said_plan(plan: str) -> str:
+    """The plan as events say it."""
+    return "annual" if plan == "yearly" else plan
 
 
 def plan_for_price(price: Any) -> str | None:
@@ -205,7 +221,7 @@ def for_sale() -> bool:
 
 
 def sellable(route: str) -> bool:
-    """Whether this account may be asked to pay. One that can't has Free, and is shown no price, table or card."""
+    """Whether this account may be asked to pay. One that can't is left as it was: no limit of Free's, no price, no card."""
     return for_sale() and route in routes() and _ready(route)
 
 
@@ -277,7 +293,8 @@ def standing(token: str, person: str, now: int | None = None) -> Standing | None
     route = route_word(store.route_of(token))
     plan = row["plan"] if paid and row else None
     state, until = _subscription_state(row, now) if paid and row else (None, None)
-    today = clock.day_start(now)
+    # Free's day is London's. A subscriber's is their own, as the daily cap's is.
+    today = clock.day_start(now, None if paid else clock.LONDON)
     if current != "off" and _tester(person):
         seat = store.pro_preview(ref) or {"state": "real", "enrolled_at": now, "teaser_dismissed_at": None}
         shown = seat["state"]
@@ -286,20 +303,22 @@ def standing(token: str, person: str, now: int | None = None) -> Standing | None
             state, until = shown if shown in ("cancelled", "past_due") else "active", until or now + 30 * 86400
         elif shown != "real":
             paid = False
-        return Standing(ref, route, paid, plan if paid else None, True,
-                        shown != "unoffered" and (shown != "real" or not for_sale() or sellable(route)), "tester",
+        sells = shown != "unoffered" and (shown != "real" or not for_sale() or sellable(route))
+        return Standing(ref, route, paid, plan if paid else None, sells, sells, "tester",
                         max(today, 0 if paid else seat["enrolled_at"]), free_daily(), seat["teaser_dismissed_at"], shown,
                         state if paid else None, until if paid else None)
     seat = store.pro_pilot(ref) if current == "pilot" else store.pro_flag(ref) if current == "flag" else None
     cohort = current if seat else "none"
     if paid:
         return Standing(ref, route, True, plan, bool(seat) or current == "on", True, cohort, today, state=state, until=until)
+    if analytics.is_friend(person):
+        return None
     if seat and sellable(route) and (current == "pilot" or flags.is_on(_flagged(token, person, route))):
         # The day they joined, what they had sent before it doesn't count.
         return Standing(ref, route, False, None, True, True, cohort, max(today, seat["enrolled_at"]), free_daily(),
                         seat["teaser_dismissed_at"])
-    if current == "on" and for_sale():
-        return Standing(ref, route, False, None, True, sellable(route), cohort, today, free_daily(), store.pro_teaser_dismissed(ref))
+    if current == "on" and sellable(route):
+        return Standing(ref, route, False, None, True, True, cohort, today, free_daily(), store.pro_teaser_dismissed(ref))
     return None
 
 
@@ -312,6 +331,8 @@ def _join(token: str, person: str, now: int) -> None:
     if _tester(person):
         if not store.pro_preview(ref):
             store.set_pro_preview(ref, "real", restart=True, now=now)
+        return
+    if analytics.is_friend(person):
         return
     if current == "flag":
         _join_flag(token, person, ref, now)
@@ -392,16 +413,18 @@ def view(token: str, person: str, now: int | None = None) -> dict[str, Any] | No
 
 
 def allowance(token: str, person: str, cap: int, now: int | None = None) -> dict[str, Any] | None:
-    """Today's Coach messages, for every platform: {cap, used, left, free}, or None where only the daily cap applies.
+    """Today's Coach messages, for every platform: {cap, used, left, free, resets}, or None where only the daily cap applies.
+    resets is there only when it isn't simply tomorrow.
 
     free says whether these are the free messages (their count is always shown) or a subscriber's day (only shown near
     its end). It names no plan and no price, so the native apps can have it."""
     try:
         s = standing(token, person, now)
-        if s is None:
+        if s is None or not (s.pro or s.offered):
             return None
         limit, used = cap if s.pro else min(cap, s.free), s.used(person)
-        return {"cap": limit, "used": min(used, limit), "left": max(0, limit - used), "free": not s.pro}
+        return {"cap": limit, "used": min(used, limit), "left": max(0, limit - used), "free": not s.pro,
+                **({"resets": resets(now)} if not s.pro and resets(now) else {})}
     except Exception:  # noqa: BLE001 - never stop a screen for this
         log.warning("coach allowance failed", exc_info=True)
         return None
@@ -479,8 +502,22 @@ def confidence_locked(answer: Mapping[str, Any], sells: bool = True) -> dict[str
 def paywall_hit(person: str, platform: str | None, s: Standing, feature: str) -> None:
     """Someone on Free was stopped where Pro would have carried on. `sold`: whether they were offered it there."""
     analytics.capture("pro_paywall_hit", person, {k: v for k, v in {
-        "platform": platform, "feature": feature, "route": s.route, **tags(s.cohort),
-        "sold": s.sells and platform == "pwa"}.items() if v is not None})
+        "platform": platform, "feature": feature, "trigger": TRIGGERS[feature], "route": s.route, **tags(s.cohort),
+        "sold": s.sells and platform in WEB}.items() if v is not None})
+
+
+def coach_sent(token: str, person: str, platform: str | None) -> None:
+    """A Coach message was kept: coach_limit_reached when it was the last of today's free ones, so once a day, on every platform."""
+    if mode() == "off":
+        return
+    try:
+        s = standing(token, person)
+        if s is None or s.pro or not s.offered or s.preview not in (None, "real") or s.used(person) != s.free:
+            return
+        analytics.capture("coach_limit_reached", person, {k: v for k, v in {
+            "platform": platform, "trigger": TRIGGERS["coach"], "route": s.route, **tags(s.cohort)}.items() if v is not None})
+    except Exception:  # noqa: BLE001 - counting never stops a message
+        log.warning("coach limit not counted", exc_info=True)
 
 
 def dismiss_teaser(token: str, person: str, now: int | None = None) -> None:
@@ -500,9 +537,10 @@ def preview(person: str, state: str, now: int | None = None) -> bool:
     return True
 
 
-def note_checkout(token: str, person: str, plan: str) -> None:
-    """A tap on a Pro checkout button: kept (ref, route, plan) so the payment that follows can say which route paid."""
-    store.note_pro_checkout(support.ref_for(person), route_word(store.route_of(token)), plan)
+def note_checkout(token: str, person: str, plan: str, trigger: str | None = None) -> None:
+    """A tap on a Pro checkout button: kept (ref, route, plan, paywall) so the payment that follows can say which route
+    paid and which paywall led to it."""
+    store.note_pro_checkout(support.ref_for(person), route_word(store.route_of(token)), plan, opened_from=trigger)
 
 
 # -- Stripe ------------------------------------------------------------------------------
@@ -573,7 +611,7 @@ def cohort_of(ref: str) -> str:
 
 
 def _person_props(status: str, plan: str) -> dict[str, Any]:
-    return {"pro_status": status, "pro_plan": plan}
+    return {"pro_status": status, "pro_plan": said_plan(plan)}
 
 
 def paid(session: Mapping[str, Any], plan: str, created: int, now: int) -> str:
@@ -585,7 +623,7 @@ def paid(session: Mapping[str, Any], plan: str, created: int, now: int) -> str:
         # links always carry it); the portal and Stripe still have the payment.
         log.warning("pro checkout without a reference")
         analytics.capture_person("pro_subscribed", "anonymous", {k: v for k, v in
-                                 {"plan": plan, "currency": currency, "route": "unknown"}.items() if v})
+                                 {"plan": said_plan(plan), "currency": currency, "route": "unknown"}.items() if v})
         return "pro_anonymous"
     subscription = session.get("subscription") if isinstance(session.get("subscription"), str) else None
     customer = session.get("customer") if isinstance(session.get("customer"), str) else None
@@ -596,7 +634,8 @@ def paid(session: Mapping[str, Any], plan: str, created: int, now: int) -> str:
     store.end_pro_preview(ref)  # a tester who paid with a test card wants to see what that bought
     route = store.pro_checkout_route(ref) or "unknown"
     analytics.capture_person("pro_subscribed", ref, {k: v for k, v in
-                             {"plan": plan, "currency": currency, "route": route, **tags(cohort_of(ref))}.items() if v},
+                             {"plan": said_plan(plan), "trigger": store.pro_checkout_from(ref), "currency": currency, "route": route,
+                              **tags(cohort_of(ref))}.items() if v},
                              _person_props("active", plan))
     return "pro"
 
@@ -629,9 +668,16 @@ def subscription_changed(kind_of: str, sub: Mapping[str, Any], row: Mapping[str,
     if not saved:
         return "stale"
     if status != row["status"] or plan != row["plan"]:
-        analytics.capture_person("pro_status_changed", row["ref"], {"status": status, "plan": plan, **tags(cohort_of(row["ref"]))},
+        analytics.capture_person("pro_status_changed", row["ref"], {"status": status, "plan": said_plan(plan), **tags(cohort_of(row["ref"]))},
                                  _person_props(status, plan))
     elif status in ACTIVE and (word := _ending(sub, before)):
         # Pro carries on until the period ends; without this a pilot shorter than a month would see no cancellations.
-        analytics.capture_person("pro_status_changed", row["ref"], {"status": word, "plan": plan, **tags(cohort_of(row["ref"]))})
+        analytics.capture_person("pro_status_changed", row["ref"], {"status": word, "plan": said_plan(plan), **tags(cohort_of(row["ref"]))})
+    # Once a cancellation, when it is asked for: the end of a period that was already cancelled isn't another.
+    asked = status in ACTIVE and ends_at(sub) is not None
+    if not row.get("cancel_at") and row["status"] != "canceled" and (asked or status == "canceled"):
+        began = sub["start_date"] if isinstance(sub.get("start_date"), int) else row["created_at"]
+        analytics.capture_person("subscription_cancelled", row["ref"], {k: v for k, v in {
+            "plan": said_plan(plan), "trigger": store.pro_checkout_from(row["ref"]), "days_since_start": max(0, created - began) // 86400,
+            "reason": "payment_failed" if reason in UNPAID_CANCEL else "asked", **tags(cohort_of(row["ref"]))}.items() if v is not None})
     return status

@@ -253,8 +253,9 @@ def the_matrix(client: TestClient) -> None:
     check("the flag for everyone but friends: offered", offered(told) == whole)
     friends, analytics._friends = analytics._friends, lambda: frozenset({pal})
     check("and a friend isn't", offered(buddy) == nothing)
-    analytics._friends = friends
     define(flag("daash-pro", EVERYONE))
+    check("nor with the flag on for everyone", offered(buddy) == nothing)
+    analytics._friends = friends
     switch(DAASH_PRO_ROUTES=None)
     check("and with the note but not listed, nothing", offered(told) == nothing)
     switch(DAASH_PRO_PRIVATE_NOTE=None)
@@ -306,7 +307,7 @@ def the_matrix(client: TestClient) -> None:
     define(flag("daash-pro", in_cohort(FRIENDS)))
     check("the friends cohort: not a friend", offered(fay) == nothing)
     friends, analytics._friends = analytics._friends, lambda: frozenset({f_person})
-    check("the friends cohort: a friend", offered(fay) == whole)
+    check("the friends cohort: a friend keeps full access all the same", offered(fay) == nothing)
     analytics._friends = friends
     define(flag("daash-pro", {"properties": on_for("platform", "pwa")["properties"] + on_for("country", "GB")["properties"], "rollout_percentage": 100}))
     where, geo.country = geo.country, lambda _address: "GB"
