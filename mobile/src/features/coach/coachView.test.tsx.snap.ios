@@ -47,22 +47,34 @@ exports[`Follow-up chips and the run's feel under the latest reply (Dec 18) on i
           }
         }
       >
-        <Text
-          accessibilityRole="header"
-          maxFontSizeMultiplier={2}
+        <View
           style={
             {
-              "color": "#F4F3EE",
-              "fontFamily": "Geist-Bold",
-              "fontSize": 34,
-              "fontWeight": "normal",
-              "letterSpacing": -1.19,
-              "lineHeight": 36,
+              "alignItems": "center",
+              "columnGap": 8,
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+              "rowGap": 6,
             }
           }
         >
-          Coach
-        </Text>
+          <Text
+            accessibilityRole="header"
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-Bold",
+                "fontSize": 34,
+                "fontWeight": "normal",
+                "letterSpacing": -1.19,
+                "lineHeight": 36,
+              }
+            }
+          >
+            Coach
+          </Text>
+        </View>
       </View>
       <View
         style={
@@ -1500,22 +1512,34 @@ exports[`The Coach on ios, dark one thread: every day with its tags, a reply in 
           }
         }
       >
-        <Text
-          accessibilityRole="header"
-          maxFontSizeMultiplier={2}
+        <View
           style={
             {
-              "color": "#F4F3EE",
-              "fontFamily": "Geist-Bold",
-              "fontSize": 34,
-              "fontWeight": "normal",
-              "letterSpacing": -1.19,
-              "lineHeight": 36,
+              "alignItems": "center",
+              "columnGap": 8,
+              "flexDirection": "row",
+              "flexWrap": "wrap",
+              "rowGap": 6,
             }
           }
         >
-          Coach
-        </Text>
+          <Text
+            accessibilityRole="header"
+            maxFontSizeMultiplier={2}
+            style={
+              {
+                "color": "#F4F3EE",
+                "fontFamily": "Geist-Bold",
+                "fontSize": 34,
+                "fontWeight": "normal",
+                "letterSpacing": -1.19,
+                "lineHeight": 36,
+              }
+            }
+          >
+            Coach
+          </Text>
+        </View>
       </View>
       <View
         style={
