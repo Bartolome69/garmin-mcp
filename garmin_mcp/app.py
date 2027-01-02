@@ -3517,8 +3517,10 @@ async def api_confidence(request: Request) -> Response:
     from . import clock, goal_confidence, pro
 
     await server_mod.one_screen()
-    answer = await goal_confidence.payload(clock.today())
-    if request.query_params.get("summary") == "1":
+    summary = request.query_params.get("summary") == "1"
+    # A card on another screen doesn't wait for past weeks to be worked out: it draws none of them.
+    answer = await goal_confidence.payload(clock.today(), **({"wait_s": 0} if summary else {}))
+    if summary:
         return _json(pro.confidence_summary(answer))
     if request.headers.get("x-daash-ahead") != "1":
         await store.store_async(goal_confidence.note_view, answer)
@@ -3546,6 +3548,7 @@ async def confidence_for(request: Request, answer: dict[str, Any], opened: bool 
         if looked:
             pro.paywall_hit(who[1], pro_platform(request), stopped, "confidence")
         answer = pro.confidence_locked(answer)
+    answer = {k: v for k, v in answer.items() if k != "hooks"}   # only for the locked rows, which have them by now
     if answer.get("state") in ("no_goal", "finished") and builds_here():
         answer = {**answer, "build": True}   # Dec 30: "Set a goal race on your plan" comes with the way to do it
     return await _with_pro(request, answer)

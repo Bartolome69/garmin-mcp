@@ -1,7 +1,7 @@
 // Pro's own look, in one place: the badge, the trial chip, the lock and the outlined card, in the one colour nothing else
 // in the app uses (theme/calm.ts `pro`; scripts/check-colours.js keeps it to this folder).
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 
 import { useTheme } from '../../theme/ThemeProvider';
@@ -50,6 +50,17 @@ export function ProMark({ pro }: { pro: Pro | null }) {
 /** A title with the badge or the chip beside it, and under it once the words need the room. */
 export function WithMark({ children, mark }: { children: ReactNode; mark: ReactNode }) {
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 6 }}>{children}{mark}</View>;
+}
+
+/** What Pro added to a screen says so, small, beside its heading. */
+export function ProLabel() {
+  return <Text testID="pro-label" variant="t12" weight="semibold" tone="pro" accessibilityLabel="Daash Pro">Pro</Text>;
+}
+
+/** The goal confidence card's gold top, while Pro or the trial has it open. */
+export function useProEdge(on: boolean): ViewStyle | undefined {
+  const { colors } = useTheme();
+  return on ? { borderTopColor: colors.pro, borderTopWidth: 2 } : undefined;
 }
 
 export function ProCard({ children, testID }: { children: ReactNode; testID?: string }) {

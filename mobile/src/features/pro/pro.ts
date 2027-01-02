@@ -4,9 +4,10 @@
 import { Platform } from 'react-native';
 
 import { webSearch } from '../../ui/simInsets';
-import type { ConfidenceAnswer } from '../progress/confidence';
+import { sampleConfidence, type ConfidenceAnswer } from '../progress/confidence';
 
-export type TrialCard = { kind: 'started' | 'ending' | 'ended'; title: string; body: string | null; has: string[]; used: string | null };
+/** `place`: where on Today, either side of today's session. */
+export type TrialCard = { kind: 'started' | 'ending' | 'ended'; place: 'above' | 'below'; title: string; body: string | null; has: string[]; used: string | null };
 export type ProTrial = { days_left: number; chip?: string; ends?: string | null; card: TrialCard | null };
 export type Pro = {
   status: 'free' | 'trial' | 'pro';
@@ -18,6 +19,8 @@ export type Pro = {
   free: number;
   /** What is locked while they are on Free. */
   gates: string[];
+  /** Today's small card about Pro is due: not for a week after they close it. */
+  teaser?: boolean;
   /** The sign-in's word, for which features that account can have. */
   source?: string | null;
   trial?: ProTrial | null;
@@ -35,10 +38,10 @@ export function parsePro(raw: unknown): Pro | null {
   return {
     status: p.status as Pro['status'], state: text(p.state), until: text(p.until), left: typeof p.left === 'number' ? p.left : null,
     free: typeof p.free === 'number' ? p.free : 3, gates: Array.isArray(p.gates) ? p.gates.map(String) : [], source: text(p.source),
-    broken: !!p.broken,
+    broken: !!p.broken, teaser: !!p.teaser,
     trial: t && typeof t === 'object' ? {
       days_left: Number(t.days_left) || 0, chip: text(t.chip) ?? undefined, ends: text(t.ends),
-      card: c && KINDS.includes(c.kind) && text(c.title) ? { kind: c.kind, title: c.title, body: text(c.body), used: text(c.used),
+      card: c && KINDS.includes(c.kind) && text(c.title) ? { kind: c.kind, place: c.place ?? (c.kind === 'started' ? 'above' : 'below'), title: c.title, body: text(c.body), used: text(c.used),
         has: Array.isArray(c.has) ? c.has.map(String) : [] } : null,
     } : null,
   };
@@ -50,17 +53,21 @@ export const hasPro = (p: Pro | null): boolean => p?.status === 'pro' || p?.stat
 /** Goal confidence in full isn't part of Pro for these, because their watch doesn't send what it is worked out from. */
 export const hasFullConfidence = (p: Pro): boolean => p.source !== 'suunto' && p.source !== 'polar';
 
+/** What Pro adds for this account, in the web app's words (app.js proBenefits). */
+export const proAdds = (p: Pro): string[] => ['Coach, up to 30 messages a day', ...(hasFullConfidence(p) ? ['Goal confidence in full: why, and what to change'] : []),
+  'Progress in full: long-range trends, records, recaps and training balance'];
+
 // The screenshot harness only, like ui/simInsets.ts: a web export showing sample data, opened with `?pro=free`, draws that
 // state. Inert on a phone, and without sample data.
 const SAMPLE: Record<string, Partial<Pro>> = {
-  free: { status: 'free', left: 2, gates: ['confidence', 'coach', 'progress'] },
-  ended: { status: 'free', left: 3, gates: ['confidence', 'coach', 'progress'], trial: { days_left: 0, card: { kind: 'ended', title: "Your Pro trial has ended. Here's what you had", body: null,
+  free: { status: 'free', left: 2, gates: ['confidence', 'coach', 'progress'], teaser: true },
+  ended: { status: 'free', left: 3, gates: ['confidence', 'coach', 'progress'], trial: { days_left: 0, card: { kind: 'ended', place: 'below', title: "Your Pro trial has ended. Here's what you had", body: null,
     has: ['Goal confidence in full', 'Coach, up to 30 messages a day', 'Progress: long-range trends, records and recaps'], used: 'You asked Coach 14 times and checked goal confidence 5 times.' } } },
-  started: { status: 'trial', trial: { days_left: 14, chip: 'Pro trial · 14 days left', ends: '5 February', card: { kind: 'started', title: 'Your 14-day Pro trial has started',
+  started: { status: 'trial', trial: { days_left: 14, chip: 'Pro trial · 14 days left', ends: '5 February', card: { kind: 'started', place: 'above', title: 'Your 14-day Pro trial has started',
     body: 'Goal confidence in full, up to 30 Coach messages a day and the deeper view of Progress are open to you until 5 February. Nothing to pay, and it ends by itself.',
     has: ['Goal confidence in full', 'Coach, up to 30 messages a day', 'Progress: long-range trends, records and recaps'], used: null } } },
   trial: { status: 'trial', trial: { days_left: 9, chip: 'Pro trial · 9 days left', ends: '31 January', card: null } },
-  ending: { status: 'trial', trial: { days_left: 2, chip: 'Pro trial · 2 days left', ends: '24 January', card: { kind: 'ending', title: 'Your Pro trial ends in 2 days',
+  ending: { status: 'trial', trial: { days_left: 2, chip: 'Pro trial · 2 days left', ends: '24 January', card: { kind: 'ending', place: 'below', title: 'Your Pro trial ends in 2 days',
     body: "After that you're on Free, and nothing is charged.", has: [], used: "So far you've asked Coach 14 times and checked goal confidence 5 times." } } },
   pro: { status: 'pro', state: 'active', until: '22 January 2028' },
   broken: { status: 'pro', state: 'active', until: '22 January 2028', broken: true },
@@ -77,7 +84,10 @@ export function lockedSample(full: ConfidenceAnswer): ConfidenceAnswer {
   return { ...rest, estimate, factors: [], locked: true, next_step: null, teaser: {
     gap_line: "You're 1 min off 3:15.", first_title: 'What would help most', first: actions?.[0] ? { text: actions[0].text, why: actions[0].why ?? '' } : null,
     hook: '1 more change would help close your gap.', locked: [
-      { key: 'actions', title: 'What else would help', hook: 'Each one with why it matters, worth most first.' },
-      { key: 'pace', title: 'Race pace', hook: 'Your pace today against the pace 3:15 takes.' },
-      { key: 'endurance', title: 'Long runs', hook: "Your longest runs against what's typical for 3:15." }] } };
+      { key: 'actions', title: 'What else would help', hook: 'The other changes worth making, in order.' },
+      { key: 'pace', title: 'Race pace', hook: 'Your recent tempos are 6 s/km slower than goal pace, warm-ups included.' },
+      { key: 'endurance', title: 'Long runs', hook: 'Your longest run in 4 weeks is 26 km. 3:15 runners typically peak at 27 to 32 km.' }] } };
 }
+
+/** The sample runner's goal confidence in the state the harness asked for. */
+export const shownSample = (): ConfidenceAnswer => (samplePro()?.status === 'free' ? lockedSample(sampleConfidence()) : sampleConfidence());

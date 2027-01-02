@@ -13,7 +13,8 @@ import { updatingFor } from '../../../features/today/UpdatingBar';
 import { useTodayRun } from '../../../features/today/useTodayRun';
 import { useRunFeel } from '../../../features/coach/useRunFeel';
 import { TodayEmpty, TodayView, type TodayActions } from '../../../features/today/TodayView';
-import { BrokenConnection, TrialCardOnToday } from '../../../features/pro/ProNotice';
+import { BrokenConnection, ProTeaser, TrialCardOnToday } from '../../../features/pro/ProNotice';
+import { ConfidenceCard, useConfidenceCard } from '../../../features/progress/ConfidenceCard';
 import { RaceSlot } from '../../../features/today/RaceCard';
 import { fillProposal } from '../../../features/onboarding/week1';
 import { strengthOf } from '../../../features/strength/watch';
@@ -108,10 +109,19 @@ export default function TodayScreen() {
   const race = useMemo(() => (
     <>
       <BrokenConnection onDone={refresh} />
-      <TrialCardOnToday visible={focused} onConfidence={() => router.push('/progress/confidence')} />
+      <TrialCardOnToday place="above" visible={focused} onConfidence={() => router.push('/progress/confidence')} />
       <RaceSlot brand={focused} onBuild={(key) => router.push({ pathname: '/build', params: { from: 'race', race: key } })} />
     </>
   ), [focused, router, refresh]);
+
+  const score = useConfidenceCard(focused);
+  const under = useMemo(() => (
+    <>
+      <TrialCardOnToday place="below" visible={focused} onPro={() => router.push('/you')} />
+      <ProTeaser onPro={() => router.push('/you')} />
+      {score ? <ConfidenceCard answer={score} onOpen={() => router.push('/progress/confidence')} /> : null}
+    </>
+  ), [focused, router, score]);
 
   const strength = useTodayStrength(data, focused);
 
@@ -123,6 +133,7 @@ export default function TodayScreen() {
         coach={flags.coach_enabled}
         note={note}
         race={race}
+        under={under}
         feel={feel}
         brand={focused}
         fontScale={fontScale}

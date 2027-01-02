@@ -88,7 +88,7 @@ function confidence(a) {
       ${e && e.said ? `<span class="pg-body">Daash estimate ${esc(e.said)}${e.range_said ? ` (${esc(e.range_said)})` : ""}</span>` : ""}
       ${a.honest ? `<span class="meta">${esc(a.honest)}</span>` : ""}`;
   const race = a.race ? [a.race.name, a.race.distance, !a.version && a.race.target ? `Target ${a.race.target}` : null].filter(Boolean).join(" · ") : "";
-  return `<a class="card pad stack pg-goal" id="pg-goal" href="#/confidence?from=progress">
+  return `<a class="card pad stack pg-goal${!a.locked && H.proHas() ? " pro-edge" : ""}" id="pg-goal" href="#/confidence?from=progress">
     <span class="section-head"><span class="pro-head"><span class="kicker">Goal confidence</span>${a.locked ? "" : H.proMark()}</span>${H.ICON.right(16, "var(--muted)")}</span>
     ${race ? `<span class="meta">${esc(race)}</span>` : ""}${inside}
     ${a.locked ? `${a.teaser && a.teaser.gap_line ? `<span class="pg-body">${esc(a.teaser.gap_line)}</span>` : ""}<span class="pro-head" id="pg-locked"><span class="meta">${esc((a.teaser && a.teaser.hook) || "Pro shows why, and what to change.")}</span>${H.proBadge()}</span>` : ""}</a>`;

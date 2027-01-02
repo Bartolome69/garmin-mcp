@@ -3470,10 +3470,12 @@ async def api_plan(request: Request) -> Response:
 @app_mod._safe
 @_typed
 async def api_confidence(request: Request) -> Response:
-    """The same goal-confidence answer the web app reads, from cached training."""
-    from . import goal_confidence
+    """The same goal-confidence answer the web app reads, from cached training. ?summary=1, as there: the cards' few fields."""
+    from . import goal_confidence, pro
 
     await server_mod.one_screen()
+    if request.query_params.get("summary") == "1":
+        return _json(_sourced(pro.confidence_summary(_checked(await goal_confidence.payload(_today(request), wait_s=0)))))
     answer = await goal_confidence.payload(_today(request))
     if request.headers.get("x-daash-ahead") != "1":
         await store.store_async(goal_confidence.note_view, answer)

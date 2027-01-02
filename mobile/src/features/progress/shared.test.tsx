@@ -230,11 +230,11 @@ describe('the deeper view on the native screen', () => {
   it('little history with a goal: when the trend appears, and the way to import older runs', async () => {
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true as never);
     const c = states.find(([n]) => n === 'pro, little history')![1], a = withDeeper(c), d = c.deeper as Extract<deeper.Deeper, { locked: false }>;
-    const more = { locked: false, sections: [{ key: 'estimate', title: 'Goal estimate trend', wait: 'Your trend appears after 3 weeks', have: 1, need: 3 }, ...d.sections],
+    const more = { locked: false, sections: [{ key: 'estimate', title: 'Goal estimate trend', wait: 'Your trend appears after 3 weeks of running.', have: 1, need: 3 }, ...d.sections],
       hint: { text: 'Your trends fill in as you run. Import older runs with a Garmin CSV.', href: 'https://example.test/history' } };
     setTodayForTests(a.today);
     await render(<ThemeProvider><ProgressView vm={model.buildProgress({ ...progressData(a), today: a.today, deeper: more as never })} /></ThemeProvider>);
-    expect(screen.getByText('Your trend appears after 3 weeks')).toBeTruthy();
+    expect(screen.getByText('Your trend appears after 3 weeks of running.')).toBeTruthy();
     expect(screen.getByText('1 of 3 weeks')).toBeTruthy();
     expect(screen.queryByTestId('estimate-chart')).toBeNull();
     expect(screen.getByText('Your trends fill in as you run.')).toBeTruthy();

@@ -6,7 +6,7 @@
 // weeks across the whole block, hold and drag to move a session, with the back-to-back warning before
 // anything changes), then "Ask the coach" (the one primary), "New workout" and "Life happened", the
 // Next week card and "Change this plan" ("Change or remove this plan" when the server can remove it).
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, FlatList, Pressable, View } from 'react-native';
 
 import { addDays } from '../../domain/format';
@@ -251,7 +251,7 @@ function StatePage({ view, width, onRetry, offscreen, past }: {
   );
 }
 
-export function WeekView({ vm, plan = null, shown, onShown, slots, pending, width, brand = true, accent = true, coach = false, actions, onDragging }: {
+export function WeekView({ vm, plan = null, shown, onShown, slots, pending, width, brand = true, accent = true, coach = false, confidence = null, actions, onDragging }: {
   vm: PlanVM;
   /** The plan in one object, when the payload has it: the header's title comes from it (the server's per-week title is the fallback for an older server). */
   plan?: PlanSummary | null;
@@ -270,6 +270,7 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, widt
   accent?: boolean;
   /** coach_enabled: "Ask the coach" is the primary; off, "New workout" is. */
   coach?: boolean;
+  confidence?: ReactNode;
   actions: WeekActions;
   onDragging: (on: boolean) => void;
 }) {
@@ -490,6 +491,7 @@ export function WeekView({ vm, plan = null, shown, onShown, slots, pending, widt
             week={nextHeld && nextHeld.days.length ? nextHeld : null}
             state={nextState} onSee={() => go(nextMonday)} />
         ) : null}
+        {confidence}
         {actions.change ? <TextLink testID="plan-change" label={actions.changeLabel ?? 'Change this plan'} chevron={false} onPress={actions.change} /> : null}
       </View>
     </View>

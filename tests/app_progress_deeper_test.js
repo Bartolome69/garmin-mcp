@@ -156,10 +156,10 @@ const named = (events, name) => events.filter((e) => e.name === name).map((e) =>
   // -- not enough of it yet, and a Garmin CSV
   {
     const d = answer("pro, little history");
-    d.deeper = { ...d.deeper, sections: [{ key: "estimate", title: "Goal estimate trend", wait: "Your trend appears after 3 weeks", have: 1, need: 3 }, ...d.deeper.sections],
+    d.deeper = { ...d.deeper, sections: [{ key: "estimate", title: "Goal estimate trend", wait: "Your trend appears after 3 weeks of running.", have: 1, need: 3 }, ...d.deeper.sections],
       hint: { text: "Your trends fill in as you run. Import older runs with a Garmin CSV.", href: "https://example.test/history" } };
     const { ctx, page } = await open(browser, "pro, little history", { progress: d });
-    check("fewer than three estimates: when it appears, and no chart", (await text(page, "#pg-pro-estimate")).includes("Your trend appears after 3 weeks") && await page.locator("#pg-pro-estimate .pg-chart").count() === 0);
+    check("fewer than three estimates: when it appears, and no chart", (await text(page, "#pg-pro-estimate")).includes("Your trend appears after 3 weeks of running.") && await page.locator("#pg-pro-estimate .pg-chart").count() === 0);
     check("little history: what fills it in, and the way to import", (await text(page, "#pg-hint")) === "Your trends fill in as you run. Import older runs with a Garmin CSV" && (await page.getAttribute("#pg-hint a", "href")) === "https://example.test/history", await text(page, "#pg-hint"));
     await ctx.close();
   }

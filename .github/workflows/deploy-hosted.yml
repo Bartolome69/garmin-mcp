@@ -227,6 +227,9 @@ jobs:
           python tests/pro_test.py
           python tests/pro_pilot_test.py
           python tests/pro_trial_test.py
+          # Jan 2: the web and native apps get the same answers in every state of Pro, and share one set of status colours.
+          python tests/pro_parity_test.py
+          python tests/tokens_test.py
           # Dec 30: PostHog's flags decided in this process, and who wins between a Fly secret and a flag.
           python tests/flags_test.py
 
@@ -335,6 +338,7 @@ jobs:
           node tests/app_strength_test.js
           node tests/app_confidence_test.js
           node tests/app_pro_pilot_test.js
+          node tests/app_pro_parity_test.js
           # Dec 29: Progress on the web, drawn from the server's own answers, and Crew as a page of You.
           node tests/app_progress_test.js
           node tests/app_progress_deeper_test.js

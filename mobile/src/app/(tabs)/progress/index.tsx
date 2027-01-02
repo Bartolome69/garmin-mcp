@@ -7,7 +7,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { track } from '../../../analytics/analytics';
 import { getJson } from '../../../api/client';
 import { sampleData } from '../../../data/sample';
-import { sampleConfidence, type ConfidenceAnswer } from '../../../features/progress/confidence';
+import { shownSample } from '../../../features/pro/pro';
+import type { ConfidenceAnswer } from '../../../features/progress/confidence';
 import { Alert, Share } from 'react-native';
 
 import { kv } from '../../../db/kv';
@@ -28,7 +29,7 @@ import { useWatch } from '../../../features/watch/WatchProvider';
 import { harnessAnswer } from '../../../ui/simInsets';
 import { FailureBanner } from '../../../ui/StateViews';
 
-const sample = () => harnessAnswer<ConfidenceAnswer>('confidence', sampleData()) ?? sampleConfidence();
+const sample = () => harnessAnswer<ConfidenceAnswer>('confidence', sampleData()) ?? shownSample();
 const OPEN: readonly string[] = ['easy', 'quality', 'long'];
 
 export default function ProgressScreen() {

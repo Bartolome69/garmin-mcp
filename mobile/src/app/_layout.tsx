@@ -57,6 +57,7 @@ const flagsFetcher: FlagsFetcher = () => (sampleData() || (__DEV__ && process.en
 // What this person has of Daash Pro (features/pro). Sample data has none, unless the screenshot harness asks for a state.
 const proFetcher: ProFetcher = () => (sampleData() ? Promise.resolve({ pro: samplePro() }) : getJson<unknown>('/app/api/pro').catch(() => null));
 const tellPro = (card: string, action: string) => (sampleData() ? Promise.resolve() : postJson('/app/api/pro/trial', { card, action }));
+const tellTeaser = () => (sampleData() ? Promise.resolve() : postJson('/app/api/pro/teaser', {}));
 
 export default function RootLayout() {
   const [db, setDb] = useState<Db | null>(null);
@@ -108,7 +109,7 @@ export default function RootLayout() {
           {/* Sample data on or off (a sign-in, a sign-out): everything below starts again, in the new mode. */}
           <SessionGate>
             <FlagsProvider store={flagsStore} fetcher={flagsFetcher} choice={coachChoice}>
-              <ProProvider store={proStore} fetcher={proFetcher} tell={tellPro}>
+              <ProProvider store={proStore} fetcher={proFetcher} tell={tellPro} tellTeaser={tellTeaser}>
               <WatchProvider>
                 {/* Not feeling 100%'s change, toast and Retry: over Today and Plan alike (a session's screen opens it too). */}
                 <Not100Provider>

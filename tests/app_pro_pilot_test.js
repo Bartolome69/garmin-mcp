@@ -27,9 +27,9 @@ const REFUND = "If Daash stops working with your watch, email support@daash.run 
 // The trial, as pro._trial_view says it.
 const HAS = ["Goal confidence in full", "Coach, up to 30 messages a day"];
 const CARDS = {
-  started: { kind: "started", title: "Your 14-day Pro trial has started", body: "Goal confidence in full and up to 30 Coach messages a day are open to you until 11 January. Nothing to pay, and it ends by itself.", has: HAS, used: null },
-  ending: { kind: "ending", title: "Your Pro trial ends in 2 days", body: "After that you're on Free, and nothing is charged.", has: [], used: "So far you've asked Coach 14 times and checked goal confidence 5 times." },
-  ended: { kind: "ended", title: "Your Pro trial has ended. Here's what you had", body: null, has: HAS, used: "You asked Coach 14 times and checked goal confidence 5 times." } };
+  started: { kind: "started", place: "above", title: "Your 14-day Pro trial has started", body: "Goal confidence in full and up to 30 Coach messages a day are open to you until 11 January. Nothing to pay, and it ends by itself.", has: HAS, used: null },
+  ending: { kind: "ending", place: "below", title: "Your Pro trial ends in 2 days", body: "After that you're on Free, and nothing is charged.", has: [], used: "So far you've asked Coach 14 times and checked goal confidence 5 times." },
+  ended: { kind: "ended", place: "below", title: "Your Pro trial has ended. Here's what you had", body: null, has: HAS, used: "You asked Coach 14 times and checked goal confidence 5 times." } };
 const trial = (days, card = null, more = {}) => free({ status: "trial", state: "trial", left: null, until: "11 January", gates: [], teaser: false,
   trial: { days_left: days, chip: `Pro trial · ${days} day${days === 1 ? "" : "s"} left`, ends: "11 January", card: card && CARDS[card] }, ...more });
 const over = (more = {}) => free({ teaser: false, trial: { days_left: 0, card: CARDS.ended }, ...more });
@@ -49,10 +49,11 @@ const LOCKED_NEW = { ...Object.fromEntries(["state", "version", "race", "goal", 
   can_target: true, headline: `You're building toward your ${NEW.goal.said} goal for ${NEW.race.phrase}.`, locked: true,
   estimate: { said: NEW.estimate.said, range_said: NEW.estimate.range_said }, factors: [], how: NEW.how,
   teaser: { gap_line: "You're 13 min off 3:30.", first_title: "What would help most", first: { text: NEW.actions[0].text, why: NEW.actions[0].why }, hook: "2 more changes would help close your gap.",
-    locked: [{ key: "actions", title: "What else would help", hook: "Each one with why it matters, worth most first." }, { key: "pace", title: "Race pace", hook: "Your pace today against the pace 3:30 takes." },
-      { key: "endurance", title: "Endurance", hook: "Your longest runs against what's typical for 3:30." }] } };
+    locked: [{ key: "actions", title: "What else would help", hook: "The other changes worth making, in order." }, { key: "pace", title: "Race pace", hook: "Your recent tempos are 9 s/km slower than goal pace, warm-ups included." },
+      { key: "endurance", title: "Endurance", hook: "Your longest run in 4 weeks is 21 km. 3:30 runners typically peak at 26 to 30 km." }] } };
 // With no goal time and nothing to close.
 const LOCKED_BARE = { ...LOCKED_NEW, goal: {}, teaser: { ...LOCKED_NEW.teaser, gap_line: null, hook: "See what would make your next race faster.", locked: LOCKED_NEW.teaser.locked.slice(1) } };
+const WAIT = "Your trend appears after 3 weeks of running.";
 const TREND = { line: "Your estimate is 4 minutes quicker than 5 weeks ago.", weeks: [0, 1, 2, 3, 4, 5].map((i) => ({ seconds: 13400 - i * 50, low: 13100 - i * 50, high: 13700 - i * 50 })) };
 const PROGRESS = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "progress_answers.json"), "utf8"))["plan and history"];
 const WHOLE = { ...SUMMARY, estimate: { said: "3:04", range_said: "2:59–3:11" }, garmin: null, factors: [{ title: "Race pace", tone: "warn", line: "Recent efforts convert to about 3:04." }],
@@ -113,6 +114,9 @@ async function open(browser, hash, { pro = null, dark = true, wide = false, serv
 }
 const sheetText = (page) => page.evaluate(() => document.querySelector(".sheet .pro-card")?.innerText || "");
 const closeSheet = async (page) => { await page.click(".sheet [data-close]"); await page.waitForTimeout(100); };
+
+// Is the trial's card above today's session?
+const above = (page) => page.evaluate(() => { const c = document.getElementById("pro-trial"), s = document.querySelector('#screen a[href*="session/"], #screen [data-act]'); return Boolean(c.compareDocumentPosition(s) & 4); });
 
 (async () => {
   const browser = await chromium.launch();
@@ -344,6 +348,15 @@ const closeSheet = async (page) => { await page.click(".sheet [data-close]"); aw
       check("its first day: a card that says what is open and until when, with the badge", card.includes("Your 14-day Pro trial has started") && card.includes("until 11 January") && (await o.page.$("#pro-trial .pro-badge")) !== null
         && !(await o.page.$("#pro-trial [data-pro-plan]")), card);
       check("the server is told it was seen", o.seen.cards.join() === "started seen", o.seen.cards);
+      check("it is above today's session", await above(o.page), "below");
+      // The server has put it away, and its answer is still on the way: the kept copy of Today doesn't bring it back.
+      const put = o.state.pro;
+      o.state.pro = trial(14);
+      await o.page.addInitScript(() => { new MutationObserver(() => { if (document.getElementById("pro-trial")) window.flashed = true; }).observe(document, { childList: true, subtree: true }); });
+      await o.page.reload(); await o.page.waitForSelector("#screen h1"); await o.page.waitForTimeout(400);
+      check("a card put away elsewhere isn't flashed from the kept copy of Today", !(await o.page.evaluate(() => window.flashed)) && !(await o.page.$("#pro-trial")));
+      o.state.pro = put;
+      await o.page.reload(); await o.page.waitForSelector("#pro-trial");
       await o.page.click("[data-pro-card-close]");
       await o.page.waitForTimeout(150);
       check("closing it is kept", !(await o.page.$("#pro-trial")) && o.seen.cards.includes("started closed"));
@@ -363,6 +376,7 @@ const closeSheet = async (page) => { await page.click(".sheet [data-close]"); aw
       const e = await open(browser, "#/today", { pro: trial(2, "ending") });
       const ending = await e.page.textContent("#pro-trial");
       check("two days left: what they've used", ending.includes("Your Pro trial ends in 2 days") && ending.includes("asked Coach 14 times and checked goal confidence 5 times"), ending);
+      check("it is under today's session", !(await above(e.page)));
       await e.page.click("[data-pro-card-go]"); await e.page.waitForSelector("#membership");
       check("and the way to the prices, which puts it away", e.page.url().endsWith("#/you") && e.seen.cards.join() === "ending seen,ending closed", e.seen.cards);
       await e.end("trial, 2 days left");
@@ -370,6 +384,7 @@ const closeSheet = async (page) => { await page.click(".sheet [data-close]"); aw
       const ended = await d.page.textContent("#pro-trial");
       check("ended: what they had, and both prices", ended.includes("Your Pro trial has ended. Here's what you had") && ended.includes("Goal confidence in full") && ended.includes("You asked Coach 14 times")
         && (await d.page.$$("#pro-trial .pro-tile")).length === 2 && ended.includes(REFUND), ended);
+      check("under today's session too", !(await above(d.page)));
       check("no second offer on the screen, and the paywall is counted once", !(await d.page.$("#pro-teaser")) && d.viewed("today") === 1);
       await d.page.click("[data-pro-card-close]"); await d.page.waitForTimeout(150);
       await d.go("#/you"); await d.go("#/today");
@@ -379,17 +394,31 @@ const closeSheet = async (page) => { await page.click(".sheet [data-close]"); aw
 
     console.log("Pro: the estimate over time");
     {
-      const full = { ...NEW, trend: TREND, trend_wait: null }, short = { ...NEW, trend: null, trend_wait: "Your trend appears after 3 weeks." };
+      const full = { ...NEW, trend: TREND, trend_wait: null }, short = { ...NEW, trend: null, trend_wait: WAIT };
       const o = await open(browser, "#/confidence?from=you", { pro: paid(), whole: full });
       const at = await o.page.evaluate(() => [".conf-trend", "#conf-feel"].map((q) => document.querySelector(q).getBoundingClientRect().top));
       check("the chart is drawn, above the question, and the title has the badge", at[0] < at[1] && (await o.page.$("header .pro-badge")) !== null, at);
       await o.end("Pro, trend");
       const w = await open(browser, "#/confidence?from=you", { pro: paid(), whole: short });
-      check("before three weeks: when it comes", (await w.page.textContent("#conf-trend-wait")) === "Your trend appears after 3 weeks.");
+      check("before three weeks: when it comes", (await w.page.textContent("#conf-trend-wait")) === WAIT);
+      check("what Pro added says so, in small gold letters", (await w.page.$$eval(".pro-word", (x) => x.map((e) => e.parentElement.textContent.replace(/\s+/g, " ").trim()))).length >= 3);
       await w.end("Pro, no trend yet");
+      const i = await open(browser, "#/confidence?from=you", { pro: paid(), whole: { ...short, import_history: true } });
+      check("with too little history: the way to add past runs, once", (await i.page.textContent("#conf-trend-wait")).includes("Add past runs") && (await i.page.$$('#screen a:has-text("Add past runs"), #screen button:has-text("Add past runs")')).length === 1);
+      await i.end("Pro, short history");
       const n = await open(browser, "#/confidence?from=you", { whole: short });
-      check("someone Pro doesn't reach isn't told of it", !(await n.page.$("#conf-trend-wait, .pro-badge")));
+      check("someone Pro doesn't reach isn't told of it", !(await n.page.$("#conf-trend-wait, .pro-badge, .pro-word")));
       await n.end("no Pro, no trend yet");
+    }
+
+    for (const [name, pro, gold] of [["Free", free(), false], ["trial", trial(9), true], ["Pro", paid(), true], ["before Pro", null, false]]) {
+      const o = await open(browser, "#/you", { pro });
+      const edge = async () => o.page.evaluate(() => { const c = document.querySelector(".conf-teaser"); return c && [c.classList.contains("pro-edge"), Boolean(c.querySelector(".pro-badge")), parseFloat(getComputedStyle(c).borderTopWidth)]; });
+      const you = await edge();
+      await o.go("#/plan");
+      const plan = await edge();
+      check(`${name}: the score card on You and Plan ${gold ? "has the gold top and the badge" : "has neither"}`, [you, plan].every((e) => gold ? e && e[0] && e[1] && e[2] === 2 : !e || (!e[0] && !e[1])), JSON.stringify([you, plan]));
+      await o.end(`score card, ${name}`);
     }
 
     console.log("a subscriber whose watch has stopped connecting");
@@ -438,7 +467,7 @@ const closeSheet = async (page) => { await page.click(".sheet [data-close]"); aw
         const full = { ...NEW, trend: TREND, trend_wait: null };
         await shot("confidence-free", "#/confidence?from=plan", { pro: free(), locked: LOCKED_NEW }, tall(1560));
         await shot("confidence-free-no-goal", "#/confidence?from=plan", { pro: free(), locked: LOCKED_BARE }, tall(1460));
-        await shot("confidence-trial", "#/confidence?from=plan", { pro: trial(9), whole: { ...NEW, trend: null, trend_wait: "Your trend appears after 3 weeks." } }, tall(1100));
+        await shot("confidence-trial", "#/confidence?from=plan", { pro: trial(9), whole: { ...NEW, trend: null, trend_wait: WAIT } }, tall(1100));
         await shot("confidence-pro", "#/confidence?from=plan", { pro: paid(), whole: full }, tall(1100));
         await shot("you-free", "#/you", { pro: free() }, tall(1000, "#membership"));
         await shot("you-trial", "#/you", { pro: trial(9) }, tall(1000, "#membership"));

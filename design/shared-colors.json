@@ -1,0 +1,9 @@
+{
+  "about": "Colours the web app and the native app share: readiness statuses, and Daash Pro's gold, which is Pro's alone. Change them here, then run python3 scripts/build_tokens.py --write. tests/tokens_test.py and mobile/scripts/check-tokens.js fail if either app differs.",
+  "colors": {
+    "statusOnTrack": { "css": "status-on-track", "dark": "#8CC08F", "light": "#2A7030", "for": "Readiness: On track" },
+    "statusBuilding": { "css": "status-building", "dark": "#FFC21A", "light": "#946200", "for": "Readiness: Building" },
+    "statusBehind": { "css": "status-behind", "dark": "#E8A15F", "light": "#9C4D0B", "for": "Readiness: Behind" },
+    "pro": { "css": "pro", "dark": "#DCC29A", "light": "#7B6538", "for": "Daash Pro only: badge, trial chip, locks, card outline, the plan picked, its section labels" }
+  }
+}

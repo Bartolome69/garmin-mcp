@@ -64,6 +64,8 @@ FREE_DAYS = 27 * 7
 EMPTY_PIECES = 6                # this many in a row without a run: that was the beginning
 _READING: dict[str, asyncio.Task] = {}
 _READ_AT: dict[str, float] = BoundedDict(20000)
+_FILLING: dict[str, asyncio.Task] = {}
+_FILLED_AT: dict[str, float] = BoundedDict(20000)
 
 # -- sections
 HALF_YEAR = 26                  # weeks
@@ -336,13 +338,16 @@ def goal_weeks(kept: Sequence[Mapping[str, Any]], today: date) -> list[Mapping[s
     return sorted((w for w in ahead if (w["date"], w.get("km")) == (last["date"], last.get("km"))), key=lambda w: w["week"]) if last else []
 
 
-def estimate(kept: Sequence[Mapping[str, Any]], today: date, has_goal: bool) -> dict[str, Any] | None:
+def estimate(kept: Sequence[Mapping[str, Any]], today: date, has_goal: bool, filling: bool = False) -> dict[str, Any] | None:
     """The weekly finish times for the race being trained for, as goal confidence kept them (confidence_history)."""
     from .goal_confidence import _gap_words, finish_time
 
     mine = goal_weeks(kept, today)
     if len(mine) < ESTIMATES:
-        return {"wait": f"Your trend appears after {ESTIMATES} weeks", "have": len(mine), "need": ESTIMATES} if mine or has_goal else None
+        if not mine and not has_goal:
+            return None
+        return {"wait": "Working out your past weeks."} if filling else {
+            "wait": f"Your trend appears after {ESTIMATES} weeks of running.", "have": len(mine), "need": ESTIMATES}
     words, size = _gap_words(mine[0], mine[-1]["seconds"])
     since, now = _short(date.fromisoformat(mine[0]["week"])), finish_time(mine[-1]["seconds"])
     line = (f"Your estimate has held at {now} since {since}." if size == 0 else
@@ -502,6 +507,34 @@ async def _sections(activities: Sequence[Mapping[str, Any]] | None, plan: Any, s
 
 # -- the answer -----------------------------------------------------------------------------------------------------------
 
+async def _fill_estimates(today: date) -> None:
+    """Have goal confidence work out the weeks before it was first opened, behind the screen."""
+    from . import confidence_history, goal_confidence
+
+    REQUEST.set(None)
+    BEHIND.set(True)
+    try:
+        await goal_confidence.weekly_estimates(today)
+        # It answers before a slow read is done: wait for that too, so the next ask finds the weeks.
+        still = confidence_history._FILLING.get(await asyncio.to_thread(server_mod._note_person))
+        if still:
+            await asyncio.wait({still}, timeout=confidence_history.LOOK_S)
+    except Exception as exc:  # noqa: BLE001 - the line then says when the trend appears
+        log.info("progress: past estimates couldn't be worked out (%s)", type(exc).__name__)
+
+
+def _filling(token: str | None, today: date) -> bool:
+    """Whether the past weekly estimates are being worked out, which this starts when it hasn't just been tried."""
+    if not token:
+        return False
+    if token not in _FILLING and time.time() - _FILLED_AT.get(token, 0) > AGAIN_S:
+        _FILLED_AT[token] = time.time()
+        task = asyncio.create_task(_fill_estimates(today))
+        _FILLING[token] = task
+        task.add_done_callback(lambda _t: _FILLING.pop(token, None))
+    return token in _FILLING
+
+
 def view(found: Mapping[str, Any], goal: Mapping[str, Any] | None, state: str, hint: Mapping[str, Any] | None) -> dict[str, Any]:
     """`state`: "open" or "locked" (pro.progress_gate). Locked, a section is its title and its headline, written out here
     field by field: whatever is added to a section later stays on the server."""
@@ -525,10 +558,12 @@ async def payload(activities: Sequence[Mapping[str, Any]] | None, plan: Any, sin
     # Goal confidence's race, so the two cards speak of one; the plan's until it has scored one.
     km = next((w.get("km") for w in reversed(goal_weeks(kept, today))), None) or (goal[0] if goal else None)
     found, reading = await _sections(activities, plan, since, today, state == "open", km)
-    about = screen._section("estimate", lambda: estimate(kept, today, bool(goal)))
+    filling = bool(goal) and len(goal_weeks(kept, today)) < ESTIMATES and _filling(_token(), today)
+    about = screen._section("estimate", lambda: estimate(kept, today, bool(goal), filling))
     first, hint = found["first"], None
-    if activities is not None and not reading and (not first or first > (today - timedelta(weeks=HALF_YEAR)).isoformat()):
+    waits = bool(about and about.get("need"))
+    if activities is not None and not reading and not filling and (waits or not first or first > (today - timedelta(weeks=HALF_YEAR)).isoformat()):
         href = await asyncio.to_thread(server_mod._history_link)
         if first or href:
             hint = {"text": "Your trends fill in as you run." + (" Import older runs with a Garmin CSV." if href else ""), "href": href}
-    return view(found["sections"], about, state, hint), reading
+    return view(found["sections"], about, state, hint), reading or filling

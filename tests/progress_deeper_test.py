@@ -129,7 +129,7 @@ def section_estimate() -> None:
     check("the weeks, the goal and the change", [p["seconds"] for p in got["points"]] == [13380, 13200, 12960] and got["goal"]["said"] == "3:30"
           and "quicker" in got["line"] and got["_headline"].startswith("Your estimated finish is 7 min"), got)
     wait = deeper.estimate([week(0, 13380), week(1, 13200)], TODAY, True)
-    check("fewer than three: it says when", wait == {"wait": "Your trend appears after 3 weeks", "have": 2, "need": 3}, wait)
+    check("fewer than three: it says when", wait == {"wait": "Your trend appears after 3 weeks of running.", "have": 2, "need": 3}, wait)
     check("another race's weeks aren't this one's", "wait" in deeper.estimate([week(0, 13380, date="2027-02-01"), week(1, 13200), week(2, 12960)], TODAY, True))
     check("nor are an older version's", "wait" in deeper.estimate([week(0, 13380, v=1), week(1, 13200), week(2, 12960)], TODAY, True))
     check("no goal race: no section", deeper.estimate([], TODAY, False) is None)
@@ -194,7 +194,7 @@ def asking(client: TestClient) -> None:
     def settled(who: dict, native: bool = False) -> dict[str, Any]:
         for _ in range(40):
             got = get(who, native)
-            if not deeper._READING and not got["plan"]["progress"].get("reading"):
+            if not got["plan"]["progress"].get("reading"):
                 return got
             time.sleep(0.1)
         return got
@@ -263,6 +263,34 @@ def asking(client: TestClient) -> None:
     asked.clear()
     check("connected again: the same sections, without reading the years before again", get(paying)["deeper"] == o
           and not [a for a in asked if a[1] < (now - timedelta(days=130)).isoformat()], asked)
+
+    # -- the weekly estimates of somebody who has never opened Goal confidence are worked out behind the screen
+    _, e_pid, early = person("early@deeper.example", None)
+    real_goal, real_fill, tried = deeper.native._goal_km, goal_confidence.weekly_estimates, []
+
+    async def worked_out(today: date) -> list[dict[str, Any]]:
+        tried.append(today)
+        await asyncio.sleep(0.3)
+        confidence_history.keep_week(e_pid, [{"week": (today - timedelta(days=today.weekday(), weeks=i)).isoformat(), "date": (today + timedelta(days=90)).isoformat(),
+                                              "km": 42.195, "seconds": 12600 + 60 * i, "score": 60, "target": 12600, "v": goal_confidence.ALGORITHM, "back": True}
+                                             for i in range(11, -1, -1)])
+        return []
+    deeper.native._goal_km, goal_confidence.weekly_estimates = lambda _p: (42.195, None, None), worked_out
+    one = get(early)
+    check("first look: the app is told to ask again", bool(one["plan"]["progress"].get("reading")) and "hint" not in one["deeper"])
+    part = next((x for x in settled(early)["deeper"]["sections"] if x["key"] == "estimate"), {})
+    check("then Free has a line about their own estimate, and it was worked out once", "Your estimated finish" in part.get("headline", "") and len(tried) == 1, [part, tried])
+
+    async def nothing(today: date) -> list[dict[str, Any]]:
+        tried.append(today)
+        return []
+    goal_confidence.weekly_estimates = nothing
+    _, _, fresh = person("fresh@deeper.example", None)
+    settled(fresh)
+    get(fresh)
+    part = next((x for x in get(fresh)["deeper"]["sections"] if x["key"] == "estimate"), {})
+    check("too little to judge: when it appears, tried once and no more", part.get("headline") == "Your trend appears after 3 weeks of running." and len(tried) == 2, [part, tried])
+    deeper.native._goal_km, goal_confidence.weekly_estimates = real_goal, real_fill
 
     every.append(run(now, 31, 330))
     garmin_cache.forget(p_token, {"activities"})

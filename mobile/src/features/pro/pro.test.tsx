@@ -3,14 +3,17 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
 
+import { colors } from '../../theme/calm';
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { FailureBanner } from '../../ui/StateViews';
+import { ConfidenceCard } from '../progress/ConfidenceCard';
 import { ConfidenceSummary, ConfidenceView } from '../progress/ConfidenceView';
 import { sampleConfidence, type ConfidenceAnswer } from '../progress/confidence';
 import { Membership } from './Membership';
 import { lockedSample, parsePro, samplePro, type Pro } from './pro';
-import { BrokenConnection, REFUND_LINE, TrialCardOnToday } from './ProNotice';
+import { BrokenConnection, ProTeaser, REFUND_LINE, TrialCardOnToday } from './ProNotice';
 import { ProMark } from './ProParts';
 import { ProProvider, usePro } from './ProProvider';
 
@@ -18,6 +21,7 @@ const sample = (state: string) => samplePro('web', `?pro=${state}`);
 const draw = (ui: ReactNode, pro: Pro | null = null, more: object = {}) =>
   render(<ThemeProvider><ProProvider initial={pro} {...more}>{ui}</ProProvider></ThemeProvider>);
 const words = () => JSON.stringify(screen.toJSON() ?? '');
+const WAIT = 'Your trend appears after 3 weeks of running.';
 const SELLS = /£|\$\d|stripe|upgrade|\bbuy\b|subscribe\b|a month|a year|daash\.run\/(app|pro)/i;
 const STATES = ['free', 'started', 'trial', 'ending', 'ended', 'pro', 'broken'];
 
@@ -37,12 +41,12 @@ describe('every state', () => {
   it.each(STATES)('%s: no price and no way to buy, on You, Today, Coach or Goal confidence', async (state) => {
     const pro = sample(state)!;
     const answer = pro.status === 'free' ? lockedSample(sampleConfidence()) : sampleConfidence();
-    await draw(<><ProMark pro={pro} /><Membership pro={pro} /><TrialCardOnToday visible onConfidence={() => {}} /><BrokenConnection /><ConfidenceSummary answer={answer} onOpen={() => {}} /><ConfidenceView answer={answer} /></>, pro);
+    await draw(<><ProMark pro={pro} /><Membership pro={pro} /><TrialCardOnToday place="above" visible onConfidence={() => {}} /><TrialCardOnToday place="below" visible onPro={() => {}} /><ProTeaser onPro={() => {}} /><ConfidenceCard answer={answer} onOpen={() => {}} /><BrokenConnection /><ConfidenceSummary answer={answer} onOpen={() => {}} /><ConfidenceView answer={answer} /></>, pro);
     expect(words()).not.toMatch(SELLS);
     expect(words()).not.toMatch(/undefined|NaN/);
   });
   it('nothing of Pro when the server says nothing', async () => {
-    await draw(<><ProMark pro={null} /><Membership pro={null} /><TrialCardOnToday visible /><BrokenConnection /><ConfidenceView answer={sampleConfidence()} /></>);
+    await draw(<><ProMark pro={null} /><Membership pro={null} /><TrialCardOnToday place="above" visible /><TrialCardOnToday place="below" visible /><ProTeaser onPro={() => {}} /><ConfidenceCard answer={sampleConfidence()} onOpen={() => {}} /><BrokenConnection /><ConfidenceView answer={sampleConfidence()} /></>);
     expect(words()).not.toMatch(/\bPro\b/);
   });
 });
@@ -79,21 +83,24 @@ describe('the trial cards', () => {
   it.each(['started', 'ending', 'ended'] as const)('%s: seen once, and gone for good when closed', async (kind) => {
     const tell = jest.fn<(k: string, a: string) => Promise<unknown>>().mockResolvedValue({});
     const raw = { pro: sample(kind) };
-    const { rerender } = await draw(<TrialCardOnToday visible={false} />, sample(kind), { tell });
+    const place = kind === 'started' ? 'above' : 'below', close = kind === 'ended' ? 'Stay on Free' : 'OK';
+    const { rerender } = await draw(<TrialCardOnToday place={place} visible={false} />, sample(kind), { tell });
     expect(tell).not.toHaveBeenCalled();
-    const ui = (fetcher?: () => Promise<unknown>) => <ThemeProvider><ProProvider tell={tell} fetcher={fetcher}><TrialCardOnToday visible /></ProProvider></ThemeProvider>;
+    const ui = (fetcher?: () => Promise<unknown>) => <ThemeProvider><ProProvider tell={tell} fetcher={fetcher}><TrialCardOnToday place={place} visible /><TrialCardOnToday place={place === 'above' ? 'below' : 'above'} visible /></ProProvider></ThemeProvider>;
     await rerender(ui());
     expect(tell.mock.calls).toEqual([[kind, 'seen']]);
-    await fireEvent.press(screen.getByText('OK'));
+    await fireEvent.press(screen.getByText(close));
     expect(screen.queryByTestId('pro-trial')).toBeNull();
     expect(tell.mock.calls).toEqual([[kind, 'seen'], [kind, 'closed']]);
     // The server's next answer may have been written before it heard: the card stays closed.
     await rerender(ui(async () => raw));
     await act(async () => {});
     expect(screen.queryByTestId('pro-trial')).toBeNull();
+    // And the server is told again, in case the first word was lost.
+    expect(tell.mock.calls.slice(2)).toEqual([[kind, 'closed']]);
   });
   it('says what they used, in the server’s words', async () => {
-    await draw(<TrialCardOnToday visible />, sample('ending'));
+    await draw(<TrialCardOnToday place="below" visible />, sample('ending'));
     expect(screen.getByText('So far you\'ve asked Coach 14 times and checked goal confidence 5 times.')).toBeTruthy();
   });
 });
@@ -147,16 +154,65 @@ describe('Goal confidence', () => {
     }
   });
   it('before there are three weeks: when the trend will be there, for Pro alone', async () => {
-    const young = { ...sampleConfidence(), trend: null, trend_wait: 'Your trend appears after 3 weeks.' };
+    const young = { ...sampleConfidence(), trend: null, trend_wait: WAIT };
     const { unmount } = await draw(<ConfidenceView answer={young} />, sample('pro'));
-    expect(screen.getByText('Your trend appears after 3 weeks.')).toBeTruthy();
+    expect(screen.getByText(WAIT)).toBeTruthy();
     await unmount();
     await draw(<ConfidenceView answer={young} />);
     expect(screen.queryByTestId('confidence-trend')).toBeNull();
   });
 });
 
+describe('what shows Pro is on', () => {
+  const edge = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style);
+  it.each(['trial', 'pro'])('%s: the score cards have the badge and the gold top, and what Pro added says so', async (state) => {
+    await draw(<><ConfidenceCard answer={sampleConfidence()} onOpen={() => {}} /><ConfidenceSummary answer={sampleConfidence()} onOpen={() => {}} /></>, sample(state));
+    for (const id of ['confidence-card', 'goal-confidence']) expect(edge(id)).toMatchObject({ borderTopColor: colors.pro, borderTopWidth: 2 });
+    expect(screen.getAllByTestId('pro-badge')).toHaveLength(2);
+    await draw(<ConfidenceView answer={sampleConfidence()} />, sample(state));
+    expect(screen.getAllByTestId('pro-label')).toHaveLength(4);
+  });
+  it('Free, and anyone Pro does not reach: the same cards, plain', async () => {
+    for (const pro of [sample('free'), null]) {
+      const { unmount } = await draw(<><ConfidenceCard answer={sampleConfidence()} onOpen={() => {}} /><ConfidenceSummary answer={{ ...sampleConfidence(), locked: !!pro }} onOpen={() => {}} /><ConfidenceView answer={pro ? lockedSample(sampleConfidence()) : sampleConfidence()} /></>, pro);
+      for (const id of ['confidence-card', 'goal-confidence']) expect(edge(id).borderTopWidth ?? 1).toBe(1);
+      expect(screen.queryByTestId('pro-label')).toBeNull();
+      await unmount();
+    }
+  });
+  it('a status is never the Pro colour', () => {
+    for (const c of [colors.statusOnTrack, colors.statusBuilding, colors.statusBehind, colors.warn]) expect(c).not.toBe(colors.pro);
+  });
+  it('too little running: one way to add past runs, in the trend’s own card', async () => {
+    await draw(<ConfidenceView answer={{ ...sampleConfidence(), trend: null, trend_wait: WAIT, import_history: 'https://daash.run/x' }} />, sample('pro'));
+    expect(screen.getAllByText('Add past runs')).toHaveLength(1);
+    expect(screen.queryByTestId('confidence-history')).toBeNull();
+  });
+});
+
+describe('Today’s small card on Free', () => {
+  it('goes at once when closed, and the server is told', async () => {
+    const tellTeaser = jest.fn<() => Promise<unknown>>().mockResolvedValue({});
+    const onPro = jest.fn();
+    await draw(<ProTeaser onPro={onPro} />, sample('free'), { tellTeaser });
+    await fireEvent.press(screen.getByText('Goal confidence in full, and more Coach messages'));
+    expect(onPro).toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('pro-teaser-close'));
+    expect(screen.queryByTestId('pro-teaser')).toBeNull();
+    expect(tellTeaser).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('the provider', () => {
+  it('a kept answer never shows a trial card: only the server knows if it was closed since', async () => {
+    let answer: (v: unknown) => void = () => {};
+    const store = { load: async () => ({ pro: sample('ending') }), save: async () => {} };
+    await draw(<TrialCardOnToday place="below" visible />, null, { store, fetcher: () => new Promise((ok) => { answer = ok; }) });
+    await act(async () => {});
+    expect(screen.queryByTestId('pro-trial')).toBeNull();
+    await act(async () => { answer({ pro: sample('ending') }); });
+    expect(screen.getByTestId('pro-trial')).toBeTruthy();
+  });
   const Shown = () => <ProMark pro={usePro()} />;
   it('opens on the last answer, then the server’s; a failed ask keeps it', async () => {
     const save = jest.fn<(raw: unknown) => Promise<void>>().mockResolvedValue();
