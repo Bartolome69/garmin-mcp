@@ -128,7 +128,7 @@ def main() -> int:
     base.SENT.clear()
     mine = get("today", ann).json().get("pro") or {}
     check("a workout already on their watch: joins on opening Today", joined(a_person) and mine.get("status") == "free", mine)
-    check("with what Pro adds, three messages and Today's teaser", mine["gates"] == ["confidence", "coach"]
+    check("with what Pro adds, three messages and Today's teaser", mine["gates"] == ["confidence", "coach", "progress"]
           and mine["left"] == 3 and mine["free"] == 3 and mine["teaser"] is True, mine)
     check("monthly or yearly", mine["links"]["yearly"].startswith("https://buy.stripe.com/test_yearly?")
           and mine["links"]["monthly"].startswith("https://buy.stripe.com/test_monthly?"), mine)
@@ -177,7 +177,7 @@ def main() -> int:
         used(pid)
         people[word] = (token, pid, who)
         got = chat(client, who).get("pro") or {}
-        want = ["coach"] if word in ("suunto", "polar") else ["confidence", "coach"]
+        want = ["coach", "progress"] if word in ("suunto", "polar") else ["confidence", "coach", "progress"]
         check(f"{word}: joins, and is offered only what works there", joined(pid) and got.get("source") == ("garmin" if route is None else word)
               and got.get("gates") == want, got)
     switch(DAASH_PRO_LINK_MONTHLY=None)
@@ -375,7 +375,7 @@ def main() -> int:
           and all(set(props(e)) == {"feature", "trigger", "platform", "route", "cohort"} and props(e)["cohort"] == "pilot" and props(e)["route"] == "official"
                   for e in seen), seen)
     check("each with its own paywall", {props(e)["feature"]: props(e)["trigger"] for e in seen}
-          == {"coach": "coach_limit", "confidence": "goal_confidence", "you": "you_screen", "today": "today_card"})
+          == {"coach": "coach_limit", "confidence": "goal_confidence", "you": "you_screen", "today": "today_card", **{p: p for p in pro.PROGRESS}})
     post("event", ann, {"name": "pro_paywall_viewed", "properties": {"feature": "you"}}, {**WEB, "X-Daash-Home": "1"})
     check("a browser tab is web, the home screen's app is pwa", [props(e)["platform"] for e in posted("pro_paywall_viewed")[-2:]] == ["web", "pwa"])
     for headers in (NATIVE, {**NATIVE, "X-Daash-Platform": "android"}):

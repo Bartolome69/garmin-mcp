@@ -100,3 +100,15 @@ def first_this_hour(event: str, person: str, tool: str, now: float | None = None
             return False
         _said[key] = hour
     return True
+
+
+def first_today(event: str, person: str, what: str, now: float | None = None) -> bool:
+    """The first of these for this person today (UTC): a screen that is opened all day is counted once."""
+    if full():
+        return True
+    day, key = time.strftime("%Y-%m-%d", time.gmtime(now)), (event, person, what)
+    with _lock:
+        if _said.get(key) == day:
+            return False
+        _said[key] = day
+    return True

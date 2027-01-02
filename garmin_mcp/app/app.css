@@ -1164,7 +1164,7 @@ body.desk .chat-left { max-width: 720px; }
 .pro-badge { flex-shrink: 0; align-self: flex-start; font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; line-height: 1; padding: 4px 6px; border-radius: 5px; background: var(--pro); color: var(--on-tag); }
 .pro-chip { flex-shrink: 0; align-self: flex-start; font-size: 12.5px; font-weight: 600; line-height: 1; padding: 6px 10px; border: 1px solid var(--pro); border-radius: 999px; color: var(--pro); white-space: nowrap; }
 .pro-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.pro-head > *, .section-head > .pro-badge, .section-head > .pro-chip { align-self: center; } .pro-head > .meta { flex: 1; }
+.pro-head > *, .section-head > .pro-badge, .pg-toggle > .pro-badge, .section-head > .pro-chip { align-self: center; } .pro-head > .meta { flex: 1; }
 .pro-card { border-color: var(--pro); }
 /* The goal confidence card where all of it is open to them, and the headings of what Pro added on its screen (Jan 2). */
 .pro-edge { border-top: 2px solid var(--pro); }
@@ -1582,7 +1582,7 @@ a.pg-tile-link:hover { background-image: linear-gradient(var(--hover), var(--hov
 .pg-more { border-top: 1px solid var(--hairline); margin-bottom: -10px; }
 .pg-detail { padding-bottom: 12px; }
 .pg-recap { margin: -8px 0; padding: 0 2px; }
-.pg-read { min-height: 3em; line-height: 1.5; font-size: 15px; display: flex; align-items: flex-end; }
+.pg-read { margin-top: -10px; min-height: 3em; line-height: 1.5; font-size: 15px; display: flex; align-items: flex-end; }
 .pg-read.short { min-height: 1.5em; } .pg-read > span { line-height: 1.5; }
 .pg-line { display: flex; gap: 10px; align-items: flex-start; }
 .pg-line .grow { min-width: 0; }
@@ -1623,5 +1623,20 @@ a.pg-tile-link:hover { background-image: linear-gradient(var(--hover), var(--hov
 .legend .pg-k.now { background: var(--red-text); } .legend .pg-k.band { background: var(--swatch-1); } .legend .pg-k.dot { border-radius: 999px; }
 .legend .pg-k.plan { background: none; border: 1.5px solid var(--muted); } .legend .pg-k.race { background: none; border: 1.5px solid var(--red-text); } .legend .pg-k.ring { background: none; border: 1.5px solid var(--ink); border-radius: 999px; }
 .legend .pg-k.base { width: 14px; background: var(--easy); opacity: 0.45; }
+.pg-deeper { gap: 20px; }
+.pg-locked { list-style: none; margin: 0; padding: 0; }
+.pg-locked li + li { border-top: 1px solid var(--hairline); }
+.pg-locked button { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; min-height: 44px; display: flex; align-items: flex-start; gap: 12px; padding: 13px 14px; }
+.pg-locked button:hover { background: var(--hover); } .pg-locked button:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; border-radius: var(--radius); }
+.pg-locked .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .pg-locked .pro-lock { margin-top: 2px; }
+.pg-hint { margin: 0; } .pg-hint a { color: var(--ink); text-underline-offset: 3px; display: inline-block; padding: 12px 0; margin: -12px 0; }
+.pg-sub { gap: 10px; border-top: 1px solid var(--hairline); padding-top: 14px; }
+.pg-best { color: inherit; text-decoration: none; min-height: 44px; box-sizing: border-box; } a.pg-best:hover .strong { text-decoration: underline; text-underline-offset: 3px; }
+.pg-record .grow > * { display: block; }
+.pg-new { display: inline-block; margin-left: 6px; padding: 1px 7px; border: 1px solid var(--easy); border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--easy); }
+.pg-month { flex-direction: column; align-items: stretch; gap: 8px; } .pg-month .pg-figs > span { display: flex; flex-direction: column; gap: 2px; }
+.pg-share { gap: 6px; } .pg-share.target .pg-split { opacity: 0.55; }
+.pg-split .pg-easy, .legend .pg-k.easy { background: var(--easy); } .pg-split .pg-long, .legend .pg-k.long { background: var(--long); } .pg-split .pg-quality, .legend .pg-k.quality { background: var(--hard); }
+.legend .pg-k.goal { height: 0; background: none; border-top: 1.5px dashed var(--muted); border-radius: 0; }
 /* A very narrow window, or text made much larger: one tile a row. */
 @media (max-width: 319px) { .pg-tiles { grid-template-columns: 1fr; } }

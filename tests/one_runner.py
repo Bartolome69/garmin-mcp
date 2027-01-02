@@ -109,6 +109,10 @@ class OneRunner(DemoGarmin):
                     self._free(at + timedelta(days=6), "Park Half", 21.1, 295, 166, race=True)
                 elif not (back == 4 and weekday == 5):
                     self._free(at + timedelta(days=weekday), name, round(km * share, 1), pace + back // 3, hr)
+        if kind == "long":  # the quickest kilometre Garmin found inside a run: one last spring, and a quicker one this month
+            hard = [a for a in self.demo_activities.values() if "Tempo" in a["activityName"] or "threshold" in a["activityName"]]
+            hard.sort(key=lambda a: a["startTimeLocal"])
+            hard[len(hard) // 3]["fastestSplit_1000"], hard[-1]["fastestSplit_1000"] = 263.0, 254.4
 
     def login(self, tokenstore: str | None = None) -> tuple[None, None]:
         done = super().login(tokenstore)

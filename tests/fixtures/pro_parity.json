@@ -109,7 +109,8 @@
    "free": 3,
    "gates": [
     "confidence",
-    "coach"
+    "coach",
+    "progress"
    ],
    "left": 3,
    "links": {
@@ -127,7 +128,8 @@
      "body": null,
      "has": [
       "Goal confidence in full",
-      "Coach, up to 30 messages a day"
+      "Coach, up to 30 messages a day",
+      "Progress: long-range trends, records and recaps"
      ],
      "kind": "ended",
      "place": "below",
@@ -711,7 +713,8 @@
    "free": 3,
    "gates": [
     "confidence",
-    "coach"
+    "coach",
+    "progress"
    ],
    "left": 3,
    "links": {
@@ -1245,7 +1248,8 @@
    "free": 3,
    "gates": [
     "confidence",
-    "coach"
+    "coach",
+    "progress"
    ],
    "left": 3,
    "links": {
@@ -1360,7 +1364,8 @@
    "free": 3,
    "gates": [
     "confidence",
-    "coach"
+    "coach",
+    "progress"
    ],
    "left": 3,
    "links": {
@@ -2426,10 +2431,11 @@
    "teaser": false,
    "trial": {
     "card": {
-     "body": "Goal confidence in full and up to 30 Coach messages a day are open to you until 16 January. Nothing to pay, and it ends by itself.",
+     "body": "Goal confidence in full, up to 30 Coach messages a day and the deeper view of Progress are open to you until 16 January. Nothing to pay, and it ends by itself.",
      "has": [
       "Goal confidence in full",
-      "Coach, up to 30 messages a day"
+      "Coach, up to 30 messages a day",
+      "Progress: long-range trends, records and recaps"
      ],
      "kind": "started",
      "place": "above",

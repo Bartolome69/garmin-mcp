@@ -10,6 +10,7 @@ const { chromium } = require("playwright");
 const DIR = path.join(__dirname, "..", "garmin_mcp", "app");
 const ANSWERS = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "progress_answers.json"), "utf8"));
 const FULL = ANSWERS["plan and history"];
+const DEEPER = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "progress_deeper.json"), "utf8"));
 const NEW_GOAL = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "confidence.json"), "utf8"))["marathon-330"];
 const SHOTS = process.env.SHOTS;
 const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".webmanifest": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
@@ -131,7 +132,7 @@ async function tapAll(page) {
       && (await text(page, '#tabs a[aria-current="page"]')) === "Progress" && await page.locator('#tabs a[href="#/progress"] svg').count() === 1);
     const order = await page.evaluate(() => [...document.querySelectorAll("#screen > *")].map((e) => e.id || e.className.split(" ").pop()));
     check("goal confidence, the plan, the tiles and recap, volume, fitness, load, records, in that order",
-      order.join() === "stack-tight,pg-goal,pg-plan,pg-tiles,pg-recap,pg-volume,pg-fitness,pg-load,pg-records", order);
+      order.join() === "stack-tight,pg-goal,pg-plan,pg-tiles,pg-recap,pg-week,pg-volume,pg-fitness,pg-load,pg-records", order);
     check("the label is the plan's week and race", (await text(page, "#screen header")).toLowerCase().includes("week 4 of 12 · half marathon 14 feb"), await text(page, "#screen header"));
     const card = await page.evaluate(() => { const c = document.querySelector("#pg-goal"); return { h: c.clientHeight, needs: c.scrollHeight, inside: c.lastElementChild.getBoundingClientRect().bottom <= c.getBoundingClientRect().bottom }; });
     check("the confidence card is as tall as what it holds", card.inside && card.needs <= card.h, card);
@@ -152,13 +153,14 @@ async function tapAll(page) {
     check("Quality is reps, by kind, and says where they come from", (await text(page, "#pg-fitness")).includes("Threshold reps got") && await page.evaluate(() => document.activeElement.dataset.key) === "quality", await text(page, "#pg-fitness"));
     await page.click('#pg-fitness [data-pg="more"]');
     check("open, it says which sessions are there", (await text(page, "#pg-more-fitness")).includes("Your latest sessions are here, and older ones you have opened"));
-    check("Quality says its dots can be tapped", (await text(page, "#pg-quality-read")) === "Tap a dot to see that session");
+    check("how to use the charts is said once, over the first", (await page.evaluate(() => [...document.querySelectorAll("[id$=-read]")].map((e) => e.textContent).filter(Boolean).join())) === "Tap any chart to see more"
+      && (await text(page, "#pg-plan-read")) === "Tap any chart to see more");
     const tapOn = async (name, at) => { const c = page.locator(`#pg-fitness .pg-chart[data-chart="${name}"]`), b = await c.boundingBox(); await c.click({ position: { x: at(b.width), y: 60 } }); };
     await tapOn("quality", (w) => w - 4);
     check("a tapped dot says its day, pace and heart rate", /^\d+ Dec · \d:\d\d \/km at \d+ bpm$/.test(await text(page, "#pg-quality-read")) && await page.locator("#pg-fitness .pg-picked-dot").count() === 1, await text(page, "#pg-quality-read"));
     if (SHOTS) await page.locator("#pg-fitness").screenshot({ path: path.join(SHOTS, "quality-tapped.png") });
     await tapOn("quality", (w) => w - 4);
-    check("and tapped again clears it", (await text(page, "#pg-quality-read")).startsWith("Tap a dot"));
+    check("and tapped again clears it", (await text(page, "#pg-quality-read")) === "");
     await page.click('#pg-fitness [data-key="long"]');
     const longWords = () => page.locator('#pg-fitness .pg-chart[data-chart="long"] text').allTextContents();
     check("Long runs names both axes", (await longWords()).includes("Longest run each week, km") && (await longWords()).includes("Week of your plan"), await longWords());
@@ -227,7 +229,7 @@ async function tapAll(page) {
   }
 
   {
-    const { ctx, page } = await open(browser, "#/progress", { miles: true });
+    const { ctx, page } = await open(browser, "#/progress", { miles: true, api: { progress: { ...FULL, week: DEEPER["pro, in miles, long history"].week } } });
     await page.waitForSelector("#pg-records");
     const said = await text(page, "#screen");
     check("miles: tiles, volume, records and headlines turn, and no km is left", said.includes("10.6 mi") && /s\/mi quicker/.test(said) && !/\d ?km\b|\/km\b/.test(said), said.match(/.{0,30}(\d ?km\b|\/km\b).{0,20}/));

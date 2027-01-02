@@ -90,14 +90,17 @@ UNPAID_CANCEL = frozenset({"payment_failed", "payment_disputed"})
 STAYS = "Your chat stays here, and Daash in ChatGPT and Claude stays free."
 
 # What Pro opens, and every place in the app its offer can be opened from (analytics' `feature`).
-GATES = ("confidence", "coach")
-FEATURES = GATES + ("today", "you")
+GATES = ("confidence", "coach", "progress")
+# Progress's locked sections (progress_deeper.TITLES), and the one card below them.
+PROGRESS = tuple(f"progress_{s}" for s in ("trends", "fitness", "estimate", "records", "recaps", "balance", "all"))
+FEATURES = ("confidence", "coach", "today", "you", *PROGRESS)
 # The same, as the pilot's events name the paywall (`trigger`), from the first look to the payment.
-TRIGGERS = {"coach": "coach_limit", "confidence": "goal_confidence", "you": "you_screen", "today": "today_card"}
+TRIGGERS = {"coach": "coach_limit", "confidence": "goal_confidence", "you": "you_screen", "today": "today_card",
+            **{p: p for p in PROGRESS}}
 WEB = ("web", "pwa")  # where Pro is for sale: a browser tab, and the app on the home screen
-# Accounts whose workouts Daash can't put on a calendar have no goal race to score, so Coach is all Pro would give
-# them, and all the card says.
-COACH_ONLY = frozenset({"suunto", "polar"})
+# Accounts whose workouts Daash can't put on a calendar have no goal race to score, so goal confidence is never part of
+# what Pro would give them, nor of what the card says.
+NO_GOAL = frozenset({"suunto", "polar"})
 TEASER_QUIET = 7 * 86400
 # What a tester can ask to see. "real" is their own subscription and their own count of messages.
 PREVIEWS_PRO = ("pro", "near", "cancelled", "past_due")
@@ -220,7 +223,7 @@ def sellable(route: str) -> bool:
 
 
 def gates_for(route: str) -> tuple[str, ...]:
-    return ("coach",) if route in COACH_ONLY else GATES
+    return ("coach", "progress") if route in NO_GOAL else GATES
 
 
 def has_pro(row: Mapping[str, Any] | None, now: int | None = None) -> bool:
@@ -458,13 +461,14 @@ def _trial_card(s: Standing, person: str, days: int, n: str, now: int) -> dict[s
     seen = row.get(f"{kind}_seen_at")
     if seen and now - seen >= CARD_STAYS[kind]:
         return None
-    full, coach = "Goal confidence in full", "Coach, up to 30 messages a day"
-    has = [full, coach] if "confidence" in gates_for(s.route) else [coach]
+    full, coach, deeper = "Goal confidence in full", "Coach, up to 30 messages a day", "Progress: long-range trends, records and recaps"
+    scored = "confidence" in gates_for(s.route)
+    has = [full, coach, deeper] if scored else [coach, deeper]
     ends = _day_said(row["trial_ends_at"], now)
     # Where on Today, for both apps: the first opens the trial, so it is above today's session. The rest wait under it.
     if kind == "started":
         return {"kind": kind, "place": "above", "title": f"Your {max(days, 1)}-day Pro trial has started" if days == trial_days() or s.preview else "You're on a Pro trial",
-                "body": f"{'Goal confidence in full and up to 30 Coach messages a day are' if len(has) > 1 else 'Up to 30 Coach messages a day are'} "
+                "body": f"{'Goal confidence in full, up to' if scored else 'Up to'} 30 Coach messages a day and the deeper view of Progress are "
                         f"open to you until {ends}. Nothing to pay, and it ends by itself.", "has": has, "used": None}
     if kind == "ending":
         return {"kind": kind, "place": "below", "title": f"Your Pro trial ends in {n}", "body": "After that you're on Free, and nothing is charged.",
@@ -572,6 +576,17 @@ def locked(token: str, person: str, feature: str, now: int | None = None) -> Sta
         return s if feature in gates_for(s.route) else None
     except Exception:  # noqa: BLE001
         log.warning("pro check failed; letting the request through", exc_info=True)
+        return None
+
+
+def progress_gate(token: str, person: str, now: int | None = None) -> str | None:
+    """Progress's deeper view for this account: "open", "locked" (Free, which is sent the titles and one line of each), or None
+    where Pro has nothing to do with them, whose Progress is as it was. Nor is there one when the check fails."""
+    try:
+        s = standing(token, person, now)
+        return None if s is None else "open" if s.pro else "locked" if s.offered else None
+    except Exception:  # noqa: BLE001
+        log.warning("pro check for progress failed", exc_info=True)
         return None
 
 

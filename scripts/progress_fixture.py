@@ -4,6 +4,10 @@ Writes tests/fixtures/progress_answers.json by asking the real server (OAuth, ro
 only the Garmin client swapped for tests/demo_garmin.py, on one fixed day. The native app's tests and the web app's
 read the same file, so what they are checked against is what the server sends. --check fails when it no longer is.
 
+And tests/fixtures/progress_deeper.json: what Daash Pro adds (`deeper`) and the web app's `pro`, on Free, in the trial and
+on Pro, with a long history (in miles too), a little and none. The runner is tests/one_runner.py's, as on every
+other screen's fixture; the rest of their Progress is under `progress`, named by `on`.
+
     .venv/bin/python scripts/progress_fixture.py          # rewrite it
     .venv/bin/python scripts/progress_fixture.py --check  # CI
 
@@ -17,6 +21,7 @@ import os
 import secrets
 import sys
 import tempfile
+import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -24,6 +29,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 OUT = ROOT / "tests" / "fixtures" / "progress_answers.json"
+DEEPER = ROOT / "tests" / "fixtures" / "progress_deeper.json"
 
 import time_machine  # noqa: E402
 
@@ -39,16 +45,18 @@ for name in ("DEMO_RAN", "DEMO_READINESS", "DEMO_MIXED", "CHAT_PILOT_USER_IDS", 
     os.environ.pop(name, None)
 
 from garmin_mcp import session as session_mod  # noqa: E402
+from tests import one_runner  # noqa: E402
 from tests.demo_garmin import DemoGarmin  # noqa: E402
 
 DEMO = DemoGarmin()
 session_mod.build_client = lambda **_: DEMO
 
 import garmin_mcp.hosted as hosted  # noqa: E402
-from garmin_mcp import analytics, store  # noqa: E402
+from garmin_mcp import analytics, confidence_switch, progress_deeper, store, support  # noqa: E402
 from starlette.testclient import TestClient  # noqa: E402
 
 analytics._fetch_flags = lambda who: {}
+RUNNER_DAY = datetime(2027, 1, 2, 9, 0, tzinfo=timezone.utc)      # tests/pro_parity_test.py's
 MONDAY = TODAY - timedelta(days=TODAY.weekday())
 KM = [31, 33, 36, 30, 38, 40, 42, 36, 44]       # the nine weeks before the plan began, oldest first
 
@@ -85,6 +93,48 @@ def before_the_plan() -> None:
         for weekday, name, laps, zones in runs:
             record(aid, monday + timedelta(days=weekday), name, laps, zones)
             aid += 1
+
+
+def person(email: str) -> tuple[str, str, dict[str, str]]:
+    who = store.save_user(session_mod.mask_email(email), '{"di_token": "x"}', email_hash=store.email_fingerprint(email), email=email)
+    token = secrets.token_urlsafe(32)
+    store.save_oauth_token(token, kind="access", client_id="fixture", subject=who, scopes="", resource=None,
+                           expires_at=int(datetime.now().timestamp()) + 40 * 86400)
+    return who, store.email_fingerprint(email), {"Authorization": f"Bearer {token}", "X-Daash-Layout": "phone"}
+
+
+def deeper() -> dict[str, Any]:
+    """Free, the trial and Pro for the one made-up runner (tests/one_runner.py) on the day their other screens are made, each with a
+    long history (in miles too), a little and none. `progress` is the rest of the screen: Free's, and everyone else's."""
+    os.environ.update(DAASH_PRO="on", DAASH_PRO_LINK_MONTHLY="https://buy.stripe.com/test_monthly", DAASH_PRO_LINK_YEARLY="https://buy.stripe.com/test_yearly")
+    confidence_switch.on_for = lambda _p: True
+    out: dict[str, Any] = {"progress": {}}
+    with time_machine.travel(RUNNER_DAY, tick=True), TestClient(hosted.build_app(), base_url="http://localhost") as client:
+        for name, kind in (("long history", "long"), ("little history", "short"), ("no history", "new")):
+            for state in ("free", "trial", "pro", *(("free, in miles", "pro, in miles") if kind == "long" else ())):
+                runner = one_runner.at(kind, RUNNER_DAY.date())
+                runner.unit_system = "statute_us" if "miles" in state else "metric"
+                session_mod.build_client = lambda _r=runner, **_: _r
+                os.environ["DAASH_PRO_TRIAL_DAYS"] = "14" if state == "trial" else "0"
+                who, pid, headers = person(f"{state.replace(', in ', '-')}-{kind}@example.test")
+                if state.startswith("pro"):
+                    store.save_pro_subscription(support.ref_for(pid), plan="monthly", status="active", subscription=f"sub_{kind}{len(state)}", customer="cus_x", price=None,
+                                                current_period_end=int(datetime.now().timestamp()) + 20 * 86400, updated_at=1, now=1)
+                for _ in range(400):
+                    got = client.get("/app/api/progress", headers=headers).json()
+                    if not got["plan"]["progress"].get("reading"):
+                        break
+                    time.sleep(0.02)
+                    progress_deeper._READ_AT.clear()
+                pro = {**got.pop("pro"), "links": None}
+                pro["links"] = {"monthly": "https://buy.stripe.com/test_monthly", "yearly": "https://buy.stripe.com/test_yearly"}
+                confidence = client.get("/app/api/confidence", headers={**headers, "X-Daash-Ahead": "1"}).json()
+                confidence.pop("pro", None)
+                on = f"free, {name}" if state.startswith("free") else name
+                out[f"{state}, {name}"] = {"on": on, "week": got.pop("week"), "deeper": got.pop("deeper"), "pro": pro, "confidence": confidence}
+                if state in ("free", "pro"):
+                    out["progress"][on] = got
+    return out
 
 
 def ask(client: TestClient, email: str, paths: list[str]) -> Any:
@@ -126,16 +176,19 @@ def answers() -> dict[str, Any]:
     return out
 
 
-def main() -> int:
-    cases = answers()
+def write(out: Path, cases: dict[str, Any]) -> bool:
     text = "{\n" + ",\n".join(f" {json.dumps(k)}: {json.dumps(v, ensure_ascii=False, separators=(',', ':'))}" for k, v in cases.items()) + "\n}\n"
     if "--check" in sys.argv:
-        same = OUT.exists() and OUT.read_text() == text
-        print("progress_answers.json is what the server sends" if same else "tests/fixtures/progress_answers.json is behind the server. Run: scripts/progress_fixture.py")
-        return 0 if same else 1
-    OUT.write_text(text)
-    print(f"{OUT.relative_to(ROOT)}: {len(cases)} answers, {len(text) // 1024} KB")
-    return 0
+        same = out.exists() and out.read_text() == text
+        print(f"{out.name} is what the server sends" if same else f"tests/fixtures/{out.name} is behind the server. Run: scripts/progress_fixture.py")
+        return same
+    out.write_text(text)
+    print(f"{out.relative_to(ROOT)}: {len(cases)} answers, {len(text) // 1024} KB")
+    return True
+
+
+def main() -> int:
+    return 0 if all([write(OUT, answers()), write(DEEPER, deeper())]) else 1
 
 
 if __name__ == "__main__":

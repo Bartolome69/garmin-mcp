@@ -143,7 +143,7 @@ def main() -> int:
     # -- its end ----------------------------------------------------------------------------------
     back(pid, 240)
     said = get("today", who)["pro"]
-    check("then it ends, on time", said["status"] == "free" and said["gates"] == ["confidence", "coach"] and "chip" not in said["trial"], said)
+    check("then it ends, on time", said["status"] == "free" and said["gates"] == ["confidence", "coach", "progress"] and "chip" not in said["trial"], said)
     check("three new messages: what the trial used doesn't count", said["left"] == 3)
     end = said["trial"]["card"]
     check("the last card says what they had, and the prices are there for it", end["title"] == "Your Pro trial has ended. Here's what you had"
@@ -174,7 +174,7 @@ def main() -> int:
     check("one count alone is said alone", get("today", other)["pro"]["trial"]["card"]["used"] == "So far you've asked Coach once.")
     coach, suu = people["suunto"]
     back(coach, 14 * DAY)
-    check("a watch Goal confidence doesn't work with isn't told it had it", get("today", suu)["pro"]["trial"]["card"]["has"] == ["Coach, up to 30 messages a day"])
+    check("a watch Goal confidence doesn't work with isn't told it had it", get("today", suu)["pro"]["trial"]["card"]["has"] == ["Coach, up to 30 messages a day", "Progress: long-range trends, records and recaps"])
 
     # -- who never has one ------------------------------------------------------------------------
     base.SENT.clear()

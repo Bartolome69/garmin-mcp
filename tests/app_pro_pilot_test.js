@@ -273,7 +273,7 @@ const above = (page) => page.evaluate(() => { const c = document.getElementById(
       const o = await open(browser, "#/you", { pro: free() });
       const rows = await o.page.$$eval(".pro-table tbody tr", (t) => t.map((x) => [...x.children].map((c) => c.textContent).join(" | ")));
       check("Free: the table", JSON.stringify(rows) === JSON.stringify(["Coach messages | 3 a day | 30 a day",
-        "Goal confidence | Score and finish time | In full: why, and what to change"]), JSON.stringify(rows));
+        "Goal confidence | Score and finish time | In full: why, and what to change", "Progress | Your last 8 weeks | Long-range trends, fitness, records, recaps and balance"]), JSON.stringify(rows));
       const mine = await text(o.page);
       check("what stays free, how it renews and the refund, under it", mine.includes("Sending workouts and changing your plan stay free.") && mine.includes("Cancel any time. Renews yearly.") && mine.includes(REFUND), mine);
       await o.page.click('#membership .pro-tile:has-text("Monthly")');
@@ -289,7 +289,7 @@ const above = (page) => page.evaluate(() => { const c = document.getElementById(
       check("no preview controls", !(await o.page.$('[data-you^="preview-"]')));
       await o.end("You, Free");
       const s = await open(browser, "#/you", { pro: free({ source: "suunto", gates: ["coach"] }) });
-      check("an account Pro only gives Coach is only told of Coach", (await s.page.$$(".pro-table tbody tr")).length === 1);
+      check("an account without goal confidence in full isn't told of it", (await s.page.$$eval(".pro-table tbody th", (t) => t.map((x) => x.textContent))).join() === "Coach messages,Progress");
       await s.end("You, Coach only");
       const p = await open(browser, "#/you", { pro: paid({ plan: "yearly", until: "30 December 2027" }) });
       const said = await text(p.page);
@@ -368,7 +368,7 @@ const above = (page) => page.evaluate(() => { const c = document.getElementById(
       await o.end("trial, first day");
       const y = await open(browser, "#/you", { pro: trial(9) });
       const mine = await y.page.evaluate(() => document.getElementById("membership").innerText);
-      check("You: the chip, when it ends, the table and both prices", mine.includes("Pro trial · 9 days left") && mine.includes("until 11 January") && (await y.page.$$(".pro-table tbody tr")).length === 2
+      check("You: the chip, when it ends, the table and both prices", mine.includes("Pro trial · 9 days left") && mine.includes("until 11 January") && (await y.page.$$(".pro-table tbody tr")).length === 3
         && mine.includes("Your plan starts the day you pay.") && (await y.page.$$("#membership .pro-tile")).length === 2, mine);
       await y.go("#/coach");
       check("Coach: the chip, and no count of free messages", (await y.page.textContent("header .pro-chip")) === "Pro trial · 9 days left" && await y.page.$eval("#chat-left", (e) => e.hidden) && !(await y.page.$(".pro-card")));

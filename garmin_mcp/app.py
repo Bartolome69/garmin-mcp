@@ -3104,6 +3104,11 @@ YOU_ROWS = ("refresh", "connections", "goal_race", "back", "pro", "feedback", "n
             "home_code", "sign_out", "delete",
             "priority", "coach_switch", "activities", "widgets", "data_use", "help", "goal_confidence")
 PWA_EVENTS["you_row_tapped"] = {"row": YOU_ROWS}
+# Jan 2: one of Progress's Pro sections came into view, locked or open, and the range its long trends were changed to. From both
+# apps, and once a day each for a person: how many days they look, not how often they scroll.
+PWA_EVENTS["progress_section_viewed"] = {"section": ("trends", "fitness", "estimate", "records", "recaps", "balance"), "locked": bool}
+PWA_EVENTS["progress_range_changed"] = {"range": ("6m", "12m", "all")}
+DAILY_EVENTS = ("progress_section_viewed", "progress_range_changed")
 # Dec 21: Daash Pro (pro.py). The Pro card drawn; a checkout button tapped. Only while Pro is on, under the
 # person's opaque id alone (no masked account on them). `feature` is what the card was opened from (Dec 28).
 # paywall_cta_clicked is that tap since Dec 31, and brings pro_checkout_started with it; a page from before then sends the
@@ -3127,7 +3132,8 @@ NATIVE_BEFORE_SIGNIN = ("native_first_open", "native_signin_started", "native_si
 # These two say they came from the app, as the chat's say "chat".
 SUPPORT_EVENTS = ("support_prompt_shown", "support_link_clicked")
 # These also carry where it came from and the person's language (never anything they wrote).
-PLATFORM_EVENTS = ("app_opened", "coach_opened", "race_result_viewed", "run_purpose_seen", "you_row_tapped", "progress_seen")
+PLATFORM_EVENTS = ("app_opened", "coach_opened", "race_result_viewed", "run_purpose_seen", "you_row_tapped", "progress_seen",
+                   "progress_section_viewed", "progress_range_changed")
 # The screens a view can name: the app's own GET routes.
 APP_SCREENS = {"today", "session", "run", "plan", "progress", "crew", "you", "build", "confidence"}
 
@@ -3665,6 +3671,18 @@ async def api_confidence_feel(request: Request) -> Response:
         return _json({"error": str(exc)}, 400)
 
 
+async def progress_gate(request: Request) -> str | None:
+    """What Daash Pro adds to Progress for this account (pro.progress_gate), on every platform."""
+    from . import pro
+
+    who = await _pro_who()
+    if not who:
+        return None
+    # First, so that someone whose trial starts by opening this screen isn't shown the locks.
+    await store.store_async(pro.opened, *who, None, pro_platform(request))
+    return await store.store_async(pro.progress_gate, *who)
+
+
 @mcp.custom_route(API_PREFIX + "progress", methods=["GET"])
 @_safe
 async def api_progress(request: Request) -> Response:
@@ -3674,7 +3692,8 @@ async def api_progress(request: Request) -> Response:
     @native._typed
     async def read(_: Request) -> Response:
         await server_mod.one_screen()
-        return progress_screen.answer(await progress_screen.payload(clock.today()))
+        body = await progress_screen.payload(clock.today(), pro=await progress_gate(request))
+        return progress_screen.answer(await _with_pro(request, body))
 
     return await read(request)
 
@@ -3846,6 +3865,13 @@ async def api_event(request: Request) -> Response:
                 keep[key] = value
         if name == "you_row_tapped" and "row" not in keep:
             return _json({"error": "Unknown row."}, 400)
+        if name in DAILY_EVENTS:
+            from . import event_budget, official
+
+            if set(keep) != set(PWA_EVENTS[name]):
+                return _json({"error": "Unknown value."}, 400)
+            if not event_budget.first_today(name, official.current() or "", ":".join(str(v) for v in keep.values())):
+                return _json({"ok": True})
         extra = ({"platform": _platform(request), "lang": _lang_of_request()} if name in PLATFORM_EVENTS
                  else {"surface": "app"} if name in SUPPORT_EVENTS else {})
         if name == "app_opened":
