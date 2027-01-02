@@ -3189,7 +3189,7 @@ function confidenceView(d, from) {
       ${d.score_said ? `<span class="meta">${esc(d.honest)}</span>` : ""}</section>`;
   // On a computer (Dec 30): where they are on the left, and it stays there while the reasons and next steps scroll.
   const two = (side, main) => `${head}<div class="desk-conf${main ? "" : " one"}"><div class="stack conf-col">${side}</div>${main ? `<div class="stack conf-col">${main}</div>` : ""}</div>`;
-  if (d.locked) return desktop() ? two(top + confFeel(d.feel), confLocked(d)) : `${head}${top}${confFeel(d.feel)}${confLocked(d)}`;
+  if (d.locked) return desktop() ? two(top + confFeel(d.feel), confLocked(d)) : `${head}${top}${confLocked(d)}${confFeel(d.feel)}`;
   const c = d.change;
   const changed = c ? `<section class="stack-8" id="conf-change"><h2 class="section-title">What changed this week</h2>
       <div class="card conf-factors"><div class="conf-factor"><span class="strong">${esc(c.line)}</span>
@@ -3293,13 +3293,19 @@ function confNext(d) {
     <details class="card pad confv1-how"><summary>How this is calculated</summary><p class="meta" style="margin:8px 0 0">${esc(d.how)}</p></details>`;
 }
 
-// What Pro adds to the score and the finish time (Dec 31): its names, with nothing under them. The server didn't send
-// the rest, so there is no real figure here to uncover.
+// What Pro adds to the score and the finish time: its names, each with a lock, in the same card as the offer and right
+// under the score (Jan 2), so it reads as locked and not as still loading. The server didn't send the rest, so there is
+// no real figure here to uncover.
+const LOCK = (size) => svg('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', size);
 function confLocked(d) {
-  const row = (title) => `<div class="conf-lock-row"><span class="strong">${esc(title)}</span><span class="conf-lock-bar" aria-hidden="true"></span></div>`;
-  return `<section class="conf-locked" aria-label="Locked: part of Daash Pro"><div class="card conf-factors">
-      ${(d.behind || []).slice(0, 4).map(row).join("")}</div></section>
-    <div class="card pad stack pro-card" role="region" aria-labelledby="pro-title">${proCardBody(d.pro || PRO, "confidence")}</div>`;
+  const p = d.pro || PRO;
+  return `<section class="card pad stack pro-card" aria-labelledby="pro-title">
+      <span class="kicker pro-locked">${LOCK(13)}Locked · Daash Pro</span>
+      <div class="stack-tight" style="gap:4px"><h2 class="pro-title" id="pro-title">See what's behind your score</h2><span class="meta">Your score and finish time are free.</span></div>
+      <ul class="conf-locked">${(d.behind || []).slice(0, 4).map((title) => `<li><span class="strong">${esc(title)}</span>${LOCK(15)}</li>`).join("")}</ul>
+      <span class="meta">Also in Pro: Coach, up to 30 messages a day.</span>
+      ${proBuy(p, "confidence")}
+      <span class="meta">Renews until you cancel. Daash in ChatGPT and Claude stays free.</span></section>`;
 }
 
 // The score and its band on Today, Plan and You, where Pro is offered or had. Filled after the screen has drawn, from
@@ -3340,7 +3346,8 @@ async function showConfidence(params) {
     if (d.locked) {
       proWire($("screen"));
       whenSeen(document.querySelector("#screen .conf-locked"), () => count("goal_confidence_locked_viewed"));
-      whenSeen(document.querySelector("#screen .pro-card"), () => count("pro_paywall_viewed"));
+      // The lock is on the first screen; the offer counts as seen once its price and button are.
+      whenSeen(document.querySelector("#screen .pro-buy, #screen .pro-card:not(:has(.pro-buy))"), () => count("pro_paywall_viewed"));
     }
     const change = $("conf-target");
     if (change) change.onclick = () => confTargetSheet(d, draw);

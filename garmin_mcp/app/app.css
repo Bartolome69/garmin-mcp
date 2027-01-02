@@ -1497,11 +1497,11 @@ body.desk.st-has-bar .toast { bottom: 28px; }
 .desk-conf .conf-est { font-size: 40px; }
 .desk-conf #conf-target, .desk-conf #conf-build, .desk-conf #conf-why-form .pill { align-self: flex-start; }
 /* What Pro adds to Goal confidence (pro.py) and the score's card on Today, Plan and You. */
-.conf-lock-row { display: flex; flex-direction: column; gap: 9px; padding: 14px; border-top: 1px solid var(--hairline); }
-.conf-lock-row:first-child { border-top: 0; }
-.conf-lock-bar { height: 10px; border-radius: 5px; background: var(--sunken); width: 82%; }
-.conf-lock-row:nth-child(even) .conf-lock-bar { width: 64%; }
-.conf-locked { -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); margin-bottom: -22px; }
+.pro-locked { display: flex; align-items: center; gap: 7px; }
+.conf-locked { list-style: none; margin: 0; padding: 0; }
+.conf-locked li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid var(--hairline); }
+.conf-locked li:last-child { border-bottom: 1px solid var(--hairline); }
+.conf-locked svg { flex-shrink: 0; color: var(--muted); }
 .conf-slot:empty { display: none; }
 .conf-teaser { display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; }
 .conf-teaser:hover { background: var(--hover); }
