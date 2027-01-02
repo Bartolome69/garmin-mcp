@@ -197,6 +197,9 @@ const closeSheet = async (page) => { await page.click(".sheet [data-close]"); aw
       const lockSeen = () => o.seen.events.filter((e) => e.name === "goal_confidence_locked_viewed").length;
       const scrollTo = async (sel) => { await o.page.evaluate((q) => (q ? document.querySelector(q).scrollIntoView({ block: "center" }) : scrollTo(0, 0)), sel); await o.page.waitForTimeout(200); };
       check(`${which}: the card is under it, and not counted before it is on the screen`, (await o.page.$(".pro-card [data-pro-plan]")) !== null && o.viewed("confidence") === 0, o.viewed("confidence"));
+      const order = await o.page.evaluate(() => [".conf-locked", ".pro-buy", "#conf-feel"].map((q) => { const e = document.querySelector("#screen " + q); return e ? Math.round(e.getBoundingClientRect().top) : null; }));
+      check(`${which}: the lock comes first, then the price, then the question about the estimate`, order[0] < order[1] && (order[2] === null || order[1] < order[2]), order);
+      if (locked === LOCKED_NEW) check("and the lock is on a phone's first screen, without scrolling", order[0] < 700, order[0]);
       await scrollTo(".conf-locked");
       check(`${which}: the locked part is counted when it is`, lockSeen() === 1, lockSeen());
       await scrollTo("#screen .pro-card"); await scrollTo(null); await scrollTo("#screen .pro-card");
