@@ -299,6 +299,7 @@ jobs:
           python tests/native_week_extras_test.py
           # Dec 29: Progress, one answer for both apps; the made-up runners its web and native tests draw are up to date.
           python tests/progress_screen_test.py
+          python tests/progress_deeper_test.py
           python scripts/progress_fixture.py --check
           python tests/strength_log_test.py
           # The strength logger's exercise search is the list garminconnect ships.
@@ -336,6 +337,7 @@ jobs:
           node tests/app_pro_pilot_test.js
           # Dec 29: Progress on the web, drawn from the server's own answers, and Crew as a page of You.
           node tests/app_progress_test.js
+          node tests/app_progress_deeper_test.js
           node tests/app_plan_start_test.js
           node tests/app_plan_races_test.js
           node tests/app_run_extra_test.js
