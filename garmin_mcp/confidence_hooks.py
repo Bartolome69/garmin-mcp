@@ -33,7 +33,7 @@ def _lately(facts: Mapping[str, Any]) -> list[Mapping[str, Any]]:
 
 def _against(pace: float, goal: float) -> str:
     off = int(round(pace)) - int(round(goal))
-    return "right at goal pace" if off == 0 else f"{abs(off)} s/km {'slower' if off > 0 else 'quicker'} than goal pace"
+    return "right around goal pace" if abs(off) <= 2 else f"{abs(off)} s/km {'slower' if off > 0 else 'quicker'} than goal pace"
 
 
 def _pace(answer: Mapping[str, Any], facts: Mapping[str, Any]) -> str | None:
