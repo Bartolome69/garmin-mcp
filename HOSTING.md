@@ -208,9 +208,10 @@ What `fly.toml` does make safe (Dec 13):
   `GARMIN_SIGNIN_CONCURRENCY` (4) of those sign-ins, and of the token
   refreshes garminconnect makes during calls, go to Garmin at once
   (`gate.SignInCap`); the rest wait their turn for up to 10 s.
-- Memory: an email at `GARMIN_MCP_MEMORY_WARN_MB` (1,000 MB) and a graceful
-  restart at `GARMIN_MCP_MEMORY_GUARD_MB` (1,150 MB), under a 1,200 MB ceiling
-  for the web process; the worker restarts itself at 700 MB. Connections to
+- Memory: an email at `GARMIN_MCP_MEMORY_WARN_MB` (600 MB) and a graceful
+  restart at `GARMIN_MCP_MEMORY_GUARD_MB` (750 MB) for the web
+  process; the worker restarts itself at 600 MB. Both are set for the 1.5 GB
+  machine in `fly.toml`. Connections to
   Garmin share one set of trusted certificates (`garmin_mcp/tls.py`): a set each
   was most of what grew with the people using it.
 

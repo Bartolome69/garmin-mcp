@@ -107,6 +107,11 @@ first_read = hosted.cpu_minute("cpu  100 0 100 700 0 0 0 100 0 0")
 check("the first reading has nothing to compare with", first_read == (None, None))
 busy, steal = hosted.cpu_minute("cpu  200 0 200 1300 0 0 0 300 0 0")
 check("then the minute's busy and steal shares, in percent", busy == 20.0 and steal == 20.0, f"{busy} {steal}")
+# Jan 2: two CPUs. One flat out for the whole minute still reads 100, past cpu_hot's line of 60.
+hosted._CPU_LAST[0] = None
+hosted.cpu_minute("cpu  0 0 0 0 0 0 0 0 0 0\ncpu0 0 0 0 0 0 0 0 0 0 0\ncpu1 0 0 0 0 0 0 0 0 0 0")
+busy, steal = hosted.cpu_minute("cpu  6000 0 0 6000 0 0 0 0 0 0\ncpu0 6000 0 0 0 0 0 0 0 0 0\ncpu1 0 0 0 6000 0 0 0 0 0 0")
+check("with two CPUs the share is of one of them", busy == 100.0 and steal == 0.0, f"{busy} {steal}")
 check("in the heartbeat", "cpu_pct_1m" in nxt and "cpu_steal_pct_1m" in nxt)
 
 print("\nthe worker's heartbeat")

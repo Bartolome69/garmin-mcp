@@ -51,6 +51,11 @@ kill_timeout = 30
   # times a day until it restarted, and 1 GB with a growing database was the
   # likeliest cause. `flyctl deploy` applies this, so a resize by hand would
   # be undone by the next deploy.
-  memory = "2gb"
+  # 1.5 GB and two shared CPUs from Jan 2: shared certificates (tls.py) cut the
+  # web process from about 1,000 MB to 400, and the freezes turned out to be
+  # the event loop, not memory. A shared CPU may run at 6.25% for long; two
+  # double that. The memory guards (memwatch.py, worker.py) are set for this
+  # size: change them together.
+  memory = "1536mb"
   cpu_kind = "shared"
-  cpus = 1
+  cpus = 2
