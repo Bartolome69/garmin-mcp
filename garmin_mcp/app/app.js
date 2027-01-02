@@ -3426,7 +3426,7 @@ async function showProgress(params) {
     }, wait);
   };
   shown.then(() => { if (mine === showing) again(cache.get("progress"), 0); });
-  fresh("confidence", true).then((a) => { goal.answer = a; }, () => {}).then(() => {
+  fresh("confidence", true).then((a) => { goal.answer = a; notePro("confidence", a); }, () => {}).then(() => {
     goal.settled = true;
     if (mine === showing) repaint();
   });
