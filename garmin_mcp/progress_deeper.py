@@ -557,11 +557,14 @@ async def payload(activities: Sequence[Mapping[str, Any]] | None, plan: Any, sin
     from . import confidence_history
 
     goal = screen._section("goal", lambda: native._goal_km(plan)) if plan is not None else None
-    kept = await asyncio.to_thread(screen._section, "weeks", lambda: confidence_history.weeks(server_mod._note_person())) or []
+    weeks = functools.partial(screen._section, "weeks", lambda: confidence_history.weeks(server_mod._note_person()))
+    kept = await asyncio.to_thread(weeks) or []
     # Goal confidence's race, so the two cards speak of one; the plan's until it has scored one.
     km = next((w.get("km") for w in reversed(goal_weeks(kept, today))), None) or (goal[0] if goal else None)
     found, reading = await _sections(activities, plan, since, today, state == "open", km)
     filling = bool(goal) and len(goal_weeks(kept, today)) < ESTIMATES and _filling(_token(), today)
+    if goal and not filling and len(goal_weeks(kept, today)) < ESTIMATES:
+        kept = await asyncio.to_thread(weeks) or []     # they may have been worked out since the first look
     about = screen._section("estimate", lambda: estimate(kept, today, bool(goal), filling))
     first, hint = found["first"], None
     waits = bool(about and about.get("need"))

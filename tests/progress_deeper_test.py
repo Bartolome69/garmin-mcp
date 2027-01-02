@@ -321,6 +321,20 @@ def asking(client: TestClient) -> None:
     part = next((x for x in settled(early)["deeper"]["sections"] if x["key"] == "estimate"), {})
     check("then Free has a line about their own estimate, and it was worked out once", "Your estimated finish" in part.get("headline", "") and len(tried) == 1, [part, tried])
 
+    # Worked out while the same answer was being made: it has them, rather than saying to wait three weeks.
+    _, e_pid, quick = person("quick@deeper.example", None)
+    sections, slow = deeper._sections, deeper._filling
+
+    async def during(*args: Any) -> Any:
+        out = await sections(*args)
+        await worked_out(now)
+        return out
+    deeper._sections, deeper._filling = during, lambda *_: False
+    part = next((x for x in get(quick)["deeper"]["sections"] if x["key"] == "estimate"), {})
+    check("weeks that arrive while the screen is being answered are in it", "Your estimated finish" in part.get("headline", ""), part)
+    deeper._sections, deeper._filling = sections, slow
+    tried.pop()
+
     async def nothing(today: date) -> list[dict[str, Any]]:
         tried.append(today)
         return []
