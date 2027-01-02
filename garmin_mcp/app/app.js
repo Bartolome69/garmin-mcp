@@ -954,7 +954,7 @@ function coachCard() {
 
 function todayView(d) {
   const p = todayParts(d);
-  return [p.head, proNotice("today"), `<div id="race-slot" hidden></div>`, p.strength, p.done, p.next, proTeaser(), confSlot("today"), coachCard(), nudge(), p.recent, p.crew, p.ready, p.week].filter(Boolean).join("");
+  return [p.head, proNotice("today"), `<div id="race-slot" hidden></div>`, p.strength, p.done, p.next, proTrialCard("below"), proTeaser(), confSlot("today"), coachCard(), nudge(), p.recent, p.crew, p.ready, p.week].filter(Boolean).join("");
 }
 
 // Desktop: three weeks as a calendar, the phone's cards on the right.
@@ -984,7 +984,7 @@ function calendarView(d) {
 function todayDesk(d) {
   const p = todayParts(d);
   return `<div class="desk-today"><div class="desk-main">${d.empty ? p.head + p.next + (p.recent || "") : calendarView(d)}</div>
-    <aside class="desk-side">${[proNotice("today"), `<div id="race-slot" hidden></div>`, p.strength, p.done, d.empty ? "" : p.next, proTeaser(), confSlot("today"), coachCard(), p.ready, p.crew, p.verdict].filter(Boolean).join("")}</aside></div>`;
+    <aside class="desk-side">${[proNotice("today"), `<div id="race-slot" hidden></div>`, p.strength, p.done, d.empty ? "" : p.next, proTrialCard("below"), proTeaser(), confSlot("today"), coachCard(), p.ready, p.crew, p.verdict].filter(Boolean).join("")}</aside></div>`;
 }
 
 // The calendar and the cards beside it each stop under the top bar while the other scrolls (Dec 22).
@@ -3191,24 +3191,29 @@ function confidenceView(d, from) {
   // On a computer (Dec 30): where they are on the left, and it stays there while the reasons and next steps scroll.
   const two = (side, main) => `${head}<div class="desk-conf${main ? "" : " one"}"><div class="stack conf-col">${side}</div>${main ? `<div class="stack conf-col">${main}</div>` : ""}</div>`;
   if (d.locked) return desktop() ? two(top + confFirst(d) + confFeel(d.feel), confLocked(d)) : `${head}${top}${confFirst(d)}${confLocked(d)}${confFeel(d.feel)}`;
-  const c = d.change;
-  const changed = c ? `<section class="stack-8" id="conf-change"><h2 class="section-title">What changed this week</h2>
+  // What Pro added says so beside its heading. Someone Pro doesn't reach sees plain headings.
+  const c = d.change, added = (title, on = proHas(pro)) => `<h2 class="section-title${on ? " pro-label" : ""}">${title}${on ? ' <span class="pro-word">Pro</span>' : ""}</h2>`;
+  const changed = c ? `<section class="stack-8" id="conf-change">${added("What changed this week")}
       <div class="card conf-factors"><div class="conf-factor"><span class="strong">${esc(c.line)}</span>
         <span class="meta">${[c.score_line, c.week].filter(Boolean).map(esc).join(" ")}</span></div>
         ${(c.reasons || []).map((r) => `<div class="conf-factor"><div class="conf-row"><span class="strong">${esc(r.title)}</span>${r.label ? `<span class="conf-label conf-way-${esc(r.way)}">${esc(r.label)}</span>` : ""}</div>
         <span class="meta">${esc(r.text)}</span></div>`).join("")}</div></section>` : "";
-  const actions = (d.actions || []).length ? `<section class="stack-8"><h2 class="section-title">${d.state === "ok" && d.actions.length > 1 ? "What would help most" : "What to do next"}</h2>
+  const actions = (d.actions || []).length ? `<section class="stack-8">${added(d.state === "ok" && d.actions.length > 1 ? "What would help most" : "What to do next", proHas(pro) && d.state === "ok")}
       <ol class="card conf-factors conf-actions">${d.actions.map((a) => `<li class="conf-factor"><span class="strong">${esc(a.text)}</span>${a.why ? `<span class="meta">${esc(a.why)}</span>` : ""}</li>`).join("")}</ol>${confBuild(d)}</section>` : "";
-  const factors = (d.factors || []).length ? `<section class="stack-8"><h2 class="section-title">What it's based on</h2>
+  const factors = (d.factors || []).length ? `<section class="stack-8">${added("What it's based on")}
       <div class="card conf-factors">${d.factors.map((f) => `<div class="conf-factor"><div class="conf-row"><span class="strong">${esc(f.title)}</span><span class="conf-label ${esc(f.level)}">${esc(f.label)}</span></div>
         <span class="conf-bar" aria-hidden="true"><span class="${esc(f.level)}" style="width:${Math.max(4, Math.min(100, Number(f.score) || 0))}%"></span></span>
         <span class="meta">${esc(f.line)}</span></div>`).join("")}</div>
       ${d.past_line ? `<span class="meta">${esc(d.past_line)}</span>` : ""}</section>` : "";
-  const trend = d.trend ? `<section class="stack-8"><h2 class="section-title">Your estimate over time</h2>
+  // Too little running for a trend: when there will be one and, where past runs can be added from a file, the way to have it now.
+  const addRuns = (why) => `<span class="meta">${why}</span><a class="take-ask" href="${esc(d.import_history)}" target="_blank" rel="noopener">Add past runs</a>`;
+  const waiting = !d.trend && d.trend_wait && proHas(pro);
+  const trend = d.trend ? `<section class="stack-8">${added("Your estimate over time")}
       <div class="card pad stack-tight">${confTrend(d.trend, race && race.target_seconds)}<span class="meta">${esc(d.trend.line)}${goal.said ? " The dashed line is your goal." : ""}</span></div></section>`
-    : d.trend_wait && proHas(pro) ? `<section class="stack-8"><h2 class="section-title">Your estimate over time</h2><div class="card pad" id="conf-trend-wait"><span class="meta">${esc(d.trend_wait)}</span></div></section>` : "";
-  const history = d.import_history ? `<div class="card pad stack-tight"><span class="strong">Add your past runs</span><span class="meta">Garmin only sends runs from the day you connected. A file from Garmin Connect fills in the rest.</span>
-      <a class="take-ask" href="${esc(d.import_history)}" target="_blank" rel="noopener">Add past runs</a></div>` : "";
+    : waiting ? `<section class="stack-8">${added("Your estimate over time")}<div class="card pad stack-tight" id="conf-trend-wait"><span class="strong">${esc(d.trend_wait)}</span>${
+      d.import_history ? addRuns("Add a file of your past runs from Garmin Connect to see it now.") : ""}</div></section>` : "";
+  const history = d.import_history && !waiting ? `<div class="card pad stack-tight"><span class="strong">Add your past runs</span>${
+    addRuns("Garmin only sends runs from the day you connected. A file from Garmin Connect fills in the rest.")}</div>` : "";
   const how = `<details class="card pad conf-how"><summary>How it's calculated, and where the ranges come from</summary>
       <div class="stack-8" style="margin-top:10px"><p class="meta">${esc(d.how)}</p>
       ${d.typical ? `<p class="meta">${esc(d.typical.line)}</p>` : ""}${d.targets_from ? `<p class="meta">${esc(d.targets_from)}</p>` : ""}
@@ -3327,7 +3332,7 @@ async function confFill() {
   const path = "confidence?summary=1";
   const draw = (d) => document.querySelectorAll("[data-conf-slot]").forEach((slot) => {
     if (d.state !== "ok") return;
-    slot.innerHTML = `<a class="card pad conf-teaser" href="#/confidence?from=${slot.dataset.confSlot}">
+    slot.innerHTML = `<a class="card pad conf-teaser${proHas(PRO) ? " pro-edge" : ""}" href="#/confidence?from=${slot.dataset.confSlot}">
       <span class="conf-n">${esc(d.score_said)}<span class="conf-of"> of 100</span></span><span class="grow"><span class="pro-head"><span class="strong">Goal confidence</span>${proHas(PRO) ? proBadge() : ""}</span>
         <span class="conf-band ${esc(d.band)}">${esc(d.band_said)}</span><span class="meta">${esc(d.race ? `${d.race.name} · ${d.race.date_said}` : "")}</span></span>
       ${ICON.right(16, "var(--muted)")}</a>`;
@@ -3371,7 +3376,7 @@ async function showConfidence(params) {
 let PG = null, pgLoading = null;
 function loadProgress() {
   pgLoading ||= Promise.all([import(`/app/progress.js?v=${BUILD}`), import(`/app/progress-core.js?v=${BUILD}`)]).then(([m, core]) => {
-    m.start(core, { esc, ICON, desktop, track, repaint, proBadge, proMark: () => (proHas(PRO) ? proBadge() : ""), miles: () => MILES, today: () => phoneDay() });
+    m.start(core, { esc, ICON, desktop, track, repaint, proBadge, proHas: () => proHas(PRO), proMark: () => (proHas(PRO) ? proBadge() : ""), miles: () => MILES, today: () => phoneDay() });
     PG = m;
   });
   pgLoading.catch(() => { pgLoading = null; });
@@ -6580,17 +6585,26 @@ function wireTeaser() {
   };
 }
 
-// The trial's own cards, each once: it has started, it ends in 2 days, it has ended (with the prices). The words and what
-// they've used are the server's (pro._trial_card), and so is when each has gone. Before any of them, for a subscriber
-// whose watch connection has stopped for two days: what happened, and the way to put it right.
-const proCardSeen = new Set();
+// The trial's own cards, each once: it has started, it ends in 2 days, it has ended (with the prices). The words, what
+// they've used, where on Today each goes (place: the first above today's session, the others under it) and when each has
+// gone are the server's (pro._trial_card). Above the session, and until it's put right, for a subscriber whose watch
+// connection has stopped for two days: what happened, and the way to reconnect.
+const proCardSeen = new Set(), proCardClosed = new Set();
+const PRO_STARTED = "daash.pro-started";   // when the first card was first seen here: the copy of Today kept for a quick start still has it
 function proNotice(from) {
   const p = PRO;
   if (p && p.broken) return `<section class="card amber pad stack" id="pro-broken" role="status"><div class="stack-tight"><span class="strong">Your watch has stopped connecting</span>
       <span class="meta">New runs and workouts haven't synced for over two days. Sign in again to reconnect it. Your Daash Pro is still active.</span></div>
       <button type="button" class="pill tall light" data-pro-reconnect>Reconnect</button><span class="meta">${PRO_REFUND}</span></section>`;
-  const c = from === "today" && p && p.trial && p.trial.card;
-  if (!c) return "";
+  return from === "today" ? proTrialCard("above") : "";
+}
+const proTellCard = (card, action) => api("pro/trial", { method: "POST", body: JSON.stringify({ card, action }), read: true }).catch(() => {});
+function proTrialCard(place) {
+  const p = PRO, c = p && p.trial && p.trial.card;
+  if (!c || c.place !== place) return "";
+  if (c.kind === "started" && !p.preview && Date.now() - (Number(store.get(PRO_STARTED)) || Date.now()) > 30 * 60000) return "";
+  // Closed here, and the server didn't hear it: tell it again rather than show it again.
+  if (proCardClosed.has(c.kind)) { if (!p.preview) { proTellCard(c.kind, "closed"); return ""; } proCardClosed.delete(c.kind); }
   const has = c.has.length ? `<ul class="pro-benefits">${c.has.map((b) => `<li>${svg('<path d="M20 6 9 17l-5-5"/>', 16)}<span>${esc(b)}</span></li>`).join("")}</ul>` : "";
   return `<section class="card pad stack pro-card" id="pro-trial" data-card="${esc(c.kind)}" aria-labelledby="pro-trial-title">
       <div class="stack-tight" style="gap:6px">${proBadge()}<h2 class="pro-title" id="pro-trial-title">${esc(c.title)}</h2>${c.body ? `<span class="meta">${esc(c.body)}</span>` : ""}
@@ -6604,8 +6618,9 @@ function proNoticeWire() {
   const box = $("pro-trial");
   if (!box) return;
   const kind = box.dataset.card;
-  const tell = (action) => api("pro/trial", { method: "POST", body: JSON.stringify({ card: kind, action }), read: true }).catch(() => {});
+  const tell = (action) => proTellCard(kind, action);
   const close = () => {
+    proCardClosed.add(kind);
     PRO = { ...PRO, trial: PRO.trial && PRO.trial.chip ? { ...PRO.trial, card: null } : undefined };
     const kept = cache.get("today");
     if (kept) cache.put("today", { ...kept, pro: PRO });
@@ -6615,6 +6630,7 @@ function proNoticeWire() {
   whenSeen(box, () => {
     if (proCardSeen.has(kind)) return;
     proCardSeen.add(kind);
+    if (kind === "started" && !store.get(PRO_STARTED)) store.set(PRO_STARTED, String(Date.now()));
     tell("seen");
     if (kind === "ended") track("pro_paywall_viewed", { feature: "today" });
   });

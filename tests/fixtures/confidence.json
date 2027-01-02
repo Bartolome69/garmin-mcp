@@ -173,62 +173,83 @@
    ]
   },
   "trend": {
-   "line": "Your estimate has gone from 4:04 to 3:43 since 10 Aug, 21 minutes quicker.",
+   "line": "Your estimate has gone from 4:27 to 3:43 since 20 Jul, 44 minutes quicker.",
    "weeks": [
     {
+     "week": "2026-07-20",
+     "seconds": 16030,
+     "low": 14386,
+     "high": 17674,
+     "said": "4:27"
+    },
+    {
+     "week": "2026-07-27",
+     "seconds": 15006,
+     "low": 13615,
+     "high": 16397,
+     "said": "4:10"
+    },
+    {
+     "week": "2026-08-03",
+     "seconds": 14878,
+     "low": 13555,
+     "high": 16202,
+     "said": "4:07"
+    },
+    {
      "week": "2026-08-10",
-     "seconds": 14672,
-     "low": 13456,
-     "high": 15889,
-     "said": "4:04"
+     "seconds": 14804,
+     "low": 13522,
+     "high": 16087,
+     "said": "4:06"
     },
     {
      "week": "2026-08-17",
-     "seconds": 14631,
-     "low": 13439,
-     "high": 15823,
-     "said": "4:03"
+     "seconds": 14730,
+     "low": 13700,
+     "high": 15760,
+     "said": "4:05"
     },
     {
      "week": "2026-08-24",
-     "seconds": 14619,
-     "low": 13638,
-     "high": 15599,
-     "said": "4:03"
+     "seconds": 14663,
+     "low": 13668,
+     "high": 15657,
+     "said": "4:04"
     },
     {
      "week": "2026-08-31",
-     "seconds": 14571,
-     "low": 13624,
-     "high": 15517,
-     "said": "4:02"
+     "seconds": 13632,
+     "low": 12917,
+     "high": 14348,
+     "said": "3:47"
     },
     {
      "week": "2026-09-07",
-     "seconds": 13552,
-     "low": 12874,
-     "high": 14230,
-     "said": "3:45"
+     "seconds": 13584,
+     "low": 12895,
+     "high": 14272,
+     "said": "3:46"
     },
     {
      "week": "2026-09-14",
-     "seconds": 13521,
-     "low": 12862,
-     "high": 14179,
+     "seconds": 13550,
+     "low": 12879,
+     "high": 14221,
      "said": "3:45"
     },
     {
      "week": "2026-09-21",
-     "seconds": 13524,
-     "low": 12859,
-     "high": 14188,
+     "seconds": 13539,
+     "low": 12864,
+     "high": 14214,
      "said": "3:45"
     },
     {
      "week": "2026-09-28",
-     "seconds": 13483,
-     "low": 12846,
-     "high": 14119,
+     "seconds": 13490,
+     "low": 12849,
+     "high": 14132,
      "said": "3:44"
     },
     {
@@ -265,7 +286,8 @@
   "import_history": null,
   "can_target": true,
   "today": "2026-10-07",
-  "units": "km"
+  "units": "km",
+  "trend_wait": null
  },
  "conservative-goal": {
   "state": "ok",
@@ -408,62 +430,83 @@
    ]
   },
   "trend": {
-   "line": "Your estimate has gone from 3:12 to 2:51 since 10 Aug, 21 minutes quicker.",
+   "line": "Your estimate has gone from 3:15 to 2:51 since 20 Jul, 24 minutes quicker.",
    "weeks": [
     {
+     "week": "2026-07-20",
+     "seconds": 11739,
+     "low": 10793,
+     "high": 12685,
+     "said": "3:15"
+    },
+    {
+     "week": "2026-07-27",
+     "seconds": 11717,
+     "low": 10778,
+     "high": 12655,
+     "said": "3:15"
+    },
+    {
+     "week": "2026-08-03",
+     "seconds": 11649,
+     "low": 10925,
+     "high": 12372,
+     "said": "3:14"
+    },
+    {
      "week": "2026-08-10",
-     "seconds": 11533,
-     "low": 10870,
-     "high": 12196,
+     "seconds": 11548,
+     "low": 10879,
+     "high": 12216,
      "said": "3:12"
     },
     {
      "week": "2026-08-17",
-     "seconds": 11471,
-     "low": 10833,
-     "high": 12108,
+     "seconds": 11478,
+     "low": 10831,
+     "high": 12125,
      "said": "3:11"
     },
     {
      "week": "2026-08-24",
-     "seconds": 11452,
-     "low": 10813,
-     "high": 12091,
+     "seconds": 11444,
+     "low": 10800,
+     "high": 12089,
      "said": "3:10"
     },
     {
      "week": "2026-08-31",
-     "seconds": 11394,
-     "low": 10788,
-     "high": 11999,
+     "seconds": 11372,
+     "low": 10768,
+     "high": 11975,
      "said": "3:09"
     },
     {
      "week": "2026-09-07",
-     "seconds": 11330,
-     "low": 10754,
-     "high": 11905,
+     "seconds": 11300,
+     "low": 10726,
+     "high": 11874,
      "said": "3:08"
     },
     {
      "week": "2026-09-14",
-     "seconds": 10382,
-     "low": 9974,
-     "high": 10790,
+     "seconds": 10403,
+     "low": 9986,
+     "high": 10821,
      "said": "2:53"
     },
     {
      "week": "2026-09-21",
-     "seconds": 10390,
-     "low": 9977,
-     "high": 10802,
+     "seconds": 10399,
+     "low": 9982,
+     "high": 10817,
      "said": "2:53"
     },
     {
      "week": "2026-09-28",
-     "seconds": 10357,
-     "low": 9969,
-     "high": 10745,
+     "seconds": 10354,
+     "low": 9966,
+     "high": 10741,
      "said": "2:52"
     },
     {
@@ -500,7 +543,8 @@
   "import_history": null,
   "can_target": true,
   "today": "2026-10-07",
-  "units": "km"
+  "units": "km",
+  "trend_wait": null
  },
  "very-ambitious-short": {
   "state": "ok",
@@ -653,48 +697,55 @@
    ]
   },
   "trend": {
-   "line": "Your estimate has gone from 4:28 to 4:22 since 24 Aug, 6 minutes quicker.",
+   "line": "Your estimate has gone from 4:58 to 4:22 since 17 Aug, 36 minutes quicker.",
    "weeks": [
     {
+     "week": "2026-08-17",
+     "seconds": 17896,
+     "low": 16085,
+     "high": 19706,
+     "said": "4:58"
+    },
+    {
      "week": "2026-08-24",
-     "seconds": 16121,
-     "low": 14620,
-     "high": 17621,
-     "said": "4:28"
+     "seconds": 16841,
+     "low": 15347,
+     "high": 18335,
+     "said": "4:40"
     },
     {
      "week": "2026-08-31",
-     "seconds": 16605,
-     "low": 15232,
-     "high": 17979,
-     "said": "4:36"
+     "seconds": 16772,
+     "low": 15303,
+     "high": 18242,
+     "said": "4:39"
     },
     {
      "week": "2026-09-07",
-     "seconds": 16572,
-     "low": 15211,
-     "high": 17933,
-     "said": "4:36"
+     "seconds": 16718,
+     "low": 15278,
+     "high": 18158,
+     "said": "4:38"
     },
     {
      "week": "2026-09-14",
-     "seconds": 16523,
-     "low": 15193,
-     "high": 17853,
-     "said": "4:35"
+     "seconds": 16645,
+     "low": 15497,
+     "high": 17793,
+     "said": "4:37"
     },
     {
      "week": "2026-09-21",
-     "seconds": 15799,
-     "low": 14946,
-     "high": 16653,
+     "seconds": 15823,
+     "low": 14958,
+     "high": 16687,
      "said": "4:23"
     },
     {
      "week": "2026-09-28",
-     "seconds": 15783,
-     "low": 14940,
-     "high": 16626,
+     "seconds": 15797,
+     "low": 14944,
+     "high": 16651,
      "said": "4:23"
     },
     {
@@ -731,7 +782,8 @@
   "import_history": null,
   "can_target": true,
   "today": "2026-10-07",
-  "units": "km"
+  "units": "km",
+  "trend_wait": null
  },
  "taper": {
   "state": "ok",
@@ -879,41 +931,62 @@
    ]
   },
   "trend": {
-   "line": "Your estimate has gone from 3:37 to 3:18 since 10 Aug, 19 minutes quicker.",
+   "line": "Your estimate has gone from 3:43 to 3:18 since 20 Jul, 25 minutes quicker.",
    "weeks": [
     {
+     "week": "2026-07-20",
+     "seconds": 13396,
+     "low": 12329,
+     "high": 14464,
+     "said": "3:43"
+    },
+    {
+     "week": "2026-07-27",
+     "seconds": 13305,
+     "low": 12492,
+     "high": 14118,
+     "said": "3:41"
+    },
+    {
+     "week": "2026-08-03",
+     "seconds": 13174,
+     "low": 12433,
+     "high": 13915,
+     "said": "3:39"
+    },
+    {
      "week": "2026-08-10",
-     "seconds": 13064,
+     "seconds": 13077,
      "low": 12367,
-     "high": 13761,
+     "high": 13787,
      "said": "3:37"
     },
     {
      "week": "2026-08-17",
-     "seconds": 13035,
-     "low": 12338,
+     "seconds": 13029,
+     "low": 12325,
      "high": 13733,
      "said": "3:37"
     },
     {
      "week": "2026-08-24",
-     "seconds": 12967,
-     "low": 12307,
-     "high": 13626,
-     "said": "3:36"
-    },
-    {
-     "week": "2026-08-31",
-     "seconds": 12923,
-     "low": 12277,
-     "high": 13569,
+     "seconds": 12945,
+     "low": 12286,
+     "high": 13603,
      "said": "3:35"
     },
     {
+     "week": "2026-08-31",
+     "seconds": 12897,
+     "low": 12252,
+     "high": 13542,
+     "said": "3:34"
+    },
+    {
      "week": "2026-09-07",
-     "seconds": 12896,
-     "low": 12251,
-     "high": 13541,
+     "seconds": 12875,
+     "low": 12232,
+     "high": 13519,
      "said": "3:34"
     },
     {
@@ -971,7 +1044,8 @@
   "import_history": null,
   "can_target": true,
   "today": "2026-10-07",
-  "units": "km"
+  "units": "km",
+  "trend_wait": null
  },
  "beginner-finish": {
   "state": "ok",
@@ -1128,8 +1202,15 @@
    ]
   },
   "trend": {
-   "line": "Your estimate has gone from 5:02 to 4:57 since 24 Aug, 5 minutes quicker.",
+   "line": "Your estimate has gone from 5:02 to 4:57 since 17 Aug, 5 minutes quicker.",
    "weeks": [
+    {
+     "week": "2026-08-17",
+     "seconds": 18137,
+     "low": 15598,
+     "high": 20676,
+     "said": "5:02"
+    },
     {
      "week": "2026-08-24",
      "seconds": 18137,
@@ -1139,37 +1220,37 @@
     },
     {
      "week": "2026-08-31",
-     "seconds": 18104,
-     "low": 15569,
-     "high": 20638,
-     "said": "5:01"
+     "seconds": 18137,
+     "low": 15598,
+     "high": 20676,
+     "said": "5:02"
     },
     {
      "week": "2026-09-07",
-     "seconds": 18061,
-     "low": 15533,
-     "high": 20590,
-     "said": "5:01"
+     "seconds": 18137,
+     "low": 15743,
+     "high": 20531,
+     "said": "5:02"
     },
     {
      "week": "2026-09-14",
-     "seconds": 18006,
-     "low": 15699,
-     "high": 20312,
+     "seconds": 18049,
+     "low": 15725,
+     "high": 20373,
      "said": "5:00"
     },
     {
      "week": "2026-09-21",
-     "seconds": 17981,
-     "low": 15678,
-     "high": 20283,
-     "said": "4:59"
+     "seconds": 18010,
+     "low": 15692,
+     "high": 20329,
+     "said": "5:00"
     },
     {
      "week": "2026-09-28",
-     "seconds": 17913,
-     "low": 15661,
-     "high": 20165,
+     "seconds": 17926,
+     "low": 15663,
+     "high": 20188,
      "said": "4:58"
     },
     {
@@ -1206,7 +1287,8 @@
   "import_history": null,
   "can_target": true,
   "today": "2026-10-07",
-  "units": "km"
+  "units": "km",
+  "trend_wait": null
  },
  "past-build": {
   "state": "ok",
@@ -1349,62 +1431,83 @@
    ]
   },
   "trend": {
-   "line": "Your estimate has gone from 3:12 to 2:51 since 10 Aug, 21 minutes quicker.",
+   "line": "Your estimate has gone from 3:15 to 2:51 since 20 Jul, 24 minutes quicker.",
    "weeks": [
     {
+     "week": "2026-07-20",
+     "seconds": 11739,
+     "low": 10793,
+     "high": 12685,
+     "said": "3:15"
+    },
+    {
+     "week": "2026-07-27",
+     "seconds": 11717,
+     "low": 10778,
+     "high": 12655,
+     "said": "3:15"
+    },
+    {
+     "week": "2026-08-03",
+     "seconds": 11649,
+     "low": 10925,
+     "high": 12372,
+     "said": "3:14"
+    },
+    {
      "week": "2026-08-10",
-     "seconds": 11533,
-     "low": 10870,
-     "high": 12196,
+     "seconds": 11548,
+     "low": 10879,
+     "high": 12216,
      "said": "3:12"
     },
     {
      "week": "2026-08-17",
-     "seconds": 11471,
-     "low": 10833,
-     "high": 12108,
+     "seconds": 11478,
+     "low": 10831,
+     "high": 12125,
      "said": "3:11"
     },
     {
      "week": "2026-08-24",
-     "seconds": 11452,
-     "low": 10813,
-     "high": 12091,
+     "seconds": 11444,
+     "low": 10800,
+     "high": 12089,
      "said": "3:10"
     },
     {
      "week": "2026-08-31",
-     "seconds": 11394,
-     "low": 10788,
-     "high": 11999,
+     "seconds": 11372,
+     "low": 10768,
+     "high": 11975,
      "said": "3:09"
     },
     {
      "week": "2026-09-07",
-     "seconds": 11330,
-     "low": 10754,
-     "high": 11905,
+     "seconds": 11300,
+     "low": 10726,
+     "high": 11874,
      "said": "3:08"
     },
     {
      "week": "2026-09-14",
-     "seconds": 10382,
-     "low": 9974,
-     "high": 10790,
+     "seconds": 10403,
+     "low": 9986,
+     "high": 10821,
      "said": "2:53"
     },
     {
      "week": "2026-09-21",
-     "seconds": 10390,
-     "low": 9977,
-     "high": 10802,
+     "seconds": 10399,
+     "low": 9982,
+     "high": 10817,
      "said": "2:53"
     },
     {
      "week": "2026-09-28",
-     "seconds": 10357,
-     "low": 9969,
-     "high": 10745,
+     "seconds": 10354,
+     "low": 9966,
+     "high": 10741,
      "said": "2:52"
     },
     {
@@ -1441,7 +1544,8 @@
   "import_history": null,
   "can_target": true,
   "today": "2026-10-07",
-  "units": "km"
+  "units": "km",
+  "trend_wait": null
  },
  "intervals-miles": {
   "state": "ok",
@@ -1584,62 +1688,83 @@
    ]
   },
   "trend": {
-   "line": "Your estimate has gone from 3:12 to 2:51 since 10 Aug, 21 minutes quicker.",
+   "line": "Your estimate has gone from 3:15 to 2:51 since 20 Jul, 24 minutes quicker.",
    "weeks": [
     {
+     "week": "2026-07-20",
+     "seconds": 11739,
+     "low": 10793,
+     "high": 12685,
+     "said": "3:15"
+    },
+    {
+     "week": "2026-07-27",
+     "seconds": 11717,
+     "low": 10778,
+     "high": 12655,
+     "said": "3:15"
+    },
+    {
+     "week": "2026-08-03",
+     "seconds": 11649,
+     "low": 10925,
+     "high": 12372,
+     "said": "3:14"
+    },
+    {
      "week": "2026-08-10",
-     "seconds": 11533,
-     "low": 10870,
-     "high": 12196,
+     "seconds": 11548,
+     "low": 10879,
+     "high": 12216,
      "said": "3:12"
     },
     {
      "week": "2026-08-17",
-     "seconds": 11471,
-     "low": 10833,
-     "high": 12108,
+     "seconds": 11478,
+     "low": 10831,
+     "high": 12125,
      "said": "3:11"
     },
     {
      "week": "2026-08-24",
-     "seconds": 11452,
-     "low": 10813,
-     "high": 12091,
+     "seconds": 11444,
+     "low": 10800,
+     "high": 12089,
      "said": "3:10"
     },
     {
      "week": "2026-08-31",
-     "seconds": 11394,
-     "low": 10788,
-     "high": 11999,
+     "seconds": 11372,
+     "low": 10768,
+     "high": 11975,
      "said": "3:09"
     },
     {
      "week": "2026-09-07",
-     "seconds": 11330,
-     "low": 10754,
-     "high": 11905,
+     "seconds": 11300,
+     "low": 10726,
+     "high": 11874,
      "said": "3:08"
     },
     {
      "week": "2026-09-14",
-     "seconds": 10382,
-     "low": 9974,
-     "high": 10790,
+     "seconds": 10403,
+     "low": 9986,
+     "high": 10821,
      "said": "2:53"
     },
     {
      "week": "2026-09-21",
-     "seconds": 10390,
-     "low": 9977,
-     "high": 10802,
+     "seconds": 10399,
+     "low": 9982,
+     "high": 10817,
      "said": "2:53"
     },
     {
      "week": "2026-09-28",
-     "seconds": 10357,
-     "low": 9969,
-     "high": 10745,
+     "seconds": 10354,
+     "low": 9966,
+     "high": 10741,
      "said": "2:52"
     },
     {
@@ -1676,7 +1801,8 @@
   "import_history": null,
   "can_target": true,
   "today": "2026-10-07",
-  "units": "mi"
+  "units": "mi",
+  "trend_wait": null
  },
  "official-two-weeks": {
   "state": "ok",
@@ -1838,7 +1964,8 @@
   "import_history": "https://example.test/history?u=demo&s=demo",
   "can_target": true,
   "today": "2026-10-07",
-  "units": "km"
+  "units": "km",
+  "trend_wait": "Your trend appears after 3 weeks of running."
  },
  "injured": {
   "state": "ok",
@@ -1981,62 +2108,83 @@
    ]
   },
   "trend": {
-   "line": "Your estimate has gone from 3:12 to 2:51 since 10 Aug, 21 minutes quicker.",
+   "line": "Your estimate has gone from 3:15 to 2:51 since 20 Jul, 24 minutes quicker.",
    "weeks": [
     {
+     "week": "2026-07-20",
+     "seconds": 11739,
+     "low": 10793,
+     "high": 12685,
+     "said": "3:15"
+    },
+    {
+     "week": "2026-07-27",
+     "seconds": 11717,
+     "low": 10778,
+     "high": 12655,
+     "said": "3:15"
+    },
+    {
+     "week": "2026-08-03",
+     "seconds": 11649,
+     "low": 10925,
+     "high": 12372,
+     "said": "3:14"
+    },
+    {
      "week": "2026-08-10",
-     "seconds": 11533,
-     "low": 10870,
-     "high": 12196,
+     "seconds": 11548,
+     "low": 10879,
+     "high": 12216,
      "said": "3:12"
     },
     {
      "week": "2026-08-17",
-     "seconds": 11471,
-     "low": 10833,
-     "high": 12108,
+     "seconds": 11478,
+     "low": 10831,
+     "high": 12125,
      "said": "3:11"
     },
     {
      "week": "2026-08-24",
-     "seconds": 11452,
-     "low": 10813,
-     "high": 12091,
+     "seconds": 11444,
+     "low": 10800,
+     "high": 12089,
      "said": "3:10"
     },
     {
      "week": "2026-08-31",
-     "seconds": 11394,
-     "low": 10788,
-     "high": 11999,
+     "seconds": 11372,
+     "low": 10768,
+     "high": 11975,
      "said": "3:09"
     },
     {
      "week": "2026-09-07",
-     "seconds": 11330,
-     "low": 10754,
-     "high": 11905,
+     "seconds": 11300,
+     "low": 10726,
+     "high": 11874,
      "said": "3:08"
     },
     {
      "week": "2026-09-14",
-     "seconds": 10382,
-     "low": 9974,
-     "high": 10790,
+     "seconds": 10403,
+     "low": 9986,
+     "high": 10821,
      "said": "2:53"
     },
     {
      "week": "2026-09-21",
-     "seconds": 10390,
-     "low": 9977,
-     "high": 10802,
+     "seconds": 10399,
+     "low": 9982,
+     "high": 10817,
      "said": "2:53"
     },
     {
      "week": "2026-09-28",
-     "seconds": 10357,
-     "low": 9969,
-     "high": 10745,
+     "seconds": 10354,
+     "low": 9966,
+     "high": 10741,
      "said": "2:52"
     },
     {
@@ -2073,7 +2221,8 @@
   "import_history": null,
   "can_target": true,
   "today": "2026-10-07",
-  "units": "km"
+  "units": "km",
+  "trend_wait": null
  },
  "fresh-race": {
   "state": "ok",
@@ -2221,62 +2370,83 @@
    ]
   },
   "trend": {
-   "line": "Your estimate has gone from 1:41 to 1:35 since 10 Aug, 6 minutes quicker.",
+   "line": "Your estimate has gone from 1:44 to 1:35 since 20 Jul, 9 minutes quicker.",
    "weeks": [
     {
-     "week": "2026-08-10",
-     "seconds": 6119,
+     "week": "2026-07-20",
+     "seconds": 6273,
+     "low": 5753,
+     "high": 6792,
+     "said": "1:44"
+    },
+    {
+     "week": "2026-07-27",
+     "seconds": 6240,
+     "low": 5728,
+     "high": 6751,
+     "said": "1:44"
+    },
+    {
+     "week": "2026-08-03",
+     "seconds": 6133,
      "low": 5700,
-     "high": 6538,
-     "said": "1:41"
+     "high": 6567,
+     "said": "1:42"
+    },
+    {
+     "week": "2026-08-10",
+     "seconds": 6120,
+     "low": 5693,
+     "high": 6548,
+     "said": "1:42"
     },
     {
      "week": "2026-08-17",
-     "seconds": 6110,
-     "low": 5695,
-     "high": 6525,
+     "seconds": 6112,
+     "low": 5780,
+     "high": 6443,
      "said": "1:41"
     },
     {
      "week": "2026-08-24",
-     "seconds": 6108,
-     "low": 5784,
-     "high": 6432,
+     "seconds": 6098,
+     "low": 5774,
+     "high": 6422,
      "said": "1:41"
     },
     {
      "week": "2026-08-31",
-     "seconds": 5930,
-     "low": 5708,
-     "high": 6152,
+     "seconds": 5931,
+     "low": 5710,
+     "high": 6153,
      "said": "1:38"
     },
     {
      "week": "2026-09-07",
-     "seconds": 5918,
-     "low": 5703,
-     "high": 6133,
+     "seconds": 5920,
+     "low": 5705,
+     "high": 6136,
      "said": "1:38"
     },
     {
      "week": "2026-09-14",
      "seconds": 5910,
-     "low": 5699,
-     "high": 6121,
+     "low": 5698,
+     "high": 6122,
      "said": "1:38"
     },
     {
      "week": "2026-09-21",
      "seconds": 5906,
-     "low": 5695,
+     "low": 5694,
      "high": 6117,
      "said": "1:38"
     },
     {
      "week": "2026-09-28",
-     "seconds": 5898,
-     "low": 5691,
-     "high": 6104,
+     "seconds": 5897,
+     "low": 5690,
+     "high": 6103,
      "said": "1:38"
     },
     {
@@ -2313,7 +2483,8 @@
   "import_history": null,
   "can_target": true,
   "today": "2026-10-07",
-  "units": "km"
+  "units": "km",
+  "trend_wait": null
  },
  "back-from-break": {
   "state": "ok",
@@ -2462,63 +2633,84 @@
    ]
   },
   "trend": {
-   "line": "Your estimate has gone from 3:44 to 3:32 since 10 Aug, 12 minutes quicker.",
+   "line": "Your estimate has gone from 4:03 to 3:32 since 20 Jul, 31 minutes quicker.",
    "weeks": [
     {
+     "week": "2026-07-20",
+     "seconds": 14596,
+     "low": 13279,
+     "high": 15913,
+     "said": "4:03"
+    },
+    {
+     "week": "2026-07-27",
+     "seconds": 13749,
+     "low": 12674,
+     "high": 14823,
+     "said": "3:49"
+    },
+    {
+     "week": "2026-08-03",
+     "seconds": 13613,
+     "low": 12612,
+     "high": 14614,
+     "said": "3:46"
+    },
+    {
      "week": "2026-08-10",
-     "seconds": 13454,
-     "low": 12528,
-     "high": 14379,
-     "said": "3:44"
+     "seconds": 13535,
+     "low": 12575,
+     "high": 14496,
+     "said": "3:45"
     },
     {
      "week": "2026-08-17",
-     "seconds": 12275,
-     "low": 11572,
-     "high": 12977,
-     "said": "3:24"
+     "seconds": 12388,
+     "low": 11818,
+     "high": 12957,
+     "said": "3:26"
     },
     {
      "week": "2026-08-24",
-     "seconds": 12235,
-     "low": 11741,
-     "high": 12729,
-     "said": "3:23"
+     "seconds": 12278,
+     "low": 11770,
+     "high": 12785,
+     "said": "3:24"
     },
     {
      "week": "2026-08-31",
-     "seconds": 12182,
-     "low": 11720,
-     "high": 12644,
+     "seconds": 12231,
+     "low": 11742,
+     "high": 12720,
      "said": "3:23"
     },
     {
      "week": "2026-09-07",
-     "seconds": 12247,
-     "low": 11721,
-     "high": 12774,
-     "said": "3:24"
+     "seconds": 12300,
+     "low": 11745,
+     "high": 12854,
+     "said": "3:25"
     },
     {
      "week": "2026-09-14",
-     "seconds": 12370,
-     "low": 11773,
-     "high": 12968,
-     "said": "3:26"
+     "seconds": 12434,
+     "low": 11807,
+     "high": 13061,
+     "said": "3:27"
     },
     {
      "week": "2026-09-21",
-     "seconds": 12533,
-     "low": 11859,
-     "high": 13208,
-     "said": "3:28"
+     "seconds": 12585,
+     "low": 11889,
+     "high": 13280,
+     "said": "3:29"
     },
     {
      "week": "2026-09-28",
-     "seconds": 12639,
-     "low": 11930,
-     "high": 13347,
-     "said": "3:30"
+     "seconds": 12693,
+     "low": 11957,
+     "high": 13430,
+     "said": "3:31"
     },
     {
      "week": "2026-10-05",
@@ -2554,7 +2746,8 @@
   "import_history": null,
   "can_target": true,
   "today": "2026-10-07",
-  "units": "km"
+  "units": "km",
+  "trend_wait": null
  },
  "unreadable-target": {
   "state": "ok",
@@ -2687,62 +2880,83 @@
    ]
   },
   "trend": {
-   "line": "Your estimate has gone from 3:12 to 2:51 since 10 Aug, 21 minutes quicker.",
+   "line": "Your estimate has gone from 3:15 to 2:51 since 20 Jul, 24 minutes quicker.",
    "weeks": [
     {
+     "week": "2026-07-20",
+     "seconds": 11739,
+     "low": 10793,
+     "high": 12685,
+     "said": "3:15"
+    },
+    {
+     "week": "2026-07-27",
+     "seconds": 11717,
+     "low": 10778,
+     "high": 12655,
+     "said": "3:15"
+    },
+    {
+     "week": "2026-08-03",
+     "seconds": 11649,
+     "low": 10925,
+     "high": 12372,
+     "said": "3:14"
+    },
+    {
      "week": "2026-08-10",
-     "seconds": 11533,
-     "low": 10870,
-     "high": 12196,
+     "seconds": 11548,
+     "low": 10879,
+     "high": 12216,
      "said": "3:12"
     },
     {
      "week": "2026-08-17",
-     "seconds": 11471,
-     "low": 10833,
-     "high": 12108,
+     "seconds": 11478,
+     "low": 10831,
+     "high": 12125,
      "said": "3:11"
     },
     {
      "week": "2026-08-24",
-     "seconds": 11452,
-     "low": 10813,
-     "high": 12091,
+     "seconds": 11444,
+     "low": 10800,
+     "high": 12089,
      "said": "3:10"
     },
     {
      "week": "2026-08-31",
-     "seconds": 11394,
-     "low": 10788,
-     "high": 11999,
+     "seconds": 11372,
+     "low": 10768,
+     "high": 11975,
      "said": "3:09"
     },
     {
      "week": "2026-09-07",
-     "seconds": 11330,
-     "low": 10754,
-     "high": 11905,
+     "seconds": 11300,
+     "low": 10726,
+     "high": 11874,
      "said": "3:08"
     },
     {
      "week": "2026-09-14",
-     "seconds": 10382,
-     "low": 9974,
-     "high": 10790,
+     "seconds": 10403,
+     "low": 9986,
+     "high": 10821,
      "said": "2:53"
     },
     {
      "week": "2026-09-21",
-     "seconds": 10390,
-     "low": 9977,
-     "high": 10802,
+     "seconds": 10399,
+     "low": 9982,
+     "high": 10817,
      "said": "2:53"
     },
     {
      "week": "2026-09-28",
-     "seconds": 10357,
-     "low": 9969,
-     "high": 10745,
+     "seconds": 10354,
+     "low": 9966,
+     "high": 10741,
      "said": "2:52"
     },
     {
@@ -2779,7 +2993,8 @@
   "import_history": null,
   "can_target": true,
   "today": "2026-10-07",
-  "units": "km"
+  "units": "km",
+  "trend_wait": null
  },
  "after-race": {
   "state": "finished",
@@ -2845,7 +3060,8 @@
   "import_history": null,
   "can_target": false,
   "today": "2026-10-07",
-  "units": "km"
+  "units": "km",
+  "trend_wait": null
  },
  "ultra": {
   "state": "ultra",
@@ -2907,7 +3123,8 @@
   "import_history": null,
   "can_target": false,
   "today": "2026-10-07",
-  "units": "km"
+  "units": "km",
+  "trend_wait": null
  },
  "sparse": {
   "state": "insufficient",
@@ -2969,7 +3186,8 @@
   "import_history": null,
   "can_target": true,
   "today": "2026-10-07",
-  "units": "km"
+  "units": "km",
+  "trend_wait": null
  },
  "no-goal": {
   "state": "no_goal",
@@ -3014,6 +3232,7 @@
   "import_history": null,
   "can_target": false,
   "today": "2026-10-07",
-  "units": "km"
+  "units": "km",
+  "trend_wait": null
  }
 }

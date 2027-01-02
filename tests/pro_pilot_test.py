@@ -78,7 +78,7 @@ def main() -> int:
     def post(path: str, who: dict, body: dict, extra: dict | None = None):
         return client.post(f"/app/api/{path}", headers={**who, **(extra or WEB)}, json=body)
 
-    async def scored(_today):
+    async def scored(_today, **_kw):
         return json.loads(json.dumps(SCORED))
 
     goal_confidence.payload = scored
@@ -215,7 +215,7 @@ def main() -> int:
     check("pro_paywall_hit names the feature, route and cohort, and carries nothing of the answer",
           props(hit) == {"platform": "web", "feature": "confidence", "trigger": "goal_confidence", "route": "official", "cohort": "pilot", "sold": True}, hit)
 
-    async def sparse(_today):
+    async def sparse(_today, **_kw):
         return {**SCORED, "state": "insufficient", "score": None, "estimate": None}
 
     goal_confidence.payload = sparse
@@ -242,7 +242,7 @@ def main() -> int:
     check(f"the new answer: nothing behind the lock is in what {len(judged)} made-up runners get", len(judged) > 5 and not told, told)
     stretch = {**answers["marathon-330"], "headline": "Your 3:30 goal for London is a stretch from today's 3:41.", "added_later": "a new reason"}
 
-    async def rebuilt(_today):
+    async def rebuilt(_today, **_kw):
         return dict(stretch)
 
     async def retargeted(_target, _today):

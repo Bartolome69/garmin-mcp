@@ -104,9 +104,10 @@ PREVIEWS_PRO = ("pro", "near", "cancelled", "past_due")
 PREVIEWS_TRIAL = {"trial_start": 14, "trial": 9, "trial_ending": 2}  # and the days left each shows
 PREVIEWS = ("real", "free", "limit", *PREVIEWS_PRO, *PREVIEWS_TRIAL, "trial_ended")
 PREVIEW_USED = {"coach": 14, "confidence": 5}  # a trial's counts, for a preview: the tester's own may be none
-# The trial's one-time cards, in the order they come. Each goes once it is closed, or a day after it was first seen.
+# The trial's one-time cards, in the order they come. Each goes for good once it is closed, on every device. The first is
+# for the first visit only; the other two also go a day after they were first seen.
 CARDS = ("started", "ending", "ended")
-CARD_STAYS = 86400
+CARD_STAYS = {"started": 1800, "ending": 86400, "ended": 86400}     # half an hour: one visit, as store.TRIAL_OPEN_GAP has it
 STARTED_FOR = 3 * 86400  # the first card is news for this long
 ENDING_AT = 2 * 86400    # and the second comes with this much left
 NEAR = 28  # messages used, for the preview of a day nearly used up
@@ -455,19 +456,20 @@ def _trial_card(s: Standing, person: str, days: int, n: str, now: int) -> dict[s
     if kind is None or CARDS.index(kind) <= (CARDS.index(row["closed"]) if row.get("closed") in CARDS else -1):
         return None
     seen = row.get(f"{kind}_seen_at")
-    if seen and now - seen >= CARD_STAYS:
+    if seen and now - seen >= CARD_STAYS[kind]:
         return None
     full, coach = "Goal confidence in full", "Coach, up to 30 messages a day"
     has = [full, coach] if "confidence" in gates_for(s.route) else [coach]
     ends = _day_said(row["trial_ends_at"], now)
+    # Where on Today, for both apps: the first opens the trial, so it is above today's session. The rest wait under it.
     if kind == "started":
-        return {"kind": kind, "title": f"Your {max(days, 1)}-day Pro trial has started" if days == trial_days() or s.preview else "You're on a Pro trial",
+        return {"kind": kind, "place": "above", "title": f"Your {max(days, 1)}-day Pro trial has started" if days == trial_days() or s.preview else "You're on a Pro trial",
                 "body": f"{'Goal confidence in full and up to 30 Coach messages a day are' if len(has) > 1 else 'Up to 30 Coach messages a day are'} "
                         f"open to you until {ends}. Nothing to pay, and it ends by itself.", "has": has, "used": None}
     if kind == "ending":
-        return {"kind": kind, "title": f"Your Pro trial ends in {n}", "body": "After that you're on Free, and nothing is charged.",
+        return {"kind": kind, "place": "below", "title": f"Your Pro trial ends in {n}", "body": "After that you're on Free, and nothing is charged.",
                 "has": [], "used": _used_said(s, person, False)}
-    return {"kind": kind, "title": "Your Pro trial has ended. Here's what you had", "body": None, "has": has, "used": _used_said(s, person, True)}
+    return {"kind": kind, "place": "below", "title": "Your Pro trial has ended. Here's what you had", "body": None, "has": has, "used": _used_said(s, person, True)}
 
 
 def trial_card(token: str, person: str, kind: str, action: str, platform: str | None, now: int | None = None) -> bool:
@@ -479,7 +481,9 @@ def trial_card(token: str, person: str, kind: str, action: str, platform: str | 
     if s is None or not s.trial or s.preview:
         return True
     if action == "closed":
-        store.close_pro_trial_card(s.ref, kind)
+        # A late word about an earlier card, from a device that was offline, never brings a later one back.
+        if CARDS.index(kind) > (CARDS.index(s.trial["closed"]) if s.trial.get("closed") in CARDS else -1):
+            store.close_pro_trial_card(s.ref, kind)
     elif store.note_pro_trial(s.ref, f"{kind}_seen_at", now) and kind == "ending":
         _count_trial("trial_reminder_viewed", person, s, platform)
     return True
@@ -619,8 +623,8 @@ def _short_words(said: str) -> str:
 def confidence_teaser(answer: Mapping[str, Any]) -> dict[str, Any]:
     """What Free sees of the rest, in words made for it: {gap_line, first: {text, why}, first_title, hook, locked: [{key, title, hook}]}.
 
-    The gap and the first thing that would help are given whole. The rest is its real headings, each with a line about what
-    is there and never what it says. With no goal time, or nothing to close, the hook is about going faster instead.
+    The gap and the first thing that would help are given whole. The rest is its real headings, each with one line of
+    the runner's own figures (confidence_hooks) and never what it says. With no goal time, or nothing to close, the hook is about going faster instead.
     """
     gap, goal = answer.get("gap") or {}, (answer.get("goal") or {}).get("said")
     actions = [a for a in answer.get("actions") or [] if a.get("text")]
@@ -634,13 +638,14 @@ def confidence_teaser(answer: Mapping[str, Any]) -> dict[str, Any]:
     changes = f"{more} more change{'' if more == 1 else 's'} would help"
     hook = (f"{changes} close your gap." if short and more else f"See how to close your {words} gap." if short
             else "See what would make your next race faster.")
-    whom = f"for {goal}" if goal else "to finish well"
-    rows = [("actions", "What else would help", "Each one with why it matters, worth most first." if more else None),
-            ("pace", titles.get("pace"), f"Your pace today against the pace {goal} takes." if goal else "What your recent runs say about your race pace."),
-            ("endurance", titles.get("endurance"), f"Your longest runs against what's typical {whom}.")]
+    # A figure of their own where there is one (confidence_hooks), else what the row covers.
+    own = answer.get("hooks") or {}
+    rows = [("actions", "What else would help", "The other changes worth making, in order." if more else None),
+            ("pace", titles.get("pace"), "Your pace now, and the pace your goal takes."),
+            ("endurance", titles.get("endurance"), "Your longest runs, and what's typical for your race.")]
     return {"gap_line": line, "first_title": "What would help most",
             "first": {"text": actions[0]["text"], "why": actions[0].get("why") or ""} if actions else None,
-            "hook": hook, "locked": [{"key": k, "title": t, "hook": h} for k, t, h in rows if t and h]}
+            "hook": hook, "locked": [{"key": k, "title": t, "hook": own.get(k) or h} for k, t, h in rows if t and h]}
 
 
 def confidence_locked(answer: Mapping[str, Any]) -> dict[str, Any]:
