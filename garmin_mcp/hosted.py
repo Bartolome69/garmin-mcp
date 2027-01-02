@@ -926,7 +926,11 @@ _LAPSE_REPORTED: dict[str, str] = {}
 
 
 def report_lapsed(user_token: str, *, source: str) -> None:
-    """Tell the analytics a Garmin session is gone, so someone can reach out."""
+    """Tell the analytics a Garmin session is gone, so someone can reach out, and keep since when."""
+    with contextlib.suppress(Exception):  # only broken_pro_pass reads it
+        known = store.get_user(user_token)
+        if known is not None:
+            store.connection_broke(user_token, known.email_hash or user_token)
     today = time.strftime("%Y-%m-%d", time.gmtime())
     if _LAPSE_REPORTED.get(user_token) == today:
         return
@@ -3324,6 +3328,43 @@ def report_oauth_health(now: float | None = None) -> int | None:
     return len(cut)
 
 
+# A subscriber whose watch sign-in has been refused this long is told in the app, and counted (Jan 2), so their payments
+# can be paused or given back.
+PRO_BROKEN_AFTER = 48 * 3600
+
+
+def broken_pro_pass(now: int | None = None) -> int:
+    """Check each subscriber's connection that was refused two days ago or more, once more, and say so if it still is.
+
+    Only someone paying is checked. One that answers is taken off the list; a Garmin that isn't answering at all says
+    nothing about their sign-in, so that is left for the next round. Returns how many were told of.
+    """
+    from . import pro
+    from .session import GarminAuthError
+
+    now, told = int(time.time()) if now is None else now, 0
+    for user_token, person in store.broken_since(now - PRO_BROKEN_AFTER):
+        row = store.pro_subscription(ref=support.ref_for(person))
+        if not pro.has_pro(row, now) or store.get_user(user_token) is None:
+            continue
+        session = GarminSession(tokenstore=lambda t=user_token: store.load_blob(t),
+                                on_refresh=lambda blob, t=user_token: store.update_blob(t, blob, in_use=False),
+                                reconnect_hint=RECONNECT_HINT, owner=user_token)
+        try:
+            session.run(lambda c: c.get_user_profile())
+            store.connection_works(user_token)
+            continue
+        except GarminAuthError:
+            pass
+        except Exception as exc:  # noqa: BLE001 - not an answer about their sign-in
+            log.info("a subscriber's connection couldn't be checked (%s)", type(exc).__name__)
+            continue
+        if store.tell_broken(user_token, now):
+            told += 1
+            analytics.capture("pro_connection_broken", person, {"plan": pro.said_plan(row["plan"]), **pro.tags(pro.cohort_of(support.ref_for(person)))})
+    return told
+
+
 def keep_alive_pass() -> None:
     """One keep-alive round: expired sign-ins swept, reports sent, idle sessions renewed."""
     with contextlib.suppress(Exception):
@@ -3343,6 +3384,10 @@ def keep_alive_pass() -> None:
             log.info("Keep-alive: %(renewed)d renewed, %(lapsed)d lapsed", counts)
     except Exception:  # noqa: BLE001
         log.exception("Keep-alive pass failed")
+    try:
+        broken_pro_pass()
+    except Exception:  # noqa: BLE001
+        log.exception("checking subscribers' connections failed")
 
 
 def _keep_alive_forever() -> None:

@@ -3215,7 +3215,7 @@ async def _with_pro(request: Request, payload: Any) -> Any:
     from . import pro
 
     if _platform(request) == "pwa" and isinstance(payload, dict) and "error" not in payload and (who := await _pro_who()):
-        found = await store.store_async(pro.opened, *who)
+        found = await store.store_async(pro.opened, *who, None, pro_platform(request))
         if found:
             payload["pro"] = found
     return payload
@@ -3520,22 +3520,58 @@ async def api_confidence(request: Request) -> Response:
 
 
 async def confidence_for(request: Request, answer: dict[str, Any], opened: bool = True) -> dict[str, Any]:
-    """Goal confidence as this account may see it, on every platform: whole, or Free's score and finish time.
+    """Goal confidence as this account may see it, on every platform: whole, or Free's score, finish time and teaser.
     With no score there is nothing worth locking, so what's missing is said to everyone.
 
     opened: the screen was opened, which counts as meeting the lock; saving a goal on it doesn't count again."""
     from . import pro
 
-    who = await _pro_who() if answer.get("state") == "ok" and pro.mode() != "off" else None
+    who = await _pro_who() if pro.mode() != "off" else None
+    if who:
+        # First, so that someone whose trial starts by opening this screen isn't shown the lock.
+        await store.store_async(pro.opened, *who, None, pro_platform(request))
+    looked = opened and request.headers.get("x-daash-ahead") != "1"
+    if answer.get("state") != "ok":
+        who = None
+    if who and looked:
+        await store.store_async(pro.confidence_opened, who[1])
     stopped = await store.store_async(pro.locked, *who, "confidence") if who else None
     if stopped is not None:
-        platform = _platform(request)
-        if opened and request.headers.get("x-daash-ahead") != "1":
+        if looked:
             pro.paywall_hit(who[1], pro_platform(request), stopped, "confidence")
-        answer = pro.confidence_locked(answer, sells=stopped.sells and platform == "pwa")
+        answer = pro.confidence_locked(answer)
     if answer.get("state") in ("no_goal", "finished") and builds_here():
         answer = {**answer, "build": True}   # Dec 30: "Set a goal race on your plan" comes with the way to do it
     return await _with_pro(request, answer)
+
+
+@mcp.custom_route(API_PREFIX + "pro", methods=["GET"])
+@_safe
+async def api_pro(request: Request) -> Response:
+    """Daash Pro's state on its own: what the native apps ask for when they open (pro.app_view), with no price or link in it."""
+    from . import pro
+
+    who = await _pro_who()
+    return _json({"pro": await store.store_async(pro.opened, *who, None, pro_platform(request)) if who else None})
+
+
+@mcp.custom_route(API_PREFIX + "pro/trial", methods=["POST"])
+@_safe
+async def api_pro_trial(request: Request) -> Response:
+    """One of the trial's cards came into view or was closed: {card: started|ending|ended, action: seen|closed}."""
+    from . import pro
+
+    try:
+        body = await request.json()
+    except ValueError:
+        body = {}
+    body = body if isinstance(body, dict) else {}
+    card, action = str(body.get("card") or ""), str(body.get("action") or "")
+    if card not in pro.CARDS or action not in ("seen", "closed"):
+        return _json({"error": "Unknown value."}, 400)
+    if pro.mode() != "off" and (who := await _pro_who()):
+        await store.store_async(pro.trial_card, *who, card, action, pro_platform(request))
+    return _json({"ok": True})
 
 
 @mcp.custom_route(API_PREFIX + "pro/teaser", methods=["POST"])

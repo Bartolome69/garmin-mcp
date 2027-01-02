@@ -4,14 +4,16 @@ What has to hold:
 - DAASH_PRO off: nothing changes for anyone (no gate, no pro object, no Pro events);
 - Free has 3 messages a day, from the runner's own midnight, on every platform; the next is refused with
   402 pro_required before the model is called, in words the native apps can show as they are (no price, no
-  link), and the native apps get today's count but no pro object;
+  link), and the native apps get the same states with no price or link;
 - Pro lets messages through, past_due keeps it, a cancelled subscription keeps it until the period
   paid for ends, and the daily cap still applies to Pro;
 - a Pro checkout is never a supporter, and a Back Daash monthly still is;
 - an older subscription event changes nothing; a failing Pro check lets the message through;
-- an account that can't be sold to has the same Free, and is shown nothing of Pro;
+- every sign-in route has the same offer, and one taken out of DAASH_PRO_ROUTES is as it was before Pro;
 - when it renews or ends, a failed card and a cancellation are said as Stripe last told them;
 - deleting the account deletes the Pro row; DAASH_PRO=test reaches only the testers.
+
+Here there is no trial (DAASH_PRO_TRIAL_DAYS=0), so everyone starts on Free: pro_trial_test.py has the trial.
 
 No model is called: chat_pilot.make_provider is replaced by a script.
 
@@ -50,6 +52,7 @@ os.environ["STRIPE_WEBHOOK_SECRET"] = SECRET
 for name in ("CHAT_PILOT_USER_IDS", "CHAT_PROVIDER", "CHAT_MODEL", "CHAT_PILOT_OPEN", "CHAT_MAX_CONCURRENT_TURNS",
              "DAASH_PRO", "DAASH_PRO_ROUTES", "DAASH_PRO_FREE_DAILY", "DAASH_PRO_TESTERS", "STRIPE_WEBHOOK_SECRET_TEST"):
     os.environ.pop(name, None)
+os.environ["DAASH_PRO_TRIAL_DAYS"] = "0"
 os.environ["CHAT_DAILY_MESSAGE_CAP"] = "1000"
 os.environ["DAASH_PRO_LINK_MONTHLY"] = "https://buy.stripe.com/test_monthly"
 os.environ["DAASH_PRO_LINK_YEARLY"] = "https://buy.stripe.com/test_yearly"
@@ -207,8 +210,8 @@ def main() -> int:
           and view["links"]["yearly"] == f"https://buy.stripe.com/test_yearly?client_reference_id={b_ref}" and view.get("portal"), view)
     check("and names the account's source, so the card's benefits are true for it", view.get("source") == "intervals", view)
     phone = chat(client, bea, NATIVE)
-    check("the native app gets the count alone (no prices or links there)", "pro" not in phone and phone["allowance"]["left"] == 3
-          and "stripe" not in json.dumps(phone).lower(), phone.get("allowance"))
+    check("the native app gets the count and the state, with no price, plan or link", phone["pro"]["status"] == "free" and phone["allowance"]["left"] == 3
+          and not {"links", "portal", "plan", "teaser"} & set(phone["pro"]) and "stripe" not in json.dumps(phone).lower(), phone.get("pro"))
     codes = [send(client, bea, "one").status_code, send(client, bea, "two", NATIVE).status_code, send(client, bea, "three").status_code]
     check("three go through, wherever they are sent from", codes == [200, 200, 200], codes)
     check("and the count says none are left", chat(client, bea)["allowance"] == {"cap": 3, "used": 3, "left": 0, "free": True})
@@ -390,30 +393,29 @@ def main() -> int:
     check("a Pro-priced subscription with no checkout seen never touches supporters", r.json().get("outcome") == "unknown"
           and store.supporter(subscription="sub_unseen") is None, r.text)
 
-    # -- accounts that can't be sold to -----------------------------------------------------------
-    said = chat(client, cal)
-    check("an account that can't be sold to is shown no Pro and has no limit but everyone's", not {"pro", "allowance"} & set(said), said.get("allowance"))
-    check("nor on You", "pro" not in client.get("/app/api/you", headers={**cal, **WEB}).json())
+    # -- every route has the same offer, and one can be taken out ------------------------------------
+    said, other = chat(client, cal), chat(client, alice)
+    check("every sign-in route has the same offer", said["pro"]["status"] == "free" and said["allowance"]["cap"] == 3
+          and {k for k in said["pro"]} == {k for k in other["pro"]} and said["pro"]["links"]["yearly"].endswith(f"client_reference_id={c_ref}"), said.get("pro"))
+    check("and nothing says how someone signed in", said["pro"]["source"] == "garmin" and "password" not in json.dumps(said), said["pro"])
+    os.environ["DAASH_PRO_PRIVATE_NOTE"] = "An old note."
+    check("DAASH_PRO_PRIVATE_NOTE, from before, is not read", "An old note." not in json.dumps(chat(client, cal)))
+    os.environ.pop("DAASH_PRO_PRIVATE_NOTE")
     spend(c_person)
+    check("its fourth message is refused like anyone's", send(client, cal, "a fourth").status_code == 402)
+    os.environ["DAASH_PRO_ROUTES"] = "official,intervals,suunto,polar"
+    said = chat(client, cal)
+    check("taken out of DAASH_PRO_ROUTES: no Pro and no limit but everyone's, as before it", not {"pro", "allowance"} & set(said), said.get("allowance"))
+    check("nor on You", "pro" not in client.get("/app/api/you", headers={**cal, **WEB}).json())
     before = len(posted("coach_limit_reached"))
-    check("its fourth message goes through, and nothing is counted", send(client, cal, "a fourth").status_code == 200
+    check("its next message goes through, and nothing is counted", send(client, cal, "a fifth").status_code == 200
           and len(posted("coach_limit_reached")) == before)
     os.environ["CHAT_DAILY_MESSAGE_CAP"] = "5"
     codes = [send(client, cal, f"more {i}").status_code for i in range(3)]
     check("up to the daily cap", codes[-1] == 429 and 402 not in codes, codes)
     os.environ["CHAT_DAILY_MESSAGE_CAP"] = "1000"
-    os.environ["DAASH_PRO_ROUTES"] = "official,password"
-    check("and it isn't sold to when it is listed without its note", "pro" not in chat(client, cal))
-    os.environ["DAASH_PRO_PRIVATE_NOTE"] = "A <b>note</b>."
-    mine = chat(client, cal).get("pro") or {}
-    check("listed, with its note: the monthly plan alone, and the note", mine.get("status") == "free" and mine["links"]["yearly"] is None
-          and mine["links"]["monthly"].endswith(f"client_reference_id={c_ref}") and mine["note"] == "A <b>note</b>.", mine)
-    check("on every screen that sells", all(client.get(f"/app/api/{p}", headers={**cal, **WEB}).json()["pro"]["note"] for p in ("you", "today", "plan")))
-    check("the native app is told none of it", "pro" not in chat(client, cal, NATIVE))
-    check("nobody else has the note, and they keep both plans", "note" not in chat(client, alice)["pro"] and chat(client, alice)["pro"]["links"]["yearly"])
-    os.environ.pop("DAASH_PRO_PRIVATE_NOTE")
     os.environ["DAASH_PRO_ROUTES"] = "suunto"
-    check("a route left out of DAASH_PRO_ROUTES is the same", not {"pro", "allowance"} & set(chat(client, alice)))
+    check("any route can be taken out", not {"pro", "allowance"} & set(chat(client, alice)))
     os.environ.pop("DAASH_PRO_ROUTES")
     link = os.environ.pop("DAASH_PRO_LINK_MONTHLY")
     check("with no way to pay there is no offer and no limit", send(client, cal, "no link").status_code == 200 and "allowance" not in chat(client, cal))

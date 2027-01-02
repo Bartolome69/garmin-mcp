@@ -1642,6 +1642,7 @@ async def payload(today: date) -> dict[str, Any]:
             except Exception as exc:  # noqa: BLE001
                 log.info("goal confidence: this week couldn't be kept (%s)", type(exc).__name__)
     answer["trend"] = confidence_history.trend(kept, answer)
+    answer["trend_wait"] = None if answer["trend"] or not answer["estimate"] else f"Your trend appears after {confidence_history.TREND_FROM} weeks."
     answer["feel"] = None
     try:
         if person:
