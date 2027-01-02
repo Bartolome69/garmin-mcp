@@ -8,6 +8,7 @@ import { View } from 'react-native';
 import { signIn } from '../api/auth';
 import { useSignIn } from '../api/useSignIn';
 import type { FailureKind } from '../data/resource';
+import { usePro } from '../features/pro/ProProvider';
 import { layout } from '../theme/calm';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button } from './Button';
@@ -34,6 +35,9 @@ export const FAILURE_WORDS: Record<FailureKind, { title: (what: string, provider
   server: { title: (what) => `Couldn’t load ${what}`, body: () => 'Daash didn’t answer. Try again in a moment.', action: 'Try again' },
 };
 
+/** Signed out without asking to be, on a phone that had Pro: it is still theirs, and signing in is the way back to it. */
+export const PRO_STAYS = 'Your Daash Pro is still active. Sign in again to reconnect your watch.';
+
 /** The skeleton while the first answer comes: blocks where the cards will be. */
 export function Skeleton({ testID, label, blocks = [140, 170, 110] }: { testID: string; label: string; blocks?: number[] }) {
   const { colors } = useTheme();
@@ -52,6 +56,7 @@ export function LoadState({ what, failure, error, onRetry, testID, provider = nu
 }) {
   const { colors } = useTheme();
   const auth = useSignIn();
+  const paid = usePro()?.status === 'pro';
   if (!error && !failure) return <Skeleton testID={`${testID}-loading`} label={`Loading ${what}`} />;
   const kind = failure ?? 'server';
   const w = FAILURE_WORDS[kind];
@@ -60,7 +65,7 @@ export function LoadState({ what, failure, error, onRetry, testID, provider = nu
   return (
     <View testID={`${testID}-error`} style={{ flex: 1, backgroundColor: colors.bg, paddingHorizontal: layout.screenMargin, gap: 12, justifyContent: 'center' }}>
       <Text variant="t20" accessibilityRole="header">{w.title(what, provider)}</Text>
-      <Text variant="t15" tone="muted">{kind === 'server' && error ? error : w.body(provider)}</Text>
+      <Text variant="t15" tone="muted">{kind === 'server' && error ? error : kind === 'signedOut' && paid ? PRO_STAYS : w.body(provider)}</Text>
       <Button label={w.action} kind={signs ? 'primary' : 'secondary'} disabled={auth.busy} onPress={act} />
       {signs && auth.problem ? <Text testID={`${testID}-sign-in-problem`} variant="t12" tone="muted" accessibilityLiveRegion="polite">{auth.problem}</Text> : null}
     </View>
@@ -79,6 +84,7 @@ export function FailureBanner({ failure, style, onSignedIn, provider = null }: {
 }) {
   const { colors } = useTheme();
   const auth = useSignIn();
+  const paid = usePro()?.status === 'pro';
   if (failure !== 'reconnect' && failure !== 'signedOut') return null;
   const w = FAILURE_WORDS[failure];
   return (
@@ -88,7 +94,7 @@ export function FailureBanner({ failure, style, onSignedIn, provider = null }: {
       <Icon name="warning" tone="warn" />
       <View style={{ flex: 1, minWidth: 160 }}>
         <Text variant="t15" weight="semibold">{w.title('', provider)}</Text>
-        <Text variant="t12" tone="muted">{auth.problem ?? 'Showing what’s on your phone.'}</Text>
+        <Text variant="t12" tone="muted">{auth.problem ?? (failure === 'signedOut' && paid ? PRO_STAYS : 'Showing what’s on your phone.')}</Text>
       </View>
       <Button label={w.action} small disabled={auth.busy} onPress={() => { void auth.start({ after: onSignedIn }); }} />
     </View>

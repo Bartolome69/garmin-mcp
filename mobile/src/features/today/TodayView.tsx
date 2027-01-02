@@ -82,7 +82,7 @@ export const TodayView = memo(function TodayView({ vm, coach = false, note = nul
   coach?: boolean;
   /** Today's coach note (coachNote.ts): after the Done today card once the run is read back, else under the session. */
   note?: CoachNote | null;
-  /** A race on the calendar that no plan covers (RaceCard.tsx), first under the header as on the web. */
+  /** First under the header, as on the web: Pro's notices (features/pro), then a race on the calendar that no plan covers (RaceCard.tsx). */
   race?: ReactNode;
   /** "How did that feel?" for today's run (Dec 18), inside the Done today card with the coach's take. Coach on only. */
   feel?: FeelProps | null;

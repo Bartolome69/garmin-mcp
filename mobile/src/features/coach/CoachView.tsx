@@ -40,6 +40,7 @@ import type { WatchState } from '../today/model';
 import type { DiffSession, Proposal } from '../watch/model';
 import { MEDICAL } from '../watch/proposals';
 import { askingReply, inPlanFor, isNoteTool, type CoachLink, type CoachMessage, type ContextTag, type DiffDays, type FeelLevel, type Followup, type HandoffTarget, type RunFeel, type ThreadRow } from './model';
+import { WithMark } from '../pro/ProParts';
 import { isOut, leftWords, OUT_STAYS, outWords, type Allowance } from './allowance';
 import { FeelInput } from './FeelInput';
 import { composerHeight, composerMaxHeight } from './composer';
@@ -395,13 +396,13 @@ function Banner({ testID, children, onPress, label }: { testID: string; children
 /**
  * The in-content header: the title and More. There is one conversation, so nothing here starts another or clears it (Dec 26).
  */
-function Header({ actions, top }: { actions: CoachActions; top: number }) {
+function Header({ actions, top, mark }: { actions: CoachActions; top: number; mark?: React.ReactNode }) {
   const { colors } = useTheme();
   return (
     <View testID="coach-header" style={{ paddingTop: top + 12, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.line }}>
       <View style={{ ...READABLE, paddingHorizontal: layout.screenMargin, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 8 }}>
         <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 96, gap: 2 }}>
-          <Text variant="t34" accessibilityRole="header">Coach</Text>
+          <WithMark mark={mark}><Text variant="t34" accessibilityRole="header">Coach</Text></WithMark>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1, marginLeft: 'auto' }}>
           <IconButton icon="more" label="Conversation options" testID="coach-more" onPress={actions.more} />
@@ -413,7 +414,7 @@ function Header({ actions, top }: { actions: CoachActions; top: number }) {
 
 export function CoachView({ rows, empty, starters, offline, streaming, context, searching, query, onQuery, filter, cards,
   brand, actions: given, loadFailed, authFailure = null, authProvider = null, draft = null, latest = null,
-  allowance = null, returned = null }: {
+  allowance = null, returned = null, mark = null }: {
   rows: ThreadRow[];
   /** The latest reply's follow-up chips and run feel (model.latestChips), drawn under it; null: none. */
   latest?: { id: string; followups: Followup[]; feelFor: RunFeel | null } | null;
@@ -441,6 +442,8 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
   draft?: string | null;
   /** Today's messages: the line over the composer, or the card once the free ones are used. */
   allowance?: Allowance | null;
+  /** Beside the title: how long a Pro trial has left, or Pro's badge. */
+  mark?: React.ReactNode;
   /** Words that weren't taken because the day's messages are used: back in the composer. */
   returned?: { text: string } | null;
 }) {
@@ -571,7 +574,7 @@ export function CoachView({ rows, empty, starters, offline, streaming, context, 
 
   return (
     <View ref={root} testID="coach" onLayout={measure} style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Header actions={actions} top={insets?.top ?? 0} />
+      <Header actions={actions} top={insets?.top ?? 0} mark={mark} />
       {offline ? (
         <View style={{ ...pad, paddingTop: 8 }}>
           <Banner testID="coach-offline" label="Offline">
