@@ -109,7 +109,7 @@ export function ConfidenceViewV1({ answer, onSetTarget, onBuild }: { answer: Con
         {answer.set_target && onSetTarget ? <TextLink label="Set a target" onPress={onSetTarget} /> : null}
         {answer.build && onBuild ? <Button label="Build a plan" kind="primary" onPress={onBuild} /> : null}
       </Card> : null}
-      {answer.how ? <Card testID="confidence-how">
+      {answer.how && !answer.locked ? <Card testID="confidence-how">
         <Text variant="label">How this is calculated</Text>
         <Text variant="t15" tone="text2">{answer.how}</Text>
       </Card> : null}

@@ -240,7 +240,7 @@ export function YouView({ vm, brand, today = localToday(), actions, children, se
   /** The device's day, "YYYY-MM-DD": "Synced 07:02 today", "since Sep". */
   today?: string;
   actions: { connections: () => void; reconnect: (p: Provider) => void; refresh?: () => void; priority?: () => void; goal?: () => void; confidence?: () => void };
-  /** Under the header: what needs the runner first. */
+  /** Under the watch, as on the web: what needs the runner first. */
   notice?: ReactNode;
   /** What they have of Daash Pro, under Connections. */
   membership?: ReactNode;
@@ -269,7 +269,6 @@ export function YouView({ vm, brand, today = localToday(), actions, children, se
       contentContainerStyle={{ ...READABLE, paddingHorizontal: layout.screenMargin, paddingTop: (os === 'ios' ? 8 : 16) + topInset, paddingBottom: 24 + bottomInset, gap: layout.cardGap }}>
       {profile ? <Header name={profile.name.trim()} since={sinceWords(profile.since, today)} />
         : <Text variant="t34" accessibilityRole="header" style={{ paddingTop: 8 }}>You</Text>}
-      {notice}
       {watch ? (
         <WatchCard p={watch} today={today} primary={watch.key === first} brand={brand}
           onRefresh={actions.refresh} onReconnect={actions.reconnect} refreshing={refreshing} />
@@ -277,6 +276,7 @@ export function YouView({ vm, brand, today = localToday(), actions, children, se
       {broken.filter((p) => p.key !== watch?.key).map((p) => (
         <TrustCard key={p.key} p={p} primary={p.key === first} brand={brand} onReconnect={actions.reconnect} />
       ))}
+      {notice}
       <Section label="Connections">
         <RowsCard>
           <Row testID="row-connections" title="Watches and apps" sub={vm ? youSummary(vm) : 'Not loaded yet'} onPress={actions.connections} />

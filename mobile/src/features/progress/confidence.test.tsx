@@ -134,7 +134,7 @@ describe('goal confidence', () => {
     const open = jest.fn();
     await render(<ThemeProvider><ConfidenceSummary answer={sampleConfidence()} onOpen={open} /></ThemeProvider>);
     expect(screen.getByTestId('goal-confidence')).toBeTruthy();
-    await fireEvent.press(screen.getByText('See goal confidence'));
+    await fireEvent.press(screen.getByLabelText(/^Goal confidence\. /));
     expect(open).toHaveBeenCalled();
   });
 });

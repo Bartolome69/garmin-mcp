@@ -3,7 +3,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { useState } from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet, Text } from 'react-native';
 
 import { ThemeProvider } from '../../theme/ThemeProvider';
 import { colors } from '../../theme/calm';
@@ -176,6 +176,13 @@ describe(`Connections on ${os}: rows and trust`, () => {
 });
 
 describe(`You on ${os}`, () => {
+  it('puts what needs the runner first under the watch and above Connections, as the web does', async () => {
+    const { toJSON } = await render(<ThemeProvider><YouView vm={VM} brand notice={<Text>Stopped</Text>} actions={{ connections: jest.fn(), reconnect: jest.fn() }} /></ThemeProvider>);
+    const said = JSON.stringify(toJSON());
+    expect(said.indexOf('"Stopped"')).toBeGreaterThan(said.indexOf('Refresh') > 0 ? said.indexOf('Refresh') : said.indexOf('Synced'));
+    expect(said.indexOf('"Stopped"')).toBeLessThan(said.indexOf('row-connections'));
+  });
+
   it('a provider needing a reconnect comes first, with the one accent fill; under a sheet it gives it up', async () => {
     const reconnect = jest.fn();
     const { toJSON } = await render(<ThemeProvider><YouView vm={VM} brand actions={{ connections: jest.fn(), reconnect }} /></ThemeProvider>);

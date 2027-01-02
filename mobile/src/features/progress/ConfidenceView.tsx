@@ -8,7 +8,7 @@ import { Circle, Line, Polygon, Polyline } from 'react-native-svg';
 import { useTheme } from '../../theme/ThemeProvider';
 import { BODY_FONT } from '../../theme/typography';
 import { Button } from '../../ui/Button';
-import { Card } from '../../ui/Card';
+import { Card, CARD_GAP } from '../../ui/Card';
 import { ChartFrame } from '../../ui/chart';
 import { Screen } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
@@ -57,17 +57,22 @@ export function ConfidenceSummary({ answer, onOpen }: { answer: ConfidenceAnswer
   const pro = hasPro(usePro()) && !answer.locked;
   const edge = useProEdge(pro);
   if (!answer.version) return <ConfidenceSummaryV1 answer={answer} onOpen={onOpen} />;
+  const race = [answer.race?.name, answer.race?.distance].filter(Boolean).join(' · ');
+  const gap = answer.gap?.line ?? answer.teaser?.gap_line, hook = answer.teaser?.hook || 'Pro shows why, and what to change.';
+  // The whole card opens it, as on the web.
+  const label = [`Goal confidence${pro ? ', in Daash Pro' : ''}`, race, answer.band_said, answer.score_said ? `Readiness ${answer.score_said} of 100` : null,
+    answer.estimate ? `Estimate now ${answer.estimate.said}` : null, answer.goal?.said ? `Your goal ${answer.goal.said}` : null, gap, answer.locked ? `${hook} In Daash Pro` : null]
+    .filter((t): t is string => !!t).map((t) => t.replace(/\.$/, '')).join('. ');
   return (
-    <Card testID="goal-confidence" style={edge}>
+    <Card variant="row" testID="goal-confidence" style={edge} onPress={onOpen} label={label}>
+      <View style={{ gap: CARD_GAP }}>
       <WithMark mark={pro ? <ProBadge /> : null}><Text variant="label">Goal confidence</Text></WithMark>
-      {answer.race ? (
-        <Text variant="t15" tone="text2" numeric>{[answer.race.name, answer.race.distance].filter(Boolean).join(' · ')}</Text>
-      ) : null}
+      {race ? <Text variant="t15" tone="text2" numeric>{race}</Text> : null}
       <Band answer={answer} />
       <Times answer={answer} />
-      {answer.gap ? <Text variant="t15" numeric>{answer.gap.line}</Text> : answer.teaser?.gap_line ? <Text variant="t15" numeric>{answer.teaser.gap_line}</Text> : null}
-      {answer.locked ? <WithMark mark={<ProBadge />}><Text variant="t12" tone="text2" numeric style={{ flexShrink: 1 }}>{answer.teaser?.hook || 'Pro shows why, and what to change.'}</Text></WithMark> : null}
-      <TextLink testID="confidence-open" label="See goal confidence" onPress={onOpen} />
+      {gap ? <Text variant="t15" numeric>{gap}</Text> : null}
+      {answer.locked ? <WithMark mark={<ProBadge />}><Text variant="t12" tone="text2" numeric style={{ flexShrink: 1 }}>{hook}</Text></WithMark> : null}
+      </View>
     </Card>
   );
 }
@@ -310,14 +315,14 @@ export function ConfidenceView({ answer, onTarget, onFeel, onBuild }: {
           {addRuns('Garmin only sends runs from the day you connected. A file from Garmin Connect fills in the rest.')}
         </Card>
       ) : null}
-      <Card variant="collapsible" testID="confidence-how" label="How it’s calculated, and where the ranges come from" detail={(
+      {answer.locked ? null : <Card variant="collapsible" testID="confidence-how" label="How it’s calculated, and where the ranges come from" detail={(
         <>
           <Text variant="t12" tone="text2">{answer.how}</Text>
           {answer.typical ? <Text variant="t12" tone="text2" numeric>{answer.typical.line}</Text> : null}
           {answer.targets_from ? <Text variant="t12" tone="text2">{answer.targets_from}</Text> : null}
           {(answer.sources ?? []).map((s) => <TextLink key={s.url} size={12} label={s.title} hint="Opens the study in your browser" onPress={() => open(s.url)} />)}
         </>
-      )} />
+      )} />}
     </Screen>
   );
 }
