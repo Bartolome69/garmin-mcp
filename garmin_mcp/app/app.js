@@ -6485,7 +6485,7 @@ const CS = { loaded: false, messages: [], starters: [], busy: false, error: null
 const PRO_PRICES = { monthly: "£4.99 a month", yearly: "£49 a year" };
 const PRO_RENEWS = { monthly: "Cancel any time. Renews monthly.", yearly: "Cancel any time. Renews yearly." };
 // Bart's words (Jan 2), for everyone.
-const PRO_REFUND = "If Daash stops working with your watch, email support@daash.run and I'll refund the unused part of your subscription.";
+const PRO_REFUND = "If Daash stops working with your watch, email support@daash.run and we'll refund the unused part of your subscription.";
 const PRO_HAD = "daash.pro";   // this device's last answer was a subscriber's: for a sign-out they didn't ask for
 const proHas = (p) => !!p && (p.status === "pro" || p.status === "trial");
 const proBadge = () => '<span class="pro-badge" role="img" aria-label="Daash Pro">PRO</span>';

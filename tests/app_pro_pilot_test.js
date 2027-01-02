@@ -23,7 +23,7 @@ const free = (more = {}) => ({ status: "free", left: 2, free: 3, plan: null, sta
   source: "official", gates: ["confidence", "coach"], teaser: true, ...more });
 // The yearly link not set.
 const monthly = (more = {}) => free({ links: { monthly: LINK, yearly: null }, ...more });
-const REFUND = "If Daash stops working with your watch, email support@daash.run and I'll refund the unused part of your subscription.";
+const REFUND = "If Daash stops working with your watch, email support@daash.run and we'll refund the unused part of your subscription.";
 // The trial, as pro._trial_view says it.
 const HAS = ["Goal confidence in full", "Coach, up to 30 messages a day"];
 const CARDS = {
