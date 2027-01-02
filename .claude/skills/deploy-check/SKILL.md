@@ -111,6 +111,7 @@ One concern per deploy where possible, so a misbehaving piece is easy to find.
    - **Errors**: any `$exception` since the deploy.
    - **Cards**: `card_shown` with `ok = false`, against the previous day.
    - **Tool use**: `tool_used` per hour holding steady.
+     (`tool_called` is only changes, failures and slow calls since Jan 1; every call is in `tool_timing` and `server_heartbeat.tool_calls_1m`.)
    - **Sign-in**: `connector_connected` against `connector_token_issued` (3.4), and `sign_in_failed` reasons.
    - **The new feature's own events**: firing, for the right people, with sensible values (for example who got an email and how long ago they connected).
 3. If something is wrong: tell Bart straight away with the numbers, fix, and

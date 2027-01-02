@@ -27,7 +27,7 @@ export function shareContent(detail: RunDetail, os: string = Platform.OS): { mes
 /** The header's share icon: only for a run the server sent a summary or link for. */
 export function ShareRunButton({ detail, onShare }: { detail?: RunDetail; onShare: () => void }) {
   if (!detail || !(detail.share_text || detail.share_url)) return null;
-  return <IconButton testID="run-share" variant="small" icon="share" label="Share this run" onPress={onShare} />;
+  return <IconButton testID="run-share" variant="small" icon="share" label={detail.ride ? 'Share this activity' : 'Share this run'} onPress={onShare} />;
 }
 
 export function RunScreen({ id, fetcher }: { id: string; fetcher?: Parameters<typeof useRun>[1] }) {
@@ -43,7 +43,7 @@ export function RunScreen({ id, fetcher }: { id: string; fetcher?: Parameters<ty
   // The Coach button needs the Coach switch on; the question is the server's for this run, else the app's words for it.
   const ask = flags.coach_enabled && detail ? runQuestion(detail) : null;
   // "How did that feel?" (Dec 18): with the Coach on, for a run Garmin numbered.
-  const felt = useRunFeel(detail?.activity_id != null ? String(detail.activity_id) : null, !!ask);
+  const felt = useRunFeel(detail?.activity_id != null && !detail.ride ? String(detail.activity_id) : null, !!ask);
   const share = () => {
     if (!detail) return;
     Share.share(shareContent(detail)).catch(() => {});

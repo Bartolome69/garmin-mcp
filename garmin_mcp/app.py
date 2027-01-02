@@ -26,13 +26,13 @@ import threading
 import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Awaitable, Mapping
+from typing import Any, Awaitable, Mapping, Sequence
 from urllib.parse import quote
 
 from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
 
-from . import analysis, calibrated, units, crews, cycling, easy_check, feeling, plan_builder, plan_checks, preview, run_detail, store, training_plan
+from . import analysis, calibrated, units, crews, cycling, easy_check, feeling, plan_builder, plan_checks, preview, ride_view, run_detail, store, training_plan
 from .domain import plan_frame
 from . import gate as gate_mod
 from . import plan as plan_mod
@@ -1077,8 +1077,9 @@ def _ride_stats(summary: Mapping[str, Any]) -> list[dict[str, str]]:
     return stats[:8]  # two rows of four at most
 
 
-def _ride_chart(splits: list[Mapping[str, Any]]) -> tuple[dict[str, Any] | None, list[dict[str, Any]] | None, str]:
-    """Each lap's speed and heart rate as bars and a line, and the laps as a table."""
+def _ride_chart(splits: Sequence[Mapping[str, Any]], total_km: float | None = None) -> tuple[dict[str, Any] | None, list[dict[str, Any]] | None, str]:
+    """Each lap's speed and heart rate as bars and a line, and the laps as a table. total_km ends the axis: the last
+    few hundred metres of a ride drawn every 5 km have no bar of their own."""
     laps = [s for s in splits if s.get("avg_speed_kmh") and (s.get("distance_km") or 0) >= 0.2]
     if len(laps) < 2:
         return None, None, "Laps"
@@ -1103,19 +1104,24 @@ def _ride_chart(splits: list[Mapping[str, Any]]) -> tuple[dict[str, Any] | None,
 
     run_view.km_geometry(parts, None)
     chart = {"mode": "km", "unit": "kmh", "bar_label": "Speed", "parts": parts,
-             "caption": None}
+             "caption": None, "total_km": round(_ride_amount(total_km), 1) if total_km else None}
     title = ("Mile by mile" if miles else "Km by km") if whole else "Lap by lap"
     return chart, rows, title
 
 
-async def _ride_payload(activity_id: int, activity: Mapping[str, Any] | None, laps: Any, recording: Any,
+async def _ride_payload(activity_id: int | str, activity: Mapping[str, Any] | None, laps: Any, recording: Any,
                         row: Mapping[str, Any] | None) -> dict[str, Any]:
-    """A ride's screen: speed, power, climbing and heart rate, lap by lap. No running verdicts."""
+    """A ride's screen: its numbers, and the chart that suits the kind of ride it was (ride_view.py). No running verdicts."""
     flat = server_mod._flat_activity(dict(activity or {}))
-    try:
-        device = await server_mod._device_name(flat)
-    except Exception:  # noqa: BLE001 - the ride reads with "Garmin" alone
-        device = None
+    type_key = (flat.get("activityType") or {}).get("typeKey")
+    reads = [server_mod._device_name(flat)]
+    if ride_view.is_indoor(type_key):
+        # Time in zones is drawn for an indoor ride only: nobody else waits for it.
+        reads += [server_mod._call(lambda c: c.get_activity_power_in_timezones(activity_id)),
+                  server_mod._call(lambda c: c.get_activity_hr_in_timezones(activity_id))]
+    # The ride reads with "Garmin" alone and without its zones when one of these fails.
+    device, power_rows, hr_rows = ([None if isinstance(x, Exception) else x
+                                    for x in await asyncio.gather(*reads, return_exceptions=True)] + [None, None])[:3]
     # Parses the recording: on the pool's threads, not the event loop (Dec 13).
     details = await gate_mod.gate.cpu(server_mod.run_brief, dict(activity or {}), laps, recording, None, device)
     summary = details.get("summary") or {}
@@ -1152,7 +1158,15 @@ async def _ride_payload(activity_id: int, activity: Mapping[str, Any] | None, la
             climbed = f"{summary['elevation_gain_m']:g} m climbed"
         tail = f"{tail} and {climbed}" if tail else climbed
     verdict = (f"{verdict}, {tail}." if tail else f"{verdict}.") if verdict else None
-    chart, rows, chart_title = _ride_chart(details.get("splits") or [])
+    drawn = await gate_mod.gate.cpu(ride_view.view, type_key, details.get("splits") or [], laps, recording, power_rows, hr_rows)
+    if drawn.get("blocks"):
+        chart, rows, _ = _ride_chart(drawn["blocks"], summary.get("distance_km"))
+        chart_title = ride_view.blocks_title(drawn["size"])
+    elif drawn.get("chart") or ride_view.is_indoor(type_key):
+        chart, rows, chart_title = drawn.get("chart"), drawn.get("splits"), drawn.get("chart_title")
+    else:
+        # An outdoor ride with no recording to measure (Intervals.icu's): its laps' speed, as before.
+        chart, rows, chart_title = _ride_chart(details.get("splits") or [])
     running = "running miles" if miles else "running km"
     effect = ({"head": "Counts as done", "sub": "It's on the plan, and this ride was it."} if row else
               {"head": "Not on the plan", "sub": f"Rides don't count toward your {running}. Nothing on the plan changes."})
@@ -1162,7 +1176,9 @@ async def _ride_payload(activity_id: int, activity: Mapping[str, Any] | None, la
         "ride": True, "verdict": verdict, "stats": _ride_stats(summary),
         "chart": chart, "chart_title": chart_title, "splits": rows,
         "km": round(_ride_amount(float(summary["distance_km"])), 1) if summary.get("distance_km") else None,
-        "split_cols": ["MI" if miles else "KM", "SPEED", "HR"],
+        "split_cols": drawn.get("split_cols") or ["MI" if miles else "KM", "SPEED", "HR"],
+        "splits_title": drawn.get("splits_title"), "zones": drawn.get("zones"),
+        "when": f"{_short_date(started.date())} · {started.strftime('%H:%M')}" if started else None, "unit": units.unit(),
         "effect": effect, "share_url": share,
         "credit": share_mod.attribution(device),
         "assistant": assistant(),
@@ -3022,7 +3038,9 @@ APP_EVENTS = {"ask_clicked", "ask_chosen", "ask_chat_saved", "share_clicked", "s
               # Nov 23: the Get your plan screen.
               "plan_choice_shown", "plan_form_step", "plan_handoff_opened",
               # Nov 29: Ask the coach tapped (the chat pilot's people only), with where.
-              "ask_coach_clicked"}
+              "ask_coach_clicked",
+              # Jan 1: "Open in app" on a link opened in an Android browser, by someone who has the app.
+              "open_in_app_shown", "open_in_app_tapped", "open_in_app_missed"}
 # Nov 26 (pwa-v2): the install and notification funnel, each property from a known set.
 _PLATFORMS = ("ios", "android", "desktop")
 _PUSH_TYPES = ("today", "plan", "weekly", "run", "evening", "morning")
@@ -5662,6 +5680,13 @@ from . import strength_watch  # noqa: E402,F401
 @mcp.custom_route("/app", methods=["GET"])
 async def app_index(request: Request) -> Response:
     return _file("index.html")
+
+
+# Jan 1: the step between the "Open in app" button and the installed app on Android. Outside the
+# web app's scope (/app/) on purpose: see open.html.
+@mcp.custom_route("/open-app", methods=["GET"])
+async def app_open(request: Request) -> Response:
+    return _file("open.html")
 
 
 @mcp.custom_route("/app/callback", methods=["GET"])

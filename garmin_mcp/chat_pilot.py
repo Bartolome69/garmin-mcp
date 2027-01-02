@@ -1869,6 +1869,10 @@ def _fitness_lines(found: Any) -> list[str]:
         v = found.get(key)
         if isinstance(v, Mapping) and isinstance(v.get("score"), (int, float)):
             bits.append(f"{label} {v['score']:g}" + (f" ({str(v['class']).lower()})" if v.get("class") else ""))
+    economy = found.get("running_economy")
+    if isinstance(economy, Mapping) and isinstance(economy.get("ml_per_kg_per_km"), (int, float)):
+        bits.append(f"running economy {economy['ml_per_kg_per_km']:g} ml/kg/km, lower is better"
+                    + (f" ({str(economy['class']).lower()})" if economy.get("class") else ""))
     hr = ((found.get("zones") or {}).get("heart_rate") or {})
     if hr.get("zones"):
         bits.append("heart rate zones " + ", ".join(f"Z{z.get('zone')} {z['bpm'][0]}-{z['bpm'][1]}"
@@ -1931,7 +1935,7 @@ async def _quietly(coro: Any, seconds: float) -> Any:
         return {"error": type(exc).__name__}
 
 
-# Garmin's fitness markers move once a day at most, and reading them is ten calls: kept an hour
+# Garmin's fitness markers move once a day at most, and reading them is eleven calls: kept an hour
 # per person (Nov 28), read after the plan so they never crowd it out of its time.
 FITNESS_TTL = 3600
 _FITNESS: dict[str, tuple[float, Any]] = {}
@@ -2840,6 +2844,8 @@ class Turn:
         # Their own injury tolerance (coach_injury.py): what is kept, None with its flag off, and what holds for this message.
         self.injury: coach_injury.State | None = None
         self.now: injury_rules.Effective | None = None
+        self.answering = False   # this message may answer what Coach asked about their pain (_answers_pain)
+        self.old_stop = False   # an older conversation has a red flag that they haven't said has settled (_judge)
         self.stepped = False   # the reply opens with why another level than theirs holds (coach_injury.step_line)
         self.lead = ""   # the fixed words a stop opens with, whatever the model writes
         self.tail = ""   # Daash's own question or offer, under the reply (coach_choice.py), and what it was about, kept with the reply
@@ -3195,10 +3201,23 @@ class Turn:
             self._pain_talk(earlier)
         if self.now and self.now.kind in ("emergency", "stop") and not self.after_emergency \
                 and (self.only_fixed or coach_injury.stops(self.injury, self.text, self._reported(earlier)) or not self._told_to_stop(earlier)):
-            self.lead = f"{self.lead}\n\n{injury_rules.STOP[self.lang]}".strip()
+            # From an older conversation: said, and asked whether it still holds, before the stop itself.
+            asked = any(str(r.get("content") or "").endswith(coach_injury.STILL_STOPPED[self.lang]) for r in earlier[-NEAR_MESSAGES:] if r.get("role") == "assistant")
+            stop = coach_injury.STILL_STOPPED if self.old_stop and not asked else injury_rules.STOP
+            self.lead = f"{self.lead}\n\n{stop[self.lang]}".strip()
         if self.only_fixed:
             self._put(self.lead or injury_rules.STOP[self.lang])
             self.lead = ""
+            self.close("done")
+            await self.emit("done", {"id": self.assistant_id, "status": "done", "usage": self.usage})
+            return
+        loading = bool(self.injury and (self.now is None or self.now.may_run or self.old_stop) and not self.ask and coach_injury.asks_loading(self.text))
+        if loading and injury_rules.read([self.text]) == injury_rules.Report() and not coach_pain.asks_one(self.text):
+            # What tendon loading is, in Daash's own words with no model call. Then how bad it is, when that isn't known: the level comes after it.
+            unknown = self.hurts and (self.now is None or self.now.pain is None)
+            then = coach_injury.STILL_STOPPED if self.old_stop else coach_injury.HOW_BAD if unknown else None
+            self.lead = ""
+            self._put(coach_injury.loading(self.text, self.lang, then[self.lang] if then else ""))
             self.close("done")
             await self.emit("done", {"id": self.assistant_id, "status": "done", "usage": self.usage})
             return
@@ -3263,6 +3282,9 @@ class Turn:
         if self.injury and self.hurts and not (reviewing or self.weekly or self.handoff):
             self._ask_level(earlier)
             self._say_step(earlier)
+        loading = loading and not self.old_stop
+        if loading:
+            self.lead = f"{self.lead}\n\n{coach_injury.loading(self.text, self.lang)}".strip()
         self.unshown = self.unshown or bool(self.lead or self.tail)
         await self._drop_outdated(plan)
         if (reviewing or self.weekly) and any(coach_pain.emergency(x) for x in _FELT.findall(system)):
@@ -3271,6 +3293,8 @@ class Turn:
                                         (coach_pain.advice(self.pain_said, self.own_change) if not self.injury else self._advice(plan))
                                         if self.hurts and not (reviewing or self.weekly) else "",
                                         (self.now,) if self.injury else None)
+        if loading:
+            said += coach_injury.LOADING_NOTE
         if self.level_changed:
             said += coach_choice.CHANGED_NOTE
         if not (self.ask or self.starter or reviewing or self.weekly or self.handoff):
@@ -3493,7 +3517,14 @@ class Turn:
             offered = any(r.get("role") == "action" and (r.get("args") or {}).get(PAIN_KEY) == "middle" for r in near)
             self.own_change = coach_pain.asks_one(self.text) or (self.pain == "middle" and offered)
         if self.injury:
-            self._judge(self._reported(earlier), near)
+            # Nothing is kept about it, so a red flag from an older conversation is only in what the model reads back (Jan 1: it put an
+            # 8 km run on a card for a foot that was "still the same", swollen).
+            before = [str(r.get("content") or "") for r in earlier if r.get("role") == "user" and time.time() - 30 * 86400 <= (r.get("created_at") or 0) < since]
+            self.injury.older = coach_injury.older_floor(before, self.pain_said) if self.hurts and not self.injury.records else None
+            self.answering = _answers_pain(self.text, earlier)
+            reported = self._reported(earlier)
+            self._judge(reported, near)
+            self.old_stop = bool(self.injury.older and self.now and self.now.kind in ("emergency", "stop") and not injury_rules.read(reported).floor)
         return " ".join([*theirs, self.text, *notes])
 
     def _reported(self, earlier: list[dict[str, Any]]) -> list[str]:
@@ -3533,9 +3564,16 @@ class Turn:
         return any(r.get("role") == "assistant" and (r.get("created_at") or 0) >= since
                    and any(x in str(r.get("content") or "") for x in injury_rules.STOP.values()) for r in earlier)
 
+    def _no_score(self) -> bool:
+        """Whether nothing they have said calls for runs off: no score in this conversation and no red flag in this or an older one."""
+        return bool(self.injury and self.now and self.now.may_run and self.now.pain is None and not self.now.stepped_down and not self.answering
+                    and not self.own_change and not coach_pain.asks_test(self.pain_said) and not coach_pain.asks_off(self.text))
+
     def _advice(self, plan: Any) -> str:
         if self.waits:
             return coach_choice.WAIT.format(what=f": {self.waits}")
+        if self._no_score():
+            return coach_injury.NO_SCORE
         ahead = coach_pain.coming(coach_offers.sessions(plan), _today())
         said = coach_injury.advice(self.now, self.pain_said, self.own_change, ahead[0] if ahead else None, self.stepped,
                                     coach_injury.next_hard(coach_offers.sessions(plan), _today()))
@@ -3659,11 +3697,11 @@ class Turn:
         theirs = self._pain_talk(earlier, _FELT.findall(reviewed))
         if self.after_emergency or self.hurts or self.ill:
             self.unshown = True
-            light = self.hurts and self.pain in ("mild", "middle", "next") and not coach_pain.asks_off(self.guard.asked)
+            light = self.hurts and (self.pain in ("mild", "middle", "next") or self._no_score()) and not coach_pain.asks_off(self.guard.asked)
             check = (lambda sentence: coach_injury.unsafe(sentence, theirs, self.now, self.ill, self.own_change)) if self.injury else (
                 lambda sentence: coach_pain.unsafe(sentence, theirs, ill=self.ill))
             self.guard.unsafe = lambda sentence: check(sentence) or (
-                "too_much" if light and coach_pain.too_much(sentence) else None)
+                "too_much" if light and (coach_injury if self.injury else coach_pain).too_much(sentence) else None)
 
     def _count_ungrounded(self) -> None:
         """How many numbers in the reply appear nowhere the model was given them (Dec 16): the system prompt,

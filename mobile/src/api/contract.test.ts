@@ -123,11 +123,11 @@ describe('reads', () => {
     const res = { id: '5002', detail: analysedRuns().sharpener_4x1km };
     reply(res);
     await expect(runSource('5002')()).resolves.toEqual(res);
-    expect(last()).toMatchObject({ path: '/app/api/v1/runs/5002?detail=1&strength=1', method: 'GET' });
+    expect(last()).toMatchObject({ path: '/app/api/v1/runs/5002?detail=1&strength=1&ride=1', method: 'GET' });
     await runSource('a/b')();
-    expect(last().path).toBe('/app/api/v1/runs/a%2Fb?detail=1&strength=1');
+    expect(last().path).toBe('/app/api/v1/runs/a%2Fb?detail=1&strength=1&ride=1');
     await runSource('5002', true)();
-    expect(last().path).toBe('/app/api/v1/runs/5002?detail=1&strength=1&coach=1');
+    expect(last().path).toBe('/app/api/v1/runs/5002?detail=1&strength=1&ride=1&coach=1');
   });
   it('a run from a server that does not know ?detail=1: the older shape as it comes, with no detail to draw', async () => {
     const older = { id: '5002', title: '6 × 800 m', when: 'Wed 25 Nov · 06:30', typeLabel: 'Intervals', type: 'intervals', totalKm: 11.2, duration: '57:04' };
@@ -308,7 +308,7 @@ describe('the Coach\'s lines', () => {
     for (const coach of [ask, undefined]) {
       reply({ id: '5002', detail: coach ? { ...detail, coach } : detail });
       const got = await runSource('5002', !!coach)();
-      expect(last().path).toBe(`/app/api/v1/runs/5002?detail=1&strength=1${coach ? '&coach=1' : ''}`);
+      expect(last().path).toBe(`/app/api/v1/runs/5002?detail=1&strength=1&ride=1${coach ? '&coach=1' : ''}`);
       expect(got.detail?.coach).toEqual(coach);
       expect(runNumbers(got)).toEqual(runNumbers({ id: '5002', detail } as RunResponse));
     }

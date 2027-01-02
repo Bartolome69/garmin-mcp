@@ -63,6 +63,10 @@ check("its id stays /app/, so phones that have it keep it", manifest["id"] == "/
 check("links into the app ask to open in the installed app, in the open window",
       manifest.get("handle_links") == "preferred" and manifest.get("launch_handler") == {"client_mode": "navigate-existing"})
 
+check("the Open in app step is served outside that scope, so Chrome hands its link over",
+      any(getattr(r, "path", "") == "/open-app" for r in hosted.mcp._custom_starlette_routes)
+      and not "/open-app".startswith(manifest["scope"]) and b'location.replace("/app/" + hash)' in (Path(app.APP_DIR) / "open.html").read_bytes())
+
 print("\nwhat someone wants")
 store.save_user("b***@example.com", "blob", "tok-bart-0123456789", email_hash="fp-bart")
 token = "tok-bart-0123456789"

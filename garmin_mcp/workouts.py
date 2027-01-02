@@ -61,9 +61,11 @@ SECONDS_KEYS = ("duration_s", "duration_sec", "duration_secs", "seconds", "time_
 MINUTES_KEYS = ("duration_minutes", "duration_min", "duration_mins", "minutes", "mins")
 METRES_KEYS = ("distance_m", "distance_metres", "meters", "metres", "distance_meter")
 KM_KEYS = ("distance_km", "km", "kilometers", "kilometres")
+MILE_KEYS = ("distance_miles", "distance_mi", "miles", "mi")
+_LENGTH_KEYS = ((METRES_KEYS, 1.0), (KM_KEYS, 1000.0), (MILE_KEYS, units.MILE_M))
 # A copied run template must not beep a pace or a power target on a gym hour.
-_RUN_TARGET_KEYS = ("pace", "power", "target_pace", "pace_target", "pace_per_km", "target_power", "watts")
-_DISTANCE_KEYS = ("distance_meters", *METRES_KEYS, *KM_KEYS)
+_RUN_TARGET_KEYS = ("pace", "power", "target_pace", "pace_target", "pace_per_km", "pace_per_mile", "target_power", "watts")
+_DISTANCE_KEYS = ("distance_meters", *METRES_KEYS, *KM_KEYS, *MILE_KEYS)
 _NESTED_STEP_KEYS = ("steps", "children", "intervals", "workout_steps", "workoutSteps", "items")
 
 
@@ -117,20 +119,15 @@ def common_step_keys(step: Mapping[str, Any]) -> dict[str, Any]:
                     out["duration_seconds"] = float(out[key]) * 60
                     break
             else:
-                for key in METRES_KEYS:
+                for key, metres in ((k, m) for keys, m in _LENGTH_KEYS for k in keys):
                     if isinstance(out.get(key), (int, float)):
-                        out["distance_meters"] = float(out[key])
+                        out["distance_meters"] = float(out[key]) * metres
                         break
                 else:
-                    for key in KM_KEYS:
-                        if isinstance(out.get(key), (int, float)):
-                            out["distance_meters"] = float(out[key]) * 1000
-                            break
-                    else:
-                        clock = _clock_seconds(out["duration"]) if isinstance(out.get("duration"), str) else None
-                        if clock:
-                            out["duration_seconds"] = clock
-        for key in (*SECONDS_KEYS, *MINUTES_KEYS, *METRES_KEYS, *KM_KEYS):
+                    clock = _clock_seconds(out["duration"]) if isinstance(out.get("duration"), str) else None
+                    if clock:
+                        out["duration_seconds"] = clock
+        for key in (*SECONDS_KEYS, *MINUTES_KEYS, *METRES_KEYS, *KM_KEYS, *MILE_KEYS):
             out.pop(key, None)
         if out.get("duration_seconds") is not None or out.get("distance_meters") is not None:
             out.pop("duration", None)
@@ -142,6 +139,9 @@ def common_step_keys(step: Mapping[str, Any]) -> dict[str, Any]:
             if out.get(key) is not None:
                 out["pace"] = out.pop(key)
                 break
+        else:
+            if out.get("pace_per_mile") is not None:
+                out["pace"] = _per_mile(out.pop("pace_per_mile"))
     if out.get("hr") is None:
         for key in ("heart_rate", "target_hr", "hr_target", "hr_range", "heart_rate_bpm"):
             if out.get(key) is not None:
@@ -170,6 +170,18 @@ class WorkoutError(ValueError):
     """Bad workout description; the message is shown to the user."""
 
 
+_PACE_UNIT = re.compile(r"(?:/|\bper\b)\s*(km|miles?|mi)\b", re.I)
+
+
+def _per_mile(pace: Any) -> Any:
+    """A pace, or a range of them, with "/mi" on each that names no unit."""
+    if isinstance(pace, (list, tuple)):
+        return [_per_mile(p) for p in pace]
+    if isinstance(pace, (int, float)):
+        return pace / units.KM_PER_MI
+    return pace if _PACE_UNIT.search(str(pace)) else f"{pace}/mi"
+
+
 def parse_pace(value: Any) -> float:
     """'4:05', '4:05 /km', '6:35 /mi' or 245 -> seconds per kilometre."""
     per_mile = False
@@ -178,8 +190,9 @@ def parse_pace(value: Any) -> float:
     else:
         text = str(value).strip().lower()
         # A runner in miles says their pace per mile.
-        per_mile = bool(re.search(r"/\s*(mi|mile)\b", text))
-        text = re.sub(r"/\s*(km|mi|mile)\b", "", text).replace("min", "").strip()
+        unit = _PACE_UNIT.search(text)
+        per_mile = bool(unit) and unit.group(1) != "km"
+        text = _PACE_UNIT.sub("", text).replace("min", "").strip()
         if ":" in text:
             minutes, _, secs = text.partition(":")
             try:
@@ -194,7 +207,7 @@ def parse_pace(value: Any) -> float:
                     f"Could not read {value!r} as a pace. Use 'M:SS' per km, or 'M:SS/mi'."
                 ) from exc
     if per_mile:
-        seconds /= 1.609344
+        seconds /= units.KM_PER_MI
     if not 90 <= seconds <= 1800:
         raise WorkoutError(
             f"Pace {value!r} works out as {seconds:.0f} s/km, which is outside the "
@@ -220,7 +233,9 @@ def _pace_target(pace: Any) -> tuple[dict[str, Any], tuple[float, float], str]:
             raise WorkoutError(
                 "A pace range needs exactly two values, e.g. ['4:00','4:10']."
             )
-        bounds = sorted(parse_pace(p) for p in pace)
+        # The unit is often said once, "8:00 to 8:15/mi": it goes for both ends.
+        named = {m.group(1).lower() for p in pace if (m := _PACE_UNIT.search(str(p)))}
+        bounds = sorted(parse_pace(p) for p in (_per_mile(pace) if named and "km" not in named else pace))
     else:
         bounds = [parse_pace(pace)] * 2
     # The one rule for what the watch gets (domain/workout.py): whole seconds, and a range

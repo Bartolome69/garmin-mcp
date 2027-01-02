@@ -366,13 +366,14 @@ def context_checks() -> None:
     fit = {"race_predictions": {"5k": {"time": "19m 10s"}, "half_marathon": {"time": "1h 29m 30s"}},
            "race_predictions_as_of": "2026-11-27", "lactate_threshold": {"heart_rate_bpm": 168, "pace_per_km": "4:05 /km"},
            # The keys metrics.shape_fitness really gives.
-           "vo2max": 57.2, "fitness_age": 31, "endurance_score": {"score": 6512, "class": "Well trained"},
+           "vo2max": 57.2, "fitness_age": 31, "running_economy": {"ml_per_kg_per_km": 202, "class": "Well trained"}, "endurance_score": {"score": 6512, "class": "Well trained"},
            "hill_score": {"score": 46, "class": "Recreational"}, "zones": {"heart_rate": {"max_hr": 188, "resting_hr": 45,
                                                               "zones": [{"zone": 1, "bpm": [95, 130]}, {"zone": 2, "bpm": [131, 150]}]}}}
     said = chat_pilot._fitness_lines(fit)[0]
     check("fitness markers go in the prompt: predictions, threshold, VO2 max, zones",
           "5k 19m 10s" in said and "half 1h 29m 30s" in said and "168 bpm at 4:05/km" in said
           and "VO2 max 57.2 (fitness age 31)" in said and "endurance score 6512 (well trained)" in said
+          and "running economy 202 ml/kg/km, lower is better (well trained)" in said
           and "hill score 46 (recreational)" in said and "Z2 131-150" in said and "max 188, resting 45" in said, said)
     named = {**plan, "current_plan": {k: v for k, v in plan["current_plan"].items() if k != "name"}}
     check("a plan without a name goes by its code, not \"Workout\"",

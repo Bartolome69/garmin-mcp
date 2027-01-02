@@ -32,6 +32,7 @@ Everything below is behind the PostHog feature flag `pwa-v2`, on for Bart's acco
   - A Sunday that already had its heads-up sends the summary with Monday's heads-up instead.
 
   Each notification opens on its own day. That screen has a link to stop that kind of notification.
+- **Open in app (Android, Jan 1).** Claude opens our links in a Chrome tab inside itself, and no manifest setting or link can change that. Someone who has the installed app gets a small bar above the screen with **Open in app**. It goes through `/open-app` (`garmin_mcp/app/open.html`), which is outside the app's scope on purpose: Chrome 159 and later open the installed app when a tap leads from a page outside its scope to one inside it, as long as Android's "Open supported links" is on for Daash. Otherwise the browser lands on the same screen and the bar says where the icon is. Not now keeps it quiet for 14 days. Events: `app_open_in_app_shown`, `_tapped`, `_missed`.
 - **Chat links.** Every app link names the tool that gave it (`tool=`). Under the flag, one short link a day ends an answer about the plan, a workout sent to the watch, or the week (`get_progress`). Signed out, the link signs in, then opens the screen it was for.
 
 ## iPhone limits we hit or worked around

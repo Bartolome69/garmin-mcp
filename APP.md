@@ -834,6 +834,21 @@ for null.
   `est_cost_usd`, `model`, `provider`) and logged with the same numbers.
   Never the text, never an id.
 
+## A ride's screen (Jan 1)
+
+A lap says little about a ride, so `garmin_mcp/ride_view.py` picks what does, for the web app and (with `&ride=1`) the
+phone app. Heights and places are shares from 0 to 1; the apps only draw them.
+
+| The ride | `chart` | And |
+| --- | --- | --- |
+| Two or more laps marked as intervals, with power | `mode: "laps"`: a bar for each lap, in watts | the laps as a table (`splits_title`, `split_cols`), zones if indoors |
+| Indoors (`indoor`, `virtual` in Garmin's type), with power | `mode: "time"`: `power` and `hr` at up to 120 equal steps, null where nothing was recorded | `zones`: Garmin's time in each power zone, up to the highest reached |
+| Indoors without power | `mode: "time"`, `hr` alone | `zones`, by heart rate |
+| Outdoors | `mode: "km"`: speed every 5 km (1 under 12, 10 over 60; miles for a person on miles) | the same as a table |
+
+Nothing is estimated: a ride without a recording has no chart indoors, and its laps' speed outdoors. Zones are asked of
+Garmin for an indoor ride only, and left out when they can't be read.
+
 ## The run screen's analysis (Dec 1)
 
 One analysis, read by both clients. The web app's run screen

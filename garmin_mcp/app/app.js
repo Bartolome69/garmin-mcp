@@ -1810,6 +1810,7 @@ function analysisView(d, from, panel = false) {
   if (d.race) parts.push(raceView(d.race));
   const chart = runChart(d.chart, d.colour);
   if (chart && !d.planned_and_run) parts.push(`<section class="stack"><span class="section-title">${esc(d.chart_title || (MILES ? "Mile by mile" : "Km by km"))}</span>${chart}</section>`);
+  if (d.zones) parts.push(zonesView(d.zones));
   if (d.planned_and_run) {
     // 1 Dec: no HR column when the run has none (the server says so), a compact row for each
     // recovery and extra lap, and "—" for a value there isn't. Amber rows say so in words too.
@@ -1823,10 +1824,10 @@ function analysisView(d, from, panel = false) {
   if (last) parts.push(last);
   if (d.splits) {
     parts.push(`<div class="card table"><button class="splits-toggle" aria-expanded="false" aria-controls="splits" id="splits-toggle">
-      <span class="strong">Splits<span style="font-weight:500;color:var(--muted)"> · ${esc(d.km)} ${U()}</span></span>
+      <span class="strong">${splitsTitle(d)}</span>
       <span class="meta" style="display:flex;align-items:center;gap:6px;font-size:13.5px"><span id="splits-word">Show</span>${ICON.down()}</span></button>
-      <div id="splits" hidden><div class="splits-row head">${(d.split_cols || [MILES ? "MILE" : "KM", "PACE", "HR"]).map((h) => `<span>${esc(h)}</span>`).join("")}</div>
-      ${d.splits.map((s) => `<div class="splits-row"><span class="meta" style="font-size:14px">${esc(s.rest ? "Jogs" : s.km)}</span><span style="font-weight:600">${esc(s.rest ? s.pace : s.partial ? `${s.time} (${s.pace} /${U()})` : s.pace)}</span><span class="meta" style="font-size:14px">${esc(s.hr || "—")}</span></div>`).join("")}
+      <div id="splits" hidden><div class="splits-row head${d.splits_title ? " laps" : ""}">${(d.split_cols || [MILES ? "MILE" : "KM", "PACE", "HR"]).map((h) => `<span>${esc(h)}</span>`).join("")}</div>
+      ${d.splits.map((s) => `<div class="splits-row${d.splits_title ? " laps" : ""}"><span class="meta" style="font-size:14px">${esc(s.rest ? "Jogs" : s.km)}</span><span style="font-weight:600">${esc(s.rest ? s.pace : s.partial ? `${s.time} (${s.pace} /${U()})` : s.pace)}</span><span class="meta" style="font-size:14px">${esc(s.hr || "—")}</span></div>`).join("")}
       </div></div>`);
   }
   const shareLink = d.share_url ? `<a class="pill tall" href="${esc(d.share_url)}" target="_blank" rel="noopener">${ICON.share()}Share this ${askWhat(d)}</a>` : "";
@@ -1890,6 +1891,8 @@ function statsRow(stats) {
 // and a few lines on what it shows. Worked out on the server (run_view.py);
 // this only draws them.
 function runChart(c, colour) {
+  if (c && c.mode === "time") return rideTimeChart(c, colour);
+  if (c && c.mode === "laps") return rideLapsChart(c, colour);
   if (!c || !c.parts || c.parts.length < 2) return "";
   const W = 340;
   const tone = (k) => k === "work" || k === "km" ? `var(--${colour || "easy"})` : k === "stride" ? "var(--hard)" : "var(--rec)";
@@ -2015,6 +2018,65 @@ function runChart(c, colour) {
   return `<div class="card run-chart">${body}${key ? `<div class="chart-key">${key}</div>` : ""}${c.caption ? `<span class="chart-caption">${esc(c.caption)}</span>` : ""}</div>`;
 }
 
+// An indoor ride over time (Jan 1): power as a filled shape with the heart rate drawn over it on its own scale, or the
+// heart rate alone. Each is a list of heights (0 to 1) at equal steps of time, null where nothing was recorded; every
+// place and label is the server's (ride_view.py).
+function rideTimeChart(c, colour) {
+  const W = 340, top = 16, bot = 150;
+  const yAt = (h) => bot - h * (bot - top);
+  const line = c.power || c.hr;
+  if (!line || line.length < 2) return "";
+  const xAt = (i, n) => (i + 0.5) * W / n;
+  // The stretches with readings: a gap in the recording stays a gap.
+  const runs = (values) => values.reduce((out, h, i) => {
+    if (h == null) out.push([]); else out[out.length - 1].push([xAt(i, values.length), yAt(h)]);
+    return out;
+  }, [[]]).filter((r) => r.length > 1);
+  const path = (r) => r.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
+  const tone = `var(--${colour || "easy"})`;
+  let body = (c.grid || []).map((g) => `<line x1="0" x2="${W}" y1="${yAt(g.h).toFixed(1)}" y2="${yAt(g.h).toFixed(1)}" stroke="var(--hairline)"/>`).join("");
+  if (c.power) body += runs(c.power).map((r) => `<path class="ride-power" d="${path(r)}L${r[r.length - 1][0].toFixed(1)} ${bot}L${r[0][0].toFixed(1)} ${bot}Z" fill="${tone}" fill-opacity="0.45" stroke="none"/><path d="${path(r)}" fill="none" stroke="${tone}" stroke-width="1.4" stroke-linejoin="round"/>`).join("");
+  if (c.hr) body += runs(c.hr).map((r) => `<path class="ride-hr" d="${path(r)}" fill="none" stroke="var(--ink)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`).join("");
+  body += (c.grid || []).map((g) => `<text class="halo" x="0" y="${(yAt(g.h) - 4).toFixed(1)}">${esc(g.label)}</text>`).join("");
+  const peak = c.hr && c.hr_peak;
+  if (peak) {
+    const x = xAt(peak.i, c.hr.length), y = yAt(peak.h);
+    body += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="var(--ink)"/><text class="v halo" x="${Math.min(W - 24, Math.max(60, x)).toFixed(1)}" y="${(y - 7).toFixed(1)}" text-anchor="middle">${esc(peak.label)}</text>`;
+  }
+  body += `<line x1="0" x2="${W}" y1="${bot}" y2="${bot}" stroke="var(--button)"/>`;
+  body += (c.ticks || []).map((t) => `<text x="${(t.x * W).toFixed(1)}" y="${bot + 16}" text-anchor="middle">${esc(t.label)}</text>`).join("");
+  body += `<text x="${W}" y="${bot + 16}" text-anchor="end">${esc(c.end)}</text>`;
+  const key = `${c.power ? `<span><i style="background:${tone}"></i>Power</span>` : ""}${c.hr ? `<span><i style="background:var(--ink);height:2px"></i>Heart rate</span>` : ""}`;
+  return `<div class="card run-chart ride-time"><svg viewBox="0 0 ${W} ${bot + 20}" role="img" aria-label="${esc(c.words)}">${body}</svg><div class="chart-key">${key}</div></div>`;
+}
+
+// A structured ride's laps (Jan 1): each as wide as it was long and as tall as its watts, the intervals in colour.
+function rideLapsChart(c, colour) {
+  const W = 340, top = 20, bot = 130, gap = 2;
+  const parts = c.parts || [];
+  if (parts.length < 2) return "";
+  const room = W - gap * (parts.length - 1);
+  let x = 0, body = "";
+  parts.forEach((p) => {
+    const w = p.w * room, h = Math.max(2, (p.h || 0) * (bot - top)), y = bot - h, work = p.k === "work";
+    body += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1, w).toFixed(1)}" height="${h.toFixed(1)}" rx="${Math.min(3, w / 3).toFixed(1)}" fill="var(--${work ? colour || "easy" : "rec"})"/>`;
+    if (p.v && w >= (work ? 20 : 34)) body += `<text class="${work ? "v" : ""}" x="${(x + w / 2).toFixed(1)}" y="${(y - 5).toFixed(1)}" text-anchor="middle">${esc(p.v)}</text>`;
+    x += w + gap;
+  });
+  return `<div class="card run-chart ride-laps"><svg viewBox="0 0 ${W} ${bot + 2}" role="img" aria-label="${esc(c.words)}">${body}</svg>
+    <div class="chart-key"><span><i style="background:var(--${colour || "easy"})"></i>Intervals, in watts</span><span><i style="background:var(--rec)"></i>Easy and recoveries</span></div></div>`;
+}
+
+// Time in each zone, as Garmin counted it (Jan 1): an indoor ride's power zones, or its heart rate zones.
+function zonesView(z) {
+  if (!z || !z.rows || !z.rows.length) return "";
+  return `<section class="stack ride-zones"><span class="section-title">${esc(z.title)}</span><div class="card zones">${z.rows.map((r) => `<div class="zone">
+      <span class="zn">${esc(r.zone)}</span><span class="zl"><span class="strong">${esc(r.name || r.range || `Zone ${r.zone}`)}</span>${r.name && r.range ? `<span class="meta">${esc(r.range)}</span>` : ""}</span>
+      <span class="zt"><span class="strong">${esc(r.time)}</span><span class="meta">${esc(r.percent)}</span></span>
+      <span class="zb" aria-hidden="true"><i style="width:${(r.w * 100).toFixed(1)}%"></i></span></div>`).join("")}
+    ${z.note ? `<span class="meta zone-note">${esc(z.note)}</span>` : ""}</div></section>`;
+}
+
 // What a run shows about itself (1 Dec): the rep insights that apply, each a sentence with its number, worked out on the server.
 function insightsView(list) {
   if (!list || !list.length) return "";
@@ -2072,6 +2134,9 @@ function easyCheck(c) {
 }
 
 // The panel's analysis: planned and run beside the splits, the splits open.
+// "Splits · 10.7 km"; a structured ride's are its laps.
+const splitsTitle = (d) => d.splits_title ? esc(d.splits_title) : `Splits<span style="font-weight:500;color:var(--muted)"> · ${esc(d.km)} ${U()}</span>`;
+
 function analysisPanel(d, ask) {
   const rows = (d.planned_and_run || []).map((c) => c.compact ? `<div class="pcmp compact"><span class="bar bg-${esc(c.colour)}"></span>
       <span class="meta" style="font-size:12px">${esc([c.label, c.kind === "extra" ? c.note : c.amount].filter(Boolean).join(" · "))}</span>
@@ -2087,11 +2152,12 @@ function analysisPanel(d, ask) {
     ${coachOn(d) ? `<section class="run-take" id="panel-take" aria-label="How did that feel?">${takeHtml(d, ask.html, false)}</section>` : ""}
     ${statsRow(d.stats)}
     ${d.race ? raceView(d.race) : ""}
-    ${runChart(d.chart, d.colour)}
+    ${d.ride && d.chart ? `<span class="strong">${esc(d.chart_title)}</span>` : ""}${runChart(d.chart, d.colour)}
+    ${zonesView(d.zones)}
     ${lastTimeView(d.compare)}
     <div class="panel-two">${rows ? `<section class="stack-8"><span class="strong">Planned and run</span><div class="card table">${rows}</div>${d.alignment && d.alignment.note ? `<span class="meta align-note">${esc(d.alignment.note)}</span>` : ""}</section>` : ""}
-      ${splits ? `<section class="stack-8"><span class="strong">Splits<span style="font-weight:500;color:var(--muted)"> · ${esc(d.km)} ${U()}</span></span>
-        <div class="card table"><div class="psplit head">${(d.split_cols || [MILES ? "MILE" : "KM", "PACE", "HR"]).map((h, i) => `<span${i === 2 ? ' style="text-align:right"' : ""}>${esc(h)}</span>`).join("")}</div>${splits}</div></section>` : ""}</div>
+      ${splits ? `<section class="stack-8"><span class="strong">${splitsTitle(d)}</span>
+        <div class="card table${d.splits_title ? " laps" : ""}"><div class="psplit head">${(d.split_cols || [MILES ? "MILE" : "KM", "PACE", "HR"]).map((h, i) => `<span${i === 2 ? ' style="text-align:right"' : ""}>${esc(h)}</span>`).join("")}</div>${splits}</div></section>` : ""}</div>
     <div class="actions2">${d.share_url ? `<a class="pill tall" href="${esc(d.share_url)}" target="_blank" rel="noopener">${ICON.share()}Share this ${askWhat(d)}</a>` : `<span></span>`}${coachOn(d) ? "<span></span>" : ask.html}</div>`;
 }
 
@@ -4768,7 +4834,7 @@ async function pwaOpen() {
   pwaKnown();
   if (pushInfo && pushInfo.installed) {
     installAsked = true;  // they have it: nothing to ask
-    if (openedFrom && source !== "push") homeHint();
+    if (openAppMissed || (openedFrom && source !== "push")) homeHint();
   }
   if (!PWA) return;
   document.getElementById("nudge")?.remove();
@@ -4790,14 +4856,43 @@ async function pwaOpen() {
 // Dec 28: a link from a chat or an email opens in the browser, even for someone who uses the
 // home-screen app; on an iPhone the two share no sign-in. The server knows they have it (GET push).
 // Above the screen they opened, which it never holds up, and gone for good once closed.
+// Jan 1: on Android a tap can open the app itself, by way of /open-app (see open.html), from Chrome 159.
+// An app that opens its links in a Chrome tab, as Claude does, can't be made to open ours instead.
 const HOME_HINT = "daash.home_hint";
+const OPEN_APP_LATER = "daash.open_app.later";
+const OPEN_APP_FROM = 159;
+// Set by /open-app, and still there only when the browser opened the app's page after all.
+const openAppMissed = (() => {
+  try {
+    const tried = sessionStorage.getItem("daash.open_app.tried") === "1";
+    sessionStorage.removeItem("daash.open_app.tried");
+    return tried;
+  } catch { return false; }
+})();
+const canOpenApp = () => !openAppMissed && phoneKind() === "android"
+  && Number((navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1]) >= OPEN_APP_FROM;
 function homeHint() {
-  if (homeScreen() || !phoneKind() || store.get(HOME_HINT) || document.getElementById("home-hint") || !token.access) return;
+  const tap = canOpenApp();
+  const closed = tap ? quiet(OPEN_APP_LATER) : !openAppMissed && store.get(HOME_HINT);
+  if (homeScreen() || !phoneKind() || closed || document.getElementById("home-hint") || !token.access) return;
+  // Android's home-screen app shares the browser's sign-in, so it needs no pairing code.
+  const said = tap ? "You have the Daash app on this phone."
+    : phoneKind() === "android" ? "Use Daash on your home screen? Open the Daash icon there."
+    : "Use Daash on your home screen? Open the Daash icon there. If it asks you to sign in, get a pairing code here under You → Account → Home screen app.";
+  // On Coach the hint takes its room from the messages: the newest stays in view.
+  const near = document.body.dataset.screen === "chat" && $("chat-log") && chatNear();
   $("screen").insertAdjacentHTML("beforebegin", `<aside class="card pad home-hint" id="home-hint">
-    <span class="meta">Use Daash on your home screen? Open the Daash icon there. If it asks you to sign in, get a pairing code here under You → Account → Home screen app.</span>
-    <button type="button" class="link-plain">Got it</button></aside>`);
+    <span class="meta">${said}</span>
+    ${tap ? `<a class="pill light" id="open-app" href="/open-app">Open in app</a>` : ""}
+    <button type="button" class="link-plain">${tap ? "Not now" : "Got it"}</button></aside>`);
+  if (near) scrollChat(true);
+  if (tap) {
+    track("open_in_app_shown");
+    // The screen they're on by now, not the one the link opened.
+    $("open-app").onclick = (e) => { e.currentTarget.href = `/open-app${location.hash}`; track("open_in_app_tapped"); };
+  } else if (openAppMissed) track("open_in_app_missed");
   document.querySelector("#home-hint button").onclick = () => {
-    store.set(HOME_HINT, "1");
+    store.set(tap ? OPEN_APP_LATER : HOME_HINT, tap ? String(Date.now()) : "1");
     document.getElementById("home-hint").remove();
   };
 }
@@ -6544,7 +6639,7 @@ async function proRecheck() {
     if (d.pro && d.pro.status === "pro") {
       CS.proWait = "done"; CS.paywall = false; CS.error = null;
       proFresh();
-      drawChat();
+      if (document.body.dataset.screen === "chat") drawChat();
       return;
     }
   }
@@ -6583,12 +6678,12 @@ async function showChat() {
     if (document.body.dataset.screen === "chat") drawChat();
     if (CS.proWait === "waiting" && !CS.proRechecking) {
       CS.proRechecking = true;
-      if (CS.pro && CS.pro.status === "pro") { CS.proWait = "done"; proFresh(); drawChat(); }
+      if (CS.pro && CS.pro.status === "pro") { CS.proWait = "done"; proFresh(); if (document.body.dataset.screen === "chat") drawChat(); }
       else proRecheck();
     }
   } catch (e) {
     if (e instanceof SignedOut) return route();
-    if (!CS.loaded) failed(e.message, showChat);
+    if (!CS.loaded && document.body.dataset.screen === "chat") failed(e.message, showChat);
   }
 }
 
@@ -7505,6 +7600,9 @@ async function route(stay) {
   document.body.classList.toggle("desk", wide);
   document.body.dataset.screen = screen || "today";
   const panelled = wide && (screen === "session" || screen === "run");
+  // The screen being left stops drawing (Jan 1): Coach never said it had taken over, so Progress's answer, arriving
+  // after the tap, was drawn on Coach. Not for a desktop panel, which opens beside a screen that stays.
+  if (!panelled) showing += 1;
   if (!panelled) { $("panel").hidden = true; $("panel").innerHTML = ""; if (!calm) window.scrollTo(0, 0); }
   if (screen === "strength") {
     if (!stRoute) {

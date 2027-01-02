@@ -241,6 +241,20 @@ def _planned_long(plan: Any) -> dict[date, float]:
     return out
 
 
+def _races(plan: Any, today: date) -> dict[date, dict[str, Any]]:
+    """Each week's race: its name and planned km. One that has gone by counts only once it has been run."""
+    out: dict[date, dict[str, Any]] = {}
+    for s in getattr(plan, "sessions", None) or []:
+        if s["type"] != "race" or (s["date"] < today and not s.get("done")):
+            continue
+        km = _number((s.get("garmin") or {}).get("planned_km")) or _number(s.get("km"))
+        race = {"title": s.get("title") or None, "km": round(km, 1) if km else None, "ahead": not s.get("done")}
+        monday = native._monday(s["date"])
+        if monday not in out or (race["km"] or 0) > (out[monday]["km"] or 0):
+            out[monday] = race
+    return out
+
+
 def _peak(weeks: Sequence[Mapping[str, Any]], frame: Any, current: int, planned_weeks: set[date]) -> dict[str, Any] | None:
     """The plan's longest long runs and the weeks they fall in; None unless every week still to come is written."""
     last = (frame.race_week or frame.total + 1) - 1
@@ -268,19 +282,23 @@ def long_runs(runs: Sequence[Mapping[str, Any]], facts: Mapping[str, Mapping[str
     for r in runs:
         longest[r["week"]] = max(longest.get(r["week"], 0), r["km"])
     this = native._monday(today)
-    planned = _planned_long(plan)
+    planned, races = _planned_long(plan), _races(plan, today)
     frame = getattr(plan, "frame", None)
     current = frame.current(today) if frame else 0
     weeks: list[dict[str, Any]] = []
     peak = None
     if current:
         for w in frame.weeks:
-            km, target = longest.get(w.monday), planned.get(w.monday)
+            km, target, race = longest.get(w.monday), planned.get(w.monday), races.get(w.monday)
             # This week's long run may still be to come: until it is run, its bar is the planned one.
             if w.monday == this and km and target and km < 0.9 * target:
                 km = None
+            # A race week has no long run to plan, so its bar is the race: left out, it read as a hole in the chart.
+            if race and race["ahead"] and race["km"] and not target:
+                km = None
             weeks.append({"n": w.n, "start": w.monday.isoformat(), "km": round(km, 1) if km else None,
-                          "plannedKm": round(target, 1) if target else None})
+                          "plannedKm": round(target, 1) if target else None,
+                          **({"race": {"title": race["title"], "km": race["km"]}} if race else {})})
         peak = _peak(weeks, frame, current, {native._monday(s["date"]) for s in plan.sessions})
     by_date = sum(1 for w in weeks if w["km"]) < 2
     if by_date:
